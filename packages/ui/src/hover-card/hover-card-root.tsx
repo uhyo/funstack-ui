@@ -52,11 +52,11 @@ export interface HoverCardRootProps {
   defaultOpen?: boolean;
   /**
    * Requests only. Awaited for `true` when the user shows interest: the card appears when it
-   * resolves and the content has rendered. Called with `false` only to cancel an open that has
-   * not appeared yet (the user moved on). Never called for the close of a shown card: that goes
-   * to `onOpenChange`. May be a Server Function. Rejections reach the nearest Error Boundary
-   * above Root, which takes the Trigger with it: catch inside the action, or load in the content
-   * with an Error Boundary inside the Popup.
+   * resolves and the content has rendered. Called with `false` only to cancel an open that has not
+   * appeared yet (the user moved on). Never called for the close of a shown card: that goes to
+   * `onOpenChange`. May be a Server Function. A rejection leaves the card closed and is reported to
+   * the nearest `ActionErrorProvider`. Content that fails to load needs an Error Boundary of its
+   * own inside the Popup.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).

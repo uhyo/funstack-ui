@@ -1,17 +1,17 @@
 "use client";
 import { Tabs } from "@funstack/ui/tabs";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 let saves = 0;
 
 // Manual activation with an awaited save: arrow keys only move focus, Enter / Space / click
 // select. The panel switches when the save resolves; every third save rejects, the selection
-// rolls back and the error reaches the Error Boundary. Panels slide by DOM direction through
+// rolls back and the message shows below the tabs. Panels slide by DOM direction through
 // the library's fsui-tabs-next / fsui-tabs-prev transition types.
 export function TabsSaved() {
   return (
-    <DemoErrorBoundary>
+    <DemoActionErrors>
       <Tabs.Root
         className="demo-tabs"
         defaultValue="profile"
@@ -50,6 +50,6 @@ export function TabsSaved() {
           </Tabs.Panel>
         ))}
       </Tabs.Root>
-    </DemoErrorBoundary>
+    </DemoActionErrors>
   );
 }

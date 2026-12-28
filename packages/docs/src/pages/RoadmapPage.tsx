@@ -51,6 +51,18 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>A failed action never removes your UI</strong> (<a href={issue(329)}>#329</a>).
+          The error of an action that throws or rejects goes to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>, and no longer to an Error
+          Boundary. Without a provider, it goes to <code>reportError</code>. A failed save of a
+          TextField or a NumberField keeps the typed text as an unsaved draft; call{" "}
+          <code>details.reject()</code> to go back to the saved one. A <code>Dialog.Form</code>, an{" "}
+          <code>AlertDialog.Form</code> and a <code>Drawer.Form</code> with a function{" "}
+          <code>action</code> stay open with their values when the action throws. To keep the old
+          behaviour, throw the error again in <code>onError</code>. An action that rejects with an{" "}
+          <code>AbortError</code> rolls back and is not reported.
+        </li>
+        <li>
           <a href="/concepts/action-props#reject">
             <code>details.reject()</code>
           </a>{" "}

@@ -42,11 +42,10 @@ export interface ToastActionProps extends Omit<
   /**
    * Runs in this part's own transition: `data-pending` on the Action and the Root, the toast's
    * timer paused. When it resolves the toast closes with `reason: "activate"` (unless
-   * `closeOnActivate` is `false`); a rejection keeps the toast and reaches the nearest Error
-   * Boundary above this part: put one around the Action, so a failure replaces the button and
-   * not the toast. A caught error counts as success and closes the toast: to keep it, show the
-   * failure (`toast.update`) and call `details.reject()`, which keeps the toast with no boundary;
-   * the Action can then be pressed again (conventions 2.4.1).
+   * `closeOnActivate` is `false`); a rejection keeps the toast, and the Action can be pressed
+   * again; it is reported to the nearest `ActionErrorProvider`. A caught error counts as success
+   * and closes the toast: to keep it, show the failure (`toast.update`) and call
+   * `details.reject()`, which reports nothing (conventions 2.4.1).
    *
    * @defaultValue the toast's `action.action`
    */
@@ -115,6 +114,7 @@ export function ToastAction({
   // Mixed ownership (conventions 2.5.1): ignore while the library closes the toast after the
   // action; a toast that stays makes the Action a user-owned trigger.
   const trigger = usePureTrigger({
+    part: "Toast.Action",
     whilePending,
     defaultWhilePending: closeOnActivate ? "ignore" : "run",
   });

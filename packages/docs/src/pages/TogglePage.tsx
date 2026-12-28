@@ -53,7 +53,7 @@ export function TogglePage() {
             name: "pressedChangeAction",
             type: "ChangeAction<boolean, TogglePressedChangeDetails>",
             description:
-              'Called with the next pressed state when the user presses the Toggle. Runs in the Toggle\'s transition. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`. `reason` is always `"activate"`, and `event` is the `click`, also for a key. ' +
+              'Called with the next pressed state when the user presses the Toggle. Runs in the Toggle\'s transition. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, event }`. `reason` is always `"activate"`, and `event` is the `click`, also for a key. ' +
               ACTION_WAITS,
           },
           {
@@ -141,8 +141,8 @@ export function TogglePage() {
             commits the value. A controlled one shows your <code>pressed</code>.
           </li>
           <li>
-            If it rejects, the pressed state rolls back and the error reaches the nearest Error
-            Boundary.
+            If it rejects, the pressed state rolls back and the error goes to the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             If the user clicks again while the action is pending, the second click undoes the first,
@@ -154,8 +154,9 @@ export function TogglePage() {
           <ToggleErrors />
         </Example>
         <p>
-          The first Toggle catches its errors and shows them inline. The second lets them reach a
-          boundary.
+          The first Toggle catches its errors, shows them inline and calls{" "}
+          <code>details.reject()</code>. The second leaves them to an{" "}
+          <code>ActionErrorProvider</code>.
         </p>
       </BehaviourSection>
 

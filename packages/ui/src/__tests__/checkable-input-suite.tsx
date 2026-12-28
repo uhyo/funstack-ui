@@ -16,7 +16,9 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   renderBoth,
@@ -28,7 +30,7 @@ import {
   fulfilledPromise,
   Gate,
 } from "./helpers.js";
-import type { ControlMode } from "./helpers.js";
+import type { ControlMode, ErrorProbe } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
 
 /** The props and state both components share (Checkbox's are a superset). */
@@ -78,8 +80,8 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
     rejectCaught?: boolean;
     /** Controlled only: adopt `"platform"` dispatches (default) or refuse them. */
     refusePlatform?: boolean;
-    /** Wrap only the control in an `ErrorCatcher` that reports to this callback. */
-    boundary?: (error: unknown) => void;
+    /** Wrap only the control in an `ErrorWatch`: where its failed actions go. */
+    errors?: ErrorProbe;
     /** Render the committed value through a suspender, everything inside one Suspense boundary. */
     suspender?: ReturnType<typeof createSuspender>;
     /** Wrap the control in a `<form>` with a reset button. */
@@ -98,7 +100,7 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
     catchErrors = false,
     rejectCaught = false,
     refusePlatform = false,
-    boundary,
+    errors,
     suspender,
     inForm = false,
     ...rest
@@ -128,7 +130,7 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
         {...rest}
       />
     );
-    if (boundary) control = <ErrorCatcher onError={boundary}>{control}</ErrorCatcher>;
+    if (errors) control = <ErrorWatch probe={errors}>{control}</ErrorWatch>;
     if (inForm) {
       control = (
         <form data-testid="form">
@@ -401,11 +403,22 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
     });
 
     renderBoth("rejection", (mode) => {
-      it("reaches the Error Boundary and leaves committed state (row 9)", async () => {
-        silenceErrors();
+      /** After a failure: the control is still there, idle, back at unchecked, the DOM too. */
+      const expectRolledBack = () => {
+        expect(screen.getByRole(role)).toBe(input());
+        expectNotPending(input());
+        expect(input().checked).toBe(false);
+        expect(input()).not.toHaveAttribute("data-checked");
+        expect(committed()).toHaveTextContent("false");
+      };
+
+      it("is reported once, rolls back, and leaves the control mounted (row 9)", async () => {
+        const consoleError = silenceErrors();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
         const d = deferred();
-        const onError = vi.fn();
-        render(<Harness mode={mode} action={() => d.promise} boundary={onError} />);
+        const errors = errorProbe();
+        render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
         const user = setupUser();
 
         await user.click(input());
@@ -416,8 +429,46 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
         await act(async () => {
           d.reject(err);
         });
-        expect(onError).toHaveBeenCalledTimes(1);
-        expect(onError).toHaveBeenCalledWith(err);
+        expectReported(errors, err);
+        expect(errors.reported).toHaveBeenCalledWith(err, { component: name, scope: [] });
+        expect(reportError).not.toHaveBeenCalled();
+        expect(consoleError).not.toHaveBeenCalled();
+        expectRolledBack();
+      });
+
+      it("a synchronous throw is reported the same way", async () => {
+        const err = new Error("sync boom");
+        const errors = errorProbe();
+        const action = () => {
+          throw err;
+        };
+        render(<Harness mode={mode} action={action} errors={errors} />);
+        await setupUser().click(input());
+        expectReported(errors, err);
+        expectRolledBack();
+      });
+
+      it("goes to reportError without a provider; the control stays", async () => {
+        silenceErrors();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const err = new Error("save failed");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} />);
+        await setupUser().click(input());
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expectRolledBack();
+      });
+
+      it("reaches the Error Boundary when onError throws", async () => {
+        silenceErrors();
+        const errors = errorProbe((error) => {
+          throw error;
+        });
+        const err = new Error("save failed");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} errors={errors} />);
+        await setupUser().click(input());
+        expect(errors.reported).toHaveBeenCalledOnce();
+        expect(errors.caught).toHaveBeenCalledExactlyOnceWith(err);
         expect(screen.queryByRole(role)).not.toBeInTheDocument();
         expect(screen.getByTestId("error-catcher")).toHaveTextContent("save failed");
         expect(committed()).toHaveTextContent("false");
@@ -441,19 +492,13 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
       });
 
       // #207 (conventions 2.4.1): the native `checked` is back too, in both modes.
-      it("caught, then details.reject(): rolls back, the DOM too, without the boundary or reportError", async () => {
+      it("caught, then details.reject(): rolls back, the DOM too, and nothing is reported", async () => {
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const onError = vi.fn();
+        const errors = errorProbe();
         const d = deferred();
         render(
-          <Harness
-            mode={mode}
-            action={() => d.promise}
-            catchErrors
-            rejectCaught
-            boundary={onError}
-          />,
+          <Harness mode={mode} action={() => d.promise} catchErrors rejectCaught errors={errors} />,
         );
         const user = setupUser();
 
@@ -465,7 +510,7 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
         });
         expectNotPending(input());
         expect(screen.getByTestId("error")).toHaveTextContent("vetoed");
-        expect(onError).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expect(committed()).toHaveTextContent("false");
         expect(input().checked).toBe(false);
@@ -536,18 +581,18 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
     });
 
     renderBoth("superseded rejection", (mode) => {
-      function renderTwoClicks(onError: (error: unknown) => void) {
+      function renderTwoClicks() {
+        const errors = errorProbe();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const deferreds = sequencedDeferreds(2);
         const action = vi.fn<ActionFn>(() => deferreds.next());
-        render(<Harness mode={mode} action={action} boundary={onError} />);
-        return { deferreds, action, reportError };
+        render(<Harness mode={mode} action={action} errors={errors} />);
+        return { deferreds, action, errors, reportError };
       }
 
-      it("is reported, not thrown, when the older action rejects after the newer resolved (row 12a)", async () => {
-        const onError = vi.fn();
-        const { deferreds, action, reportError } = renderTwoClicks(onError);
+      it("is reported once and changes nothing when the older action rejects after the newer resolved (row 12a)", async () => {
+        const { deferreds, action, errors, reportError } = renderTwoClicks();
         const user = setupUser();
 
         await user.click(input());
@@ -562,17 +607,16 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
         await act(async () => {
           deferreds[0]!.reject(err);
         });
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(onError).not.toHaveBeenCalled();
+        expectReported(errors, err);
+        expect(reportError).not.toHaveBeenCalled();
         expect(screen.getByRole(role)).toBeInTheDocument();
         expect(input().checked).toBe(false);
         expectNotPending(input());
         expect(committed()).toHaveTextContent("false");
       });
 
-      it("is reported, not thrown, when the older action rejects while the newer is pending (row 12b)", async () => {
-        const onError = vi.fn();
-        const { deferreds, reportError } = renderTwoClicks(onError);
+      it("is reported once and changes nothing when the older action rejects while the newer is pending (row 12b)", async () => {
+        const { deferreds, errors, reportError } = renderTwoClicks();
         const user = setupUser();
 
         await user.click(input());
@@ -582,15 +626,14 @@ export function describeCheckableInput(config: CheckableInputConfig): void {
         await act(async () => {
           deferreds[0]!.reject(err);
         });
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(onError).not.toHaveBeenCalled();
+        expectReported(errors, err);
         expectPending(input());
 
         await act(async () => {
           deferreds[1]!.resolve();
         });
-        expect(onError).not.toHaveBeenCalled();
-        expect(reportError).toHaveBeenCalledTimes(1);
+        expectReported(errors, err);
+        expect(reportError).not.toHaveBeenCalled();
         expect(input().checked).toBe(false);
         expectNotPending(input());
         expect(committed()).toHaveTextContent("false");

@@ -2,7 +2,7 @@
 import { startTransition, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { sleep } from "./fake-api.js";
 
 function SaveButton() {
@@ -17,11 +17,10 @@ function SaveButton() {
   );
 }
 
-// Dialog.Form with a function `action` renders <form action> (React's form action, passed
-// through unwrapped, so a Server Function keeps progressive enhancement) and closes the dialog
-// once the action's transition has settled, with the submitter's value as returnValue. A name
-// containing "fail" makes the save reject: the Error Boundary inside the dialog shows the error
-// and the dialog stays open.
+// Dialog.Form with a function `action` is a Form.Root: it runs the action and closes the
+// dialog once the action has settled, with the submitter's value as returnValue. A name
+// containing "fail" makes the save reject: the dialog stays open with the typed name, and the
+// ActionErrorProvider inside the Popup (in DemoActionErrors) shows the message.
 export function DialogProfile() {
   const [name, setName] = useState("Ada Lovelace");
   return (
@@ -33,7 +32,7 @@ export function DialogProfile() {
           <Dialog.Description>
             Type a name containing &quot;fail&quot; to see a rejected save.
           </Dialog.Description>
-          <DemoErrorBoundary>
+          <DemoActionErrors>
             <Dialog.Form
               className="demo-dialog-form"
               action={async (formData) => {
@@ -56,7 +55,7 @@ export function DialogProfile() {
                 <SaveButton />
               </div>
             </Dialog.Form>
-          </DemoErrorBoundary>
+          </DemoActionErrors>
         </Dialog.Popup>
       </Dialog.Root>
       <output className="demo-readout">

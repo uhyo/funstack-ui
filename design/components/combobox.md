@@ -218,9 +218,9 @@ reason given) in exactly these cases, and nowhere else:
 The rollback write (third row) runs **after `await undefined`** in the wrapped action's `catch`:
 a `valueChangeAction` that throws synchronously (a plain function, a sync validation) otherwise
 makes the `catch` run inside `useControllableAction`'s `startTransition` callback, and the
-urgent write, a controlled parent's `setText` included, becomes a transition update
-(conventions 2.6). The yield is then followed by the rethrow, so the error still
-reaches the boundary.
+urgent write, a controlled parent's `setText` included, becomes a transition update (conventions
+2.6). The yield is then followed by the rethrow, to the hook, which reports the error
+(conventions 2.4).
 
 The library never writes the text because the **`value` prop changed** (a controlled parent
 set a new value, `defaultValue` at mount). Then the text is what the consumer passes as
@@ -853,9 +853,9 @@ Select behaves the same way: its picker closes with the pick and the Root is pen
 **A rejection** (a throw, or `details.reject()`) rolls the text and `data-selected` back (2.2;
 the rollback write leaves the transition first) and takes its route of conventions 2.4. The
 listbox stays closed: the user sees the previous value in the input and whatever the consumer
-shows for the failure (the boundary, a toast). It is not re-opened: the results it had may be
-gone, and a popup that opens by itself over a page the user has moved on from is worse than a
-value that went back.
+shows for the failure (a toast). It is not re-opened: the results it had may be gone, and a
+popup that opens by itself over a page the user has moved on from is worse than a value that
+went back.
 
 **To keep the listbox open until the save has settled**, control `open` and pass an
 `openChangeAction`: the parent is asked at the pick and adopts `false` when it wants. (`open`
@@ -1373,12 +1373,11 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    and the deferred commit hides the popup (with `transition`: its box is captured as `old`,
    types `fsui-combobox-close` and the instance type). `await save("jm")` goes on with the
    listbox closed and `P=true`. Resolves → `V="jm"`, `P=false`. Focus never moved.
-4. **Same, the save rejects.** The error reaches the boundary above `Combobox.Root` (or the
-   action called `details.reject()` and nothing does); `O` reverts to `null`; the library
-   writes `T=""` (the previous committed value's text; `reason: "dismiss"`); the listbox is
-   closed and stays closed. The rollback write ran after `await undefined`, outside the
-   transition (2.2). A controlled "update on success" parent that does not adopt: the same
-   revert without the error (5.5).
+4. **Same, the save rejects.** The error is reported (conventions 2.4), unless the action called
+   `details.reject()`; `O` reverts to `null`; the library writes `T=""` (the previous committed
+   value's text; `reason: "dismiss"`); the listbox is closed and stays closed. The rollback
+   write ran after `await undefined`, outside the transition (2.2). A controlled "update on
+   success" parent that does not adopt: the same revert without the error (5.5).
 5. **Click an option with the mouse.** `pointerdown` on the Popup prevented → no blur;
    `pointermove` had made the option active; `click` → as 3 with the `click` event in
    `details`.
@@ -1401,8 +1400,8 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
 9. **Overlap: accept A, open the listbox again, accept B before A settles.** `O="a"` then
    `O="b"`; `data-pending` on the Input throughout, and on B while the listbox is open; each
    accept closed the listbox in its own event. `T` is B's label after the second accept. A's
-   resolution is superseded. A superseded rejection (A's) is passed to `reportError` by the
-   shared hook, not to the boundary; B's outcome is unaffected (conventions 2.4).
+   resolution is superseded. A superseded rejection (A's) is reported and changes nothing: B's
+   outcome is unaffected (conventions 2.4).
 10. **Form reset.** `<form>` with `name="country"`, `V="jm"`, `T="Jamaica"`. `form.reset()`:
     the `reset` event fires before the reset algorithm, and the library writes the text mirror
     (`defaultInputValue`, `""`) into the visible input's `defaultValue` attribute right there
@@ -1440,11 +1439,11 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
     close watcher hides the popup and the fact is told; its `toggle` is queued. Enter before
     it runs: the key handler sees `:popover-open` false (section 8), commits the text in
     `flushSync` and lets the form submit with it.
-16. **A synchronously throwing `valueChangeAction`.** A plain function validates and throws.
-    The wrapper's `catch` runs inside the `startTransition` callback; it yields (`await
-    undefined`), then writes the rollback text (urgent, outside the transition: a controlled
-    `onInputValueChange` parent's `setText` stays an urgent update) and rethrows to the
-    boundary (2.2).
+16. **A synchronously throwing `valueChangeAction`.** A plain function validates and throws. The
+    wrapper's `catch` runs inside the `startTransition` callback; it yields (`await undefined`),
+    then writes the rollback text (urgent, outside the transition: a controlled
+    `onInputValueChange` parent's `setText` stays an urgent update) and rethrows to the hook,
+    which reports the error (2.2).
 
 17. **Trigger click while open, slow close.** The listbox is open, `openChangeAction(false)`
     takes 300 ms. `pointerdown` / `mousedown` prevented (focus stays in the input); the Trigger
@@ -1949,8 +1948,8 @@ machinery and no new rule:
   }}>
   ```
 
-- **Errors**: the latest dispatch's rejection reaches the boundary above the Root, a
-  superseded one goes to `reportError` (conventions 2.4). Either way only that change is undone.
+- **Errors**: every dispatch's rejection is reported (conventions 2.4), and only that change is
+  undone.
 - **Form reset** is the one absolute dispatch (`{ whole: true }`, conventions 3.3): the reset
   target (15.8) replaces the value, with `reason: "platform"` and the diff against the intended
   value in `added` / `removed`. A reset equal to the intended value is still dispatched while a
@@ -2049,15 +2048,15 @@ ARIA allows a combobox's listbox popup to be multiselectable; the APG's multi-se
 toggles with Space, which is a character in a textbox, so Enter toggles here, as it accepts in
 single mode. Toggling the active option needs no announcement from the library: its
 `aria-selected` changes under `aria-activedescendant`. A chip removed **outside the listbox**
-(Backspace, Delete, `ChipRemove`, Clear) has no such feedback, and with Backspace focus does
-not even move, so the Root announces it with `ariaNotify()` on the Input: `announceRemoved`,
-default English `"Japan removed"` (labels joined with `", "`), a built-in string under
-conventions 11. The label is the Chip's `label` prop, else the label cache's entry, else the
-chip's text read before it unmounts: its text nodes, skipping `[aria-hidden="true"]` subtrees
-and the `ChipRemove` (so a "×" in the remove button, or in an `aria-hidden` element, is not
-read), whitespace collapsed and trimmed. The removal is announced **optimistically**, in the
-event, before its action settles; a rejection brings the chip back silently (no "restored"
-announcement: the error goes to the boundary or `reportError`, as for every optimistic
+(Backspace, Delete, `ChipRemove`, Clear) has no such feedback, and with Backspace focus does not
+even move, so the Root announces it with `ariaNotify()` on the Input: `announceRemoved`, default
+English `"Japan removed"` (labels joined with `", "`), a built-in string under conventions 11.
+The label is the Chip's `label` prop, else the label cache's entry, else the chip's text read
+before it unmounts: its text nodes, skipping `[aria-hidden="true"]` subtrees and the
+`ChipRemove` (so a "×" in the remove button, or in an `aria-hidden` element, is not read),
+whitespace collapsed and trimmed. The removal is announced **optimistically**, in the event,
+before its action settles; a rejection brings the chip back silently (no "restored"
+announcement: the error is reported and the app shows its message, as for every optimistic
 change).
 
 ### 15.8 Form, `required`, `disabled`
@@ -2116,8 +2115,7 @@ Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={
    flight). Japan's resolves: both are replayed in dispatch order, `V=["jp","fr"]`, `P=false`.
 2. **The first save rejects.** As 1, but Japan's save rejects after France's resolved:
    `V=["fr"]`; the Japan chip and its hidden input are gone, the option loses `data-selected`;
-   the rejection is a superseded one and goes to `reportError`. Had Japan been the only
-   dispatch, the error would reach the boundary above the Root. The text is untouched.
+   the error is reported (conventions 2.4). The text is untouched.
 3. **Backspace.** `V=["jp","fr"]`, empty text. Backspace: dispatch `removed: ["fr"]`; the
    France chip disappears, `ariaNotify("France removed")`; `data-pending` on the Input. A
    rejection brings the chip back in its old place (`V` never changed).

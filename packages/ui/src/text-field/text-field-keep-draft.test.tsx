@@ -8,7 +8,9 @@ import { describe, expect, it, vi } from "vitest";
 import { field } from "../__tests__/drivers/text-field.js";
 import {
   deferred,
-  ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   flushMicrotasks,
@@ -345,25 +347,80 @@ renderBoth("TextField: details.keepDraft() (#300)", (mode) => {
     );
   });
 
-  it("a throw after it: the boundary, the saved text", async () => {
-    silenceErrors();
-    const onError = vi.fn();
+  // Conventions 2.4.2: a failed commit costs the user nothing they typed.
+  it.each<[string, Fn]>([
+    ["a rejection", () => Promise.reject(new Error("no"))],
+    [
+      "a synchronous throw",
+      () => {
+        throw new Error("no");
+      },
+    ],
+    [
+      "a throw after keepDraft()",
+      async (_n, details) => {
+        details.keepDraft();
+        throw new Error("no");
+      },
+    ],
+    [
+      "a throw after reject()",
+      async (_n, details) => {
+        details.reject();
+        throw new Error("no");
+      },
+    ],
+  ])("%s keeps the text like keepDraft(), and is reported once", async (_label, fail) => {
+    const consoleError = silenceErrors();
+    const errors = errorProbe();
+    const seen: TextFieldState[] = [];
+    const action = vi.fn<Fn>(fail);
     render(
-      <ErrorCatcher onError={onError}>
-        <Notes
-          mode={mode}
-          action={async (_n, details) => {
-            details.keepDraft();
-            throw new Error("no");
-          }}
-        />
-      </ErrorCatcher>,
+      <ErrorWatch probe={errors}>
+        <Notes mode={mode} action={action} seen={seen} />
+      </ErrorWatch>,
+    );
+    typeText("Report");
+    const from = seen.length;
+    blur();
+    await flushTasks(2);
+    expectReported(errors, new Error("no"));
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(field().value).toBe("Report");
+    expectUnsaved(true);
+    expect(seen.at(-1)).toMatchObject({ value: "Plan", text: "Report", pending: false });
+    expect(seen.slice(from).map((s) => s.text)).not.toContain("Plan");
+    // A blur does not try again; the commit key does.
+    blur();
+    expect(action).toHaveBeenCalledTimes(1);
+    action.mockImplementation(async () => true);
+    key("Enter");
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["Report", "Report"]);
+    expect(field().value).toBe("Report");
+    expectUnsaved(false);
+    expect(errors.reported).toHaveBeenCalledOnce();
+  });
+
+  it("a rejection after the user typed more: the newer draft stays, the error is reported", async () => {
+    const errors = errorProbe();
+    const d = deferred();
+    render(
+      <ErrorWatch probe={errors}>
+        <Notes mode={mode} action={() => d.promise} />
+      </ErrorWatch>,
     );
     typeText("Report");
     blur();
+    typeText("Reports");
+    const err = new Error("no");
+    await act(async () => d.reject(err));
     await flushTasks(2);
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("error-catcher")).toHaveTextContent("no");
+    expectReported(errors, err);
+    expect(field().value).toBe("Reports");
+    expectUnsaved(false);
+    key("Escape");
+    expect(field().value).toBe("Plan");
   });
 
   it("a reset and disabled / readOnly turning on drop it, through an edit too", async () => {

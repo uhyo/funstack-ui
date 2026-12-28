@@ -23,6 +23,9 @@ import {
   hydrateFromServer,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { EventLogProvider } from "../event-log/index.js";
 import type { EventLogEntry } from "../event-log/index.js";
@@ -955,12 +958,14 @@ describe("Menubar", () => {
       expect(isOpen("file-popup")).toBe(false);
     });
 
-    it("a rejected item action in the menu a switch left goes to reportError", async () => {
-      const report = vi.fn();
-      vi.stubGlobal("reportError", report);
-      silenceErrors();
+    it("a rejected item action in the menu a switch left is reported", async () => {
+      const errors = errorProbe();
       const save = deferred();
-      render(<Bar fileItemAction={() => save.promise} />);
+      render(
+        <ErrorWatch probe={errors}>
+          <Bar fileItemAction={() => save.promise} />
+        </ErrorWatch>,
+      );
       const user = setupUser();
       await openFile(user);
       await user.keyboard("{Enter}");
@@ -968,8 +973,7 @@ describe("Menubar", () => {
       await flushTasks(2);
       await act(async () => save.reject(new Error("save failed")));
       await flushTasks(2);
-      expect(report).toHaveBeenCalledTimes(1);
-      expect(report.mock.calls[0]![0]).toEqual(new Error("save failed"));
+      expectReported(errors, new Error("save failed"));
     });
   });
 

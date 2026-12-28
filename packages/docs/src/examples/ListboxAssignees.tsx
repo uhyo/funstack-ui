@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { Listbox } from "@funstack/ui/listbox";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Person {
@@ -50,7 +50,7 @@ export function ListboxAssignees() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Listbox.Root
           selectionMode="multiple"
           name="assignees"
@@ -77,7 +77,7 @@ export function ListboxAssignees() {
             </Suspense>
           </Listbox.List>
         </Listbox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

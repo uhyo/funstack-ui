@@ -15,7 +15,6 @@ import { describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../__tests__/cleanups.js";
 import { treeMultipleDriver, treeOpenDriver, treeSingleDriver } from "../__tests__/drivers/tree.js";
 import {
-  ErrorCatcher,
   Gate,
   deferred,
   expectNotPending,
@@ -26,6 +25,9 @@ import {
   hydrationGate,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { TYPEAHEAD_RESET_MS } from "../internal/typeahead.js";
@@ -675,21 +677,23 @@ describe("Tree (jsdom)", () => {
       expect(focused()).toBe("docs/late");
     });
 
-    it("a rejected open rolls the Row back and reaches the error boundary", async () => {
-      silenceErrors();
-      const caught = vi.fn();
+    it("a rejected open rolls the Row back and is reported", async () => {
+      const errors = errorProbe();
       const d = deferred();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <Files openChangeAction={() => d.promise} />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await setupUser().click(ind("docs"));
       expect(row("docs")).toHaveAttribute("data-open", "");
       expectPending(list());
       await act(async () => d.reject(new Error("no")));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalled();
+      expectReported(errors, expect.objectContaining({ message: "no" }));
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Tree", scope: [] });
+      expect(row("docs")).not.toHaveAttribute("data-open");
+      expectNotPending(list());
     });
 
     it("open and select are independent dispatches with independent rollbacks (walkthrough 6)", async () => {

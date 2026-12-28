@@ -623,8 +623,8 @@ resolved action: in uncontrolled mode the new value commits (conventions 2.4).
    target; react-dom's post-event restore keeps the DOM on it.
 3. Three `save` calls are in flight; `P` stays true until all three settle. The latest-dispatch
    guard commits only d. If b's promise rejects (before or after d settles), the shared hook
-   passes that error to `reportError`; the group stays on screen on d. Only d's own rejection
-   reaches the boundary (conventions 2.4, #145).
+   reports that error and the group stays on d. d's own rejection is reported too and rolls the
+   group back (conventions 2.4).
 
 Compared with Tabs' automatic activation: Tabs can switch to `activationMode="manual"` to avoid a
 round trip per arrow press; radios have no manual mode because checking on arrow *is* the native

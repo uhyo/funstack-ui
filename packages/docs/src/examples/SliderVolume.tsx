@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
 import { Slider } from "@funstack/ui/slider";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Uncontrolled, saved on release. The thumb follows the pointer (urgent); the save runs once per
 // gesture in valueCommitAction (800 ms, data-pending on the Root and the thumb). With failures on,
-// the save rejects: the error reaches the boundary and the value rolls back to where the gesture
-// started. The save goes in valueCommitAction, never in valueChangeAction (every step).
+// the save rejects: the thumb slides back to where the gesture started, and the message
+// shows below. The save goes in valueCommitAction, never in valueChangeAction (every step).
 export function SliderVolume() {
   const [fail, setFail] = useState(false);
   return (
@@ -16,7 +16,7 @@ export function SliderVolume() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} />
         Make the save fail
       </label>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Slider.Root
           className="demo-slider"
           defaultValue={40}
@@ -34,7 +34,7 @@ export function SliderVolume() {
             <Slider.Thumb className="demo-slider-thumb" />
           </Slider.Track>
         </Slider.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </div>
   );
 }

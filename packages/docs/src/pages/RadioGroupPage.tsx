@@ -84,7 +84,7 @@ export function RadioGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, RadioGroupValueChangeDetails>",
             description:
-              "Runs in the Root's transition when another radio is checked. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `next` is the value, or `null` if a form reset clears the group. Every press of an arrow key calls the action, and the latest call wins. `details.valid` is `true` if the group is valid with the next value. The action is also called if it is not ([details.valid](/components/field#details-valid)). " +
+              "Runs in the Root's transition when another radio is checked. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `next` is the value, or `null` if a form reset clears the group. Every press of an arrow key calls the action, and the latest call wins. `details.valid` is `true` if the group is valid with the next value. The action is also called if it is not ([details.valid](/components/field#details-valid)). " +
               ACTION_WAITS,
           },
           {
@@ -320,8 +320,8 @@ export function RadioGroupPage() {
             <code>data-pending</code> goes away.
           </li>
           <li>
-            If it rejects, the old radio is checked again, and the error reaches the nearest Error
-            Boundary.
+            If it rejects, the old radio is checked again, and the error goes to the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             If the user presses arrow keys quickly, each press dispatches, and only the latest value

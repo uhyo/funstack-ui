@@ -2,7 +2,7 @@ import { startTransition, useOptimistic, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Checkbox } from "@funstack/ui/checkbox";
 import { Switch } from "@funstack/ui/switch";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./switch-checkbox-demo.css";
@@ -41,9 +41,9 @@ function AutosaveDemo() {
 function RejectingDemo() {
   return (
     <section>
-      <h3>Rejecting action inside an Error Boundary</h3>
-      <p>The save rejects after 800 ms; the boundary around the switch shows the error.</p>
-      <DemoErrorBoundary>
+      <h3>Rejecting action</h3>
+      <p>The save rejects after 800 ms; the switch rolls back and the message shows below it.</p>
+      <DemoActionErrors>
         <label className="row">
           <Switch
             className="sc-switch"
@@ -51,13 +51,13 @@ function RejectingDemo() {
           />
           Beta features (always fails)
         </label>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }
 
 // #207: the uncontrolled counterpart of the veto below. The action handles its own failure and
-// calls `details.reject()`: the box rolls back as on a rejection, with no Error Boundary.
+// calls `details.reject()`: the box rolls back as on a rejection, and nothing is reported.
 function RejectDemo() {
   const [error, setError] = useState<string | null>(null);
   const saves = useRef(0);

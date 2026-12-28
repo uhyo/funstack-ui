@@ -40,10 +40,10 @@ in Slider.
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | Anatomy | `NumberField.Root` (`div[role=group]`, owns state), `NumberField.Label` (`label[for]`), `NumberField.Input` (the visible `input[type=text]` **plus** the hidden native `input[type=number]` right after it), `NumberField.Increment` / `NumberField.Decrement` (`button[type=button][tabindex=-1]`). No `Group`, `ScrubArea`, `Clear`, `Value` or `HiddenInput` parts (section 1). |
-| 2 | Two actions (Slider's pair) | `valueChangeAction(next, details)` on every **step** (each key press, each tick of a hold, each wheel event, and the parse of typed text at commit) and `valueCommitAction(next, details)` once per **gesture** (a typed text's blur or Enter, a hold's release, each key press, each wheel event, a platform reset). Both are `ChangeAction<number \| null, NumberFieldValueChangeDetails>`: awaited in the Root's transitions, `data-pending` while in flight, errors to the boundary. The save belongs in `valueCommitAction` (2.1). |
+| 2 | Two actions (Slider's pair) | `valueChangeAction(next, details)` on every **step** (each key press, each tick of a hold, each wheel event, and the parse of typed text at commit) and `valueCommitAction(next, details)` once per **gesture** (a typed text's blur or Enter, a hold's release, each key press, each wheel event, a platform reset). Both are `ChangeAction<number \| null, NumberFieldValueChangeDetails>`: awaited in the Root's transitions, `data-pending` while in flight, errors reported (conventions 2.4). The save belongs in `valueCommitAction` (2.1). |
 | 3 | Lanes | The **draft text** is urgent, internal library state (`useState`, written from the `input` event; no `inputValue` pair, no `onInputValueChange` handler (`UrgentChangeHandler`)): a controlled text input cannot follow a transition. The **value under a held button** (`live`) is urgent too (Slider 2.2, the same `held` derivation). Steps are transitions (`useActionTrigger`); the gesture's commit is the state owner's dispatch (`useControllableAction`: optimistic, latest wins). |
 | 4 | When typed text becomes a value | On **blur**, on **Enter**, and before a step (a button press or a key with an open draft parses it first). Never per keystroke: a partial text (`-`, `1,`) is not a number. Unparsable text reverts to the committed value's text at commit, with no dispatch (React Aria's rule; 4.1). |
-| 5 | Uncontrolled commit | Uncontrolled state is written when the **commit** action resolves (Slider 2.3): a rejected save rolls the text and the hidden input back to the value before the gesture, and a `valueChangeAction` consumer hears one `"dismiss"` step. A commit action that calls `details.keepDraft()` refuses without the rollback: the text stays as an unsaved draft, `data-unsaved`, and Enter tries again (4.1, conventions 2.4.2). |
+| 5 | Uncontrolled commit | Uncontrolled state is written when the **commit** action resolves (Slider 2.3): a failed save writes nothing. If it threw, or called `details.keepDraft()`, the text stays as an unsaved draft, `data-unsaved`, and Enter tries again (4.1, conventions 2.4.2). `details.reject()` rolls the text and the hidden input back to the value before the gesture, and a `valueChangeAction` consumer hears one `"dismiss"` step. |
 | 6 | Value shape | `value: number \| null` (`null` is empty; `undefined` is uncontrolled). Typed values are **neither clamped nor snapped** (the platform's rule for `type=number`): `min` / `max` / `step` are native constraints on the hidden input (`rangeUnderflow`, `rangeOverflow`, `stepMismatch`, the browser's message). **Stepping** clamps and snaps with the spec's `stepUp()` semantics (5.5). Every value the field commits or steps to is rounded to the format's `maximumFractionDigits`, so the text, the value and `FormData` agree (5.4; typed and stepped values alike). |
 | 7 | Numbers | `format: Intl.NumberFormatOptions` (`decimal`, `percent`, `currency`, `unit`), `locale` (default: the runtime's locale, with a dev warning when the document's `lang` disagrees and no `locale` was given). Parsing is library code driven by `formatToParts`: the locale's decimal, group, sign, percent, currency, unit and literal symbols and its digits; full-width digits accepted; **strict grouping** (a group separator must sit before the decimal separator and be followed by a whole group, so `1,5` under `en` is unparsable, not `15`); accounting parentheses and U+2212 as minus; percent scales by 100. Affixes (currency, unit, percent, literals) are stripped **at the edges only**, in every display the formatter has (`EUR`, `€`, `euros`, `km`, `kilometers`), case-insensitively; the number core stays strict (section 5.3). |
 | 8 | Keyboard | ArrowUp / ArrowDown `± step`; PageUp / PageDown and Shift+Arrow `± largeStep` (default `10 × step`); Home / End to `min` / the **largest on-grid value `≤ max`**, **only when that bound is set** and only without Shift (Shift+Home / Shift+End stay text selection); Ctrl / Meta / Alt combinations are the browser's; Enter commits (and lets the form's implicit submission post the committed value, which needs a submit button in the form, 4.1); Escape reverts an edited draft and consumes the key (4.2); every other key is native text editing. Each key press is a one-step gesture (step + commit), auto-repeat included (4.2). |
@@ -158,9 +158,9 @@ is emitted for a `<button>` only); `Root` any element. Library-controlled attrib
 | State | Owner | Kind | Lane | Library-owned or browser-owned |
 | --- | --- | --- | --- | --- |
 | `value` (committed, optimistic) | Root, `useControllableAction<number \| null>` with `valueCommitAction` as its action | the number the field holds | **transition** (optimistic through `useOptimistic`) | Library-owned; residual browser paths: text typed before hydration and Firefox restoration (mount reconciliation), form reset. Uncontrolled state is written when a gesture's commit resolves (2.3). |
-| `draft` | Root, `useState<string \| null>` | the text the user is editing, `null` when the input shows the formatted value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action: it is not a number until it is parsed. Cleared by every commit of a valid typed value, every step, a reset and a rollback; an uncontrolled commit of an invalid typed value keeps it, and a commit action that calls `details.keepDraft()` gets it back when it settles (4.1). While a commit has left it in the field it is a kept draft and `state.unsaved` is `true` (conventions 3.3.1 rule 11). |
+| `draft` | Root, `useState<string \| null>` | the text the user is editing, `null` when the input shows the formatted value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action: it is not a number until it is parsed. Cleared by every commit of a valid typed value, every step, a reset and a rollback; an uncontrolled commit of an invalid typed value keeps it, and a commit action that throws or calls `details.keepDraft()` gets it back when it settles (4.1). While a commit has left it in the field it is a kept draft and `state.unsaved` is `true` (conventions 3.3.1 rule 11). |
 | `live` | Root, `useState<{ value: number \| null } \| null>` (boxed: `null` is a value) plus a ref | the value the current gesture has reached | **urgent** | Library-owned, internal (Slider 2.2): the value under a held button or the value a key press produced, before anything has committed. Shown while `held`. |
-| step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; the latest run's rejection goes to React, older ones are surfaced (conventions 3.4). |
+| step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; every run's rejection is reported (conventions 2.4). |
 | `hold` | Root, `useState<"increment" \| "decrement" \| null>` | a button is held (pointer captured, timers running) | urgent | Internal; not exposed (`:active` on the button is the platform's). |
 | `stepHeld` | Root, `useState<boolean>` | a step was taken and its gesture's commit has not been dispatched yet | urgent | Slider's flag: keeps `live` on screen between a step and its commit when no step transition runs. |
 | `pendingSource` | Root, `useState<"input" \| "increment" \| "decrement" \| null>` | where the latest step or commit came from | urgent | `data-pending` on that button while the Root is pending; the Input always carries the Root's pending. |
@@ -180,7 +180,7 @@ snap the text back between ticks. So:
 | Called | on every step: the parse of typed text at commit, each key press, each tick of a hold, each wheel event, each platform change, the `"dismiss"` notice (a revert, the end of a kept draft, 4.1) | once per gesture: the typed text's blur or Enter, a hold's release, each key press, each wheel event, each platform change |
 | Lane | transition, through the Root's step transition (`useActionTrigger`) | transition, through the Root's commit dispatch (`useControllableAction`) |
 | Awaited, pending | yes; `data-pending` while any step is in flight | yes; `data-pending` while the commit is in flight |
-| Optimistic | none of its own (the input shows `live`, 2.2) | `setOptimistic(next)`: the text and the hidden input keep the gesture's value through the save and revert on rejection |
+| Optimistic | none of its own (the input shows `live`, 2.2) | `setOptimistic(next)`: the text and the hidden input keep the gesture's value through the save and revert on `details.reject()` |
 | Uncontrolled state | **not written** | written when it resolves (latest wins) |
 | Meant for | adopting the value in a controlled parent (`setPrice(next)` in the sync prefix), a live total, cheap synchronous work | saving: a Server Function, a fetch, `requestSubmit()` |
 
@@ -246,14 +246,12 @@ is still not written (4.1), and with no `valueCommitAction` its commit dispatche
 shows no `data-pending` (conventions 3.3.1 rule 10; `valueChangeAction` still hears it). Consequences of a `valueCommitAction`, documented on the component
 page:
 
-- A rejected `valueCommitAction` (a failed save) rolls the text and the hidden input back to the
-  value before the gesture in uncontrolled mode; a controlled parent gets the same by adopting
-  on success only. As in Slider, the rejection reaches the boundary above the Root, which
-  replaces it; the visible rollback (the text re-formatting) happens with an update-on-success
-  parent whose commit action catches its own failure, or a non-adopting parent.
-- A `valueCommitAction` that calls `details.keepDraft()` refuses too, but the text stays: what
-  the gesture reached is put back as a kept draft, `data-unsaved`, and nothing is rolled back
-  on screen (4.1, "A refused commit that keeps the draft").
+- A `valueCommitAction` that calls `details.reject()` rolls the text and the hidden input back
+  to the value before the gesture in uncontrolled mode; a controlled parent gets the same by
+  adopting on success only.
+- A `valueCommitAction` that throws, or calls `details.keepDraft()`, writes nothing either, but
+  the text stays: what the gesture reached is put back as a kept draft, `data-unsaved`, and
+  nothing is rolled back on screen (4.1, "A refused commit that keeps the draft").
 - `valueChangeAction` resolving changes no library state; it is the preview channel.
 - A typed value that is invalid at its commit is not written: the text stays a draft and the
   value before the gesture stays the saved one (4.1; conventions 3.3.1).
@@ -288,12 +286,12 @@ The paths:
 - A hold: at the press the base is resolved and a gesture opens at the shown value with `live`
   set to it (a press whose first tick steps nothing shows the current value); a `step` per tick,
   `commit` at the release.
-- The wrapped commit action is Slider's: on a rejection in uncontrolled mode, for the latest
-  commit only, `await undefined` (leave the transition, conventions 2.6), then
-  `step(committed, null, "dismiss", undefined)`, then rethrow. A commit refused with
-  `details.keepDraft()` (the latest one, with no draft open) takes the other branch, in both
-  modes: no `"dismiss"` step; the draft is set to the gesture's text and the hidden input to
-  its number (4.1).
+- The wrapped commit action is Slider's: on a `details.reject()` in uncontrolled mode, for the
+  latest commit only, `await undefined` (leave the transition, conventions 2.6), then
+  `step(committed, null, "dismiss", undefined)`, then rethrow. A commit that threw or was
+  refused with `details.keepDraft()` (the latest one, with no draft open) takes the other
+  branch, in both modes: no `"dismiss"` step; the draft is set to the gesture's text and the
+  hidden input to its number (4.1).
 
 `details.source` is `null` for `"platform"` and `"dismiss"` dispatches. `details.event` is the
 DOM event of the gesture where one exists: the `focusout` or Enter `keydown` of a typed value,
@@ -533,27 +531,27 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
     text on screen. When the kept draft ends, the hidden input returns to the shown value.
   - a second blur or Enter on the unchanged, still invalid draft dispatches nothing;
   - Escape reverts it (4.2); a step uses it as the base and replaces it (5.5); a valid typed
-    value commits normally; a reset, `disabled` or `readOnly` drops it; a rejection of the
-    invalid dispatch (a throw or `details.reject()`) drops it and shows the saved number;
-  - **the preview channel ends on the shown value.** `valueChangeAction` heard the typed
-    number, so when a kept draft ends without a step of its own (Escape, `disabled` or
-    `readOnly` turning on, a reset whose target is the shown number and which therefore
-    dispatches nothing, or the rejection of its own dispatch) it hears one `"dismiss"` step
-    (`source: null`, `event: undefined`) carrying the shown number, after the hidden input has
-    returned to it. An edit sends none (the draft becomes an ordinary one, never previewed); a
-    step, a valid typed commit and a reset that dispatches report themselves. A rejection
-    sends none when the user typed again meanwhile (the draft stays) or a writing commit came
-    after it. When a writing commit is still in flight at that rejection, the notice waits
-    for it: if it rejects, its own revert is the one `"dismiss"`; if it resolves, the notice
-    carries its value then. So a writing commit and a kept draft that both reject send exactly
-    one `"dismiss"`, of the saved number. Like the writing path's revert, the notice leaves
-    the commit transition first (one `await`, conventions 2.6).
-  The Root and the Input carry `data-unsaved` from the settle of that dispatch, through an
-  edit of the kept draft, until the draft is cleared (conventions 3.3.1 rule 11).
-  A later commit that fails therefore rolls back to the saved number, not to the invalid one.
-  Steps (keys, buttons, wheel) have no draft and are written as before. Controlled mode is
-  unchanged: the draft is cleared and the parent decides. `"platform"` values (reset, mount)
-  are written whatever their validity.
+    value commits normally; a reset, `disabled` or `readOnly` drops it; a `details.reject()` of
+    the invalid dispatch drops it and shows the saved number (a throw keeps it, and is
+    reported);
+  - **the preview channel ends on the shown value.** `valueChangeAction` heard the typed number,
+    so when a kept draft ends without a step of its own (Escape, `disabled` or `readOnly`
+    turning on, a reset whose target is the shown number and which therefore dispatches nothing,
+    or the `details.reject()` of its own dispatch) it hears one `"dismiss"` step (`source:
+    null`, `event: undefined`) carrying the shown number, after the hidden input has returned to
+    it. An edit sends none (the draft becomes an ordinary one, never previewed); a step, a valid
+    typed commit and a reset that dispatches report themselves. A refusal sends none when the
+    user typed again meanwhile (the draft stays) or a writing commit came after it. When a
+    writing commit is still in flight at that refusal, the notice waits for it: if it is refused
+    too, its own revert is the one `"dismiss"`; if it resolves, the notice carries its value
+    then. So a writing commit and a kept draft that both call `details.reject()` send exactly
+    one `"dismiss"`, of the saved number. Like the writing path's revert, the notice leaves the
+    commit transition first (one `await`, conventions 2.6). The Root and the Input carry
+    `data-unsaved` from the settle of that dispatch, through an edit of the kept draft, until
+    the draft is cleared (conventions 3.3.1 rule 11). A later commit that fails therefore rolls
+    back to the saved number, not to the invalid one. Steps (keys, buttons, wheel) have no draft
+    and are written as before. Controlled mode is unchanged: the draft is cleared and the parent
+    decides. `"platform"` values (reset, mount) are written whatever their validity.
 - The rounding of 5.4 applies before the comparison with the shown value and before the
   dispatch.
 
@@ -1245,13 +1243,12 @@ step transition) can key a type map on them. A rollback carries no types.
 1. **Typed, saved, failed.** `defaultValue={1}`, `valueCommitAction` rejects after 800 ms. The
    user types `5`, presses Tab: `focusout` → parse `5` → `step(5)` (text `5`, hidden `5`,
    `valueChangeAction(5)` if given) → `commit`: `setOptimistic(5)`, `data-pending` on Root and
-   Input, `source: "input"`. The user keeps tabbing; 800 ms later the rejection: the catcher
-   above the Root receives it; the field is **unmounted** with the boundary (Slider 2.3). Same
-   with an update-on-success parent that catches inside its action: `data-pending` leaves, the
-   text re-formats to `1`, the hidden input re-applies `1`, `valueChangeAction(1, { reason:
-   "dismiss" })` is **not** dispatched (controlled). Uncontrolled with the failure caught
-   inside the action: the action resolves, so `5` commits (conventions 2.4; the docs repeat
-   it).
+   Input, `source: "input"`. The user keeps tabbing; 800 ms later the rejection: it is reported,
+   `data-pending` leaves, the text stays `5` as a kept draft (`data-unsaved`), the value is
+   still `1`, and Enter saves `5` again. Had the action called `details.reject()` instead: the
+   text re-formats to `1`, the hidden input re-applies `1`, and `valueChangeAction(1, { reason:
+   "dismiss" })` is dispatched (uncontrolled only). A failure caught inside the action with
+   neither call: the action resolves, so `5` commits (conventions 2.4; the docs repeat it).
 2. **A hold with a live total.** Controlled adopt-steps parent: `valueChangeAction={(n) =>
    { setQty(n); }}`, the total `qty × price` rendered from a resource that suspends per `qty`.
    Press `+` and hold: `hold = "increment"`, step `2` (text `2`, hidden `2`, a step transition
@@ -1264,7 +1261,7 @@ step transition) can key a type map on them. A rollback carries no types.
 3. **Typing while a save is pending.** Commit `5` (slow save pending). The user focuses the
    field and types `6`: urgent, the draft shows at once. Blur: `step(6)` + `commit(6)`
    supersedes; the first save's result is ignored for the uncontrolled write (its rejection
-   would be passed to `reportError`, conventions 2.4). `data-pending` stays on until the latest settles.
+   would be reported, conventions 2.4). `data-pending` stays on until the latest settles.
 4. **Enter in a `Form.Root`.** Type `12`, press Enter: `keydown` → `step(12)` + `commit(12)` (the
    sync render writes the hidden input before the key's default action) → the implicit
    submission runs the Form's action with `quantity=12`; the commit action (if any) and the

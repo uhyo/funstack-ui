@@ -7,6 +7,8 @@ import { useActionTrigger } from "./use-action-trigger.js";
 import type { ActionTrigger } from "./use-action-trigger.js";
 
 export interface PureTriggerOptions {
+  /** The public part name (`"Menu.Item"`), for the error report (conventions 2.4.3). */
+  readonly part: string;
   /** The part's `whilePending` prop. */
   readonly whilePending: WhilePending | undefined;
   /**
@@ -54,6 +56,7 @@ export interface PureTrigger extends ActionTrigger {
 export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
   const ignoring = (options.whilePending ?? options.defaultWhilePending) === "ignore";
   const { pending, run, ignoresNow } = useActionTrigger({
+    part: options.part,
     openGeneration: options.openGeneration,
     ignoreWhilePending: ignoring,
   });

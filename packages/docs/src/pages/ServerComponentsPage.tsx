@@ -162,8 +162,8 @@ import { saveOpenSections } from "./actions"; // "use server"
       <p>
         On the server, <code>details</code> has no <code>event</code> and no <code>reject</code>,
         because neither can be sent. A Server Function refuses a change by throwing, and the error
-        reaches the nearest Error Boundary. In a production build, the boundary cannot show the
-        message, because{" "}
+        goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>. In a production
+        build, it cannot show the message, because{" "}
         <a href="/concepts/nextjs#errors-in-production">React does not send it to the browser</a>.
       </p>
       <p>

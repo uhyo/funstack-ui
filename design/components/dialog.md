@@ -33,7 +33,7 @@ when the content is ready.
 | 6 | Content mounting | Library mode: Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">` (conventions 3.7, boolean only). Unmount is deferred until the dialog's exit animations finish so a fading dialog is never empty. JS-free mode: always mounted (the markup must be complete before hydration). |
 | 7 | Initial focus | `initialFocus` on Popup (a ref or a selector). The library writes `autofocus` on the resolved element through the DOM right before `showModal()` and lets the platform's dialog focusing steps run; it never calls `.focus()` on open. Return focus is the platform's; the library only handles "the opener is gone". |
 | 8 | Dismissal | Escape and Android back are the platform's and cannot be disabled in v0 (the anti-abuse rule allows one veto per activation, which is not an API). `lightDismiss` on Popup (default `false`) closes on a backdrop click through JS `pointerdown` + `click` listeners: both the press and the click must land outside, as native `closedby="any"` requires. `experimental_closedBy` on Popup renders `closedby="any" \| "closerequest"` and skips the JS where `closedBy` is implemented. A right- or middle-click outside also closes a `lightDismiss` dialog, in every engine and on both paths (7, #292). |
-| 9 | Forms | `Dialog.Form` renders `<form method="dialog">` (JS-free: submit closes with the submitter's `value` as `returnValue`; library mode: the submit is intercepted and closes through the Root) or, with `action`, `<form action={action}>` plus a status watcher that closes the dialog (through the Root in library mode) when the action's transition settles. The action is passed through unwrapped, so a Server Function keeps React's progressive enhancement. Field errors are not a Form prop: render the form as a `Form.Root` (`render={<Form.Root errors={state.errors} />}`), and the settle close then waits for a result with no field error (#59). `Dialog.Close action` is the single-button form of the same thing. |
+| 9 | Forms | `Dialog.Form` renders `<form method="dialog">` (JS-free: submit closes with the submitter's `value` as `returnValue`; library mode: the submit is intercepted and closes through the Root) or, with a function `action`, a `Form.Root` plus a status watcher that closes the dialog (through the Root in library mode) when the action settles without an error. The action is passed through unwrapped, so a Server Function keeps React's progressive enhancement. Field errors are not a prop of the part: pass them with `render={<Form.Root errors={state.errors} />}`, and the settle close then waits for a result with no field error (#59). `Dialog.Close action` is the single-button form of the same thing. |
 | 10 | Animation | Enter and exit with CSS (`@starting-style`, `transition-behavior: allow-discrete`, `overlay`); the CSS exit is a progressive enhancement (instant in Firefox). Popup renders `<ViewTransition>` and takes `transition`: it animates the opening commit (content mount plus `showModal()`), content changes while open, and **every library-driven close** (Close, Form, foreign close command, controlled close) in all three engines; dismissals animate with CSS only. |
 | 11 | Scroll lock | CSS only, documented: `html:has(dialog:modal) { overflow: hidden }` with `scrollbar-gutter: stable`. No attribute on `<html>`, no JS. |
 | 12 | Directives | Every part file is `"use client"` (context for ids and mode). "JS-free" means no behaviour JS runs for the interaction and the markup works before hydration, as in Accordion. |
@@ -975,23 +975,21 @@ owns (it closes the dialog with no user code), so the default is `"ignore"`, als
 that is given an `action` (mixed ownership: the consumer's function, then the library's close):
 a repeated click, Enter or Space while the Close's own action is pending is ignored (the click
 is `preventDefault()`ed) and the button renders `aria-disabled="true"` for as long as it shows
-`data-pending`, which spans the action and the close commit (not while natively disabled, conventions 1.2). Without `action` the prop has no
-effect: a repeated click finds `false` already intended and does nothing. With
-`whilePending="run"` every click runs the action again in the part's transition: `data-pending`
-until every run has settled, **no** `aria-disabled` from pending. The close is requested once,
-when the last run in flight settles, and only if the latest run resolved, in library and
-JS-free mode alike, and
-still dropped for a stale open as below. So a rejection leaves the dialog open in both modes. An
-older run's rejection goes to `reportError`, the latest one's to the boundary above the Close
-(conventions 2.4, #145). Without `action` the prop has no effect: nothing of
-the part's own is pending, and a repeated click finds the close already intended.
+`data-pending`, which spans the action and the close commit (not while natively disabled,
+conventions 1.2). Without `action` the prop has no effect: a repeated click finds `false`
+already intended and does nothing. With `whilePending="run"` every click runs the action again
+in the part's transition: `data-pending` until every run has settled, **no** `aria-disabled`
+from pending. The close is requested once, when the last run in flight settles, and only if the
+latest run resolved, in library and JS-free mode alike, and still dropped for a stale open as
+below. So a rejection leaves the dialog open in both modes. Every run's rejection is reported
+(conventions 2.4). Without `action` the prop has no effect: nothing of the part's own is
+pending, and a repeated click finds the close already intended.
 
-**Rejection and veto.** The action rejects: nothing was dispatched, the dialog stays open, the
-error reaches the boundary nearest the Close. `openChangeAction(false)` rejects: the dialog is
-still open (nothing was closed); the error reaches the boundary above Root, which unmounts the
-component and thereby removes (closes) the dialog; caught inside, it resolves, commits `false`
-and closes. A controlled parent that keeps `open={true}`: snap-back, the dialog stays open (a
-real veto, 2.3).
+**Rejection and veto.** The action rejects: nothing was dispatched, the dialog stays open with
+focus on the Close, and the error is reported (conventions 2.4). `openChangeAction(false)`
+rejects: the same, the dialog is still open (nothing was closed); caught inside, it resolves,
+commits `false` and closes. A controlled parent that keeps `open={true}`: snap-back, the dialog
+stays open (a real veto, 2.3).
 
 **A stale close is dropped** (the Popover 3.4 rule). If the user dismissed the dialog (Escape)
 and opened it again while the action ran, the continuation would close the new open. The
@@ -1028,32 +1026,36 @@ export interface DialogFormProps
    * unwrapped so React's progressive enhancement is kept; the dialog closes with the submitter's
    * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in
    * library mode through the Root (`openChangeAction(false)` awaited, view transition if set),
-   * in JS-free mode with `close(value)`. A rejection leaves the dialog open. Without `action`
-   * the form renders `method="dialog"`: submitting closes the dialog, natively in JS-free mode
+   * in JS-free mode with `close(value)`. The form is then a `Form.Root`: an action that throws or
+   * rejects leaves the dialog open with its values and is reported to the nearest
+   * `ActionErrorProvider` (conventions 2.4). Without `action` the form renders `method="dialog"`: submitting closes
+   * the dialog, natively in JS-free mode
    * and through the Root in library mode (a `preventDefault()` in your own `onSubmit` blocks
-   * both; `stopPropagation()` there leaves the close to the browser, reported as a dismissal).
+   * both; `stopPropagation()` there leaves the close to the browser, reported to `onOpenChange`
+   * as a fact).
    * A string `action` (a URL) is a plain navigating form.
    */
   action?: string | ((formData: FormData) => unknown);
   /**
    * With a function `action`: close the dialog once the action's transition settles without
-   * throwing and, when this form is rendered as a `Form.Root`
-   * (`render={<Form.Root errors={state.errors} error={state.error} />}`), with no error: a
+   * throwing and with no error in the form (pass them with
+   * `render={<Form.Root errors={state.errors} error={state.error} />}`): a
    * settle whose `errors` has a non-empty entry (hidden stale ones included) or whose
-   * form-level `error` is not empty (the `autoReset` rule, field-form.md 3.7) keeps the dialog
-   * open; the Form focuses the first errored field or announces the form-level error.
-   * Default `true`.
+   * form-level `error` is not empty (the `autoReset` rule) keeps the dialog open; the Form
+   * focuses the first errored field or announces the form-level error.
    *
-   * Without a `Form.Root` the library never sees a result, so any settle that does not throw
-   * counts, including a `useActionState` result that reports errors: render the form as a
-   * `Form.Root` to route them, throw to keep the dialog open, or set `closeOnSettle={false}`
+   * Without `errors` and `error` the library never sees a result, so any settle that does not
+   * throw counts, including a `useActionState` result that reports errors: pass them as above,
+   * throw to keep the dialog open, or set `closeOnSettle={false}`
    * and close it yourself (a `Dialog.Close`, a submit button in a separate `method="dialog"`
    * form, or a controlled `open`). A `formMethod="dialog"` submitter inside this form cannot
    * close it: React prevents every submit of a form with a function `action` and runs the
    * action again.
    *
    * The dialog is not closed either when it was closed (Escape, a Close part) while the action
-   * ran, also if the user re-opened it meanwhile (section 8.1).
+   * ran, also if the user re-opened it meanwhile.
+   *
+   * @defaultValue `true`
    */
   closeOnSettle?: boolean;
   /**
@@ -1161,11 +1163,11 @@ The Popup never carries `data-pending` (it is a content region, conventions 4.3)
   optimistic reverts; uncontrolled committed state was never written; the dialog never opened,
   nothing in the DOM to roll back. Caught-inside variant: resolves, commits, opens.
 - **Part-initiated `openChangeAction(false)` rejects.** The dialog is still open (nothing was
-  closed). The error reaches the boundary above Root, which unmounts the component, and the
-  removal closes the dialog (the platform removes a disconnected dialog from the top layer
-  without a `close` event). Caught inside: resolves, commits `false`, closes.
-- **`onOpenChange` throws, or its promise rejects.** `reportError`; the dialog is closed and
-  the UI is untouched. A request a fact superseded that later rejects goes to `reportError` too.
+  closed) and stays open with its content; the error is reported. Caught inside: resolves,
+  commits `false`, closes.
+- **`onOpenChange` throws, or its promise rejects.** `reportError`; the dialog is closed and the
+  UI is untouched. A request a fact superseded that later rejects is an action error: it is
+  reported (conventions 2.4).
 - **Controlled veto of an open** (parent does not adopt `true`): optimistic shows the Trigger
   open while pending, then snaps back; the dialog never opened.
 - **Controlled veto of a part-initiated close**: snap-back; the dialog stays open (a real veto,
@@ -1537,37 +1539,37 @@ the exit uses controlled inputs or `useActionState`, the usual React answer.
 
 **`closeOnSettle`** (default `true`) is whether the settle close happens at all. It exists
 because "settled" is not "succeeded": an action wired through `useActionState` that *returns*
-validation errors instead of throwing settles its transition normally, and a plain `Dialog.Form`
-never sees the result, so with the default the dialog closes with the errors unseen. The answer
-for a form with field errors is the **`Form.Root` composition** (#59):
-`<Dialog.Form action={dispatch} render={<Form.Root errors={state.errors} />}>`. `Form.Root`
-then runs the action, routes the errors to the Fields and resets only on a clean settle
+validation errors instead of throwing settles its transition normally, and a `Dialog.Form` that
+is not given them never sees the result, so with the default the dialog closes with the errors
+unseen. The answer for a form with field errors is the **`Form.Root` composition** (#59):
+`<Dialog.Form action={dispatch} render={<Form.Root errors={state.errors} />}>`. `Form.Root` then
+runs the action, routes the errors to the Fields and resets only on a clean settle
 (field-form.md 3), and `Dialog.Form`'s settle close becomes **error-aware**: a child rendered
-among the form's children reads the `FormContext` (present exactly when the form is a
-`Form.Root`, in either orientation of the composition) and the close is requested only when
-the form has no error at the settle commit (no non-empty entry in `errors`, hidden stale entries
-included, and an empty form-level `error`: the one predicate of field-form.md 3.7, which
+among the form's children reads the `FormContext` (present for every function `action`, because
+the part renders a `Form.Root` itself when `render` does not) and the close is requested only
+when the form has no error at the settle commit (no non-empty entry in `errors`, hidden stale
+entries included, and an empty form-level `error`: the one predicate of field-form.md 3.7, which
 `autoReset` uses too), so "reset" and "close" never disagree; a settle with errors keeps the
 dialog open while `Form.Root` focuses the first errored field. Three outcomes: the action throws
-(the dialog stays open with its values, the error is reported, conventions 2.4), returns errors (open, values kept,
-first errored field focused, nothing reset), or settles clean (`Form.Root` resets, then the
-settle close through the Root with `reason: "activate"` and the submitter's `value`). The reset
-runs in the settle effect and the close commits later, so an exit animation shows the fields at
-their defaults, as React's own path already does for a plain `Dialog.Form` (below); with the
-default content mounting the next open mounts fresh fields anyway, so a consumer whose exit is
-visible passes `autoReset={false}` on the `Form.Root` element (keep the default with
-`keepMounted`). The composition **needs a function `action`**: without one `Form.Root` owns
-`method` and removes the `"dialog"` `Dialog.Form` passed (merge-props' owned-key rule), leaving
-a GET-navigating form; the library warns in development.
+(the dialog stays open with its values, the error is reported, conventions 2.4), returns errors
+(open, values kept, first errored field focused, nothing reset), or settles clean (`Form.Root`
+resets, then the settle close through the Root with `reason: "activate"` and the submitter's
+`value`). The reset runs in the settle effect and the close commits later, so an exit animation
+shows the fields at their defaults, as React's own path already does for a plain `Dialog.Form`
+(below); with the default content mounting the next open mounts fresh fields anyway, so a
+consumer whose exit is visible passes `autoReset={false}` on the `Form.Root` element (keep the
+default with `keepMounted`). The composition **needs a function `action`**: without one
+`Form.Root` owns `method` and removes the `"dialog"` `Dialog.Form` passed (merge-props'
+owned-key rule), leaving a GET-navigating form; the library warns in development.
 
-Without a `Form.Root`, throwing keeps the dialog open (below); otherwise set
+Without `errors` and `error`, throwing keeps the dialog open (below); otherwise set
 `closeOnSettle={false}`, and the Form neither records an intent nor closes anything: the
-consumer closes when the returned state says so (a `<Dialog.Close>` next to the errors, a
-submit button in a separate `method="dialog"` form, or `setOpen(false)` from the controlled
-parent once `state.ok`). A `formMethod="dialog"` submitter *inside* the action form is not an
-option: React prevents every submit of a form with a function `action` and runs the action
-again, so it neither closes the dialog nor reaches the Popup's listener as a closing submit
-(reviewer probe P8; an older version of this text suggested it).
+consumer closes when the returned state says so (a `<Dialog.Close>` next to the errors, a submit
+button in a separate `method="dialog"` form, or `setOpen(false)` from the controlled parent once
+`state.ok`). A `formMethod="dialog"` submitter *inside* the action form is not an option: React
+prevents every submit of a form with a function `action` and runs the action again, so it
+neither closes the dialog nor reaches the Popup's listener as a closing submit (reviewer probe
+P8; an older version of this text suggested it).
 
 **A close since the submit blocks the settle close.** The Form listens to the dialog's `close`
 event and remembers whether the dialog closed after the last `submit`; the settle close is
@@ -1581,7 +1583,16 @@ re-opened. The flag is reset by the next `submit`. In every case the action stil
 completion; `closeOnSettle` and the flag only decide whether the Form closes afterwards.
 
 An action that throws is caught by the `Form.Root` the part renders (conventions 2.7): the
-dialog stays open with its values and the error is reported (conventions 2.4).
+dialog stays open with its values and the error is reported (conventions 2.4). With overlapping
+submissions the newest one decides. A component or function `render` draws its own form, so it
+must render a `Form.Root` for this (a development error says so if it does not); a `<form>`
+element is replaced by one. `<Form.Root render={<Dialog.Form />}>` with one `action` is one
+Form.Root, not two: the part finds the outer one through a context that holds its `action`. That
+context is empty among the form's children, so a `Dialog.Form` portalled out of a form with the
+same `action` has its own `Form.Root`. The form carries `Form.Root`'s `data-pending`. An
+`action` that changes between a function and no function (or a string) changes what the part
+renders, so the form remounts and typed text is lost: pass the function from the first render
+on.
 
 What this is not: an `action` prop in the conventions' sense. It is React's own form action, with
 React's own pending channel (`useFormStatus`), and the Form part only observes it. The dialog's
@@ -1799,8 +1810,8 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    then through the content render. The Trigger spins for the whole time; the dialog appears
    once, complete. A controlled parent follows "update on success" (`startTransition(() =>
    setOpen(true))` after the await).
-3. **Open rejects.** `O=true` while pending, then the error reaches the boundary above Root;
-   `O` reverts; `setInternal` never ran; the dialog never opened. Trigger loses `data-open` and
+3. **Open rejects.** `O=true` while pending, then the error is reported (conventions 2.4); `O`
+   reverts; `setInternal` never ran; the dialog never opened. Trigger loses `data-open` and
    `data-pending` in the same commit. Caught-inside variant: resolves, commits, opens.
 4. **Escape.** Dialog open (`C=true`). Escape → close request → `cancel` (the library does not
    prevent it) → the platform closes the dialog and restores focus to the Trigger → `close`
@@ -1817,10 +1828,8 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    Documented as the consequence of not adopting `false`; not a veto.
 6. **Close part with `action` (Delete confirmation), action rejects.** Click "Delete" →
    `preventDefault` (cancels the command) → the Close part's transition: `data-pending` on the
-   button, `await deleteItem()` → rejects → the error reaches the boundary nearest the Close part
-   (inside the dialog if the consumer placed one there; else above Root, which unmounts and
-   therefore closes the dialog). `requestClose` never ran; `openChangeAction` never ran; a
-   surviving dialog stays open.
+   button, `await deleteItem()` → rejects → the error is reported (conventions 2.4), the button
+   is idle again. `requestClose` never ran; `openChangeAction` never ran; the dialog stays open.
 7. **Form with a Server Function, success.** Submit → React runs the action; `useFormStatus().pending`
    true in the watcher and in the consumer's SubmitButton → the action resolves and React
    revalidates, say, a list that suspends → pending stays true until that content commits → the
@@ -1835,11 +1844,11 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    the fact supersedes the close (13). Click Trigger: `O=false`, so it is a real dispatch:
    `O=true`, types added, action awaited; when it resolves, `C=true` and the apply effect calls
    `showModal()`. The superseded close's resolution changes nothing; its rejection, if any, is
-   passed to `reportError` (conventions 2.4). The Trigger shows `data-open` and `data-pending`
-   from the click until the re-open commits (4.2). Variant: an Escape during a `Dialog.Form`
-   save, then a re-open. When the save settles the Form's watcher does **not** close the
-   dialog again, because the dialog was closed since the submit (8.1). `openChangeAction` ran
-   for the opens only; `onOpenChange` heard the dismissal.
+   reported (conventions 2.4). The Trigger shows `data-open` and `data-pending` from the click
+   until the re-open commits (4.2). Variant: an Escape during a `Dialog.Form` save, then a
+   re-open. When the save settles the Form's watcher does **not** close the dialog again,
+   because the dialog was closed since the submit (8.1). `openChangeAction` ran for the opens
+   only; `onOpenChange` heard the dismissal.
 9. **Pre-hydration click, then hydration.** Server HTML: Trigger with `command="show-modal"`,
    empty `<dialog>`. Click → native open, focus on the dialog element, page inert. Hydration:
    React warns about the `open` attribute (suppressed) → the Popup's mount effect finds
@@ -1891,15 +1900,14 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
 13. **Dismissal during a pending part-initiated close.** As 11 with a slow
     `openChangeAction(false)`: `O=false`, `P=true`, `C=true`, the dialog still open. Escape →
     the platform closes it and restores focus → `close` event: not the library's own
-    (`libraryClose` unset) → the part's pending `returnValue` is dropped → the fact: the
-    pending close is superseded, `C=false` urgently (uncontrolled), `onOpenChange(false, {
-    reason: "dismiss", returnValue: "" })` at once; `held` may be set for the CSS fade. The
-    consumer heard `openChangeAction(false, "activate")`, then `onOpenChange(false,
-    "dismiss")`. Whatever the action then does changes nothing: adopted or vetoed, the dialog
-    stays closed (a controlled parent already adopted the fact; one that refuses the fact gets
-    the re-open of 5); a rejection goes to `reportError`. `P` stays until it settles. If the
-    Trigger re-opens the dialog before the action settles (8), the dialog ends open, which is
-    what the user asked for last.
+    (`libraryClose` unset) → the part's pending `returnValue` is dropped → the fact: the pending
+    close is superseded, `C=false` urgently (uncontrolled), `onOpenChange(false, { reason:
+    "dismiss", returnValue: "" })` at once; `held` may be set for the CSS fade. The consumer
+    heard `openChangeAction(false, "activate")`, then `onOpenChange(false, "dismiss")`. Whatever
+    the action then does changes nothing: adopted or vetoed, the dialog stays closed (a
+    controlled parent already adopted the fact; one that refuses the fact gets the re-open of
+    5); a rejection is reported. `P` stays until it settles. If the Trigger re-opens the dialog
+    before the action settles (8), the dialog ends open, which is what the user asked for last.
 14. **Controlled parent vetoes a part-initiated close.** As 11 with `openChangeAction={(next,
     { returnValue }) => { if (next || returnValue !== "cancel" || !dirty) setOpen(next); }}`: the
     action resolves, the parent keeps `open={true}`, `O` reverts to `true`, `C` never changed,

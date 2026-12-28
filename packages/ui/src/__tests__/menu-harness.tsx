@@ -3,7 +3,8 @@
 import { screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect } from "vitest";
-import { ErrorCatcher, setupUser, flushTasks } from "./helpers.js";
+import { setupUser, flushTasks, ErrorWatch } from "./helpers.js";
+import type { ErrorProbe } from "./helpers.js";
 import { Menu } from "../menu/index.js";
 import type {
   MenuItemActionDetails,
@@ -21,11 +22,11 @@ export interface HarnessProps {
   popup?: Partial<MenuPopupProps>;
   /** Popup content; default: four plain items, the second disabled. */
   content?: ReactNode;
-  /** Wrap the Root in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
 }
 
-export function Harness({ root, popup, content, boundary }: HarnessProps) {
+export function Harness({ root, popup, content, errors }: HarnessProps) {
   let menu: ReactNode = (
     <Menu.Root {...root}>
       <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
@@ -43,7 +44,7 @@ export function Harness({ root, popup, content, boundary }: HarnessProps) {
       </Menu.Popup>
     </Menu.Root>
   );
-  if (boundary) menu = <ErrorCatcher onError={boundary}>{menu}</ErrorCatcher>;
+  if (errors) menu = <ErrorWatch probe={errors}>{menu}</ErrorWatch>;
   return (
     <>
       <button type="button" data-testid="elsewhere">

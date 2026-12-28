@@ -37,7 +37,7 @@ with a view transition in every engine.
 | --- | --- | --- |
 | 1 | Anatomy | `Menu.Root` (no DOM; a Root rendered inside a `Menu.Popup` is a **submenu**), `Menu.Trigger` (`button[popovertarget][aria-haspopup=menu]`, no `aria-expanded`, #121), `Menu.Popup` (`div[popover=auto][role=menu]`), `Menu.Item` (`button[role=menuitem]`), `Menu.CheckboxItem` (`role=menuitemcheckbox`), `Menu.RadioGroup` (`div[role=group]`) with `Menu.RadioItem` (`role=menuitemradio`), `Menu.Group` (`div[role=group]`) with `Menu.GroupLabel`, `Menu.Separator` (`hr`), `Menu.SubmenuTrigger` (`button[role=menuitem][aria-haspopup=menu]`). No Portal, Positioner, Arrow. |
 | 2 | Mode | **Always library mode.** A menu cannot be APG-conformant without JS, so there is no JS-free mode: `open` / `defaultOpen` / `openChangeAction` select controlled or uncontrolled, never a mode. The Trigger still renders `popovertarget` (#121; `commandfor` + `toggle-popover` before), so a pre-hydration click opens the (empty) menu natively and mount reconciliation fills it (Popover 2.4). |
-| 3 | Item activation and close (research Q1) | `Menu.Item action` runs in the item's own transition with `data-pending` on the item; **the menu stays open until the action settles, then the whole stack closes through the root Root's library-owned close** (`requestClose`, `openChangeAction(false)` awaited, `hidePopover()` in the apply effect, view transition if set). A sync action closes in the same tick, so the browser-feel is unchanged for the common case; a slow Server Function shows progress on the item and never leaves the user with a vanished menu and no feedback. A rejection leaves the menu open and reaches the nearest Error Boundary. |
+| 3 | Item activation and close (research Q1) | `Menu.Item action` runs in the item's own transition with `data-pending` on the item; **the menu stays open until the action settles, then the whole stack closes through the root Root's library-owned close** (`requestClose`, `openChangeAction(false)` awaited, `hidePopover()` in the apply effect, view transition if set). A sync action closes in the same tick, so the browser-feel is unchanged for the common case; a slow Server Function shows progress on the item and never leaves the user with a vanished menu and no feedback. A rejection leaves the menu open and is reported (conventions 2.4). |
 | 4 | Checkbox / radio items | `CheckboxItem` (`checked` / `defaultChecked` / `checkedChangeAction`) and `RadioGroup` (`value` / `defaultValue` / `valueChangeAction`) are state owners with `useOptimistic`: `aria-checked` and `data-checked` flip at once, `data-pending` while the action runs, rollback on rejection. **They keep the menu open by default** (APG: Space toggles without closing; toggling several options is the use case); `closeOnActivate` on every item kind overrides the default either way (`Item` defaults to `true`). |
 | 5 | Keyboard | APG Menu Button + Menu: Enter / Space / ArrowDown open with the first item focused, ArrowUp with the last; Up / Down move (wrap by default, `loop={false}` stops), Home / End, typeahead, Enter / Space activate, Escape closes the innermost menu, Tab / Shift+Tab close the whole stack and move on, ArrowRight / ArrowLeft open / close submenus (mirrored under `direction: rtl`). Disabled items are focusable (`aria-disabled`) and never activate. |
 | 6 | Focus model | Real DOM focus on items (roving: `tabindex="-1"` on every item, focus moved by script), never `aria-activedescendant`. On every open the first item is focused (last for ArrowUp) through the Popover hook's `autofocus` write; a hover-opened submenu keeps focus on its trigger. Pointer movement over an item focuses it, so keyboard and pointer always agree on the current item; pressing non-item space (padding, a separator) never moves focus off it. Whether the item shows a ring after a pointer open is the engine's `:focus-visible` heuristic (WebKit may show one; 6.1). |
@@ -304,7 +304,7 @@ The three timings that were on the table, and why "stay open, then close in the 
 | --- | --- | --- |
 | Close at once, run the action detached | native feel; the item unmounts with the menu, so `data-pending` has nowhere to show; a slow Server Function leaves the user with no feedback and no error surface inside the menu | rejected: contradicts "pending state exposed" |
 | Close at once, show pending on the Trigger | feedback lands on the wrong element (the user clicked an item, not the button) and only while the Root's transition is pending; the item's action is not the Root's | rejected |
-| **Stay open with `data-pending` on the item; close when the action settles** | sync and fast actions close in the same tick (indistinguishable from "at once"); slow ones show progress where the user clicked; a rejection keeps the menu open and reaches a boundary; the close is library-driven, so `<ViewTransition>` animates the exit in every engine (the research's reason for making activation library-owned) | **chosen** |
+| **Stay open with `data-pending` on the item; close when the action settles** | sync and fast actions close in the same tick (indistinguishable from "at once"); slow ones show progress where the user clicked; a rejection keeps the menu open and is reported; the close is library-driven, so `<ViewTransition>` animates the exit in every engine (the research's reason for making activation library-owned) | **chosen** |
 
 This is the Dialog.Close / Popover.Close idiom applied to items. A consumer who wants "close
 now, work later" writes `action={() => { void archive(id); }}` (not awaited; conventions 2.3
@@ -345,9 +345,8 @@ still an enabled item for the open focus.
   `aria-disabled` from pending (`aria-disabled` is then the `disabled` prop alone); a closing
   item requests the close once, when the last run in flight settles, and only if the latest run
   resolved (product-owner decision on review F1, 2026-11-24; conventions 2.5.1; the
-  open-generation guard as before), so a rejection keeps the menu open in both modes; an older
-  run's rejection goes to `reportError`, the latest one's to the boundary above the item
-  (conventions 2.4, #145; `menu-items.test.tsx` "whilePending (#146)").
+  open-generation guard as before), so a rejection keeps the menu open in both modes; every
+  run's rejection is reported (conventions 2.4; `menu-items.test.tsx` "whilePending (#146)").
 - An Item without `action` only closes. It opens no transition of its own: the close request
   is made synchronously in the activation, outside any transition scope (as a Close part
   without `action`, conventions 4.3), so the synchronous prefix of `openChangeAction(false)`
@@ -390,11 +389,10 @@ context-menu Root and each submenu Root have the same `openChangeAction` / `onOp
 
 Menu-specific:
 
-- **An item's action is pending and the user presses Escape.** The fact closes the menu at
-  once. Uncontrolled: committed `false`; the items unmount (after the CSS exit, `held`). The
-  item's action keeps running in the item's own transition; its continuation finds the menu
-  closed (open-generation guard) and requests nothing; its rejection follows the "owner left"
-  rule (`reportError`, conventions 2.4).
+- **An item's action is pending and the user presses Escape.** The fact closes the menu at once.
+  Uncontrolled: committed `false`; the items unmount (after the CSS exit, `held`). The item's
+  action keeps running in the item's own transition; its continuation finds the menu closed
+  (open-generation guard) and requests nothing; its rejection is reported (conventions 2.4).
 - **`details.event` of a submenu closed with its menu.** Whatever closed the root (Tab, a
   click or right-click outside, a scroll, a release, an item's activation), the submenus are
   hidden by the browser together with the root popup, so each submenu Root reports its own
@@ -721,10 +719,10 @@ export const Menu = {
 
 Click or Space → the item's `useControllableAction` dispatch: `aria-checked` and `data-checked`
 flip in the sync optimistic render, `data-pending` appears, `savePref` (a Server Function) is
-awaited, uncontrolled state commits after it, a rejection rolls `aria-checked` back and reaches
-the boundary. The menu **stays open** (`closeOnActivate` default `false`): the APG's keyboard
-section says Space on a `menuitemcheckbox` changes the state without closing, the Open UI
-explainer lists close-on-toggle as an open question, and the use case (toggle three view
+awaited, uncontrolled state commits after it, a rejection rolls `aria-checked` back and is
+reported (conventions 2.4). The menu **stays open** (`closeOnActivate` default `false`): the
+APG's keyboard section says Space on a `menuitemcheckbox` changes the state without closing, the
+Open UI explainer lists close-on-toggle as an open question, and the use case (toggle three view
 options) wants the menu to stay. Radix and Base UI close by default; macOS does too; consumers
 who want that pass `closeOnActivate`, which then closes the whole stack after the change action
 settles, through the root Root, as `Item` does (the item is the only surface of its pending
@@ -1089,24 +1087,23 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
    to the Trigger; `toggle(closed)` → the hide carries the library's marker → echo. In Firefox the exit
    animates too. Without `transition`: `held` keeps the items through the CSS fade (Chromium /
    Safari) and they unmount after.
-3. **"Archive" rejects.** `data-pending` clears, the error reaches the boundary nearest the item
-   (inside the Popup if the consumer placed one there, else above Root, which unmounts the menu
-   and hides it). The menu stays open in the first case; `requestClose` never ran.
+3. **"Archive" rejects.** `data-pending` clears, the error is reported (conventions 2.4). The
+   menu stays open with focus on the item; `requestClose` never ran.
 4. **Toggle a CheckboxItem (slow action), then ArrowDown, then Escape.** Space → the item's
    dispatch: `aria-checked="true"`, `data-checked`, `data-pending`; menu open. ArrowDown moves
-   focus (unaffected). Escape → the platform hides the menu → `onOpenChange(false, "dismiss")` on the
-   Root, committed `false` at once; the item unmounts with the menu while its action is still pending; the action completes
-   (the transition belongs to an unmounted component: its post-await commit is dropped, the
-   uncontrolled value is lost with the item; a controlled parent's `setChecked` after the await
-   still runs). Documented: checkable items in a menu that unmounts should be controlled, or use
-   `keepMounted`. Either way, if the action then rejects, the item is gone (unmounted) or hidden
-   (`keepMounted`: effects disconnected), so the rejection is passed to `reportError` and no
-   boundary shows, not even when the menu reopens (conventions 2.4, #152).
+   focus (unaffected). Escape → the platform hides the menu → `onOpenChange(false, "dismiss")`
+   on the Root, committed `false` at once; the item unmounts with the menu while its action is
+   still pending; the action completes (the transition belongs to an unmounted component: its
+   post-await commit is dropped, the uncontrolled value is lost with the item; a controlled
+   parent's `setChecked` after the await still runs). Documented: checkable items in a menu that
+   unmounts should be controlled, or use `keepMounted`. Either way, if the action then rejects,
+   the item is gone (unmounted) or hidden (`keepMounted`: effects disconnected), and the
+   rejection is reported all the same (conventions 2.4).
 5. **RadioItem switch, overlap.** "By date" then "By name" before the first settles: optimistic
    follows the latest; `data-pending` moves to "By name" and stays on the group; the first
    resolution is superseded; the final committed value is "name". If the first action rejects
-   instead, the error is passed to `reportError`, not to the boundary, and the menu stays as the
-   newer pick left it (conventions 2.4, #145).
+   instead, the error is reported and the menu stays as the newer pick left it (conventions
+   2.4).
 6. **Submenu by hover, then keyboard.** Pointer moves over "Move to": `pointermove` focuses it;
    `pointerenter` starts the 100 ms timer → `requestOpen` with cause "none" → submenu opens
    beside the item, focus still on "Move to". ArrowRight → the SubmenuTrigger's handler: the
@@ -1237,13 +1234,12 @@ server responds, then closes.
 
 Covered by Popover 4.3 / 5 for the open and the Root's closes. Item-level: an item's `action` is
 awaited inside the item's own transition through the shared `useActionTrigger` (conventions
-3.4); the latest run's rejection goes to the boundary above the item and leaves the menu open.
-Two runs of one `Item` overlap only under `whilePending="run"` (2.3); a superseded rejection,
-there and for a `CheckboxItem` or `RadioGroup` dispatch, is passed to `reportError`
-(conventions 2.4). A close that belongs to an earlier open is dropped (open-generation guard);
-this applies to `Item` and to `closeOnActivate` on `CheckboxItem` / `RadioItem` alike.
-Submenu content that suspends holds the submenu's open with `data-pending` on the
-SubmenuTrigger.
+3.4); a rejection leaves the menu open and is reported. Two runs of one `Item` overlap only
+under `whilePending="run"` (2.3); a superseded rejection, there and for a `CheckboxItem` or
+`RadioGroup` dispatch, is reported too (conventions 2.4). A close that belongs to an earlier
+open is dropped (open-generation guard); this applies to `Item` and to `closeOnActivate` on
+`CheckboxItem` / `RadioItem` alike. Submenu content that suspends holds the submenu's open with
+`data-pending` on the SubmenuTrigger.
 
 React entangles transitions with a pending async action. A Root on the urgent path
 (uncontrolled, no `openChangeAction`; conventions 2.3) is not

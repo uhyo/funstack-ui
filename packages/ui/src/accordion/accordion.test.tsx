@@ -26,7 +26,6 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   hydrateFromServer,
@@ -34,7 +33,11 @@ import {
   setupUser,
   silenceErrors,
   silenceWarnings,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { accordionDriver, accordionExclusiveDriver } from "../__tests__/drivers/accordion.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
@@ -69,8 +72,8 @@ interface HarnessProps {
   action?: ActionFn;
   /** Catch errors thrown by `action` (turns a rejection into success for the library). */
   catchErrors?: boolean;
-  /** Wrap the Root in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** Panel "a" renders this suspender (key "a-content") while open; everything under one Suspense. */
   suspender?: ReturnType<typeof createSuspender>;
   items?: readonly ItemSpec[];
@@ -88,7 +91,7 @@ function Harness({
   initial,
   action,
   catchErrors = false,
-  boundary,
+  errors,
   suspender,
   items = DEFAULT_ITEMS,
   disabled,
@@ -153,7 +156,7 @@ function Harness({
       {children}
     </Accordion.Root>
   );
-  if (boundary) accordion = <ErrorCatcher onError={boundary}>{accordion}</ErrorCatcher>;
+  if (errors) accordion = <ErrorWatch probe={errors}>{accordion}</ErrorWatch>;
 
   const content = (
     <>
@@ -1537,10 +1540,8 @@ describe("Accordion", () => {
       vi.stubGlobal("reportError", reportError);
       const ds = sequencedDeferreds(2);
       const action = vi.fn<ActionFn>(() => ds.next());
-      const caught = vi.fn();
-      render(
-        <Harness mode="uncontrolled" exclusive initial="a" action={action} boundary={caught} />,
-      );
+      const errors = errorProbe();
+      render(<Harness mode="uncontrolled" exclusive initial="a" action={action} errors={errors} />);
       const user = setupUser();
       await user.click(trigger("b"));
       await user.click(trigger("b"));
@@ -1552,8 +1553,7 @@ describe("Accordion", () => {
           else ds[1]!.resolve();
         });
       }
-      expect(caught).not.toHaveBeenCalled();
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+      expectReported(errors, err);
       for (const v of ["a", "b", "c"]) {
         expectOpenAttr(item(v), false);
         expect(trigger(v)).not.toHaveAttribute("data-open");

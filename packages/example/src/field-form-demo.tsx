@@ -8,7 +8,7 @@ import { RadioGroup } from "@funstack/ui/radio-group";
 import { Select } from "@funstack/ui/select";
 import { Slider } from "@funstack/ui/slider";
 import { Switch } from "@funstack/ui/switch";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./field-form-demo.css";
@@ -193,9 +193,9 @@ export function FieldFormDemo() {
         <code>Field.Error</code>, the first invalid control focused, server errors routed to their
         fields (dismissed by the next edit), and a reset only after a submission with no errors.
       </p>
-      <DemoErrorBoundary className="ff-error-box">
+      <DemoActionErrors className="ff-error-box">
         <SignUp />
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <h3>Read-only</h3>
       <p>
         <code>Field.Root readOnly</code> on every control: focus, read and submit the values;

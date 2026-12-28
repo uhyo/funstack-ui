@@ -18,6 +18,7 @@ export type NavSection = {
 
 export const conceptNavItems: NavItem[] = [
   { path: "/concepts/action-props", label: "Action props" },
+  { path: "/concepts/action-errors", label: "Action errors" },
   { path: "/concepts/pending-and-optimistic", label: "Pending & optimistic state" },
   { path: "/concepts/transitions", label: "Transitions & ViewTransition" },
   { path: "/concepts/suspense", label: "Suspense" },

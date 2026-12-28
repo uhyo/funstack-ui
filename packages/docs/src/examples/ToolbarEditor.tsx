@@ -4,7 +4,7 @@ import { Button } from "@funstack/ui/button";
 import { Menu } from "@funstack/ui/menu";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
 import { Toolbar } from "@funstack/ui/toolbar";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // An editor toolbar: one Tab stop over two ToggleGroups, separators, a menu button, three
@@ -17,7 +17,7 @@ export function ToolbarEditor() {
   const note = (line: string) => setLog(line);
 
   return (
-    <DemoErrorBoundary>
+    <DemoActionErrors>
       <div className="demo-stack">
         <Toolbar.Root aria-label="Formatting" className="demo-toolbar">
           <ToggleGroup.Root
@@ -104,6 +104,6 @@ export function ToolbarEditor() {
           <output>{align ?? "none"}</output>. Last command: <output>{log}</output>
         </p>
       </div>
-    </DemoErrorBoundary>
+    </DemoActionErrors>
   );
 }

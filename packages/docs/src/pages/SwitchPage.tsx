@@ -70,7 +70,7 @@ export function SwitchPage() {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, SwitchCheckedChangeDetails>",
             description:
-              'Called with the next checked state. Runs in the Switch\'s transition. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `details.valid` is `true` if the Switch is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
+              'Called with the next checked state. Runs in the Switch\'s transition. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `details.valid` is `true` if the Switch is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {
@@ -206,8 +206,9 @@ export function SwitchPage() {
             commits the value. A controlled one shows your <code>checked</code>.
           </li>
           <li>
-            If it rejects, the input shows the old value again, and the error reaches the nearest
-            Error Boundary. The "Beta features" row above does this.
+            If it rejects, the input shows the old value again, and the error goes to the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a>. The "Beta features" row above
+            does this.
           </li>
         </ol>
         <p>

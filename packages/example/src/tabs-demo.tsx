@@ -1,6 +1,6 @@
 import { Suspense, use, useState } from "react";
 import { Tabs } from "@funstack/ui/tabs";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { sleep } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
@@ -116,9 +116,9 @@ function ManualAsyncDemo() {
       <p>
         <code>valueChangeAction</code> awaits an 800 ms save, so the switch waits for it and the
         arrow keys only move focus (Enter, Space or click selects). Every third save fails: the
-        selection rolls back and the error reaches the Error Boundary.
+        selection rolls back and the message shows below the tabs.
       </p>
-      <DemoErrorBoundary className="tabs-error-box">
+      <DemoActionErrors className="tabs-error-box">
         <Tabs.Root
           className="tabs-root"
           defaultValue="general"
@@ -155,7 +155,7 @@ function ManualAsyncDemo() {
             Team settings.
           </Tabs.Panel>
         </Tabs.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

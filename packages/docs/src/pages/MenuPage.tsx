@@ -114,13 +114,14 @@ export function MenuPage() {
         <code>action</code>, it closes at once.
       </p>
       <p>
-        If the action rejects, the menu stays open, and the error reaches the nearest Error Boundary
-        above the item. To show your own message instead, call{" "}
+        If the action rejects, the menu stays open, and the error goes to the{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a>. To show your own message instead,
+        call{" "}
         <a href="/concepts/action-props#reject">
           <code>details.reject()</code>
         </a>{" "}
-        in the action. The menu then stays open without a boundary, and a CheckboxItem or RadioItem
-        returns to its old state.
+        in the action. The menu then stays open too, and a CheckboxItem or RadioItem returns to its
+        old state.
       </p>
       <p>
         While the action is pending, a second click on the item does nothing. An item with{" "}
@@ -348,7 +349,7 @@ export function MenuPage() {
             type: "boolean",
             default: "false",
             description:
-              'With `false`, the items are mounted when the menu opens, so items that suspend hold the open. With `true`, they stay mounted in an `<Activity mode="hidden">`. An item action that rejects while the menu is closed then goes to `reportError`, not to an Error Boundary.',
+              'With `false`, the items are mounted when the menu opens, so items that suspend hold the open. With `true`, they stay mounted in an `<Activity mode="hidden">`.',
           },
           {
             name: "experimental_focusGroup",
@@ -943,7 +944,7 @@ useEffect(() => {
       <ul>
         <li>
           <strong>You show the progress and the failure.</strong> The library does not know about
-          the promise, so there is no <code>data-pending</code>, no rollback and no Error Boundary.
+          the promise, so there is no <code>data-pending</code>, no rollback and no error report.
           Mark the content that is being saved with your own attribute, and report a failure
           yourself, as the <code>.catch</code> above does with a{" "}
           <a href="/components/toast">toast</a>.

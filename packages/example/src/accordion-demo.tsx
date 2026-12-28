@@ -1,6 +1,6 @@
 import { startTransition, use, useState } from "react";
 import { Accordion } from "@funstack/ui/accordion";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
@@ -225,13 +225,13 @@ function ControlledVetoDemo() {
 function RejectingDemo() {
   return (
     <section>
-      <h3>Rejecting action inside an Error Boundary</h3>
+      <h3>Rejecting action</h3>
       <p>
-        The action rejects after 800 ms. The rejection reaches the boundary around the Root, which
-        replaces the accordion with its fallback; the optimistic <code>data-open</code> is rolled
-        back underneath and the <code>&lt;details&gt;</code> never opened.
+        The action rejects after 800 ms. The error goes to the <code>ActionErrorProvider</code>{" "}
+        around the Root; the optimistic <code>data-open</code> is rolled back and the{" "}
+        <code>&lt;details&gt;</code> never opened.
       </p>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Accordion.Root
           className="acc"
           defaultValue={[]}
@@ -251,7 +251,7 @@ function RejectingDemo() {
             </Accordion.Panel>
           </Accordion.Item>
         </Accordion.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

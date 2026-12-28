@@ -77,7 +77,7 @@ export function TabsPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V, TabsValueChangeDetails>",
             description:
-              'Runs in the Root\'s transition when another tab is selected. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details.reason` is `"activate"` for a click, a key, or the focus in automatic mode. It is `"platform"` when the browser\'s find-in-page showed a panel with `keepMounted="until-found"`. ' +
+              'Runs in the Root\'s transition when another tab is selected. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click, a key, or the focus in automatic mode. It is `"platform"` when the browser\'s find-in-page showed a panel with `keepMounted="until-found"`. ' +
               ACTION_WAITS,
           },
           {
@@ -332,8 +332,8 @@ export function TabsPage() {
             slides because of the <code>fsui-tabs-next</code> type.
           </li>
           <li>
-            If the save rejects, the selection goes back to the committed tab, and the error reaches
-            the Error Boundary.
+            If the save rejects, the selection goes back to the committed tab, and the error goes to
+            the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             If the user selects another tab in the meantime, the latest one wins. A click on the

@@ -5,8 +5,15 @@
 import { act, render } from "@testing-library/react";
 import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { deferred, ErrorCatcher, silenceErrors } from "../../__tests__/helpers.js";
+import {
+  deferred,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
+  silenceErrors,
+} from "../../__tests__/helpers.js";
 import type { Rejectable } from "../types.js";
+import type { ErrorProbe } from "../../__tests__/helpers.js";
 import { createActionDetails } from "./action-details.js";
 import { callAction } from "./call-action.js";
 import { useActionTrigger } from "./use-action-trigger.js";
@@ -16,22 +23,21 @@ function Probe({
   options,
   onHook,
 }: {
-  options?: ActionTriggerOptions;
+  options?: Partial<ActionTriggerOptions>;
   onHook: (hook: ActionTrigger) => void;
 }) {
-  const hook = useActionTrigger(options);
+  const hook = useActionTrigger({ part: "Probe.Go", ...options });
   onHook(hook);
   return <output data-testid="pending">{String(hook.pending)}</output>;
 }
 
-function setup(options?: ActionTriggerOptions, onError?: (error: unknown) => void) {
+function setup(options?: Partial<ActionTriggerOptions>, errors?: ErrorProbe) {
   let hook!: ActionTrigger;
   const probe = <Probe options={options} onHook={(h) => (hook = h)} />;
-  const view = render(onError ? <ErrorCatcher onError={onError}>{probe}</ErrorCatcher> : probe);
+  const view = render(errors ? <ErrorWatch probe={errors}>{probe}</ErrorWatch> : probe);
   return {
     hook: () => hook,
     pending: () => view.queryByTestId("pending")?.textContent,
-    caught: () => view.queryByTestId("error-catcher"),
   };
 }
 
@@ -67,17 +73,22 @@ describe('useActionTrigger: ignoreWhilePending: true (whilePending="ignore")', (
     expect(then).toHaveBeenCalledTimes(2);
   });
 
-  it("the run's rejection reaches the boundary above the part", async () => {
-    silenceErrors();
-    const caught = vi.fn();
-    const { hook, caught: catcher } = setup({ ignoreWhilePending: true }, caught);
+  it("the run's rejection is reported; the part stays and runs again", async () => {
+    const errors = errorProbe();
+    const { hook, pending } = setup({ ignoreWhilePending: true }, errors);
     const first = deferred();
     act(() => {
       hook().run(() => first.promise);
     });
     await act(async () => first.reject(new Error("failed")));
-    expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "failed" }));
-    expect(catcher()).not.toBeNull();
+    expectReported(errors, expect.objectContaining({ message: "failed" }));
+    expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Probe", scope: [] });
+    expect(pending()).toBe("false");
+    let again!: boolean;
+    await act(async () => {
+      again = hook().run(() => undefined);
+    });
+    expect(again).toBe(true);
   });
 });
 
@@ -102,8 +113,8 @@ describe("useActionTrigger: runs overlap (the default since #146; the continuous
   });
 
   it("`then` is the latest run's, once the last run settles; not at all if the latest rejected", async () => {
-    silenceErrors();
-    const { hook } = setup(undefined, () => {});
+    const errors = errorProbe();
+    const { hook } = setup(undefined, errors);
     const runs = [deferred(), deferred(), deferred(), deferred()];
     const thens = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
     act(() => {
@@ -130,10 +141,8 @@ describe("useActionTrigger: runs overlap (the default since #146; the continuous
   // rejects and an older one settles last.
   it("three overlapping runs: a resolved continuation does not survive a newer run that rejects", async () => {
     silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
-    const { hook } = setup(undefined, caught);
+    const errors = errorProbe();
+    const { hook } = setup(undefined, errors);
     const slow = deferred();
     const a = deferred();
     const b = deferred();
@@ -156,7 +165,7 @@ describe("useActionTrigger: runs overlap (the default since #146; the continuous
     expect(thens.a).not.toHaveBeenCalled();
     expect(thens.b).not.toHaveBeenCalled();
     expect(thens.slow).not.toHaveBeenCalled();
-    expect(caught).toHaveBeenCalledExactlyOnceWith(failure);
+    expectReported(errors, failure);
   });
 
   it("three overlapping runs: the newest's continuation runs when it resolves and an older one settles last", async () => {
@@ -185,12 +194,10 @@ describe("useActionTrigger: runs overlap (the default since #146; the continuous
   it.each([
     ["while the newer run is pending", false],
     ["after the newer run resolved", true],
-  ] as const)("a superseded rejection %s is reported, not thrown", async (_label, newerFirst) => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+  ] as const)("a superseded rejection %s is reported", async (_label, newerFirst) => {
+    const errors = errorProbe();
     const then = vi.fn();
-    const { hook, pending } = setup({ ignoreWhilePending: false }, caught);
+    const { hook, pending } = setup({ ignoreWhilePending: false }, errors);
     const runs = [deferred(), deferred()];
     act(() => {
       hook().run(() => runs[0]!.promise, then);
@@ -200,8 +207,7 @@ describe("useActionTrigger: runs overlap (the default since #146; the continuous
     const older = new Error("older failed");
     await act(async () => runs[0]!.reject(older));
     if (!newerFirst) await act(async () => runs[1]!.resolve());
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, older);
     // The rejected run skips its `then`; the newer one ran its own.
     expect(then).toHaveBeenCalledTimes(1);
     expect(pending()).toBe("false");
@@ -231,12 +237,9 @@ describe("useActionTrigger: superseded rejections, burst and unmount", () => {
     return runs;
   }
 
-  it("reports every superseded rejection; the latest one reaches the boundary", async () => {
-    silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
-    const { hook } = setup({ ignoreWhilePending: false }, caught);
+  it("reports every rejection of a burst, each once and as it arrives", async () => {
+    const errors = errorProbe();
+    const { hook } = setup({ ignoreWhilePending: false }, errors);
     const runs = runThree(hook);
     const first = new Error("first");
     const second = new Error("second");
@@ -244,24 +247,20 @@ describe("useActionTrigger: superseded rejections, burst and unmount", () => {
       runs[0]!.reject(first);
       runs[1]!.reject(second);
     });
-    expect(reportError.mock.calls).toEqual([[first], [second]]);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, first, second);
     const latest = new Error("latest");
     await act(async () => runs[2]!.reject(latest));
-    expect(caught).toHaveBeenCalledExactlyOnceWith(latest);
-    expect(reportError).toHaveBeenCalledTimes(2);
+    expectReported(errors, first, second, latest);
   });
 
-  it("still reports superseded rejections once unmounted; nothing is thrown", async () => {
+  it("still reports superseded rejections once unmounted", async () => {
     const consoleError = silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
     let hook!: ActionTrigger;
-    const caught = vi.fn();
+    const errors = errorProbe();
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe options={{ ignoreWhilePending: false }} onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     const runs = runThree(() => hook);
     view.unmount();
@@ -272,36 +271,32 @@ describe("useActionTrigger: superseded rejections, burst and unmount", () => {
       runs[1]!.reject(second);
       runs[2]!.resolve();
     });
-    expect(caught).not.toHaveBeenCalled();
-    expect(reportError.mock.calls).toEqual([[first], [second]]);
+    expectReported(errors, first, second);
     expect(consoleError).not.toHaveBeenCalled();
   });
 });
 
-// #152: the latest run's rejection after its part left. React routes a transition's rejection only
-// through a render of the component that owns it, so the hook reports it instead.
+// #152: the latest run's rejection after its part left is reported like any other.
 describe("useActionTrigger: the latest rejection once the part left", () => {
-  function setupOwner(options?: ActionTriggerOptions) {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+  function setupOwner(options?: Partial<ActionTriggerOptions>) {
+    const errors = errorProbe();
     let hook!: ActionTrigger;
     type Mode = "shown" | "hidden" | "gone";
     function App({ mode }: { mode: Mode }) {
       return (
-        // The boundary stays mounted: only the part leaves, as a toast's Action does.
-        <ErrorCatcher onError={caught}>
+        // The provider stays mounted: only the part leaves, as a toast's Action does.
+        <ErrorWatch probe={errors}>
           {mode === "gone" ? null : (
             <Activity mode={mode === "hidden" ? "hidden" : "visible"}>
               <Probe options={options} onHook={(h) => (hook = h)} />
             </Activity>
           )}
-        </ErrorCatcher>
+        </ErrorWatch>
       );
     }
     const view = render(<App mode="shown" />);
     const setMode = (mode: Mode) => view.rerender(<App mode={mode} />);
-    return { reportError, caught, hook: () => hook, setMode };
+    return { errors, hook: () => hook, setMode };
   }
 
   it.each([
@@ -310,7 +305,7 @@ describe("useActionTrigger: the latest rejection once the part left", () => {
     ["ignoreWhilePending: true", { ignoreWhilePending: true }],
   ] as const)("unmounted (%s): reported once, `then` skipped", async (_label, options) => {
     const consoleError = silenceErrors();
-    const { reportError, caught, hook, setMode } = setupOwner(options);
+    const { errors, hook, setMode } = setupOwner(options);
     const run = deferred();
     const then = vi.fn();
     act(() => {
@@ -319,15 +314,13 @@ describe("useActionTrigger: the latest rejection once the part left", () => {
     act(() => setMode("gone"));
     const failure = new Error("latest");
     await act(async () => run.reject(failure));
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, failure);
     expect(then).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();
   });
 
-  it("hidden by <Activity>: reported once; the boundary is not reached on re-show", async () => {
-    silenceErrors();
-    const { reportError, caught, hook, setMode } = setupOwner();
+  it("hidden by <Activity>: reported once, not again on re-show", async () => {
+    const { errors, hook, setMode } = setupOwner();
     const run = deferred();
     act(() => {
       hook().run(() => run.promise);
@@ -335,24 +328,21 @@ describe("useActionTrigger: the latest rejection once the part left", () => {
     act(() => setMode("hidden"));
     const failure = new Error("latest");
     await act(async () => run.reject(failure));
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
+    expectReported(errors, failure);
     act(() => setMode("shown"));
     await act(async () => {});
-    expect(caught).not.toHaveBeenCalled();
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expectReported(errors, failure);
   });
 
-  it("still mounted: the boundary, not reportError", async () => {
-    silenceErrors();
-    const { reportError, caught, hook } = setupOwner();
+  it("still mounted: the same", async () => {
+    const { errors, hook } = setupOwner();
     const run = deferred();
     act(() => {
       hook().run(() => run.promise);
     });
     const failure = new Error("latest");
     await act(async () => run.reject(failure));
-    expect(caught).toHaveBeenCalledExactlyOnceWith(failure);
-    expect(reportError).not.toHaveBeenCalled();
+    expectReported(errors, failure);
   });
 });
 
@@ -363,15 +353,13 @@ describe("useActionTrigger: details.reject()", () => {
   const work = (action: (details: Rejectable) => unknown) => () =>
     callAction("Probe", createActionDetails(undefined, {}), action);
 
-  function setupReject(options?: ActionTriggerOptions) {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
-    return { ...setup(options, caught), reportError, caught };
+  function setupReject(options?: Partial<ActionTriggerOptions>) {
+    const errors = errorProbe();
+    return { ...setup(options, errors), errors };
   }
 
-  it("skips `then`; no boundary, no reportError; pending ends at the settle", async () => {
-    const { hook, pending, reportError, caught } = setupReject({ ignoreWhilePending: true });
+  it("skips `then`; nothing is reported; pending ends at the settle", async () => {
+    const { hook, pending, errors } = setupReject({ ignoreWhilePending: true });
     const run = deferred();
     const then = vi.fn();
     act(() => {
@@ -387,8 +375,7 @@ describe("useActionTrigger: details.reject()", () => {
     await act(async () => run.resolve());
     expect(pending()).toBe("false");
     expect(then).not.toHaveBeenCalled();
-    expect(caught).not.toHaveBeenCalled();
-    expect(reportError).not.toHaveBeenCalled();
+    expectReported(errors);
   });
 
   it('"ignore": the part runs again after the settle', async () => {
@@ -412,7 +399,7 @@ describe("useActionTrigger: details.reject()", () => {
   });
 
   it('"run": the latest calls reject(), an older run resolves: `then` does not run', async () => {
-    const { hook, reportError, caught } = setupReject();
+    const { hook, errors } = setupReject();
     const runs = [deferred(), deferred()];
     const thens = [vi.fn(), vi.fn()];
     act(() => {
@@ -432,12 +419,11 @@ describe("useActionTrigger: details.reject()", () => {
     await act(async () => runs[0]!.resolve());
     expect(thens[0]).not.toHaveBeenCalled();
     expect(thens[1]).not.toHaveBeenCalled();
-    expect(reportError).not.toHaveBeenCalled();
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
   });
 
   it('"run": an older run calls reject(), the latest resolves: `then` runs once', async () => {
-    const { hook, reportError } = setupReject();
+    const { hook, errors } = setupReject();
     const runs = [deferred(), deferred()];
     const thens = [vi.fn(), vi.fn()];
     act(() => {
@@ -457,7 +443,7 @@ describe("useActionTrigger: details.reject()", () => {
     await act(async () => runs[0]!.resolve());
     expect(thens[0]).not.toHaveBeenCalled();
     expect(thens[1]).toHaveBeenCalledTimes(1);
-    expect(reportError).not.toHaveBeenCalled();
+    expectReported(errors);
   });
 
   it("the open generation is unaffected: a later resolved run still closes", async () => {

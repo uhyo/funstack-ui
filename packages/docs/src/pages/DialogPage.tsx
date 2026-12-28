@@ -211,7 +211,7 @@ export function DialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. A rejection reaches the nearest Error Boundary above the Root. Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Never called for a dismissal, which `onOpenChange` reports. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
@@ -284,7 +284,7 @@ export function DialogPage() {
             type: "boolean",
             default: "false",
             description:
-              "Library mode only. With `false`, the children are mounted only while the dialog is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. An action inside that rejects while the dialog is closed goes to `reportError`, not to an Error Boundary.",
+              "Library mode only. With `false`, the children are mounted only while the dialog is open, so an open waits for content that suspends. With `true`, they stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML.",
           },
           {
             name: "initialFocus",
@@ -337,7 +337,7 @@ export function DialogPage() {
             name: "action",
             type: "Action<[details: DialogCloseActionDetails & Rejectable]>",
             description:
-              'Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error reaches the nearest Error Boundary above the button. A second click meanwhile is ignored, unless `whilePending` is `"run"`. If the user closes the dialog and opens it again while the action runs, it stays open. A click before hydration does nothing. Without this prop, the button only closes the dialog.',
+              'Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). A second click meanwhile is ignored, unless `whilePending` is `"run"`. If the user closes the dialog and opens it again while the action runs, it stays open. A click before hydration does nothing. Without this prop, the button only closes the dialog.',
           },
           {
             name: "whilePending",
@@ -384,14 +384,14 @@ export function DialogPage() {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
             description:
-              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). A rejection reaches the nearest Error Boundary. The dialog stays open only if that boundary is inside the Popup, so return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates.",
+              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). If it rejects, the dialog stays open with its values, and the error goes to the [ActionErrorProvider](/concepts/action-errors). For a failure that you expect, return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates. Pass the function from the first render on: a change to or from a function remounts the form, and typed text is lost.",
           },
           {
             name: "closeOnSettle",
             type: "boolean",
             default: "true",
             description:
-              "Closes the dialog when a function `action` has settled without throwing. If you render the form as a `Form.Root`, the dialog stays open while its `errors` or `error` is not empty ([Dialog.Form as Form.Root](/components/field#dialog-form)). A plain form always closes, also if the action returned errors. With `false`, close the dialog yourself, with a `Dialog.Close` or a controlled `open`. If the dialog was closed while the action ran, it is not closed again, even if the user has opened it again.",
+              "Closes the dialog when a function `action` has settled without throwing. If you pass the returned `errors` or `error` with `render={<Form.Root />}`, the dialog stays open while they are not empty ([Dialog.Form as Form.Root](/components/field#dialog-form)). Without them, the Form cannot know that the action returned an error, and it closes the dialog. With `false`, close the dialog yourself, with a `Dialog.Close` or a controlled `open`. If the dialog was closed while the action ran, it is not closed again, even if the user has opened it again.",
           },
           {
             name: "method",
@@ -405,13 +405,13 @@ export function DialogPage() {
       />
       <PartFacts
         state={
-          "`DialogFormState` is `{ pending }`, which is the `useFormStatus().pending` of this form. There is no `data-pending`."
+          "`DialogFormState` is `{ pending }`, which is the `useFormStatus().pending` of this form. With a function `action`, the form has `data-pending` during the submission."
         }
         owned={"`action`, and `method` unless `action` is a string."}
       />
       <p>
-        For field errors from <code>useActionState</code>, render the Form as a{" "}
-        <code>Form.Root</code>:{" "}
+        For field errors from <code>useActionState</code>, pass them with a <code>Form.Root</code>{" "}
+        in <code>render</code>:{" "}
         <code>
           {"<Dialog.Form action={dispatch} render={<Form.Root errors={state.errors} />}>"}
         </code>
@@ -674,8 +674,8 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
             nothing is pending.
           </li>
           <li>
-            If the action that opens the dialog rejects, the dialog never opens, and the error
-            reaches the Error Boundary above the Root.
+            If the action that opens the dialog rejects, the dialog never opens, and the error goes
+            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
         </ol>
         <p>
@@ -767,7 +767,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       </Example>
       <ol>
         <li>
-          The user submits, and React runs the form's action. In the Save button,{" "}
+          The user submits, and the Form runs the action. In the Save button,{" "}
           <code>useFormStatus().pending</code> is <code>true</code>. The dialog stays open.
         </li>
         <li>
@@ -777,9 +777,9 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           closes.
         </li>
         <li>
-          If the action rejects, as for a name that contains "fail", the Error Boundary inside the
-          Popup shows the error, and the dialog stays open. A boundary above the Root would remove
-          the dialog instead.
+          If the action rejects, as for a name that contains "fail", the dialog stays open and keeps
+          the typed name. The <a href="/concepts/action-errors">ActionErrorProvider</a> of this
+          example is inside the Popup, so that its message is in the dialog.
         </li>
       </ol>
       <p>

@@ -1,6 +1,6 @@
 import { Suspense, use, useRef, useState } from "react";
 import { Slider } from "@funstack/ui/slider";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./slider-demo.css";
@@ -18,7 +18,7 @@ function VolumeDemo() {
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail
       </label>
-      <DemoErrorBoundary className="sl-error">
+      <DemoActionErrors className="sl-error">
         <Slider.Root
           className="sl-root"
           defaultValue={40}
@@ -36,7 +36,7 @@ function VolumeDemo() {
             <Slider.Thumb className="sl-thumb" />
           </Slider.Track>
         </Slider.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

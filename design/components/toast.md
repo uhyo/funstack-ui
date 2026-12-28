@@ -38,7 +38,7 @@ hiding the stack.
 | 2 | Imperative input, declarative output | The queue is fed imperatively (`toast(options)` returns an id; `toast.promise`, `toast.update`, `toast.dismiss`) and rendered declaratively: the consumer's Viewport `children(state)` maps `state.toasts` to parts. Section 2 justifies this against the vision: toasts are produced in action bodies and outlive the component that produced them, and no `on*` handler exists anywhere in the API. |
 | 3 | Urgent queue | Every queue mutation (add, update, dismiss, drop after exit) is a normal (urgent) update, dispatched from a microtask so a `toast()` call inside a `startTransition` scope escapes it (research §7). The third documented urgent state after a controlled text input and virtual focus (conventions 2.6). Order is preserved, dismissals included: a `toast.dismiss()` closes the toasts open at that point of the batch and never one added later in the same tick. |
 | 4 | Promise toasts | `toast.promise(promise, { pending, success, error })` shows `pending` at once with `data-pending`, swaps to `success` / `error` when the promise settles (urgent `update`), announces on settle, and starts the timer only then. It returns a promise that mirrors `promise`, **except** that a rejection is resolved (with `undefined`) when `error` was given: the error toast is the handler the consumer asked for. Returning the promise lets one call feed both the toast and the awaited action prop of the part that started the work (section 3.1). |
-| 5 | Undo | `Toast.Action` is a pure-trigger action prop (`useActionTrigger`, like `Menu.Item`): `data-pending` on the Action and the Root while it runs, the toast's timer paused, the toast closed with `reason: "activate"` when it resolves (`closeOnActivate`, default `true`); a rejection keeps the toast and reaches the nearest Error Boundary above the Action part (3.2 says where to put one); an action that handled its failure calls `details.reject()`, which keeps the toast with no boundary (conventions 2.4.1). |
+| 5 | Undo | `Toast.Action` is a pure-trigger action prop (`useActionTrigger`, like `Menu.Item`): `data-pending` on the Action and the Root while it runs, the toast's timer paused, the toast closed with `reason: "activate"` when it resolves (`closeOnActivate`, default `true`); a rejection keeps the toast, with its button, and is reported (conventions 2.4); an action that handled its failure calls `details.reject()`, which keeps the toast and reports nothing (conventions 2.4.1). |
 | 6 | `onClose` | A per-toast **handler** called when the toast leaves, with `details.reason`: `"activate"` (the Action part settled), `"dismiss"` (Close part, Escape, `toast.dismiss()`, a promise toast with no message for its outcome), or `"timeout"` (the timer elapsed; a `ChangeReason` value, conventions feedback 1). Called synchronously where the close is applied, outside any transition, not awaited; it may return a promise, whose rejection goes to `reportError` (the handler rule, conventions 2.1): the "commit the deletion when the Undo window elapses" pattern (section 9.3). |
 | 7 | Top layer | One `popover="manual"` region, shown while it has toasts (exiting ones included), hidden when empty. Re-raised (`hidePopover(); showPopover()`) when a toast is added while it is already open, so a later-opened menu or popover does not cover new toasts. While a library `Dialog` is modal, the region is inside the topmost open modal `<dialog>` and back inline when it closes, because a top-layer region outside a modal dialog is inert and absent from the accessibility tree (research finding 1). Mechanism: the region always portals into a library-owned `display: contents` host element that the library itself moves with a DOM `append` (React never sees the move, so the toasts keep their React state: an Undo in flight stays pending) between an inline anchor and the topmost modal (a module-level registry Dialog writes to). |
 | 8 | Announcements | `document.ariaNotify(text, { priority })` after the toast's content has committed un-suspended, coalesced per microtask, `priority: "high"` for `priority: "high"` toasts. No live region anywhere. The text defaults to the Title and Description text (`textContent` of the parts), overridable per toast or per Viewport through `announce(toast)` (built-in strings rule, conventions 11). |
@@ -185,9 +185,9 @@ Timeline, with `archive(id)` taking two seconds:
 | --- | --- | --- |
 | Click | The `pending` toast is added (urgent, visible at once even though the item's action is now pending) with `data-pending` on its Root; nothing announced yet beyond the pending text ("Archiving…", normal priority); no timer. | Item `data-pending`; the menu stays open (Menu decision 3). |
 | `archive` resolves | `update` to the `success` options (urgent): `data-pending` gone, "Archived" announced, the Undo button appears; the timer starts (or not: an `action` toast is persistent by default, section 6). | The item's action resolves (the returned promise mirrors `archive`), so the menu closes on settle. |
-| `archive` rejects | `update` to the `error` options: announced with `priority: "high"`, Root becomes `alertdialog`. **The returned promise resolves** (with `undefined`), because `error` was given: the toast is the handler. | The item's action resolves, the menu closes. No Error Boundary involved. |
-| `archive` rejects, no `error` option | The pending toast is dismissed (`reason: "dismiss"`). The returned promise **rejects** with the same reason: nothing is swallowed. | The item's action rejects: the menu stays open and the error reaches the nearest boundary (conventions 2.4). |
-| `success` or `error` is a function that throws | The toast is dismissed (`reason: "dismiss"`), never left `pending`. The returned promise **rejects with what the function threw**. Not the `error` toast: the operation's outcome is known, its message is not, and an error message would misreport a fulfilment. | The item's action rejects: the consumer's bug reaches the boundary. |
+| `archive` rejects | `update` to the `error` options: announced with `priority: "high"`, Root becomes `alertdialog`. **The returned promise resolves** (with `undefined`), because `error` was given: the toast is the handler. | The item's action resolves, the menu closes. Nothing is reported. |
+| `archive` rejects, no `error` option | The pending toast is dismissed (`reason: "dismiss"`). The returned promise **rejects** with the same reason: nothing is swallowed. | The item's action rejects: the menu stays open and the error is reported (conventions 2.4). |
+| `success` or `error` is a function that throws | The toast is dismissed (`reason: "dismiss"`), never left `pending`. The returned promise **rejects with what the function threw**. Not the `error` toast: the operation's outcome is known, its message is not, and an error message would misreport a fulfilment. | The item's action rejects: the consumer's bug is reported. |
 
 Rules:
 
@@ -220,17 +220,16 @@ Rules:
 
 **`whilePending`** (conventions 2.5.1) says what a second click does while the Action's own run
 is pending. The default is `"ignore"` (#329), whatever `closeOnActivate` says: one Undo, one
-Retry at a time. Under `"ignore"` the second click is `preventDefault()`ed and the
-Action renders `aria-disabled="true"` while it shows `data-pending` (not while natively
-disabled: native `disabled` wins, conventions 1.2). Under `"run"`:
-`data-pending` on the Action and the Root and the paused timer last until every run has
-settled, no `aria-disabled` from pending; with `closeOnActivate` the toast closes once, when the
-last run in flight settles, and only if the latest run resolved; an older run's rejection goes
-to `reportError` and the latest one's to the boundary above the Action, or to `reportError`
-once the toast has left (conventions 2.4). A rejection keeps the toast in both modes. The prop
-is on the part only: `ToastActionOptions` (`toast({ action: { label, action } })`) has no
-`whilePending` field, since the part is where the consumer renders the button and the options
-carry no `closeOnActivate` either.
+Retry at a time. Under `"ignore"` the second click is `preventDefault()`ed and the Action
+renders `aria-disabled="true"` while it shows `data-pending` (not while natively disabled:
+native `disabled` wins, conventions 1.2). Under `"run"`: `data-pending` on the Action and the
+Root and the paused timer last until every run has settled, no `aria-disabled` from pending;
+with `closeOnActivate` the toast closes once, when the last run in flight settles, and only if
+the latest run resolved; every run's rejection is reported, also once the toast has left
+(conventions 2.4). A rejection keeps the toast in both modes. The prop is on the part only:
+`ToastActionOptions` (`toast({ action: { label, action } })`) has no `whilePending` field, since
+the part is where the consumer renders the button and the options carry no `closeOnActivate`
+either.
 
 When the action resolves, the toast closes with `details.reason: "activate"` (`closeOnActivate`,
 default `true`; `false` keeps it, for an action that only navigates). The prop has the name it
@@ -267,14 +266,14 @@ dismiss its own toast without a closure variable.
 
 ### 3.3 `onClose` and the Undo window
 
-A toast's `onClose` is called once, when the toast leaves, with
-`ToastCloseDetails`: `{ id, reason }` plus the virtual `event`. It is a **handler, not an
-action** (conventions 2.1): the toast is already leaving and nothing can roll that back. It is
-called synchronously where the close is applied to the queue, outside any transition, and is
-not awaited; a `setState` in its body is urgent. It may return a promise (the Undo-window
-delete, a Server Function): a rejection, and a synchronous throw, go to `reportError`, never
-to an Error Boundary, and nothing else in the app waits for it. Section 9.3 is the "delete
-when the window closes" example; the reason vocabulary is in section 9.1.
+A toast's `onClose` is called once, when the toast leaves, with `ToastCloseDetails`: `{ id,
+reason }` plus the virtual `event`. It is a **handler, not an action** (conventions 2.1): the
+toast is already leaving and nothing can roll that back. It is called synchronously where the
+close is applied to the queue, outside any transition, and is not awaited; a `setState` in its
+body is urgent. It may return a promise (the Undo-window delete, a Server Function): a
+rejection, and a synchronous throw, go to `reportError`, never to the `ActionErrorProvider`, and
+nothing else in the app waits for it. Section 9.3 is the "delete when the window closes"
+example; the reason vocabulary is in section 9.1.
 
 ### 3.4 The urgent lane, precisely
 
@@ -939,23 +938,16 @@ It is not set while content is merely suspended (that is the guard's job, and no
 3. **Undo while its own toast's promise is still pending.** Impossible: the Action renders only
    from the settled options (`pending` toasts rarely carry one; if they do, the Action is a normal
    dispatch and the toast's `pending` stays true until both settle).
-4. **Undo rejects.** The Action's transition rejects, `data-pending` leaves, the toast stays, the
-   error reaches the nearest boundary above the Action. With one around the Action inside the
-   Root (3.2), the fallback replaces the button and the toast is otherwise unchanged; it is
-   still in the queue, so a boundary further out that is reset renders it again. An action that
-   calls `details.reject()` instead reaches no boundary: the toast stays as it is.
+4. **Undo rejects.** The Action's transition rejects, `data-pending` leaves, the toast stays
+   with its button, its timer runs again, and the error is reported (conventions 2.4). An action
+   that calls `details.reject()` instead looks the same and reports nothing.
 5. **Undo clicked twice.** One dispatch (the default, `whilePending="ignore"`): the second click
    arrives while the first run is in flight, `run` returns `false`, the click is
    `preventDefault()`ed, the Action is `aria-disabled`; the resolve closes the toast once.
 6. **Close pressed while Undo is pending.** The toast closes (`"dismiss"`), the Action's
    transition keeps running to completion in the unmounted part; its `then` is a no-op. Its
-   rejection is passed to `reportError` (#152, conventions 2.4): React drops the rejection of a
-   transition whose component has unmounted (probed 2026-11-23 on 19.3.1: no boundary, no
-   `reportError`, no `unhandledrejection`), so `useActionTrigger` reports a latest rejection
-   itself once the part's effects are disconnected. No boundary is
-   involved. Until #152 the rejection went nowhere. The same holds while the Action is hidden by
-   the Root's Suspense guard (an urgent `toast.update` whose new content suspends): an Undo that
-   rejects then is reported, not thrown.
+   rejection is reported like any other (conventions 2.4), also while the Action is hidden by
+   the Root's Suspense guard (an urgent `toast.update` whose new content suspends).
 7. **Promise toast whose promise never settles.** Stays `pending`, persistent; `toast.dismiss(id)`
    removes it; the returned promise is as unsettled as the input.
 8. **`toast.update` on an ending or unknown id.** Ignored (dev warning for unknown).
@@ -985,7 +977,7 @@ It is not set while content is merely suspended (that is the guard's job, and no
     tick closes the new toast too: order, not kind, decides.
 15. **`toast.promise` whose `success` renderer throws** (`success: (r) => ({ title: r.name })`
     with `r` undefined). The toast is dismissed and the returned promise rejects with the
-    `TypeError`; the awaiting action prop rejects and its boundary shows it. Before the fix the
+    `TypeError`; the awaiting action prop rejects and the error is reported. Before the fix the
     toast stayed `data-pending` forever.
 16. **Title inside the consumer's `<Suspense>` in the Root** (`title: <Avatar />` behind a
     skeleton). The Root commits with the skeleton, nothing is announced, the timer starts
@@ -1064,7 +1056,7 @@ import { archive, unarchive } from "./actions"; // "use server"
 The item shows `data-pending` and the menu closes when `archive` settles; the toast tracks the
 same promise. The Undo is itself a Server Function called from the Action part's transition.
 
-### 15.3 Undo with inline failure handling, and the boundary
+### 15.3 Undo with inline failure handling
 
 ```tsx
 "use client";
@@ -1084,21 +1076,11 @@ toast({
 });
 ```
 
-The
-toast stays with its new text and the Undo button, which is now a retry. No Error Boundary is
-involved.
+The toast stays with its new text and the Undo button, which is now a retry. Nothing is
+reported.
 
-For an action that does not catch, the boundary goes around the Action part (3.2):
-
-```tsx
-<Toast.Root toast={t}>
-  <Toast.Title />
-  <ErrorBoundary fallback={<span>Could not undo</span>}>
-    <Toast.Action />
-  </ErrorBoundary>
-  <Toast.Close aria-label="Close">×</Toast.Close>
-</Toast.Root>
-```
+An action that does not catch keeps the toast and its button too; the message is then the
+`ActionErrorProvider`'s (conventions 2.4.3), a second toast in most apps.
 
 ### 15.4 A Server Function result in a form
 

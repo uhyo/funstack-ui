@@ -23,7 +23,6 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   hydrateFromServer,
@@ -31,7 +30,11 @@ import {
   setupUser,
   silenceErrors,
   silenceWarnings,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { collapsibleDriver } from "../__tests__/drivers/collapsible.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
@@ -52,8 +55,8 @@ interface HarnessProps {
   initial?: boolean;
   /** The consumer's work; awaited by the harness's change action. */
   action?: ActionFn;
-  /** Wrap the Root in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** The Panel renders this suspender (key "content") while open; everything under one Suspense. */
   suspender?: ReturnType<typeof createSuspender>;
   disabled?: boolean;
@@ -72,7 +75,7 @@ function Harness({
   mode,
   initial = false,
   action,
-  boundary,
+  errors,
   suspender,
   disabled,
   veto = false,
@@ -109,7 +112,7 @@ function Harness({
       </Collapsible.Panel>
     </Collapsible.Root>
   );
-  if (boundary) collapsible = <ErrorCatcher onError={boundary}>{collapsible}</ErrorCatcher>;
+  if (errors) collapsible = <ErrorWatch probe={errors}>{collapsible}</ErrorWatch>;
   const content = (
     <>
       {collapsible}
@@ -382,20 +385,20 @@ describe("Collapsible", () => {
       expect(committed()).toBe("false");
     });
 
-    it("a rejection reverts data-open, never opens, and reaches the Error Boundary", async () => {
-      silenceErrors();
+    it("a rejection reverts data-open, never opens, and is reported", async () => {
       const d = deferred();
-      const boundary = vi.fn();
-      render(<Harness mode={mode} action={() => d.promise} boundary={boundary} />);
+      const errors = errorProbe();
+      render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
       await setupUser().click(trigger());
       expect(trigger()).toHaveAttribute("data-open", "");
       expect(root().open).toBe(false);
       await act(async () => {
         d.reject(new Error("nope"));
       });
-      expect(boundary).toHaveBeenCalledTimes(1);
-      expect(String(boundary.mock.calls[0]?.[0])).toMatch(/nope/);
-      expect(screen.queryByTestId("root")).not.toBeInTheDocument();
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
+      expect(root().open).toBe(false);
+      expect(trigger()).not.toHaveAttribute("data-open");
+      expectNotPending(trigger());
       expect(committed()).toBe("false");
     });
   });
@@ -707,33 +710,31 @@ describe("Collapsible", () => {
     });
 
     renderBoth("rejected reveal", (mode) => {
-      it("reaches the Error Boundary and commits nothing", async () => {
-        silenceErrors();
+      it("the <details> is closed again, and the error is reported", async () => {
         const d = deferred();
-        const boundary = vi.fn();
-        render(<Harness mode={mode} action={() => d.promise} boundary={boundary} />);
-        const details = root();
+        const errors = errorProbe();
+        render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
         act(() => {
-          details.setAttribute("open", "");
+          root().setAttribute("open", "");
         });
         await flushToggle();
-        expect(details.open).toBe(true);
-        await act(async () => {
-          d.reject(new Error("offline"));
-        });
-        expect(boundary).toHaveBeenCalledTimes(1);
+        expect(root().open).toBe(true); // revealed, pending
+        const err = new Error("not saved");
+        await act(async () => d.reject(err));
+        expectReported(errors, err);
+        expect(root().open).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        expectNotPending(root());
         expect(committed()).toBe("false");
       });
     });
 
     renderBoth("superseded reveal", (mode) => {
-      it("a reveal superseded by a click, then rejected, goes to reportError; the Root stays", async () => {
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
+      it("a reveal superseded by a click, then rejected, is reported; the click stands", async () => {
         const ds = sequencedDeferreds(2);
-        const boundary = vi.fn();
+        const errors = errorProbe();
         const action = vi.fn<ActionFn>(() => ds.next());
-        render(<Harness mode={mode} action={action} boundary={boundary} />);
+        render(<Harness mode={mode} action={action} errors={errors} />);
 
         act(() => {
           root().setAttribute("open", "");
@@ -752,8 +753,7 @@ describe("Collapsible", () => {
         await act(async () => {
           ds[0]!.reject(err);
         });
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(boundary).not.toHaveBeenCalled();
+        expectReported(errors, err);
         expect(screen.getByTestId("root")).toBeInTheDocument();
 
         await act(async () => {

@@ -1,11 +1,18 @@
 // Unit rows for `useControllableAction` that no component suite isolates. The state model itself
 // (optimistic, transitions) is covered through every component's suite; the superseded-rejection
-// rules (reportError, not the boundary; every one of a burst; unmount; the console fallback) and
+// and error rules (reported once; every one of a burst; unmount; the console fallback) and
 // the uncontrolled reducer commit (#150) also have direct rows here.
 import { act, render } from "@testing-library/react";
 import { Activity, useLayoutEffect, useState, useTransition } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { deferred, ErrorCatcher, silenceErrors } from "../../__tests__/helpers.js";
+import {
+  deferred,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
+  silenceErrors,
+  silenceWarnings,
+} from "../../__tests__/helpers.js";
 import type { ActionDetails, ChangeAction, DraftKeepable, Rejectable } from "../types.js";
 import { createActionDetails } from "./action-details.js";
 import { intendedValue, useControllableAction } from "./use-controllable-action.js";
@@ -123,17 +130,15 @@ describe("useControllableAction: adoptFact", () => {
     expect(hook().latestInFlight()).toBeNull();
   });
 
-  it("a superseded dispatch that rejects after the fact is reported, not thrown", async () => {
+  it("a superseded dispatch that rejects after the fact is reported", async () => {
     silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     let hook!: Hook;
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe action={() => d.promise} onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     act(() => {
       hook.dispatch("x", {} as ActionDetails);
@@ -143,8 +148,7 @@ describe("useControllableAction: adoptFact", () => {
     });
     const err = new Error("superseded");
     await act(async () => d.reject(err));
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, err);
     expect(view.getByTestId("value").textContent).toBe("b|b|false");
   });
 
@@ -253,13 +257,11 @@ describe("useControllableAction: referential stability", () => {
 });
 
 describe("useControllableAction: superseded rejections", () => {
-  /** Three dispatches whose actions settle when the test says; the Probe sits in a boundary. */
+  /** Three dispatches whose actions settle when the test says; the Probe sits in an `ErrorWatch`. */
   function setupBurst() {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
     const runs = [deferred(), deferred(), deferred()];
     let call = 0;
-    const caught = vi.fn();
+    const errors = errorProbe();
     let hook!: Hook;
     function BurstProbe({ onHook }: { onHook: (h: Hook) => void }) {
       const h = useControllableAction<string, ActionDetails>({
@@ -274,35 +276,33 @@ describe("useControllableAction: superseded rejections", () => {
       return <output data-testid="value">{h.committed}</output>;
     }
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <BurstProbe onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     act(() => {
       hook.dispatch("a", {} as ActionDetails);
       hook.dispatch("b", {} as ActionDetails);
       hook.dispatch("c", {} as ActionDetails);
     });
-    return { runs, caught, reportError, view };
+    return { runs, errors, view };
   }
 
-  it("reports a superseded dispatch's rejection instead of throwing it", async () => {
-    const { runs, caught, reportError, view } = setupBurst();
+  it("reports a superseded dispatch's rejection", async () => {
+    const { runs, errors, view } = setupBurst();
     const older = new Error("older");
     await act(async () => runs[0]!.reject(older));
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, older);
     await act(async () => {
       runs[1]!.resolve();
       runs[2]!.resolve();
     });
     expect(view.getByTestId("value").textContent).toBe("c");
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expectReported(errors, older);
   });
 
-  it("reports every superseded rejection; the latest one reaches the boundary", async () => {
-    silenceErrors();
-    const { runs, caught, reportError } = setupBurst();
+  it("reports every rejection of a burst, each once and as it arrives", async () => {
+    const { runs, errors } = setupBurst();
     const first = new Error("first");
     const second = new Error("second");
     const latest = new Error("latest");
@@ -310,52 +310,47 @@ describe("useControllableAction: superseded rejections", () => {
       runs[0]!.reject(first);
       runs[1]!.reject(second);
     });
-    expect(reportError.mock.calls).toEqual([[first], [second]]);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, first, second);
     await act(async () => runs[2]!.reject(latest));
-    expect(caught).toHaveBeenCalledExactlyOnceWith(latest);
-    expect(reportError).toHaveBeenCalledTimes(2);
+    expectReported(errors, first, second, latest);
   });
 
-  it("still reports superseded rejections once unmounted; nothing is thrown", async () => {
+  it("still reports rejections once unmounted, to the provider it had", async () => {
     const consoleError = silenceErrors();
-    const { runs, caught, reportError, view } = setupBurst();
+    const { runs, errors, view } = setupBurst();
     view.unmount();
     const first = new Error("first");
+    const latest = new Error("latest");
     await act(async () => {
       runs[0]!.reject(first);
       runs[1]!.resolve();
-      runs[2]!.resolve();
+      runs[2]!.reject(latest);
     });
-    expect(caught).not.toHaveBeenCalled();
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(first);
+    expectReported(errors, first, latest);
     expect(consoleError).not.toHaveBeenCalled();
   });
 
-  // #152: React routes the latest dispatch's rejection only through a render of the component
-  // that owns it; once that component left, the hook reports it.
+  // #152: an owner that left still reports.
   it.each([
     ["unmounted", "gone"],
     ["hidden by <Activity>", "hidden"],
   ] as const)(
-    "%s: the latest rejection is reported once, the boundary never reached",
+    "%s: the latest rejection is reported once, also after the owner came back",
     async (_label, away) => {
       const consoleError = silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const caught = vi.fn();
+      const errors = errorProbe();
       const run = deferred();
       let hook!: Hook;
       type Mode = "shown" | "hidden" | "gone";
       function App({ mode }: { mode: Mode }) {
         return (
-          <ErrorCatcher onError={caught}>
+          <ErrorWatch probe={errors}>
             {mode === "gone" ? null : (
               <Activity mode={mode === "hidden" ? "hidden" : "visible"}>
                 <Probe action={() => run.promise} onHook={(h) => (hook = h)} />
               </Activity>
             )}
-          </ErrorCatcher>
+          </ErrorWatch>
         );
       }
       const view = render(<App mode="shown" />);
@@ -366,23 +361,27 @@ describe("useControllableAction: superseded rejections", () => {
       act(() => setMode(away));
       const failure = new Error("latest");
       await act(async () => run.reject(failure));
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
+      expectReported(errors, failure);
       act(() => setMode("shown"));
       await act(async () => {});
-      expect(caught).not.toHaveBeenCalled();
-      expect(reportError).toHaveBeenCalledTimes(1);
+      expectReported(errors, failure);
       expect(consoleError).not.toHaveBeenCalled();
     },
   );
 
   it("logs with console.error where there is no reportError", async () => {
     const consoleError = silenceErrors();
-    const { runs, caught } = setupBurst();
+    const consoleWarn = silenceWarnings();
+    const failure = new Error("failed");
+    const action = vi.fn(() => Promise.reject(failure));
+    let hook!: Hook;
+    render(<Probe action={action} onHook={(h) => (hook = h)} />);
     vi.stubGlobal("reportError", undefined);
-    const older = new Error("older");
-    await act(async () => runs[0]!.reject(older));
-    expect(consoleError).toHaveBeenCalledExactlyOnceWith(older);
-    expect(caught).not.toHaveBeenCalled();
+    await act(async () => hook.dispatch("a", {} as ActionDetails));
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("no `ActionErrorProvider`"),
+    );
   });
 });
 
@@ -551,25 +550,22 @@ describe("useControllableAction: details.reject()", () => {
   }
 
   function setupReject(action: RejectAction, controlled?: string) {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     let hook!: Hook;
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <RejectProbe controlled={controlled} action={action} onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     return {
-      reportError,
-      caught,
+      errors,
       view,
       dispatch: (next: string) => hook.dispatch(next, createActionDetails(undefined, {})),
       value: () => view.queryByTestId("value")?.textContent,
     };
   }
 
-  it("uncontrolled, async: optimistic reverts, nothing committed, no boundary, no reportError; pending ends at the settle", async () => {
+  it("uncontrolled, async: optimistic reverts, nothing committed, nothing reported; pending ends at the settle", async () => {
     const run = deferred();
     let details!: Rejectable;
     const t = setupReject(async (_next, d) => {
@@ -583,8 +579,7 @@ describe("useControllableAction: details.reject()", () => {
     expect(t.value()).toBe("a|b|true");
     await act(async () => run.resolve());
     expect(t.value()).toBe("a|a|false");
-    expect(t.caught).not.toHaveBeenCalled();
-    expect(t.reportError).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("uncontrolled, sync: reject() before returning does the same", async () => {
@@ -593,15 +588,14 @@ describe("useControllableAction: details.reject()", () => {
     });
     await act(async () => t.dispatch("b"));
     expect(t.value()).toBe("a|a|false");
-    expect(t.caught).not.toHaveBeenCalled();
-    expect(t.reportError).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("controlled, without adopting: the value shown is the prop", async () => {
     const t = setupReject((_next, d) => d.reject(), "a");
     await act(async () => t.dispatch("b"));
     expect(t.value()).toBe("a|a|false");
-    expect(t.caught).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("controlled, the parent adopts and calls reject(): the adopted value", async () => {
@@ -632,7 +626,7 @@ describe("useControllableAction: details.reject()", () => {
     });
     await act(async () => t.dispatch("b"));
     expect(t.value()).toBe("a|a|false");
-    expect(t.caught).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("after the settle: no effect, and one development warning", async () => {
@@ -649,15 +643,14 @@ describe("useControllableAction: details.reject()", () => {
     expect(String(error.mock.calls[0]![0])).toMatch(/^RejectProbe: `details\.reject\(\)`/);
   });
 
-  it("reject() and then a throw: the boundary gets the error", async () => {
-    silenceErrors();
+  it("reject() and then a throw: the error is reported", async () => {
     const failure = new Error("failed");
     const t = setupReject(async (_next, d) => {
       d.reject();
       throw failure;
     });
     await act(async () => t.dispatch("b"));
-    expect(t.caught).toHaveBeenCalledWith(failure);
+    expectReported(t.errors, failure);
   });
 
   it("overlap: the latest calls reject(), the older resolves: nothing committed", async () => {
@@ -676,8 +669,7 @@ describe("useControllableAction: details.reject()", () => {
     await act(async () => runs[1]!.resolve());
     await act(async () => runs[0]!.resolve());
     expect(t.value()).toBe("a|a|false");
-    expect(t.reportError).not.toHaveBeenCalled();
-    expect(t.caught).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("overlap: the older calls reject(), the latest resolves: the latest is committed, nothing reported", async () => {
@@ -695,8 +687,7 @@ describe("useControllableAction: details.reject()", () => {
     await act(async () => runs[0]!.resolve());
     await act(async () => runs[1]!.resolve());
     expect(t.value()).toBe("c|c|false");
-    expect(t.reportError).not.toHaveBeenCalled();
-    expect(t.caught).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("owner gone: unmounted before the settle, then reject(): nothing thrown, nothing reported", async () => {
@@ -710,8 +701,7 @@ describe("useControllableAction: details.reject()", () => {
     t.view.unmount();
     details.reject();
     await act(async () => run.resolve());
-    expect(t.reportError).not.toHaveBeenCalled();
-    expect(t.caught).not.toHaveBeenCalled();
+    expectReported(t.errors);
   });
 
   it("hidden by <Activity> when it settles: nothing reported", async () => {
@@ -795,28 +785,25 @@ describe("useControllableAction: details.reject() in set-valued state", () => {
 
 // #220 (conventions 3.3.1): the dispatch option that runs the action and writes no state.
 describe("useControllableAction: stateless dispatches", () => {
-  /** A Probe in a boundary whose action settles per dispatch when the test says. */
+  /** A Probe in an `ErrorWatch` whose action settles per dispatch when the test says. */
   function setupStateless(controlled?: string) {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
     const runs: ReturnType<typeof deferred<void>>[] = [];
     const action = vi.fn((_next: string) => {
       const d = deferred();
       runs.push(d);
       return d.promise;
     });
-    const caught = vi.fn();
+    const errors = errorProbe();
     let hook!: Hook;
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe controlled={controlled} action={action} onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     return {
       action,
       runs,
-      caught,
-      reportError,
+      errors,
       hook: () => hook,
       value: () => view.getByTestId("value").textContent,
     };
@@ -848,22 +835,20 @@ describe("useControllableAction: stateless dispatches", () => {
   });
 
   it("is the latest dispatch for errors: an older writing one's rejection is reported", async () => {
-    const { runs, caught, reportError, hook, value } = setupStateless();
+    const { runs, errors, hook, value } = setupStateless();
     act(() => {
       hook().dispatch("a", {} as ActionDetails);
       hook().dispatch("x", {} as ActionDetails, { stateless: true });
     });
     const older = new Error("older");
     await act(async () => runs[0]!.reject(older));
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, older);
     await act(async () => runs[1]!.resolve());
     expect(value()).toBe("||false");
   });
 
-  it("its own rejection calls onReject and then reaches the boundary", async () => {
-    silenceErrors();
-    const { runs, caught, hook } = setupStateless();
+  it("its own rejection calls onReject and is then reported", async () => {
+    const { runs, errors, hook } = setupStateless();
     const onReject = vi.fn();
     act(() => {
       hook().dispatch("x", {} as ActionDetails, { stateless: true, onReject });
@@ -871,7 +856,7 @@ describe("useControllableAction: stateless dispatches", () => {
     const error = new Error("no");
     await act(async () => runs[0]!.reject(error));
     expect(onReject).toHaveBeenCalledTimes(1);
-    expect(caught).toHaveBeenCalledExactlyOnceWith(error);
+    expectReported(errors, error);
   });
 
   it("controlled: the same, the parent's value shows throughout", async () => {
@@ -1078,25 +1063,23 @@ describe("useControllableAction: the urgent path (#206)", () => {
 describe("useControllableAction: a mixed burst (#206 S4)", () => {
   it("single-valued: the urgent value shows and stays; the older dispatch commits nothing and its rejection is reported", async () => {
     silenceErrors();
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     let hook!: Hook;
     const onHook = (h: Hook) => (hook = h);
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe action={() => d.promise} onHook={onHook} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     act(() => {
       hook.dispatch("x", {} as ActionDetails);
     });
     expect(view.getByTestId("value").textContent).toBe("|x|true");
     view.rerender(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe action={undefined as never} onHook={onHook} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     act(() => {
       hook.dispatch("u", {} as ActionDetails);
@@ -1106,8 +1089,7 @@ describe("useControllableAction: a mixed burst (#206 S4)", () => {
     const err = new Error("older");
     await act(async () => d.reject(err));
     expect(view.getByTestId("value").textContent).toBe("u|u|false");
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors, err);
   });
 
   it("single-valued: the older dispatch resolving afterwards commits nothing", async () => {
@@ -1220,9 +1202,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
   type KeptDetails = ActionDetails & Rejectable & DraftKeepable;
 
   function setupKeep(controlled?: string) {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const caught = vi.fn();
+    const errors = errorProbe();
     const seen: KeptDetails[] = [];
     let behave: (d: KeptDetails, next: string) => unknown = () => undefined;
     const action = vi.fn((next: string, details: ActionDetails & Rejectable) => {
@@ -1231,15 +1211,14 @@ describe("useControllableAction: keepDraft (#300)", () => {
     });
     let hook!: Hook;
     const view = render(
-      <ErrorCatcher onError={caught}>
+      <ErrorWatch probe={errors}>
         <Probe controlled={controlled} action={action} onHook={(h) => (hook = h)} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     return {
       action,
       seen,
-      caught,
-      reportError,
+      errors,
       set: (fn: typeof behave) => {
         behave = fn;
       },
@@ -1261,7 +1240,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
   it.each([undefined, "p"])(
     "a writing dispatch refused with keepDraft(m) (controlled: %s): onReject is told, nothing written or reported",
     async (controlled) => {
-      const { set, hook, value, caught, reportError } = setupKeep(controlled);
+      const { set, hook, value, errors } = setupKeep(controlled);
       set(async (d) => d.keepDraft("Not saved"));
       const onReject = vi.fn();
       const onResolve = vi.fn();
@@ -1277,8 +1256,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       expect(onResolve).not.toHaveBeenCalled();
       const shown = controlled ?? "";
       expect(value()).toBe(`${shown}|${shown}|false`);
-      expect(caught).not.toHaveBeenCalled();
-      expect(reportError).not.toHaveBeenCalled();
+      expectReported(errors);
     },
   );
 
@@ -1325,9 +1303,9 @@ describe("useControllableAction: keepDraft (#300)", () => {
     expect(onReject).toHaveBeenCalledTimes(1);
   });
 
-  it("reject() and a throw are told as not kept; a superseded dispatch is told it is not the latest", async () => {
+  it("reject() is told as not kept, a throw as kept; a superseded dispatch is told it is not the latest", async () => {
     silenceErrors();
-    const { set, hook, caught } = setupKeep();
+    const { set, hook, errors } = setupKeep();
     const onReject = vi.fn();
     set(async (d) => d.reject());
     await act(async () => hook().dispatch("a", details(), { keepDraft: true, onReject }));
@@ -1361,12 +1339,13 @@ describe("useControllableAction: keepDraft (#300)", () => {
       throw boom;
     });
     await act(async () => hook().dispatch("d", details(), { keepDraft: true, onReject }));
+    // Conventions 2.4.2: a failed commit keeps the text, whether or not it called keepDraft().
     expect(onReject).toHaveBeenLastCalledWith({
-      keptDraft: false,
+      keptDraft: true,
       message: undefined,
       latest: true,
       connected: true,
     });
-    expect(caught).toHaveBeenCalledExactlyOnceWith(boom);
+    expectReported(errors, boom);
   });
 });

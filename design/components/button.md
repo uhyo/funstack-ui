@@ -745,9 +745,9 @@ mount and unmount. Reduced motion is the consumer's CSS.
    third click runs.
 3. **Enter held (key repeat).** Repeated `click`s in quick succession: the first starts the run,
    the rest are ignored by the ref even before React re-rendered.
-4. **Rejection.** `action` rejects → React's route to the nearest boundary above the Button (the
-   Button is the transition owner); the boundary replaces the Button, so there is no stuck guard.
-   Caught inside: the action resolves, pending ends, the next click runs.
+4. **Rejection.** `action` rejects → the error is reported (conventions 2.4), pending ends, the
+   Button keeps focus and the next click runs. Caught inside: the action resolves, pending ends,
+   the next click runs.
 5. **Settled, commit held.** `action` resolved while another async action elsewhere is pending:
    the commit that clears `data-pending` waits for it (entanglement). The in-flight counter is
    already zero, so a click in that window starts a **new run** (the action runs at once; its
@@ -774,8 +774,7 @@ mount and unmount. Reduced motion is the consumer's CSS.
     (the consumer's action may `preventDefault()` to hold it). Second click while pending:
     cancelled, no navigation.
 11. **Unmount while pending.** The action keeps running; its result is not awaited by anyone; a
-    rejection after unmount is passed to `reportError`: React would route it only through a
-    render of the unmounted part (#152, conventions 2.4).
+    rejection after unmount is reported like any other (conventions 2.4).
 12. **`disabled` flips to `true` during pending.** Native `disabled` lands (focus moves per the
     engine; the consumer chose it) next to `aria-disabled`; on settle only `aria-disabled` goes.
 

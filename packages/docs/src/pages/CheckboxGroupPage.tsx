@@ -161,7 +161,7 @@ export function CheckboxGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
+              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {
@@ -466,13 +466,13 @@ export function CheckboxGroupPage() {
             <code>data-pending</code> goes away.
           </li>
           <li>
-            If it rejects, the box is unchecked again, the Parent is mixed again, and the error
-            reaches the nearest Error Boundary.
+            If it rejects, the box is unchecked again, the Parent is mixed again, and the error goes
+            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             If the user clicks while a save is pending, the next set is computed from what the user
             sees. When every save has settled, an uncontrolled group commits the changes whose saves
-            resolved. The error of an earlier click goes to <code>reportError</code>: see{" "}
+            resolved. See{" "}
             <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
           </li>
         </ol>

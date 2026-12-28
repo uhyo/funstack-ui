@@ -25,6 +25,9 @@ import {
   expectNotPending,
   expectPending,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { gainInterest, dispatchLoseInterest } from "../__tests__/interest-shim.js";
 import {
@@ -540,30 +543,32 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
     expect(isPopoverOpen(popup())).toBe(true);
   });
 
-  it("a rejected open reverts data-open and reaches the Error Boundary above Root", async () => {
-    silenceErrors();
-    const onError = vi.fn();
+  it("a rejected open reverts data-open and is reported; the Trigger stays", async () => {
+    const errors = errorProbe();
     const d = deferred();
     await renderAsync(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <Harness root={{ openChangeAction: () => d.promise }} />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await hoverOpen();
     expect(trigger()).toHaveAttribute("data-open");
     await act(async () => d.reject(new Error("nope")));
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("link", { name: "@ada" })).toBeNull();
+    expectReported(errors, expect.objectContaining({ message: "nope" }));
+    expect(screen.getByRole("link", { name: "@ada" })).toBe(trigger());
+    expect(trigger()).not.toHaveAttribute("data-open");
+    expectNotPending(trigger());
+    expect(isPopoverOpen(popup())).toBe(false);
   });
 
   // #207 (conventions 2.4.1): a handled rejection of the open; the card stays closed.
-  it("an open whose action calls details.reject(): stays closed, no boundary, no reportError", async () => {
+  it("an open whose action calls details.reject(): stays closed, nothing is reported", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
-    const onError = vi.fn();
+    const errors = errorProbe();
     const d = deferred();
     await renderAsync(
-      <ErrorCatcher onError={onError}>
+      <ErrorWatch probe={errors}>
         <Harness
           root={{
             openChangeAction: async (_next, details) => {
@@ -572,7 +577,7 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
             },
           }}
         />
-      </ErrorCatcher>,
+      </ErrorWatch>,
     );
     await hoverOpen();
     expect(trigger()).toHaveAttribute("data-open");
@@ -580,7 +585,7 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
     await task();
     expect(trigger()).not.toHaveAttribute("data-open");
     expect(isPopoverOpen(popup())).toBe(false);
-    expect(onError).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
   });
 

@@ -1,11 +1,12 @@
 "use client";
-import { use, useCallback, useRef, useState } from "react";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
-import { FormContext } from "../internal/form/field-context.js";
+import { isValidElement, use, useCallback, useRef, useState } from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactElement, ReactNode } from "react";
+import { FormRoot } from "../form/form-root.js";
+import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
-import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { resolveRender, resolveStateValue, useRender } from "../internal/use-render.js";
 import { hasFormError } from "../internal/form/validity.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
@@ -35,25 +36,28 @@ export interface DialogFormProps extends Omit<
    * unwrapped so React's progressive enhancement is kept; the dialog closes with the submitter's
    * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in
    * library mode through the Root (`openChangeAction(false)` awaited, view transition if set),
-   * in JS-free mode with `close(value)`. A rejection leaves the dialog open. Without `action`
-   * the form renders `method="dialog"`: submitting closes the dialog, natively in JS-free mode
+   * in JS-free mode with `close(value)`. The form is then a `Form.Root`: an action that throws or
+   * rejects leaves the dialog open with its values and is reported to the nearest
+   * `ActionErrorProvider`. Without `action` the form renders `method="dialog"`: submitting closes
+   * the dialog, natively in JS-free mode
    * and through the Root in library mode (a `preventDefault()` in your own `onSubmit` blocks
    * both; `stopPropagation()` there leaves the close to the browser, reported to `onOpenChange`
    * as a fact).
-   * A string `action` (a URL) is a plain navigating form.
+   * A string `action` (a URL) is a plain navigating form. Pass a function from the first render
+   * on: a change to or from a function `action` remounts the form, and typed text is lost.
    */
   action?: string | ((formData: FormData) => unknown);
   /**
    * With a function `action`: close the dialog once the action's transition settles without
-   * throwing and, when this form is rendered as a `Form.Root`
-   * (`render={<Form.Root errors={state.errors} error={state.error} />}`), with no error: a
+   * throwing and with no error in the form (pass them with
+   * `render={<Form.Root errors={state.errors} error={state.error} />}`): a
    * settle whose `errors` has a non-empty entry (hidden stale ones included) or whose
    * form-level `error` is not empty (the `autoReset` rule) keeps the dialog open; the Form
    * focuses the first errored field or announces the form-level error.
    *
-   * Without a `Form.Root` the library never sees a result, so any settle that does not throw
-   * counts, including a `useActionState` result that reports errors: render the form as a
-   * `Form.Root` to route them, throw to keep the dialog open, or set `closeOnSettle={false}`
+   * Without `errors` and `error` the library never sees a result, so any settle that does not
+   * throw counts, including a `useActionState` result that reports errors: pass them as above,
+   * throw to keep the dialog open, or set `closeOnSettle={false}`
    * and close it yourself (a `Dialog.Close`, a submit button in a separate `method="dialog"`
    * form, or a controlled `open`). A `formMethod="dialog"` submitter inside this form cannot
    * close it: React prevents every submit of a form with a function `action` and runs the
@@ -76,7 +80,12 @@ export interface DialogFormProps extends Omit<
   style?: StateValue<CSSProperties | undefined, DialogFormState>;
   /** Content, or a function of the part's state. */
   children?: StateValue<ReactNode, DialogFormState>;
-  /** Replace the default `<form>` (element form) or take over rendering (function form). */
+  /**
+   * Replace the default `<form>` (element form) or take over rendering (function form). With a
+   * function `action`, a component or a function renders its own form and must render a
+   * `Form.Root` to keep the dialog open when the action fails (a warning is logged in development
+   * otherwise); a `<form>` element needs nothing.
+   */
   render?: RenderProp<ComponentPropsWithRef<"form">, DialogFormState>;
 }
 
@@ -84,16 +93,15 @@ export interface DialogFormProps extends Omit<
  * A form that completes the dialog. Without `action`: `<form method="dialog">`, so a submit
  * closes the dialog with the submitter's `value` as `returnValue` (natively in JS-free mode;
  * in library mode the Popup cancels the submission and closes through the Root). With a
- * function `action`: `<form action={action}>` (React overrides the method) and a status watcher
- * that closes the dialog once the action has settled, with the submitter's `value`, unless
- * `closeOnSettle` is `false`, the dialog was closed while the action ran, or the form is rendered
- * as a `Form.Root` and the result has an error, a field one or a form-level one
- * (`render={<Form.Root errors={...} error={...} />}`, the recommended composition for
- * validation).
+ * function `action`: a `Form.Root` (conventions 2.7) and a status watcher that closes the dialog
+ * once the action has settled, with the submitter's `value`, unless `closeOnSettle` is `false`,
+ * the dialog was closed while the action ran, the action threw or rejected, or the result has an
+ * error, a field one or a form-level one (`render={<Form.Root errors={...} error={...} />}`, the
+ * recommended composition for validation).
  *
- * `DialogFormState.pending` is this form's own status; it is not emitted as `data-pending` and
- * is not folded into any control's `pending` (conventions 2.7). Submit buttons read
- * `useFormStatus()` themselves.
+ * `DialogFormState.pending` is this form's own status, not folded into any control's `pending`
+ * (conventions 2.7); with a function `action` the `Form.Root` also emits it as `data-pending`.
+ * Submit buttons read `useFormStatus()` themselves, or are a `Form.Submit`.
  *
  * Owned keys (conventions 1.2): `method` (except with a string `action`), `action`.
  *
@@ -128,6 +136,9 @@ export function useDialogForm(
   // again, also when the user re-opened it meanwhile.
   const closedSinceSubmit = useRef(false);
   const watches = typeof action === "function";
+  // Already the element of a `Form.Root` (`<Form.Root render={<Dialog.Form />}>`), which passed it
+  // its own action: that one runs the submission.
+  const isFormElement = use(FormActionContext) === action;
 
   // The submitter's `value` comes from the native `submit` event (capture, before React's
   // handler runs the action).
@@ -153,7 +164,8 @@ export function useDialogForm(
     };
   }, []);
 
-  // `clean`: no field error in the settle's result (always `true` without a `Form.Root`).
+  // `clean`: the action did not fail and its result has no error (always `true` without a
+  // `Form.Root`, a component or function `render`).
   const onSettled = useCallback(
     (clean: boolean) => {
       const dialog = popupRef.current;
@@ -181,7 +193,7 @@ export function useDialogForm(
 
   return useRender<ComponentPropsWithRef<"form">, DialogFormState>({
     defaultElement: "form",
-    render,
+    render: watches && !isFormElement ? formRootRender(render) : render,
     state,
     className,
     style,
@@ -209,10 +221,24 @@ export function useDialogForm(
 }
 
 /**
+ * With a function `action` the form is a `Form.Root` (conventions 2.7), so that a failed action is
+ * reported and the dialog stays. A component or function `render` renders what it renders.
+ */
+function formRootRender(render: DialogFormProps["render"]): DialogFormProps["render"] {
+  const resolved = resolveRender(render);
+  if (resolved === undefined) return <FormRoot />;
+  return isValidElement(resolved) && resolved.type === "form" ? (
+    <FormRoot render={resolved as ReactElement<ComponentPropsWithRef<"form">>} />
+  ) : (
+    render
+  );
+}
+
+/**
  * Rendered among the form's children, so it reads the `FormContext` exactly when the form is a
  * `Form.Root` (either orientation of the `render` composition): the settle close then waits for
  * a result with no error (`hasFormError`, the `autoReset` predicate: hidden stale entries
- * included, and the form-level `error`).
+ * included, and the form-level `error`), and does not follow an action that failed.
  */
 function DialogFormSettle({
   namespace,
@@ -235,12 +261,21 @@ function DialogFormSettle({
         "one the form navigates instead of closing the dialog. Render a plain " +
         `\`<${namespace}.Form>\` for a \`method="dialog"\` form.`,
   );
+  useDevWarning(
+    form === null && watches,
+    isDev &&
+      `${namespace}.Form: with a function \`action\`, a component or function \`render\` must ` +
+        "render a `Form.Root`, and this one does not. If the action fails, the error is not " +
+        "reported to the `ActionErrorProvider`: it reaches the nearest Error Boundary, which " +
+        "replaces the dialog. Render `<Form.Root {...props}>` instead of `<form {...props}>`.",
+  );
   const isForm = form !== null;
   const errors = form?.errors;
   const error = form?.error;
+  const failed = form?.failed ?? false;
   const settled = useCallback(
-    () => onSettled(!isForm || !hasFormError(errors, error)),
-    [isForm, errors, error, onSettled],
+    () => onSettled(!isForm || (!failed && !hasFormError(errors, error))),
+    [isForm, failed, errors, error, onSettled],
   );
   if (!watches) return null;
   return <FormStatusWatcher onPendingChange={onPendingChange} onSettled={settled} />;

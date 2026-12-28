@@ -2,13 +2,13 @@
 import { startTransition, useOptimistic, useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { toast } from "@funstack/ui/toast";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Three Buttons with a 1.2 s fake save. Click Save several times quickly: the action runs once
 // (the call counter, optimistic so it counts at once), because whilePending="ignore" makes the
-// Button ignore activation while its own action is pending. The second Button rejects into the
-// Error Boundary; the third catches inside and shows a toast.
+// Button ignore activation while its own action is pending. The second Button rejects: the
+// message comes from the ActionErrorProvider in DemoActionErrors. The third shows its own toast.
 export function ButtonSave() {
   const [calls, setCalls] = useState(0);
   const [saved, setSaved] = useState(0);
@@ -39,24 +39,24 @@ export function ButtonSave() {
         </output>
       </div>
 
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Button
           className="demo-btn"
           action={() => fakeSave("the deletion", { ms: 1200, fail: true })}
         >
           {({ pending }) => (pending ? "Deleting…" : "Delete (rejects)")}
         </Button>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
 
       <Button
         className="demo-btn"
-        action={async () => {
+        action={async (details) => {
           try {
             await fakeSave("the copy", { ms: 1200, fail: true });
             toast({ title: "Copied" });
           } catch (error) {
-            // Caught inside: the library counts this as success, so pending simply ends.
             toast({ title: "Copy failed", description: String(error), type: "error" });
+            details.reject(); // handled here: nothing goes to the ActionErrorProvider
           }
         }}
       >

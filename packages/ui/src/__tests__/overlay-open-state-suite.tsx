@@ -24,13 +24,12 @@ import type {
   ViewTransitionClass,
 } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { Mock, MockInstance } from "vitest";
+import type { MockInstance } from "vitest";
 import type { OverlayCloseIntent } from "../internal/overlay/use-overlay-root.js";
 import type { Rejectable } from "../internal/types.js";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
@@ -38,7 +37,11 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "./helpers.js";
+import type { ErrorProbe } from "./helpers.js";
 import type { ControlMode, Deferred } from "./helpers.js";
 import { EventLogProvider } from "../event-log/index.js";
 import type { EventLogEntry } from "../event-log/index.js";
@@ -100,8 +103,8 @@ export interface OverlayHarnessProps<D> {
   refuseOpen?: boolean;
   /** Wrap the Root in an `EventLogProvider` with this `onEvent` (#288, conventions 16). */
   log?: (entry: EventLogEntry) => void;
-  /** Wrap the Root in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** Wrap everything in a Suspense boundary (above the Root). */
   suspense?: boolean;
   /** Rendered next to the Root (for controlled tests that flip `open` from outside). */
@@ -131,7 +134,7 @@ export function createOverlayHarness<D, P extends object>(
     rejectCaught = false,
     refuseClose = false,
     refuseOpen = false,
-    boundary,
+    errors,
     log,
     suspense = false,
     outside,
@@ -177,7 +180,7 @@ export function createOverlayHarness<D, P extends object>(
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (log) overlay = <EventLogProvider onEvent={log}>{overlay}</EventLogProvider>;
-    if (boundary) overlay = <ErrorCatcher onError={boundary}>{overlay}</ErrorCatcher>;
+    if (errors) overlay = <ErrorWatch probe={errors}>{overlay}</ErrorWatch>;
 
     const body = (
       <>
@@ -784,14 +787,11 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         });
 
       for (const part of partCloses)
-        it(`a superseded part close that rejects after the fact goes to reportError, not the boundary${partName(part)}`, async () => {
+        it(`a superseded part close that rejects after the fact is reported and changes nothing${partName(part)}`, async () => {
           const user = setupUser();
-          silenceErrors();
-          const reportError = vi.fn();
-          vi.stubGlobal("reportError", reportError);
-          const caught = vi.fn();
+          const errors = errorProbe();
           const action = vi.fn<Action>();
-          render(<Harness mode={mode} action={action} fact={() => {}} boundary={caught} />);
+          render(<Harness mode={mode} action={action} fact={() => {}} errors={errors} />);
           await openThroughTrigger(user);
           const closing = deferred();
           action.mockImplementation(() => closing.promise);
@@ -801,8 +801,7 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           const err = new Error("superseded");
           await act(async () => closing.reject(err));
           await flushTasks(2);
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-          expect(caught).not.toHaveBeenCalled();
+          expectReported(errors, err);
           expect(screen.getByTestId("popup")).toBeInTheDocument();
           expect(isOpen()).toBe(false);
           expectNotPending(trigger());
@@ -810,18 +809,49 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
     });
 
     renderBoth("rejection", (mode) => {
-      it("open rejects: the boundary gets it, the popup never opened, no data-open", async () => {
+      it("open rejects: reported once, the popup never opened, no data-open", async () => {
         const user = setupUser();
-        silenceErrors();
         const open = spyOpen();
         const d = deferred();
-        const caught = vi.fn();
-        render(<Harness mode={mode} action={() => d.promise} boundary={caught} />);
+        const errors = errorProbe();
+        render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
         await user.click(trigger());
         expect(trigger()).toHaveAttribute("data-open", "");
         await act(async () => d.reject(new Error("nope")));
-        expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "nope" }));
+        expectReported(errors, expect.objectContaining({ message: "nope" }));
+        expect(errors.reported.mock.calls[0]![1]).toEqual({ component: config.name, scope: [] });
         expect(open).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        expectNotPending(trigger());
+        expect(committedText()).toBe("false");
+      });
+
+      it("open rejects with no provider: reportError once, the Trigger stays", async () => {
+        const user = setupUser();
+        silenceErrors();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const err = new Error("nope");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} />);
+        await user.click(trigger());
+        await flushTasks(2);
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+      });
+
+      it("open rejects and onError throws: the boundary above the Root", async () => {
+        const user = setupUser();
+        silenceErrors();
+        const errors = errorProbe((error) => {
+          throw error;
+        });
+        const err = new Error("nope");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} errors={errors} />);
+        await user.click(trigger());
+        await flushTasks(2);
+        expect(errors.caught).toHaveBeenCalledExactlyOnceWith(err);
         expect(screen.getByTestId("error-catcher")).toBeInTheDocument();
       });
 
@@ -846,21 +876,15 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       });
 
       // #207 (conventions 2.4.1): a rejection the action handled; `open` stays as it was.
-      it("open, details.reject(): stays closed, no boundary, no reportError", async () => {
+      it("open, details.reject(): stays closed, nothing reported", async () => {
         const user = setupUser();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const open = spyOpen();
-        const caught = vi.fn();
+        const errors = errorProbe();
         const d = deferred();
         render(
-          <Harness
-            mode={mode}
-            boundary={caught}
-            catchErrors
-            rejectCaught
-            action={() => d.promise}
-          />,
+          <Harness mode={mode} errors={errors} catchErrors rejectCaught action={() => d.promise} />,
         );
         await user.click(trigger());
         expect(trigger()).toHaveAttribute("data-open", "");
@@ -869,21 +893,19 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(false);
         expect(open).not.toHaveBeenCalled();
         expect(trigger()).not.toHaveAttribute("data-open");
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expect(committedText()).toBe("false");
       });
 
       for (const part of partCloses)
-        it(`part-initiated close, details.reject(): stays open, no boundary${partName(part)}`, async () => {
+        it(`part-initiated close, details.reject(): stays open, nothing reported${partName(part)}`, async () => {
           const user = setupUser();
           const reportError = vi.fn();
           vi.stubGlobal("reportError", reportError);
-          const caught = vi.fn();
+          const errors = errorProbe();
           const action = vi.fn<Action>();
-          render(
-            <Harness mode={mode} action={action} boundary={caught} catchErrors rejectCaught />,
-          );
+          render(<Harness mode={mode} action={action} errors={errors} catchErrors rejectCaught />);
           await openThroughTrigger(user);
           const close = spyClose();
           action.mockImplementation(async () => {
@@ -893,18 +915,17 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           await flushTasks(2);
           expect(isOpen()).toBe(true);
           expect(close).not.toHaveBeenCalled();
-          expect(caught).not.toHaveBeenCalled();
+          expectReported(errors);
           expect(reportError).not.toHaveBeenCalled();
           expect(committedText()).toBe("true");
         });
 
       for (const part of partCloses)
-        it(`part-initiated close rejects: the boundary gets it, the library never closed the popup${partName(part)}`, async () => {
+        it(`part-initiated close rejects: reported, the popup stays open with its content${partName(part)}`, async () => {
           const user = setupUser();
-          silenceErrors();
-          const caught = vi.fn();
+          const errors = errorProbe();
           const action = vi.fn<Action>();
-          render(<Harness mode={mode} action={action} boundary={caught} />);
+          render(<Harness mode={mode} action={action} errors={errors} />);
           await openThroughTrigger(user);
           const close = spyClose();
           const d = deferred();
@@ -913,11 +934,13 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           expect(isOpen()).toBe(true);
           await act(async () => d.reject(new Error("save failed")));
           await flushTasks(2);
-          expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "save failed" }));
+          expectReported(errors, expect.objectContaining({ message: "save failed" }));
           expect(close).not.toHaveBeenCalled();
-          // The boundary replaced the whole component (removing the popup closed it).
-          expect(screen.getByTestId("error-catcher")).toBeInTheDocument();
-          expect(screen.queryByTestId("popup")).toBeNull();
+          expect(isOpen()).toBe(true);
+          expect(content()).toBeInTheDocument();
+          expect(trigger()).toHaveAttribute("data-open", "");
+          expectNotPending(trigger());
+          expect(committedText()).toBe("true");
         });
 
       for (const part of partCloses)
@@ -934,30 +957,30 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           expect(isOpen()).toBe(mode === "controlled");
         });
 
-      it("a promise onOpenChange returns rejects: reportError, no boundary, the UI untouched", async () => {
+      it("a promise onOpenChange returns rejects: reportError, not the provider, the UI untouched", async () => {
         const user = setupUser();
         silenceErrors();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
+        const errors = errorProbe();
         const err = new Error("save failed");
-        render(<Harness mode={mode} fact={() => Promise.reject(err)} boundary={caught} />);
+        render(<Harness mode={mode} fact={() => Promise.reject(err)} errors={errors} />);
         await openThroughTrigger(user);
         await act(async () => dismiss());
         await flushTasks(2);
         expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(screen.getByTestId("popup")).toBeInTheDocument();
         expect(isOpen()).toBe(false);
         expect(committedText()).toBe("false");
       });
 
-      it("onOpenChange throws: reportError, and the fact still stands (committed false)", async () => {
+      it("onOpenChange throws: reportError, not the provider, and the fact still stands (committed false)", async () => {
         const user = setupUser();
         silenceErrors();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const caught = vi.fn();
+        const errors = errorProbe();
         const err = new Error("handler bug");
         render(
           <Harness
@@ -965,14 +988,14 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
             fact={() => {
               throw err;
             }}
-            boundary={caught}
+            errors={errors}
           />,
         );
         await openThroughTrigger(user);
         await act(async () => dismiss());
         await flushTasks(2);
         expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expect(caught).not.toHaveBeenCalled();
+        expectReported(errors);
         // The library's bookkeeping ran before the call: committed `false`. The controlled
         // harness adopts after the body, so it never adopted: the popup re-opened.
         expect(isOpen()).toBe(mode === "controlled");
@@ -1257,11 +1280,11 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
     describe("superseded rejection", () => {
       /**
        * The older dispatch's settle after the newer one's, in both orders: the rejection goes to
-       * `reportError`, not the boundary, and the overlay ends as the newer dispatch left it.
+       * the provider, and the overlay ends as the newer dispatch left it.
        */
       function rows(
         newerOpen: boolean,
-        setup: () => Promise<{ caught: Mock; older: Deferred<void>; newer: Deferred<void> }>,
+        setup: () => Promise<{ errors: ErrorProbe; older: Deferred<void>; newer: Deferred<void> }>,
       ) {
         it.each([
           ["after the newer resolved", true],
@@ -1269,18 +1292,15 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         ] as const)(
           "the older dispatch rejects %s: reported, not thrown",
           async (_label, newerFirst) => {
-            const reportError = vi.fn();
-            vi.stubGlobal("reportError", reportError);
-            const { caught, older, newer } = await setup();
+            const { errors, older, newer } = await setup();
             if (newerFirst) await act(async () => newer.resolve());
             const err = new Error("older");
             await act(async () => older.reject(err));
             await flushTasks(2);
-            expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+            expectReported(errors, err);
             if (!newerFirst) await act(async () => newer.resolve());
             await flushTasks(2);
-            expect(caught).not.toHaveBeenCalled();
-            expect(reportError).toHaveBeenCalledTimes(1);
+            expectReported(errors, err);
             expect(isOpen()).toBe(newerOpen);
             expectNotPending(trigger());
           },
@@ -1290,10 +1310,9 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
       renderBoth("a part close, a dismissal, then a re-open", (mode) => {
         rows(true, async () => {
           const user = setupUser();
-          silenceErrors();
-          const caught = vi.fn();
+          const errors = errorProbe();
           const action = vi.fn<Action>();
-          render(<Harness mode={mode} action={action} fact={() => {}} boundary={caught} />);
+          render(<Harness mode={mode} action={action} fact={() => {}} errors={errors} />);
           await openThroughTrigger(user);
           const older = deferred();
           const newer = deferred();
@@ -1303,7 +1322,7 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
           await act(async () => dismiss());
           await flushTasks(2);
           await user.click(trigger());
-          return { caught, older, newer };
+          return { errors, older, newer };
         });
       });
 
@@ -1311,17 +1330,16 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
         renderBoth("an open, then a close click", (mode) => {
           rows(false, async () => {
             const user = setupUser();
-            silenceErrors();
-            const caught = vi.fn();
+            const errors = errorProbe();
             const older = deferred();
             const newer = deferred();
             const action = vi.fn<Action>();
             action.mockImplementationOnce(() => older.promise);
             action.mockImplementationOnce(() => newer.promise);
-            render(<Harness mode={mode} action={action} boundary={caught} />);
+            render(<Harness mode={mode} action={action} errors={errors} />);
             await user.click(trigger());
             await user.click(trigger());
-            return { caught, older, newer };
+            return { errors, older, newer };
           });
         });
       }

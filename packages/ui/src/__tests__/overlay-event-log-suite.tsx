@@ -18,6 +18,7 @@ import {
   renderBoth,
   setupUser,
   silenceErrors,
+  errorProbe,
 } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
 import { Unrelated } from "./overlay-open-state-suite.js";
@@ -210,14 +211,13 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
 
       it("a request whose action rejects was logged once", async () => {
         const user = setupUser();
-        silenceErrors();
         const { log, rows } = logger();
-        const caught = vi.fn();
+        const errors = errorProbe();
         render(
           <Harness
             mode={mode}
             log={log}
-            boundary={caught}
+            errors={errors}
             action={async () => {
               throw new Error("nope");
             }}
@@ -225,7 +225,7 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
         );
         await user.click(trigger());
         await flushTasks(2);
-        expect(caught).toHaveBeenCalledTimes(1);
+        expect(errors.reported).toHaveBeenCalledTimes(1);
         expect(rows()).toEqual([request(true)]);
       });
 

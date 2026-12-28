@@ -163,7 +163,7 @@ export function ListboxPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ListboxValueChangeDetails>, or ChangeAction<V[], ListboxMultipleValueChangeDetails<V>> in multiple mode",
             description:
-              'Runs in the Root\'s transition when the selection changes. May be a Server Function. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, valid, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. `valid` is `true` if the Listbox is valid with the next value ([details.valid](/components/field#details-valid)). ' +
+              'Runs in the Root\'s transition when the selection changes. May be a Server Function. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, valid, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. `valid` is `true` if the Listbox is valid with the next value ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {
@@ -457,8 +457,9 @@ export function ListboxPage() {
           </li>
           <li>The user clicks Cy before the action resolves. Now both are pending.</li>
           <li>
-            If the save of Bo rejects, Bo is deselected again and Cy stays. The error reaches the
-            nearest Error Boundary, unless the action called <code>details.reject()</code>.
+            If the save of Bo rejects, Bo is deselected again and Cy stays. The error goes to the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a>, unless the action called{" "}
+            <code>details.reject()</code>.
           </li>
         </ol>
       </BehaviourSection>

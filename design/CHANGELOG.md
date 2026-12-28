@@ -26128,3 +26128,82 @@ component family (`testing.md` 10.1, rows "Rejection", "Paths", "Superseded reje
 - **Trial.** The scripts of `memo/architect/329-proto/` on trial app 12's phase 1 code, in
   Chromium and Firefox: the table of `memo/architect/329-notes.md` 13.3 is the expected
   result.
+
+## 2026-12-29, #329 step 1: a failed action never removes the app (implemented)
+
+`dev/329-1`, commit `584cbf40`. Step 1 of the plan above; steps 2 to 5 are not in it. The rules
+are conventions 2.4, 2.4.2, 2.4.3 and 2.7; the walkthroughs of the component documents that
+still told the old routes were rewritten with it.
+
+Clarified while implementing (the rule was silent or ambiguous; the smallest reading):
+
+1. `info.component` is never a part: the component's name is the part's namespace, as the event
+   log has it. The form of a `Dialog.Form`, `Drawer.Form` or `AlertDialog.Form` is `"Form"`
+   (2.4.3).
+2. When submissions of one form overlap, the newest decides whether the form resets and the
+   dialog around it closes. Every failure is reported (2.7).
+3. A failed submission announces nothing and leaves the server errors shown before it as they
+   were; one the user has dismissed by editing stays dismissed (2.7).
+4. A part whose own wrapper is an `async` function (Button, Combobox's value, the commits of
+   Slider and NumberField) reports a synchronous throw a microtask after the event, not in it
+   (2.4.3 item 2). Step 3 makes those wrappers synchronous.
+5. `Dialog.Form` with a component or a function as `render` draws its own form and must render a
+   `Form.Root`; a `<form>` element is replaced by one. In `<Form.Root render={<Dialog.Form />}>`
+   the part must not add a second `Form.Root`: it finds the outer one through a new context that
+   holds the outer form's function `action` (`FormActionContext`, `field-context.ts`)
+   (dialog.md 8.1).
+6. The form of a `Dialog.Form` with a function `action` carries `data-pending`, which is
+   `Form.Root`'s.
+7. A throw of an **invalid** dispatch of TextField and NumberField keeps the draft like any
+   other throw; only `details.reject()` drops it (text-field.md 4.2, number-field.md 4.1).
+   NumberField's `"dismiss"` step, which follows a rollback, is therefore sent after
+   `details.reject()` only.
+8. `onError` is in the closed list of `on*` handlers of conventions 2.1.
+9. The message for a missing provider is advice (9.5): `console.warn`, once per page.
+10. What the library cannot catch is written down (2.4.3 item 11): a throw inside
+    `useActionState` is React's and reaches an Error Boundary. A framework's `redirect()` that
+    arrives as a rejection now reaches `onError`, which has to rethrow it; before, it reached
+    the framework's boundary by itself (field-form.md 3.6).
+
+Tests: 460 existing rows in 45 files failed on the first run and were rewritten to the new
+routes (the plan estimated 310). They assert one report, the rollback and a component that is
+still mounted, through `errorProbe`, `ErrorWatch` and `expectReported` (testing.md 10.2). New:
+`action-error-provider.test.tsx`, `dialog-form-failure.test.tsx`, and rows in the form, overlay,
+draft and toast suites. 24 mutations of the central code (double report, a superseded or
+disconnected owner not reported, commit in spite of a failure, scope, a throwing `onError`, a
+kept draft, the form and dialog guards) are each caught by a row.
+
+## 2026-12-29, #329 step 1: review of the errors step
+
+`dev/329-1`. Findings of the review; it corrects points 5 and 10 of the entry above. Decided by
+the team lead: item 2.
+
+1. **A navigation of Next.js is not a failure** (new 2.4.3 item 12; field-form.md 3.6). Point 10
+   above left `redirect()` to `onError`. In a real Next 16.5.3 app that was wrong three ways: a
+   Server Function's `redirect()` navigates and also rejects, so the user saw an error toast on
+   the new page; a client `redirect()` and every `notFound()` stayed on the page unless the app
+   rethrew them; and without a provider there was no place to rethrow. The library now recognises
+   the `NEXT_` digest and rethrows from render. `digest` alone is no test: React gives every
+   redacted server error one. Importing `unstable_rethrow` is not possible in a library that must
+   not depend on Next. vinext uses the same digests. TanStack Start's `notFound()` has none and is
+   still the app's to rethrow.
+2. **A cancelled action is not reported** (2.4). An `AbortError` is the app's own doing, most
+   often because a newer action replaced the older one, so a message would report a success as a
+   failure. It is still a rejection: the change is rolled back, typed text is kept and a dialog
+   stays open. A `TimeoutError` is reported, because nobody asked for it.
+3. **`Dialog.Form` says when its `render` has no `Form.Root`** (dialog.md 8.1): a development
+   error (`console.error`, because a failure then removes the dialog), for a function `action`
+   with a component or function `render`.
+4. **`FormActionContext` ends at the form's children** (dialog.md 8.1). Without that, a
+   `Dialog.Form` portalled out of a `Form.Root` with the same `action` took itself for that
+   form's element and rendered no `Form.Root` of its own.
+5. **Documented, not changed** (dialog.md 8.1): an `action` that becomes a function after the first
+   render remounts the form. Keeping the element would mean a `Form.Root` for every
+   `Dialog.Form`, also the JS-free one, whose `method="dialog"` it would have to leave alone.
+6. The docs say that the `Toast.Viewport` belongs inside the provider: a `Toast.Action` reports to
+   the provider above the Viewport.
+
+Tests: rows for each item in `action-error-provider.test.tsx` and
+`dialog-form-failure.test.tsx`; 10 mutations are caught. The rejected reveal of Collapsible and
+the text rollback of Combobox assert again that no Error Boundary is reached. The five triggers of
+`memo/developer/issue-329-1.md` were run in a production build of Next.

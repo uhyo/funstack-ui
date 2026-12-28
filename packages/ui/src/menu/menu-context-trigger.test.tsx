@@ -15,14 +15,17 @@ import { popoverSource } from "../__tests__/popover-shim.js";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   setupUser,
   flushTasks,
   silenceErrors,
   serializedStyle,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import { stubComputedPlacement } from "../__tests__/placement-stub.js";
 import { CSPProvider } from "../csp/index.js";
 import { Menu } from "./index.js";
@@ -65,7 +68,7 @@ interface HarnessProps {
   /** Extra content inside the region. */
   inside?: ReactNode;
   content?: ReactNode;
-  boundary?: (error: unknown) => void;
+  errors?: ErrorProbe;
 }
 
 function Items() {
@@ -78,7 +81,7 @@ function Items() {
   );
 }
 
-function Harness({ root, region, popup, withTrigger, inside, content, boundary }: HarnessProps) {
+function Harness({ root, region, popup, withTrigger, inside, content, errors }: HarnessProps) {
   let menu: ReactNode = (
     <Menu.Root {...root}>
       <Menu.ContextTrigger data-testid="region" {...region}>
@@ -94,7 +97,7 @@ function Harness({ root, region, popup, withTrigger, inside, content, boundary }
       </Menu.Popup>
     </Menu.Root>
   );
-  if (boundary) menu = <ErrorCatcher onError={boundary}>{menu}</ErrorCatcher>;
+  if (errors) menu = <ErrorWatch probe={errors}>{menu}</ErrorWatch>;
   return (
     <>
       <button type="button" data-testid="elsewhere">
@@ -2211,12 +2214,11 @@ describe("Menu.ContextTrigger", () => {
       expectNotPending(region());
     });
 
-    it("a rejected openChangeAction: data-open gone, nothing shown, the boundary has it", async () => {
-      silenceErrors();
-      const onError = vi.fn();
+    it("a rejected openChangeAction: data-open gone, nothing shown, reported", async () => {
+      const errors = errorProbe();
       render(
         <Harness
-          boundary={onError}
+          errors={errors}
           root={{
             openChangeAction: async () => {
               throw new Error("no menu");
@@ -2226,8 +2228,10 @@ describe("Menu.ContextTrigger", () => {
       );
       await rightClick(region());
       await flushTasks(2);
-      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "no menu" }));
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("no menu");
+      expectReported(errors, expect.objectContaining({ message: "no menu" }));
+      expect(region()).not.toHaveAttribute("data-open");
+      expectNotPending(region());
+      expect(isOpen()).toBe(false);
     });
 
     it("an openChangeAction that refuses (resolves without opening, controlled): data-open rolls back", async () => {

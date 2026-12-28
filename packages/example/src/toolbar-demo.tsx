@@ -5,7 +5,7 @@ import { Menu } from "@funstack/ui/menu";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
 import { Toolbar } from "@funstack/ui/toolbar";
 import { Tooltip } from "@funstack/ui/tooltip";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 // The tooltip and menu inside the toolbar reuse those demos' .tip and .menu rules.
@@ -264,9 +264,9 @@ export function ToolbarDemo() {
             : ": the attribute is inert and the JS engine runs."}
         </p>
       </fieldset>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <EditorToolbar focusgroup={focusgroup} fail={fail} />
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <VerticalToolbar focusgroup={focusgroup} />
       <StandaloneGroup />
     </Demo>

@@ -169,9 +169,9 @@ export function loadVersionText(id: string): Promise<string> {
       <ul>
         <li>
           <strong>Pass the Server Function directly when the UI should wait for it.</strong> The
-          control shows <code>data-pending</code>, rolls back if the call fails, and sends the error
-          to an Error Boundary. Use this, for example, for a dialog that closes only after its
-          action succeeded.
+          control shows <code>data-pending</code>, rolls back if the call fails, and passes the
+          error to the <a href="/concepts/action-errors">ActionErrorProvider</a>. Use this, for
+          example, for a dialog that closes only after its action succeeded.
         </li>
         <li>
           <strong>
@@ -179,8 +179,8 @@ export function loadVersionText(id: string): Promise<string> {
           </strong>{" "}
           Use this for toggles that the user presses quickly, and for anything that saves in the
           background. The action settles at once, so it holds nothing, and Next.js still runs the
-          calls in order. You give up <code>data-pending</code>, the rollback and the Error
-          Boundary, so <a href="/concepts/action-props#await-only">catch the rejection yourself</a>.
+          calls in order. You give up <code>data-pending</code>, the rollback and the error report,
+          so <a href="/concepts/action-props#await-only">catch the rejection yourself</a>.
         </li>
       </ul>
       <p>
@@ -212,9 +212,10 @@ export function TextStyles({ initial }: { initial: string[] }) {
 
       <h4 id="errors-in-production">Thrown errors are redacted in production</h4>
       <p>
-        In a production build, an Error Boundary does not receive the message of an error that a
-        Server Function threw. Under <code>next dev</code> it does. In production, it receives this
-        text instead:
+        In a production build, the browser does not receive the message of an error that a Server
+        Function threw, so the <a href="/concepts/action-errors">ActionErrorProvider</a> and an
+        Error Boundary cannot show it. Under <code>next dev</code>, they can. In production, they
+        get this text instead:
       </p>
       <CodeBlock language="bash">{`An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error.`}</CodeBlock>
       <p>
@@ -224,7 +225,7 @@ export function TextStyles({ initial }: { initial: string[] }) {
         <a href="/concepts/action-props#reject-server">
           <code>details.reject()</code>
         </a>
-        . The control then rolls back without an Error Boundary.
+        . The control then rolls back, and nothing else is reported.
       </p>
       <CodeBlock>{`// app/actions.ts
 "use server";
@@ -240,12 +241,19 @@ export async function setPinned(id: string, pinned: boolean) {
     const result = await setPinned(note.id, pressed);
     if (!result.ok) {
       toast({ title: result.message, type: "error" });
-      details.reject(); // roll back, no Error Boundary
+      details.reject(); // roll back; the toast is the message
     }
   }}
 >
   Pin
 </Toggle>`}</CodeBlock>
+
+      <h4 id="redirects">redirect() and notFound() in an action</h4>
+      <p>
+        Both work in every action, on the server and on the client. They throw an error, but the
+        library passes it on to Next.js, and your{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a> is not called.
+      </p>
 
       <h3 id="dialog-toast">A dialog that saves and reports with a toast</h3>
       <p>

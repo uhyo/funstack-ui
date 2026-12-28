@@ -30,7 +30,10 @@ export function ButtonPage() {
           Its <code>whilePending</code> prop decides whether a click during that time runs the
           action again or is ignored.
         </li>
-        <li>If the action rejects, the error reaches the nearest Error Boundary.</li>
+        <li>
+          If the action rejects, the Button stays, and the error goes to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>.
+        </li>
         <li>
           Its <code>action</code> or <code>formAction</code> can be a Server Function.
         </li>
@@ -48,8 +51,9 @@ export function ButtonPage() {
         <code>data-pending</code> and <code>{'aria-disabled="true"'}</code>, and keeps focus.
       </p>
       <p>
-        The second button rejects into an Error Boundary. The third catches the error inside its
-        action and reports it with a toast. The library then counts the action as a success.
+        The second button rejects, and an <a href="/concepts/action-errors">ActionErrorProvider</a>{" "}
+        around it shows the message. The third catches the error inside its action, shows a toast
+        itself and calls <code>details.reject()</code>.
       </p>
       <Example file="ButtonCounter.tsx" css="button.css">
         <ButtonCounter />
@@ -81,7 +85,7 @@ export function ButtonPage() {
             name: "action",
             type: "Action<[details: ButtonActionDetails & Rejectable]>",
             description:
-              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. A rejection reaches the nearest Error Boundary above the Button. A click while it is pending runs it again, unless `whilePending` is `"ignore"`. Do not combine it with `formAction`, which logs an error in development.',
+              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). A click while it is pending runs it again, unless `whilePending` is `"ignore"`. Do not combine it with `formAction`, which logs an error in development.',
           },
           {
             name: "formAction",
@@ -210,8 +214,8 @@ export function ButtonPage() {
           default Save therefore saves twice: give it <code>{'whilePending="ignore"'}</code>.
         </p>
         <p>
-          When runs overlap, a rejection of the latest run reaches the Error Boundary. A rejection
-          of an older run goes to <code>reportError</code>. See{" "}
+          When runs overlap, each run that rejects reports its error to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>. See{" "}
           <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
         </p>
         <p>

@@ -20,7 +20,13 @@ import {
 } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, pressFocusesButtons } from "../__tests__/engine.js";
-import { deferred, ErrorCatcher, flushMicrotasks, silenceErrors } from "../__tests__/helpers.js";
+import {
+  deferred,
+  flushMicrotasks,
+  errorProbe,
+  expectReported,
+  ErrorWatch,
+} from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { NumberField } from "../number-field/index.js";
@@ -524,26 +530,37 @@ describe("TextField (browser)", () => {
       expect(vt.calls()).toBe(0);
     });
 
-    it("for a rollback (rejected commit, caught by the boundary)", async () => {
+    it.each([
+      { how: "a commit that throws (the text stays)", refuse: false, text: "Report" },
+      { how: "a commit refused with reject() (rollback)", refuse: true, text: "Draft" },
+    ])("for $how", async ({ refuse, text }) => {
       const vt = spyViewTransitions(undefined, { allowMissing: true });
-      silenceErrors();
-      const caught = vi.fn();
+      const errors = errorProbe();
+      const error = new Error("save failed");
       const d = deferred();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <TextField
             data-testid="field"
             aria-label="Title"
             defaultValue="Draft"
-            valueCommitAction={() => d.promise}
+            valueCommitAction={async (_next, details) => {
+              await d.promise;
+              if (refuse) details.reject();
+              else throw error;
+            }}
           />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await retype("Report");
       await user.keyboard("{Enter}");
       await settle(() => expect(field()).toHaveAttribute("data-pending"));
-      await act(async () => d.reject(new Error("save failed")));
-      await vi.waitFor(() => expect(caught).toHaveBeenCalledTimes(1));
+      await act(async () => d.resolve());
+      await settle(() => expect(field()).not.toHaveAttribute("data-pending"));
+      expectReported(errors, ...(refuse ? [] : [error]));
+      expect(field().value).toBe(text);
+      expect(field().hasAttribute("data-unsaved")).toBe(!refuse);
+      expect(document.activeElement).toBe(field());
       expect(vt.calls()).toBe(0);
     });
   });

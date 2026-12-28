@@ -1,7 +1,7 @@
 import { startTransition, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { RadioGroup } from "@funstack/ui/radio-group";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./radio-group-demo.css";
@@ -49,9 +49,9 @@ function AutosaveDemo() {
 function RejectingDemo() {
   return (
     <section>
-      <h3>Rejecting action inside an Error Boundary</h3>
-      <p>Every save rejects after 800 ms; the boundary around the group shows the error.</p>
-      <DemoErrorBoundary className="rg-error-box">
+      <h3>Rejecting action</h3>
+      <p>Every save rejects after 800 ms; the group rolls back and the message shows below it.</p>
+      <DemoActionErrors className="rg-error-box">
         <RadioGroup.Root
           className="rg-group"
           defaultValue="light"
@@ -60,7 +60,7 @@ function RejectingDemo() {
           <RadioGroup.Label>Theme (always fails)</RadioGroup.Label>
           <Options options={themes} />
         </RadioGroup.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

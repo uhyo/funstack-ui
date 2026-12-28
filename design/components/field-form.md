@@ -483,9 +483,9 @@ the error-summary pattern (11.6) relies on; it is not the form-level channel, an
 field name ends up there silently.
 
 The Form never interprets a return value, so a result reaches the Fields only through this prop:
-"use `useActionState` and pass `state.errors`" is the documented pattern, and it is the one React
-itself documents for field errors. An action that **throws** does not produce `errors`: the
-transition rejects, the boundary handles it, no settle effect runs and nothing is reset.
+"use `useActionState` and pass `state.errors`" is the documented pattern, and it is the one
+React itself documents for field errors. An action that **throws** does not produce `errors`: it
+is reported (conventions 2.4), nothing is reset, no focus moves and nothing is announced (3.6).
 
 ### 3.4 Server errors on a Field: shown, dismissed, re-armed, suppressed
 
@@ -583,8 +583,9 @@ is announced instead (3.7).
   settle effect runs, no focus moves, the values stay, and the error is reported (conventions
   2.4), whichever submission it was. A consumer who wants the message in the form returns
   errors instead, which is what `useActionState` is for.
-- **The action redirects** (a framework `redirect()` throws a special error): same as above from
-  the Form's point of view; the framework's boundary handles it.
+- **The action redirects** (`redirect()` of Next.js throws a special error): not a failure. The
+  Form rethrows it from render, so Next's own Error Boundary gets it and navigates (conventions
+  2.4.3 item 12). The provider is not called.
 - **Children suspend after the settle** (the result re-renders a suspending list): the settle
   commit waits, `pending` stays true, the errors appear together with the content (Suspense-native
   order, as Dialog 8.1).
@@ -1568,9 +1569,9 @@ exit-animated error through `useExitAnimation` is a possible v2 if a demo wants 
    Field re-reads (`:user-invalid` false) and records `suppressNext` for every value the reset
    changed. The result's errors for those fields are hidden at the settle, and stay hidden through
    the next flight (5b).
-8. **The action throws.** `pending` stays on until the boundary above `Form.Root` commits; no
-   settle effect, no reset, no focus. The form unmounts with the boundary's subtree, or stays with
-   its values if the boundary is inside and the consumer renders the form again.
+8. **The action throws.** The error is reported (conventions 2.4) and `pending` ends. No reset,
+   no focus move, no announcement; the form keeps its values, the server errors shown before
+   stay as they were, and the submit button keeps focus for another try.
 9. **Content suspends after the settle.** The action's result makes a `<Suspense>`-wrapped list
    below the form re-render with new data: the settle commit waits for it, `data-pending` stays,
    then errors, content and the focus move land together.

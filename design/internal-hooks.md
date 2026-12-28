@@ -441,7 +441,10 @@ packages/ui/src/internal/
     use-action-trigger.ts # section 3.4: pure triggers
     use-pure-trigger.ts   # usePureTrigger: the whilePending wiring of the four pure triggers with the prop (2.5.1, 3.6)
     use-step-commit.ts    # the step / commit core of the continuous controls, Slider and NumberField (2.3; slider.md 2.4)
-    report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback; directive-free (callUrgentHandler imports it)
+    action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it), outsideScope
+    call-action.ts        # callAction: runs an action, settles its `details`, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; ActionRefusal, failureOf; directive-free
+    is-thenable.ts        # isThenable; directive-free
+    report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler

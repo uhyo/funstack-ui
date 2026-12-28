@@ -99,14 +99,14 @@ export interface CollapsibleRootProps extends Omit<
   defaultOpen?: boolean;
   /**
    * Called with the next open state on every change, inside the Root's transition; may be sync or
-   * async (also a Server Function). Rejections reach the nearest Error Boundary. Selects library
-   * mode.
+   * async (also a Server Function). A rejection rolls the change back and is reported to the
+   * nearest `ActionErrorProvider`. Selects library mode.
    *
-   * Also called with `details.reason === "platform"` when the `<details>` was opened or closed
-   * with no user event the library saw (find-in-page, a click before hydration). The revealed content stays
-   * visible while the action runs; if a controlled parent does not adopt the change, committed
-   * state is re-applied to the DOM (closed again) once the action settles. A rejection goes to the
-   * Error Boundary like any other.
+   * Also called with `details.reason === "platform"` when the `<details>` was opened or closed with
+   * no user event the library saw (find-in-page, a click before hydration). The revealed content
+   * stays visible while the action runs; if a controlled parent does not adopt the change,
+   * committed state is re-applied to the DOM (closed again) once the action settles. A rejection
+   * does the same.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).

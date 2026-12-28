@@ -105,7 +105,7 @@ export function SelectPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V, SelectValueChangeDetails>",
             description:
-              "Runs in the Root's transition when another option is selected. May be a Server Function. If it rejects, the change is undone, and the error reaches the nearest Error Boundary. In Firefox and Safari, an arrow key can change the value while the list is closed. Every press then calls the action, and the latest call wins. " +
+              "Runs in the Root's transition when another option is selected. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). In Firefox and Safari, an arrow key can change the value while the list is closed. Every press then calls the action, and the latest call wins. " +
               ACTION_WAITS,
           },
           {
@@ -436,8 +436,8 @@ export function SelectPage() {
             <code>data-pending</code> goes away.
           </li>
           <li>
-            If it rejects, the old option is selected again, and the error reaches the nearest Error
-            Boundary.
+            If it rejects, the old option is selected again, and the error goes to the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             In controlled mode, you veto a pick by not adopting the value. The Select shows Banana

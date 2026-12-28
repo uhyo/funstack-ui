@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Country {
@@ -62,7 +62,7 @@ export function ComboboxCountry() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Combobox.Root
           valueChangeAction={async (next) => {
             await fakeSave(`country ${next}`, { fail });
@@ -103,7 +103,7 @@ export function ComboboxCountry() {
             </Combobox.Popup>
           </div>
         </Combobox.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

@@ -1,15 +1,16 @@
 "use client";
 import { startTransition, useRef, useState } from "react";
 import { Toggle } from "@funstack/ui/toggle";
-import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
+import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
-// Two ways to handle a failing action.
+// Two ways to handle a failing action: show your own message next to the control, or leave it to
+// the ActionErrorProvider (in DemoActionErrors). Both Toggles roll back.
 export function ToggleErrors() {
   return (
     <div className="demo-row">
       <ControlledWithInlineError />
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <Toggle
           className="demo-toggle"
           pressedChangeAction={(next) => fakeSave(`notify=${next}`, { fail: true })}
@@ -18,13 +19,13 @@ export function ToggleErrors() {
             <>{pending && <span className="demo-spinner" aria-hidden />}Notify me</>
           )}
         </Toggle>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </div>
   );
 }
 
 // Controlled, "update on success": the state changes only after the save succeeds.
-// Every second save fails; the error is caught inside the action, so the Toggle snaps back.
+// Every second save fails; the action shows the error itself and calls details.reject(), so the Toggle goes back.
 function ControlledWithInlineError() {
   const [pinned, setPinned] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ function ControlledWithInlineError() {
       <Toggle
         className="demo-toggle"
         pressed={pinned}
-        pressedChangeAction={async (next) => {
+        pressedChangeAction={async (next, details) => {
           setError(null); // sync prefix: already a Transition update
           try {
             await fakeSave(`pinned=${next}`, { fail: ++saves.current % 2 === 0 });
@@ -42,6 +43,7 @@ function ControlledWithInlineError() {
             startTransition(() => setPinned(next));
           } catch (e) {
             startTransition(() => setError(e instanceof Error ? e.message : String(e)));
+            details.reject();
           }
         }}
       >

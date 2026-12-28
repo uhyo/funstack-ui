@@ -13,15 +13,18 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   renderBoth,
   sequencedDeferreds,
   setupUser,
   silenceErrors,
+  silenceWarnings,
 } from "./helpers.js";
-import type { ControlMode, Deferred } from "./helpers.js";
+import type { ControlMode, Deferred, ErrorProbe } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
 import { addTransitionTypeSpy, recordedTransitionTypes } from "./transition-type-spy.js";
 
@@ -113,6 +116,16 @@ export interface ValueActionDriver<V, D extends { readonly event: Event | undefi
    * on top of `values[0]` (#150).
    */
   readonly withoutFirstGesture?: V;
+  /**
+   * Set for a control with a draft stage (TextField, conventions 2.4.2): a failed commit keeps the
+   * text instead of rolling back, and the commit key tries again.
+   */
+  readonly draft?: {
+    /** Asserts that `v`, whose commit failed, is shown and marked unsaved. */
+    expectKept(v: V): void;
+    /** Commits the kept draft again. */
+    retry(user: UserEvent): Promise<void>;
+  };
   /** The text the harness writes for a committed value (default `JSON.stringify`). */
   format?(v: V): string;
   /**
@@ -149,8 +162,8 @@ export interface ValueHarnessProps<V, D extends { readonly event: Event | undefi
   readonly forHydration?: boolean;
   /** Commit with a plain `setState` after the await instead of `startTransition` (row 17). */
   readonly commitOutsideTransition?: boolean;
-  /** Wrap only the component in an `ErrorCatcher` that reports to this callback. */
-  readonly boundary?: (error: unknown) => void;
+  /** Wrap only the component in an `ErrorWatch`: where its failed actions go. */
+  readonly errors?: ErrorProbe;
   /** Render the committed value through a suspender, everything inside one Suspense boundary. */
   readonly suspender?: ReturnType<typeof createSuspender>;
   /** Called after every commit inside the component's subtree (React `Profiler`). */
@@ -176,7 +189,7 @@ export function ValueHarness<V, D extends { readonly event: Event | undefined }>
   inForm = false,
   forHydration,
   commitOutsideTransition = false,
-  boundary,
+  errors,
   suspender,
   onCommit,
   transition,
@@ -216,7 +229,7 @@ export function ValueHarness<V, D extends { readonly event: Event | undefined }>
       </Profiler>
     );
   }
-  if (boundary) control = <ErrorCatcher onError={boundary}>{control}</ErrorCatcher>;
+  if (errors) control = <ErrorWatch probe={errors}>{control}</ErrorWatch>;
   if (inForm) {
     control = (
       <form data-testid="form">
@@ -349,11 +362,26 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
     });
 
     renderBoth("rejection", (mode) => {
-      it("reaches the Error Boundary and leaves the committed value", async () => {
-        silenceErrors();
+      /**
+       * After a failed gesture 0: the component is still there, idle, and shows the committed
+       * value (or keeps the draft).
+       */
+      const expectRolledBack = () => {
+        expect(driver.queryControl()).not.toBeNull();
+        expectNonePending(0);
+        expect(committed().textContent).toBe(format(values[0]));
+        if (driver.draft) driver.draft.expectKept(values[1]);
+        else driver.expectShown(values[0]);
+        driver.expectCommitted?.(values[0]);
+      };
+
+      it("is reported once, rolls back, and leaves the component mounted", async () => {
+        const consoleError = silenceErrors();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
         const d = deferred();
-        const onError = vi.fn();
-        render(<Harness mode={mode} action={() => d.promise} boundary={onError} />);
+        const errors = errorProbe();
+        render(<Harness mode={mode} action={() => d.promise} errors={errors} />);
         await driver.gesture(setupUser(), 0);
         driver.expectShown(values[1]);
         expectAllPending(0);
@@ -363,16 +391,64 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
         await act(async () => {
           d.reject(err);
         });
-        expect(onError).toHaveBeenCalledTimes(1);
-        expect(onError).toHaveBeenCalledWith(err);
+        expectReported(errors, err);
+        expect(errors.reported.mock.calls[0]![1]).toEqual({
+          component: driver.name.split(".")[0],
+          scope: [],
+        });
+        expect(reportError).not.toHaveBeenCalled();
+        expect(consoleError).not.toHaveBeenCalled();
+        expectRolledBack();
+      });
+
+      it("works again after a failure", async () => {
+        const errors = errorProbe();
+        const action = vi.fn<ActionFn>().mockRejectedValueOnce(new Error("save failed"));
+        render(<Harness mode={mode} action={action} errors={errors} />);
+        const user = setupUser();
+        await driver.gesture(user, 0);
+        expect(errors.reported).toHaveBeenCalledOnce();
+        if (driver.draft) await driver.draft.retry(user);
+        else await driver.gesture(user, 0);
+        expect(action.mock.calls.map(([next]) => next)).toEqual([values[1], values[1]]);
+        expect(errors.reported).toHaveBeenCalledOnce();
+        expectCommittedValue(values[1]);
+        driver.expectShown(values[1]);
+      });
+
+      it("goes to reportError without a provider; the component stays", async () => {
+        const consoleError = silenceErrors();
+        const consoleWarn = silenceWarnings();
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const err = new Error("save failed");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} />);
+        await driver.gesture(setupUser(), 0);
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining("no `ActionErrorProvider` is rendered"),
+        );
+        expect(consoleError).not.toHaveBeenCalled();
+        expectRolledBack();
+      });
+
+      it("reaches the Error Boundary when onError throws", async () => {
+        silenceErrors();
+        const errors = errorProbe((error) => {
+          throw error;
+        });
+        const err = new Error("save failed");
+        render(<Harness mode={mode} action={() => Promise.reject(err)} errors={errors} />);
+        await driver.gesture(setupUser(), 0);
+        expect(errors.reported).toHaveBeenCalledOnce();
+        expect(errors.caught).toHaveBeenCalledExactlyOnceWith(err);
         expect(driver.queryControl()).toBeNull();
         expect(screen.getByTestId("error-catcher")).toHaveTextContent("save failed");
         expect(committed().textContent).toBe(format(values[0]));
       });
 
       it("treats a synchronous throw like a rejection", async () => {
-        silenceErrors();
-        const onError = vi.fn();
+        const errors = errorProbe();
         const err = new Error("sync boom");
         render(
           <Harness
@@ -380,14 +456,12 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
             action={() => {
               throw err;
             }}
-            boundary={onError}
+            errors={errors}
           />,
         );
         await driver.gesture(setupUser(), 0);
-        expect(onError).toHaveBeenCalledTimes(1);
-        expect(onError).toHaveBeenCalledWith(err);
-        expect(driver.queryControl()).toBeNull();
-        expect(committed().textContent).toBe(format(values[0]));
+        expectReported(errors, err);
+        expectRolledBack();
       });
 
       it("caught inside the action counts as success; only a controlled parent reverts", async () => {
@@ -410,19 +484,13 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
       });
 
       // #207 (conventions 2.4.1): the action shows its own message and rolls back, in both modes.
-      it("caught, then details.reject(): rolls back without the boundary or reportError", async () => {
+      it("caught, then details.reject(): rolls back and nothing is reported", async () => {
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const onError = vi.fn();
+        const errors = errorProbe();
         const d = deferred();
         render(
-          <Harness
-            mode={mode}
-            action={() => d.promise}
-            catchErrors
-            rejectCaught
-            boundary={onError}
-          />,
+          <Harness mode={mode} action={() => d.promise} catchErrors rejectCaught errors={errors} />,
         );
         await driver.gesture(setupUser(), 0);
         driver.expectShown(values[1]);
@@ -433,7 +501,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
 
         expectNonePending(0);
         expect(screen.getByTestId("error")).toHaveTextContent("vetoed");
-        expect(onError).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expect(driver.queryControl()).not.toBeNull();
         expect(committed().textContent).toBe(format(values[0]));
@@ -484,11 +552,9 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
       ] as const)(
         "commits only the settled changes when the older action rejects %s the newer resolves",
         async (_label, rejectFirst) => {
-          const reportError = vi.fn();
-          vi.stubGlobal("reportError", reportError);
           const ds = sequencedDeferreds(2);
-          const onError = vi.fn();
-          render(<Harness mode="uncontrolled" action={() => ds.next()} boundary={onError} />);
+          const errors = errorProbe();
+          render(<Harness mode="uncontrolled" action={() => ds.next()} errors={errors} />);
           const user = setupUser();
 
           await driver.gesture(user, 0);
@@ -502,8 +568,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
             });
           }
 
-          expect(onError).not.toHaveBeenCalled();
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+          expectReported(errors, err);
           expectNonePending(1);
           // The rejected change is not part of the committed value (#150).
           const settled = driver.withoutFirstGesture ?? values[2];
@@ -516,7 +581,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const ds = sequencedDeferreds(2);
-        const onError = vi.fn();
+        const errors = errorProbe();
         let call = 0;
         render(
           <Harness
@@ -525,7 +590,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
               if (call++ === 0) details.reject();
               return ds.next();
             }}
-            boundary={onError}
+            errors={errors}
           />,
         );
         const user = setupUser();
@@ -537,7 +602,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
         await act(async () => {
           ds[1]!.resolve();
         });
-        expect(onError).not.toHaveBeenCalled();
+        expectReported(errors);
         expect(reportError).not.toHaveBeenCalled();
         expectNonePending(1);
         const settled = driver.withoutFirstGesture ?? values[2];
@@ -570,13 +635,14 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
     });
 
     renderBoth("superseded rejection", (mode) => {
-      function renderGestures(onError: (error: unknown) => void, count = 2) {
+      function renderGestures(count = 2) {
+        const errors = errorProbe();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const ds = sequencedDeferreds(count);
         const action = vi.fn<ActionFn>(() => ds.next());
-        const view = render(<Harness mode={mode} action={action} boundary={onError} />);
-        return { ds, action, reportError, unmount: view.unmount };
+        const view = render(<Harness mode={mode} action={action} errors={errors} />);
+        return { ds, action, errors, reportError, unmount: view.unmount };
       }
 
       /**
@@ -592,11 +658,10 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
         ["after the newer resolved", true],
         ["while the newer is pending", false],
       ] as const)(
-        "is reported, not thrown, when the older action rejects %s",
+        "is reported once and changes nothing when the older action rejects %s",
         async (_label, newerFirst) => {
           const consoleError = silenceErrors();
-          const onError = vi.fn();
-          const { ds, action, reportError } = renderGestures(onError);
+          const { ds, action, errors, reportError } = renderGestures();
           const user = setupUser();
 
           await driver.gesture(user, 0);
@@ -613,7 +678,7 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
           await act(async () => {
             ds[0]!.reject(err);
           });
-          expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+          expectReported(errors, err);
           if (!newerFirst) {
             expectAllPending(1);
             await act(async () => {
@@ -621,23 +686,20 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
             });
           }
 
-          // No Error Boundary: the UI stays and shows the newer action's outcome.
-          expect(onError).not.toHaveBeenCalled();
-          expect(screen.queryByTestId("error-catcher")).not.toBeInTheDocument();
+          // The UI stays and shows the newer action's outcome.
           expect(driver.queryControl()).not.toBeNull();
           expectNonePending(1);
           const newer = commitOf(values[0], action.mock.calls[1]! as [V, D]);
           expect(committed().textContent).toBe(format(newer));
           driver.expectShown(settledWithoutFirst(action.mock.calls[1]! as [V, D]));
-          expect(reportError).toHaveBeenCalledTimes(1);
+          expectReported(errors, err);
+          expect(reportError).not.toHaveBeenCalled();
           expect(consoleError).not.toHaveBeenCalled();
         },
       );
 
-      it("reports every superseded rejection; the latest one still reaches the boundary", async () => {
-        silenceErrors();
-        const onError = vi.fn();
-        const { ds, reportError } = renderGestures(onError, 3);
+      it("reports every rejection of a burst of three, each when it arrives", async () => {
+        const { ds, errors, reportError } = renderGestures(3);
         const user = setupUser();
 
         await driver.gesture(user, 0);
@@ -650,35 +712,37 @@ export function describeValueAction<V, D extends { readonly event: Event | undef
           ds[0]!.reject(first);
           ds[1]!.reject(second);
         });
-        expect(onError).not.toHaveBeenCalled();
-        expect(reportError.mock.calls).toEqual([[first], [second]]);
+        expectReported(errors, first, second);
         expect(driver.queryControl()).not.toBeNull();
 
         const latest = new Error("latest");
         await act(async () => {
           ds[2]!.reject(latest);
         });
-        expect(onError).toHaveBeenCalledExactlyOnceWith(latest);
-        expect(driver.queryControl()).toBeNull();
-        expect(reportError).toHaveBeenCalledTimes(2);
+        expectReported(errors, first, second, latest);
+        expect(reportError).not.toHaveBeenCalled();
+        expectNonePending(2);
+        expect(committed().textContent).toBe(format(values[0]));
+        if (driver.draft) driver.draft.expectKept(values[3]);
+        else driver.expectShown(values[0]);
       });
 
-      it("still reports a superseded rejection after unmount", async () => {
+      it("still reports both rejections after unmount", async () => {
         const consoleError = silenceErrors();
-        const onError = vi.fn();
-        const { ds, reportError, unmount } = renderGestures(onError);
+        const { ds, errors, reportError, unmount } = renderGestures();
         const user = setupUser();
 
         await driver.gesture(user, 0);
         await driver.gesture(user, 1);
         unmount();
-        const err = new Error("too late");
+        const older = new Error("too late");
+        const newer = new Error("too late as well");
         await act(async () => {
-          ds[0]!.reject(err);
-          ds[1]!.resolve();
+          ds[0]!.reject(older);
+          ds[1]!.reject(newer);
         });
-        expect(onError).not.toHaveBeenCalled();
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expectReported(errors, older, newer);
+        expect(reportError).not.toHaveBeenCalled();
         expect(consoleError).not.toHaveBeenCalled();
       });
     });

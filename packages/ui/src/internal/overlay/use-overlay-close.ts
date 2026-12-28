@@ -89,6 +89,7 @@ export function useOverlayClose<Details extends ActionDetails>(
   // The library owns the close, so a Close ignores clicks while pending by default (2.5.1).
   // Without `action` there is no run of its own to guard: `"run"`, no pending `aria-disabled`.
   const trigger = usePureTrigger({
+    part,
     whilePending: action === undefined ? "run" : options.whilePending,
     defaultWhilePending: "ignore",
     openGeneration: options.openGeneration,

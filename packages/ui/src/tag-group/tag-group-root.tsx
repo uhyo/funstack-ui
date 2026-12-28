@@ -127,7 +127,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
-  const trigger = useActionTrigger();
+  const trigger = useActionTrigger({ part: "TagGroup.Root" });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
   const { epoch, settleAfter } = useSettling();
   const pending = trigger.pending;

@@ -19,13 +19,15 @@ import { AlertHarness, alertPopup as popup } from "../__tests__/alert-dialog-har
 import type { AlertActionFn } from "../__tests__/alert-dialog-harness.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
   hydrateFromServer,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { describeOverlayClosePart } from "../__tests__/overlay-close-part-suite.js";
 import {
@@ -671,8 +673,8 @@ describe("AlertDialog", () => {
       expect(trigger()).toHaveFocus();
     });
 
-    it("confirm rejects: the boundary inside the Popup shows the error, the dialog stays open, its Cancel closes it", async () => {
-      silenceErrors();
+    it("confirm rejects: reported, the dialog stays open with the Action pressable and focused, its Cancel closes it", async () => {
+      const errors = errorProbe();
       const user = setupUser();
       const work = deferred();
       render(
@@ -681,12 +683,11 @@ describe("AlertDialog", () => {
           <AlertDialog.Popup data-testid="popup">
             <AlertDialog.Title>Delete?</AlertDialog.Title>
             <AlertDialog.Description>This cannot be undone.</AlertDialog.Description>
-            <ErrorCatcher>
-              <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+            <ErrorWatch probe={errors}>
               <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
                 Delete
               </AlertDialog.Action>
-            </ErrorCatcher>
+            </ErrorWatch>
             <AlertDialog.Cancel data-testid="close">Close</AlertDialog.Cancel>
           </AlertDialog.Popup>
         </AlertDialog.Root>,
@@ -695,8 +696,12 @@ describe("AlertDialog", () => {
       await user.click(confirm());
       await act(async () => work.reject(new Error("Network down")));
       await flushTasks(2);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("Network down");
+      expectReported(errors, expect.objectContaining({ message: "Network down" }));
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "AlertDialog", scope: [] });
       expect(popup().open).toBe(true);
+      expect(confirm()).toHaveFocus();
+      expectNotPending(confirm());
+      expect(confirm()).not.toHaveAttribute("aria-disabled");
       await user.click(cancel());
       await flushTasks(2);
       expect(popup().open).toBe(false);
@@ -825,13 +830,10 @@ describe("AlertDialog", () => {
       expect(request).toHaveBeenCalledTimes(1);
     });
 
-    it("library mode, urgent path: Cancel while pending, then the action rejects: the dialog closed at once, the Action is gone and the error goes to reportError", async () => {
-      silenceErrors();
+    it("library mode, urgent path: Cancel while pending, then the action rejects: the dialog closed at once, the Action is gone and the error is still reported", async () => {
       const user = setupUser();
       const work = deferred();
-      const boundary = vi.fn();
-      const reported = vi.fn();
-      vi.stubGlobal("reportError", reported);
+      const errors = errorProbe();
       render(
         <AlertDialog.Root defaultOpen={false}>
           <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
@@ -839,11 +841,11 @@ describe("AlertDialog", () => {
             <AlertDialog.Title>Delete?</AlertDialog.Title>
             <AlertDialog.Description>This cannot be undone.</AlertDialog.Description>
             <AlertDialog.Cancel data-testid="close">Cancel</AlertDialog.Cancel>
-            <ErrorCatcher onError={boundary}>
+            <ErrorWatch probe={errors}>
               <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
                 Delete
               </AlertDialog.Action>
-            </ErrorCatcher>
+            </ErrorWatch>
           </AlertDialog.Popup>
         </AlertDialog.Root>,
       );
@@ -855,15 +857,13 @@ describe("AlertDialog", () => {
       await act(async () => work.reject(new Error("nope")));
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(boundary).not.toHaveBeenCalled();
-      expect(reported).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
     });
 
-    it("library mode, awaited path: Cancel while pending and the action rejects: the dialog closes, the error reaches the boundary", async () => {
-      silenceErrors();
+    it("library mode, awaited path: Cancel while pending and the action rejects: the dialog closes, the error is reported", async () => {
       const user = setupUser();
       const work = deferred();
-      const boundary = vi.fn();
+      const errors = errorProbe();
       render(
         <AlertDialog.Root defaultOpen={false} openChangeAction={async () => {}}>
           <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
@@ -871,11 +871,11 @@ describe("AlertDialog", () => {
             <AlertDialog.Title>Delete?</AlertDialog.Title>
             <AlertDialog.Description>This cannot be undone.</AlertDialog.Description>
             <AlertDialog.Cancel data-testid="close">Cancel</AlertDialog.Cancel>
-            <ErrorCatcher onError={boundary}>
+            <ErrorWatch probe={errors}>
               <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
                 Delete
               </AlertDialog.Action>
-            </ErrorCatcher>
+            </ErrorWatch>
           </AlertDialog.Popup>
         </AlertDialog.Root>,
       );
@@ -885,7 +885,7 @@ describe("AlertDialog", () => {
       await act(async () => work.reject(new Error("nope")));
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(boundary).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
     });
 
     it("JS-free mode: the Cancel is the browser's command and closes at once while the action runs", async () => {
@@ -939,22 +939,19 @@ describe("AlertDialog", () => {
       expect(popup().open).toBe(false);
     });
 
-    it("Escape while pending, then the action rejects: the Action is gone, the error goes to reportError (walkthrough 3)", async () => {
-      silenceErrors();
+    it("Escape while pending, then the action rejects: the Action is gone, the error is still reported (walkthrough 3)", async () => {
       const user = setupUser();
       const work = deferred();
-      const reported = vi.fn();
-      vi.stubGlobal("reportError", reported);
-      const boundary = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={boundary}>
+        <ErrorWatch probe={errors}>
           <Confirm root={{ defaultOpen: false }}>
             <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
             <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
               Delete
             </AlertDialog.Action>
           </Confirm>
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await openThroughTrigger(user);
       await user.click(confirm());
@@ -964,20 +961,18 @@ describe("AlertDialog", () => {
       expect(screen.queryByTestId("confirm")).toBeNull();
       await act(async () => work.reject(new Error("too late")));
       await flushTasks(2);
-      expect(boundary).not.toHaveBeenCalled();
-      expect(reported).toHaveBeenCalledTimes(1);
-      expect((reported.mock.calls[0]![0] as Error).message).toBe("too late");
+      expectReported(errors, expect.objectContaining({ message: "too late" }));
       expect(popup().open).toBe(false);
     });
 
     it("optimistic: the consumer's useOptimistic disables the Cancel while deleting and reverts on settle (design 9.3)", async () => {
       const user = setupUser();
       const work = deferred();
-      silenceErrors();
+      const errors = errorProbe();
       function App() {
         const [deleting, setDeleting] = useOptimistic(false);
         return (
-          <ErrorCatcher>
+          <ErrorWatch probe={errors}>
             <Confirm root={{ defaultOpen: false }}>
               <AlertDialog.Cancel data-testid="close" disabled={deleting}>
                 Cancel
@@ -992,7 +987,7 @@ describe("AlertDialog", () => {
                 Delete
               </AlertDialog.Action>
             </Confirm>
-          </ErrorCatcher>
+          </ErrorWatch>
         );
       }
       render(<App />);
@@ -1001,8 +996,9 @@ describe("AlertDialog", () => {
       expect(cancel()).toBeDisabled();
       await act(async () => work.reject(new Error("nope")));
       await flushTasks(2);
-      // The rejection reached the boundary above the Root: the dialog went with it.
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("nope");
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
+      expect(popup().open).toBe(true);
+      expect(cancel()).toBeEnabled();
     });
 
     it("optimistic: the Cancel is enabled again after a resolve that the parent vetoes", async () => {

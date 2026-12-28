@@ -12,12 +12,14 @@ import { dispatchLoseInterest, gainInterest } from "../__tests__/interest-shim.j
 import { popoverSource } from "../__tests__/popover-shim.js";
 import {
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   flushTasks,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Popover } from "./index.js";
 import type { PopoverInterestTriggerProps, PopoverOpenChangeDetails } from "./index.js";
@@ -286,20 +288,21 @@ describe("Popover.experimental_InterestTrigger", () => {
       expectNotPending(interestTrigger());
     });
 
-    it("a rejected open goes to the boundary and the popup never shows", async () => {
-      silenceErrors();
+    it("a rejected open is reported and the popup never shows", async () => {
       const opening = deferred();
-      const caught = vi.fn();
+      const errors = errorProbe();
       render(
-        <ErrorCatcher onError={caught}>
+        <ErrorWatch probe={errors}>
           <Ui action={() => opening.promise} />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       await act(async () => gainInterest(popup(), interestTrigger()));
       expect(interestTrigger()).toHaveAttribute("data-open", "");
       await act(async () => opening.reject(new Error("nope")));
-      expect(caught).toHaveBeenCalledWith(expect.objectContaining({ message: "nope" }));
-      expect(screen.getByTestId("error-catcher")).toBeInTheDocument();
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
+      expect(interestTrigger()).not.toHaveAttribute("data-open");
+      expectNotPending(interestTrigger());
+      expect(isOpen()).toBe(false);
     });
   });
 });

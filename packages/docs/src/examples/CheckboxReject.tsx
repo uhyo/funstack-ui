@@ -10,7 +10,7 @@ const tasks = [
 
 // Uncontrolled checkboxes that handle a failed save themselves: the action catches the error,
 // shows its own message and calls `details.reject()`. The box rolls back as if the action had
-// rejected, but nothing reaches an Error Boundary.
+// rejected, but the error does not go to the ActionErrorProvider.
 export function CheckboxReject() {
   const [error, setError] = useState<string | null>(null);
   // Read from a ref: state set inside a pending transition is not visible to a second click.
@@ -33,7 +33,7 @@ export function CheckboxReject() {
                   await fakeSave(`"${task.title}"`, { fail });
                 } catch (e) {
                   startTransition(() => setError(e instanceof Error ? e.message : String(e)));
-                  details.reject(); // roll back; no Error Boundary
+                  details.reject(); // roll back; the message is ours
                 }
               }}
             />

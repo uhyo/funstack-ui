@@ -139,8 +139,9 @@ export interface AccordionRootMultipleProps<
   /** Initial open items in uncontrolled library mode. */
   defaultValue?: readonly V[];
   /**
-   * Called with the next open items on every change. Runs inside the Root's transition; may be
-   * sync or async (also a Server Function). Rejections reach the nearest Error Boundary.
+   * Called with the next open items on every change. Runs inside the Root's transition; may be sync
+   * or async (also a Server Function). A rejection rolls the change back and is reported to the
+   * nearest `ActionErrorProvider`.
    *
    * May also be called with `details.reason === "platform"` when an item was opened with
    * no user event the library saw (find-in-page, a click before hydration); committed state is re-applied to the DOM
@@ -178,9 +179,9 @@ export interface AccordionRootExclusiveProps<
   defaultValue?: V | null;
   /**
    * Called with the next open item (or `null`) on every change, inside the Root's transition; may
-   * be sync or async (also a Server Function). Rejections reach the nearest Error Boundary. Also
-   * called with `details.reason === "platform"` when an item was opened with no user event
-   * the library saw (find-in-page, a click before hydration).
+   * be sync or async (also a Server Function). A rejection rolls the change back and is reported to
+   * the nearest `ActionErrorProvider`. Also called with `details.reason === "platform"` when an
+   * item was opened with no user event the library saw (find-in-page, a click before hydration).
    *
    * Persist `next`: the value is single-valued, so the latest dispatch wins and `next` is the
    * whole intended value. `details.added` / `details.removed` say what changed (a switch from A

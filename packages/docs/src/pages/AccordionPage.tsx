@@ -347,7 +347,7 @@ export function AccordionPage() {
           </li>
           <li>
             If the action rejects, <code>data-open</code> goes back, the item never opens, and the
-            error reaches the nearest Error Boundary.
+            error goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
         </ol>
         <Callout title="Find-in-page in library mode">

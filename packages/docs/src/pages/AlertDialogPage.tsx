@@ -126,22 +126,17 @@ export function AlertDialogPage() {
         <a href="/concepts/action-props#reject">
           <code>details.reject()</code>
         </a>
-        , as in the example above. The focus stays on the Action, and no Error Boundary is involved.
-        Give the message <code>{'role="alert"'}</code>, or move the focus to it, so that it is
-        announced.
+        , as in the example above. The focus stays on the Action. Give the message{" "}
+        <code>{'role="alert"'}</code>, or move the focus to it, so that it is announced.
       </p>
       <p>
         For field errors, use the <a href="#forms">Form</a> with a <code>Form.Root</code>.
       </p>
       <p>
-        You can also let the error reach an Error Boundary. Put the boundary around the{" "}
-        <strong>Action only</strong>. A boundary that also contains the Cancel replaces it with the
-        fallback, and Escape is then the only way out. A boundary above the Root removes the dialog.
+        If the action does not catch its error, the dialog stays open too, and the error goes to the{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a>. A toast that it shows is visible
+        above the dialog.
       </p>
-      <CodeBlock>{`<AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-<ErrorBoundary fallback={<span>Could not delete.</span>}>
-  <AlertDialog.Action action={() => deleteProject(id)}>Delete</AlertDialog.Action>
-</ErrorBoundary>`}</CodeBlock>
       <Callout title="A pending confirmation can be dismissed">
         Dismissing a pending confirmation hides it; it does not abort it. Escape closes the dialog
         while the action runs, and the action finishes in the background.
@@ -151,8 +146,9 @@ export function AlertDialogPage() {
               Uncontrolled Root without an <code>openChangeAction</code>:
             </strong>{" "}
             a click on Cancel closes the dialog at once, as Escape does. It does not cancel the
-            work. If the work fails later, no Error Boundary shows the error, because the Action is
-            gone. The error goes to <code>reportError</code> only. To keep the user in the dialog,{" "}
+            work. If the work fails later, the{" "}
+            <a href="/concepts/action-errors">ActionErrorProvider</a> still gets the error. To keep
+            the user in the dialog,{" "}
             <a href="#cancel-while-pending">make the Cancel unavailable while the confirm runs</a>.
           </li>
           <li>
@@ -222,7 +218,7 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. A rejection reaches the nearest Error Boundary above the Root. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
@@ -351,7 +347,7 @@ export function AlertDialogPage() {
             name: "action",
             type: "Action<[details: AlertDialogActionDetails & Rejectable]>",
             description:
-              "The confirmed work. Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error reaches the nearest Error Boundary above the button. With `details.reject()`, the dialog stays open without an Error Boundary. A click before hydration does nothing. Without this prop, the button only closes the dialog.",
+              "The confirmed work. Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). With `details.reject()`, the dialog stays open and nothing is reported. A click before hydration does nothing. Without this prop, the button only closes the dialog.",
           },
           {
             name: "whilePending",
@@ -497,12 +493,12 @@ export function AlertDialogPage() {
             that content is ready.
           </li>
           <li>
-            If it rejects, the dialog stays open, the focus stays on the button, and the error
-            reaches the nearest Error Boundary above the Action.
+            If it rejects, the dialog stays open, the focus stays on the button, and the error goes
+            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
           </li>
           <li>
             If it catches its error and calls <code>details.reject()</code>, the dialog stays open
-            too, but no Error Boundary is involved. You render the message.
+            too, but nothing is reported. You render the message.
           </li>
         </ol>
         <h4 id="cancel-while-pending">Cancel unavailable while the confirm runs</h4>
@@ -580,8 +576,8 @@ export function AlertDialogPage() {
             ],
             [
               "Rejection",
-              "the nearest Error Boundary; the dialog stays open if that boundary is inside it",
-              "the nearest Error Boundary; the dialog stays open if that boundary is inside it",
+              "The dialog stays open, with its values. The error goes to the [ActionErrorProvider](/concepts/action-errors).",
+              "The dialog stays open. The error goes to the [ActionErrorProvider](/concepts/action-errors).",
             ],
             ["Arguments", "`FormData` (hidden inputs)", "a closure"],
           ]}
@@ -591,8 +587,8 @@ export function AlertDialogPage() {
       <h3 id="forms">Forms</h3>
       <p>
         <code>AlertDialog.Form</code> is a <code>Dialog.Form</code>. With a function{" "}
-        <code>action</code>, it closes the dialog when the action has resolved. Rendered as a{" "}
-        <code>Form.Root</code>, it also stays open for a result with field errors: see{" "}
+        <code>action</code>, it closes the dialog when the action has resolved. It stays open if the
+        action throws, and for a result with errors that you pass to it: see{" "}
         <a href="/components/dialog#forms">Dialog: Forms</a>.
       </p>
       <p>
@@ -647,7 +643,7 @@ export function AlertDialogPage() {
         </li>
         <li>
           A Cancel during the Action's <code>action</code> closes the dialog, but the work goes on.
-          A later failure goes to <code>reportError</code> only. If the user must stay, make the
+          A later failure is still reported, but the dialog is gone. If the user must stay, make the
           Cancel unavailable while the work runs.
         </li>
         <li>
@@ -677,8 +673,8 @@ export function AlertDialogPage() {
   <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
   <AlertDialog.Action value="discard">Discard</AlertDialog.Action>`}</CodeBlock>
       <p>
-        Here the Trigger shows the pending state, not the Action. A rejection goes to the boundary
-        above the Root, which removes the dialog. In most cases, the <code>action</code> of the
+        Here the Trigger shows the pending state, not the Action. A rejection leaves the dialog
+        open, but nothing on the button shows it. In most cases, the <code>action</code> of the
         Action is the better place.
       </p>
     </DocPage>

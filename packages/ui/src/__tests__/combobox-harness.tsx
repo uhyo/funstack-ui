@@ -3,7 +3,8 @@
 import { screen } from "@testing-library/react";
 import { startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
-import { deferred, ErrorCatcher, setupUser, flushTasks } from "./helpers.js";
+import { deferred, setupUser, flushTasks, ErrorWatch } from "./helpers.js";
+import type { ErrorProbe } from "./helpers.js";
 import type { ControlMode } from "./helpers.js";
 import { Combobox } from "../combobox/index.js";
 import type {
@@ -62,10 +63,10 @@ export interface HarnessProps {
   results?: (query: string) => ReactNode;
   /** Extra Popup content after the List (default: an Empty). */
   afterList?: ReactNode;
-  boundary?: (error: unknown) => void;
+  errors?: ErrorProbe;
 }
 
-export function Harness({ root, trigger, popup, results, afterList, boundary }: HarnessProps) {
+export function Harness({ root, trigger, popup, results, afterList, errors }: HarnessProps) {
   let box: ReactNode = (
     <Combobox.Root {...root}>
       <Combobox.Label data-testid="label">Country</Combobox.Label>
@@ -80,7 +81,7 @@ export function Harness({ root, trigger, popup, results, afterList, boundary }: 
       </Combobox.Popup>
     </Combobox.Root>
   );
-  if (boundary) box = <ErrorCatcher onError={boundary}>{box}</ErrorCatcher>;
+  if (errors) box = <ErrorWatch probe={errors}>{box}</ErrorWatch>;
   return (
     <>
       <button type="button" data-testid="elsewhere">

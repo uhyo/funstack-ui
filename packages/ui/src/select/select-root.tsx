@@ -111,8 +111,8 @@ export interface SelectRootProps<V extends string = string> extends Omit<
   defaultValue?: V;
   /**
    * Runs inside the Root's transition whenever the selected option changes. May be sync or async
-   * (also a Server Function); rejections reach the nearest Error Boundary and roll the selection
-   * back.
+   * (also a Server Function); a rejection rolls the selection back and is reported to the nearest
+   * `ActionErrorProvider`.
    *
    * In engines whose closed select changes the value on every arrow press (Firefox, Safari with
    * native appearance), every press dispatches; the latest dispatch wins. A `setState` placed

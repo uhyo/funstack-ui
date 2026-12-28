@@ -305,11 +305,10 @@ import { Form } from "@funstack/ui/form";
           <code>{"autoReset={false}"}</code>.
         </li>
         <li>
-          <strong>An action that throws</strong> reaches the nearest Error Boundary above the{" "}
-          <code>Form.Root</code>, and nothing is reset. To keep the form on screen, return an error
-          instead. If a later submission has replaced the failed one, or the form is no longer
-          shown, the error goes to <code>reportError</code> (
-          <a href="/concepts/action-props">Action props</a>).
+          <strong>If the action throws</strong>, the form stays with its values, nothing is reset
+          and the focus does not move. The error goes to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>. For a failure that you expect,
+          return an error instead, so that the form can show it.
         </li>
         <li>
           <strong>A second submit during the first</strong> is not blocked, and the button is never
@@ -384,7 +383,8 @@ import { Form } from "@funstack/ui/form";
           <strong>
             <code>error</code> is for a failure that your action returns.
           </strong>{" "}
-          An action that throws reaches the Error Boundary.
+          The error of an action that throws goes to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>.
         </li>
       </ul>
       <h5 id="dialog-form">
@@ -427,9 +427,9 @@ function NewTaskForm() {
   </Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        A plain <code>Dialog.Form</code> is reset by React after every action that does not throw,
-        also when it returned errors. Rendered as a <code>Form.Root</code>, it follows the rules of
-        the Form:
+        With a function <code>action</code>, a <code>Dialog.Form</code> follows the rules of the
+        Form. The <code>Form.Root</code> in <code>render</code> gives it the errors that your action
+        returned:
       </p>
       <ul>
         <li>
@@ -443,9 +443,10 @@ function NewTaskForm() {
           element.
         </li>
         <li>
-          <strong>If the action throws</strong>, the error reaches the nearest Error Boundary. The
-          dialog stays open only if that boundary is inside the Popup, so return an{" "}
-          <code>error</code> instead.
+          <strong>If the action throws</strong>, the dialog stays open and the typed values stay.
+          The error goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>. Inside{" "}
+          <code>useActionState</code>, as here, a throw reaches an Error Boundary instead, so catch
+          it and return an <code>error</code>.
         </li>
       </ul>
       <p>

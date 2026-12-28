@@ -18,13 +18,16 @@ import {
   createSuspender,
   deferred,
   sequencedDeferreds,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
   setupUser,
   silenceErrors,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { tabsDriver } from "../__tests__/drivers/tabs.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
@@ -55,8 +58,8 @@ interface HarnessProps {
   catchErrors?: boolean;
   /** Controlled only: never adopt the value (the parent vetoes). */
   veto?: boolean;
-  /** Wrap the Tabs in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   values?: readonly string[];
   disabledValues?: readonly string[];
   rootProps?: Partial<TabsRootProps>;
@@ -79,7 +82,7 @@ function Harness({
   action,
   catchErrors = false,
   veto = false,
-  boundary,
+  errors,
   values = ["a", "b", "c"],
   disabledValues = [],
   rootProps,
@@ -124,7 +127,7 @@ function Harness({
       ))}
     </Tabs.Root>
   );
-  if (boundary) tabs = <ErrorCatcher onError={boundary}>{tabs}</ErrorCatcher>;
+  if (errors) tabs = <ErrorWatch probe={errors}>{tabs}</ErrorWatch>;
   const content = (
     <>
       {tabs}
@@ -1031,14 +1034,13 @@ describe("Tabs", () => {
       });
     });
 
-    it('"until-found": a rejected find stays revealed while pending and reaches the boundary', async () => {
-      silenceErrors();
+    it('"until-found": a rejected find stays revealed while pending, then is hidden again and reported', async () => {
       const d = deferred();
-      const onError = vi.fn();
+      const errors = errorProbe();
       const props = {
         mode: "uncontrolled",
         action: () => d.promise,
-        boundary: onError,
+        errors,
         panelProps: { keepMounted: "until-found" },
       } as const;
       const { rerender } = render(<Harness {...props} />);
@@ -1047,12 +1049,12 @@ describe("Tabs", () => {
       await act(async () => rerender(<Harness {...props} />));
       expect(panelB).not.toHaveAttribute("hidden");
 
-      // The boundary sits above the Root (where the rejection is thrown), so it replaces the whole
-      // Tabs; the re-hide itself is observable through the veto paths below.
       const err = new Error("find rejected");
       await act(async () => d.reject(err));
-      expect(onError).toHaveBeenCalledWith(err);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("find rejected");
+      expectReported(errors, err);
+      expect(panelB).toBeInTheDocument();
+      expect(panelB).toHaveAttribute("hidden", "until-found");
+      expect(panelOf("A")).not.toHaveAttribute("hidden");
       expect(committed()).toHaveTextContent("a");
     });
 

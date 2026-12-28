@@ -2,7 +2,7 @@ import { startTransition, useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Form } from "@funstack/ui/form";
 import { Tooltip } from "@funstack/ui/tooltip";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./button-demo.css";
@@ -66,12 +66,12 @@ function SaveDemo() {
 function RejectDemo() {
   return (
     <section>
-      <h3>Rejection reaches the Error Boundary</h3>
-      <DemoErrorBoundary>
+      <h3>Rejection goes to the ActionErrorProvider</h3>
+      <DemoActionErrors>
         <Button className="btn" action={() => fakeCall("delete", { fail: true })}>
           {({ pending }) => (pending ? "Deleting…" : "Delete (fails)")}
         </Button>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

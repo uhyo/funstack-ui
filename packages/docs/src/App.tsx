@@ -48,6 +48,7 @@ export const routes = [
               page("/why", "WhyPage"),
               page("/getting-started", "GettingStartedPage"),
               page("/concepts/action-props", "ActionPropsPage"),
+              page("/concepts/action-errors", "ActionErrorsPage"),
               page("/concepts/pending-and-optimistic", "PendingOptimisticPage"),
               page("/concepts/transitions", "TransitionsPage"),
               page("/concepts/suspense", "SuspensePage"),

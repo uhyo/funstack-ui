@@ -36,15 +36,14 @@ export interface AlertDialogActionProps extends Omit<
   | "children"
 > {
   /**
-   * The confirmed work. Runs inside this part's own transition (`data-pending` on the button),
-   * then closes the dialog with `value` as `returnValue`: in library mode through the Root
+   * The confirmed work. Runs inside this part's own transition (`data-pending` on the button), then
+   * closes the dialog with `value` as `returnValue`: in library mode through the Root
    * (`openChangeAction(false)` awaited, view transition if set), in JS-free mode with
-   * `close(value)`. A rejection reaches the nearest Error Boundary above this part (put one
-   * around the Action only, so the Cancel stays) and leaves the dialog open; an action that
-   * shows its own message calls `details.reject()` instead, which keeps the dialog open with no
-   * boundary (conventions 2.4.1). If the dialog was dismissed and opened again while the action ran, the
-   * close is dropped. Escape or a Cancel while it runs closes the dialog; the action keeps
-   * running (it is hidden, not aborted).
+   * `close(value)`. A rejection leaves the dialog open and is reported to the nearest
+   * `ActionErrorProvider`; an action that shows its own message calls `details.reject()` instead,
+   * which keeps the dialog open and reports nothing (conventions 2.4.1). If the dialog was
+   * dismissed and opened again while the action ran, the close is dropped. Escape or a Cancel while
+   * it runs closes the dialog; the action keeps running (it is hidden, not aborted).
    *
    * With `action` the button is no native close invoker (no `commandfor` / `command`): a click
    * before hydration does nothing, rather than closing the dialog as if the work had been done.

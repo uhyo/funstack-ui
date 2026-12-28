@@ -152,9 +152,21 @@ export interface FormContextValue {
   readonly submittedData: () => FormData | null;
   /** Refreshes every registered Field except `source` (a change no DOM event carried). */
   readonly refreshFields: (source: FormFieldRegistration | null) => void;
+  /**
+   * The newest submission the Form ran threw or rejected (design 3.6), until the next one starts:
+   * its settle brings no result, so nothing is shown, focused, reset or closed for it.
+   */
+  readonly failed: boolean;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);
+
+/**
+ * The function `action` of the `Form.Root` whose element is being rendered; `null` among its
+ * children and without one. A `Dialog.Form` given the same function is that element
+ * (`<Form.Root render={<Dialog.Form />}>`) and renders no second `Form.Root`. A context of its own: an inline `action` must not re-render the Fields.
+ */
+export const FormActionContext = createContext<((formData: FormData) => unknown) | null>(null);
 
 /** The five state attributes every Field part renders (design 6.1). */
 export function fieldDataAttributes(state: FieldState) {

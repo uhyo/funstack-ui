@@ -12,7 +12,8 @@ import {
   renderBoth,
   setupUser,
   flushTasks,
-  silenceErrors,
+  errorProbe,
+  expectReported,
 } from "../__tests__/helpers.js";
 import { Combobox } from "./index.js";
 import { spyHide } from "../__tests__/overlay-helpers.js";
@@ -297,17 +298,16 @@ describe("Combobox", () => {
   });
 
   renderBoth("rejection", (mode) => {
-    it("reaches the boundary; the text rolls back with reason dismiss", async () => {
-      silenceErrors();
+    it("is reported; the text and the value roll back, with reason dismiss", async () => {
       const save = deferred();
-      const caught = vi.fn();
+      const errors = errorProbe();
       const texts = vi.fn<TextAction>();
       const user = setupUser();
       render(
         <ValueHarness
           mode={mode}
           action={() => save.promise}
-          boundary={caught}
+          errors={errors}
           root={{ defaultValue: "fr", defaultInputValue: "France", onInputValueChange: texts }}
         />,
       );
@@ -319,27 +319,28 @@ describe("Combobox", () => {
       expect(input().value).toBe("Japan");
       await act(async () => save.reject(new Error("nope")));
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "nope" }));
+      expect(input().value).toBe("France");
+      expectNotPending(input());
       expect(texts).toHaveBeenLastCalledWith("France", expect.anything());
       expect(texts.mock.lastCall![1].reason).toBe("dismiss");
       expect(texts.mock.lastCall![1].event).toBeUndefined();
     });
 
     it("a synchronous throw: the rollback write runs outside the transition", async () => {
-      silenceErrors();
       const internals = (
         React as unknown as {
           __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { T: unknown };
         }
       ).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
       const writes: { next: string; inTransition: boolean }[] = [];
-      const caught = vi.fn();
+      const errors = errorProbe();
       const user = setupUser();
       render(
         <TextHarness
           mode={mode}
           action={(next) => writes.push({ next, inTransition: internals.T != null })}
-          boundary={caught}
+          errors={errors}
           root={{
             defaultValue: "fr",
             defaultInputValue: "France",
@@ -355,7 +356,7 @@ describe("Combobox", () => {
       await flushTasks(2);
       await user.keyboard("{ArrowDown}{Enter}");
       await flushTasks(2);
-      expect(caught).toHaveBeenCalledTimes(1);
+      expectReported(errors, expect.objectContaining({ message: "invalid" }));
       expect(writes.at(-1)).toEqual({ next: "France", inTransition: false });
       expect(writes.every((w) => !w.inTransition)).toBe(true);
       if (mode === "controlled")
@@ -363,12 +364,12 @@ describe("Combobox", () => {
     });
 
     it("caught inside the action: commits (uncontrolled) / reverts without an error (controlled)", async () => {
-      const caught = vi.fn();
+      const errors = errorProbe();
       const user = setupUser();
       render(
         <ValueHarness
           mode={mode}
-          boundary={caught}
+          errors={errors}
           action={async () => {
             try {
               await Promise.reject(new Error("offline"));
@@ -385,7 +386,7 @@ describe("Combobox", () => {
       await flushTasks(2);
       await user.keyboard("{ArrowDown}{Enter}");
       await flushTasks(2);
-      expect(caught).not.toHaveBeenCalled();
+      expectReported(errors);
       // Controlled parents in this suite always adopt after the action, so both commit.
       expect(input().value).toBe("Japan");
       expect(hidden()!.value).toBe("jp");
@@ -394,11 +395,11 @@ describe("Combobox", () => {
 
   // #207 (conventions 2.4.1): a handled rejection rolls the text back like a thrown one. #253:
   // the listbox closed with the pick and is not re-opened.
-  it("details.reject(): the selection and text roll back with the listbox closed, no boundary", async () => {
+  it("details.reject(): the selection and text roll back with the listbox closed, nothing is reported", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const save = deferred();
-    const caught = vi.fn();
+    const errors = errorProbe();
     const texts = vi.fn<TextAction>();
     const user = setupUser();
     render(
@@ -408,7 +409,7 @@ describe("Combobox", () => {
           await save.promise;
           details.reject();
         }}
-        boundary={caught}
+        errors={errors}
         root={{
           defaultValue: "fr",
           defaultInputValue: "France",
@@ -428,7 +429,7 @@ describe("Combobox", () => {
     expectPending(input());
     await act(async () => save.resolve());
     await flushTasks(2);
-    expect(caught).not.toHaveBeenCalled();
+    expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
     expect(texts).toHaveBeenLastCalledWith("France", expect.anything());
     expect(texts.mock.lastCall![1].reason).toBe("dismiss");
@@ -523,19 +524,17 @@ describe("Combobox", () => {
     it.each([
       ["after the newer resolved", true],
       ["while the newer is pending", false],
-    ] as const)("an older rejection %s is reported, not thrown", async (_label, newerFirst) => {
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
+    ] as const)("an older rejection %s is reported", async (_label, newerFirst) => {
       const first = deferred();
       const second = deferred();
       const queue = [first, second];
-      const caught = vi.fn();
+      const errors = errorProbe();
       const user = setupUser();
       render(
         <ValueHarness
           mode={mode}
           action={() => queue.shift()!.promise}
-          boundary={caught}
+          errors={errors}
           results={() => <Options query="" />}
         />,
       );
@@ -553,13 +552,12 @@ describe("Combobox", () => {
       const err = new Error("older");
       await act(async () => first.reject(err));
       await flushTasks(2);
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+      expectReported(errors, err);
       if (!newerFirst) {
         await act(async () => second.resolve());
         await flushTasks(2);
       }
-      expect(caught).not.toHaveBeenCalled();
-      expect(reportError).toHaveBeenCalledTimes(1);
+      expectReported(errors, err);
       // The newer accept stands: the older one never reached the parent.
       expect(input().value).toBe("Jamaica");
       expect(input()).not.toHaveAttribute("data-empty");

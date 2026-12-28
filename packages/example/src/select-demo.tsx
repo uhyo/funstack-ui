@@ -1,6 +1,6 @@
 import { Suspense, startTransition, use, useState } from "react";
 import { Select } from "@funstack/ui/select";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import { Spinner } from "./shared/Spinner.js";
@@ -78,10 +78,10 @@ function RejectingDemo() {
     <section>
       <h3>Rejected save</h3>
       <p>
-        Picking <em>Large</em> fails after 800 ms: the error reaches the boundary and the select
-        rolls back.
+        Picking <em>Large</em> fails after 800 ms: the select rolls back and the message shows below
+        it.
       </p>
-      <DemoErrorBoundary className="sel-error-box">
+      <DemoActionErrors className="sel-error-box">
         <Select.Root
           className="sel-select"
           defaultValue="m"
@@ -94,7 +94,7 @@ function RejectingDemo() {
           <Select.Option value="m">Medium</Select.Option>
           <Select.Option value="l">Large (fails)</Select.Option>
         </Select.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

@@ -54,7 +54,7 @@ export function AlertDialogDeleteProject() {
                 } catch (e) {
                   // After an await: wrap the update yourself (React limitation).
                   startTransition(() => setFailure(e instanceof Error ? e.message : String(e)));
-                  details.reject(); // the dialog stays open; no Error Boundary
+                  details.reject(); // the dialog stays open; the message is ours
                   return;
                 }
                 startTransition(() => setDeleted(true));

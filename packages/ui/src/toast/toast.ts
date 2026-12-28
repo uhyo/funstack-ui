@@ -18,11 +18,11 @@ export interface ToastActionOptions {
   /** The Action button's content. */
   readonly label: ReactNode;
   /**
-   * Runs in the Action part's own transition (`data-pending` on the Action and the Root, the
-   * timer paused). The toast closes with `reason: "activate"` when it resolves; a rejection
-   * keeps the toast and reaches the nearest Error Boundary above the Action part (put one around
-   * `Toast.Action`). A caught error resolves the action and therefore closes the toast: to keep
-   * it, call `details.reject()` after `toast.update` (conventions 2.4.1).
+   * Runs in the Action part's own transition (`data-pending` on the Action and the Root, the timer
+   * paused). The toast closes with `reason: "activate"` when it resolves; a rejection keeps the
+   * toast and is reported to the nearest `ActionErrorProvider`. A caught error resolves the action
+   * and therefore closes the toast: to keep it, call `details.reject()` after `toast.update`
+   * (conventions 2.4.1).
    */
   readonly action: Action<[details: ToastActionDetails & Rejectable]>;
 }

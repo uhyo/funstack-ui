@@ -293,7 +293,8 @@ is worth asking again.
    gone, focus is on "Remove docs", the List shows `data-pending`. The action awaits the server
    and sets the consumer's state; the transition ends; nothing visible changes.
 2. **The action rejects.** "bug" is back in its place; focus stays on "Remove docs"; the error
-   boundary (or the consumer's `details.reject()` path, a toast) reports it.
+   is reported (conventions 2.4), or the action showed its own message and called
+   `details.reject()`.
 3. **Two removals overlap.** "bug" and "docs" are both hidden; "docs" fails: only "docs"
    returns.
 4. **The last tag.** Focus moves to the List, `Empty` shows. On rejection the tag returns and

@@ -71,7 +71,7 @@ export function NumberFieldPage() {
         rows={[
           [
             "Called",
-            'On every step: a typed number when it is committed, each key press, each repeat of a held button and each wheel event. Also for a form reset and a number typed before hydration. It is also called with `reason: "dismiss"` when the saved number comes back: after a failed save of an uncontrolled field, or when a kept draft is dropped.',
+            'On every step: a typed number when it is committed, each key press, each repeat of a held button and each wheel event. Also for a form reset and a number typed before hydration. It is also called with `reason: "dismiss"` when the saved number comes back: after `details.reject()` in an uncontrolled field, or when a kept draft is dropped.',
             "Once at the end: when the user leaves the field or presses Enter after typing, and at the release of a held button. Also for each key press and each wheel event, a form reset and a number typed before hydration.",
           ],
           [
@@ -87,7 +87,7 @@ export function NumberFieldPage() {
           [
             "Uncontrolled state",
             "Not written.",
-            "Written when the action resolves. If it rejects, the old number comes back.",
+            "Written when the action resolves. If it fails, the saved number does not change.",
           ],
           [
             "Meant for",
@@ -125,12 +125,12 @@ export function NumberFieldPage() {
           at once, unless the user is typing.
         </li>
         <li>
-          <strong>When a save fails</strong>, the action chooses what the field shows.{" "}
-          <code>details.keepDraft()</code> keeps the number that the user entered, marked with{" "}
-          <code>data-unsaved</code>. Enter then tries again, and Escape gives up (
+          <strong>When a save fails</strong>, the action chooses what the field shows. If it throws
+          or calls <code>details.keepDraft()</code>, the number that the user entered stays, marked
+          with <code>data-unsaved</code>. Enter then tries again, and Escape gives up (
           <a href="#a-refused-commit-that-keeps-the-draft">Keep the number after a failed save</a>).{" "}
-          <code>details.reject()</code> puts the saved number back. A throw does the same, and also
-          reaches the nearest Error Boundary above the Root.
+          <code>details.reject()</code> puts the saved number back. Only a throw goes to the{" "}
+          <a href="/concepts/action-errors">ActionErrorProvider</a>.
         </li>
         <li>
           <strong>A controlled field</strong> also goes back to the old number if you do not{" "}
@@ -220,7 +220,7 @@ export function NumberFieldPage() {
         </li>
         <li>
           Escape, <code>disabled</code> and <code>readOnly</code> drop the draft, and the field
-          shows the saved number. The same happens if <code>valueCommitAction</code> throws or calls{" "}
+          shows the saved number. The same happens if <code>valueCommitAction</code> calls{" "}
           <code>details.reject()</code>. A form reset drops the draft too.
         </li>
         <li>
@@ -245,8 +245,9 @@ export function NumberFieldPage() {
   }}
 >`}</CodeBlock>
       <p>
-        If <code>valueCommitAction</code> calls <code>details.keepDraft()</code>, the number that
-        the user entered stays on screen. This works in controlled and uncontrolled mode:
+        If <code>valueCommitAction</code> throws or calls <code>details.keepDraft()</code>, the
+        number that the user entered stays on screen. This works in controlled and uncontrolled
+        mode:
       </p>
       <ul>
         <li>
@@ -271,9 +272,9 @@ export function NumberFieldPage() {
         </li>
       </ul>
       <p>
-        <code>keepDraft()</code> has no effect if the user is typing again, or if a later commit has
-        started. It also has no effect in a controlled field that adopts every step, because your
-        state then already has the number.
+        The number is not kept if the user is typing again, or if a later commit has started. It is
+        also not kept in a controlled field that adopts every step, because your state then already
+        has the number.
       </p>
 
       <h3 id="props">Props</h3>
@@ -306,7 +307,7 @@ export function NumberFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<number | null, NumberFieldValueCommitDetails>",
             description:
-              "Called once at the end of a change, for example at the release of a held button. Saves the number. Runs in the Root's transition, and the field shows the new number with `data-pending` until the action has settled. If it rejects or calls `details.reject()`, the old number comes back. `details.keepDraft(message?)` keeps the new one on screen, not saved ([Keep the number after a failed save](#a-refused-commit-that-keeps-the-draft)). May be a Server Function. " +
+              "Called once at the end of a change, for example at the release of a held button. Saves the number. Runs in the Root's transition, and the field shows the new number with `data-pending` until the action has settled. If it throws, the error goes to the [ActionErrorProvider](/concepts/action-errors), and the new number stays on screen, not saved. `details.keepDraft(message?)` does the same without a report. `details.reject()` puts the old number back ([Keep the number after a failed save](#a-refused-commit-that-keeps-the-draft)). May be a Server Function. " +
               ACTION_WAITS +
               " The event log has an entry for each commit, [without the number](/concepts/event-log#privacy).",
           },

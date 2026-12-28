@@ -17,7 +17,6 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   createSuspender,
   deferred,
-  ErrorCatcher,
   expectNotPending,
   expectPending,
   renderBoth,
@@ -29,7 +28,11 @@ import {
   fulfilledPromise,
   hydrationGate,
   Gate,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import type { ControlMode } from "../__tests__/helpers.js";
 import { checkboxGroupDriver } from "../__tests__/drivers/checkbox-group.js";
 import { describeNativeGroupPlatform } from "../__tests__/native-group-platform-suite.js";
@@ -71,8 +74,8 @@ interface HarnessProps extends Omit<
   catchErrors?: boolean;
   /** Controlled only: refuse `"platform"` dispatches (default: adopt them). */
   refusePlatform?: boolean;
-  /** Wrap only the group in an `ErrorCatcher` that reports to this callback. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the component in an `ErrorWatch`: where its failed actions go. */
+  errors?: ErrorProbe;
   /** Render the committed value through a suspender, everything inside one Suspense boundary. */
   suspender?: ReturnType<typeof createSuspender>;
   /** Wrap the group in a `<form>` with a reset button. */
@@ -94,7 +97,7 @@ function Harness({
   action,
   catchErrors = false,
   refusePlatform = false,
-  boundary,
+  errors,
   suspender,
   inForm = false,
   items = ["a", "b", "c"],
@@ -131,7 +134,7 @@ function Harness({
       ))}
     </CheckboxGroup.Root>
   );
-  if (boundary) group = <ErrorCatcher onError={boundary}>{group}</ErrorCatcher>;
+  if (errors) group = <ErrorWatch probe={errors}>{group}</ErrorWatch>;
   if (inForm) {
     group = (
       <form data-testid="form">
@@ -1787,8 +1790,8 @@ describe("CheckboxGroup", () => {
       vi.stubGlobal("reportError", reportError);
       const ds = sequencedDeferreds(4);
       const action = vi.fn<ActionFn>(() => ds.next());
-      const caught = vi.fn();
-      render(<Harness mode="uncontrolled" initial={[]} inForm action={action} boundary={caught} />);
+      const errors = errorProbe();
+      render(<Harness mode="uncontrolled" initial={[]} inForm action={action} errors={errors} />);
       const user = setupUser();
       await user.click(box("a"));
       await act(async () => ds[0]!.resolve());
@@ -1806,8 +1809,7 @@ describe("CheckboxGroup", () => {
       const err = new Error("uncheck a failed");
       await act(async () => ds[1]!.reject(err));
 
-      expect(caught).not.toHaveBeenCalled();
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+      expectReported(errors, err);
       expect(checkedValues()).toEqual([]);
       expect(dataChecked()).toEqual([]);
       expect(dataPending()).toEqual([]);
@@ -1825,10 +1827,8 @@ describe("CheckboxGroup", () => {
         vi.stubGlobal("reportError", reportError);
         const ds = sequencedDeferreds(5);
         const action = vi.fn<ActionFn>(() => ds.next());
-        const caught = vi.fn();
-        render(
-          <Harness mode="uncontrolled" initial={[]} inForm action={action} boundary={caught} />,
-        );
+        const errors = errorProbe();
+        render(<Harness mode="uncontrolled" initial={[]} inForm action={action} errors={errors} />);
         const user = setupUser();
         await user.click(box("a"));
         await act(async () => ds[0]!.resolve());
@@ -1851,8 +1851,7 @@ describe("CheckboxGroup", () => {
         });
         if (!rejectFirst) await act(async () => ds[1]!.reject(err));
 
-        expect(caught).not.toHaveBeenCalled();
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
+        expectReported(errors, err);
         expect(checkedValues()).toEqual([]);
         expect(dataChecked()).toEqual([]);
         expect(dataPending()).toEqual([]);

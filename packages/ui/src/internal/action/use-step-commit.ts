@@ -56,7 +56,7 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   /**
    * The commit action's `details` has `keepDraft` (conventions 2.4.2: NumberField's
    * `valueCommitAction`; Slider's has none). Called when the latest writing commit's action called
-   * it, in both modes, instead of the `"dismiss"` step of a rollback: the control puts back what
+   * it, threw or rejected, in both modes, instead of the `"dismiss"` step of a rollback: the control puts back what
    * the gesture reached as a kept draft. `message` is `keepDraft(message)`'s. Called after the
    * action's `await`, before the commit transition ends: a `startTransition` there is entangled
    * with it and commits with the revert.
@@ -69,12 +69,15 @@ export interface StepCommitOptions<T, V, S, F extends object> {
 /** What a stateless commit's caller is told when it settles (`commitStateless`). */
 export interface StatelessCommitHandlers {
   /**
-   * The commit action rejected (a throw or `details.reject()`), before the rethrow: returns
+   * The action called `details.reject()`, before the rethrow: returns
    * whether the caller dropped what the commit kept, having put the form value back to the shown
    * value (the `"dismiss"` notice follows).
    */
   readonly onReject: () => boolean;
-  /** The action called `details.keepDraft(message?)`: what the commit kept stays (2.4.2 item 11). */
+  /**
+   * The action called `details.keepDraft(message?)`, threw or rejected: what the commit kept
+   * stays (2.4.2 item 11).
+   */
   readonly onKept: (message: string | undefined) => void;
   /** The action resolved. */
   readonly onResolve: () => void;
@@ -112,7 +115,7 @@ export interface StepCommit<T, V, S> {
    * The commit of a value that writes no state (conventions 3.3.1: NumberField's invalid typed
    * draft, uncontrolled): no gesture, no `live` step, no optimistic value. Runs `stepAction` in
    * the step transition and `commitAction` as a stateless dispatch, both with the same details
-   * (`valid: false`). When the commit action rejects, `handlers.onReject` runs (before the
+   * (`valid: false`). When the commit action calls `details.reject()`, `handlers.onReject` runs (before the
    * rethrow); it returns whether it dropped what the commit kept, having put the form value back
    * to the shown value, and then, unless a writing commit came after this one, the preview
    * channel hears one `"dismiss"` step of the shown value (no `live` step: the field already
@@ -221,7 +224,7 @@ export function useStepCommit<T, V, S, F extends object>(
           ? undefined
           : callAction(warn.component, details, (d) => commitAction(next, d), keep));
       } catch (error) {
-        // `keepDraft()` on an invalid draft that is already kept: it stays (a bare `return`).
+        // `keepDraft()` or a failure on an invalid draft that is already kept: it stays.
         if (isKeptDraft(error)) {
           // No effect once the owner left (conventions 2.4.2 items 2 and 12).
           if (connected.current) stateless.handlers.onKept(keep?.message);
@@ -256,7 +259,7 @@ export function useStepCommit<T, V, S, F extends object>(
       }
     } catch (error) {
       if (seq === commitSeq.current) dismissDeferred.current = false;
-      // `keepDraft()` (2.4.2): the latest commit's text is put back, in both modes, and the
+      // `keepDraft()` or a failure (2.4.2): the latest commit's text is put back, in both modes, and the
       // preview channel stays on its number (no `"dismiss"`). A superseded one changes nothing.
       if (isKeptDraft(error)) {
         if (seq === commitSeq.current && connected.current) {
@@ -300,6 +303,7 @@ export function useStepCommit<T, V, S, F extends object>(
   // A step is not a re-entry: a continuous control dispatches one step per key press or pointer
   // move and every step must run (design/components/button.md 16.1), so no in-flight guard.
   const { pending: stepPending, run: runStep } = useActionTrigger({
+    part: warn.component,
     ignoreWhilePending: false,
   });
 

@@ -4,7 +4,7 @@ import { Form } from "@funstack/ui/form";
 import { OTPField } from "@funstack/ui/otp-field";
 import { Separator } from "@funstack/ui/separator";
 import { Demo } from "./shared/Demo.js";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { sleep } from "./shared/fake-backend.js";
 import "./otp-field-demo.css";
 
@@ -127,8 +127,8 @@ function Others() {
           </OTPField.Slot>
         ))}
       </OTPField.Root>
-      <DemoErrorBoundary>
-        <label htmlFor="otp-reject">A completeAction that rejects (Error Boundary)</label>
+      <DemoActionErrors>
+        <label htmlFor="otp-reject">A completeAction that rejects</label>
         <OTPField.Root
           length={4}
           completeAction={async () => {
@@ -140,7 +140,7 @@ function Others() {
           <OTPField.Input id="otp-reject" className="otp-input" />
           <Slots count={4} />
         </OTPField.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
     </section>
   );
 }

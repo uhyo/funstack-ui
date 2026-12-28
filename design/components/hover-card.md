@@ -578,8 +578,8 @@ designs will leave it unstyled.
   idempotent or cached. There is no `whilePending`: that prop belongs to parts that run an
   action of their own on activation (conventions 2.5.1), and a HoverCard has none.
 - **A fact while a request is in flight** cannot happen for the open (nothing is shown; the
-  cancel is a superseding request). A superseded action that later rejects goes to
-  `reportError` (conventions 2.4).
+  cancel is a superseding request). A superseded action that later rejects is reported
+  (conventions 2.4).
 - **`openChangeAction(true)` rejects**: reported (conventions 2.4); nothing is shown and the
   link stays.
 - **`onOpenChange` throws or rejects**: `reportError`.
@@ -784,9 +784,9 @@ Notation: `C` committed, `O` optimistic, `P` pending. Uncontrolled, JS path, `ma
 6. **A press on the link while the card loads.** `pointerdown` on the Trigger:
    `requestClose(event, "dismiss")`; the click navigates. Nothing appears afterwards, also when
    a client-side navigation keeps the link mounted.
-7. **`openChangeAction` rejects.** `O` reverts, nothing was shown, the error reaches the
-   boundary above Root. With the fetch in the content and a boundary inside the Popup instead
-   (section 5), the card opens showing that boundary's fallback and the link is untouched.
+7. **`openChangeAction` rejects.** `O` reverts, nothing was shown, the error is reported
+   (conventions 2.4) and the link stays. With the fetch in the content and an Error Boundary
+   inside the Popup instead (section 5), the card opens showing that boundary's fallback.
 8. **A controlled parent refuses the close.** As 4, with `open={true}` kept: the popup is hidden
    for a task and re-shown in the fact's commit, without focus movement. It then stays until
    the parent changes `open`.

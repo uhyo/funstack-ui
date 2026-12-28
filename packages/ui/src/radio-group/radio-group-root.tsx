@@ -100,8 +100,8 @@ export interface RadioGroupRootProps<V extends string = string> extends Omit<
   defaultValue?: V | null;
   /**
    * Runs inside the Root's transition whenever the checked radio changes. May be sync or async
-   * (also a Server Function); rejections reach the nearest Error Boundary and roll the selection
-   * back.
+   * (also a Server Function); a rejection rolls the selection back and is reported to the nearest
+   * `ActionErrorProvider`.
    *
    * `next` is a string for every user interaction. It is `null` only with
    * `details.reason === "platform"`, when a form reset returned the group to "nothing checked".

@@ -2,7 +2,7 @@ import { startTransition, useOptimistic, useState } from "react";
 import { AlertDialog } from "@funstack/ui/alert-dialog";
 import type { AlertDialogOpenChangeDetails } from "@funstack/ui/alert-dialog";
 import { fakeSave } from "./shared/fake-backend.js";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
 // AlertDialog shares Dialog's styling surface: the Dialog demo's stylesheet styles it.
@@ -27,8 +27,8 @@ function AsyncConfirm() {
       <p>
         The Delete button is <code>AlertDialog.Action</code>: its <code>action</code> runs in its
         own transition (<code>data-pending</code>), and the dialog closes when it resolves. Check
-        "fail" to see a rejection reach the Error Boundary inside the dialog, which stays open. The
-        dialog opens with focus on Cancel; a backdrop click does nothing; Escape closes it.
+        "fail" to see a rejection: the dialog stays open and shows the message. The dialog opens
+        with focus on Cancel; a backdrop click does nothing; Escape closes it.
       </p>
       <label className="dlg-flags">
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> fail
@@ -44,7 +44,7 @@ function AsyncConfirm() {
         <AlertDialog.Popup className="dlg">
           <AlertDialog.Title>Delete "report-{count}.pdf"?</AlertDialog.Title>
           <AlertDialog.Description>It is removed for everyone.</AlertDialog.Description>
-          <DemoErrorBoundary className="dlg-error">
+          <DemoActionErrors className="dlg-error">
             <div className="dlg-actions">
               <AlertDialog.Cancel className="dlg-btn">Cancel</AlertDialog.Cancel>
               <AlertDialog.Action
@@ -63,7 +63,7 @@ function AsyncConfirm() {
                 )}
               </AlertDialog.Action>
             </div>
-          </DemoErrorBoundary>
+          </DemoActionErrors>
         </AlertDialog.Popup>
       </AlertDialog.Root>
     </section>

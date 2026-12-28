@@ -1,7 +1,7 @@
 import { Suspense, ViewTransition, startTransition, use, useState } from "react";
 import { Grid } from "@funstack/ui/grid";
 import type { GridSort } from "@funstack/ui/grid";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./grid-demo.css";
@@ -131,7 +131,7 @@ function Selectable() {
   return (
     <section>
       <h3>Interactive grid, multiple selection</h3>
-      <DemoErrorBoundary>
+      <DemoActionErrors>
         <form
           action={(data) => {
             setSubmitted(data.getAll("members").map(String));
@@ -178,7 +178,7 @@ function Selectable() {
             </p>
           )}
         </form>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>
         <label>
           <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make

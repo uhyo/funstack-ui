@@ -7,7 +7,7 @@ interface Props {
   className?: string;
 }
 
-/** Catches a rejected action and shows its message with a Reset button. */
+/** Catches an error of the content (a load that fails) and shows its message with a Reset button. */
 export class DemoErrorBoundary extends Component<Props, { error: Error | null }> {
   state = { error: null as Error | null };
 

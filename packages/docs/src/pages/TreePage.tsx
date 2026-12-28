@@ -164,7 +164,7 @@ export function TreePage() {
             name: "openChangeAction",
             type: "ChangeAction<V[], TreeOpenChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when branches open or close. May be a Server Function. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, added, removed, event }`. `added` and `removed` are the branches that this change opened and closed. The key `*` opens several at once. Save these and not `next`. `reason` is always `"activate"`. ' +
+              'Runs in the Root\'s transition when branches open or close. May be a Server Function. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, added, removed, event }`. `added` and `removed` are the branches that this change opened and closed. The key `*` opens several at once. Save these and not `next`. `reason` is always `"activate"`. ' +
               ACTION_WAITS,
           },
           {
@@ -183,7 +183,7 @@ export function TreePage() {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, TreeValueChangeDetails> ("single"), or ChangeAction<V[], TreeMultipleValueChangeDetails<V>> ("multiple")',
             description:
-              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error reaches the nearest Error Boundary. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
               ACTION_WAITS,
           },
           {

@@ -3,7 +3,7 @@ import { Dialog } from "@funstack/ui/dialog";
 import { Field } from "@funstack/ui/field";
 import { MultiSelect } from "@funstack/ui/multi-select";
 import type { MultiSelectOpenChangeDetails } from "@funstack/ui/multi-select";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./multi-select-demo.css";
@@ -52,7 +52,7 @@ function Toppings() {
   return (
     <section>
       <h3>Toppings (options load on open, slow saves)</h3>
-      <DemoErrorBoundary className="ms-error-box">
+      <DemoActionErrors className="ms-error-box">
         <MultiSelect.Root
           name="toppings"
           defaultValue={["ham"]}
@@ -83,7 +83,7 @@ function Toppings() {
             </MultiSelect.List>
           </MultiSelect.Popup>
         </MultiSelect.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>
         <label>
           <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make

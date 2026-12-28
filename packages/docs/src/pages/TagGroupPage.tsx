@@ -94,11 +94,9 @@ export function TagGroupPage() {
           <strong>Your data no longer has the tag.</strong> It never shows again.
         </li>
         <li>
-          <strong>The action rejected.</strong> The tag shows again in its place, and the error
-          reaches the nearest Error Boundary. If the user has started another removal since, the
-          error goes to <code>reportError</code> instead (
-          <a href="/concepts/action-props#overlapping-actions">the latest intent wins</a>). If you
-          called <code>details.reject()</code>, the error goes to neither, so show your own message.
+          <strong>The action rejected.</strong> The tag shows again in its place, and the error goes
+          to the <a href="/concepts/action-errors">ActionErrorProvider</a>. If you called{" "}
+          <code>details.reject()</code>, it does not, so show your own message.
         </li>
         <li>
           <strong>The action resolved, but your data still has the tag.</strong> It shows again,
@@ -356,8 +354,8 @@ export function TagGroupPage() {
           </li>
           <li>
             If it fails, "bug" shows again in its place. The focus stays on "Remove docs". The error
-            reaches the Error Boundary, or your code shows a message after{" "}
-            <code>details.reject()</code>.
+            goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, or your code
+            shows a message after <code>details.reject()</code>.
           </li>
           <li>
             If the action loads the tags again and they suspend, the old tags stay, without "bug",

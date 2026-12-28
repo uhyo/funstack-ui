@@ -50,10 +50,10 @@ export interface MenuItemProps extends Omit<
   | "children"
 > {
   /**
-   * Runs inside this item's own transition (`data-pending` on the item); the menu stays open
-   * until it settles, then the whole menu closes (`closeOnActivate`). May be a Server Function
-   * (`details.event` is virtual). A rejection leaves the menu open and reaches the nearest Error
-   * Boundary above the item; `details.reject()` leaves it open with no boundary (conventions
+   * Runs inside this item's own transition (`data-pending` on the item); the menu stays open until
+   * it settles, then the whole menu closes (`closeOnActivate`). May be a Server Function
+   * (`details.event` is virtual). A rejection leaves the menu open and is reported to the nearest
+   * `ActionErrorProvider`; `details.reject()` leaves it open and reports nothing (conventions
    * 2.4.1). Without `action`, activation only closes.
    */
   action?: Action<[details: MenuItemActionDetails & Rejectable]>;
@@ -129,6 +129,7 @@ export function MenuItem({
   // Without `action` nothing of the item's own is in flight to ignore: `"run"`, so the item shows
   // `data-pending` while the close waits but no `aria-disabled` (conventions 2.5.1, 4.3).
   const trigger = usePureTrigger({
+    part: "Menu.Item",
     whilePending: action === undefined ? "run" : whilePending,
     defaultWhilePending: closeOnActivate ? "ignore" : "run",
     openGeneration: menu.root.popover.openGeneration,

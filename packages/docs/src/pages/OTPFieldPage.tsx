@@ -91,7 +91,7 @@ import { Separator } from "@funstack/ui/separator";
           [
             "Errors",
             "An error goes to `reportError`. The text stays.",
-            "An error goes to the nearest Error Boundary. A wrong code is not an error, so resolve and show a message.",
+            "An error goes to the [ActionErrorProvider](/concepts/action-errors). A wrong code is not an error, so resolve and show a message.",
           ],
         ]}
       />

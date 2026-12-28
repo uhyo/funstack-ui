@@ -22,6 +22,9 @@ import {
   createSuspender,
   deferred,
   ErrorCatcher,
+  errorProbe,
+  ErrorWatch,
+  expectReported,
   expectNotPending,
   expectPending,
   setupUser,
@@ -31,6 +34,7 @@ import {
   silenceErrors,
   silenceWarnings,
 } from "../__tests__/helpers.js";
+import type { ErrorProbe } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
@@ -73,12 +77,12 @@ function renderToast(t: ToastItem, extra?: ReactNode) {
 interface HarnessProps extends Partial<Omit<ToastViewportProps, "children">> {
   /** The Viewport's children; default: `renderToast` for every toast. */
   list?: ToastViewportProps["children"];
-  /** Wrap the Viewport's list in an `ErrorCatcher` reporting here. */
-  boundary?: (error: unknown) => void;
+  /** Wrap the Viewport's list in an `ErrorWatch`. */
+  errors?: ErrorProbe;
   before?: ReactNode;
 }
 
-function Harness({ boundary, before, list, ...viewport }: HarnessProps) {
+function Harness({ errors, before, list, ...viewport }: HarnessProps) {
   return (
     <>
       <button type="button" data-testid="outside">
@@ -89,7 +93,7 @@ function Harness({ boundary, before, list, ...viewport }: HarnessProps) {
         {list ??
           (({ toasts }: ToastViewportState) => {
             const items = toasts.map((t) => renderToast(t));
-            return boundary ? <ErrorCatcher onError={boundary}>{items}</ErrorCatcher> : items;
+            return errors ? <ErrorWatch probe={errors}>{items}</ErrorWatch> : items;
           })}
       </Toast.Viewport>
     </>
@@ -937,11 +941,10 @@ describe("Toast", () => {
   });
 
   describe("rejection", () => {
-    it("an Undo that rejects keeps the toast and reaches a boundary around the list", async () => {
-      silenceErrors();
-      const errors: unknown[] = [];
+    it("an Undo that rejects keeps the toast, is reported, and can be pressed again", async () => {
+      const errors = errorProbe();
       const d = deferred();
-      render(<Harness manager={manager} boundary={(e) => errors.push(e)} />);
+      render(<Harness manager={manager} errors={errors} />);
       const id = await call(() =>
         manager({ title: "Archived", action: { label: "Undo", action: () => d.promise } }),
       );
@@ -951,12 +954,54 @@ describe("Toast", () => {
       const failure = new Error("undo failed");
       await act(async () => d.reject(failure));
       await flushMicrotasks(2);
-      expect(errors).toEqual([failure]);
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("undo failed");
+      expectReported(errors, failure);
+      expect(errors.reported.mock.calls[0]![1]).toEqual({ component: "Toast", scope: [] });
+      expect(root(id)).toBeInTheDocument();
+      expectNotPending(root(id));
+      const action = screen.getByTestId(`action-${id}`);
+      expect(action).not.toHaveAttribute("aria-disabled");
+      await act(async () => {
+        fireEvent.click(action);
+      });
+      expect(errors.reported).toHaveBeenCalledTimes(2);
+      expect(root(id)).toBeInTheDocument();
     });
 
-    it("the toast stays in the queue after a rejected Undo (a reset boundary re-renders it)", async () => {
-      silenceErrors();
+    it("the auto-dismiss timer resumes after a rejected Undo", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      const errors = errorProbe();
+      const d = deferred();
+      const onClose = vi.fn();
+      render(<Harness manager={manager} errors={errors} />);
+      const id = await call(() =>
+        manager({
+          title: "A",
+          duration: 1000,
+          action: { label: "Undo", action: () => d.promise },
+          onClose,
+        }),
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByTestId(`action-${id}`));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      const failure = new Error("undo failed");
+      await act(async () => d.reject(failure));
+      await flushMicrotasks(2);
+      expectReported(errors, failure);
+      expect(queryRoot(id)).not.toBeNull();
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+      await flushMicrotasks(2);
+      expect(queryRoot(id)).toBeNull();
+      expect(onClose.mock.calls.map(([details]) => details.reason)).toEqual(["timeout"]);
+    });
+
+    it("the toast stays in the queue after a rejected Undo", async () => {
+      const errors = errorProbe();
       const d = deferred();
       let last: ToastViewportState | undefined;
       render(
@@ -964,7 +1009,7 @@ describe("Toast", () => {
           manager={manager}
           list={(s) => {
             last = s;
-            return <ErrorCatcher>{s.toasts.map((t) => renderToast(t))}</ErrorCatcher>;
+            return <ErrorWatch probe={errors}>{s.toasts.map((t) => renderToast(t))}</ErrorWatch>;
           }}
         />,
       );
@@ -977,15 +1022,16 @@ describe("Toast", () => {
       await act(async () => d.reject(new Error("x")));
       await flushMicrotasks(2);
       expect(last?.toasts.map((t) => [t.id, t.ending, t.pending])).toEqual([[id, false, false]]);
+      expectReported(errors, expect.objectContaining({ message: "x" }));
     });
 
     // #207 (conventions 2.4.1, design 3.2): the recipe. The Undo shows its own message and
-    // calls `details.reject()`: the toast stays, nothing reaches a boundary.
-    it("details.reject(): the toast stays, the timer resumes, a second press runs; no boundary", async () => {
+    // calls `details.reject()`: the toast stays, nothing is reported.
+    it("details.reject(): the toast stays, the timer resumes, a second press runs; nothing reported", async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       const onClose = vi.fn();
       const d = deferred();
       let runs = 0;
@@ -994,7 +1040,7 @@ describe("Toast", () => {
         await d.promise;
         details.reject();
       });
-      render(<Harness manager={manager} boundary={(e) => errors.push(e)} />);
+      render(<Harness manager={manager} errors={errors} />);
       const id = await call(() =>
         manager({
           title: "Archived",
@@ -1010,7 +1056,7 @@ describe("Toast", () => {
       await flushMicrotasks(2);
       expect(queryRoot(id)).not.toBeNull();
       expectNotPending(screen.getByTestId(`action-${id}`));
-      expect(errors).toEqual([]);
+      expectReported(errors);
       expect(reportError).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
       // A second press runs the action again (the part is no longer pending) and closes.
@@ -1060,11 +1106,15 @@ describe("Toast", () => {
       expect(onClose.mock.calls[0]![0]).toMatchObject({ reason: "timeout" });
     });
 
-    // #207 design 3.2: where a boundary goes for a rethrowing Undo. Around the Action only, the
-    // toast keeps its Title and Close; around one Root, the other toasts stay.
-    it("a rejecting Undo with the boundary around the Action: the Title and Close stay", async () => {
+    // Conventions 2.4.3: an app that opts in to boundaries (its `onError` rethrows) decides where
+    // they go. Around the Action only, the toast keeps its Title and Close; around one Root, the
+    // other toasts stay.
+    it("an Undo that rejects, rethrown by onError, with the boundary around the Action: the Title and Close stay", async () => {
       silenceErrors();
       const d = deferred();
+      const rethrowing = errorProbe((error) => {
+        throw error;
+      });
       render(
         <Harness
           manager={manager}
@@ -1072,9 +1122,9 @@ describe("Toast", () => {
             toasts.map((t) => (
               <Toast.Root key={t.id} toast={t} data-testid={`toast-${t.id}`}>
                 <Toast.Title data-testid={`title-${t.id}`} />
-                <ErrorCatcher>
+                <ErrorWatch probe={rethrowing}>
                   <Toast.Action data-testid={`action-${t.id}`} />
-                </ErrorCatcher>
+                </ErrorWatch>
                 <Toast.Close data-testid={`close-${t.id}`} aria-label="Close" />
               </Toast.Root>
             ))
@@ -1094,14 +1144,21 @@ describe("Toast", () => {
       expect(screen.getByTestId(`close-${id}`)).toBeInTheDocument();
     });
 
-    it("a rejecting Undo with the boundary around one Root: the other toasts stay", async () => {
+    it("an Undo that rejects, rethrown by onError, with the boundary around one Root: the other toasts stay", async () => {
       silenceErrors();
       const d = deferred();
+      const rethrowing = errorProbe((error) => {
+        throw error;
+      });
       render(
         <Harness
           manager={manager}
           list={({ toasts }) =>
-            toasts.map((t) => <ErrorCatcher key={t.id}>{renderToast(t)}</ErrorCatcher>)
+            toasts.map((t) => (
+              <ErrorWatch key={t.id} probe={rethrowing}>
+                {renderToast(t)}
+              </ErrorWatch>
+            ))
           }
         />,
       );
@@ -1119,16 +1176,13 @@ describe("Toast", () => {
       expect(root(b)).toBeInTheDocument();
     });
 
-    // #152, walkthrough 6: the Action left with its toast, so React has no render to route the
-    // rejection through; the hook reports it.
-    it("closed while Undo is pending: its rejection is reported, the boundary untouched", async () => {
+    // #152, walkthrough 6: the Action left with its toast; its error is reported all the same.
+    it("closed while Undo is pending: its rejection is reported", async () => {
       const consoleError = silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       const d = deferred();
       const onClose = vi.fn();
-      render(<Harness manager={manager} boundary={(e) => errors.push(e)} />);
+      render(<Harness manager={manager} errors={errors} />);
       const id = await call(() =>
         manager({
           title: "Archived",
@@ -1147,8 +1201,7 @@ describe("Toast", () => {
       const failure = new Error("undo failed");
       await act(async () => d.reject(failure));
       await flushMicrotasks(2);
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
-      expect(errors).toEqual([]);
+      expectReported(errors, failure);
       expect(onClose.mock.calls.map(([details]) => details.reason)).toEqual(["dismiss"]);
       expect(consoleError).not.toHaveBeenCalled();
     });
@@ -1177,20 +1230,15 @@ describe("Toast", () => {
       expect(queryRoot(id)).toBeNull();
     });
 
-    it("caught and rethrown: the toast stays with the failure visible", async () => {
-      silenceErrors();
-      const errors: unknown[] = [];
+    it("caught and rethrown: the toast stays with the failure visible, and the error is reported too", async () => {
+      const errors = errorProbe();
       let last: ToastViewportState | undefined;
       render(
         <Harness
           manager={manager}
           list={(s) => {
             last = s;
-            return (
-              <ErrorCatcher onError={(e) => errors.push(e)}>
-                {s.toasts.map((t) => renderToast(t))}
-              </ErrorCatcher>
-            );
+            return <ErrorWatch probe={errors}>{s.toasts.map((t) => renderToast(t))}</ErrorWatch>;
           }}
         />,
       );
@@ -1214,7 +1262,7 @@ describe("Toast", () => {
         fireEvent.click(screen.getByTestId(`action-${id}`));
       });
       await flushMicrotasks(2);
-      expect(errors).toHaveLength(1);
+      expectReported(errors, expect.objectContaining({ message: "offline" }));
       expect(last?.toasts.map((t) => t.title)).toEqual(["Could not undo"]);
     });
   });
@@ -1268,9 +1316,8 @@ describe("Toast", () => {
     });
 
     // T2
-    it("two clicks in one task dispatch once; its rejection reaches the boundary, the toast stays", async () => {
-      silenceErrors();
-      const errors: unknown[] = [];
+    it("two clicks in one task dispatch once; its rejection is reported, the toast stays", async () => {
+      const errors = errorProbe();
       const d = deferred();
       const undo = vi.fn(() => d.promise);
       let last: ToastViewportState | undefined;
@@ -1280,9 +1327,7 @@ describe("Toast", () => {
           list={(state) => {
             last = state;
             return (
-              <ErrorCatcher onError={(e) => errors.push(e)}>
-                {state.toasts.map((t) => renderToast(t))}
-              </ErrorCatcher>
+              <ErrorWatch probe={errors}>{state.toasts.map((t) => renderToast(t))}</ErrorWatch>
             );
           }}
         />,
@@ -1296,29 +1341,27 @@ describe("Toast", () => {
       const failure = new Error("undo failed");
       await act(async () => d.reject(failure));
       await flushMicrotasks(2);
-      expect(errors).toEqual([failure]);
-      // The boundary above the list replaced it; the toast itself was not closed.
-      expect(screen.getByTestId("error-catcher")).toHaveTextContent("undo failed");
+      expectReported(errors, failure);
+      expect(root(id)).toBeInTheDocument();
       expect(last?.toasts.map((t) => [t.id, t.ending])).toEqual([[id, false]]);
     });
 
     // T2
     it('closeOnActivate={false} whilePending="ignore", an ignored second click, then a rejection: one error', async () => {
-      silenceErrors();
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       const d = deferred();
       const undo = vi.fn(() => d.promise);
       render(
         <Harness
           manager={manager}
           list={({ toasts }) => (
-            <ErrorCatcher onError={(e) => errors.push(e)}>
+            <ErrorWatch probe={errors}>
               {toasts.map((t) => (
                 <Toast.Root key={t.id} toast={t}>
                   <Toast.Action data-testid="act" closeOnActivate={false} whilePending="ignore" />
                 </Toast.Root>
               ))}
-            </ErrorCatcher>
+            </ErrorWatch>
           )}
         />,
       );
@@ -1334,7 +1377,7 @@ describe("Toast", () => {
       const failure = new Error("older");
       await act(async () => d.reject(failure));
       await flushMicrotasks(2);
-      expect(errors).toEqual([failure]);
+      expectReported(errors, failure);
     });
 
     // #158: native `disabled` wins over the pending `aria-disabled`.
@@ -1388,18 +1431,18 @@ describe("Toast", () => {
 
   // #146, conventions 2.5.1: the default follows closeOnActivate; "run" mode overlaps runs.
   describe("whilePending (#146)", () => {
-    function KeepOpen({ errors }: { errors: unknown[] }) {
+    function KeepOpen({ errors }: { errors: ErrorProbe }) {
       return (
         <Harness
           manager={manager}
           list={({ toasts }) => (
-            <ErrorCatcher onError={(e) => errors.push(e)}>
+            <ErrorWatch probe={errors}>
               {toasts.map((t) => (
                 <Toast.Root key={t.id} toast={t} data-testid={`toast-${t.id}`}>
                   <Toast.Action data-testid="act" closeOnActivate={false} />
                 </Toast.Root>
               ))}
-            </ErrorCatcher>
+            </ErrorWatch>
           )}
         />
       );
@@ -1411,7 +1454,7 @@ describe("Toast", () => {
       const runs = [deferred(), deferred()];
       let call_ = 0;
       const retry = vi.fn(() => runs[call_++]!.promise);
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       render(<KeepOpen errors={errors} />);
       const id = await call(() =>
         manager({ title: "A", duration: 1000, action: { label: "Retry", action: retry } }),
@@ -1442,46 +1485,36 @@ describe("Toast", () => {
       expectNotPending(action);
       expectNotPending(root(id));
       expect(queryRoot(id)).not.toBeNull();
-      expect(errors).toEqual([]);
+      expectReported(errors);
     });
 
     it.each([
       ["while the newer run is pending", false],
       ["after the newer run resolved", true],
-    ] as const)(
-      '"run": an older run rejecting %s is reported, not caught',
-      async (_l, newerFirst) => {
-        silenceErrors();
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
-        const runs = [deferred(), deferred()];
-        let call_ = 0;
-        const errors: unknown[] = [];
-        render(<KeepOpen errors={errors} />);
-        await call(() =>
-          manager({ title: "A", action: { label: "Retry", action: () => runs[call_++]!.promise } }),
-        );
-        await act(async () => {
-          fireEvent.click(screen.getByTestId("act"));
-          fireEvent.click(screen.getByTestId("act"));
-        });
-        if (newerFirst) await act(async () => runs[1]!.resolve());
-        const older = new Error("older");
-        await act(async () => runs[0]!.reject(older));
-        if (!newerFirst) await act(async () => runs[1]!.resolve());
-        await flushMicrotasks(2);
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(older);
-        expect(errors).toEqual([]);
-      },
-    );
-
-    it('"run": the latest run rejecting reaches a boundary around the list', async () => {
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
+    ] as const)('"run": an older run rejecting %s is reported', async (_l, newerFirst) => {
       const runs = [deferred(), deferred()];
       let call_ = 0;
-      const errors: unknown[] = [];
+      const errors = errorProbe();
+      render(<KeepOpen errors={errors} />);
+      await call(() =>
+        manager({ title: "A", action: { label: "Retry", action: () => runs[call_++]!.promise } }),
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("act"));
+        fireEvent.click(screen.getByTestId("act"));
+      });
+      if (newerFirst) await act(async () => runs[1]!.resolve());
+      const older = new Error("older");
+      await act(async () => runs[0]!.reject(older));
+      if (!newerFirst) await act(async () => runs[1]!.resolve());
+      await flushMicrotasks(2);
+      expectReported(errors, older);
+    });
+
+    it('"run": the latest run rejecting is reported', async () => {
+      const runs = [deferred(), deferred()];
+      let call_ = 0;
+      const errors = errorProbe();
       render(<KeepOpen errors={errors} />);
       await call(() =>
         manager({ title: "A", action: { label: "Retry", action: () => runs[call_++]!.promise } }),
@@ -1494,8 +1527,7 @@ describe("Toast", () => {
       await act(async () => runs[1]!.reject(latest));
       await act(async () => runs[0]!.resolve());
       await flushMicrotasks(2);
-      expect(errors).toEqual([latest]);
-      expect(reportError).not.toHaveBeenCalled();
+      expectReported(errors, latest);
     });
 
     it('a closing Action with whilePending="run": two calls, the toast closes once', async () => {
@@ -1535,13 +1567,10 @@ describe("Toast", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('"run" on a closing Action: the first run resolves, the latest rejects: the boundary, the toast stays', async () => {
-      silenceErrors();
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
+    it('"run" on a closing Action: the first run resolves, the latest rejects: reported, the toast stays', async () => {
       const runs = [deferred(), deferred()];
       let call_ = 0;
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       let last: ToastViewportState | undefined;
       render(
         <Harness
@@ -1549,13 +1578,13 @@ describe("Toast", () => {
           list={(state) => {
             last = state;
             return (
-              <ErrorCatcher onError={(e) => errors.push(e)}>
+              <ErrorWatch probe={errors}>
                 {state.toasts.map((t) => (
                   <Toast.Root key={t.id} toast={t} data-testid={`toast-${t.id}`}>
                     <Toast.Action data-testid="act" whilePending="run" />
                   </Toast.Root>
                 ))}
-              </ErrorCatcher>
+              </ErrorWatch>
             );
           }}
         />,
@@ -1576,10 +1605,8 @@ describe("Toast", () => {
       const late = new Error("late");
       await act(async () => runs[1]!.reject(late));
       await flushMicrotasks(2);
-      // The latest run rejected while the Action was there: the boundary above the list, and
-      // the toast is not closed.
-      expect(errors).toEqual([late]);
-      expect(reportError).not.toHaveBeenCalled();
+      // The latest run rejected: the toast is not closed.
+      expectReported(errors, late);
       expect(last?.toasts.map((t) => [t.id, t.ending])).toEqual([[id, false]]);
     });
 
@@ -1682,15 +1709,14 @@ describe("Toast", () => {
     });
 
     it("a rejection goes to reportError, not a boundary around the list", async () => {
-      silenceErrors();
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
-      const errors: unknown[] = [];
+      const errors = errorProbe();
       const failure = new Error("delete failed");
       render(
-        <ErrorCatcher onError={(e) => errors.push(e)}>
+        <ErrorWatch probe={errors}>
           <Harness manager={manager} />
-        </ErrorCatcher>,
+        </ErrorWatch>,
       );
       const id = await call(() =>
         manager({
@@ -1705,7 +1731,7 @@ describe("Toast", () => {
         fireEvent.click(screen.getByTestId(`close-${id}`));
       });
       await flushMicrotasks(2);
-      expect(errors).toEqual([]);
+      expectReported(errors);
       expect(reportError).toHaveBeenCalledExactlyOnceWith(failure);
       expect(screen.queryByTestId("error-catcher")).toBeNull();
     });

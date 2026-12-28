@@ -399,8 +399,8 @@ dialog open, and where no dismissal can be mistaken for consent. `openChangeActi
   <AlertDialog.Action value="discard">Discard</AlertDialog.Action>
 ```
 
-There the pending state shows on the Trigger and Root, not on the Action, and a rejection goes
-to the boundary above the Root, which removes the dialog. Prefer the `action`.
+There the pending state shows on the Trigger and Root, not on the Action, so the button the user
+pressed shows nothing. Prefer the `action`.
 
 ---
 
@@ -465,17 +465,15 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    re-renders the page (the deleted row leaves a list that suspends), the dialog stays open and
    the Action pending until that content has committed: one transition.
 2. **Confirm rejects.** As 1 until the rejection: nothing was dispatched, `C` and `O` stay
-   `true`, the dialog is open and focus is on the Action. The error reaches the nearest Error
-   Boundary above the Action. A boundary inside the Popup, around the Action only, shows the
-   failure in the dialog; one that also contains the Cancel removes the way out, and one above
-   the Root replaces the whole subtree, which removes the dialog. An action that catches its
-   error and calls `details.reject()` gets the same "nothing dispatched, dialog open, focus on
-   the Action" with no boundary (conventions 2.4.1; section 9.1 shows both).
+   `true`, the dialog is open and focus is on the Action. The error is reported (conventions
+   2.4), and the Action can be pressed again. An action that catches its error and calls
+   `details.reject()` gets the same "nothing dispatched, dialog open, focus on the Action" with
+   nothing reported, and shows its own message in the dialog (conventions 2.4.1; section 9.1).
 3. **Escape while the confirm is pending.** The platform closes the dialog: a fact,
    `onOpenChange(false, "dismiss")`, `C=false` at once. **The action keeps running**; an action
    cannot be recalled. When it resolves, its close is a no-op (`false` is already intended).
-   When it rejects, the Action has unmounted with the content (or is hidden), so the error
-   follows conventions 2.4's owner-gone route. The docs say: dismissing a pending confirmation
+   When it rejects, the Action has unmounted with the content (or is hidden), and the error is
+   reported like any other (conventions 2.4). The docs say: dismissing a pending confirmation
    hides it, it does not abort it.
 4. **Cancel while the confirm is pending.** The Cancel's close is a Root request
    (`openChangeAction(false, "activate")`), made in the click outside any transition (a Close
@@ -483,19 +481,17 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    (conventions 2.3):
    - **Urgent path** (uncontrolled, no `openChangeAction`): the dialog closes at once, as with
      Escape in walkthrough 3. The work is not cancelled. The Action unmounts with the content,
-     so when it settles its close is a no-op and a rejection follows conventions 2.4's
-     owner-gone route (`reportError`, no boundary). The Cancel's `data-pending` lasts one
-     deferred render. A dialog that must keep the user until the work ends makes the Cancel
-     unavailable meanwhile (section 9.3).
-   - **Awaited path** (controlled, or an `openChangeAction`): React entangles the close with
-     the Action's pending transition (conventions 2.3 item 5), so the dialog stays open, the
-     Trigger pending, until the **action** settles; then the close commits and the Action's
-     own close is a no-op. A rejection still reaches the boundary above the Action, and the
-     dialog closes. **The Cancel shows that its click was taken**: it shows the Root's
-     `data-pending` from the click until the close commits (conventions 4.3), without
-     `aria-disabled`, so a stylesheet can show a spinner on it or dim the dialog
-     (`.alert:has([data-pending])`); the Trigger's `data-pending` is under the modal backdrop
-     and shows nothing here.
+     so when it settles its close is a no-op; a rejection is reported all the same (conventions
+     2.4). The Cancel's `data-pending` lasts one deferred render. A dialog that must keep the
+     user until the work ends makes the Cancel unavailable meanwhile (section 9.3).
+   - **Awaited path** (controlled, or an `openChangeAction`): React entangles the close with the
+     Action's pending transition (conventions 2.3 item 5), so the dialog stays open, the Trigger
+     pending, until the **action** settles; then the close commits and the Action's own close is
+     a no-op. A rejection is reported, and the dialog closes. **The Cancel shows that its click
+     was taken**: it shows the Root's `data-pending` from the click until the close commits
+     (conventions 4.3), without `aria-disabled`, so a stylesheet can show a spinner on it or dim
+     the dialog (`.alert:has([data-pending])`); the Trigger's `data-pending` is under the modal
+     backdrop and shows nothing here.
 
    In JS-free mode the Cancel is the browser's command and closes the dialog at once, as Escape
    does in both modes. The library

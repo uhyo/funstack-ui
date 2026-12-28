@@ -361,10 +361,10 @@ Everything is Menu's (menu.md 12), per Root. What a bar makes visible:
 3. **An item's action is pending and the user switches.** "Save" shows `data-pending`; the
    pointer moves to Edit. File hides at once (step 2 of the switch); the action keeps running in
    the item's transition, and its close finds the open generation changed and does nothing
-   (menu.md 10.11). Edit opens at once on the urgent path (conventions 2.3). On the awaited
-   path React entangles its transition with the pending action, so Edit's open commits when
-   "Save" settles; until then Edit's Trigger shows `data-open` and `data-pending`.
-   A rejection of "Save" goes to `reportError` (the owner left, conventions 2.4).
+   (menu.md 10.11). Edit opens at once on the urgent path (conventions 2.3). On the awaited path
+   React entangles its transition with the pending action, so Edit's open commits when "Save"
+   settles; until then Edit's Trigger shows `data-open` and `data-pending`. A rejection of
+   "Save" is reported (conventions 2.4).
 4. **Controlled menus.** Each Root follows conventions 3.9.4: a Root that keeps `open={true}`
    after the switch's fact is re-shown, which hides the menu the switch opened. A bar of
    controlled menus needs `onOpenChange` on each, and the existing development warning says so.

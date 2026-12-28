@@ -68,10 +68,10 @@ export interface ButtonProps extends Omit<
   "onClick" | "aria-disabled" | "className" | "style" | "children" | "type" | "formAction"
 > {
   /**
-   * Runs inside this Button's own transition on click, Enter or Space (`data-pending`
-   * meanwhile). Sync or async; may be a Server Function. A rejection reaches the nearest Error
-   * Boundary above the Button. A click while it is pending runs it again unless `whilePending`
-   * is `"ignore"`. Not combinable with `formAction` (development error).
+   * Runs inside this Button's own transition on click, Enter or Space (`data-pending` meanwhile).
+   * Sync or async; may be a Server Function. A rejection is reported to the nearest
+   * `ActionErrorProvider`. A click while it is pending runs it again unless `whilePending` is
+   * `"ignore"`. Not combinable with `formAction` (development error).
    */
   action?: Action<[details: ButtonActionDetails & Rejectable]>;
   /**
@@ -198,7 +198,7 @@ export function Button({
     clickType !== "button" || rest.commandfor !== undefined || rest.popoverTarget !== undefined;
   // Button is the fully user-owned trigger: every activation runs unless the consumer opts in
   // (conventions 2.5.1, design 18).
-  const trigger = usePureTrigger({ whilePending, defaultWhilePending: "run" });
+  const trigger = usePureTrigger({ part: "Button", whilePending, defaultWhilePending: "run" });
   // The key of a string `transition` (conventions 5.1, "The instance type").
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);

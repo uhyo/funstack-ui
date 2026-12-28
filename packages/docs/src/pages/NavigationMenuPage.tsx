@@ -257,7 +257,7 @@ export function NavigationMenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. If it rejects, the panel does not change, and the error reaches the nearest Error Boundary above the Item. May be a Server Function. " +
+              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. If it rejects, the panel does not change, and the error goes to the [ActionErrorProvider](/concepts/action-errors). May be a Server Function. " +
               ACTION_WAITS,
           },
           {

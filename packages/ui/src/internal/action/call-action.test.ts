@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred, silenceErrors } from "../../__tests__/helpers.js";
 import type { ActionDetails, DraftKeepable, Rejectable } from "../types.js";
 import { createActionDetails } from "./action-details.js";
-import { callAction, isHandledRejection, isKeptDraft } from "./call-action.js";
+import { callAction, failureOf, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 
 afterEach(() => {
@@ -29,7 +29,8 @@ async function outcome(
     await (typeof call === "function" ? call() : call);
     return "resolved";
   } catch (error) {
-    return isHandledRejection(error) ? "handled" : error;
+    const failure = failureOf(error);
+    return failure === null ? "handled" : failure.error;
   }
 }
 
@@ -114,8 +115,11 @@ describe("callAction: the contract of conventions 2.4.1", () => {
     } catch (error) {
       thrown = error;
     }
-    expect(isHandledRejection(thrown)).toBe(true);
-    expect(isHandledRejection(new Error("x"))).toBe(false);
+    expect(failureOf(thrown)).toBeNull();
+    expect(isKeptDraft(thrown)).toBe(false);
+    const error = new Error("x");
+    expect(failureOf(error)).toEqual({ error });
+    expect(failureOf(undefined)).toEqual({ error: undefined });
   });
 
   it("an async action: read when the promise resolves, not when reject() is called", async () => {
@@ -235,8 +239,9 @@ describe("details.keepDraft: the draft controls' refusal (#300)", () => {
       await call();
       return "resolved";
     } catch (error) {
-      if (isKeptDraft(error)) return isHandledRejection(error) ? "kept" : "kept, not handled";
-      return isHandledRejection(error) ? "handled" : error;
+      const failure = failureOf(error);
+      if (isKeptDraft(error)) return failure === null ? "kept" : { keptWith: failure.error };
+      return failure === null ? "handled" : failure.error;
     }
   }
 
@@ -336,13 +341,53 @@ describe("details.keepDraft: the draft controls' refusal (#300)", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it("a throw after it wins: the real error", async () => {
+  // Conventions 2.4.2: a failed commit costs the user nothing they typed.
+  it.each<[string, (d: Kept, boom: unknown) => unknown, string | undefined]>([
+    ["a rejection", (_d, boom) => Promise.reject(boom), undefined],
+    [
+      "a synchronous throw",
+      (_d, boom) => {
+        throw boom;
+      },
+      undefined,
+    ],
+    [
+      "a throw after reject()",
+      async (d, boom) => {
+        d.reject();
+        throw boom;
+      },
+      undefined,
+    ],
+    [
+      "a throw after keepDraft(message)",
+      async (d, boom) => {
+        d.keepDraft("Not saved");
+        throw boom;
+      },
+      "Not saved",
+    ],
+  ])("%s keeps the draft and carries the error to report", async (_label, fail, message) => {
+    for (const boom of [new Error("boom"), undefined]) {
+      const { result, record } = keepCall((d) => fail(d, boom), { message: "stale" });
+      expect(await kept(result)).toEqual({ keptWith: boom });
+      expect(record.message).toBe(message);
+    }
+  });
+
+  it("an inner callAction's outcome passes through a wrapper that opted in, unchanged", async () => {
     const boom = new Error("boom");
-    const { result } = keepCall(async (d) => {
-      d.keepDraft();
-      throw boom;
-    });
-    expect(await kept(result)).toBe(boom);
+    const { result, record } = keepCall((outer) =>
+      callAction("Inner", outer, async (d) => d.reject()),
+    );
+    expect(await kept(result)).toBe("handled");
+    expect(record.message).toBeUndefined();
+    const failing = keepCall((outer) =>
+      callAction("Inner", outer, async () => {
+        throw boom;
+      }),
+    );
+    expect(await kept(failing.result)).toEqual({ keptWith: boom });
   });
 
   it("called after the settle: no effect, one warning per function", async () => {

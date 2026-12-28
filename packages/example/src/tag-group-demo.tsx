@@ -1,6 +1,6 @@
 import { ViewTransition, startTransition, useState } from "react";
 import { TagGroup } from "@funstack/ui/tag-group";
-import { DemoErrorBoundary } from "./shared/DemoErrorBoundary.js";
+import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./tag-group-demo.css";
@@ -22,8 +22,10 @@ function IssueLabels() {
   const [disabled, setDisabled] = useState(false);
   return (
     <section>
-      <h3>Issue labels (slow saves, failures to the Error Boundary, ViewTransition per tag)</h3>
-      <DemoErrorBoundary className="tg-error-box">
+      <h3>
+        Issue labels (slow saves, failures to the ActionErrorProvider, ViewTransition per tag)
+      </h3>
+      <DemoActionErrors className="tg-error-box">
         <TagGroup.Root
           disabled={disabled}
           removeAction={async (id: LabelId) => {
@@ -55,7 +57,7 @@ function IssueLabels() {
             </>
           )}
         </TagGroup.Root>
-      </DemoErrorBoundary>
+      </DemoActionErrors>
       <p>
         <label>
           <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Fail
