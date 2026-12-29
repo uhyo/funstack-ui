@@ -707,3 +707,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-29 #334 and the lost keyup fix merged (23073eb0). dev-queue-1 still on queue steps 2-4.
 2026-12-29 #329: user decided: a waiting call uses the action from when the user acted, everywhere (wrong-record risk; as useActionState). Quick tag removals need the updater form. dev-queue-1 changing rule 4 on dev/queue-2 and deleting the commit wait and 1 s fallback; then review of steps 2-4.
 2026-12-29 #329: queue steps 2-4 merged (ad0551f4). All behaviour of the round is on master. Writer starts part 2 (concept pages, examples, SKILL.md). Then trial app 13, then one beta.
+2026-12-29 #329 step 5 merged (d5e4f3df): concept pages 17.3k -> 6k words, SKILL.md 2,000, eight rules in 194 words. Listbox error regression fixed (e87fd4a2). Trial 13 starting: (A) app 12 phase1 code re-judged, (B) a fresh developer with only the new docs. Tarball in scratchpad/trial13.
