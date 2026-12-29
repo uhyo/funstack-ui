@@ -751,6 +751,10 @@ readonly valid: boolean;
   `min` / `max` / `step`, a group's "at least one") evaluated for the value the action is
   called with, and inside a Field the Field's `validate` for that value. Outside a Field it is
   the native constraints alone. It is `true` for a control with no constraint.
+- **`valid` always describes the `next` it is passed with.** A change of a set that waited for its
+  turn gets a `next` built there (2.5 rule 6); when that differs from the one of the act, `valid`
+  is computed again for it. An owner that has left the page by then has no Field to ask: its own
+  constraints alone count.
 - **What it does not cover**: a server error (`Form.Root errors`). That is a statement about a
   value already submitted, and the change that is being dispatched is the edit that dismisses
   it.
@@ -1570,7 +1574,7 @@ prop again.** What happens to an act of the user in that time depends on what th
      is never lost and never called twice.
 5. **A waiting act is called like an act made at that moment** (2.3): the path is chosen by
    what else is pending then. `details` is the object built at the user's act, with its
-   `reason` and its own fields. **`details.event` is the user's event, which is over**:
+   `reason` and its own fields; only `valid` follows a rebuilt `next` (2.2). **`details.event` is the user's event, which is over**:
    `preventDefault()` does nothing, and the browser's user activation may have expired (a
    clipboard write, `window.open`, a file picker, fullscreen). An action must not rely on being
    called inside the user's event. That was already true after its first `await`.
@@ -1585,8 +1589,8 @@ prop again.** What happens to an act of the user in that time depends on what th
 7. **The next call is made whatever became of the one before**: resolved, thrown,
    `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
    own change alone and is reported as 2.4 says. The user made the later change; it is theirs.
-   A failed change of a set leaves the screen at that moment, also while an unrelated action is
-   pending: the next change is built on what is shown.
+   A failed change of a set leaves the screen at that moment, also while an unrelated action, or
+   an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
    arrive.

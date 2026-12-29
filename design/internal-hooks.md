@@ -89,6 +89,11 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   (`useActionErrorReport`'s function returns whether it does): its waiting dispatches end their
   transitions and are called outside one. `pass` also starts the 1-second timer of 2.5 rule 4,
   which starts again while a view transition runs and ends with the commit, a fact, or the owner.
+  When a synchronous action has made its own owner wait, `pass` runs in a microtask: the state
+  update that brings the turn must not be made inside a transition, which the waiting act would
+  hold. The fallback is for a component that throws only: every test fails in its teardown if a
+  turn came that way (`takeLateTurns`), unless the row asserts it.
+  The option `validOf` recomputes `details.valid` for a rebuilt `next` (conventions 2.2).
   Two things are for overlays (overlay-open-state.md 3.9.1). The option `skipRepeat`: a dispatch
   that waited is not called when the call before it has just brought its value about, unless a
   fact or the parent has taken that value back. The field `waited`: the shown value is that of a

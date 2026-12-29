@@ -1327,6 +1327,11 @@ useEffect(() => {
         <code>details.added</code> and <code>details.removed</code>.
       </p>
       <p>
+        If you change a controlled set yourself while changes are pending, for example with a "Clear
+        all" button, those changes are applied to your new value again. Disable such a button until
+        the last call has settled.
+      </p>
+      <p>
         A synchronous action never makes a change wait. Three kinds of actions still run at the same
         time when the user is fast: the steps of a Slider or a NumberField (
         <code>valueChangeAction</code>), the removals of a TagGroup, and two submissions of a Form

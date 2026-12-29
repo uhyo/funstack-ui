@@ -47,8 +47,9 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly resetFields: Extra;
   /**
    * `details.valid` for a requested selection (field-form.md 7.5), computed by the Root from its
-   * own `required` and the Field's `validate`. Called in the handler that dispatches. Absent: the
-   * details have no `valid` (Tree, which is not a form control; tree.md 10).
+   * own `required` and the Field's `validate`. Called in the handler that dispatches, and at the
+   * turn of a change whose `next` was rebuilt (conventions 2.2). Absent: the details have no
+   * `valid` (Tree, which is not a form control; tree.md 10).
    */
   readonly validOf: ((next: ValueSet) => boolean) | undefined;
 }
@@ -132,6 +133,7 @@ export function useMultipleSelection<Extra extends object>({
     // A patch, re-based on the committed set, and applied to the uncontrolled value when it
     // resolved (conventions 3.3). A form reset is dispatched `whole` and bypasses it.
     reducer: (prev, _next, details) => applyPatch(prev, details),
+    validOf,
     warn: { component: part, prop: "value" },
     log: { ...log, state: "value", value: listOf },
   });

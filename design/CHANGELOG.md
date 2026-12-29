@@ -26842,3 +26842,31 @@ attribute is the reset target" now asserts the reset itself, since the attribute
 one. `number-field.browser.test.tsx`: the two typed-comma rows lost the `step={0.5}` that this branch
 had added. The two server HTML sweep snapshots: `step="any"`. New: `field/late-commit.test.tsx`,
 `field/late-commit.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 1, after the review of `dev/queue-1`
+
+Changed: conventions 2.2 and 2.5 rules 5 and 7; internal-hooks.md 3.4 "Turns"; field-form.md 7.5.
+
+- **`details.valid` describes the `next` it is passed with** (team lead's decision). A set's `next` is
+  rebuilt at the turn, and `valid` was still that of the act: after a failed change it could be `true`
+  for a set that `required` refuses, or `false` for a good one, which `if (!details.valid) return` then
+  did not save. Everything else in `details` stays that of the act. An owner that has left has no Field
+  registration, so only its own constraints are checked there.
+- **A failed change of a set always leaves the screen at once.** The hook skipped the update when it knew
+  of nothing pending, but it cannot know an async transition of the app: the change stayed on screen and
+  in the next `next`. Two consequences: the rollback is always an urgent render, like the pick itself, so
+  a `<ViewTransition>` around an item does not animate it; and it no longer waits for a boundary that is
+  still dehydrated (collection.md 17.11 rules 1 and 5).
+- **An idle owner whose synchronous action changes the owner itself**: the inner change was called one
+  second later, by the fallback of rule 4, since the update that brings the turn was made inside the
+  outer act's transition. It is made in a microtask now. `afterScope` was tried first in the review; it
+  does not leave a `startTransition` of the app around the act.
+- **The fallback is watched**: the teardown of every test fails when a turn came by it.
+- **A refused value that is committed late** (the entry before this one) is a commit like any other: it
+  takes its turn, and counts as the latest commit, so a failure of the one before it does not move a
+  Slider's thumb back.
+
+**Rows**: new `src/__tests__/set-changes.test.tsx`; "an idle owner whose synchronous action changes the
+owner itself" in `use-turns.test.tsx`; "a late commit while another runs" and the Slider row after it in
+`field/late-commit.test.tsx`. The four rows about the fallback assert its count, and "a rejected open rolls back" of
+`tree-hydration.test.tsx` does so at once.

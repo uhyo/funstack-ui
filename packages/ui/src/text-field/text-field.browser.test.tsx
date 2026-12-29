@@ -376,8 +376,9 @@ describe("TextField (browser)", () => {
   });
 
   // The sibling row with an ordinary reset button: the press moves focus to it, so the blur
-  // commits the open draft first, behind the save, and the reset takes its place (where a press does not focus a button,
-  // macOS WebKit, the draft is still open at the reset, as in the row above).
+  // commits the open draft first, behind the save, and the reset takes its place (where a press
+  // does not focus a button, macOS WebKit, the draft is still open at the reset, as in the row
+  // above).
   it("a real reset click on a focusable button: the reset replaces the commit of the blur, which still waits", async () => {
     const d = deferred();
     const action = vi.fn<Fn>((_next, details) =>

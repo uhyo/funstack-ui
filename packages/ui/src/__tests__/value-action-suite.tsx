@@ -520,7 +520,8 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
       });
     });
 
-    // Conventions 2.5: one call at a time. A single value: the newest act waits. A set: every change.
+    // Conventions 2.5: one call at a time. A single value: the newest act waits. A set: every
+    // change.
     renderBoth("turns", (mode) => {
       const set = driver.withoutFirstGesture !== undefined;
 

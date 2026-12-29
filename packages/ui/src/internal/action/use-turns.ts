@@ -12,6 +12,19 @@ const LONG_WAIT = 10_000;
 /** How long a turn waits for the commit after the settle (conventions 2.5 rule 4). */
 const LATE_COMMIT = 1_000;
 
+/** Development only: the turns that came by `LATE_COMMIT`. */
+let lateTurns = 0;
+
+/**
+ * Tests only: how many turns came by `LATE_COMMIT` since the last call. The teardown of every test
+ * fails if there is one, so a row that provokes the fallback asserts its count with this.
+ */
+export function takeLateTurns(): number {
+  const count = lateTurns;
+  lateTurns = 0;
+  return count;
+}
+
 /** An act that waits for its turn. */
 interface Waiting {
   /** Ends the wait: `true` for its turn, `false` when it was replaced or dropped. */
@@ -94,8 +107,12 @@ function createTurns(
   const giveLate = (): void => {
     late = setTimeout(() => {
       // React holds commits back while a view transition runs.
-      if (document.activeViewTransition) giveLate();
-      else give();
+      if (document.activeViewTransition) {
+        giveLate();
+        return;
+      }
+      if (isDev) lateTurns += 1;
+      give();
     }, LATE_COMMIT);
   };
   const drop = (): void => {

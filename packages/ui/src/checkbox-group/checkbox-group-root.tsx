@@ -290,6 +290,22 @@ export function CheckboxGroupRoot({
       readItems(fieldsetRef.current, name).map((item) => item.value),
     );
 
+  // `details.valid` (field-form.md 7.5): computed, never read, since a Parent click changes the
+  // Items only in the next commit. The native half is the derived `required` below
+  // (`itemsRequired`) for the next set; the patch is what the form submits for it: the values
+  // whose Item is enabled, in document order.
+  const nextValidity = useNextValidity();
+  const validOf = (next: ValueSet): boolean => {
+    const registry = summarize(itemRegistry.current);
+    const submitted = sortByDocument(next).filter((v) => registry.get(v) === true);
+    const missing =
+      required &&
+      !readOnly &&
+      !disabled &&
+      (registry.size === 0 ? next.size === 0 : submitted.length === 0);
+    return nextValidity(!missing, setEntries(name, submitted, disabled));
+  };
+
   const { optimistic, committed, pending, dispatch, latestInFlight, writes } =
     useControllableAction<ValueSet, CheckboxGroupValueChangeDetails>({
       controlled: controlledSet,
@@ -307,6 +323,7 @@ export function CheckboxGroupRoot({
       // resolved (conventions 3.3). A form reset is absolute: `dispatchPatch` dispatches it with
       // `whole`, so it bypasses this reducer and leaves nothing of the changes before it.
       reducer: (prev, _next, details) => applyPatch(prev, details),
+      validOf,
       warn: { component: "CheckboxGroup.Root", prop: "value" },
       log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
     });
@@ -314,22 +331,6 @@ export function CheckboxGroupRoot({
   // the HTML default (design 3.1).
 
   const base = (): ValueSet => intendedValue(latestInFlight, optimistic);
-
-  // `details.valid` (field-form.md 7.5): computed, never read, since a Parent click changes the
-  // Items only in the next commit. The native half is the derived `required` below
-  // (`itemsRequired`) for the next set; the patch is what the form submits for it: the values
-  // whose Item is enabled, in document order.
-  const nextValidity = useNextValidity();
-  const validOf = (next: ValueSet): boolean => {
-    const registry = summarize(itemRegistry.current);
-    const submitted = sortByDocument(next).filter((v) => registry.get(v) === true);
-    const missing =
-      required &&
-      !readOnly &&
-      !disabled &&
-      (registry.size === 0 ? next.size === 0 : submitted.length === 0);
-    return nextValidity(!missing, setEntries(name, submitted, disabled));
-  };
 
   /** The latest dispatch was a form reset (see `reducer`); read by `dispatchEqualReset`. */
   const latestIsReset = useRef(false);

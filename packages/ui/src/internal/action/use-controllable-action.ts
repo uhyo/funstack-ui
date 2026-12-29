@@ -27,7 +27,6 @@ import {
 } from "./action-scope.js";
 import { callAction, failureOf, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
-import { isActionPending } from "./pending-actions.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { useTurns } from "./use-turns.js";
@@ -78,6 +77,12 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    */
   reducer?: (prev: T, next: T, details: Details) => T;
   /**
+   * `details.valid` for a requested value (conventions 2.2), for an owner with a `reducer` whose
+   * details have it: read again at the turn of a dispatch whose `next` was rebuilt there. An event
+   * handler or a promise reaction calls it.
+   */
+  validOf?: ((next: T) => boolean) | undefined;
+  /**
    * Names used in development warnings: `component` is the public part name the messages start
    * with (`"Select.Root"`, conventions 7.2), `prop` the controlled prop (`"value"`, `"open"`).
    */
@@ -90,9 +95,9 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    */
   log: EventLogOptions<T> | undefined;
   /**
-   * A dispatch that waited, for the value that the call before it has just brought about, does not call
-   * the action again (an overlay opened, closed and opened again while its first open was loading,
-   * conventions 3.9.1). Default `false`: the action hears the user's last change.
+   * A dispatch that waited, for the value that the call before it has just brought about, does not
+   * call the action again (an overlay opened, closed and opened again while its first open was
+   * loading, conventions 3.9.1). Default `false`: the action hears the user's last change.
    */
   skipRepeat?: boolean;
 }
@@ -140,8 +145,9 @@ export interface ControllableAction<T, Details extends ActionDetails> {
   readonly dispatch: (next: T, details: Details, options?: DispatchOptions) => void;
   /**
    * The value of the most recent dispatch while any dispatch's action is unsettled or waits for its
-   * turn, else `null`; with a `reducer`, without the changes that failed meanwhile. Lets a component with a browser-owned path (Accordion's find-in-page reveal) build on
-   * what the user already intends instead of on the DOM. Read it from handlers and effects only.
+   * turn, else `null`; with a `reducer`, without the changes that failed meanwhile. Lets a
+   * component with a browser-owned path (Accordion's find-in-page reveal) build on what the user
+   * already intends instead of on the DOM. Read it from handlers and effects only.
    */
   readonly latestInFlight: () => { readonly next: T } | null;
   /**
@@ -235,9 +241,9 @@ interface Change<T, Details> {
    */
   wait?: { readonly from: T; readonly for: "turn" | "answer" } | undefined;
   /**
-   * Its action failed while later dispatches of the owner wait, or it was replaced or dropped before
-   * its turn: the patch is out now, not when React drops it with theirs. Written once, before an
-   * urgent update; read by the renders after it.
+   * Its action failed while later dispatches of the owner wait, or it was replaced or dropped
+   * before its turn: the patch is out now, not when React drops it with theirs. Written once,
+   * before an urgent update; read by the renders after it.
    */
   out?: boolean;
   /** A controlled owner's action was called in the event and returned no promise. */
@@ -418,8 +424,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     deferredEpoch !== epoch && factNext !== null && Object.is(committed, factNext.value)
       ? committed
       : deferredCommitted;
-  // The patches of the dispatches in flight, collected rather than reduced one by one: a patch whose
-  // change is over (`through`, `out`) must be left out although React still holds it. The
+  // The patches of the dispatches in flight, collected rather than reduced one by one: a patch
+  // whose change is over (`through`, `out`) must be left out although React still holds it. The
   // passthrough is a constant: an object made per render would defeat React's bailout of a render
   // whose state did not change, which an inline ref turns into an update loop.
   const [patches, addPatch] = useOptimistic(
@@ -504,6 +510,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     action,
     transitionTypes,
     reducer,
+    validOf: options.validOf,
     component: warn.component,
     consumerProp: consumer.prop,
     asks: consumer.action !== undefined,
@@ -642,7 +649,12 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         } finally {
           // A synchronous action makes nothing wait, not even in the same task.
           holds = result !== undefined;
-          if (!holds) turns.pass();
+          if (!holds) {
+            // An act made by the action itself waits. Its turn comes with a commit, which its own
+            // transition would hold if the update were made in the scope that is on the stack.
+            if (turns.waited()) queueMicrotask(turns.pass);
+            else turns.pass();
+          }
         }
         return result;
       };
@@ -663,13 +675,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         });
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
-        // A failed change of a set leaves the screen now, or the next change would be made on top of
-        // it. A single value is covered by the act that waits; without one it goes back when the
+        // A failed change of a set leaves the screen now, or the next change would be made on top
+        // of it. A single value is covered by the act that waits; without one it goes back when the
         // transition ends, together with the draft that a text field puts back (2.4.2).
         if (reducer !== undefined) {
           change.out = true;
-          // With nothing else pending the end of the transition is that render.
-          if (turns.waited() || isActionPending()) setTypeTick((tick) => tick + 1);
+          // Always: an async transition of the app holds the end of this one, and cannot be seen.
+          afterScope(() => setTypeTick((tick) => tick + 1));
         }
         over(null);
       };
@@ -752,7 +764,14 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const act = async (begin?: () => void): Promise<void> => {
         try {
           if (begin !== undefined) {
-            change.next = intentOf([change]);
+            const next = intentOf([change]);
+            const { validOf } = props.current;
+            // `details.valid` is about the `next` it is passed with (conventions 2.2). The object
+            // stays the one of the act: the library's maps are keyed by it.
+            if (validOf !== undefined && !sameValue(next, change.next)) {
+              Object.assign(details, { valid: validOf(next) });
+            }
+            change.next = next;
             change.wait = { from: prev, for: "answer" };
             begin();
             if (props.current.asks && takesEventPath()) {
@@ -782,7 +801,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         addPatch(change);
         if (turn === undefined) return act();
         const begin = await turn;
-        // `null`: replaced by a newer dispatch, dropped by a fact, or called without this transition.
+        // `null`: replaced by a newer dispatch, dropped by a fact, or called without this
+        // transition.
         if (begin !== null) await act(begin);
       };
       startInScope(() => startOwnTransition(run));

@@ -1,7 +1,8 @@
-// Conventions 2.5 and 3.3: an awaited change, then one whose action returns no promise, on one owner.
-// The later one shows at once and is called after the first. Every commit is asserted, not only the end: `shown` is the optimistic value (the
-// triggers), `value` the committed one (the content). `turns-model.test.tsx` has the random
-// sequences; these are the ones a person would name.
+// Conventions 2.5 and 3.3: an awaited change, then one whose action returns no promise, on one
+// owner. The later one shows at once and is called after the first. Every commit is asserted, not
+// only the end: `shown` is the optimistic value (the triggers), `value` the committed one (the
+// content). `turns-model.test.tsx` has the random sequences; these are the ones a person would
+// name.
 import { act, render } from "@testing-library/react";
 import { startTransition, useLayoutEffect, useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

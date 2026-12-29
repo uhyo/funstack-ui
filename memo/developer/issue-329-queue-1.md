@@ -25,6 +25,11 @@ Design: conventions 2.5, internal-hooks 3.4 "Turns". Code: `use-turns.ts`, `use-
   due needs a passive effect that runs after the 1-second fallback and the next settle).
 - `settleOpenDeferreds` (helpers) runs in rounds, because settling one call starts the next.
 
+- `vitest.setup.ts` fails a test in which a turn came by the 1-second fallback. A row that provokes
+  it calls `takeLateTurns()` and asserts the count.
+- What `useStepCommit` counts (`commitSeq`) is counted where a commit is made. A new way to commit
+  must count itself too (`commitKept` did not, after the merge of 329b-1).
+
 ## Left for the next steps
 
 - `useActionTrigger` (steps, TagGroup), overlay facts and `Form.Root` still overlap. When

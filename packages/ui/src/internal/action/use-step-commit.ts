@@ -467,6 +467,7 @@ export function useStepCommit<T, V, S, F extends object>(
     if (equals(reached.value, optimisticShown)) return;
     setPendingSource(source);
     dispatchSource.current = source;
+    commitSeq.current += 1;
     dispatch(fromShown(reached.value), createActionDetails(undefined, details(reason, source)));
   }, [dispatch, isKept, latest, markKept]);
 

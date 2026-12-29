@@ -386,6 +386,112 @@ it("a late commit that keepDraft()s or fails is not tried again by itself", asyn
   expect(commit).toHaveBeenCalledTimes(1);
 });
 
+describe.each(["TextField", "NumberField"])("%s: a late commit while another runs", (name) => {
+  function setup() {
+    const runs = [deferred(), deferred()];
+    const drafts: (() => void)[] = [];
+    const commit = vi.fn((_: unknown, details: { keepDraft: (message?: string) => void }) => {
+      drafts.push(() => details.keepDraft("Not saved."));
+      return runs[drafts.length - 1]!.promise;
+    });
+    const ui = (max: number) => (
+      <Field.Root name="n" validate={(value) => (Number(value) > max ? "Too much." : null)}>
+        <Field.Label>N</Field.Label>
+        {name === "TextField" ? (
+          <TextField data-testid="control" defaultValue="3" valueCommitAction={commit} />
+        ) : (
+          <NumberField.Root locale="en-US" defaultValue={3} valueCommitAction={commit}>
+            <NumberField.Input data-testid="control" />
+          </NumberField.Root>
+        )}
+        <Field.Error data-testid="error" />
+      </Field.Root>
+    );
+    const { rerender } = render(ui(5));
+    /** Commits 4, then has 9 refused, then accepts it. */
+    const late = async () => {
+      type(control(), "4");
+      await enter();
+      type(control(), "9");
+      await enter();
+      await act(async () => rerender(ui(10)));
+      await settle();
+    };
+    return { runs, drafts, late, values: () => commit.mock.calls.map(([next]) => Number(next)) };
+  }
+
+  it("waits for its turn (conventions 2.5)", async () => {
+    const { runs, late, values } = setup();
+    await late();
+    expect(values()).toEqual([4]);
+    expect(control()).toHaveValue("9");
+    await act(async () => runs[0]!.resolve());
+    await settle();
+    expect(values()).toEqual([4, 9]);
+    await act(async () => runs[1]!.resolve());
+    await settle();
+    expect(values()).toEqual([4, 9]);
+    expect(control()).toHaveValue("9");
+    expect(document.querySelector("[data-pending]")).toBeNull();
+  });
+
+  it("the one before it keeps its draft: that text does not replace the newer value", async () => {
+    const { runs, drafts, late, values } = setup();
+    await late();
+    await act(async () => {
+      drafts[0]!();
+      runs[0]!.resolve();
+    });
+    await settle();
+    expect(values()).toEqual([4, 9]);
+    expect(control()).toHaveValue("9");
+    await act(async () => runs[1]!.resolve());
+    await settle();
+    expect(control()).toHaveValue("9");
+    expect(document.querySelector("[data-unsaved]")).toBeNull();
+  });
+});
+
+it("Slider: a commit that fails while a late one waits does not move the thumb back", async () => {
+  const runs = [deferred(), deferred()];
+  const commit = vi.fn((_: unknown) => runs[commit.mock.calls.length - 1]!.promise);
+  const steps: unknown[] = [];
+  vi.stubGlobal("reportError", vi.fn());
+  const ui = (max: number) => (
+    <Field.Root name="n" validate={(value) => (Number(value) > max ? "Too much." : null)}>
+      <Field.Label>N</Field.Label>
+      <Slider.Root
+        defaultValue={3}
+        max={10}
+        valueChangeAction={(next, { reason }) => void steps.push([next, reason])}
+        valueCommitAction={commit}
+      >
+        <Slider.Track>
+          <Slider.Thumb />
+        </Slider.Track>
+      </Slider.Root>
+    </Field.Root>
+  );
+  const { rerender } = render(ui(5));
+  for (const value of ["4", "9"]) {
+    type(slider(), value);
+    await act(async () => void fireEvent(slider(), new Event("change", { bubbles: true })));
+  }
+  await act(async () => rerender(ui(10)));
+  await settle();
+  await act(async () => runs[0]!.reject(new Error("no")));
+  await settle();
+  expect(commit.mock.calls.map(([next]) => next)).toEqual([4, 9]);
+  expect(slider()).toHaveValue("9");
+  await act(async () => runs[1]!.resolve());
+  await settle();
+  expect(slider()).toHaveValue("9");
+  expect(steps).toEqual([
+    [4, "activate"],
+    [9, "activate"],
+  ]);
+});
+
 it("OTPField: a reset to the same code ends the attempt", async () => {
   const complete = vi.fn();
   const ui = (ok: boolean) => (

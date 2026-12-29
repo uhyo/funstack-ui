@@ -1,5 +1,5 @@
-// Conventions 2.5, "One action at a time", with React's own schedule: a root made with `createRoot`,
-// outside the act environment, and requests that take real time.
+// Conventions 2.5, "One action at a time", with React's own schedule: a root made with
+// `createRoot`, outside the act environment, and requests that take real time.
 import { screen } from "@testing-library/react";
 import { Suspense, use, useState } from "react";
 import type { ReactNode } from "react";
@@ -16,6 +16,7 @@ import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { isActionPending } from "./pending-actions.js";
+import { takeLateTurns } from "./use-turns.js";
 
 async function mount(ui: ReactNode): Promise<void> {
   leaveActEnvironment();
@@ -223,6 +224,7 @@ describe("the turn (rule 4)", () => {
     await press("Bold", 2);
     await expect.poll(() => probe.caught.mock.calls.length, { timeout: 5_000 }).toBe(1);
     expect(calls).toEqual([true, false]);
+    expect(takeLateTurns()).toBe(1);
     button("Count 0").click();
     await expect.poll(() => screen.queryByRole("button", { name: "Count 1" })).not.toBeNull();
     await idle();

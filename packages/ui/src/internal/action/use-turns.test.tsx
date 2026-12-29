@@ -1,7 +1,8 @@
 // Conventions 2.5, "One action at a time": the turn itself (internal-hooks.md 3.4). What every
-// value control does with it is in the shared suites, the random sequences in `turns-model.test.tsx`.
+// value control does with it is in the shared suites, the random sequences in
+// `turns-model.test.tsx`.
 import { act, render, screen } from "@testing-library/react";
-import { Activity, StrictMode, Suspense, startTransition, useState } from "react";
+import { Activity, Fragment, StrictMode, Suspense, startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -18,6 +19,7 @@ import { Button } from "../../button/index.js";
 import type { ActionDetails, ChangeAction } from "../types.js";
 import { createActionDetails } from "./action-details.js";
 import { isActionPending } from "./pending-actions.js";
+import { takeLateTurns } from "./use-turns.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import type {
   ControllableAction,
@@ -96,6 +98,78 @@ describe("an owner that is idle", () => {
       dispatch("c");
       expect(action).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("an idle owner whose synchronous action changes the owner itself", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe.each([
+    ["StrictMode", StrictMode],
+    ["no StrictMode", Fragment],
+  ])("%s", (_name, Wrapper) => {
+    it.each(["uncontrolled", "controlled"])(
+      "%s: the inner change is called next, without the 1-second fallback",
+      async (mode) => {
+        const nexts: string[] = [];
+        function Parent() {
+          const [value, setValue] = useState("a");
+          return (
+            <Owner
+              value={mode === "controlled" ? value : undefined}
+              action={(next) => {
+                nexts.push(next);
+                setValue(next);
+                if (next !== "b") return;
+                dispatch("c");
+                expect(nexts).toEqual(["b"]); // after the outer one
+              }}
+            />
+          );
+        }
+        render(
+          <Wrapper>
+            <Parent />
+          </Wrapper>,
+        );
+        await act(async () => dispatch("b"));
+        expect(nexts).toEqual(["b", "c"]);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(shown()).toBe("c|c|false");
+      },
+    );
+
+    it.each(["event", "startTransition of the app"])(
+      "the outer one throws, dispatched in an %s",
+      async (where) => {
+        const error = new Error("no");
+        const report = vi.fn();
+        vi.stubGlobal("reportError", report);
+        const action = vi.fn<Action>((next) => {
+          if (next !== "b") return;
+          dispatch("c");
+          throw error;
+        });
+        render(
+          <Wrapper>
+            <Owner action={action} />
+          </Wrapper>,
+        );
+        await act(async () => {
+          if (where === "event") dispatch("b");
+          else startTransition(() => dispatch("b"));
+        });
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["b", "c"]);
+        expect(report).toHaveBeenCalledExactlyOnceWith(error);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(shown()).toBe("c|c|false");
+      },
+    );
   });
 });
 
@@ -199,8 +273,8 @@ describe("an owner that leaves gets its call all the same, once", () => {
   }
 });
 
-// React shows a render error only when no async action is pending: an act that waited for the commit
-// of that render would wait forever, and the page with it.
+// React shows a render error only when no async action is pending: an act that waited for the
+// commit of that render would wait forever, and the page with it.
 describe("the next call is made whatever became of the one before", () => {
   const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
     digest: "NEXT_REDIRECT;push;/login;307;",
@@ -342,6 +416,7 @@ describe("the next call is made whatever became of the one before", () => {
       expect(nexts()).toEqual(["b"]);
       await pass(1);
       expect(nexts()).toEqual(["b", "c"]);
+      expect(takeLateTurns()).toBe(1);
       await act(async () => runs[1]!.resolve());
       expect(probe.caught).toHaveBeenCalledOnce();
       expect(shown()).toBe("c|c|false");
@@ -361,6 +436,7 @@ describe("the next call is made whatever became of the one before", () => {
       Reflect.deleteProperty(document, "activeViewTransition");
       await pass(1_000);
       expect(nexts()).toEqual(["b", "c"]);
+      expect(takeLateTurns()).toBe(1);
       await act(async () => runs[1]!.resolve());
     });
 
@@ -388,6 +464,7 @@ describe("the next call is made whatever became of the one before", () => {
         vi.advanceTimersByTime(1_000);
         await flushMicrotasks();
         expect(seen).toEqual(["a>b", "a>c"]);
+        expect(takeLateTurns()).toBe(1);
       });
       act(() => dispatch("d"));
       await pass(5_000);

@@ -640,7 +640,8 @@ describe("NumberField", () => {
       key("ArrowUp", { repeat: true });
       key("ArrowUp", { repeat: true });
       await flushMicrotasks();
-      // This parent's action is async: the second commit is replaced by the third (conventions 2.5).
+      // This parent's action is async: the second commit is replaced by the third (conventions
+      // 2.5).
       const commits = mode === "commit" ? 2 : 3;
       expect(onCommit).toHaveBeenCalledTimes(commits);
       expect(onCommit.mock.lastCall![0]).toBe(4);

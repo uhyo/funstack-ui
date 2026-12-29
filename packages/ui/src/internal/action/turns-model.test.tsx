@@ -1,7 +1,7 @@
 // Conventions 2.5, "One action at a time", against a model: random sequences of acts on one owner,
 // with a server that applies a request when it answers. Whatever the order and the outcome of the
-// answers: one call at a time, in the user's order, the screen right after every step, and at the end
-// the server, the value and the screen are the same.
+// answers: one call at a time, in the user's order, the screen right after every step, and at the
+// end the server, the value and the screen are the same.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";

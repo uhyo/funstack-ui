@@ -1519,6 +1519,11 @@ interface NextValidity {
 export function useNextValidity(): NextValidity;
 ```
 
+A change of a set that waited for its turn is checked again there if its `next` was rebuilt
+(conventions 2.2, 2.5 rule 6): the owner passes the same function to `useControllableAction` as
+`validOf`. An unmounted or hidden control is not registered with the Field any more, so `custom`
+is `true` then.
+
 `validate` is therefore called once more per dispatch. It is already required to be a sync,
 pure function of its arguments (2.1).
 

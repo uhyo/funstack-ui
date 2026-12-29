@@ -370,8 +370,9 @@ export function AccordionRoot(props: AccordionRootProps) {
       ...details.removed.map(instanceTypeOf),
     ],
     // Multiple: the dispatch's diff (one item for a click or a reveal), re-based on the committed
-    // set, and applied to the uncontrolled value when it resolved (conventions 3.3). Exclusive is single-valued: no reducer, so the optimistic value is `next`
-    // and the latest dispatch commits it, like Tabs.
+    // set, and applied to the uncontrolled value when it resolved (conventions 3.3). Exclusive is
+    // single-valued: no reducer, so the optimistic value is `next` and the latest dispatch commits
+    // it, like Tabs.
     //
     // The mount reconciliation folds every pre-hydration click into one `next` and is dispatched
     // with `whole` (adopted whole, bypassing the reducer). It never waits behind a

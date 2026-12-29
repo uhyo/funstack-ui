@@ -416,10 +416,11 @@ export function useOverlayRoot<
     skipRepeat: true,
   });
   const { pending, dispatch, adoptFact, report } = state;
-  // A request that waits for the call before it (conventions 2.5, 3.9.1) does not wait on screen, nor
-  // does the answer to that call show. A close hides the popup until its own call is over, also when
-  // the parent's value becomes `true` meanwhile; an open keeps a popup that is shown, also when it
-  // becomes `false`. An open does not show one that is closed: its action may be loading it.
+  // A request that waits for the call before it (conventions 2.5, 3.9.1) does not wait on screen,
+  // nor does the answer to that call show. A close hides the popup until its own call is over, also
+  // when the parent's value becomes `true` meanwhile; an open keeps a popup that is shown, also
+  // when it becomes `false`. An open does not show one that is closed: its action may be loading
+  // it.
   const deferred =
     state.waited === null
       ? state.deferred
