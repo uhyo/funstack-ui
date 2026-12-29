@@ -3,12 +3,15 @@
 // action, a Tooltip on a pending Button (real hover and focus, `:popover-open`), implicit form
 // submission, the ViewTransition cost, and Chromium's accessibility tree.
 import { act, render, screen } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { getAXNodes, axProperty } from "../__tests__/ax-tree.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsInterestFor } from "../__tests__/engine.js";
 import { deferred, expectNotPending, expectPending } from "../__tests__/helpers.js";
+import { Dialog } from "../dialog/index.js";
 import { Form } from "../form/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { Button } from "./index.js";
@@ -31,6 +34,171 @@ const frames = (n: number) =>
       left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1));
     step(n);
   });
+
+// #329, design/components/button.md 5.3.
+describe("disabled while focused", () => {
+  function Harness({
+    children,
+    log,
+  }: {
+    children: (disabled: boolean) => ReactNode;
+    log?: string[];
+  }) {
+    const [disabled, setDisabled] = useState(false);
+    useEffect(() => {
+      setDisabledFromOutside = setDisabled;
+    }, []);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          log?.push("submit");
+        }}
+      >
+        <input aria-label="Before" />
+        {children(disabled)}
+        <button type="button">After</button>
+      </form>
+    );
+  }
+  let setDisabledFromOutside: (disabled: boolean) => void = () => {};
+  const setDisabled = async (disabled: boolean) => {
+    // An ordinary update, outside act: painted as in an app.
+    setDisabledFromOutside(disabled);
+    await frames(4);
+  };
+  const expectKept = (el: HTMLElement) => {
+    expect(document.activeElement).toBe(el);
+    expect(el.matches(":disabled")).toBe(false);
+    expect(el).toHaveAttribute("aria-disabled", "true");
+    expect(el).toHaveAttribute("data-disabled", "");
+  };
+
+  it("keeps focus, does nothing for a click, Enter and Space, and is natively disabled after Tab", async () => {
+    const action = vi.fn();
+    render(
+      <Harness>
+        {(disabled) => (
+          <Button disabled={disabled} action={action}>
+            Save
+          </Button>
+        )}
+      </Harness>,
+    );
+    button("Save").focus();
+    await outsideAct(async () => {
+      await setDisabled(true);
+      expectKept(button("Save"));
+      await user.click(button("Save"), { force: true });
+      await user.keyboard("{Enter}");
+      await user.keyboard(" ");
+      await frames(2);
+      expectKept(button("Save"));
+      expect(action).not.toHaveBeenCalled();
+
+      // Enabled again: usable at once, focus never moved.
+      await setDisabled(false);
+      expect(document.activeElement).toBe(button("Save"));
+      await user.keyboard("{Enter}");
+      expect(action).toHaveBeenCalledTimes(1);
+
+      await setDisabled(true);
+      expectKept(button("Save"));
+      button("After").focus();
+      await frames(2);
+      expect(document.activeElement).toBe(button("After"));
+      expect(button("Save").matches(":disabled")).toBe(true);
+      expect(button("Save")).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
+  it("Tab moves on from it", async () => {
+    render(
+      <Harness>
+        {(disabled) => (
+          <Button disabled={disabled} action={() => {}}>
+            Save
+          </Button>
+        )}
+      </Harness>,
+    );
+    button("Save").focus();
+    await outsideAct(async () => {
+      await setDisabled(true);
+      await user.keyboard("{Tab}");
+      await frames(2);
+      // WebKit's default Tab order leaves buttons out.
+      expect(document.activeElement).not.toBe(button("Save"));
+      if (browserName !== "webkit") expect(document.activeElement).toBe(button("After"));
+      expect(button("Save").matches(":disabled")).toBe(true);
+    });
+  });
+
+  it("without focus: natively disabled at once", async () => {
+    render(<Harness>{(disabled) => <Button disabled={disabled}>Save</Button>}</Harness>);
+    await outsideAct(async () => {
+      await setDisabled(true);
+      expect(button("Save").matches(":disabled")).toBe(true);
+      expect(button("Save")).not.toHaveAttribute("aria-disabled");
+    });
+  });
+
+  it.each([
+    [
+      "Button type=submit",
+      (disabled: boolean) => (
+        <Button type="submit" disabled={disabled}>
+          Go
+        </Button>
+      ),
+    ],
+    ["Form.Submit", (disabled: boolean) => <Form.Submit disabled={disabled}>Go</Form.Submit>],
+  ] as const)("%s does not submit, also not by Enter in a field", async (_, part) => {
+    const log: string[] = [];
+    render(<Harness log={log}>{part}</Harness>);
+    button("Go").focus();
+    await outsideAct(async () => {
+      await user.keyboard("{Enter}");
+      expect(log).toEqual(["submit"]);
+      await setDisabled(true);
+      expectKept(button("Go"));
+      await user.keyboard("{Enter}");
+      await user.keyboard(" ");
+      await user.click(button("Go"), { force: true });
+      expectKept(button("Go"));
+      await user.click(screen.getByRole("textbox"));
+      await user.keyboard("{Enter}");
+      await frames(2);
+      expect(log).toEqual(["submit"]);
+      expect(button("Go").matches(":disabled")).toBe(true);
+    });
+  });
+
+  it("an overlay Trigger composed with a Button keeps focus and does not open", async () => {
+    render(
+      <Harness>
+        {(disabled) => (
+          <Dialog.Root>
+            <Dialog.Trigger render={<Button disabled={disabled} />}>Edit</Dialog.Trigger>
+            <Dialog.Popup aria-label="Edit">Form</Dialog.Popup>
+          </Dialog.Root>
+        )}
+      </Harness>,
+    );
+    button("Edit").focus();
+    await outsideAct(async () => {
+      await setDisabled(true);
+      expectKept(button("Edit"));
+      await user.keyboard("{Enter}");
+      await frames(2);
+      expect(document.querySelector("dialog[open]")).toBeNull();
+      expectKept(button("Edit"));
+      button("After").focus();
+      await frames(2);
+      expect(button("Edit").matches(":disabled")).toBe(true);
+    });
+  });
+});
 
 describe("focus retention (row 21)", () => {
   it.each([

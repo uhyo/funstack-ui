@@ -26724,3 +26724,28 @@ browser files; `otp-field.test.tsx` and the TextField driver (the details' JSON)
 `number-field.browser.test.tsx` "1,5 under de-DE" gets `step={0.5}`: 1.5 is a step mismatch with the
 default step, which was committed before. New: `invalid-commit.test.tsx` and
 `invalid-commit.browser.test.tsx` in `field/`.
+
+## 2026-12-29, #329: a button that is disabled while focused keeps focus, implemented for every part
+
+`dev/329b-1`. The design named Button. The cause is the same for every part that renders native
+`disabled` through `disabledButton`, so the rule moved to conventions 3.6 and holds for all of them
+(the overlay Triggers and Close parts, Form.Submit, Toggle, ToggleGroup.Item, Toast.Action and
+Close, the Combobox buttons, MultiSelect.Trigger, TagGroup.Remove, Grid.SortTrigger, NumberField's
+step buttons). They render with a new `useButtonRender` instead of `useRender`.
+
+- **Read from the document in a layout effect, not tracked with `onFocus` / `onBlur`**: the parts
+  need no handlers, and focus that arrived before hydration counts. The native `disabled` is in the
+  DOM for the time between two synchronous commits; Chromium and Firefox move the focus only when they render
+  (browser rows).
+- **Composed parts**: a `Dialog.Trigger` with `render={<Button disabled />}` is natively disabled by
+  both. If both kept the focus, the Trigger would stop passing `disabled` to the Button, whose
+  `state.disabled` would be `false`. The innermost keeps it (its effect runs first).
+- **Implicit submission** cannot reach such a submitter: Enter in a field means that focus is there, and
+  then the button is natively disabled.
+- The function form of `render` receives the same props, so it is covered.
+
+**Rows changed** ("pending and then disabled: native disabled, no aria-disabled"; the part is focused
+in all of them, so they now assert `aria-disabled` first and the native `disabled` after the blur):
+`button.test.tsx` 2 (#158), and the one row of `overlay-close-part-suite.tsx`, which runs for
+Dialog, AlertDialog, Drawer and Popover. New: the sweep "a part disabled while focused keeps focus" in
+`render-sweep.test.tsx`, "disabled while focused" in `button.test.tsx` and `button.browser.test.tsx`.

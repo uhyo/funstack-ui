@@ -12,7 +12,12 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 
 /**
  * State of `Toggle`, passed to the function forms of `className`, `style`, `children` and `render`.
@@ -128,7 +133,7 @@ export function Toggle({
   const { disabled } = avail;
   const state: ToggleState = { pressed: optimistic, pending, disabled };
 
-  const element = useRender<ComponentPropsWithRef<"button">, ToggleState>({
+  const element = useButtonRender<ComponentPropsWithRef<"button">, ToggleState>({
     defaultElement: "button",
     render,
     state,

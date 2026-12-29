@@ -18,7 +18,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { toggleFromTrigger, usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
-import { availability, useRender } from "../internal/use-render.js";
+import { availability, useButtonRender } from "../internal/use-render.js";
 import { useMenuContext } from "./menu-context.js";
 import type { MenuContextValue } from "./menu-context.js";
 import { edgeItem, focusItem, hasModifier, isRtl } from "./menu-dom.js";
@@ -246,7 +246,7 @@ export function MenuTrigger({
 
   const ref = useMergedRefs(triggerRef, barRef);
 
-  return useRender<ComponentPropsWithRef<"button">, MenuTriggerState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, MenuTriggerState>({
     defaultElement: "button",
     render,
     state,

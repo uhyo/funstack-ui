@@ -8,7 +8,12 @@ import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides
 import { markInvokerOpen } from "../internal/overlay/invokers.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
@@ -240,7 +245,7 @@ export function useDialogTrigger(
     "data-disabled": dataAttr(disabled),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, DialogTriggerState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, DialogTriggerState>({
     defaultElement: "button",
     render,
     state,

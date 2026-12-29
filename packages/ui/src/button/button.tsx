@@ -38,7 +38,7 @@ import {
   disabledButton,
   rendersButton,
   resolveRender,
-  useRender,
+  useButtonRender,
 } from "../internal/use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -114,7 +114,8 @@ export interface ButtonProps extends Omit<
    * `"reset"`, the `formAction` default, `commandfor` / `popoverTarget`; with or without
    * `action`) keeps native `disabled`: only that stops a submission or command before
    * hydration. Native `disabled`
-   * wins over the pending `aria-disabled`.
+   * wins over the pending `aria-disabled`. A Button that is disabled while it has focus keeps
+   * the focus: `aria-disabled="true"` until focus leaves it, then native `disabled`.
    *
    * @defaultValue `false`
    */
@@ -252,7 +253,7 @@ export function Button({
 
   const state: ButtonState = { pending, disabled };
 
-  const element = useRender<ComponentPropsWithRef<"button">, ButtonState>({
+  const element = useButtonRender<ComponentPropsWithRef<"button">, ButtonState>({
     defaultElement: "button",
     render,
     state,

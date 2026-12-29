@@ -87,7 +87,7 @@ export function TogglePage() {
           [
             "`data-disabled`",
             "Toggle",
-            "The `disabled` prop (also matches `:disabled`, except inside a Toolbar, where the button is `aria-disabled`).",
+            "The `disabled` prop (also matches `:disabled`, except inside a Toolbar and while a disabled Toggle still has focus, where the button is `aria-disabled`).",
           ],
         ]}
       />

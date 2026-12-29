@@ -15,7 +15,13 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useRender,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { ComboboxChipContext, useComboboxContext } from "./combobox-context.js";
 
@@ -405,7 +411,7 @@ export function ComboboxChipRemove({
     "data-readonly": dataAttr(ctx.readOnly),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, ComboboxChipRemoveState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, ComboboxChipRemoveState>({
     defaultElement: "button",
     render,
     state,

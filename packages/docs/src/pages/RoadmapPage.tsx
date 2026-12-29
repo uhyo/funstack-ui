@@ -73,6 +73,14 @@ export function RoadmapPage() {
           </ul>
         </li>
         <li>
+          <strong>A button that is disabled while it has focus keeps the focus</strong> (
+          <a href={issue(329)}>#329</a>), as with <code>{"disabled={saving}"}</code>. Until focus
+          leaves it, it has <code>{'aria-disabled="true"'}</code> and no native{" "}
+          <code>disabled</code>, and does nothing for a click or a key. This holds for{" "}
+          <code>Button</code>, <code>Form.Submit</code>, Triggers, Close parts and every other
+          button of the library. Style <code>[data-disabled]</code> and not <code>:disabled</code>.
+        </li>
+        <li>
           If the <code>onOpenChange</code> of a controlled overlay returns a promise, a dismissed
           popup stays closed until the promise settles (<a href={issue(329)}>#329</a>). Before, the
           popup came back during the <code>await</code>.
