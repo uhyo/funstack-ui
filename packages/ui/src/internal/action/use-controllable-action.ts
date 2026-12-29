@@ -333,6 +333,13 @@ function showControlled<T, Details>(
 
 const NOTHING: readonly never[] = [];
 
+/** proto/329b: a dispatch that waits for its owner's pending action. */
+interface Waiter {
+  /** `true`: its turn. `false`: a newer dispatch replaced it, the action is not called. */
+  readonly begin: (go: boolean) => void;
+  readonly writes: boolean;
+}
+
 /** A value with nothing in flight before it. */
 const settled = <T>(value: T): Internal<T, never> => ({ value, base: value, changes: NOTHING });
 
@@ -462,6 +469,18 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   const burst = useRef<BurstEntry<T, Details>[]>([]);
   const connected = useConnected();
   const report = useActionErrorReport(warn.component, connected);
+  // proto/329b item 1: one action of an owner at a time. `busy`: actions of this owner whose
+  // promise is unsettled (or that were given their turn). `waiting`: dispatches made meanwhile.
+  const turns = useRef<{ busy: number; waiting: Waiter[] }>({ busy: 0, waiting: [] });
+  const endTurn = useCallback((): void => {
+    const lane = turns.current;
+    lane.busy -= 1;
+    if (lane.busy > 0) return;
+    const waiter = lane.waiting.shift();
+    if (waiter === undefined) return;
+    lane.busy += 1;
+    waiter.begin(true);
+  }, []);
 
   useModeWarnings(isControlled, defaultValue !== undefined, warn);
   useDispatchCheck(warn.component, consumer.prop, consumer.action);
@@ -629,16 +648,50 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
       };
-      const call = (): Promise<void> | undefined =>
-        action === undefined
-          ? undefined
-          : callAction(component, details, (d) => action(next, d), keepDraft);
+      /** Calls the action; its promise holds this owner's turn. `taken`: the turn was given. */
+      const call = (taken = false): Promise<void> | undefined => {
+        if (action === undefined) return undefined;
+        // A dispatch that waited calls the action of the render that is current now.
+        const current = taken ? (props.current.action ?? action) : action;
+        let result: Promise<void> | undefined;
+        try {
+          result = callAction(component, details, (d) => current(next, d), keepDraft);
+        } catch (error) {
+          if (taken) endTurn();
+          throw error;
+        }
+        if (result === undefined) {
+          if (taken) endTurn();
+          return undefined;
+        }
+        if (!taken) turns.current.busy += 1;
+        void result.then(endTurn, endTurn);
+        return result;
+      };
+
+      // proto/329b item 1: this owner's action is pending, so the dispatch waits its turn. The
+      // value shows at once (the optimistic patch); a newer single value replaces a waiting one.
+      let turn: Promise<boolean> | null = null;
+      if (action !== undefined && turns.current.busy > 0) {
+        let begin!: (go: boolean) => void;
+        turn = new Promise<boolean>((resolve) => {
+          begin = resolve;
+        });
+        const lane = turns.current;
+        if (!reducer && !stateless) {
+          lane.waiting = lane.waiting.filter((waiter) => {
+            if (waiter.writes) waiter.begin(false);
+            return !waiter.writes;
+          });
+        }
+        lane.waiting.push({ begin, writes: !stateless });
+      }
 
       // The event path (conventions 2.3): something is pending that would hold a transition, so
       // the action is called here, in the event. A controlled owner whose consumer passed no
       // action has nobody to ask and shows its optimistic value on the transition path.
       let called: { readonly result: Promise<void> } | null = null;
-      if (asks && takesEventPath()) {
+      if (turn === null && asks && takesEventPath()) {
         noteEventPath(component, consumerProp);
         const close = openActionScope();
         const result = runOnEventPath((): Promise<void> | undefined => {
@@ -677,7 +730,23 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           }
         }
         try {
-          await (called === null ? call() : called.result);
+          if (turn !== null) {
+            if (!(await turn)) {
+              // Replaced before its turn: the action is not called, nothing is committed.
+              if (!stateless) settle();
+              return;
+            }
+            // After an `await`: outside the transition, as on the event path.
+            const close = openActionScope();
+            let result: Promise<void> | undefined;
+            try {
+              result = runOnEventPath(() => call(true));
+            } finally {
+              if (result === undefined) close();
+              else void result.then(close, close);
+            }
+            await result;
+          } else await (called === null ? call() : called.result);
         } catch (error) {
           if (!stateless) settle();
           // The transition itself resolves, so React rolls the optimistic value back and no
@@ -695,7 +764,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       };
       startInScope(() => startOwnTransition(run));
     },
-    [props, leave, settle, addPatch, connected, report],
+    [props, leave, settle, addPatch, connected, report, endTurn],
   );
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {
