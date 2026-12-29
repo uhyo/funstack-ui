@@ -264,7 +264,7 @@ export function NavigationMenuPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the panel stays closed until the promise settles. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           ...functionProps(
             "NavigationMenuItemState",

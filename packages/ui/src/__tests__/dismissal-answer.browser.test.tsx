@@ -87,8 +87,6 @@ const parents = [
   "navigation.navigate()",
 ] as const;
 type Parent = (typeof parents)[number];
-/** These return the navigation's promise, which only `openChangeAction` waits for (3.9.4). */
-const returnsPromise = (parent: Parent) => parent.startsWith("navigation.");
 /**
  * The limit of 3.9.4: the browser starts a `history.back()` some time after the call (Firefox 10 to
  * 25 ms, Chromium only on a busy machine), and nothing tells the library of it. Its rows are in
@@ -176,9 +174,7 @@ beforeEach(() => {
 describe("a dismissal whose answer is on its way (3.9.4)", () => {
   for (const overlay of Object.keys(overlays))
     for (const parent of parents.filter((parent) => !mayComeBack(parent)))
-      for (const props of returnsPromise(parent)
-        ? (["action"] as const)
-        : (["action", "handler", "both"] as const))
+      for (const props of ["action", "handler", "both"] as const)
         it(`${overlay}, ${parent}, ${props}: Escape closes it for good, told once`, async () => {
           await openScene({ overlay, parent, props, slow: 60 });
           const spies = shows();
@@ -255,6 +251,46 @@ describe("a dismissal whose answer is on its way (3.9.4)", () => {
     expect(unhandled).not.toHaveBeenCalled();
     expect(location.search).toBe("?step=two");
   });
+
+  // An async `onOpenChange` is an answer on its way too, whatever closed the popup.
+  for (const overlay of ["Popover", "Menu"])
+    for (const how of ["Escape", "a press outside"])
+      for (const adopts of [true, false])
+        it(`${overlay}, an async onOpenChange that ${adopts ? "adopts" : "keeps `open`"}, ${how}: open in no frame before it settles`, async () => {
+          let settled = false;
+          function Page() {
+            const [open, setOpen] = useState(true);
+            const change: Change = async (next) => {
+              await sleep(300);
+              settled = true;
+              if (adopts) setOpen(next);
+            };
+            return (
+              <>
+                {overlays[overlay]!({ open, onOpenChange: change })}
+                <p data-testid="outside" style={{ position: "fixed", right: 0, bottom: 0 }}>
+                  outside
+                </p>
+              </>
+            );
+          }
+          render(<Page />);
+          await expect.poll(isOpen).toBe(true);
+          await sleep(50);
+          if (how === "Escape") await userEvent.keyboard("{Escape}");
+          else await userEvent.click(screen.getByTestId("outside"));
+          await expect.poll(isOpen).toBe(false);
+          const frames: boolean[] = [];
+          while (!settled) {
+            frames.push(isOpen());
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          expect(frames.slice(0, -1)).not.toContain(true);
+          if (adopts) {
+            await quietPeriod(100, "the popup must not come back");
+            expect(isOpen()).toBe(false);
+          } else await expect.poll(isOpen).toBe(true);
+        });
 
   for (const overlay of Object.keys(overlays))
     it(`${overlay}: history.back() returns nothing, so the popup may come back for a moment; it ends closed`, async () => {

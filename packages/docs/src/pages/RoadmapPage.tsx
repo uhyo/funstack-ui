@@ -51,6 +51,11 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          If the <code>onOpenChange</code> of a controlled overlay returns a promise, a dismissed
+          popup stays closed until the promise settles (<a href={issue(329)}>#329</a>). Before, the
+          popup came back during the <code>await</code>.
+        </li>
+        <li>
           <strong>One callback is enough for an overlay</strong> (<a href={issue(329)}>#329</a>;{" "}
           <a href="/concepts/browser-owned-state#controlled-open">Requests and facts</a>).
           <ul>

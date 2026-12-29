@@ -141,8 +141,8 @@ export interface MultiSelectRootProps<V extends string = string> {
    * except on a controlled Root without `openChangeAction`: it is also told each open a part asks
    * for. Called synchronously in the closing `beforetoggle` (the listbox still shown), outside any
    * Transition, and not awaited: nothing is pending.
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`). May return a
-   * promise; a rejection or a throw goes to `reportError`.
+   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the
+   * listbox stays closed until it settles. A rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>;
 

@@ -246,15 +246,10 @@ export function BrowserOwnedStatePage() {
         <code>openChangeAction</code> hears requests, and <code>onOpenChange</code> hears facts.
       </p>
       <p>
-        An <code>openChangeAction</code> may do work before it sets the state, such as{" "}
+        Either callback may do work before it sets the state, such as{" "}
         <code>{"async (open) => { await save(); setOpen(open); }"}</code>. If the user presses
         Escape, the popup closes at once and stays closed while the promise is pending. If a Close
         part started the same save and it is still running, Escape does not call the action again.
-      </p>
-      <p>
-        An <code>onOpenChange</code> must not set the state after an <code>await</code>, because the
-        library does not wait for its promise. If the state depends on asynchronous work, use{" "}
-        <code>openChangeAction</code>.
       </p>
       <p>
         If you keep <code>{"open={true}"}</code> after a dismissal, the popup comes back, which the

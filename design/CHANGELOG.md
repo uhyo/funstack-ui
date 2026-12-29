@@ -26554,3 +26554,15 @@ Four steps that merge alone, in any order; the prototype commits are `3082b6ca` 
   focused: focus stays, `aria-disabled`, no native `disabled`, click and Enter cancelled; after
   Tab: native `disabled`; `disabled` ended while focused: enabled, focus kept; not focused when
   disabled: native at once; a `formAction` submitter in that state does not submit.
+
+## 2026-12-29, #329 part 1: an async `onOpenChange` is waited for, implemented
+
+`dev/329b-1`. As designed in the entry above. `callUrgentHandler` returns a promise that resolves when
+the handler's has settled and its rejection was reported; the overlay Root waits for it as it does for
+`openChangeAction`. Three sentences still said the opposite and are corrected (3.9.4 "What is not waited
+for", 3.9.6, 3.9.13).
+
+It holds for every fact, also a part's close on a Root with `onOpenChange` alone (3.9.14), and with
+both callbacks. Changed row: `call-urgent-handler.test.ts` asserted that nothing is returned.
+`dialog-close-kept` row 4 passes unchanged. `dismissal-answer.browser.test.tsx` now runs its rows for
+parents that return a promise with `onOpenChange` too.

@@ -112,6 +112,8 @@ export interface OverlayHarnessProps<D> {
     details: D & Rejectable,
     setOpen: (open: boolean) => void,
   ) => unknown;
+  /** The same with `onOpenChange` as the only callback (conventions 3.9.14). */
+  onlyHandler?: (next: boolean, details: D, setOpen: (open: boolean) => void) => unknown;
   /** Controlled mode: never adopt `true` (a parent that vetoes the open). */
   refuseOpen?: boolean;
   /** Wrap the Root in an `EventLogProvider` with this `onEvent` (#288, conventions 16). */
@@ -148,6 +150,7 @@ export function createOverlayHarness<D, P extends object>(
     refuseClose = false,
     refuseOpen = false,
     onlyAction,
+    onlyHandler,
     errors,
     log,
     suspense = false,
@@ -188,15 +191,17 @@ export function createOverlayHarness<D, P extends object>(
             openChangeAction: (next, details) =>
               onlyAction(next, details, setOpen) as Promise<void>,
           }
-        : mode === "static"
-          ? {}
-          : mode === "controlled"
-            ? { open, openChangeAction, ...handler }
-            : mode === "urgent"
-              ? { defaultOpen: initialOpen, ...handler }
-              : mode === "handler-only"
-                ? { open, ...handler }
-                : { defaultOpen: initialOpen, openChangeAction, ...handler };
+        : onlyHandler !== undefined
+          ? { open, onOpenChange: (next, details) => onlyHandler(next, details, setOpen) as void }
+          : mode === "static"
+            ? {}
+            : mode === "controlled"
+              ? { open, openChangeAction, ...handler }
+              : mode === "urgent"
+                ? { defaultOpen: initialOpen, ...handler }
+                : mode === "handler-only"
+                  ? { open, ...handler }
+                  : { defaultOpen: initialOpen, openChangeAction, ...handler };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (log) overlay = <EventLogProvider onEvent={log}>{overlay}</EventLogProvider>;

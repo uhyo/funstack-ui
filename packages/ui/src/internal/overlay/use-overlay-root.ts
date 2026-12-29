@@ -609,8 +609,9 @@ export function useOverlayRoot<
         });
       };
       if (onOpenChange !== undefined || openChangeAction === undefined) {
-        callUrgentHandler(onOpenChange, false, built);
-        wait("answered");
+        const answer = callUrgentHandler(onOpenChange, false, built);
+        if (answer === undefined) wait("answered");
+        else waitFor(answer, () => {});
         return;
       }
       // Conventions 3.9.5: the only callback is still at work on this close (it was asked for by a

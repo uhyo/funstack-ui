@@ -523,7 +523,7 @@ meanwhile, exactly as for a parent that refuses. So a fact told to a controlled 
 - `open` changes: the parent has answered;
 - a new request (a Trigger click is an open), which supersedes the fact;
 - `details.reject()` (3.9.1): the parent refuses, and the popup is shown again now;
-- the callback has returned, or the promise that the only `openChangeAction` returned has settled,
+- the callback has returned, or the promise that it returned has settled,
   **and** an update that the parent made in it would have committed. A parent that still keeps
   `open={true}` then gets the popup again, and an error is reported.
 
@@ -540,8 +540,6 @@ transition that is ready. The cost: while another action is pending, a parent th
 
 What is not waited for:
 
-- a promise returned from `onOpenChange`: a `setOpen` after an `await` there comes after the popup is
-  shown again. An answer that needs an `await` belongs in `openChangeAction`;
 - a parent's transition that suspends on its own;
 - work that the callback starts without saying so. `history.back()` returns nothing, and the browser
   navigates later (Firefox 10 to 25 ms after the call). If the wait ends first, the popup comes back
@@ -603,7 +601,8 @@ leaves the screen, and the next click on Close asks again.
 
 `onOpenChange` follows the one rule for every `on*` handler (2.1), implemented by
 `internal/action/call-urgent-handler.ts`: synchronous, not awaited, may return a promise, a rejection
-or a throw goes to `reportError`. It is called once per fact with `(false, details)`;
+or a throw goes to `reportError`. A returned promise has one effect: on a controlled Root the
+dismissed popup is not shown again before it has settled (3.9.4). It is called once per fact with `(false, details)`;
 `details.event` is the platform event or the recorded cause (the `CommandEvent`, the
 `loseinterest` event, the `click`). **Every hide the library performs as a fact records its
 cause** (`internal/overlay/fact-hide.ts` `dismissShown`): focus leaving (the `focusout`), a
@@ -721,7 +720,7 @@ Dialog.Root is told. Without it the dialog re-opens after every dismissal. Pass
 ```
 
 This is React's `value` without `onChange`. There is **no runtime heuristic** for late adoption
-(an `onOpenChange` that sets state after an `await`, a `history.back()`, 3.9.4): at runtime it
+(a callback that sets state later without returning a promise, such as a `history.back()`, 3.9.4): at runtime it
 looks exactly like an intentional re-open followed by an unrelated programmatic close.
 
 ### 3.9.14 A controlled Root with `onOpenChange` alone asks nothing

@@ -217,7 +217,7 @@ export function DialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await`. If you keep `open`, the dialog is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`). If it returns a promise, the dialog stays closed until the promise settles. If you keep `open`, the dialog is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -689,8 +689,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           <p>
             A dismissal has already happened when <code>onOpenChange</code> runs. If you keep{" "}
             <code>open</code>, the dialog is opened again, and the user sees it close and come back.
-            To accept the dismissal, set your state in <code>onOpenChange</code>, but not after an{" "}
-            <code>await</code>.
+            To accept the dismissal, set your state in <code>onOpenChange</code>.
           </p>
           <p>
             A dismissal also overrides a part's close that is still running.{" "}

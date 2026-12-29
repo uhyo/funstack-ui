@@ -536,6 +536,93 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         expect(content()).toBeInTheDocument();
       });
 
+    // #329: a handler that returns a promise is still answering (conventions 3.9.4).
+    type OnlyHandler = (next: boolean, details: D, setOpen: SetOpen) => unknown;
+    const dismissal = { name: "a dismissal", reason: "dismiss", close: async () => dismiss() };
+    const closes = [
+      dismissal,
+      ...partCloses.map(({ name, close }) => ({
+        name,
+        reason: "activate",
+        close: () => close(setupUser()),
+      })),
+    ];
+    for (const { name, reason, close } of closes)
+      for (const adoption of ["setOpen", "startTransition"] as const)
+        it(`async (open) => { await save(); ${adoption} }: closed from the event on, never shown again [${name}]`, async () => {
+          const save = deferred();
+          const only = vi.fn<OnlyHandler>(async (next, _details, setOpen) => {
+            await save.promise;
+            if (adoption === "setOpen") setOpen(next);
+            else startTransition(() => setOpen(next));
+          });
+          render(<Harness mode="controlled" initialOpen onlyHandler={only} />);
+          await flushTasks(2);
+          expect(isOpen()).toBe(true);
+          const open = spyOpen();
+          const node = content();
+          await act(async () => close());
+          await flushTasks(3);
+          expect(committed()).toBe("true");
+          expect(isOpen()).toBe(false);
+          expect(content()).toBe(node);
+          // Awaited, but still a handler: nothing is pending and nothing is counted (2.3.1).
+          expectNotPending(trigger());
+          expect(isActionPending()).toBe(path === "event");
+          await act(async () => save.resolve());
+          await flushTasks(3);
+          expect(committed()).toBe("false");
+          expect(isOpen()).toBe(false);
+          expect(content()).toBeNull();
+          expect(open).not.toHaveBeenCalled();
+          expect(calls(only)).toEqual([[false, reason]]);
+        });
+
+    for (const outcome of ["keeps `open`", "fails"] as const)
+      it(`an async parent that ${outcome}: shown again once it has answered; a failure goes to reportError`, async () => {
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const probe = errorProbe();
+        const save = deferred();
+        render(
+          <Harness mode="controlled" initialOpen onlyHandler={() => save.promise} errors={probe} />,
+        );
+        await flushTasks(2);
+        const node = content();
+        await act(async () => dismiss());
+        await flushTasks(3);
+        expect(isOpen()).toBe(false);
+        const error = new Error("not saved");
+        await act(async () => (outcome === "fails" ? save.reject(error) : save.resolve()));
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        expect(content()).toBe(node);
+        expect(reportError.mock.calls).toEqual(outcome === "fails" ? [[error]] : []);
+        expectReported(probe);
+      });
+
+    it("with openChangeAction as well, the handler's promise is waited for", async () => {
+      const save = deferred();
+      const open = spyOpen();
+      render(
+        <Harness
+          mode="controlled"
+          initialOpen
+          action={() => {}}
+          fact={() => save.promise}
+          refuseClose
+        />,
+      );
+      await flushTasks(2);
+      open.mockClear();
+      await act(async () => dismiss());
+      await flushTasks(3);
+      expect(isOpen()).toBe(false);
+      await act(async () => save.resolve());
+      await flushTasks(3);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
     it("a parent that refuses it: the popup is hidden, and nothing more is told", async () => {
       silenceErrors();
       const fact = vi.fn<OpenChangeFn<D>>();
