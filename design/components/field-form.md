@@ -203,7 +203,12 @@ on blur and on a submission attempt (the mirror's reads recompute the slot too),
 (`useFormReset`, when the values are the reset values), and after a commit in which the `validate`
 prop changed (by identity: keep it stable with `useCallback` or a module-level function, see the
 note under 4.1). `value` is `formData.get(name)` when it is a string, else `""`; `formData` is
-`new FormData(form)` (or an empty `FormData` for a field with no form owner). `validate` is
+`new FormData(form)`. **Outside a form** it holds the entries that the named controls inside the
+Field would add to one (`formDataWithin`, `internal/form/validity.ts`: the platform's rules for
+disabled, checked, multiple and file controls), so `value` is the same with and without a form. If a
+function `render` drops the Field's `ref`, only the registered control is read. Without a `name`
+there is no entry in either case, `value` is always `""`, and a development error says so (which
+element holds the value is known by its name only). `validate` is
 **sync in v1**; an async or debounced validator is a v2 question (section 12).
 
 **`setCustomValidity` is cleared on the control's next edit**, which is the research's finding
@@ -216,7 +221,9 @@ with no event (a Combobox pick, 7.1).
 ### 2.2 When an error is shown
 
 ```
-userInvalid = control.matches(":user-invalid")      // read on: input, change, focusout, invalid, after reset
+commitAttempted = the user committed an invalid value on this element, since the last reset   // 7.1
+userInvalid = control.matches(":user-invalid") || (commitAttempted && !validity.valid)
+                                                    // read on: input, change, focusout, invalid, after reset
 serverShown = serverMessages.length > 0 && !dismissed && !suppressed   // section 3.4
 refusal     = the message the control last passed to reportRefusal   // 7.1; TextField and NumberField only
 refusalShown = refusal !== undefined                // reported only while the control is unsaved
@@ -233,6 +240,17 @@ currently reports: it has no `dismissed` flag for it, does not re-arm it, and do
 the control for it (nothing was submitted). While it is shown, `invalid` is `true` although `validity.valid` may be: a function prop that
 needs the difference reads `validity`. `:user-invalid` does not match for it; `data-invalid`
 does, on every Field part.
+
+**A commit of an invalid value is an attempt** (conventions 3.3.1 rule 4). TextField, NumberField,
+Slider and OTPField call no action for it, so the error is all the user gets, and it must not
+wait for a blur: the control calls `showCommitError` (7.1). From then on the error is shown
+whenever the element is invalid, until a reset, as after a submission attempt. The mark belongs
+to the element: a control that leaves the Field takes it, and the error, with it. The Field's
+context also has `refresh()` (re-read the validity: a constraint prop changed, which no event
+tells) and `showsError()` (a `Field.Error` is mounted, or a function `children` / `render` may show
+the messages), for conventions 3.3.1 rules 6 and 4.
+A control that is unmounted loses its kept draft: a Dialog that closes on an invalid draft shows
+the saved value at the next open.
 
 `:user-invalid` is the platform's heuristic and the library does not re-implement it: it starts
 matching after the user changed the value and left the field, or after a submission attempt
@@ -359,6 +377,11 @@ Field's messages through `element.ariaNotify()` (feature-checked; every supporte
 research survey; nothing elsewhere), once per attempt, and never after a focus move in the same
 batch. A blur-and-refocus was the alternative; it is noisier and moves the caret. Product-owner
 decision (review M2).
+
+**The commit key in a control** (`showCommitError`, 7.1) uses the same collector, so an Enter
+that commits invalid text and also submits the form speaks the message once. When the submission
+is certain to validate (an enabled submit button without `formnovalidate`, a form without
+`novalidate`) it is left to that attempt.
 
 A Field with no `Field.Error` mounted leaves the event alone: the platform shows its bubble and
 focuses the control, as before. Before hydration no listener exists, so the bubble is the
@@ -652,10 +675,23 @@ The dialog closes after a failed submission and is opened again: the form is new
   object, or, with no `errors`, the same `action` function and the same `error`.
 - **Only a result of a submission that the unmounted Form made itself is remembered.** Errors
   given from elsewhere (a constant, a result loaded with the page) show at every mount.
-- The next result (a new object from the next submission) shows as always.
+  Such a result is what the props hold at the unmount after a submission of that Form settled, or
+  what they changed to since it mounted, if it made a submission. A submission that threw has none.
+- The next result shows as always: other props, or the settle of a submission of the new Form that did not
+  throw. The second matters for the same error twice, which can be the same string or object. It
+  is read in the commit of the result, so neither the pending time nor a result that waits for its
+  content shows the old error.
+- An `errors` without an entry counts as no `errors`, so `errors={state.errors ?? {}}` is fine.
+- A Form that replaces another in the same commit (a new `key`) is covered: it looks again in a
+  layout effect, because the old one is unmounted after the new one rendered.
+- A Form hidden by `<Activity>` is not unmounted.
 - Not affected: a form that stays mounted (a `keepMounted` popup: its values stay too, and the
   errors still belong to them); a submission without JavaScript, whose errors arrive with
   hydration; a server render, which remembers nothing.
+- **Values you hold yourself come back without their error.** A wizard step that is mounted again
+  with the refused values in your state shows them with no error until they are changed or
+  submitted: keep the Form mounted, or keep the errors with the values and pass a new `errors`
+  object.
 - Not recognised: an `errors` object that is rebuilt on every render (`errors={{ ...state.errors }}`).
 
 The memory is a module-level `WeakMap` keyed by the `errors` object or the action, written in
@@ -778,7 +814,8 @@ export interface FieldRootProps
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
    * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
-   * form's `FormData`, so a cross-field rule can read the other field. Runs at mount, on every
+   * form's `FormData`, so a cross-field rule can read the other field (outside a form: this field's
+   * entries only). Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
    * reset, on a submission attempt, and when this prop changes (by identity: keep it stable with
    * `useCallback` or a module-level function). Return a string or strings for an error,
@@ -1267,6 +1304,8 @@ export function useFieldControl(options: {
   readonly state: FieldState | undefined;
   /** TextField and NumberField: hand the Field the message of `details.keepDraft(message)` (`undefined` withdraws it; 2.2). Called in the same batch as the control's own state write. A no-op outside a Field. */
   readonly reportRefusal: (message: string | undefined) => void;
+  /** The controls with a commit action: the user committed an invalid value, which no action hears (2.2). Shows the error; with `speak` also says it, on the control and without moving focus, when a `Field.Error` is mounted. `false`: a blur, or a value that already shows the error. A commit key passes its event (2.5). A no-op outside a Field. */
+  readonly showCommitError: (speak: KeyboardEvent | boolean) => void;
 };
 
 /** Tells the Field, after the commit, that the control's value changed with no `input` / `change` event the Field could hear. Nothing at mount. */
@@ -1449,7 +1488,7 @@ Rules that follow:
 
 ### 7.5 `details.valid`
 
-Conventions 2.2: every value action of a form control carries `details.valid`, "the control
+Conventions 2.2: every change action of a form control carries `details.valid`, "the control
 would be valid holding this value". It has two halves, and each control supplies the first:
 
 ```
@@ -1463,7 +1502,7 @@ valid = native(next) && custom(next)
   `onChange` runs before the `input` / `change` the Field listens to.) A control whose value
   reaches the DOM only in the commit after the dispatch computes it from its own props.
 - **`custom(next)`**: inside a Field with a `validate`, `validate(value, formData)` returns no
-  message, where `formData` is `new FormData(form)` (empty with no form owner) **as it would be
+  message, where `formData` is that of 2.1 **as it would be
   with the requested value**, and `value` is `formData.get(name)` as in 2.1. A control whose DOM
   already holds the value needs nothing; the others patch their own entries into the
   `FormData`. `true` outside a Field, without `validate`, and while read-only (`validate` is not
@@ -1495,9 +1534,9 @@ pure function of its arguments (2.1).
 | `RadioGroup` | read from the validity element (the first enabled radio) | `null` | A checked radio clears `valueMissing` on every radio of the group. |
 | `Select` | read from the `<select>` | `null` | The dispatch is in `change`. |
 | `TextField` | read from the `<input>` / `<textarea>`, which holds the draft being committed | `null` | Used for the commit's own check: an invalid value is not dispatched (conventions 3.3.1) and the commit details carry no `valid`. `tooShort` / `tooLong` are flagged by the platform only for text the user edited: the check follows the platform. |
-| `OTPField` (`completeAction`) | `true`: a complete code satisfies `required` and the derived `pattern` by construction | set `name` to the code | The patch is needed because the Field's `input` listener saw the browser's text before the filter's write-back (otp-field.md 3.1). Only `validate` can make it `false`. |
-| `NumberField` (both actions) | write the hidden `input[type=number]` first (`syncHidden(next)`, which a step already calls in the same task; the typed-text commit does the same before it dispatches), then read the hidden input | `null` (the hidden input is the form control and now holds the value) | `rangeUnderflow`, `rangeOverflow`, `stepMismatch` and `valueMissing` apply to a script-set value. The Input's layout effect re-syncs the hidden input to the shown value after every commit, so a rollback restores it. A `"dismiss"` notice is computed for the value it reports. |
-| `Slider` (both actions) | `true` (a range is never invalid, slider.md 9) | set each thumb's name to its next value | Only `validate` can make it `false` (the "narrow the range" rule of slider.md 9.4). |
+| `OTPField` (the check before `completeAction`) | `true`: a complete code satisfies `required` and the derived `pattern` by construction | set `name` to the code | The patch is needed because the Field's `input` listener saw the browser's text before the filter's write-back (otp-field.md 3.1). Only `validate` can make it `false`. |
+| `NumberField` (the steps, and the commit's own check) | write the hidden `input[type=number]` first (`syncHidden(next)`, which a step already calls in the same task; the typed-text commit does the same before it dispatches), then read the hidden input | `null` (the hidden input is the form control and now holds the value) | `rangeUnderflow`, `rangeOverflow`, `stepMismatch` and `valueMissing` apply to a script-set value. The Input's layout effect re-syncs the hidden input to the shown value after every commit, so a rollback restores it. A `"dismiss"` notice is computed for the value it reports. |
+| `Slider` (the steps, and the commit's own check) | `true` (a range is never invalid, slider.md 9) | set each thumb's name to its next value | Only `validate` can make it `false` (the "narrow the range" rule of slider.md 9.4). |
 | `CheckboxGroup` | `!(required && next.length === 0)` | set the group's `name` to the next values | Computed, never read: a Parent click changes the Items only in the next commit. `required` is the Root's or the Field's (the derived "at least one"). |
 | `MultiSelect` | `!(required && next.length === 0)` | set `name` to the next values | The hidden inputs and the hidden validity `<select>` change in the next commit. |
 | `Combobox` | `!(required && next === null)` | set `name` to `next ?? ""` | `required` is on the Input and means "empty text"; a committed value always has text and a cleared one has none, so the selection decides. Other constraints a consumer passes to `Combobox.Input` (`pattern`, `minLength`) describe the typed text, not the value, and are not part of `valid`. |
@@ -1522,16 +1561,16 @@ were in question:
 The same comparison row exists for every control: after the dispatch has committed, with no
 server error shown, `details.valid` equals `validityElement.validity.valid`.
 
-**What an invalid dispatch does to uncontrolled state** (conventions 3.3.1):
+**What an invalid value does to the control's state** (conventions 3.3.1):
 
-| Control | A resolved dispatch with `valid: false` | The control shows | A later rejected request returns to |
+| Control | An invalid value | The control shows | A later rejected request returns to |
 | --- | --- | --- | --- |
-| `TextField` | not written; the typed text stays a draft | the draft, untouched, with its error | the saved text |
-| `NumberField`, typed text | not written; the typed text stays a draft, and the hidden input keeps the draft's number | the draft, with its error | the saved number |
-| `NumberField`, a step (invalid only through `validate`) | written, as before | the stepped value | that value |
-| `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Combobox`, `Slider` | written, as before | what the user chose, with its error | that state |
-| `CheckboxGroup`, `MultiSelect`, `Combobox` with `multiple` | the change is kept, as before | the set the user made, with its error | the set without the rejected change |
-| `OTPField` | nothing is written by `completeAction` in any case | the code | not applicable |
+| `TextField` | not dispatched; the text stays a draft | the draft, untouched, with its error | the saved text |
+| `NumberField` | not dispatched; the text or the stepped number stays a draft, and the hidden input keeps the draft's number | the draft, with its error | the saved number |
+| `Slider` | not dispatched; the thumbs keep it | the value, with its error | the saved value |
+| `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Combobox` | dispatched; written when it resolves | what the user chose, with its error | that state |
+| `CheckboxGroup`, `MultiSelect`, `Combobox` with `multiple` | dispatched; the change is kept when it resolves | the set the user made, with its error | the set without the rejected change |
+| `OTPField` | `completeAction` is not called | the code, with its error | not applicable |
 
 A draft kept by `details.keepDraft()` (conventions 2.4.2) is the same thing to the Field: the
 control's DOM value (NumberField: the hidden input holds its number). Its message, if the
@@ -1903,8 +1942,8 @@ and with it the errors, starts fresh at the next open. In JS-free mode (none of 
 content stays mounted in the closed `<dialog>`, as it does with `keepMounted`, and the errors
 survive the close wherever the hook is: such a dialog clears them itself (a `key` on the form
 component that changes at each open, or a reset of its own state). With the hook in the component that renders `Dialog.Root`, the state outlives
-the close, and the next open shows the last submission's errors on an empty form (errors
-present at mount are shown, 3.4). The docs write the recipe this way.
+the close, and the next open starts without its errors too (3.6.1). The docs write the recipe
+with the hook inside.
 
 ## 12. Not in v1
 

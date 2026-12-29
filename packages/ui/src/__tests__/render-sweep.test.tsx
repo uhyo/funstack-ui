@@ -8,7 +8,7 @@
 // #255 (conventions 3.6.2, testing.md "Unavailable click (sweep)"), the second half of the file:
 // every part that can be unavailable, in each element form, context and disabled source, clicked
 // while unavailable. `UNAVAILABLE_PARTS` is typed the same way (`DisabledPart`).
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
@@ -1765,6 +1765,76 @@ describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", 
     for (const [part, entry] of Object.entries(UNAVAILABLE_PARTS)) {
       if (entry === "row") expect.soft(rowParts.has(part as DisabledPart), part).toBe(true);
     }
+  });
+});
+
+// #329 (button.md 5.3): a part that is disabled while it has focus keeps it. No native `disabled`,
+// which would drop focus to the <body>, until focus leaves it.
+describe("a part disabled while focused keeps focus (button.md 5.3)", () => {
+  const cases = unavailableCases.filter(
+    ([, row, form, source]) =>
+      (row.tag ?? "button") === "button" && form !== "link" && source !== "element",
+  );
+
+  it.each(cases)("%s", async (_name, row, form, source) => {
+    // How the part is rendered when it is disabled without focus.
+    const fresh = (await renderUnavailable(row, form, source)).element.matches(":disabled");
+    cleanup();
+
+    manager = createToastManager();
+    const action = vi.fn(() => undefined);
+    const args = (disabled: boolean): UnavailableArgs => ({
+      render: elementFor(form, "button", "prop"),
+      pass: form === "none" ? marked("prop") : {},
+      disabled: disabled && source === "prop",
+      owner: disabled && source === "owner",
+      action,
+    });
+    const { rerender } = render(<>{row.ui(args(false))}</>);
+    await row.setup?.(args(false));
+    await flushTasks(2);
+    const element = document.querySelector<HTMLElement>("[data-p]")!;
+    const disable = (disabled: boolean) => act(async () => rerender(<>{row.ui(args(disabled))}</>));
+    // A JS-free overlay is opened by the browser, here by hand (its button is in the popup).
+    const popup = element.closest<HTMLElement>("dialog, [popover]");
+    if (popup instanceof HTMLDialogElement && !popup.open) popup.showModal();
+    else if (popup !== null && !popup.matches(":popover-open, [open]")) popup.showPopover();
+    act(() => element.focus());
+    expect(element).toHaveFocus();
+    action.mockClear(); // a focus may have opened something
+
+    await disable(true);
+    expect(document.querySelector("[data-p]")).toBe(element);
+    expect(element).toHaveFocus();
+    expect(element.matches(":disabled")).toBe(false);
+    expect(element).toHaveAttribute("aria-disabled", "true");
+    expect(element).toHaveAttribute("data-disabled");
+    calls = [];
+    let notCancelled = true;
+    await act(async () => {
+      fireEvent.pointerDown(element);
+      fireEvent.keyDown(element, { key: "Enter" });
+      notCancelled = fireEvent.click(element);
+      await Promise.resolve();
+    });
+    expect(notCancelled).toBe(false);
+    expect(calls).not.toContain("click");
+    expect(action).not.toHaveBeenCalled();
+
+    // Enabled again before focus left: as if nothing had happened.
+    await disable(false);
+    expect(element).toHaveFocus();
+    expect(element.matches(":disabled")).toBe(false);
+    expect(element).not.toHaveAttribute("aria-disabled");
+    expect(element).not.toHaveAttribute("data-disabled");
+
+    // Focus leaves it: as every disabled part of its kind.
+    await disable(true);
+    expect(element).toHaveFocus();
+    await act(async () => element.blur());
+    expect(element.matches(":disabled")).toBe(fresh);
+    if (fresh) expect(element).not.toHaveAttribute("aria-disabled");
+    else expect(element).toHaveAttribute("aria-disabled", "true");
   });
 });
 

@@ -715,7 +715,7 @@ export interface DialogRootProps {
    * Android back, a click outside, script). Called synchronously with `false`, outside any
    * Transition, not awaited; `details.returnValue` is the browser's (`""` for Escape). A
    * returned promise's rejection and a throw go to `reportError`. A controlled Root adopts it
-   * directly (`onOpenChange={setOpen}`, not after an `await`); a parent that
+   * here (`onOpenChange={setOpen}`; a returned promise keeps it closed until it settles); a parent that
    * keeps `open` gets the dialog re-opened, which is not a veto.
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;

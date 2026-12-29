@@ -192,7 +192,7 @@ import { Separator } from "@funstack/ui/separator";
             name: "completeAction",
             type: "Action<[value: string, details: OTPFieldCompleteDetails & Rejectable]>",
             description:
-              "Called when an edit has completed the code. Runs in a transition and is awaited, with `data-pending`. May be a Server Function.",
+              "Called when an edit has completed the code. Runs in a transition and is awaited, with `data-pending`. Not called with a code that the `validate` of a Field rejects: the code stays, and the Field shows the error. If the code becomes valid without an edit, it is called then. May be a Server Function.",
           },
           {
             name: "submitOnComplete",
@@ -254,7 +254,7 @@ import { Separator } from "@funstack/ui/separator";
           "`data-complete`, `data-pending`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field. The style has `position: relative` unless you set another position."
         }
         note={
-          'The details of `onValueChange` are `{ reason, event }`. `reason` is `"activate"` for an edit. It is `"platform"` for a form reset, a text typed before hydration and a code from WebOTP. The last two have no `event`. The details of `completeAction` also have `valid`, which is `false` only if the Field\'s `validate` rejects the code ([details.valid](/components/field#details-valid)). A Server Function receives the details without `event`.'
+          'The details of `onValueChange` are `{ reason, event }`. `reason` is `"activate"` for an edit. It is `"platform"` for a form reset, a text typed before hydration and a code from WebOTP. The last two have no `event`. The details of `completeAction` have the same shape. A Server Function receives the details without `event`.'
         }
       />
 

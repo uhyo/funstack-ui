@@ -82,9 +82,9 @@ export interface PopoverRootProps {
    * dialog closed by the same gesture. It may run inside a React commit: set state, do not call
    * `flushSync`.
    *
-   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
-   * promise is not waited for. A parent that keeps `open={true}` gets the popover re-opened. May return a promise (a Server Function); a rejection or a throw
-   * goes to `reportError`.
+   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the popover
+   * stays closed until it settles, so you may also set it after an `await`. A parent that keeps
+   * `open={true}` gets the popover re-opened. A rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
   /** The parts. The function form receives the optimistic state and must not suspend. */

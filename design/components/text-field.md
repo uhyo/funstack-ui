@@ -136,8 +136,8 @@ the engine's Escape, and no save of its own, is a native `<input type="search">`
 | State | Owner | Kind | Lane | Library-owned or browser-owned |
 | --- | --- | --- | --- | --- |
 | `value` (committed, optimistic) | `useControllableAction<string>` with `valueCommitAction` as its action | the saved text | **transition** (optimistic through `useOptimistic`) | Library-owned; residual browser paths: text typed before hydration, form-state restoration (mount reconciliation), form reset. Uncontrolled state is written when a commit resolves. |
-| `draft` | `useState<string \| null>` | the text the user is editing; `null` when the input shows the value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action, no handler. Cleared by a commit of valid text, a revert and a reset; an uncontrolled commit of invalid text keeps it (4.2), and an action that calls `details.keepDraft()` gets it back when it settles (section 5). |
-| `unsaved` | the component | a commit left the draft in the field, and it has not been cleared since | urgent | Library-owned, set and cleared with the draft (conventions 3.3.1 rule 11). Not controllable, no action, no handler. |
+| `draft` | `useState<string \| null>` | the text the user is editing; `null` when the input shows the value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action, no handler. Cleared by a commit of valid text, a revert and a reset; a commit of invalid text keeps it (4.2), and an action that calls `details.keepDraft()` gets it back when it settles (section 5). |
+| `unsaved` | the component | a commit left the draft in the field, and it has not been cleared since | urgent | Library-owned, set and cleared with the draft (conventions 3.3.1 rule 9). Not controllable, no action, no handler. |
 | `pending` | the component | a commit is in flight | | Including the Suspense wait of the render the commit caused. |
 | focus, selection, composition, validity | DOM | | | Browser-owned. The component never moves focus and never touches the selection. Validity is read by a Field (section 7). |
 
@@ -182,8 +182,6 @@ dispatch. The gesture here is one edit, from the first keystroke to the blur or 
 ```ts
 /** The details of `valueCommitAction`: `<Component><State>CommitDetails` (conventions 9.4). There is no `TextFieldValueChangeDetails`: the component has no change action. */
 export interface TextFieldValueCommitDetails extends ActionDetails {
-  /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
-  readonly valid: boolean;
   /** `"activate"`: the user committed an edit (blur, the commit key). `"platform"`: a form reset, or text adopted at mount. */
   readonly reason: ChangeReason;
 }
@@ -308,7 +306,7 @@ What a commit does:
    cleared, nothing is dispatched.
 4. The draft is a **kept draft** whose text has not changed since it was kept:
    - kept because it was invalid (below), and still invalid: nothing is dispatched and the
-     draft stays;
+     draft stays (once valid it is committed without waiting for this, conventions 3.3.1 rule 6);
    - kept by `details.keepDraft()` (section 5): a **blur** dispatches nothing and the draft
      stays; **the commit key** goes on to step 5 or 6 and dispatches the same text again.
 5. The text is invalid (a native constraint, or a Field's `validate`): **nothing is
@@ -328,18 +326,17 @@ needs no check and its details have no `valid`:
 <TextField required valueCommitAction={saveName} />
 ```
 
-**An invalid draft stays a draft** (step 5; conventions 3.3.1). Uncontrolled, the text the user
+**An invalid draft stays a draft** (step 5; conventions 3.3.1). The text the user
 typed stays in the input with the Field's error, also after the blur; `state.text` is that
 text and `state.value` is still the saved one. Then:
 
 - the user fixes it and commits: a normal commit (step 6). While they type, the field stays
   `data-unsaved`;
+- it becomes valid without an edit (another field, a prop): the library commits it, once
+  (conventions 3.3.1 rule 6);
 - Escape shows the saved text again (4.3);
 - a later save that is refused with `details.reject()` returns to the saved text, never to the
   invalid one (section 5);
-- the action refuses the invalid dispatch itself with `return details.reject()`: the draft is
-  dropped, if it is still that text, and the saved text shows. A throw keeps the draft and is
-  reported;
 - a form reset, or `disabled` / `readOnly` turning on, drops it as it drops any draft.
 
 Why the draft and not the value: writing the invalid text as the value made it the rollback
@@ -351,9 +348,14 @@ those two flags keep working.
 A commit of invalid text while a valid save is still in flight does not touch that save:
 nothing is dispatched for it (conventions 3.3.1).
 
-Controlled, nothing changes: the draft is cleared at the commit (step 6 for every text), and
-a parent that does not adopt the text shows the saved one again. A `"platform"` commit (a form
-reset, text adopted at mount, 4.4) is written whatever its validity.
+A `"platform"` commit (a form reset, text adopted at mount, 4.4) of an invalid text keeps that
+text as the draft in the same way. On a click on a reset button the library gets there before
+the engine's reset algorithm has written the text, so it writes the target into the element
+before it reads the validity.
+
+**The Field shows why** (conventions 3.3.1 rule 4): a blur or the commit key on invalid text
+calls the Field's `showCommitError` (field-form.md 2.2). `:user-invalid` alone would miss
+Ctrl+Enter in a textarea, which is no interaction the platform knows.
 
 Nothing commits at unmount: a draft that is open when the field is removed (a popover that
 closes, a navigation) is dropped. A commit needs a mounted owner for its transition.

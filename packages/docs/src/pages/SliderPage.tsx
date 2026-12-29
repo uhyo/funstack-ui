@@ -168,7 +168,7 @@ export function SliderPage() {
             name: "valueCommitAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueCommitDetails>",
             description:
-              "Called once when the user has finished, for example at the release of a thumb. Saves the value. Runs in the Root's transition, and the thumb keeps its new position with `data-pending` until the action has settled. An uncontrolled Slider then keeps the value, or returns to the old one if the action rejected. May be a Server Function. `next` is a `number`, or a new `number[]` with several thumbs. " +
+              "Called once when the user has finished, for example at the release of a thumb. Saves the value. Runs in the Root's transition, and the thumb keeps its new position with `data-pending` until the action has settled. An uncontrolled Slider then keeps the value, or returns to the old one if the action rejected. Never called with a value that the `validate` of a Field rejects ([Inside a Field](#inside-a-field)). May be a Server Function. `next` is a `number`, or a new `number[]` with several thumbs. " +
               ACTION_WAITS,
           },
           { name: "min", type: "number", default: "0", description: "Lower bound." },
@@ -238,13 +238,13 @@ export function SliderPage() {
       />
       <PartFacts
         state={
-          "`SliderRootState<T>` is `{ value, values, pending, dragging, orientation, disabled, readOnly, invalid, min, max, step }`. `value` is the value that the slider shows, a number or an array like the prop, and `values` is always an array. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
+          "`SliderRootState<T>` is `{ value, values, unsaved, pending, dragging, orientation, disabled, readOnly, invalid, min, max, step }`. `value` is the value that the slider shows, a number or an array like the prop, and `values` is always an array. `unsaved` is `true` while the thumbs show a value that was not saved, because the `validate` of a Field rejected it. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field."
         }
         owned={
-          '`role` (`"group"` with several thumbs), `aria-labelledby` (the Label\'s id while a Label is mounted and there are several thumbs; merged with yours), `data-pending`, `data-dragging`, `data-orientation`, `data-disabled`, `data-readonly`, and the `--slider-*` custom properties in `style` (your entries win).'
+          '`role` (`"group"` with several thumbs), `aria-labelledby` (the Label\'s id while a Label is mounted and there are several thumbs; merged with yours), `data-pending`, `data-unsaved`, `data-dragging`, `data-orientation`, `data-disabled`, `data-readonly`, and the `--slider-*` custom properties in `style` (your entries win).'
         }
         note={
-          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a change made before hydration, or `"dismiss"` for the step after a failed save. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
+          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a change made before hydration, or `"dismiss"` when the slider goes back to the saved value. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value, and only the details of `valueChangeAction` have it ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
         }
       />
 
@@ -369,6 +369,11 @@ export function SliderPage() {
             "`data-pending`",
             "Root",
             "The action of a step or of a commit is running. Even a synchronous step action makes it flash on each pointer move, so for a spinner use `[data-pending]:not([data-dragging])`.",
+          ],
+          [
+            "`data-unsaved`",
+            "Root",
+            "The thumbs show a value that was not saved, because the `validate` of a Field rejected it.",
           ],
           ["`data-pending`", "Thumb", "The Root is pending and this is the thumb that moved."],
           ["`data-pending`", "Label", "The Root's `pending`."],
@@ -564,6 +569,16 @@ export function SliderPage() {
           An error sets <code>{'aria-invalid="true"'}</code> on every thumb's input, and{" "}
           <code>data-invalid</code> on the Root and every Thumb. A blocked submission focuses the
           first thumb.
+        </li>
+        <li>
+          <strong>
+            A value that the Field's <code>validate</code> rejects is not saved.
+          </strong>{" "}
+          The thumb stays where the user left it, with the error, and the Root has{" "}
+          <code>data-unsaved</code>. The next drag or key press starts from there. Escape on a thumb
+          and a form reset show the saved value again. <code>valueChangeAction</code> is then called
+          with it, with <code>{'reason: "dismiss"'}</code>. If the value becomes valid without
+          another drag or key press, it is saved.
         </li>
         <li>
           The Field validates at each <strong>commit</strong>, not at each step. A commit also

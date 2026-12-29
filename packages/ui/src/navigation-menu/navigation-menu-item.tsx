@@ -79,7 +79,8 @@ export interface NavigationMenuItemProps extends Omit<
    * leaving the Item, script), and on a controlled Item without `openChangeAction` also each open a
    * part asks for. Called synchronously in the closing
    * `beforetoggle` (the panel still shown), outside any Transition, and not awaited. Controlled:
-   * set your state directly here (`onOpenChange={setOpen}`).
+   * set your state here (`onOpenChange={setOpen}`); if you return a promise, the panel stays closed
+   * until it settles.
    */
   onOpenChange?: UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>;
   /** Class name, or a function of the part's state that returns one. */

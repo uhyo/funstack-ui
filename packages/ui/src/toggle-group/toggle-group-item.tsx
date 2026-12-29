@@ -4,7 +4,12 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import { useToggleGroupContext } from "./toggle-group-context.js";
 import type { ToggleGroupOrientation } from "./toggle-group-context.js";
 
@@ -113,7 +118,7 @@ export function ToggleGroupItem({
     orientation: ctx.orientation,
   };
 
-  const element = useRender<ComponentPropsWithRef<"button">, ToggleGroupItemState>({
+  const element = useButtonRender<ComponentPropsWithRef<"button">, ToggleGroupItemState>({
     defaultElement: "button",
     render,
     state,

@@ -783,92 +783,6 @@ describe("useControllableAction: details.reject() in set-valued state", () => {
   });
 });
 
-// #220 (conventions 3.3.1): the dispatch option that runs the action and writes no state.
-describe("useControllableAction: stateless dispatches", () => {
-  /** A Probe in an `ErrorWatch` whose action settles per dispatch when the test says. */
-  function setupStateless(controlled?: string) {
-    const runs: ReturnType<typeof deferred<void>>[] = [];
-    const action = vi.fn((_next: string) => {
-      const d = deferred();
-      runs.push(d);
-      return d.promise;
-    });
-    const errors = errorProbe();
-    let hook!: Hook;
-    const view = render(
-      <ErrorWatch probe={errors}>
-        <Probe controlled={controlled} action={action} onHook={(h) => (hook = h)} />
-      </ErrorWatch>,
-    );
-    return {
-      action,
-      runs,
-      errors,
-      hook: () => hook,
-      value: () => view.getByTestId("value").textContent,
-    };
-  }
-
-  it("calls the action, is pending, writes no optimistic or committed value and no intent", async () => {
-    const { action, runs, hook, value } = setupStateless();
-    act(() => {
-      hook().dispatch("x", {} as ActionDetails, { stateless: true });
-    });
-    expect(action).toHaveBeenCalledExactlyOnceWith("x", {});
-    expect(value()).toBe("||true");
-    expect(hook().latestInFlight()).toBeNull();
-    await act(async () => runs[0]!.resolve());
-    expect(value()).toBe("||false");
-  });
-
-  it("does not supersede a writing dispatch in flight: it commits when it resolves", async () => {
-    const { runs, hook, value } = setupStateless();
-    act(() => {
-      hook().dispatch("a", {} as ActionDetails);
-      hook().dispatch("x", {} as ActionDetails, { stateless: true });
-    });
-    expect(value()).toBe("|a|true");
-    expect(hook().latestInFlight()).toEqual({ next: "a" });
-    await act(async () => runs[1]!.resolve());
-    await act(async () => runs[0]!.resolve());
-    expect(value()).toBe("a|a|false");
-  });
-
-  it("is the latest dispatch for errors: an older writing one's rejection is reported", async () => {
-    const { runs, errors, hook, value } = setupStateless();
-    act(() => {
-      hook().dispatch("a", {} as ActionDetails);
-      hook().dispatch("x", {} as ActionDetails, { stateless: true });
-    });
-    const older = new Error("older");
-    await act(async () => runs[0]!.reject(older));
-    expectReported(errors, older);
-    await act(async () => runs[1]!.resolve());
-    expect(value()).toBe("||false");
-  });
-
-  it("its own rejection calls onReject and is then reported", async () => {
-    const { runs, errors, hook } = setupStateless();
-    const onReject = vi.fn();
-    act(() => {
-      hook().dispatch("x", {} as ActionDetails, { stateless: true, onReject });
-    });
-    const error = new Error("no");
-    await act(async () => runs[0]!.reject(error));
-    expect(onReject).toHaveBeenCalledTimes(1);
-    expectReported(errors, error);
-  });
-
-  it("controlled: the same, the parent's value shows throughout", async () => {
-    const { runs, hook, value } = setupStateless("p");
-    act(() => {
-      hook().dispatch("x", {} as ActionDetails, { stateless: true });
-    });
-    expect(value()).toBe("p|p|true");
-    await act(async () => runs[0]!.resolve());
-    expect(value()).toBe("p|p|false");
-  });
-});
 // #206 (conventions 2.3, 3.2, 3.3; internal-hooks.md 3.4): an uncontrolled dispatch with no action
 // prop writes urgently and is not held by an action pending elsewhere; the content regions read
 // `deferred`, which follows in a deferred render (and equals `committed` in a fact's commit).
@@ -1197,7 +1111,7 @@ describe("useControllableAction: a fact next to an urgent write (#206 review)", 
 });
 
 // #300 (conventions 2.4.2; internal-hooks.md 3.4): the `keepDraft` opt-in of a dispatch, and what
-// `onReject` / `onResolve` are told.
+// `onReject` is told.
 describe("useControllableAction: keepDraft (#300)", () => {
   type KeptDetails = ActionDetails & Rejectable & DraftKeepable;
 
@@ -1243,17 +1157,13 @@ describe("useControllableAction: keepDraft (#300)", () => {
       const { set, hook, value, errors } = setupKeep(controlled);
       set(async (d) => d.keepDraft("Not saved"));
       const onReject = vi.fn();
-      const onResolve = vi.fn();
-      await act(async () =>
-        hook().dispatch("a", details(), { keepDraft: true, onReject, onResolve }),
-      );
+      await act(async () => hook().dispatch("a", details(), { keepDraft: true, onReject }));
       expect(onReject).toHaveBeenCalledExactlyOnceWith({
         keptDraft: true,
         message: "Not saved",
         latest: true,
         connected: true,
       });
-      expect(onResolve).not.toHaveBeenCalled();
       const shown = controlled ?? "";
       expect(value()).toBe(`${shown}|${shown}|false`);
       expectReported(errors);
@@ -1279,28 +1189,6 @@ describe("useControllableAction: keepDraft (#300)", () => {
       latest: true,
       connected: false,
     });
-  });
-
-  it("a stateless dispatch: the same, and onResolve when it resolves", async () => {
-    const { set, hook } = setupKeep();
-    const onReject = vi.fn();
-    const onResolve = vi.fn();
-    set(async (d) => d.keepDraft());
-    await act(async () =>
-      hook().dispatch("x", details(), { stateless: true, keepDraft: true, onReject, onResolve }),
-    );
-    expect(onReject).toHaveBeenCalledExactlyOnceWith({
-      keptDraft: true,
-      message: undefined,
-      latest: true,
-      connected: true,
-    });
-    set(() => undefined);
-    await act(async () =>
-      hook().dispatch("x", details(), { stateless: true, keepDraft: true, onReject, onResolve }),
-    );
-    expect(onResolve).toHaveBeenCalledTimes(1);
-    expect(onReject).toHaveBeenCalledTimes(1);
   });
 
   it("reject() is told as not kept, a throw as kept; a superseded dispatch is told it is not the latest", async () => {

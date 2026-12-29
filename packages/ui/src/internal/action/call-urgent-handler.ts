@@ -10,19 +10,23 @@ import { reportDropped } from "./report-dropped.js";
  * Used by `onOpenChange` (the overlay Roots), a toast's `onClose` and Combobox's
  * `onInputValueChange`. A missing handler is a no-op.
  *
+ * Returns a promise that resolves when the returned thenable has settled (a rejection is reported
+ * by then), else `undefined`. Only the overlay Roots read it: a controlled popup is not shown again
+ * before its parent has answered a dismissal (conventions 3.9.4).
+ *
  * Directive-free: no client-only API (`report-dropped.ts` is directive-free too).
  */
 export function callUrgentHandler<Args extends readonly unknown[]>(
   handler: ((...args: Args) => unknown) | undefined,
   ...args: Args
-): void {
-  if (handler === undefined) return;
+): Promise<unknown> | undefined {
+  if (handler === undefined) return undefined;
   let result: unknown;
   try {
     result = handler(...args);
   } catch (error) {
     reportDropped(error);
-    return;
+    return undefined;
   }
-  if (isThenable(result)) result.then(undefined, reportDropped);
+  return isThenable(result) ? Promise.resolve(result).then(undefined, reportDropped) : undefined;
 }

@@ -145,21 +145,19 @@ describe("TextField (browser)", () => {
       return writes;
     }
 
-    it("tooShort keeps flagging after the invalid commit settles; a later failure rolls back to the saved text", async () => {
-      const action = vi.fn<Fn>(async (next, details) => {
-        if (!details.valid) return;
-        if (next === "Escalation notes") details.reject();
-      });
+    it("tooShort keeps flagging after the invalid commit; a later failure rolls back to the saved text", async () => {
+      const action = vi.fn<Fn>(async (_next, details) => details.reject());
       render(<Inline action={action} />);
       await flushMicrotasks();
       const writes = spyValueWrites(field());
       await retype("ab");
       await user.keyboard("{Enter}");
-      await settle(() => expect(action).toHaveBeenCalledTimes(1));
-      expect(action.mock.calls[0]![1].valid).toBe(false);
+      await flushMicrotasks();
+      // Shown at the key, before any blur.
+      expect(screen.getByTestId("error")).not.toBeEmptyDOMElement();
       await user.tab();
       await flushMicrotasks();
-      expect(action).toHaveBeenCalledTimes(1);
+      expect(action).not.toHaveBeenCalled();
       expect(writes.count).toBe(0);
       expect(field().value).toBe("ab");
       expect(field().validity.tooShort).toBe(true);
@@ -169,7 +167,7 @@ describe("TextField (browser)", () => {
       await retype("Escalation notes");
       await user.keyboard("{Enter}");
       await settle(() => expect(field().value).toBe("Untitled draft"));
-      expect(action).toHaveBeenCalledTimes(2);
+      expect(action).toHaveBeenCalledTimes(1);
       expect(field().validity.valid).toBe(true);
     });
   });

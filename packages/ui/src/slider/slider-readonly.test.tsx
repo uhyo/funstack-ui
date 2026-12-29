@@ -17,10 +17,15 @@ import {
 import { deferred, hydrateFromServer } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
 import { Slider } from "./index.js";
-import type { SliderRootProps, SliderValueChangeDetails } from "./index.js";
+import type {
+  SliderRootProps,
+  SliderValueChangeDetails,
+  SliderValueCommitDetails,
+} from "./index.js";
 
 type Value = number | readonly number[];
 type ChangeFn = (next: Value, details: SliderValueChangeDetails) => unknown;
+type CommitFn = (next: Value, details: SliderValueCommitDetails) => unknown;
 
 function ReadOnlySlider(props: Partial<SliderRootProps<Value>>) {
   return (
@@ -70,7 +75,7 @@ describe("Slider readOnly (conventions 3.6.1)", () => {
 
   it("a stray native input steps nothing, commits nothing, and the shown value is written back", () => {
     const onChange = vi.fn<ChangeFn>();
-    const onCommit = vi.fn<ChangeFn>();
+    const onCommit = vi.fn<CommitFn>();
     render(<ReadOnlySlider valueChangeAction={onChange} valueCommitAction={onCommit} />);
     press(thumbInput(), 70);
     expect(thumbInput().value).toBe("40");
@@ -94,7 +99,7 @@ describe("Slider readOnly (conventions 3.6.1)", () => {
 
   it("readOnly turned on during a drag: no further step; the release commits where it stopped", () => {
     const onChange = vi.fn<ChangeFn>();
-    const onCommit = vi.fn<ChangeFn>();
+    const onCommit = vi.fn<CommitFn>();
     function App({ readOnly }: { readOnly: boolean }) {
       return (
         <Slider.Root
@@ -178,7 +183,7 @@ describe("Slider readOnly (conventions 3.6.1)", () => {
 
   it("a value changed before hydration is written back at mount; nothing dispatched", async () => {
     const onChange = vi.fn<ChangeFn>();
-    const onCommit = vi.fn<ChangeFn>();
+    const onCommit = vi.fn<CommitFn>();
     await hydrateFromServer(
       <ReadOnlySlider valueChangeAction={onChange} valueCommitAction={onCommit} />,
       {

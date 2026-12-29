@@ -4,7 +4,12 @@ import { useFormStatus } from "react-dom";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -90,7 +95,7 @@ export function FormSubmit({
   // stops it before hydration and blocks implicit submission; `aria-disabled` and the cancelled
   // click on a host element of another tag (`<a>`, `<div>`; conventions 1.2).
   const disabledProps = disabledButton(render, avail, { handlesClick: false }).props;
-  return useRender<ComponentPropsWithRef<"button">, FormSubmitState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, FormSubmitState>({
     defaultElement: "button",
     render,
     state,

@@ -51,7 +51,7 @@ import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { isEscapeRequest } from "../internal/escape-key.js";
 import { unrelatedAction } from "../__tests__/unrelated-action.js";
-import type { Rejectable } from "../internal/types.js";
+import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import { NumberField } from "./index.js";
 import { describeStrictStyle } from "../__tests__/strict-style-suite.js";
 import type {
@@ -62,7 +62,7 @@ import type {
   NumberFieldValueCommitDetails,
 } from "./index.js";
 
-type Fn = (next: number | null, details: NumberFieldValueChangeDetails) => unknown;
+type Fn = (next: number | null, details: Omit<NumberFieldValueChangeDetails, "valid">) => unknown;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -75,7 +75,7 @@ type FixtureProps = Omit<
   CommitFixtureProps<
     number | null,
     NumberFieldValueChangeDetails,
-    NumberFieldValueChangeDetails,
+    NumberFieldValueCommitDetails,
     NumberFieldRootProps
   >,
   "initial"
@@ -141,7 +141,7 @@ describe("NumberField", () => {
       expect(h.name).toBe("quantity");
       expect(h).toHaveAttribute("min", "1");
       expect(h).toHaveAttribute("max", "99");
-      expect(h).toHaveAttribute("step", "1");
+      expect(h).toHaveAttribute("step", "any");
       expect(h.required).toBe(true);
       expect(h).toHaveAttribute("aria-hidden", "true");
       expect(h).toHaveAttribute("tabindex", "-1");
@@ -523,15 +523,17 @@ describe("NumberField", () => {
       typeText("11");
       blur();
       await flushMicrotasks();
-      expect(onCommit.mock.calls[0]![0]).toBe(11);
       expect(hidden().validity.rangeOverflow).toBe(true);
       typeText("3");
       blur();
       await flushMicrotasks();
-      expect(onCommit.mock.calls[1]![0]).toBe(3);
+      expect(input().value).toBe("3");
+      expect(hidden().value).toBe("3");
       expect(hidden().validity.stepMismatch).toBe(true);
       expect(input().validationMessage).toBe(hidden().validationMessage);
       expect(input().validity.customError).toBe(true);
+      // Kept as drafts (3.3.1).
+      expect(onCommit).not.toHaveBeenCalled();
     });
 
     it("disabled dispatches nothing; readOnly is native", async () => {
@@ -1074,14 +1076,16 @@ describe("NumberField", () => {
       expect(input().validationMessage).toBe("");
     });
 
-    it("defaultValue attribute is the reset target (uncontrolled latest, controlled mount-time)", () => {
+    it("a reset goes to the latest defaultValue", async () => {
       function Latest() {
         const [d, setD] = useState(1);
         return (
           <>
-            <NumberField.Root defaultValue={d} locale="en-US">
-              <NumberField.Input data-testid="input" />
-            </NumberField.Root>
+            <form data-testid="form">
+              <NumberField.Root defaultValue={d} locale="en-US">
+                <NumberField.Input data-testid="input" />
+              </NumberField.Root>
+            </form>
             <button type="button" onClick={() => setD(9)}>
               change
             </button>
@@ -1090,8 +1094,13 @@ describe("NumberField", () => {
       }
       render(<Latest />);
       fireEvent.click(screen.getByText("change"));
-      expect(hidden().getAttribute("value")).toBe("9");
+      // Without `min` the attribute would be the step base, so it is there only during a reset.
+      expect(hidden()).not.toHaveAttribute("value");
       expect(hidden().value).toBe("1");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+      expect(hidden().value).toBe("9");
+      expect(hidden()).not.toHaveAttribute("value");
+      expect(input().value).toBe("9");
     });
 
     it("a reset clears a draft even when the value is already the target (no dispatch)", async () => {
@@ -1961,7 +1970,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     );
   }
 
-  it("typed out of range: both actions with valid: false, the draft stays, state.value and the hidden input", async () => {
+  it("typed out of range: neither action, the draft stays, state.value and the hidden input", async () => {
     const change = vi.fn<Fn>();
     const commit = vi.fn<CommitFn>();
     const seen: NumberFieldState[] = [];
@@ -1970,24 +1979,16 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     typeText("0");
     key("Enter");
     await flushMicrotasks(2);
-    expect(change).toHaveBeenCalledTimes(1);
-    expect(commit).toHaveBeenCalledTimes(1);
-    expect(change.mock.calls[0]![0]).toBe(0);
-    expect(commit.mock.calls[0]![0]).toBe(0);
-    expect(JSON.stringify(change.mock.calls[0]![1])).toBe(
-      '{"reason":"activate","source":"input","valid":false}',
-    );
-    expect(commit.mock.calls[0]![1].valid).toBe(false);
     expect(input().value).toBe("0");
     expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
     expect(hidden().value).toBe("0");
     expect(hidden().validity.rangeUnderflow).toBe(true);
     expect(input().validationMessage).toBe(hidden().validationMessage);
     expect(input().validationMessage).not.toBe("");
-    // Blur on the unchanged draft: nothing more.
     blur();
     await flushMicrotasks();
-    expect(commit).toHaveBeenCalledTimes(1);
+    expect(change).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
     expect(input().value).toBe("0");
     expect(hidden().value).toBe("0");
     // A submission attempt shows the Field's error for the draft.
@@ -1997,24 +1998,10 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     expect(new FormData(screen.getByTestId("form") as HTMLFormElement).get("qty")).toBe("0");
   });
 
-  it("pending: data-pending on the Root during the invalid dispatch", async () => {
-    const d = deferred();
-    render(<Inline commit={() => d.promise} />);
-    typeText("0");
-    blur();
-    expectPending(root());
-    await act(async () => d.resolve());
-    expectNotPending(root());
-    expect(input().value).toBe("0");
-  });
-
   it("a later failure rolls back to the saved number, not to the invalid one", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
-    const commit = vi.fn<CommitFn>(async (next, details) => {
-      if (!details.valid) return;
-      if (next === 7) details.reject();
-    });
+    const commit = vi.fn<CommitFn>(async (_next, details) => details.reject());
     render(<Inline commit={commit} />);
     typeText("0");
     blur();
@@ -2022,7 +2009,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     typeText("7");
     blur();
     await flushMicrotasks(2);
-    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledExactlyOnceWith(7, expect.anything());
     expect(input().value).toBe("5");
     expect(hidden().value).toBe("5");
     expect(reportError).not.toHaveBeenCalled();
@@ -2035,8 +2022,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     typeText("");
     blur();
     await flushMicrotasks();
-    expect(commit).toHaveBeenCalledExactlyOnceWith(null, expect.anything());
-    expect(commit.mock.calls[0]![1].valid).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
     expect(input().value).toBe("");
     expect(hidden().value).toBe("");
     expect(hidden().validity.valueMissing).toBe(true);
@@ -2057,7 +2043,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     expect(input().validationMessage).toBe("");
   });
 
-  it("an edit that is still invalid dispatches again; a lifted constraint makes it a normal commit", async () => {
+  it("an edit that is still invalid calls nothing; a lifted constraint makes it a normal commit", async () => {
     const commit = vi.fn<CommitFn>();
     const seen: NumberFieldState[] = [];
     const { rerender } = render(<Inline commit={commit} seen={seen} />);
@@ -2067,18 +2053,11 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     typeText("-1");
     blur();
     await flushMicrotasks();
-    expect(commit.mock.calls.map(([n, d]) => [n, d.valid])).toEqual([
-      [0, false],
-      [-1, false],
-    ]);
+    expect(commit).not.toHaveBeenCalled();
     rerender(<Inline commit={commit} seen={seen} min={-5} />);
     blur();
     await flushMicrotasks();
-    expect(commit.mock.calls.map(([n, d]) => [n, d.valid])).toEqual([
-      [0, false],
-      [-1, false],
-      [-1, true],
-    ]);
+    expect(commit.mock.calls.map(([n]) => n)).toEqual([-1]);
     expect(seen.at(-1)).toMatchObject({ value: -1, text: "-1" });
   });
 
@@ -2092,16 +2071,13 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     await flushMicrotasks();
     key("ArrowUp");
     await flushMicrotasks();
-    expect(commit.mock.calls.map(([n, d]) => [n, d.source, d.valid])).toEqual([
-      [0, "input", false],
-      [1, "keyboard", true],
-    ]);
+    expect(commit.mock.calls.map(([n, d]) => [n, d.source])).toEqual([[1, "keyboard"]]);
     expect(input().value).toBe("1");
     expect(hidden().value).toBe("1");
     expect(seen.at(-1)).toMatchObject({ value: 1, text: "1" });
   });
 
-  it("a step made invalid by validate is written as before", async () => {
+  it("a step made invalid by validate is not committed: a kept draft", async () => {
     const commit = vi.fn<CommitFn>();
     const seen: NumberFieldState[] = [];
     render(
@@ -2123,8 +2099,8 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     );
     press(inc());
     await flushMicrotasks();
-    expect(commit.mock.calls[0]![1].valid).toBe(false);
-    expect(seen.at(-1)).toMatchObject({ value: 6, text: "6" });
+    expect(commit).not.toHaveBeenCalled();
+    expect(seen.at(-1)).toMatchObject({ value: 5, text: "6", unsaved: true });
     expect(hidden().value).toBe("6");
   });
 
@@ -2138,7 +2114,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     await flushMicrotasks();
     expect(input().value).toBe("5");
     expect(hidden().value).toBe("5");
-    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it.each(["readOnly", "disabled"] as const)("%s turning on drops the kept draft", async (prop) => {
@@ -2152,41 +2128,6 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     expect(hidden().value).toBe("5");
     rerender(<Inline commit={commit} />);
     expect(input().value).toBe("5");
-  });
-
-  it("return details.reject() on the invalid dispatch: the draft is dropped, one dismiss notice", async () => {
-    const change = vi.fn<Fn>();
-    render(<Inline change={change} commit={async (_n, details) => details.reject()} />);
-    typeText("0");
-    blur();
-    await flushMicrotasks(3);
-    expect(input().value).toBe("5");
-    expect(hidden().value).toBe("5");
-    expect(change.mock.calls.map(([n, d]) => [n, d.reason, d.valid])).toEqual([
-      [0, "activate", false],
-      [5, "dismiss", true],
-    ]);
-  });
-
-  it("a rejection after the user typed more: the newer draft stays, no dismiss notice", async () => {
-    const change = vi.fn<Fn>();
-    const d = deferred();
-    render(
-      <Inline
-        change={change}
-        commit={async (_n, details) => {
-          await d.promise;
-          details.reject();
-        }}
-      />,
-    );
-    typeText("0");
-    blur();
-    typeText("3");
-    await act(async () => d.resolve());
-    await flushMicrotasks();
-    expect(input().value).toBe("3");
-    expect(change).toHaveBeenCalledTimes(1);
   });
 
   it("overlap: valid A in flight, invalid B, A resolves: the value is A, the input shows B", async () => {
@@ -2214,17 +2155,6 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     key("Escape");
     expect(input().value).toBe("8");
     expect(hidden().value).toBe("8");
-  });
-
-  it("controlled: unchanged, the draft is cleared and a non-adopting parent shows its value", async () => {
-    const commit = vi.fn<CommitFn>();
-    render(<Inline commit={commit} defaultValue={undefined} value={5} />);
-    typeText("0");
-    blur();
-    await flushMicrotasks();
-    expect(commit.mock.calls[0]![1].valid).toBe(false);
-    expect(input().value).toBe("5");
-    expect(hidden().value).toBe("5");
   });
 
   it("no action prop: the invalid draft is kept; a valid one commits", async () => {
@@ -2267,7 +2197,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     expect(input().value).toBe("0");
   });
 
-  it("valueChangeAction only: it hears the invalid draft with valid: false; the draft is kept, nothing is committed", async () => {
+  it("valueChangeAction only: it does not hear the invalid draft, which is kept", async () => {
     const change = vi.fn<Fn>();
     const seen: NumberFieldState[] = [];
     render(<Inline change={change} seen={seen} />);
@@ -2275,62 +2205,70 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     typeText("0");
     blur();
     await flushMicrotasks(2);
-    expect(change).toHaveBeenCalledTimes(1);
-    expect(change.mock.calls[0]![0]).toBe(0);
-    expect(change.mock.calls[0]![1].valid).toBe(false);
+    expect(change).not.toHaveBeenCalled();
     expect(input().value).toBe("0");
     expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
   });
 
-  // The preview channel ends on the shown value (design 4.1): a kept draft whose number
-  // valueChangeAction heard, ended without a step of its own, sends one "dismiss".
-  describe("the preview channel ends on the shown value", () => {
-    const heard = (change: ReturnType<typeof vi.fn<Fn>>) =>
-      change.mock.calls.map(([n, d]) => [n, d.reason, d.valid]);
+  // The preview channel (design 4.1): valueChangeAction never heard an invalid typed number, so the
+  // end of its draft sends no "dismiss", unless the field is still on a number a commit refused.
+  const heard = (change: ReturnType<typeof vi.fn<Fn>>) =>
+    change.mock.calls.map(([n, d]) => [n, d.reason]);
+  describe("the preview channel", () => {
+    const ends = {
+      Escape: () => void key("Escape"),
+      "a reset to the shown value": () =>
+        act(async () => (screen.getByTestId("form") as HTMLFormElement).reset()),
+      disabled: (again: (props: object) => void) => again({ disabled: true }),
+      readOnly: (again: (props: object) => void) => again({ readOnly: true }),
+    };
 
-    async function keep(change: ReturnType<typeof vi.fn<Fn>>, props = {}) {
-      const view = render(<Inline change={change} commit={() => undefined} {...props} />);
-      input().focus();
-      typeText("0");
-      key("Enter");
-      await flushMicrotasks();
-      expect(heard(change)).toEqual([[0, "activate", false]]);
-      return view;
-    }
+    for (const mode of ["uncontrolled", "controlled"] as const)
+      for (const [how, end] of Object.entries(ends)) {
+        const value = mode === "controlled" ? { defaultValue: undefined, value: 5 } : {};
 
-    it("Escape: one dismiss of the saved number", async () => {
+        it(`${mode}, ${how}: no dismiss for a number it never heard`, async () => {
+          const change = vi.fn<Fn>();
+          const { rerender } = render(<Inline change={change} commit={() => {}} {...value} />);
+          input().focus();
+          typeText("0");
+          key("Enter");
+          await flushMicrotasks();
+          await end((props) =>
+            rerender(<Inline change={change} commit={() => {}} {...value} {...props} />),
+          );
+          await flushMicrotasks();
+          expect(input().value).toBe("5");
+          expect(hidden().value).toBe("5");
+          expect(change).not.toHaveBeenCalled();
+        });
+
+        it(`${mode}, ${how}: one dismiss when a refused number came before the invalid one`, async () => {
+          const change = vi.fn<Fn>();
+          const commit: CommitFn = (_next, details) =>
+            (details as unknown as DraftKeepable).keepDraft();
+          const { rerender } = render(<Inline change={change} commit={commit} {...value} />);
+          input().focus();
+          typeText("8");
+          key("Enter");
+          await flushMicrotasks(3);
+          expect(heard(change)).toEqual([[8, "activate"]]);
+          typeText("0");
+          key("Enter");
+          await flushMicrotasks();
+          expect(change).toHaveBeenCalledTimes(1);
+          await end((props) =>
+            rerender(<Inline change={change} commit={commit} {...value} {...props} />),
+          );
+          await flushMicrotasks();
+          expect(input().value).toBe("5");
+          expect(heard(change).slice(1)).toEqual([[5, "dismiss"]]);
+        });
+      }
+
+    it("a reset to another value and a step report themselves", async () => {
       const change = vi.fn<Fn>();
-      await keep(change);
-      key("Escape");
-      await flushMicrotasks();
-      expect(heard(change)).toEqual([
-        [0, "activate", false],
-        [5, "dismiss", true],
-      ]);
-      expect(change.mock.calls[1]![1].source).toBeNull();
-    });
-
-    it.each(["readOnly", "disabled"] as const)("%s turning on: one dismiss", async (prop) => {
-      const change = vi.fn<Fn>();
-      const { rerender } = await keep(change);
-      rerender(<Inline change={change} commit={() => undefined} {...{ [prop]: true }} />);
-      await flushMicrotasks();
-      expect(heard(change).slice(1)).toEqual([[5, "dismiss", true]]);
-      expect(input().value).toBe("5");
-    });
-
-    it("a reset to the shown value: one dismiss", async () => {
-      const change = vi.fn<Fn>();
-      await keep(change);
-      await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
-      await flushMicrotasks();
-      expect(heard(change).slice(1)).toEqual([[5, "dismiss", true]]);
-    });
-
-    it("a reset to another value: its own platform step, no dismiss", async () => {
-      const change = vi.fn<Fn>();
-      const commit = vi.fn<CommitFn>();
-      render(<Inline change={change} commit={commit} />);
+      render(<Inline change={change} commit={() => {}} max={10} />);
       typeText("8");
       blur();
       await flushMicrotasks();
@@ -2339,73 +2277,51 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
       await flushMicrotasks();
       await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
       await flushMicrotasks();
-      expect(heard(change)).toEqual([
-        [8, "activate", true],
-        [0, "activate", false],
-        [5, "platform", true],
-      ]);
-      expect(input().value).toBe("5");
-    });
-
-    it("an edit sends none; a step reports itself", async () => {
-      const change = vi.fn<Fn>();
-      await keep(change, { max: 10 });
-      typeText("2");
-      await flushMicrotasks();
-      expect(change).toHaveBeenCalledTimes(1);
-      key("Escape");
-      await flushMicrotasks();
-      // An ordinary draft was never heard: its Escape sends nothing.
-      expect(change).toHaveBeenCalledTimes(1);
+      input().focus();
       typeText("0");
       key("Enter");
       await flushMicrotasks();
       key("ArrowUp");
       await flushMicrotasks();
       expect(heard(change)).toEqual([
-        [0, "activate", false],
-        [0, "activate", false],
-        [1, "activate", true],
+        [8, "activate"],
+        [5, "platform"],
+        [1, "activate"],
       ]);
-    });
-
-    it("controlled: nothing kept, no dismiss", async () => {
-      const change = vi.fn<Fn>();
-      render(<Inline change={change} defaultValue={undefined} value={5} />);
-      input().focus();
-      typeText("0");
-      key("Enter");
-      await flushMicrotasks();
-      key("Escape");
-      await flushMicrotasks();
-      expect(heard(change)).toEqual([[0, "activate", false]]);
     });
   });
 
-  describe("a writing commit A in flight, then a kept draft S", () => {
-    function setupOverlap() {
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
+  it("a commit refused with reject() while the user types on: the newer text stays and commits", async () => {
+    const a = deferred();
+    const commit = vi.fn<CommitFn>(async (next, details) => {
+      if (next !== 8) return;
+      await a.promise;
+      details.reject();
+    });
+    render(<Inline commit={commit} />);
+    typeText("8");
+    blur();
+    typeText("3");
+    await act(async () => a.resolve());
+    await flushMicrotasks(2);
+    expect(input().value).toBe("3");
+    expect(hidden().value).toBe("5");
+    blur();
+    await flushMicrotasks();
+    expect(commit.mock.calls.map(([n]) => n)).toEqual([8, 3]);
+    expect(hidden().value).toBe("3");
+  });
+
+  for (const outcome of ["resolves", "rejects"] as const)
+    it(`a writing commit in flight, then an invalid draft: the commit ${outcome}, the draft stays`, async () => {
       const change = vi.fn<Fn>();
       const a = deferred();
-      const s = deferred();
       render(
         <Inline
           change={change}
-          commit={async (next, details) => {
-            if (next === 8) {
-              try {
-                await a.promise;
-              } catch {
-                details.reject();
-              }
-              return;
-            }
-            try {
-              await s.promise;
-            } catch {
-              details.reject();
-            }
+          commit={async (_next, details) => {
+            await a.promise;
+            if (outcome === "rejects") details.reject();
           }}
         />,
       );
@@ -2413,112 +2329,21 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
       blur();
       typeText("0");
       blur();
-      return { change, a, s };
-    }
-    const dismisses = (change: ReturnType<typeof vi.fn<Fn>>) =>
-      change.mock.calls.filter(([, d]) => d.reason === "dismiss").map(([n]) => n);
-
-    it("S rejects, then A rejects: exactly one dismiss, of the saved number", async () => {
-      const { change, a, s } = setupOverlap();
-      await act(async () => s.reject(new Error("s")));
-      await flushMicrotasks(2);
-      await act(async () => a.reject(new Error("a")));
-      await flushMicrotasks(2);
-      expect(dismisses(change)).toEqual([5]);
-      expect(input().value).toBe("5");
-    });
-
-    it("A rejects, then S rejects: exactly one dismiss, of the saved number", async () => {
-      const { change, a, s } = setupOverlap();
-      await act(async () => a.reject(new Error("a")));
-      await flushMicrotasks(2);
-      await act(async () => s.reject(new Error("s")));
-      await flushMicrotasks(2);
-      expect(dismisses(change)).toEqual([5]);
-      expect(input().value).toBe("5");
-    });
-
-    it("S rejects, then A resolves: one dismiss, of A, once A is written", async () => {
-      const { change, a, s } = setupOverlap();
-      await act(async () => s.reject(new Error("s")));
-      await flushMicrotasks(2);
-      expect(dismisses(change)).toEqual([]);
       await act(async () => a.resolve());
       await flushMicrotasks(2);
-      expect(dismisses(change)).toEqual([8]);
-      expect(input().value).toBe("8");
+      expect(heard(change)).toEqual(
+        outcome === "resolves"
+          ? [[8, "activate"]]
+          : [
+              [8, "activate"],
+              [5, "dismiss"],
+            ],
+      );
+      expect(input().value).toBe("0");
+      expect(hidden().value).toBe("0");
+      key("Escape");
+      expect(input().value).toBe(outcome === "resolves" ? "8" : "5");
     });
-  });
-
-  // #270 safety net (use-step-commit.ts, SC11): a stateless rejection reports the end of its
-  // kept draft only when no writing commit began after it. A writing commit that does not drop the
-  // kept draft: the release of a hold that was held while the draft was typed and committed.
-  it("a kept draft S, then a hold's release commits W (the draft stays), S rejects, W resolves: no dismiss notice", async () => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const change = vi.fn<Fn>();
-    const s = deferred();
-    const w = deferred();
-    const commit = vi.fn<CommitFn>(async (next, details) => {
-      if (next === 0) {
-        try {
-          await s.promise;
-        } catch {
-          details.reject();
-        }
-        return;
-      }
-      await w.promise;
-    });
-    render(<Inline change={change} commit={commit} />);
-    // The press steps 5 → 6 and holds; the text typed meanwhile is out of range (min 1).
-    pointer("pointerDown", inc());
-    expect(input().value).toBe("6");
-    typeText("0");
-    key("Enter");
-    await flushMicrotasks();
-    expect(commit.mock.calls.map(([n]) => n)).toEqual([0]);
-    pointer("pointerUp", inc());
-    await flushMicrotasks();
-    expect(commit.mock.calls.map(([n]) => n)).toEqual([0, 6]);
-    await act(async () => s.reject(new Error("s")));
-    await flushMicrotasks(2);
-    await act(async () => w.resolve());
-    await flushMicrotasks(2);
-    expect(change.mock.calls.filter(([, d]) => d.reason === "dismiss")).toEqual([]);
-    expect(input().value).toBe("6");
-  });
-
-  // #270 safety net (use-step-commit.ts `commitStateless`): the stateless dispatch holds `live` on
-  // screen, so it must show what is shown now, not an earlier gesture's value (here a + press
-  // whose commit was rejected). Today every path that changes the shown value also writes `live`
-  // (the rollback's "dismiss" step runs while the commit still holds), so this row pins the
-  // outcome rather than the `setLive` call (memo/developer/refactor-270-tests.md, SC9).
-  it("an invalid draft committed while its action pends shows the value, not an earlier rejected gesture's", async () => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const seen: NumberFieldState[] = [];
-    const s = deferred();
-    render(
-      <Inline
-        seen={seen}
-        commit={async (next, details) => {
-          if (next === 6) details.reject();
-          else await s.promise;
-        }}
-      />,
-    );
-    press(inc());
-    await flushMicrotasks(3);
-    expect(seen.at(-1)).toMatchObject({ value: 5, pending: false });
-    typeText("0");
-    key("Enter");
-    await flushMicrotasks();
-    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: true });
-    await act(async () => s.resolve());
-    await flushMicrotasks(2);
-    expect(seen.at(-1)).toMatchObject({ value: 5, text: "0", pending: false });
-  });
 });
 
 // #200, the consistency alignment (conventions 3.6, 4.1 rule 5, 9.5).

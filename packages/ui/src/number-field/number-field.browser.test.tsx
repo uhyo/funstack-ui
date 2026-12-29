@@ -22,7 +22,7 @@ import { NumberField } from "./index.js";
 import type { NumberFieldRootProps, NumberFieldValueChangeDetails } from "./index.js";
 import { spyViewTransitions } from "../__tests__/browser-helpers.js";
 
-type Fn = (next: number | null, details: NumberFieldValueChangeDetails) => unknown;
+type Fn = (next: number | null, details: Omit<NumberFieldValueChangeDetails, "valid">) => unknown;
 
 function Fixture(props: Partial<NumberFieldRootProps>) {
   return (
@@ -297,8 +297,7 @@ describe("NumberField (browser)", () => {
     await user.type(input(), "0");
     await user.tab();
     await flushMicrotasks();
-    expect(commit).toHaveBeenCalledTimes(1);
-    expect(commit.mock.calls[0]![1].valid).toBe(false);
+    expect(commit).not.toHaveBeenCalled();
     expect(input().value).toBe("0");
     expect(hidden().value).toBe("0");
     expect(input().validationMessage).toBe(hidden().validationMessage);
@@ -313,7 +312,7 @@ describe("NumberField (browser)", () => {
     expect(hidden().value).toBe("5");
     expect(input().validity.valid).toBe(true);
     expect(screen.queryByTestId("error")).toBeNull();
-    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("Enter submits with the new value", async () => {

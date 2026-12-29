@@ -163,6 +163,7 @@ properties, `touch-action`) land on whichever element renders (owned keys, conve
 | step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; every run's rejection is reported (conventions 2.4). No state of its own. |
 | `gestureThumb` | Root, `useState<number \| null>` | the thumb a captured pointer moves (`null`: no pointer captured) | urgent | `dragging = gestureThumb !== null`; `data-dragging`, and `data-dragging` on that Thumb. Keyboard is never "dragging". |
 | `stepHeld` | Root, `useState<boolean>` | a step was taken and its gesture's commit has not been dispatched yet | urgent | Library-owned, internal. Set by every step except the `"dismiss"` revert, cleared by the commit (in the same batch as the dispatch, whose pending state takes over). Keeps `live` on screen between a key's native `input` and `change` when no step transition runs (2.2). |
+| `kept` | Root (`useStepCommit`), `useState<boolean>` | `live` is a value a commit left unsaved, because a Field's `validate` refused it | urgent | Library-owned, internal. Keeps `live` on screen after the gesture. `state.unsaved` and `data-unsaved` are `kept` and `live` different from the optimistic value. Cleared by a commit that dispatches, a gesture back to the saved value, Escape on a thumb, a reset to the saved value, `disabled` / `readOnly`, and a parent that adopts the value (2.3). |
 | `pendingThumb` | Root, `useState<number \| null>` | the thumb the latest step or commit was for | urgent | `data-pending` on that Thumb while the Root is pending; `null` for platform dispatches. |
 | `pending` | Root | step or commit transition in flight | | `stepPending || commitPending`. Includes the Suspense wait of a step's render (a controlled parent's list loading). |
 | focus | DOM | | | Browser-owned. The library calls `focus()` only on the thumb a track press moved. |
@@ -258,7 +259,13 @@ for it. Consequences of a `valueCommitAction`, documented on the component page:
   `valid`. The thumbs stay where the user left them (the Root keeps `live`), the Root carries
   `data-unsaved` and `state.unsaved` is `true`, and the Field shows its error. The next
   gesture starts from there; Escape on a thumb, a form reset, `disabled` or `readOnly` returns
-  to the saved value, with one `"dismiss"` step on the change channel.
+  to the saved value, with one `"dismiss"` step on the change channel. Escape consumes the key
+  (conventions 15). If the value becomes valid with no further gesture, the library commits it
+  (conventions 3.3.1 rule 6). A gesture that ends on the saved value commits nothing. A commit that was
+  pending and fails leaves the thumbs on the unsaved value. A parent that adopts every step
+  holds the refused value itself: nothing is unsaved, the Field still shows its error, and the
+  slider follows the parent's next value. The library writes the inputs before it asks the Field
+  for the error: react-dom writes them only at the commit.
 - A gesture while a save is pending (conventions 2.5): its commit waits for that save, and of
   several the newest; the last commit's value is what lands. While a `valueChangeAction` call
   is unsettled, later steps show at once and only the newest is passed to it.
@@ -297,6 +304,9 @@ A gesture records the shown value it began at:
   same batch as the dispatch, whose pending state holds `live` from here.
 - Dispatches nothing when no gesture was open (a trailing native `change`) or the reached value
   equals the value the gesture began at (a drag out and back).
+- From a kept value (2.3) the comparison is with the saved value, not with the value the gesture
+  began at.
+- An invalid value dispatches nothing and is kept (2.3).
 - Otherwise sets `pendingThumb` and dispatches `fromArray(reached)` through
   `useControllableAction` with `{ reason, thumb }`.
 
@@ -335,8 +345,8 @@ export interface SliderValueChangeDetails extends ActionDetails {
    * JS-normalised key).
    * "platform": a form reset (the `reset` event) or a value found in the inputs at mount
    * (`undefined`).
-   * "dismiss": the commit action rejected and the slider reverted to the committed value
-   * (uncontrolled mode; `undefined`).
+   * "dismiss" (`undefined`): the saved value is shown again. The commit action rejected
+   * (uncontrolled mode), or a value kept because it was invalid ended without a step (2.3).
    */
   readonly reason: ChangeReason;
   /** Index of the thumb that moved; `null` on a platform path or a revert, where several may change. */
@@ -344,8 +354,6 @@ export interface SliderValueChangeDetails extends ActionDetails {
 }
 
 export interface SliderValueCommitDetails extends ActionDetails {
-  /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
-  readonly valid: boolean;
   /**
    * "activate": a gesture ended (`details.event` is the native `change` event for a key press,
    * the `pointerup` / `pointercancel` / `lostpointercapture` for a drag, the `keydown` for a
@@ -361,6 +369,8 @@ export interface SliderRootState<T extends SliderValue = number> {
   readonly value: T;
   /** `value` as an array, one entry per thumb, in thumb order. */
   readonly values: readonly number[];
+  /** The thumbs show a value that was not saved, because `validate` refused it (`data-unsaved`, 2.3). */
+  readonly unsaved: boolean;
   /** A step or commit dispatched through this Slider is in flight. */
   readonly pending: boolean;
   /** A pointer is captured on a thumb. */
@@ -666,6 +676,7 @@ renders is the number the DOM holds and `FormData` posts (research §1):
 
 | Attribute | Root | Track | Indicator | Thumb | Meaning |
 | --- | --- | --- | --- | --- | --- |
+| `data-unsaved` | `state.unsaved` (2.3) | | | | conventions 3.3.1 rule 9 |
 | `data-pending` | while any step (with a `valueChangeAction`) or commit is in flight | | | while the Root is pending and this thumb is `pendingThumb` | conventions 4.3: owner and the trigger the user acted on |
 | `data-dragging` | while a pointer is captured | | | on the captured thumb | urgent; keyboard never sets it |
 | `data-orientation` | `horizontal` / `vertical` | same | same | same | |

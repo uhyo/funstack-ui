@@ -503,7 +503,7 @@ function describeOverlayClosePartRows<D extends OverlayDetailsLike>(
       });
 
       // #158: native `disabled` wins over the pending `aria-disabled`.
-      it("pending and then disabled: native disabled, no aria-disabled", async () => {
+      it("pending and then disabled while focused: aria-disabled; after the blur: native disabled, no aria-disabled", async () => {
         const user = setupUser();
         const action = vi.fn<Action>();
         const work = deferred();
@@ -521,6 +521,10 @@ function describeOverlayClosePartRows<D extends OverlayDetailsLike>(
         expect(part()).toHaveAttribute("aria-disabled", "true");
         rerender(ui(true));
         expectPending(part());
+        // Disabled while focused (button.md 5.3, #329).
+        expect(part()).not.toBeDisabled();
+        expect(part()).toHaveAttribute("aria-disabled", "true");
+        await act(async () => part().blur());
         expect(part()).toBeDisabled();
         expect(part()).not.toHaveAttribute("aria-disabled");
         await act(async () => work.resolve());

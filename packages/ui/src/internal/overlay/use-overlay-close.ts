@@ -13,7 +13,7 @@ import { useElementCheck } from "../use-element-check.js";
 import { usePureTrigger } from "../action/use-pure-trigger.js";
 import { callAction } from "../action/call-action.js";
 import { useOwnerRequest } from "../action/use-owner-request.js";
-import { availability, disabledButton, rendersButton, useRender } from "../use-render.js";
+import { availability, disabledButton, rendersButton, useButtonRender } from "../use-render.js";
 import type { DataAttributes } from "../use-render.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -157,7 +157,7 @@ export function useOverlayClose<Details extends ActionDetails>(
     "data-disabled": dataAttr(disabled),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, OverlayCloseState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, OverlayCloseState>({
     defaultElement: "button",
     render,
     state: { pending, disabled },

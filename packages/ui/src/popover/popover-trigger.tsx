@@ -4,7 +4,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
-import { availability, useRender } from "../internal/use-render.js";
+import { availability, useButtonRender } from "../internal/use-render.js";
 import { usePopoverContext } from "./popover-context.js";
 
 /**
@@ -91,7 +91,7 @@ export function PopoverTrigger({
     alwaysFocusable: toolbar !== null,
   });
 
-  return useRender<ComponentPropsWithRef<"button">, PopoverTriggerState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, PopoverTriggerState>({
     defaultElement: "button",
     render,
     state,

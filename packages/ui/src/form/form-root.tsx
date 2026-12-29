@@ -1,5 +1,6 @@
 "use client";
 import {
+  startTransition as startSeparateTransition,
   useCallback,
   useInsertionEffect,
   useLayoutEffect,
@@ -162,6 +163,41 @@ function sameData(a: FormData, b: FormData): boolean {
   );
 }
 
+/** The result of a submission as the props give it. */
+interface FormResult {
+  readonly errors: FormErrors | undefined;
+  readonly error: FieldErrorValue;
+}
+
+/**
+ * What a Form showed when it was unmounted, if its own submission gave it that (design 3.6.1). A
+ * Form that mounts with the same result is a new, empty form, and the errors are about values that
+ * are gone. Keyed by the `errors` object, or the action when there are no field errors.
+ */
+const leftWith = new WeakMap<object, FormResult>();
+
+function resultKey({ errors }: FormResult, action: unknown): object | null {
+  if (errors !== undefined && hasFieldErrors(errors)) return errors;
+  return typeof action === "function" ? action : null;
+}
+
+function hasFieldErrors(errors: FormErrors | undefined): boolean {
+  return hasFormError(errors, undefined);
+}
+
+/** By identity; two `errors` without an entry are the same. */
+function sameResult(a: FormResult, b: FormResult): boolean {
+  if (a.error !== b.error) return false;
+  return a.errors === b.errors || !(hasFieldErrors(a.errors) || hasFieldErrors(b.errors));
+}
+
+/** `result`, if it is what a Form was unmounted with. */
+function leftBehind(result: FormResult, action: unknown): FormResult | null {
+  const key = resultKey(result, action);
+  const left = key === null ? undefined : leftWith.get(key);
+  return left !== undefined && sameResult(left, result) ? left : null;
+}
+
 /**
  * A `<form>` that runs its function `action` itself after hydration (design/components/field-form.md
  * 3): `onSubmit` cancels the native submission, so react-dom neither runs the action nor schedules
@@ -185,8 +221,8 @@ function sameData(a: FormData, b: FormData): boolean {
  */
 export function FormRoot({
   action,
-  errors,
-  error,
+  errors: errorsProp,
+  error: errorProp,
   autoReset = true,
   whilePending = "ignore",
   method,
@@ -211,6 +247,34 @@ export function FormRoot({
   const fields = useRef(new Set<FormFieldRegistration>());
   const isFunction = typeof action === "function";
   const guards = isFunction && whilePending === "ignore";
+
+  // A result that an earlier Form was unmounted with is not shown (design 3.6.1), until the props
+  // change or a submission of this Form has a result, which can be the same one (`settled`).
+  const [settled, setSettled] = useState(false);
+  const result: FormResult = { errors: errorsProp, error: errorProp };
+  const [mountedWith] = useState(result);
+  const [stale, setStale] = useState(() => leftBehind(result, action));
+  if (stale !== null && (settled || !sameResult(stale, result))) setStale(null);
+  const errors = stale === null ? errorsProp : undefined;
+  const error = stale === null ? errorProp : undefined;
+  const left = useLatest({ result, action, settled });
+  // An insertion effect: its cleanup runs only at the unmount, not when `<Activity>` hides the form.
+  useInsertionEffect(
+    () => () => {
+      const { result, action, settled } = left.current;
+      const own = settled || (submission.current !== null && !sameResult(result, mountedWith));
+      const key = resultKey(result, action);
+      if (own && key !== null && hasFormError(result.errors, result.error)) {
+        leftWith.set(key, result);
+      }
+    },
+    [left, mountedWith],
+  );
+  // The Form that this one replaces (another `key`) was unmounted after this one rendered.
+  useLayoutEffect(
+    () => setStale(leftBehind(mountedWith, left.current.action)),
+    [mountedWith, left],
+  );
   const latest = useLatest({ errors, error, autoReset, failed });
 
   // The guard of `whilePending` (design 3.6). Written synchronously, so two submits in one task
@@ -349,10 +413,13 @@ export function FormRoot({
             uncountRun();
           }
           release(id);
+          // Commits with the result, which this action still holds back.
+          startSeparateTransition(() => setSettled(true));
         } else {
           // A `useActionState` dispatch returns nothing: its work is this transition's.
           counts.set(id, countPending());
           setCommittedRun(id);
+          setSettled(true);
         }
       } catch (error) {
         // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
@@ -426,6 +493,10 @@ export function FormRoot({
   const onPendingChange = useCallback(
     (next: boolean, data: FormData | null) => {
       setStatusPending(next);
+      // A submission that React runs: joins its action, so it commits with the result.
+      if (next && submission.current?.intercepted !== true) {
+        startSeparateTransition(() => setSettled(true));
+      }
       if (!next) uncount(REPLAYED);
       else if (submission.current === null) {
         begin(REPLAYED, data);

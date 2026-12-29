@@ -116,6 +116,21 @@ export interface FieldContextValue {
    * appear in one commit. Not a constraint: no slot write, no focus, no `dismissed` flag.
    */
   readonly reportRefusal: (message: string | undefined) => void;
+  /**
+   * The user committed an invalid value, which no commit action hears (conventions 3.3.1 rule 4;
+   * field-form.md 2.2). Shows the error as a submission attempt does, also where `:user-invalid`
+   * does not match yet. `speak`: focus is still in the control, so nothing else would say the
+   * message; `false` for a blur. A commit key passes its event: if it also submits the form, that
+   * attempt speaks.
+   */
+  readonly showCommitError: (speak: KeyboardEvent | boolean) => void;
+  /**
+   * Re-reads the control's validity: a constraint prop changed, which no event tells. Renders
+   * nothing when nothing changed.
+   */
+  readonly refresh: () => void;
+  /** The Field can show a message: a `Field.Error`, or a function `children` / `render`. */
+  readonly showsError: () => boolean;
 }
 
 export const FieldContext = createContext<FieldContextValue | null>(null);

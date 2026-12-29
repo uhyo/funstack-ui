@@ -184,8 +184,8 @@ export function NumberFieldPage() {
       <h4>Limits: min, max and step</h4>
       <p>
         <strong>A typed number is not corrected.</strong> If it is outside <code>min</code> and{" "}
-        <code>max</code> or does not fit the <code>step</code>, it stays as typed. The browser
-        reports the error on the visible input, and the form is not submitted until the user
+        <code>max</code> or does not fit a <code>step</code> that you set, it stays as typed. The
+        browser reports the error on the visible input, and the form is not submitted until the user
         corrects it. This is how a native number input works. To correct typed numbers, use
         controlled mode and set your state to the corrected number in <code>valueChangeAction</code>
         .
@@ -198,13 +198,10 @@ export function NumberFieldPage() {
         button is <code>disabled</code> when its next step would change nothing.
       </p>
       <p>
-        <strong>Both actions are also called for an invalid number.</strong>{" "}
-        <code>details.valid</code> is then <code>false</code>. If your action must not save such a
-        number, return early: <code>if (!details.valid) return;</code>. See{" "}
-        <a href="/components/field#details-valid">details.valid</a>.
-      </p>
-      <p>
-        <strong>In an uncontrolled field, an invalid typed number stays a draft:</strong>
+        <strong>
+          <code>valueCommitAction</code> is never called with an invalid number.
+        </strong>{" "}
+        The number stays on screen as a draft instead:
       </p>
       <ul>
         <li>
@@ -214,22 +211,35 @@ export function NumberFieldPage() {
         </li>
         <li>
           A second blur or Enter without an edit does nothing. When the user corrects the number and
-          commits, it is saved as usual. A step starts from the typed number and replaces it.
+          commits, it is saved as usual. A step starts from the number on screen.
+        </li>
+        <li>
+          If the number becomes valid without an edit, for example because you raise{" "}
+          <code>max</code>, the error goes away and the number is saved.
         </li>
         <li>
           Escape, <code>disabled</code> and <code>readOnly</code> drop the draft, and the field
-          shows the saved number. The same happens if <code>valueCommitAction</code> calls{" "}
-          <code>details.reject()</code>. A form reset drops the draft too.
+          shows the saved number. A form reset drops the draft too.
         </li>
         <li>
-          When the saved number shows again, <code>valueChangeAction</code> is called with it, with{" "}
-          <code>{'reason: "dismiss"'}</code>. A total that you calculate in this action is therefore
-          always right.
+          The same holds for a step to a number that the <code>validate</code> of a Field rejects,
+          and for a form reset to an invalid number.
         </li>
       </ul>
       <p>
-        In a controlled field, your code decides. If you do not adopt the number, the field shows
-        the old one.
+        <code>valueChangeAction</code> is not called with an invalid typed number either. It is
+        called for every step, with <code>details.valid</code>. When the field goes back from such a
+        step to the saved number, the action is called with that number and{" "}
+        <code>{'reason: "dismiss"'}</code>. A total that you calculate in this action is therefore
+        always right.
+      </p>
+      <p>
+        <strong>
+          Without a <code>step</code>, every number is valid.
+        </strong>{" "}
+        The keys and the buttons then change the number by <code>1</code>, and the user can still
+        type <code>1.5</code>. Set <code>step</code> to accept only the numbers that fit it. The{" "}
+        <code>defaultValue</code> must fit it too.
       </p>
       <h4 id="a-refused-commit-that-keeps-the-draft">Keep the number after a failed save</h4>
       <CodeBlock>{`<NumberField.Root
@@ -318,9 +328,8 @@ export function NumberFieldPage() {
           {
             name: "step",
             type: "number",
-            default: '1 (0.01 for style "percent")',
             description:
-              "The size of a step, counted from `min` or `0`. Also validates a typed number.",
+              'The size of a step, counted from `min` or `0`. A typed number must fit it. Without it, a step is `1` (`0.01` for style `"percent"`), and every number is valid.',
           },
           {
             name: "largeStep",
@@ -394,7 +403,7 @@ export function NumberFieldPage() {
           "`role`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field. The group has no name. You can pass an `aria-label` or `aria-labelledby`."
         }
         note={
-          'The details of both actions are `{ reason, source, valid, event }` (`NumberFieldValueChangeDetails` and `NumberFieldValueCommitDetails`).\n\n`reason` is `"activate"` for a change by the user. It is `"platform"` for a form reset and for a number typed before hydration. `valueChangeAction` also has `"dismiss"`, when the old number comes back.\n\n`source` is a `NumberFieldSource`: `"input"`, `"increment"`, `"decrement"`, `"keyboard"` or `"wheel"`. It is `null` if the change does not come from the user.\n\n`valid` is `true` if the field is valid with this number. For example, a typed `0` with `min={1}` has `valid: false` ([details.valid](/components/field#details-valid)). `event` can be `undefined`, for example for the repeats of a held button.'
+          'The details of `valueChangeAction` are `{ reason, source, valid, event }` (`NumberFieldValueChangeDetails`). The details of `valueCommitAction` are the same without `valid` (`NumberFieldValueCommitDetails`).\n\n`reason` is `"activate"` for a change by the user. It is `"platform"` for a form reset and for a number typed before hydration. `valueChangeAction` also has `"dismiss"`, when the old number comes back.\n\n`source` is a `NumberFieldSource`: `"input"`, `"increment"`, `"decrement"`, `"keyboard"` or `"wheel"`. It is `null` if the change does not come from the user.\n\n`valid` is `true` if the field is valid with this number. It is `false` for a step that the `validate` of a Field rejects, and for a form reset to an invalid number ([details.valid](/components/field#details-valid)). `event` can be `undefined`, for example for the repeats of a held button.'
         }
       />
 

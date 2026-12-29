@@ -352,6 +352,8 @@ Rules for the element passed to `render` (same as Base UI):
   - When `disabled` and a pending pure trigger's `aria-disabled` (3.6) meet on a natively
     disabled element, native `disabled` wins and no `aria-disabled` is rendered
     (`pendingAriaDisabled` in the same module).
+  - **A native `disabled` that turns on while the element has focus waits for the blur**: the
+    part renders as in the `aria-disabled` branch until then (`useButtonRender`, 3.6).
 - Library-controlled attributes (`role`, `aria-*` *state* the part computes such as
   `aria-pressed` / `aria-selected`, `id` wiring, `data-*` state) win over the element's, with one
   carve-out: ARIA id-reference lists (`aria-labelledby`, `aria-describedby`, `aria-controls`,
@@ -1290,11 +1292,11 @@ The contract:
 
     A copy of `details` (`{ ...details }`) has no `reject`, as it has no `event`. The function
     does not depend on `this`: `({ reject }) => …` works.
-11. **With `details.valid`** (2.2). The two compose into the two things an inline-save action
-    can do with an invalid value: `if (!details.valid) return;` keeps what the user entered in
-    the control and saves nothing (the Field shows why); `if (!details.valid) return
-    details.reject();` puts the saved value back. Invalid typed text never reaches an action
-    (3.3.1).
+11. **With `details.valid`** (2.2; change actions only, a commit action is never called with an
+    invalid value, 3.3.1). The two compose into the two things a change action that saves can do
+    with an invalid value: `if (!details.valid) return;` keeps what the user entered in the
+    control and saves nothing (the Field shows why); `if (!details.valid) return
+    details.reject();` puts the saved value back.
 12. **No state for it.** There is no `data-rejected`, no `state.error` and no error object held
     by the library: the action that calls `reject()` is the one that shows the message.
 13. **It always means "roll back"**, on the draft controls too: `reject()` on a TextField or a
@@ -1384,7 +1386,7 @@ The contract:
    - The user changed the text: a blur or the commit key commits it, as any draft.
    - The text is unchanged and the user presses **the commit key**: the same text is
      dispatched again. This is the retry. (An unchanged *invalid* kept draft is not dispatched
-     again, 3.3.1 rule 5: invalid text stays invalid, a failed save often does not stay
+     again, 3.3.1 rule 6: invalid text stays invalid, a failed save often does not stay
      failed.)
    - The text is unchanged and the field **loses focus**: nothing is dispatched and the draft
      stays. Tabbing through a form, or clicking into the field and out, must not run a failing
@@ -1392,7 +1394,7 @@ The contract:
    - The library never tries again by itself: every dispatch is a key press or an edit of the
      user's, so there is no loop. The commit key followed by a blur is one dispatch (the
      commit cleared the draft). There is no part or method that commits from outside.
-8. **What ends it** is what ends any kept draft (3.3.1 rule 4); the `unsaved` mark stays
+8. **What ends it** is what ends any kept draft (3.3.1 rule 5); the `unsaved` mark stays
    through an edit (3.3.1 rule 9). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop
    the draft: an application that makes a field read-only while it holds unsaved text discards
@@ -2187,14 +2189,47 @@ what the user (or the browser) entered, as a kept draft.
    an invalid value is a commit attempt: the Field shows its error as after a submission
    attempt, also for the commit key, where there was no blur, and with a `Field.Error` mounted
    it speaks the message on the control (`ariaNotify`), since focus is already there. A blur
-   shows the error and speaks nothing, as before (field-form.md 4.2). Outside a Field the
+   shows the error and speaks nothing, as before (field-form.md 4.2).
+   A step or a Slider gesture speaks it when the error appears, not again at each step from
+   there, and leaves focus where it is. In development, the first refusal that nobody can see logs one
+   piece of advice per control (`console.warn`, 9.5): no Field, or a Field without a mounted
+   `Field.Error`. Not where the consumer may show it: a function `children` or `render` of the
+   Field or of the control, `aria-errormessage`, or an `aria-describedby` that names more than the
+   Field's own parts. A `"platform"` commit is no attempt: right after a form
+   reset the Field shows no error, as for any reset field. Outside a Field the
    marks are `data-unsaved` and the browser's pseudo-classes.
 5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
    marked unsaved, rule 9); Escape (reverts to the saved value, as for any draft); a later
    commit that is dispatched; a step (NumberField: the draft is its base, as always); a form
-   reset to a valid value; `disabled` or `readOnly` turning on.
-6. **A commit of a kept draft that has not changed and is still invalid does nothing more.** If it
-   has become valid meanwhile (another field changed, a prop changed) it is a normal commit.
+   reset to a valid value; `disabled` or `readOnly` turning on; a controlled parent that adopts
+   the number of a step or a Slider gesture (the value is the parent's then, and nothing is
+   unsaved).
+6. **A commit of a kept draft that has not changed and is still invalid does nothing more.**
+   **A refused value that becomes valid without another edit is committed by the library**, once:
+   another field changed, a constraint prop changed, or `validate` did. (The user committed it
+   already; the error would go away and the page would look saved.)
+   - `reason` (and `source`, `thumb`) are those of the refused attempt; `event` is `undefined`.
+     Nothing is spoken for it.
+   - Not while the user has edited since the attempt or a gesture is open, and not after rule 5
+     ended the draft.
+   - **It waits while the user is in the middle of something**, anywhere in the document, with or
+     without a form: `1` on the way to `12`, or a slider passing through, may accept this value for
+     one moment. In the middle means: typing in another field (an `input` with no `change` or blur
+     since, and focus still there), a pointer held down (the primary button or a finger), a key held
+     down outside the control. It is checked when that ends, and after each commit of the control. The
+     other control's own commit comes first; a release is checked before its `click`, which may
+     unmount the control.
+   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, all of
+     it with the window's blur, and typing when the field is removed or loses focus without an event.
+     `internal/user-activity.ts` has one set of listeners per document, only while a control has a
+     draft or a refused value.
+   - A control that is unmounted in the same instant as the correction may lose the late commit: there
+     is no control any more to commit it.
+   - A check that finds the value invalid writes nothing, and a commit ends the kept value, so a
+     `validate` that is a new function at every render causes neither a loop nor a second call.
+     The check also refreshes the Field, so the message of a changed constraint is the new one.
+   - Also Slider and OTPField (`completeAction` runs; `submitOnComplete` submits nothing then).
+   - `internal/form/use-late-commit.ts`.
    (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
    again, a blur does not, 2.4.2.)
 7. **Every reason, every way to commit.**
@@ -2401,6 +2436,19 @@ them, and that holds for whatever library part the control is: `Button`, `Toggle
 click cancelled and its invoker attributes removed. Outside a Toolbar nothing changes: a
 standalone `Toggle` or `ToggleGroup.Item` is natively disabled. A consumer's own natively
 disabled element inside a Toolbar is the consumer's choice and is not an item (3.10).
+
+**A button-like part that is disabled while it has focus keeps the focus.** Where the branch of
+1.2 is native `disabled` and the element is focused when it turns on (the part's own `disabled`,
+its owner's, NumberField's bound), the part renders `aria-disabled="true"`, `data-disabled`, no
+native `disabled` and no invoker attributes until focus leaves the element or `disabled` ends;
+the click is cancelled meanwhile (3.6.2), so Enter, Space and a submission by it do nothing.
+Then native `disabled`. A blur of the window, which leaves the element active, changes nothing. A server render
+and the hydration render are not affected. Every part that spreads `disabledButton`'s props renders with
+`useButtonRender` (`internal/use-render.tsx`), which does this. Of parts composed on one element
+the innermost does it. Consequence: `:disabled` does not match for that time; style
+`[data-disabled]`. Native form controls (Checkbox, TextField, ...) are the platform's. So is a
+part in a native `<fieldset disabled>`: the fieldset disables the element itself, the part does not
+know, and focus is lost.
 
 **Disabled is not submitted.** A disabled form control contributes nothing to `FormData`, the
 HTML rule, whatever element carries its value: a component that submits through hidden inputs
@@ -4975,9 +5023,8 @@ fact handler, so in library mode none has a `"fact"` entry.
   press, a NumberField's edit or held step button, a TextField's edit from the first keystroke
   to the blur or the commit key. The steps (`valueChangeAction` of Slider and NumberField) have
   no entry, and neither has the `"dismiss"` step that reverts a rejected commit.
-- **A commit that writes nothing is still one entry**: the commit of an invalid typed draft
-  (3.3.1) calls the commit action and keeps the draft, so it is logged, also on a control with
-  no commit action (the action would be called).
+- **A commit of an invalid value has no entry** (3.3.1): nothing is dispatched, with or without a
+  commit action.
 - **Two states, two entries.** A pick in a Combobox that closes its popup is a `value` request
   and an `open` request; a `Menu.CheckboxItem` that closes its menu is a `checked` request and
   the menu's `open` request. A Tree row logs `open` and `value` apart.

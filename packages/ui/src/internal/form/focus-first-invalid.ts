@@ -3,8 +3,8 @@ import { announce } from "../announce.js";
 import { sortByDocumentOrder } from "../dom-order.js";
 
 interface Batch {
-  /** The elements whose `invalid` event was collected (a group's members, not its target). */
-  readonly sources: Set<Element>;
+  /** What was collected: the elements whose `invalid` fired (a group's members, not its target). */
+  readonly sources: Set<object>;
   readonly targets: HTMLElement[];
   /** The message each target's Field shows, for the announcement when focus does not move. */
   readonly messages: Map<HTMLElement, string>;
@@ -35,11 +35,14 @@ let batch: Batch | null = null;
  * attempt comes before the timer (two attempts in one task, or a test that does not yield to
  * timers between them). Joining the old batch would compare focus with the old attempt's.
  *
+ * A Field also adds its control for a commit of invalid text by a key (`showCommitError`), with a
+ * source of its own: if the key submits the form as well, the message is spoken once.
+ *
  * Skips the focus when focus moved during the attempt to an element that is not one of the
  * collected targets: a plain `<input required>` with no Field kept the platform's behaviour
  * (bubble and focus), and the library does not fight it.
  */
-export function collectInvalid(target: HTMLElement | null, message: string, source: Element): void {
+export function collectInvalid(target: HTMLElement | null, message: string, source: object): void {
   if (target === null) return;
   if (batch !== null && batch.sources.has(source)) batch = null;
   if (batch === null) {

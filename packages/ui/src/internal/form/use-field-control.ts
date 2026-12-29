@@ -74,6 +74,8 @@ export interface FieldControlBinding {
    * the message is not used, with no warning (conventions 2.4.2).
    */
   readonly reportRefusal: (message: string | undefined) => void;
+  /** `FieldContextValue.showCommitError`; a no-op outside a Field. */
+  readonly showCommitError: (speak: KeyboardEvent | boolean) => void;
 }
 
 function ignoreRefusal(): void {}
@@ -152,6 +154,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
   const field = use(FieldContext);
   const registerControl = field?.registerControl;
   const reportRefusal = field?.reportRefusal ?? ignoreRefusal;
+  const showCommitError = field?.showCommitError ?? ignoreRefusal;
   // A control that leaves its Field takes its refusal message with it.
   useEffect(() => () => reportRefusal(undefined), [reportRefusal]);
   // Registered resolved: the Field bars the control from validation whichever of the two set it.
@@ -198,6 +201,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
       attributes: {},
       state: undefined,
       reportRefusal,
+      showCommitError,
     };
   }
 
@@ -222,6 +226,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     attributes,
     state,
     reportRefusal,
+    showCommitError,
   };
 }
 

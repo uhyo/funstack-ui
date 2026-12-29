@@ -98,6 +98,12 @@ export function boundValue(which: "min" | "max", bounds: StepBounds): number | u
   return roundTo(gridMax(max, min ?? 0, step), decimalsFor(bounds));
 }
 
+/** `value` is a whole number of steps from the base, as the native `step` constraint asks. */
+export function isOnGrid(value: number, { min, step }: StepBounds): boolean {
+  const index = (value - (min ?? 0)) / step;
+  return Math.abs(index - Math.round(index)) <= EPSILON * Math.max(1, Math.abs(index));
+}
+
 /** The next step in `direction` would change nothing (a button at its bound). Empty never is. */
 export function isAtBound(value: number | null, direction: 1 | -1, bounds: StepBounds): boolean {
   if (value === null) return false;

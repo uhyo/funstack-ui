@@ -89,9 +89,9 @@ export interface DialogRootProps {
    * already `false` (uncontrolled). A dismissal while a part's close is in flight is reported at
    * once and supersedes that close.
    *
-   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
-   * promise is not waited for. A parent that keeps `open={true}` gets the dialog re-opened. May return a promise (a Server Function); a rejection or a throw
-   * goes to `reportError`.
+   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the dialog
+   * stays closed until it settles, so you may also set it after an `await`. A parent that keeps
+   * `open={true}` gets the dialog re-opened. A rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
   /**

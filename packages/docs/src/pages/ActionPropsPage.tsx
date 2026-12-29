@@ -536,9 +536,9 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
       </h3>
       <p>
         <code>details.valid</code> says whether the requested value passes the control's validation.
-        Every value action of a form control has it, whatever the <code>reason</code>: Checkbox,
-        Switch, RadioGroup, CheckboxGroup, Select, MultiSelect, Combobox, TextField, NumberField,
-        Slider, and the <code>completeAction</code> of an OTPField. Other actions and{" "}
+        Every change action of a form control has it, whatever the <code>reason</code>: Checkbox,
+        Switch, RadioGroup, CheckboxGroup, Select, MultiSelect, Combobox, and the{" "}
+        <code>valueChangeAction</code> of a NumberField or Slider. Other actions and{" "}
         <code>on*</code> handlers do not have it.
       </p>
       <p>
@@ -548,35 +548,20 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         <code>validate</code>. A server error does not count, because it is about a value that was
         already submitted.
       </p>
-      <CodeBlock>{`<TextField
+      <CodeBlock>{`<Select.Root
   required
-  defaultValue={task.title}
-  valueCommitAction={async (next, details) => {
+  defaultValue={task.owner}
+  valueChangeAction={async (next, details) => {
     if (!details.valid) return; // nothing saved
-    await saveTitle(next);
+    await saveOwner(next);
   }}
-/>`}</CodeBlock>
+>`}</CodeBlock>
       <p>
-        The component calls the action for an invalid value too, so an action that saves must check{" "}
-        <code>details.valid</code> itself. A Server Function that you pass directly also receives
-        it.
+        The component calls a change action for an invalid value too, so an action that saves must
+        check <code>details.valid</code> itself. A Server Function that you pass directly also
+        receives it. After an early return, an uncontrolled control keeps the value that the user
+        chose. A controlled one goes back to the old value.
       </p>
-      <p>What an early return does depends on the component:</p>
-      <ul>
-        <li>
-          In an <strong>uncontrolled</strong> component, the control keeps the value that the user
-          entered, and nothing is saved.
-        </li>
-        <li>
-          In a <strong>controlled</strong> component, a value that you do not adopt rolls back.
-        </li>
-        <li>
-          In an uncontrolled <a href="/components/text-field">TextField</a> or{" "}
-          <a href="/components/number-field">NumberField</a>, the invalid text stays as a draft. The
-          component's value does not change, so a save that fails later still rolls back to the last
-          valid value.
-        </li>
-      </ul>
       <p>
         To put the saved value back instead,{" "}
         <a href="#reject-valid">
@@ -584,6 +569,19 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         </a>
         .
       </p>
+      <h4 id="commit-valid">A commit action gets only valid values</h4>
+      <p>
+        The <code>valueCommitAction</code> of a <a href="/components/text-field">TextField</a>,{" "}
+        <a href="/components/number-field">NumberField</a> or{" "}
+        <a href="/components/slider">Slider</a> and the <code>completeAction</code> of an{" "}
+        <a href="/components/otp-field">OTPField</a> are never called with an invalid value. The
+        control keeps the value on screen with <code>data-unsaved</code> (an OTPField has no such
+        attribute), and the Field around it shows the error. If the value becomes valid without an
+        edit, for example because another field changed, the action is called when the user has
+        finished that change. These actions need no check, and their <code>details</code> have no{" "}
+        <code>valid</code>.
+      </p>
+      <CodeBlock>{`<TextField required defaultValue={task.title} valueCommitAction={saveTitle} />`}</CodeBlock>
 
       <h3>What happens on a click</h3>
       <p>A click on a component with an action prop runs in this order:</p>
@@ -1280,15 +1278,14 @@ useEffect(() => {
         With <code>details.valid</code>
       </h4>
       <p>
-        An action that saves can do one of two things with an invalid value. It can return early,
-        which keeps the value in the control and saves nothing. Or it can call{" "}
-        <code>details.reject()</code>, which puts the saved value back. In a text control, the first
-        keeps the text as a draft and the second drops it.
+        A change action that saves can do one of two things with an invalid value. It can return
+        early, which keeps the value in the control and saves nothing. Or it can call{" "}
+        <code>details.reject()</code>, which puts the saved value back.
       </p>
-      <CodeBlock>{`valueCommitAction={async (next, details) => {
-  if (!details.valid) return;                  // the text stays as a draft; the Field shows why
-  // or: if (!details.valid) return details.reject();   // the draft is dropped, the saved text is back
-  await saveTitle(next);
+      <CodeBlock>{`valueChangeAction={async (next, details) => {
+  if (!details.valid) return;                  // the control keeps the value; the Field shows why
+  // or: if (!details.valid) return details.reject();   // the saved value is back
+  await saveOwner(next);
 }}`}</CodeBlock>
 
       <h3 id="overlapping-actions">Overlapping actions: the latest intent wins</h3>

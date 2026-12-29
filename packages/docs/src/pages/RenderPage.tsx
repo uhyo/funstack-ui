@@ -112,7 +112,10 @@ export function RenderPage() {
       </ul>
       <p>
         An unavailable part has native <code>disabled</code> or{" "}
-        <code>{'aria-disabled="true"'}</code>. For a click, this means:
+        <code>{'aria-disabled="true"'}</code>. A button that has focus when it is disabled gets
+        native <code>disabled</code> only after focus leaves it, because the browser would otherwise
+        drop the focus. Style <code>[data-disabled]</code>, which matches in every case. For a
+        click, this means:
       </p>
       <ul>
         <li>

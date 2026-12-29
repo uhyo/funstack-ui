@@ -143,7 +143,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - **Every dispatch writes.** An invalid typed draft is not dispatched at all (conventions
   3.3.1): TextField and NumberField keep it and mark it unsaved themselves, in the event.
   `onReject` (any dispatch) runs when the action rejects, before the error is reported.
-- `dispatch(next, details, { keepDraft: true, onReject, onResolve })` (conventions 2.4.2, #300):
+- `dispatch(next, details, { keepDraft: true, onReject })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
   `reject`, served only with the opt-in, so every other action's `details.keepDraft` is
   `undefined`. `callAction` reads it at the settle with `reject()`: called, the action throws a
@@ -155,8 +155,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
   connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
   unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
-  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. `onResolve` runs when the action resolved, before the
-  uncontrolled write. A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored
   draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
   consumer's action through `callAction` again passes its own record (`useStepCommit`'s
@@ -424,6 +423,7 @@ packages/ui/src/internal/
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
+  user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free
   announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
   shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
   inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free
@@ -467,6 +467,7 @@ packages/ui/src/internal/
     use-details-log.ts    # useDetailsLog: the facts of a JS-free <details> (Collapsible.Root, Accordion.Item), its `click` and `toggle` listeners only under a provider (conventions 16.8)
     use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, replay, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
+    use-late-commit.ts    # useLateCommit: commits a refused value that became valid (conventions 3.3.1 rule 6); useRefusalAdvice (rule 4)
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)
     use-form-owner-event.ts # section 3.8; declares FormAssociatedElement
     use-native-checked.ts # section 3.8; also exports guardCheckableChange

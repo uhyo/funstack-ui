@@ -34,6 +34,8 @@ export interface NumberFieldContextValue {
   /** `inputmode="decimal"` rather than `"numeric"` (8.5). */
   readonly allowsFractions: boolean;
   readonly stepOnWheel: boolean;
+  /** The hidden input's `step`: the `step` prop, or `"any"` (no constraint) without one. */
+  readonly stepConstraint: number | "any";
   /** The hidden input's `defaultValue`: the reset target as `String(number)` or `""`. */
   readonly resetTargetText: string;
   /** Inside a `Field.Root`: `data-invalid` on the Root and the Input. */

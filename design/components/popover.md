@@ -714,8 +714,8 @@ export interface PopoverRootProps {
   /** Facts: the popover was closed without the library performing the close (Escape, a
    * click outside, a foreign invoker, script). Called synchronously with `false`, outside any
    * Transition, not awaited; a returned promise's rejection and a throw go to `reportError`.
-   * A controlled Root adopts it directly (`onOpenChange={setOpen}`, not after an
-   * `await`); a parent that keeps `open={true}` gets the popover re-shown.
+   * A controlled Root adopts it here (`onOpenChange={setOpen}`; a returned promise
+   * keeps it closed until it settles); a parent that keeps `open={true}` gets the popover re-shown.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
   children?: StateValue<ReactNode, PopoverRootState>;

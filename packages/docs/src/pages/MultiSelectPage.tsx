@@ -212,7 +212,7 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the listbox stays closed until the promise settles. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",

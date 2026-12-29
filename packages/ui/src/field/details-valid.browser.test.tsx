@@ -11,7 +11,6 @@ import { NumberField } from "../number-field/index.js";
 import { RadioGroup } from "../radio-group/index.js";
 import { Switch } from "../switch/index.js";
 import { TextField } from "../text-field/index.js";
-import type { TextFieldValueCommitDetails } from "../text-field/index.js";
 import { Field } from "./index.js";
 
 const valids = (fn: { mock: { calls: readonly (readonly unknown[])[] } }) =>
@@ -103,12 +102,8 @@ describe("details.valid in a real engine", () => {
     },
   );
 
-  it("TextField, the dogfood case with real keys: the early return keeps the error shown", async () => {
-    const save = vi.fn();
-    const action = vi.fn(async (next: string, details: TextFieldValueCommitDetails) => {
-      if (!details.valid) return;
-      save(next);
-    });
+  it("TextField, the dogfood case with real keys: nothing is saved and the error is shown", async () => {
+    const action = vi.fn(async (_next: string) => {});
     render(
       <Field.Root name="title" required>
         <Field.Label>Title</Field.Label>
@@ -122,8 +117,7 @@ describe("details.valid in a real engine", () => {
     await user.keyboard("{Enter}");
     await user.tab();
     await flushTasks(2);
-    expect(valids(action)).toEqual([false]);
-    expect(save).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
     expect(input.value).toBe("");
     expect(input.matches(":user-invalid")).toBe(true);
     expect(screen.getByTestId("error")).toHaveTextContent(input.validationMessage);
@@ -155,13 +149,13 @@ describe("details.valid in a real engine", () => {
       await user.keyboard("{Enter}");
       await flushTasks(2);
     }
-    // 0: rangeUnderflow; 4: stepMismatch (base 1, step 2); "": valueMissing; 5: valid.
-    expect(commit.mock.calls.map((c) => c[0])).toEqual([0, 4, null, 5]);
-    expect(valids(commit)).toEqual([false, false, false, true]);
+    // 0: rangeUnderflow; 4: stepMismatch (base 1, step 2); "": valueMissing; 5: valid. Only the
+    // valid one is committed (conventions 3.3.1).
+    expect(commit.mock.calls.map((c) => c[0])).toEqual([5]);
   });
 
   // #270 safety net (internal/form/validity.ts `nativeValid`, VA1): jsdom never sets `badInput`.
-  it('TextField type="number" with unparsable text: badInput, details.valid false', async () => {
+  it('TextField type="number" with unparsable text: badInput, not committed', async () => {
     const commit = vi.fn();
     render(
       <form>
@@ -177,7 +171,7 @@ describe("details.valid in a real engine", () => {
     expect(input.value).toBe("");
     await user.keyboard("{Enter}");
     await flushTasks(2);
-    expect(commit.mock.calls.map((c) => c[0])).toEqual([""]);
-    expect(valids(commit)).toEqual([false]);
+    expect(commit).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute("data-unsaved", "");
   });
 });

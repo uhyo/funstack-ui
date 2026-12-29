@@ -26675,3 +26675,155 @@ Step 1 of part 1 grows from small to medium: the `"platform"` and step-gesture b
 TextField, NumberField and `useStepCommit`, Slider's kept `live`, OTPField's check, and the
 Field's commit attempt. The stateless dispatch is still deleted. Test plan: the row "Invalid
 commit" of `testing.md` 10.1, rewritten for every way to commit.
+
+## 2026-12-29, #329 part 1: an async `onOpenChange` is waited for, implemented
+
+`dev/329b-1`. As designed in the entry above. `callUrgentHandler` returns a promise that resolves when
+the handler's has settled and its rejection was reported; the overlay Root waits for it as it does for
+`openChangeAction`. Three sentences still said the opposite and are corrected (3.9.4 "What is not waited
+for", 3.9.6, 3.9.13).
+
+It holds for every fact, also a part's close on a Root with `onOpenChange` alone (3.9.14), and with
+both callbacks. Changed row: `call-urgent-handler.test.ts` asserted that nothing is returned.
+`dialog-close-kept` row 4 passes unchanged. `dismissal-answer.browser.test.tsx` now runs its rows for
+parents that return a promise with `onOpenChange` too.
+
+## 2026-12-29, #329: a commit action is never called with an invalid value, implemented
+
+`dev/329b-1`. As in the entry of that name above; it needed these decisions, now in the documents:
+
+- **Who shows the error** (`field-form.md` 2.2, 2.5, 7.1): a control calls the Field's new
+  `showCommitError`. In all three engines Enter on an edited, invalid input already makes `:user-invalid`
+  match; Ctrl+Enter in a textarea, a step, a drag and a completed code do not. The mark is kept per
+  element until a reset.
+- **What is spoken**: the commit key every time; a step or a Slider gesture only when the error appears
+  (a held arrow would repeat it); a blur never; an Enter that also submits once. Focus never moves.
+- **A `"platform"` commit is no attempt** (conventions 3.3.1 rule 4): the field is `data-unsaved`, but
+  an error right after the user pressed "Reset" would contradict what a reset does to
+  `:user-invalid`.
+- **A parent that adopts every step ends the kept value** (rule 5). Otherwise a kept Slider value, or
+  a kept NumberField number, would hide the parent's later values.
+- **NumberField**: the `"dismiss"` notice also when a step from a kept number lands on the saved one,
+  and none for typed text. Found on the way and fixed: a `details.reject()` that settled while the
+  user was typing again removed the new text (walkthrough 5 already said it stays).
+- **TextField**: a click on a reset button runs the library's reset step before the engine wrote the text,
+  so the validity was that of the old text. The target is written first. `details.valid` had this
+  error before.
+- **Removed**: `DispatchOptions.stateless` and `onResolve`, `commitStateless`.
+
+**Rows changed.** All of them pinned the old rule: the action called with `valid: false`, an entry in the
+event log, a pending invalid commit, `data-unsaved` only from the settle, the platform text or
+step written although invalid, the early return `if (!details.valid) return` in an action, and
+`"valid":true` in the JSON of a commit's details. `event-log-privacy` and `event-log-states` (1
+each); `details-valid.test.tsx` (TextField 5, NumberField 5, Slider 2, OTPField 2, types 1) and
+`.browser` (3); `use-controllable-action.test.tsx` (the `stateless` and `onResolve` rows
+removed); `number-field.test.tsx`, `number-field-keep-draft.test.tsx`, `text-field.test.tsx`,
+`text-field-keep-draft.test.tsx` (the rows of #220 and the stateless rows of #300) and their
+browser files; `otp-field.test.tsx` and the TextField driver (the details' JSON);
+`slider.test.tsx` (the state has `unsaved`); `slider-readonly.test.tsx` (types). In
+`number-field.browser.test.tsx` "1,5 under de-DE" gets `step={0.5}`: 1.5 is a step mismatch with the
+default step, which was committed before. New: `invalid-commit.test.tsx` and
+`invalid-commit.browser.test.tsx` in `field/`.
+
+## 2026-12-29, #329: a button that is disabled while focused keeps focus, implemented for every part
+
+`dev/329b-1`. The design named Button. The cause is the same for every part that renders native
+`disabled` through `disabledButton`, so the rule moved to conventions 3.6 and holds for all of them
+(the overlay Triggers and Close parts, Form.Submit, Toggle, ToggleGroup.Item, Toast.Action and
+Close, the Combobox buttons, MultiSelect.Trigger, TagGroup.Remove, Grid.SortTrigger, NumberField's
+step buttons). They render with a new `useButtonRender` instead of `useRender`.
+
+- **Read from the document in a layout effect, not tracked with `onFocus` / `onBlur`**: the parts
+  need no handlers, and focus that arrived before hydration counts. The native `disabled` is in the
+  DOM for the time between two synchronous commits; Chromium and Firefox move the focus only when they render
+  (browser rows).
+- **Composed parts**: a `Dialog.Trigger` with `render={<Button disabled />}` is natively disabled by
+  both. If both kept the focus, the Trigger would stop passing `disabled` to the Button, whose
+  `state.disabled` would be `false`. The innermost keeps it (its effect runs first).
+- **Implicit submission** cannot reach such a submitter: Enter in a field means that focus is there, and
+  then the button is natively disabled.
+- The function form of `render` receives the same props, so it is covered.
+
+**Rows changed** ("pending and then disabled: native disabled, no aria-disabled"; the part is focused
+in all of them, so they now assert `aria-disabled` first and the native `disabled` after the blur):
+`button.test.tsx` 2 (#158), and the one row of `overlay-close-part-suite.tsx`, which runs for
+Dialog, AlertDialog, Drawer and Popover. New: the sweep "a part disabled while focused keeps focus" in
+`render-sweep.test.tsx`, "disabled while focused" in `button.test.tsx` and `button.browser.test.tsx`.
+
+## 2026-12-29, #329: a Form that is mounted again, implemented
+
+`dev/329b-1`. `field-form.md` 3.6.1 as designed, with what it left open:
+
+- **"Until it changes" is not enough.** A failed request usually gives the same string (`error:
+  "Server down"`), and an action can return one constant object. With identity alone the second
+  failure would never be shown in the new Form. So a settled submission of the new Form ends it too, unless it threw. The
+  mark is a transition update made after the action's `await`, so it commits with the result.
+- **"A submission that the unmounted Form made itself"** includes a submitter's own `formAction` and a
+  replayed one. A Form that is unmounted while its first submission is pending has no result yet,
+  so an error loaded with the page is not remembered then. A result that arrives after the unmount
+  shows at the next mount: nobody has seen it.
+- **An `errors` without an entry is no `errors`** (key and comparison).
+- **A new `key`** in the same commit is covered with a layout effect.
+- The known gap of a rebuilt `errors` object stays, and one more: with only an `error` and an
+  `action` that is a new function at every render, nothing identifies the result.
+
+No existing row changed. New: `form/form-remount.test.tsx`. The docs no longer say that
+`useActionState` must be inside the Popup.
+
+## 2026-12-29, #329: refused values, after the review of `dev/329b-1`
+
+Decided by the team lead on the review's findings. Corrects "an invalid value is not
+committed" in the entries above. Changed: conventions 3.3.1 rules 4 and 6, 3.6; number-field.md 5.5,
+5.6 and decisions 6, 11, 18; text-field.md, slider.md, otp-field.md; field-form.md 2.2, 3.6.1;
+button.md 5.3; testing.md "Invalid commit".
+
+- **NumberField refused numbers it had always saved.** `details.valid` was only information before, so
+  two defects of the constraint did not matter. (1) The engine counts steps from the `value`
+  attribute when `min` is absent, so `defaultValue={19.99}` refused `25`. The attribute now exists only
+  before hydration and during a reset. (2) The default `step` of `1` was a constraint nobody had asked
+  for. Without the prop there is none now; `9.99` in a currency field needs no `step`.
+  A consequence: a default off an explicit `step`'s grid is invalid without a `min` too.
+- **A refused value that becomes valid is committed.** Before, the error went away and nothing was
+  saved: Start and End, End refused, Start corrected. The rule "a later commit is a normal commit"
+  asked the user for a second blur they had no reason to make.
+- **When another field makes it valid**, the moment is that field's `change` or blur, not each
+  `input`: `1` typed on the way to `12`, or a number field cleared to retype it (`0`), would save a
+  value that the finished text refuses. Waiting also puts the other field's own commit first.
+- **OTPField is included** (the decision named TextField, NumberField and Slider): a refused code has the
+  same problem and no commit key to try again. It does not submit the form.
+- **One read, no state.** The check runs in a microtask after each commit of the control, because the Field
+  writes the validity of a new `validate` in an effect of its own.
+- **Raised `max`**: the Field did not know, since no event tells it. The check refreshes it.
+- **Not fixed**: a Button in a natively disabled `<fieldset>` still loses focus. The fieldset would
+  have to stay enabled.
+
+**Rows changed**: `number-field.test.tsx`: the hidden input's `step` is `"any"` without the prop; "defaultValue
+attribute is the reset target" now asserts the reset itself, since the attribute is there only during
+one. `number-field.browser.test.tsx`: the two typed-comma rows lost the `step={0.5}` that this branch
+had added. The two server HTML sweep snapshots: `step="any"`. New: `field/late-commit.test.tsx`,
+`field/late-commit.browser.test.tsx`.
+
+## 2026-12-29, #329: refused values, second review
+
+Decided by the team lead. Changed: conventions 3.3.1 rules 4 and 6; field-form.md 2.1, 4.1, 7.5;
+number-field.md 3.1, 5.5.
+
+- **`validate` outside a form got `""` for every value.** Harmless while `valid` was information; with
+  "an invalid value is not committed" a TextField without a form was never saved. It gets the Field's own
+  entries now. Built by hand: the platform constructs an entry list for a `<form>` only, and cloning the
+  controls into one loses a `<select>`'s choice. Without a `name` nothing changed: the controls post
+  several unnamed elements (NumberField has two inputs), so the value could not be told apart.
+- **"While the user types in another field of the form" was too narrow** (corrects the entry above). A page
+  without a form saved at `100` on the way to `15`, and a parent that adopts each step of a drag or
+  a held button saved in the middle of it. The rule is about the user, not about the form.
+- **The listeners start with the draft, not with the refusal.** The press that blurs the text, and with it
+  refuses it, begins earlier: a drag that starts there would not be known.
+- **A release is checked before its `click`.** Otherwise a click on "Close" after a correction would always
+  lose the late commit, which it did not before.
+- **A default off the grid** is misuse (`console.error`): the form cannot be submitted. It is never
+  silent for the user, since the visible input reports.
+- `details.valid` of a MultiSelect that is not `required` was computed without the rest of the form's data.
+
+**Rows changed**: `details-valid.test.tsx`, RadioGroup "inside a Field: validate for the requested
+value" pinned the empty `FormData` and expects `false` now. New: `field/validate-without-form.test.tsx`,
+`internal/user-activity.test.ts`, and rows in `field/late-commit*.test.tsx`.

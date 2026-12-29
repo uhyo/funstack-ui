@@ -93,8 +93,9 @@ export interface MenuRootProps {
    * Transition, and not awaited: nothing is pending and no view transition runs. A submenu reports
    * before its menu. Do not call `flushSync` in it.
    *
-   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
-   * promise is not waited for. A parent that keeps `open={true}` gets the menu re-opened. May return a promise; a rejection or a throw goes to `reportError`.
+   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the menu
+   * stays closed until it settles, so you may also set it after an `await`. A parent that keeps
+   * `open={true}` gets the menu re-opened. A rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, MenuOpenChangeDetails>;
   /**

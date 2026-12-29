@@ -218,7 +218,7 @@ export function DialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously and not awaited. In controlled mode, set your state in it, without `await`. If you keep `open`, the dialog is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously and not awaited. In controlled mode, set your state in it. If it returns a promise, the dialog stays closed until the promise settles. If you keep `open`, the dialog is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -571,6 +571,10 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           user activation. Ask about unsaved changes inside the dialog instead. For example, a
           "Discard…" button can be the Trigger of a nested confirm Dialog, whose{" "}
           <code>Dialog.Close action</code> does the work and closes the outer dialog.
+        </p>
+        <p>
+          A field that saves itself, such as a <a href="/components/text-field">TextField</a>, drops
+          text that is invalid when the dialog closes: the next open shows the saved text.
         </p>
       </Callout>
 

@@ -1,5 +1,5 @@
 "use client";
-import { addTransitionType, useCallback, useMemo, useRef, useState } from "react";
+import { addTransitionType, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createActionDetails } from "./action-details.js";
 import type { EventLogOptions } from "./event-log.js";
@@ -21,13 +21,16 @@ interface Boxed<V> {
   readonly value: V;
 }
 
+/** A step says whether its value is valid (conventions 2.2); a commit is only made of a valid one. */
+type StepFields<F> = F & { readonly valid: boolean };
+
 export interface StepCommitOptions<T, V, S, F extends object> {
   /** The controlled value (`undefined`: uncontrolled). */
   readonly controlled: T | undefined;
   readonly defaultValue: T | undefined;
   readonly initialValue: T;
   /** `valueChangeAction`: run in the step transition on every step. */
-  readonly stepAction: ChangeAction<T, F & ActionDetails> | undefined;
+  readonly stepAction: ChangeAction<T, StepFields<F> & ActionDetails> | undefined;
   /** `valueCommitAction`: the action of `useControllableAction`, once per gesture. */
   readonly commitAction: ChangeAction<T, F & ActionDetails> | undefined;
   /** What the consumer passed, when the two above are functions around it (Slider). */
@@ -47,17 +50,33 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   /** The no-op test of a step and of a commit (conventions 2.3 item 8). */
   readonly equals: (a: V, b: V) => boolean;
   /**
-   * The component's `details` fields for a step or a commit of `next` from `source`. Called
-   * in the event that dispatches, after `onStep` (so a control that writes its form value there
-   * can read it back: `details.valid`, field-form.md 7.5).
+   * The component's `details` fields for a step or a commit from `source`. A step's also get
+   * `valid`.
    */
-  readonly details: (reason: ChangeReason, source: S | null, next: V) => F;
+  readonly details: (reason: ChangeReason, source: S | null) => F;
+  /**
+   * Whether the control would be valid holding `next` (field-form.md 7.5): `details.valid` of a
+   * step, and what decides a commit. Called in the event that dispatches, after `onStep` (so a
+   * control that writes its form value there can read it back).
+   */
+  readonly isValid: (next: V) => boolean;
+  /**
+   * A gesture ended on an invalid value: no commit action is called (conventions 3.3.1 rule 7)
+   * and the control keeps what the user reached on screen.
+   */
+  readonly onInvalid: (next: V, source: S | null, reason: ChangeReason) => void;
+  /**
+   * The kept invalid value stays `live` in this hook (Slider) until `endKept`, the next commit, or
+   * a parent that adopts it. Otherwise `onInvalid` takes it over (NumberField's draft) and `shown`
+   * is the saved value.
+   */
+  readonly keepsLive: boolean;
   /** A pointer is captured (a drag, a held button): holds `live` on screen by itself. */
   readonly captured: boolean;
   /** Applied to every step's value before the no-op test (NumberField's rounding). */
   readonly normalize?: ((next: V) => V) | undefined;
   /** Called by a step that changed the value, before its action runs. */
-  readonly onStep?: ((next: V) => void) | undefined;
+  readonly onStep?: ((next: V, reason: ChangeReason) => void) | undefined;
   /** Called by a commit that dispatched, after the dispatch. */
   readonly onCommit?: ((next: V, source: S | null, reason: ChangeReason) => void) | undefined;
   /**
@@ -73,23 +92,6 @@ export interface StepCommitOptions<T, V, S, F extends object> {
     | undefined;
 }
 
-/** What a stateless commit's caller is told when it settles (`commitStateless`). */
-export interface StatelessCommitHandlers {
-  /**
-   * The action called `details.reject()`, before the rethrow: returns
-   * whether the caller dropped what the commit kept, having put the form value back to the shown
-   * value (the `"dismiss"` notice follows).
-   */
-  readonly onReject: () => boolean;
-  /**
-   * The action called `details.keepDraft(message?)`, threw or rejected: what the commit kept
-   * stays (2.4.2 item 11).
-   */
-  readonly onKept: (message: string | undefined) => void;
-  /** The action resolved. */
-  readonly onResolve: () => void;
-}
-
 export interface StepCommit<T, V, S> {
   /** What the control shows: `live` while held, else the optimistic value. */
   readonly shown: V;
@@ -99,6 +101,8 @@ export interface StepCommit<T, V, S> {
   readonly optimistic: T;
   /** The optimistic value, through `toShown`. */
   readonly optimisticShown: V;
+  /** `keepsLive`: what is shown is an invalid value that a commit left unsaved. */
+  readonly unsaved: boolean;
   /** A step or a commit is in flight. */
   readonly pending: boolean;
   /** The source of the latest step or commit (raw: not cleared when nothing is pending). */
@@ -115,28 +119,10 @@ export interface StepCommit<T, V, S> {
   ) => boolean;
   /**
    * Ends the open gesture: dispatches the commit of the value its steps reached, unless no
-   * gesture is open or the value is back where the gesture began. Returns whether it dispatched.
+   * gesture is open, the value is back where the gesture began (from a kept value: at the saved
+   * one), or it is invalid (`onInvalid`). Returns whether it dispatched.
    */
   readonly commit: (source: S | null, reason: ChangeReason, event: Event | undefined) => boolean;
-  /**
-   * The commit of a value that writes no state (conventions 3.3.1: NumberField's invalid typed
-   * draft, uncontrolled): no gesture, no `live` step, no optimistic value. Runs `stepAction` in
-   * the step transition and `commitAction` as a stateless dispatch, both with the same details
-   * (`valid: false`). When the commit action calls `details.reject()`, `handlers.onReject` runs (before the
-   * rethrow); it returns whether it dropped what the commit kept, having put the form value back
-   * to the shown value, and then, unless a writing commit came after this one, the preview
-   * channel hears one `"dismiss"` step of the shown value (no `live` step: the field already
-   * shows it), deferred to the settle of a writing commit still in flight (its own revert
-   * replaces it if that commit rejects). A stateless commit is not a later commit for a writing
-   * one's own `"dismiss"`. `handlers.onKept` and `handlers.onResolve` report the other settles.
-   */
-  readonly commitStateless: (
-    next: V,
-    source: S | null,
-    reason: ChangeReason,
-    event: Event | undefined,
-    handlers: StatelessCommitHandlers,
-  ) => void;
   /**
    * One `"dismiss"` step of the shown value for the preview channel, with no `live` step (the
    * control already shows it): a kept draft whose number `stepAction` heard has ended without a
@@ -144,6 +130,18 @@ export interface StepCommit<T, V, S> {
    * details read it.
    */
   readonly notifyDismiss: () => void;
+  /**
+   * `keepsLive`: ends a kept value with no step of its own. The saved value is shown again and the
+   * preview channel hears one `"dismiss"`. Returns whether there was one.
+   */
+  readonly endKept: () => boolean;
+  /** `keepsLive`: a kept value that no open gesture is moving. */
+  readonly isKept: () => boolean;
+  /**
+   * `keepsLive`: commits the kept value, which has become valid, with the source and the reason of
+   * its refused commit (conventions 3.3.1 rule 6). The preview channel has heard it.
+   */
+  readonly commitKept: () => void;
   /** Opens a gesture at the shown value. */
   readonly openGesture: () => void;
   /** Opens a gesture at the shown value and shows it as `live` (a pointer capture begins). */
@@ -167,7 +165,8 @@ export interface StepCommit<T, V, S> {
  * gesture `commitAction` is the action of `useControllableAction`. The value a gesture has
  * reached is urgent state (`live`), shown while a pointer is captured, a step waits for its
  * commit (`stepHeld`) or anything is in flight. A rejected commit in uncontrolled mode, for the
- * latest commit only, leaves the transition and reports the revert as a `"dismiss"` step.
+ * latest commit only, leaves the transition and reports the revert as a `"dismiss"` step. A
+ * gesture that ends on an invalid value commits nothing (conventions 3.3.1 rule 7).
  *
  * `T` is the prop's value, `V` the value the control works with (Slider: an array per thumb),
  * `S` the source of a gesture (Slider: the thumb index; NumberField: the button, key, wheel or
@@ -189,6 +188,10 @@ export function useStepCommit<T, V, S, F extends object>(
    */
   const [stepHeld, setStepHeld] = useState(false);
   const [pendingSource, setPendingSource] = useState<S | null>(null);
+  /** `live` is an invalid value a commit left on screen (`keepsLive`), also while a gesture moves it. */
+  const [kept, setKept] = useState(false);
+  /** The commit that was refused, while `kept`. */
+  const keptRef = useRef<{ readonly source: S | null; readonly reason: ChangeReason } | null>(null);
 
   /** The value of the latest step, read by the commit in the same or a later event. */
   const liveRef = useRef<Boxed<V> | null>(null);
@@ -200,24 +203,10 @@ export function useStepCommit<T, V, S, F extends object>(
    * `"activate"` dismisses a shown server error, a rollback does not.
    */
   const lastReason = useRef<ChangeReason | null>(null);
-  /**
-   * The stateless commits (`commitStateless`) by their details: the writing commit they follow
-   * (`commitSeq`, not advanced by them) and their `onReject`.
-   */
-  const statelessCommits = useRef(
-    new WeakMap<object, { readonly seq: number; readonly handlers: StatelessCommitHandlers }>(),
-  );
   /** The source of the commit being dispatched, read by `runCommit` when it starts. */
   const dispatchSource = useRef<S | null>(null);
   /** Whether the owner is mounted and shown: a kept draft settling later has no effect. */
   const connected = useConnected();
-
-  /**
-   * A rejected stateless commit ended its kept draft while a writing commit was in flight: the
-   * `"dismiss"` notice waits for that commit (sent when it resolves; its own revert replaces it
-   * when it rejects).
-   */
-  const dismissDeferred = useRef(false);
 
   /** The library's wrapper around the consumer's `commitAction`; synchronous when that is. */
   const runCommit = (next: T, details: F & ActionDetails): Promise<void> | undefined => {
@@ -231,42 +220,12 @@ export function useStepCommit<T, V, S, F extends object>(
       commitAction === undefined
         ? undefined
         : callAction(warn.component, details, (d) => commitAction(next, d), keep);
-    const stateless = statelessCommits.current.get(details);
-    if (stateless !== undefined) {
-      return chainAction(
-        call,
-        () => stateless.handlers.onResolve(),
-        (error) => {
-          // `keepDraft()` or a failure on an invalid draft that is already kept: it stays.
-          if (isKeptDraft(error)) {
-            // No effect once the owner left (conventions 2.4.2 items 2 and 12).
-            if (connected.current) stateless.handlers.onKept(keep?.message);
-            return;
-          }
-          // `onReject` writes urgent state (the draft): outside the commit's transition, as every
-          // function `chainAction` runs. `notifyDismiss` and `commitState` are declared below; this
-          // runs long after the render.
-          if (stateless.handlers.onReject() && stateless.seq === commitSeq.current) {
-            // A writing commit still in flight reports the end itself: its own `"dismiss"` if it
-            // rejects, the deferred notice below if it resolves. One notice either way.
-            if (commitState.latestInFlight() === null) notifyDismiss();
-            else dismissDeferred.current = true;
-          }
-        },
-      );
-    }
     const seq = ++commitSeq.current;
     const source = dispatchSource.current;
     return chainAction(
       call,
-      () => {
-        if (dismissDeferred.current && seq === commitSeq.current) {
-          dismissDeferred.current = false;
-          notifyDismiss();
-        }
-      },
+      () => {},
       (error) => {
-        if (seq === commitSeq.current) dismissDeferred.current = false;
         // `keepDraft()` or a failure (2.4.2): the latest commit's text is put back, in both modes,
         // and the preview channel stays on its number (no `"dismiss"`). A superseded one changes
         // nothing.
@@ -285,7 +244,9 @@ export function useStepCommit<T, V, S, F extends object>(
         // before React shows the saved value again, or the step would find nothing to change.
         // `step` and `committedRef` are declared below; this runs long after the render.
         if (controlled === undefined && seq === commitSeq.current) {
+          // A kept value stays on screen, and the preview channel on its number.
           const revert = (): boolean =>
+            keptRef.current === null &&
             step(toShown(committedRef.current), null, "dismiss", undefined);
           if (endedInEvent()) revert();
           else queueMicrotask(revert);
@@ -328,9 +289,11 @@ export function useStepCommit<T, V, S, F extends object>(
   });
 
   const optimisticShown = useMemo(() => toShown(optimistic), [optimistic, toShown]);
-  const held = options.captured || stepHeld || stepPending || commitState.pending;
+  const held = options.captured || stepHeld || stepPending || commitState.pending || kept;
   const shown = held && live !== null ? live.value : optimisticShown;
   const pending = stepPending || commitState.pending;
+  // Never the optimistic value: a parent that adopted the number has nothing unsaved.
+  const unsaved = kept && !options.equals(shown, optimisticShown);
 
   const shownRef = useLatest(shown);
 
@@ -340,9 +303,13 @@ export function useStepCommit<T, V, S, F extends object>(
     fromShown: options.fromShown,
     equals: options.equals,
     details: options.details,
+    isValid: options.isValid,
+    onInvalid: options.onInvalid,
+    keepsLive: options.keepsLive,
     normalize: options.normalize,
     onStep: options.onStep,
     onCommit: options.onCommit,
+    optimisticShown,
     runStep,
     warnName: warn.component,
   });
@@ -360,7 +327,7 @@ export function useStepCommit<T, V, S, F extends object>(
       lastReason.current = reason;
       setLive(reached);
       setPendingSource(source);
-      onStep?.(next);
+      onStep?.(next, reason);
       // A revert has no commit after it: the optimistic value already shows the committed one.
       if (reason !== "dismiss") setStepHeld(true);
       const {
@@ -368,6 +335,7 @@ export function useStepCommit<T, V, S, F extends object>(
         stepTypes,
         fromShown,
         details,
+        isValid,
         runStep: run,
         warnName,
       } = latest.current;
@@ -375,7 +343,7 @@ export function useStepCommit<T, V, S, F extends object>(
       // interruptible: no transition, so `data-pending` does not blink on every pointer move.
       if (action === undefined) return true;
       // Built in the event, not in the transition callback: `details.valid` reads the DOM.
-      const fields = details(reason, source, next);
+      const fields = { ...details(reason, source), valid: isValid(next) };
       run(
         () =>
           callAction(warnName, createActionDetails(event, fields), (d) =>
@@ -389,6 +357,18 @@ export function useStepCommit<T, V, S, F extends object>(
     [latest, shownRef],
   );
 
+  /** `live` is given up: the optimistic value is shown again, also to the handlers of this event. */
+  const dropLive = useCallback(() => {
+    liveRef.current = null;
+    setLive(null);
+    shownRef.current = latest.current.optimisticShown;
+  }, [latest, shownRef]);
+
+  const markKept = useCallback((refused: typeof keptRef.current) => {
+    keptRef.current = refused;
+    setKept(refused !== null);
+  }, []);
+
   const commit = useCallback(
     (source: S | null, reason: ChangeReason, event: Event | undefined): boolean => {
       const start = gestureStart.current;
@@ -396,76 +376,50 @@ export function useStepCommit<T, V, S, F extends object>(
       // The commit's own pending state holds `live` from here (set in this same batch).
       setStepHeld(false);
       const reached = liveRef.current;
-      const { equals, fromShown, details, onCommit } = latest.current;
-      // Nothing changed since the gesture began (a drag out and back, a trailing `change`).
-      if (start === null || reached === null || equals(reached.value, start.value)) return false;
+      const { equals, fromShown, details, isValid, onInvalid, onCommit } = latest.current;
+      if (start === null || reached === null) return false;
+      // Nothing changed since the gesture began (a drag out and back, a trailing `change`). A kept
+      // value is not saved, so a gesture from it is compared with the saved one.
+      const saved = keptRef.current !== null ? latest.current.optimisticShown : start.value;
+      if (equals(reached.value, saved)) {
+        markKept(null);
+        return false;
+      }
       const next = reached.value;
+      // Conventions 3.3.1 rule 7: an invalid value is not committed, whatever the way to it.
+      if (!isValid(next)) {
+        lastReason.current = reason;
+        if (latest.current.keepsLive) markKept({ source, reason });
+        else dropLive();
+        onInvalid(next, source, reason);
+        return false;
+      }
+      markKept(null);
       lastReason.current = reason;
       setPendingSource(source);
       dispatchSource.current = source;
-      dispatch(fromShown(next), createActionDetails(event, details(reason, source, next)));
+      dispatch(fromShown(next), createActionDetails(event, details(reason, source)));
       onCommit?.(next, source, reason);
       return true;
     },
-    [dispatch, latest],
+    [dispatch, dropLive, latest, markKept],
   );
 
-  const commitStateless = useCallback(
-    (
-      next: V,
-      source: S | null,
-      reason: ChangeReason,
-      event: Event | undefined,
-      handlers: StatelessCommitHandlers,
-    ): void => {
-      const {
-        stepAction: action,
-        stepTypes,
-        fromShown,
-        details,
-        runStep: run,
-        warnName,
-      } = latest.current;
-      // Built in the event: `details.valid` reads the DOM the caller has just written.
-      const fields = details(reason, source, next);
-      lastReason.current = reason;
-      setPendingSource(source);
-      // The commit's pending state holds `live` on screen: show what is shown now, not what an
-      // earlier gesture left behind.
-      const current = { value: shownRef.current };
-      liveRef.current = current;
-      setLive(current);
-      if (action !== undefined) {
-        run(
-          () =>
-            callAction(warnName, createActionDetails(event, fields), (d) =>
-              action(fromShown(next), d),
-            ),
-          undefined,
-          () => addTypes(stepTypes),
-        );
-      }
-      const commitDetails = createActionDetails(event, fields);
-      statelessCommits.current.set(commitDetails, { seq: commitSeq.current, handlers });
-      dispatch(fromShown(next), commitDetails, { stateless: true });
-    },
-    [dispatch, latest, shownRef],
-  );
-
-  /** The `"dismiss"` notice of a rejected stateless commit: the shown value, no `live` step. */
+  /** The `"dismiss"` notice of a kept draft's end: the shown value, no `live` step. */
   const notifyDismiss = useCallback((): void => {
     const {
       stepAction: action,
       stepTypes,
       fromShown,
       details,
+      isValid,
       runStep: run,
       warnName,
     } = latest.current;
     const value = shownRef.current;
     lastReason.current = "dismiss";
     if (action === undefined) return;
-    const fields = details("dismiss", null, value);
+    const fields = { ...details("dismiss", null), valid: isValid(value) };
     run(
       () =>
         callAction(warnName, createActionDetails(undefined, fields), (d) =>
@@ -475,6 +429,42 @@ export function useStepCommit<T, V, S, F extends object>(
       () => addTypes(stepTypes),
     );
   }, [latest, shownRef]);
+
+  const endKept = useCallback((): boolean => {
+    if (keptRef.current === null) return false;
+    markKept(null);
+    setStepHeld(false);
+    gestureStart.current = null;
+    const equal = latest.current.equals(shownRef.current, latest.current.optimisticShown);
+    dropLive();
+    if (!equal) notifyDismiss();
+    return true;
+  }, [dropLive, latest, markKept, notifyDismiss, shownRef]);
+
+  // A controlled parent adopted the kept value (it takes every step): the value is the parent's
+  // from here, and must follow it.
+  const adopted = kept && !unsaved && !options.captured && !stepHeld;
+  useLayoutEffect(() => {
+    if (adopted) markKept(null);
+  }, [adopted, markKept]);
+
+  /** A gesture moves the kept value: its own commit decides. */
+  const isKept = useCallback(
+    (): boolean => keptRef.current !== null && gestureStart.current === null,
+    [],
+  );
+  const commitKept = useCallback((): void => {
+    const refused = keptRef.current;
+    const reached = liveRef.current;
+    if (refused === null || reached === null || !isKept()) return;
+    const { source, reason } = refused;
+    const { equals, fromShown, details, optimisticShown } = latest.current;
+    markKept(null);
+    if (equals(reached.value, optimisticShown)) return;
+    setPendingSource(source);
+    dispatchSource.current = source;
+    dispatch(fromShown(reached.value), createActionDetails(undefined, details(reason, source)));
+  }, [dispatch, isKept, latest, markKept]);
 
   const openGesture = useCallback(() => {
     const start = { value: shownRef.current };
@@ -504,12 +494,15 @@ export function useStepCommit<T, V, S, F extends object>(
     shownRef,
     optimistic,
     optimisticShown,
+    unsaved,
     pending,
     pendingSource,
     step,
     commit,
-    commitStateless,
     notifyDismiss,
+    endKept,
+    isKept,
+    commitKept,
     openGesture,
     captureGesture,
     markGestureStart,

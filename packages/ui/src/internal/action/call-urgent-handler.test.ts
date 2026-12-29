@@ -26,7 +26,7 @@ describe("callUrgentHandler", () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
   });
 
-  it("a returned promise is not awaited; its rejection goes to reportError", async () => {
+  it("a returned promise does not delay the call; its rejection goes to reportError", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const err = new Error("rejected");
@@ -37,11 +37,11 @@ describe("callUrgentHandler", () => {
           reject = r;
         }),
     );
-    expect(result).toBeUndefined();
+    // Handed to the caller, which may wait for it (the overlay Roots, 3.9.4); it never rejects.
+    expect(result).toBeInstanceOf(Promise);
     expect(reportError).not.toHaveBeenCalled();
     reject(err);
-    await Promise.resolve();
-    await Promise.resolve();
+    await result;
     expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
   });
 
@@ -49,7 +49,7 @@ describe("callUrgentHandler", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     callUrgentHandler(() => Promise.resolve(1));
-    callUrgentHandler(() => 1);
+    expect(callUrgentHandler(() => 1)).toBeUndefined();
     callUrgentHandler(() => ({ then: 1 }));
     await Promise.resolve();
     expect(reportError).not.toHaveBeenCalled();

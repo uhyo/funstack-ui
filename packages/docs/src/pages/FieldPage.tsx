@@ -165,6 +165,32 @@ import { Form } from "@funstack/ui/form";
         like one of the browser: it blocks the submit, and shows at the same time as other errors.
       </p>
       <p>
+        The value is the string that the field submits, <code>formData.get(name)</code>, so the
+        Field needs a <code>name</code>:
+      </p>
+      <ul>
+        <li>
+          <strong>A NumberField or a Slider</strong> gives the number as a string, such as{" "}
+          <code>"1234.5"</code>.
+        </li>
+        <li>
+          <strong>A control with several values</strong>, such as a CheckboxGroup or a Slider with
+          two thumbs, gives the first one. Read all of them with <code>formData.getAll(name)</code>.
+        </li>
+        <li>
+          <strong>A file input</strong> gives <code>""</code>. Read the files with{" "}
+          <code>formData.getAll(name)</code>.
+        </li>
+        <li>
+          <strong>An empty or disabled control</strong> gives <code>""</code>.
+        </li>
+        <li>
+          <strong>Outside a form</strong>, the value is the same, and the <code>FormData</code> has
+          only the entries of this field. A rule that compares two fields reads the other one from
+          your state.
+        </li>
+      </ul>
+      <p>
         It runs when anything in the form changes, so a rule can compare two fields. It also runs
         after a reset, before a submit, and when the function itself changes. An inline function
         changes with every render, so a rule that reads your state is always up to date. If the rule
@@ -175,51 +201,30 @@ import { Form } from "@funstack/ui/form";
         takes a function.
       </p>
 
-      <h4 id="details-valid">
-        Saving without a form: <code>details.valid</code>
-      </h4>
+      <h4 id="details-valid">Saving without a form</h4>
       <CodeBlock>{`<Field.Root name="title" required>
   <Field.Label>Title</Field.Label>
-  <TextField
-    defaultValue={task.title}
-    valueCommitAction={async (next, details) => {
-      if (!details.valid) return; // nothing saved; the error stays next to the text
-      await saveTitle(next);
-    }}
-  />
+  <TextField defaultValue={task.title} valueCommitAction={saveTitle} />
   <Field.Error />
 </Field.Root>`}</CodeBlock>
       <p>
-        A control can save its value by itself, with an action. This action gets{" "}
-        <code>details.valid</code>, which is <code>true</code> if the control is valid with the new
-        value. It covers the rules of the browser, such as <code>required</code> and{" "}
-        <code>min</code>, and the <code>validate</code> of the Field. It does not cover an error
-        from the server.
+        A control can save its value by itself, with an action. The Field's rules hold for it too:
+        the rules of the browser, such as <code>required</code> and <code>min</code>, and the{" "}
+        <code>validate</code> of the Field.
       </p>
-      <p>
-        <code>details.valid</code> exists in the value actions of all form controls, and in the{" "}
-        <code>completeAction</code> of an OTPField. Handlers such as <code>onInputValueChange</code>{" "}
-        do not have it, and neither do components that are not form controls, such as Toggle and
-        Tabs. A Server Function that you pass as the action receives it too.
-      </p>
-      <p>
-        <strong>It does not stop anything.</strong> The action is called for an invalid value too,
-        and the Field shows the error. An action that saves must check it, as above. The control
-        keeps what the user entered.
-      </p>
-      <p>What happens to an invalid value then depends on the control:</p>
       <ul>
         <li>
-          <strong>An uncontrolled TextField or NumberField</strong> keeps the typed text as a draft.
-          The saved value does not change, and a later save that fails returns to it.
+          <strong>TextField, NumberField, Slider and OTPField</strong> do not call their{" "}
+          <code>valueCommitAction</code> or <code>completeAction</code> with an invalid value. The
+          value stays on screen, and the Field shows its error at once, also after Enter. A screen
+          reader reads the error if the focus stays in the control.
         </li>
         <li>
-          <strong>Any other uncontrolled control</strong> takes the invalid value like any other.
-          For example, the user can clear a <code>required</code> checkbox.
-        </li>
-        <li>
-          <strong>A controlled component</strong> goes back to the old value if you do not{" "}
-          <a href="/concepts/action-props#adopt">adopt</a> the new one.
+          <strong>The other controls</strong>, such as Checkbox and Select, call their action for an
+          invalid value too. <code>details.valid</code> is then <code>false</code>, and an action
+          that saves must check it: <code>if (!details.valid) return;</code>. An uncontrolled
+          control keeps the value. For example, the user can clear a <code>required</code> checkbox.
+          See <a href="/concepts/action-props#details-valid">details.valid</a>.
         </li>
       </ul>
 
@@ -427,7 +432,7 @@ async function createTask(_: State, formData: FormData): Promise<State> {
 }
 
 function NewTaskForm() {
-  // Inside the Popup: the state starts fresh at every open.
+  // Inside the Popup, or above the Dialog.Root: each open starts without the last errors.
   const [state, formAction] = useActionState(createTask, {});
   return (
     <Dialog.Form action={formAction} render={<Form.Root errors={state.errors} error={state.error} />}>
@@ -476,18 +481,25 @@ function NewTaskForm() {
         If the user edits a field during the submission, its error is not shown, but the dialog
         still stays open. The user can then submit the new value.
       </p>
-      <Callout title="Keep useActionState inside the Popup">
+      <Callout title="Each open starts without the last errors">
         <p>
-          The content of the Popup is unmounted while the dialog is closed. If{" "}
-          <code>useActionState</code> is in a component inside the Popup, every open starts without
-          errors. If it is in the component that renders the <code>Dialog.Root</code>, the next open
-          shows the errors of the last submission on an empty form.
+          The content of the Popup is unmounted while the dialog is closed, so the next open has a
+          new, empty form. <code>useActionState</code> can be in a component inside the Popup, or
+          above the <code>Dialog.Root</code>: a <code>Form.Root</code> that mounts does not show the
+          result that the last one showed for its own submission. It shows the next result, also if
+          that is the same error. For this, pass <code>state.errors</code> as it is. A copy that is
+          made at each render, such as <code>{"{ ...state.errors }"}</code>, is not recognised.
         </p>
         <p>
-          There are two exceptions. With <code>keepMounted</code>, the content stays mounted. In
-          JS-free mode, which is a <code>Dialog.Root</code> without <code>open</code>,{" "}
-          <code>defaultOpen</code>, <code>openChangeAction</code> and <code>onOpenChange</code>, it
-          is always mounted too. To leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
+          A form that mounts again with values from your own state, such as a step of a wizard,
+          shows these values without the last errors.
+        </p>
+        <p>
+          There are two exceptions, where the errors and the typed values stay. With{" "}
+          <code>keepMounted</code>, the content stays mounted. In JS-free mode, which is a{" "}
+          <code>Dialog.Root</code> without <code>open</code>, <code>defaultOpen</code>,{" "}
+          <code>openChangeAction</code> and <code>onOpenChange</code>, it is always mounted too. To
+          leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
         </p>
       </Callout>
       <ul>
@@ -553,7 +565,7 @@ function NewTaskForm() {
             name: "validate",
             type: "(value: string, formData: FormData) => FieldErrorValue",
             description:
-              'A rule of your own, which must be synchronous. Returns a message or several for an error, and `null`, `undefined` or `""` for none ([Custom rules](#custom-rules)).',
+              'A rule of your own, which must be synchronous. Receives the value of the field and the `FormData` of the form. Returns a message or several for an error, and `null`, `undefined` or `""` for none ([Custom rules](#custom-rules)).',
           },
           ...functionProps("FieldState"),
           renderProp("div", "FieldState"),
@@ -674,7 +686,7 @@ function NewTaskForm() {
             name: "errors",
             type: "FormErrors",
             description:
-              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then.",
+              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
           },
           {
             name: "error",

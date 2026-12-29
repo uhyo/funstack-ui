@@ -21,6 +21,7 @@ import type {
 } from "../internal/form/field-context.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
+import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -32,6 +33,7 @@ import { useRender } from "../internal/use-render.js";
 import { useServerErrorVisibility } from "./use-server-error-visibility.js";
 import {
   focusTargetOf,
+  formDataWithin,
   normaliseErrorValue,
   snapshotValidity,
   supportsUserInvalid,
@@ -93,7 +95,8 @@ export interface FieldRootProps extends Omit<
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
    * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
-   * form's `FormData`, so a cross-field rule can read the other field. Runs at mount, on every
+   * form's `FormData`, so a cross-field rule can read the other field. Outside a form it receives the
+   * same value, and a `FormData` with the entries of this field only. Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
    * reset, on a submission attempt, and in every commit in which this prop changed identity, so
    * a rule that reads outside state (a list that loads, a sibling value in React state) updates
@@ -149,6 +152,20 @@ function mirrorEquals(a: Mirror, b: Mirror): boolean {
 }
 
 /**
+ * Whether an Enter in `target` submits its form by the platform (implicit submission) and so runs
+ * constraint validation. With Ctrl or Cmd the engines differ, which `collectInvalid` allows for.
+ */
+function submitsForm(target: HTMLElement, key: KeyboardEvent): boolean {
+  if (key.ctrlKey || key.metaKey || key.defaultPrevented) return false;
+  const form = target.tagName === "INPUT" ? (target as HTMLInputElement).form : null;
+  if (form === null || form.noValidate) return false;
+  const button = [...form.elements].find((element): element is HTMLButtonElement =>
+    element.matches("button[type=submit], button:not([type]), input[type=submit]"),
+  );
+  return button !== undefined && !button.disabled && !button.formNoValidate;
+}
+
+/**
  * The element whose validity is real (field-form.md, `validityElement`): the control's
  * `validityElement` when it declares one, else the validatable element it renders.
  */
@@ -157,16 +174,18 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 }
 
 /**
- * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (empty without one),
- * with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
+ * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
+ * the Field, without one), with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
  */
 function validateInput(
   el: ValidatableElement | null,
+  root: Element,
   name: string | undefined,
   patch: ((formData: FormData) => void) | null,
 ): { readonly formData: FormData; readonly value: string } {
-  const owner = el?.form ?? null;
-  const formData = owner === null ? new FormData() : new FormData(owner);
+  // Without an element of its own (a MultiSelect that is not `required`), the form around it.
+  const owner = el === null ? root.closest("form") : el.form;
+  const formData = owner === null ? formDataWithin(root) : new FormData(owner);
   patch?.(formData);
   const entry = name === undefined ? null : formData.get(name);
   return { formData, value: typeof entry === "string" ? entry : "" };
@@ -213,7 +232,7 @@ export function FieldRoot({
     validate !== undefined && name === undefined,
     isDev &&
       "Field.Root: `validate` without `name`. `validate` receives `formData.get(name)`, which is " +
-        'always "" without a name.',
+        'always "" without a name. Give the Field a `name`, also outside a form.',
   );
 
   const id = useId();
@@ -232,6 +251,8 @@ export function FieldRoot({
   // --- Registration -------------------------------------------------------------------------
 
   const controlRef = useRef<FieldControlRegistration | null>(null);
+  /** The Field's own element; `null` if a function `render` drops the ref. */
+  const rootRef = useRef<HTMLElement | null>(null);
   const [control, setControl] = useState<FieldControlRegistration | null>(null);
   const warnedTwoControls = useRef(false);
   const registerControl = useCallback((registration: FieldControlRegistration) => {
@@ -297,6 +318,12 @@ export function FieldRoot({
   const mirrorRef = useRef<Mirror>(INITIAL_MIRROR);
   /** jsdom fallback for `:user-invalid` (design 2.2): `invalid` fired, cleared by a reset. */
   const attempted = useRef(false);
+  /**
+   * The element whose invalid value the user committed (conventions 3.3.1 rule 4): shown from then
+   * on as after a submission attempt, until a reset. `:user-invalid` does not match for it
+   * everywhere: for Ctrl+Enter in a textarea, a step or a drag, for example.
+   */
+  const commitAttempted = useRef<ValidatableElement | null>(null);
   /** The element the slot was last written on (a group's first member can change). */
   const slotElement = useRef<ValidatableElement | null>(null);
 
@@ -332,7 +359,12 @@ export function FieldRoot({
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
-      const { formData, value } = validateInput(el, name, null);
+      const { formData, value } = validateInput(
+        el,
+        rootRef.current ?? registration.element,
+        name,
+        null,
+      );
       const custom =
         validate === undefined || readOnly ? NONE : normaliseErrorValue(validate(value, formData));
 
@@ -370,10 +402,15 @@ export function FieldRoot({
       const { el, surface, formData, custom, showServer } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
-      if (options.reset === true) attempted.current = false;
-      const userInvalid = supportsUserInvalid()
-        ? (surface ?? el).matches(":user-invalid")
-        : attempted.current && !el.validity.valid;
+      if (options.reset === true) {
+        attempted.current = false;
+        commitAttempted.current = null;
+      }
+      const userInvalid =
+        (commitAttempted.current === el && !el.validity.valid) ||
+        (supportsUserInvalid()
+          ? (surface ?? el).matches(":user-invalid")
+          : attempted.current && !el.validity.valid);
       const validity = snapshotValidity(el.validity);
       const messages = validity.valid
         ? NONE
@@ -580,7 +617,12 @@ export function FieldRoot({
       if (validate === undefined || readOnly) return true;
       const registration = controlRef.current;
       if (registration === null) return true;
-      const { formData, value } = validateInput(validityTarget(registration), name, patch);
+      const { formData, value } = validateInput(
+        validityTarget(registration),
+        rootRef.current ?? registration.element,
+        name,
+        patch,
+      );
       return normaliseErrorValue(validate(value, formData)).length === 0;
     },
     [latest],
@@ -601,12 +643,37 @@ export function FieldRoot({
   const reportRefusal = useCallback((message: string | undefined) => {
     setRefusal(message === "" ? undefined : message);
   }, []);
-  const constraintMessages = serverShown
-    ? serverMessages
-    : mirror.userInvalid
-      ? mirror.messages
-      : NONE;
-  const invalid = mirror.userInvalid || serverShown || refusal !== undefined;
+  // A control that left (unmounted, hidden) takes its error with it.
+  const userInvalid = mirror.userInvalid && control !== null;
+  const showCommitError = useCallback(
+    (speak: KeyboardEvent | boolean) => {
+      const registration = controlRef.current;
+      if (registration === null) return;
+      commitAttempted.current = validityTarget(registration);
+      const messages = refresh();
+      if (speak === false || errorCount.current === 0) return;
+      const target = focusTargetOf(registration.element);
+      if (target === null) return;
+      const message = messages.join(" ");
+      // A step or a completed code: focus is left where it is, a pressed button's included.
+      if (speak === true || target.ownerDocument.activeElement !== target) {
+        announce(target, message);
+        return;
+      }
+      // The submission attempt that follows speaks for the whole form (design 2.5).
+      if (!submitsForm(target, speak)) collectInvalid(target, message, commitAttempted);
+    },
+    [refresh, errorCount],
+  );
+  const refreshControl = useCallback(() => void refresh(), [refresh]);
+  // The function forms receive `messages`: the consumer may render them.
+  const rendersState = typeof children === "function" || typeof render === "function";
+  const showsError = useCallback(
+    () => rendersState || errorCount.current > 0,
+    [rendersState, errorCount],
+  );
+  const constraintMessages = serverShown ? serverMessages : userInvalid ? mirror.messages : NONE;
+  const invalid = userInvalid || serverShown || refusal !== undefined;
   const messages = useMemo(
     () => (refusal === undefined ? constraintMessages : [refusal, ...constraintMessages]),
     [refusal, constraintMessages],
@@ -657,6 +724,9 @@ export function FieldRoot({
       notifyChange,
       validateNext,
       reportRefusal,
+      showCommitError,
+      refresh: refreshControl,
+      showsError,
     }),
     [
       ids,
@@ -675,6 +745,9 @@ export function FieldRoot({
       notifyChange,
       validateNext,
       reportRefusal,
+      showCommitError,
+      refreshControl,
+      showsError,
     ],
   );
 
@@ -685,6 +758,7 @@ export function FieldRoot({
     className,
     style,
     children,
+    ref: rootRef,
     props: rest,
     libraryProps: fieldDataAttributes(memoState),
   });

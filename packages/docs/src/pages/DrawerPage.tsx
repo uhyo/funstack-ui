@@ -217,7 +217,7 @@ export function DrawerPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DrawerOpenChangeDetails>",
             description:
-              'Called when the drawer has closed by a swipe, Escape, a press on the backdrop, Android back or a script. The arguments are `false`, `reason: "dismiss"` and `returnValue: ""`. For a swipe, `details.event` is the `pointerup`. Selects library mode. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await`. If you keep `open={true}`, the drawer is shown again. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called when the drawer has closed by a swipe, Escape, a press on the backdrop, Android back or a script. The arguments are `false`, `reason: "dismiss"` and `returnValue: ""`. For a swipe, `details.event` is the `pointerup`. Selects library mode. In controlled mode, set your state in it (`onOpenChange={setOpen}`). If it returns a promise, the drawer stays closed until the promise settles. If you keep `open={true}`, the drawer is shown again. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "modal",

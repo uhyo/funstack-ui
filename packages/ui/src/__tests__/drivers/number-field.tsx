@@ -6,6 +6,7 @@ import { NumberField } from "../../number-field/index.js";
 import type {
   NumberFieldRootProps,
   NumberFieldValueChangeDetails,
+  NumberFieldValueCommitDetails,
 } from "../../number-field/index.js";
 import type { CommitActionDriver } from "../commit-action-suite.js";
 
@@ -80,7 +81,7 @@ const format = (v: number | null) => (v === null ? "" : new Intl.NumberFormat("e
 export const numberFieldDriver: CommitActionDriver<
   number | null,
   NumberFieldValueChangeDetails,
-  NumberFieldValueChangeDetails,
+  NumberFieldValueCommitDetails,
   NumberFieldRootProps
 > = {
   name: "NumberField",

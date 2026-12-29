@@ -51,6 +51,47 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>A commit action is never called with an invalid value</strong> (
+          <a href={issue(329)}>#329</a>;{" "}
+          <a href="/concepts/action-props#commit-valid">A commit action gets only valid values</a>).
+          This changes the <code>valueCommitAction</code> of TextField, NumberField and Slider, and
+          the <code>completeAction</code> of OTPField.
+          <ul>
+            <li>
+              Their <code>details</code> no longer have <code>valid</code>. Delete{" "}
+              <code>if (!details.valid) return;</code>.
+            </li>
+            <li>
+              Invalid text now stays in a controlled field too. For an action that must hear it,
+              remove the constraint and check the text in the action, with{" "}
+              <code>details.keepDraft(message)</code>.
+            </li>
+            <li>
+              A NumberField without a <code>step</code> accepts every number, also in a form. Set{" "}
+              <code>{"step={1}"}</code> for whole numbers only.
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>A Form that mounts again starts without the last errors</strong> (
+          <a href={issue(329)}>#329</a>; <a href="/components/field#dialog-form">In a Dialog</a>).
+          If <code>useActionState</code> is above a dialog, the next open no longer shows the errors
+          of the last submission on an empty form.
+        </li>
+        <li>
+          <strong>A button that is disabled while it has focus keeps the focus</strong> (
+          <a href={issue(329)}>#329</a>), as with <code>{"disabled={saving}"}</code>. Until focus
+          leaves it, it has <code>{'aria-disabled="true"'}</code> and no native{" "}
+          <code>disabled</code>, and does nothing for a click or a key. This holds for{" "}
+          <code>Button</code>, <code>Form.Submit</code>, Triggers, Close parts and every other
+          button of the library. Style <code>[data-disabled]</code> and not <code>:disabled</code>.
+        </li>
+        <li>
+          If the <code>onOpenChange</code> of a controlled overlay returns a promise, a dismissed
+          popup stays closed until the promise settles (<a href={issue(329)}>#329</a>). Before, the
+          popup came back during the <code>await</code>.
+        </li>
+        <li>
           <strong>One callback is enough for an overlay</strong> (<a href={issue(329)}>#329</a>;{" "}
           <a href="/concepts/browser-owned-state#controlled-open">Requests and facts</a>).
           <ul>
