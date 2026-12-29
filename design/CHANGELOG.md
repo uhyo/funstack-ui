@@ -27035,3 +27035,14 @@ Field now. MultiSelect and the other controls render their constraint in the com
 
 No existing row changed. New: `field/error-at-change.browser.test.tsx`, ten controls, with real clicks and keys:
 no error in any commit of a valid pick, not only at the end.
+
+## 2026-12-30, trial 13: the focus return to a Trigger that became disabled
+
+Conventions 3.6, popover.md 6.2, dialog.md 6.2. A bulk "Cancel" AlertDialog whose action clears the selection
+disables its own Trigger; the focus return at the close went to a natively disabled button, so to `<body>`. The
+rule of 3.6 for a focused button now covers it: the disabled opener or Trigger is rendered `aria-disabled` and
+focused at the close, and is natively disabled after the blur. All overlays with a focus return, and a Dialog
+without a Trigger opened from a Button. Rejected: keeping the Trigger focusable for as long as its overlay is
+open, which puts a disabled button in the Tab order next to a non-modal popup.
+
+No existing row changed. New: `src/__tests__/focus-return-disabled.browser.test.tsx`, `src/internal/kept-focus.test.tsx`.

@@ -421,6 +421,7 @@ packages/ui/src/internal/
   transition-types.ts     # transitionTypes(component, change?) -> string[] (section 5.3)
   platform-attributes.ts  # the one `declare module "react"` (section 7.4)
   use-render.tsx          # resolves render / className / style / children against state
+  kept-focus.ts           # the natively disabled parts that take an overlay's focus return (3.6)
   render-element.ts       # the directive-free half of use-render: renderElement (its `unavailable` and `ignoresNow` options, 3.6.2), rendersButton, isHostButton, disabledButton, availability, cancelClick, pendingAriaDisabled (1.2)
   merge-props.ts          # mergeProps, mergeRefs, mergeTokenLists; directive-free
   use-merged-refs.ts      # useMergedRefs(...refs): the memoised ref merge of every part with a library ref (1.4)
