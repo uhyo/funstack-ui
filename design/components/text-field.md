@@ -306,7 +306,7 @@ What a commit does:
    cleared, nothing is dispatched.
 4. The draft is a **kept draft** whose text has not changed since it was kept:
    - kept because it was invalid (below), and still invalid: nothing is dispatched and the
-     draft stays;
+     draft stays (once valid it is committed without waiting for this, conventions 3.3.1 rule 6);
    - kept by `details.keepDraft()` (section 5): a **blur** dispatches nothing and the draft
      stays; **the commit key** goes on to step 5 or 6 and dispatches the same text again.
 5. The text is invalid (a native constraint, or a Field's `validate`): **nothing is
@@ -332,6 +332,8 @@ text and `state.value` is still the saved one. Then:
 
 - the user fixes it and commits: a normal commit (step 6). While they type, the field stays
   `data-unsaved`;
+- it becomes valid without an edit (another field, a prop): the library commits it, once
+  (conventions 3.3.1 rule 6);
 - Escape shows the saved text again (4.3);
 - a later save that is refused with `details.reject()` returns to the saved text, never to the
   invalid one (section 5);

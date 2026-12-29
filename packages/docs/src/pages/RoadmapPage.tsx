@@ -67,8 +67,8 @@ export function RoadmapPage() {
               <code>details.keepDraft(message)</code>.
             </li>
             <li>
-              A NumberField with the default <code>step</code> of <code>1</code> no longer saves{" "}
-              <code>1.5</code>. Set <code>step</code>.
+              A NumberField without a <code>step</code> accepts every number, also in a form. Set{" "}
+              <code>{"step={1}"}</code> for whole numbers only.
             </li>
           </ul>
         </li>

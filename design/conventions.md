@@ -2209,7 +2209,11 @@ what the user (or the browser) entered, as a kept draft.
    it speaks the message on the control (`ariaNotify`), since focus is already there. A blur
    shows the error and speaks nothing, as before (field-form.md 4.2).
    A step or a Slider gesture speaks it when the error appears, not again at each step from
-   there, and leaves focus where it is. A `"platform"` commit is no attempt: right after a form
+   there, and leaves focus where it is. In development, the first refusal that nobody can see logs one
+   piece of advice per control (`console.warn`, 9.5): no Field, or a Field without a mounted
+   `Field.Error`. Not where the consumer may show it: a function `children` or `render` of the
+   Field, a function `children` of the control, `aria-errormessage`, or, outside a Field,
+   `aria-describedby`. A `"platform"` commit is no attempt: right after a form
    reset the Field shows no error, as for any reset field. Outside a Field the
    marks are `data-unsaved` and the browser's pseudo-classes.
 5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
@@ -2218,8 +2222,23 @@ what the user (or the browser) entered, as a kept draft.
    reset to a valid value; `disabled` or `readOnly` turning on; a controlled parent that adopts
    the number of a step or a Slider gesture (the value is the parent's then, and nothing is
    unsaved).
-6. **A commit of a kept draft that has not changed and is still invalid does nothing more.** If it
-   has become valid meanwhile (another field changed, a prop changed) it is a normal commit.
+6. **A commit of a kept draft that has not changed and is still invalid does nothing more.**
+   **A refused value that becomes valid without another edit is committed by the library**, once:
+   another field changed, a constraint prop changed, or `validate` did. (The user committed it
+   already; the error would go away and the page would look saved.)
+   - `reason` (and `source`, `thumb`) are those of the refused attempt; `event` is `undefined`.
+     Nothing is spoken for it.
+   - Not while the user has edited since the attempt or a gesture is open, and not after rule 5
+     ended the draft.
+   - It is checked after each commit of the control and after a `change` or `focusout` in the
+     form. While the user types in another field (an `input` with no `change` or blur since, and
+     focus still there) it waits: `1` on the way to `12` may accept this value for one keystroke.
+     The other field's own commit comes first.
+   - A check that finds the value invalid writes nothing, and a commit ends the kept value, so a
+     `validate` that is a new function at every render causes neither a loop nor a second call.
+     The check also refreshes the Field, so the message of a changed constraint is the new one.
+   - Also Slider and OTPField (`completeAction` runs; `submitOnComplete` submits nothing then).
+   - `internal/form/use-late-commit.ts`.
    (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
    again, a blur does not, 2.4.2.)
 7. **Every reason, every way to commit.**
@@ -2436,7 +2455,9 @@ Then native `disabled`. A blur of the window, which leaves the element active, c
 and the hydration render are not affected. Every part that spreads `disabledButton`'s props renders with
 `useButtonRender` (`internal/use-render.tsx`), which does this. Of parts composed on one element
 the innermost does it. Consequence: `:disabled` does not match for that time; style
-`[data-disabled]`. Native form controls (Checkbox, TextField, ...) are the platform's.
+`[data-disabled]`. Native form controls (Checkbox, TextField, ...) are the platform's. So is a
+part in a native `<fieldset disabled>`: the fieldset disables the element itself, the part does not
+know, and focus is lost.
 
 **Disabled is not submitted.** A disabled form control contributes nothing to `FormData`, the
 HTML rule, whatever element carries its value: a component that submits through hidden inputs

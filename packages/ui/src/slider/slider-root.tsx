@@ -29,6 +29,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
@@ -187,7 +188,8 @@ export interface SliderRootProps<T extends SliderValue = number> extends Omit<
   /**
    * Runs inside the Root's commit transition once per gesture: pointer release, each key press,
    * a form reset, a value found at mount. Never called with a value that a Field's `validate`
-   * refuses: the thumbs stay on it, unsaved. Awaited; the thumb keeps the gesture's value and shows
+   * refuses: the thumbs stay on it, unsaved, and it is committed when it becomes valid without
+   * another gesture. Awaited; the thumb keeps the gesture's value and shows
    * `data-pending` until it settles; in uncontrolled mode the value is committed when it
    * resolves and reverts to the previous value if it rejects. May be a Server Function. With
    * several thumbs `next` is a fresh `number[]`.
@@ -417,6 +419,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   const [gestureThumb, setGestureThumb] = useState<number | null>(null);
   const nextValidity = useNextValidity();
   const enclosingField = use(FieldContext);
+  const adviseRefusal = useRefusalAdvice("Slider.Root");
   const activeGesture = useRef<ActiveGesture | null>(null);
   const trackRef = useRef<HTMLElement | null>(null);
 
@@ -450,6 +453,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     markGestureStart,
     takeEdit,
     endKept,
+    isKept,
+    commitKept,
   } = useStepCommit<T, readonly number[], number, SliderDetailsFields>({
     controlled: stableValue,
     defaultValue,
@@ -475,6 +480,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       writeValues(registry, next);
       // Spoken when the error appears, not again at each key press from there.
       enclosingField?.showCommitError(!enclosingField.state.invalid);
+      adviseRefusal(typeof children === "function");
     },
     captured: gestureThumb !== null,
   });
@@ -608,6 +614,15 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       // reset target is written here, right before the browser's reset algorithm reads it.
       writeDefaults(registry, resetTarget());
     },
+  });
+
+  // An unsaved value that became valid with no gesture (conventions 3.3.1 rule 6).
+  useLateCommit({
+    element: formElement,
+    owns: (node) => [...registry.values()].some((input) => input === node),
+    isKept,
+    isValid: () => nextValidity(true, thumbPatch(registry, shownRef.current)),
+    commit: commitKept,
   });
 
   // `disabled` or `readOnly` turning on ends an unsaved value (conventions 3.3.1 rule 5).

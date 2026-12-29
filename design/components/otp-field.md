@@ -306,7 +306,9 @@ The contract is conventions 2.3 with these particulars:
 - **An invalid code is not completed** (conventions 3.3.1 rule 7): when a Field's `validate`
   refuses the complete code, `completeAction` is not called, and its details have no `valid`.
   The code stays typed and the Field shows its error, spoken on the Input. With
-  `submitOnComplete` the submission still follows, and its attempt speaks instead.
+  `submitOnComplete` the submission still follows, and its attempt speaks instead. If the code
+  becomes valid with no edit, `completeAction` runs then, without a submission (conventions 3.3.1
+  rule 6).
 - **Errors.** A rejection is reported (conventions 2.4). A wrong code is
   not an error: the action resolves and the consumer shows the message.
 - **`submitOnComplete`** calls `requestSubmit()` on the Input's form right after dispatching

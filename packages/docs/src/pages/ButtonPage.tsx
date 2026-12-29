@@ -144,7 +144,7 @@ export function ButtonPage() {
           [
             "`data-disabled`",
             "Button",
-            "The `disabled` prop. Not set by pending. Style this and not `:disabled`, which does not match a disabled Button that still has focus.",
+            "The `disabled` prop. Not set by pending. Style this and not `:disabled`, which does not match a disabled Button that still has focus. A Button in a native `<fieldset disabled>` does not have it, and loses the focus.",
           ],
           [
             "`aria-disabled`",

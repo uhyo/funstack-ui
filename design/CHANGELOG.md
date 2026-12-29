@@ -26809,3 +26809,36 @@ Tests: `use-turns.test.tsx`, `use-turns.browser.test.tsx`, `turns-model.test.tsx
 rows of `event-path-order.test.tsx`), the "turns" rows of the shared suites. The case "hidden by a
 Suspense fallback" is a browser row: under `act`, React alone renders forever when a boundary suspends
 during an async transition.
+
+## 2026-12-29, #329: refused values, after the review of `dev/329b-1`
+
+Decided by the team lead on the review's findings. Corrects "an invalid value is not
+committed" in the entries above. Changed: conventions 3.3.1 rules 4 and 6, 3.6; number-field.md 5.5,
+5.6 and decisions 6, 11, 18; text-field.md, slider.md, otp-field.md; field-form.md 2.2, 3.6.1;
+button.md 5.3; testing.md "Invalid commit".
+
+- **NumberField refused numbers it had always saved.** `details.valid` was only information before, so
+  two defects of the constraint did not matter. (1) The engine counts steps from the `value`
+  attribute when `min` is absent, so `defaultValue={19.99}` refused `25`. The attribute now exists only
+  before hydration and during a reset. (2) The default `step` of `1` was a constraint nobody had asked
+  for. Without the prop there is none now; `9.99` in a currency field needs no `step`.
+  A consequence: a default off an explicit `step`'s grid is invalid without a `min` too.
+- **A refused value that becomes valid is committed.** Before, the error went away and nothing was
+  saved: Start and End, End refused, Start corrected. The rule "a later commit is a normal commit"
+  asked the user for a second blur they had no reason to make.
+- **When another field makes it valid**, the moment is that field's `change` or blur, not each
+  `input`: `1` typed on the way to `12`, or a number field cleared to retype it (`0`), would save a
+  value that the finished text refuses. Waiting also puts the other field's own commit first.
+- **OTPField is included** (the decision named TextField, NumberField and Slider): a refused code has the
+  same problem and no commit key to try again. It does not submit the form.
+- **One read, no state.** The check runs in a microtask after each commit of the control, because the Field
+  writes the validity of a new `validate` in an effect of its own.
+- **Raised `max`**: the Field did not know, since no event tells it. The check refreshes it.
+- **Not fixed**: a Button in a natively disabled `<fieldset>` still loses focus. The fieldset would
+  have to stay enabled.
+
+**Rows changed**: `number-field.test.tsx`: the hidden input's `step` is `"any"` without the prop; "defaultValue
+attribute is the reset target" now asserts the reset itself, since the attribute is there only during
+one. `number-field.browser.test.tsx`: the two typed-comma rows lost the `step={0.5}` that this branch
+had added. The two server HTML sweep snapshots: `step="any"`. New: `field/late-commit.test.tsx`,
+`field/late-commit.browser.test.tsx`.

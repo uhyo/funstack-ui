@@ -19,6 +19,11 @@ import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/esca
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import {
+  hasOwnDescription,
+  useLateCommit,
+  useRefusalAdvice,
+} from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -109,7 +114,8 @@ export interface TextFieldProps extends Omit<
    * Runs inside the field's transition once per edit (blur, or the commit key: Enter in an
    * `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), and for a platform change (a form reset,
    * text adopted at mount). Never called with invalid text (the native constraints and a Field's
-   * `validate`), which stays in the field, unsaved. Where the save goes: uncontrolled state is committed when it resolves;
+   * `validate`), which stays in the field, unsaved, and is committed when it becomes valid without
+   * another edit. Where the save goes: uncontrolled state is committed when it resolves;
    * a rejection keeps the text as an unsaved draft (the commit key tries again) and is reported to
    * the nearest `ActionErrorProvider`. `details.keepDraft(message?)` keeps it the same way and
    * reports nothing; inside a Field the message is its error. `details.reject()` shows the saved
@@ -165,6 +171,8 @@ type TextElement = HTMLInputElement | HTMLTextAreaElement;
 interface KeptDraft {
   readonly text: string;
   readonly kind: "invalid" | "refused";
+  /** The reason of the commit that left it. */
+  readonly reason: ChangeReason;
 }
 
 /**
@@ -263,7 +271,8 @@ export function TextField(props: TextFieldProps) {
     readOnly,
   });
 
-  const { reportRefusal, showCommitError } = field;
+  const { reportRefusal, showCommitError, inField } = field;
+  const adviseRefusal = useRefusalAdvice("TextField");
   /** Hands the Field the refusal message, or withdraws it; in the caller's batch (same commit). */
   const showRefusal = useCallback(
     (message: string | undefined) => {
@@ -332,10 +341,10 @@ export function TextField(props: TextFieldProps) {
    * text is the draft again.
    */
   const keepOnRefusal = useCallback(
-    (text: string) => (refusal: Refusal) => {
+    (text: string, reason: ChangeReason) => (refusal: Refusal) => {
       if (!refusal.keptDraft || !refusal.latest || !refusal.connected) return;
       if (draftRef.current !== null) return;
-      keepDraft({ text, kind: "refused" }, refusal.message);
+      keepDraft({ text, kind: "refused", reason }, refusal.message);
     },
     [keepDraft],
   );
@@ -351,16 +360,16 @@ export function TextField(props: TextFieldProps) {
       // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
       const details = createActionDetails(event, { reason }) as TextFieldValueCommitDetails &
         DraftKeepable;
-      dispatch(text, details, { keepDraft: true, onReject: keepOnRefusal(text) });
+      dispatch(text, details, { keepDraft: true, onReject: keepOnRefusal(text, reason) });
     },
     [dispatch, keepOnRefusal],
   );
   /** Invalid text stays a draft, unsaved, and nothing is dispatched (conventions 3.3.1). */
   const keepInvalid = useCallback(
-    (text: string) => {
+    (text: string, reason: ChangeReason) => {
       draftRef.current = text;
       setDraft(text);
-      keptRef.current = { text, kind: "invalid" };
+      keptRef.current = { text, kind: "invalid", reason };
       showRefusal(undefined);
       markUnsaved(true);
     },
@@ -383,16 +392,33 @@ export function TextField(props: TextFieldProps) {
       if (keptRef.current?.kind === "refused" && !byKey) return;
       // Step 5: invalid text stays a draft and nothing is dispatched (conventions 3.3.1).
       if (!nextValidity.native(elementRef.current)) {
-        keepInvalid(open);
+        keepInvalid(open, "activate");
         showCommitError(byKey && (event as globalThis.KeyboardEvent));
+        adviseRefusal(hasOwnDescription(elementRef.current, inField));
         return;
       }
       // Step 6.
       clearDraft();
       save(open, event, "activate");
     },
-    [clearDraft, keepInvalid, latest, nextValidity, save, showCommitError],
+    [adviseRefusal, clearDraft, inField, keepInvalid, latest, nextValidity, save, showCommitError],
   );
+
+  // A kept invalid text that became valid with no edit (conventions 3.3.1 rule 6).
+  useLateCommit({
+    element: elementRef,
+    owns: (node) => node === elementRef.current,
+    isKept: () => keptRef.current?.kind === "invalid",
+    isValid: () => nextValidity.native(elementRef.current),
+    commit: () => {
+      const kept = keptRef.current;
+      clearDraft();
+      // Equal: the parent adopted the text meanwhile.
+      if (kept !== null && kept.text !== latest.current.optimistic) {
+        save(kept.text, undefined, kept.reason);
+      }
+    },
+  });
 
   // The refusal message lives only while the control is unsaved (conventions 2.4.2, "The
   // message"): a keepDraft() whose parent adopted the value left nothing unsaved, so the message
@@ -468,7 +494,7 @@ export function TextField(props: TextFieldProps) {
       // A click on a reset button gets here before the engine's reset algorithm has written it.
       if (element !== null && element.value !== next) element.value = next;
       if (nextValidity.native(element)) save(next, event, "platform");
-      else keepInvalid(next);
+      else keepInvalid(next, "platform");
     },
     // Read-only (internal-hooks 3.8 rule 10): text restored by the browser is put back.
     readOnly,

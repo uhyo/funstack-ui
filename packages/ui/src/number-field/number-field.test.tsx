@@ -141,7 +141,7 @@ describe("NumberField", () => {
       expect(h.name).toBe("quantity");
       expect(h).toHaveAttribute("min", "1");
       expect(h).toHaveAttribute("max", "99");
-      expect(h).toHaveAttribute("step", "1");
+      expect(h).toHaveAttribute("step", "any");
       expect(h.required).toBe(true);
       expect(h).toHaveAttribute("aria-hidden", "true");
       expect(h).toHaveAttribute("tabindex", "-1");
@@ -1079,14 +1079,16 @@ describe("NumberField", () => {
       expect(input().validationMessage).toBe("");
     });
 
-    it("defaultValue attribute is the reset target (uncontrolled latest, controlled mount-time)", () => {
+    it("a reset goes to the latest defaultValue", async () => {
       function Latest() {
         const [d, setD] = useState(1);
         return (
           <>
-            <NumberField.Root defaultValue={d} locale="en-US">
-              <NumberField.Input data-testid="input" />
-            </NumberField.Root>
+            <form data-testid="form">
+              <NumberField.Root defaultValue={d} locale="en-US">
+                <NumberField.Input data-testid="input" />
+              </NumberField.Root>
+            </form>
             <button type="button" onClick={() => setD(9)}>
               change
             </button>
@@ -1095,8 +1097,13 @@ describe("NumberField", () => {
       }
       render(<Latest />);
       fireEvent.click(screen.getByText("change"));
-      expect(hidden().getAttribute("value")).toBe("9");
+      // Without `min` the attribute would be the step base, so it is there only during a reset.
+      expect(hidden()).not.toHaveAttribute("value");
       expect(hidden().value).toBe("1");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+      expect(hidden().value).toBe("9");
+      expect(hidden()).not.toHaveAttribute("value");
+      expect(input().value).toBe("9");
     });
 
     it("a reset clears a draft even when the value is already the target (no dispatch)", async () => {

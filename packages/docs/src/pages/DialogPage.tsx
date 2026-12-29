@@ -572,6 +572,10 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           "Discard…" button can be the Trigger of a nested confirm Dialog, whose{" "}
           <code>Dialog.Close action</code> does the work and closes the outer dialog.
         </p>
+        <p>
+          A field that saves itself, such as a <a href="/components/text-field">TextField</a>, drops
+          text that is invalid when the dialog closes: the next open shows the saved text.
+        </p>
       </Callout>
 
       <BehaviourSection

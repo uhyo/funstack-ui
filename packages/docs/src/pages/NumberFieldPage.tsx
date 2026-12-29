@@ -184,8 +184,8 @@ export function NumberFieldPage() {
       <h4>Limits: min, max and step</h4>
       <p>
         <strong>A typed number is not corrected.</strong> If it is outside <code>min</code> and{" "}
-        <code>max</code> or does not fit the <code>step</code>, it stays as typed. The browser
-        reports the error on the visible input, and the form is not submitted until the user
+        <code>max</code> or does not fit a <code>step</code> that you set, it stays as typed. The
+        browser reports the error on the visible input, and the form is not submitted until the user
         corrects it. This is how a native number input works. To correct typed numbers, use
         controlled mode and set your state to the corrected number in <code>valueChangeAction</code>
         .
@@ -214,6 +214,10 @@ export function NumberFieldPage() {
           commits, it is saved as usual. A step starts from the number on screen.
         </li>
         <li>
+          If the number becomes valid without an edit, for example because you raise{" "}
+          <code>max</code>, the error goes away and the number is saved.
+        </li>
+        <li>
           Escape, <code>disabled</code> and <code>readOnly</code> drop the draft, and the field
           shows the saved number. A form reset drops the draft too.
         </li>
@@ -231,9 +235,11 @@ export function NumberFieldPage() {
       </p>
       <p>
         <strong>
-          For numbers with a fraction, set <code>step</code>.
+          Without a <code>step</code>, every number is valid.
         </strong>{" "}
-        The default is <code>1</code>, so <code>1.5</code> is invalid and is not saved.
+        The keys and the buttons then change the number by <code>1</code>, and the user can still
+        type <code>1.5</code>. Set <code>step</code> to accept only the numbers that fit it. The{" "}
+        <code>defaultValue</code> must fit it too.
       </p>
       <h4 id="a-refused-commit-that-keeps-the-draft">Keep the number after a failed save</h4>
       <CodeBlock>{`<NumberField.Root
@@ -322,9 +328,8 @@ export function NumberFieldPage() {
           {
             name: "step",
             type: "number",
-            default: '1 (0.01 for style "percent")',
             description:
-              "The size of a step, counted from `min` or `0`. Also validates a typed number.",
+              'The size of a step, counted from `min` or `0`. A typed number must fit it. Without it, a step is `1` (`0.01` for style `"percent"`), and every number is valid.',
           },
           {
             name: "largeStep",

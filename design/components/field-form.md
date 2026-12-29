@@ -240,7 +240,12 @@ does, on every Field part.
 Slider and OTPField call no action for it, so the error is all the user gets, and it must not
 wait for a blur: the control calls `showCommitError` (7.1). From then on the error is shown
 whenever the element is invalid, until a reset, as after a submission attempt. The mark belongs
-to the element: a control that leaves the Field takes it, and the error, with it.
+to the element: a control that leaves the Field takes it, and the error, with it. The Field's
+context also has `refresh()` (re-read the validity: a constraint prop changed, which no event
+tells) and `showsError()` (a `Field.Error` is mounted, or a function `children` / `render` may show
+the messages), for conventions 3.3.1 rules 6 and 4.
+A control that is unmounted loses its kept draft: a Dialog that closes on an invalid draft shows
+the saved value at the next open.
 
 `:user-invalid` is the platform's heuristic and the library does not re-implement it: it starts
 matching after the user changed the value and left the field, or after a submission attempt
@@ -678,6 +683,10 @@ The dialog closes after a failed submission and is opened again: the form is new
 - Not affected: a form that stays mounted (a `keepMounted` popup: its values stay too, and the
   errors still belong to them); a submission without JavaScript, whose errors arrive with
   hydration; a server render, which remembers nothing.
+- **Values you hold yourself come back without their error.** A wizard step that is mounted again
+  with the refused values in your state shows them with no error until they are changed or
+  submitted: keep the Form mounted, or keep the errors with the values and pass a new `errors`
+  object.
 - Not recognised: an `errors` object that is rebuilt on every render (`errors={{ ...state.errors }}`).
 
 The memory is a module-level `WeakMap` keyed by the `errors` object or the action, written in
