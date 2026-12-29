@@ -26470,3 +26470,15 @@ rows: a layer that the parent keeps open stays hidden for some commits, so a dia
 steps out and comes back (no callback is called), where it used to stay in the top layer; and a popover whose
 `<Activity>` hides with the fact comes back shortly after the reveal, not in its commit. New:
 `dismissal-answer.browser.test.tsx`.
+
+## 2026-12-29, #329 step 4, second review: a refused re-open is quiet for the popups inside it too
+
+`dev/329-4`. Decided by the team lead after the re-check of the entry above (3.9.4, nested-popups.md 8.2).
+Since a refused popup stays hidden for some commits, what is inside it steps out and comes back with
+it, and that return ran a normal show: a non-modal Dialog in a Popover took the focus, and the keys, from
+a text field the user had gone to. The re-open now passes its quietness on, as a return after a boundary
+does.
+
+New with it: focus goes back into the popup if it was in there and has gone nowhere since. A press on the
+empty page used to leave it on `<body>`. After Escape nothing changes, because the dismissal moves focus to
+the Trigger. Rows: `refused-return-focus.browser.test.tsx`.
