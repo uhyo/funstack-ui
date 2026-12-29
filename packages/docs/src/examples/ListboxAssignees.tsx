@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { Listbox } from "@funstack/ui/listbox";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Person {
@@ -50,34 +49,32 @@ export function ListboxAssignees() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoActionErrors>
-        <Listbox.Root
-          selectionMode="multiple"
-          name="assignees"
-          defaultValue={["bo"]}
-          valueChangeAction={async (_next, { added, removed }) => {
-            // Persist the diff, not `next`: an earlier change may still fail.
-            await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-            startTransition(() =>
-              setSaved((prev) => [
-                ...prev.filter((v) => !removed.includes(v)),
-                ...added.filter((v) => !prev.includes(v)),
-              ]),
-            );
-          }}
-        >
-          <Listbox.Label className="demo-field">Assignees</Listbox.Label>
-          <Listbox.List className="demo-listbox">
-            <Suspense
-              fallback={
-                <Listbox.Status className="demo-listbox-status">Loading the team…</Listbox.Status>
-              }
-            >
-              <People />
-            </Suspense>
-          </Listbox.List>
-        </Listbox.Root>
-      </DemoActionErrors>
+      <Listbox.Root
+        selectionMode="multiple"
+        name="assignees"
+        defaultValue={["bo"]}
+        valueChangeAction={async (_next, { added, removed }) => {
+          // Persist the diff, not `next`: an earlier change may still fail.
+          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
+          startTransition(() =>
+            setSaved((prev) => [
+              ...prev.filter((v) => !removed.includes(v)),
+              ...added.filter((v) => !prev.includes(v)),
+            ]),
+          );
+        }}
+      >
+        <Listbox.Label className="demo-field">Assignees</Listbox.Label>
+        <Listbox.List className="demo-listbox">
+          <Suspense
+            fallback={
+              <Listbox.Status className="demo-listbox-status">Loading the team…</Listbox.Status>
+            }
+          >
+            <People />
+          </Suspense>
+        </Listbox.List>
+      </Listbox.Root>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

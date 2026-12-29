@@ -112,7 +112,7 @@ export function AlertDialogPage() {
       </p>
       <p>
         If a dialog must not go away, such as "your session has expired", control it. If you keep{" "}
-        <code>open</code> after <code>onOpenChange(false)</code>, the dialog is shown again.
+        <code>open</code> after a dismissal, the dialog is shown again.
       </p>
       <h4 id="where-the-work-goes">Where the confirmed work goes</h4>
       <p>
@@ -121,49 +121,28 @@ export function AlertDialogPage() {
         open, and no dismissal can be mistaken for consent.
       </p>
       <p>
-        An action that catches its own error resolves, and the dialog then closes. To keep the
-        dialog open, show the message and call{" "}
+        If the action rejects, the focus stays on the Action, and the error goes to the{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a>. A toast that it shows is visible
+        above the dialog. To show a message in the dialog instead, catch the error and call{" "}
         <a href="/concepts/action-props#reject">
           <code>details.reject()</code>
         </a>
-        , as in the example above. The focus stays on the Action. Give the message{" "}
-        <code>{'role="alert"'}</code>, or move the focus to it, so that it is announced.
+        . Give the message <code>{'role="alert"'}</code>, so that it is announced.
       </p>
       <p>
         For field errors, use the <a href="#forms">Form</a> with a <code>Form.Root</code>.
       </p>
-      <p>
-        If the action does not catch its error, the dialog stays open too, and the error goes to the{" "}
-        <a href="/concepts/action-errors">ActionErrorProvider</a>. A toast that it shows is visible
-        above the dialog.
-      </p>
       <Callout title="A pending confirmation can be dismissed">
-        Dismissing a pending confirmation hides it; it does not abort it. Escape closes the dialog
-        while the action runs, and the action finishes in the background.
-        <ul>
-          <li>
-            <strong>
-              Uncontrolled Root without an <code>openChangeAction</code>:
-            </strong>{" "}
-            a click on Cancel closes the dialog at once, as Escape does. It does not cancel the
-            work. If the work fails later, the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a> still gets the error. To keep
-            the user in the dialog,{" "}
-            <a href="#cancel-while-pending">make the Cancel unavailable while the confirm runs</a>.
-          </li>
-          <li>
-            <strong>
-              Controlled Root, or one with an <code>openChangeAction</code>:
-            </strong>{" "}
-            a click on Cancel asks the Root to close, and React holds this until the running action
-            has settled. The Cancel has <code>data-pending</code> until then.
-          </li>
-        </ul>
-        Style a pending Cancel to show the click was taken:{" "}
-        <code>{".cancel[data-pending] { opacity: 0.6; transition: opacity 0s 150ms; }"}</code>, or
-        dim the whole dialog with <code>{".alert:has([data-pending])"}</code>. When the work can
-        take more than a moment, disable Cancel while it runs with your own optimistic state: see{" "}
-        <a href="#cancel-while-pending">Cancel unavailable while the confirm runs</a>.
+        <p>
+          Escape and a click on Cancel close the dialog while the action runs. They do not cancel
+          the work, and a later failure is still reported. If your <code>openChangeAction</code>{" "}
+          returns a promise, the Cancel waits until the running action has settled, with{" "}
+          <code>data-pending</code>.
+        </p>
+        <p>
+          When the work can take more than a moment,{" "}
+          <a href="#cancel-while-pending">make the Cancel unavailable while the confirm runs</a>.
+        </p>
       </Callout>
       <h4 id="focus-after-delete">Focus after a delete</h4>
       <p>
@@ -218,7 +197,7 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. If it rejects, the error goes to the `ActionErrorProvider`. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
@@ -347,7 +326,7 @@ export function AlertDialogPage() {
             name: "action",
             type: "Action<[details: AlertDialogActionDetails & Rejectable]>",
             description:
-              "The confirmed work. Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). With `details.reject()`, the dialog stays open and nothing is reported. A click before hydration does nothing. Without this prop, the button only closes the dialog.",
+              "The confirmed work. Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the `ActionErrorProvider`. With `details.reject()`, the dialog stays open and nothing is reported. A click before hydration does nothing. Without this prop, the button only closes the dialog.",
           },
           {
             name: "whilePending",
@@ -480,27 +459,11 @@ export function AlertDialogPage() {
           "The Action is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger). It has `data-pending` from the click until the dialog has closed, and is `aria-disabled` while it ignores a second click. In library mode, the Trigger is pending too while the Root closes.\n\nThe Cancel stays active while the Action is pending."
         }
       >
-        <h4>What happens on a confirm in library mode</h4>
-        <ol>
-          <li>
-            The user clicks Delete. The button gets <code>data-pending</code> and{" "}
-            <code>{'aria-disabled="true"'}</code>, and your action runs. A second click is ignored.
-          </li>
-          <li>
-            If the action resolves, <code>openChangeAction(false)</code> runs with{" "}
-            <code>{'reason: "activate"'}</code>. The dialog then closes, and the focus returns to
-            the Trigger. If the action updated something that suspends, the dialog stays open until
-            that content is ready.
-          </li>
-          <li>
-            If it rejects, the dialog stays open, the focus stays on the button, and the error goes
-            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            If it catches its error and calls <code>details.reject()</code>, the dialog stays open
-            too, but nothing is reported. You render the message.
-          </li>
-        </ol>
+        <p>
+          When the action resolves, <code>openChangeAction(false)</code> runs with{" "}
+          <code>{'reason: "activate"'}</code>, and the dialog closes. If the action updated
+          something that suspends, the dialog stays open until that content is ready.
+        </p>
         <h4 id="cancel-while-pending">Cancel unavailable while the confirm runs</h4>
         <CodeBlock>{`const [deleting, setDeleting] = useOptimistic(false);
 
@@ -526,7 +489,7 @@ export function AlertDialogPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape is a fact that `onOpenChange` reports.\n\nCancel and Escape both mean "no". An `openChangeAction` without an `onOpenChange` hears both.'
+          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape closes the dialog at once.\n\nCancel and Escape both mean "no". An `openChangeAction` without an `onOpenChange` hears both.'
         }
       />
 
@@ -576,8 +539,8 @@ export function AlertDialogPage() {
             ],
             [
               "Rejection",
-              "The dialog stays open, with its values. The error goes to the [ActionErrorProvider](/concepts/action-errors).",
-              "The dialog stays open. The error goes to the [ActionErrorProvider](/concepts/action-errors).",
+              "The dialog stays open, with its values. The error goes to the `ActionErrorProvider`.",
+              "The dialog stays open. The error goes to the `ActionErrorProvider`.",
             ],
             ["Arguments", "`FormData` (hidden inputs)", "a closure"],
           ]}
@@ -599,17 +562,14 @@ export function AlertDialogPage() {
       <h3 id="recipes">Recipes</h3>
       <h4>Controlled, opened from a menu</h4>
       <p>
-        Open the dialog from a click handler on the item's <code>render</code> element, and give the
-        item no <code>action</code>. The handler is an{" "}
-        <a href="/concepts/action-props#urgent-update">urgent update</a>, so the dialog opens at
-        once. See also the <a href="/components/menu#open-from-item">Menu recipe</a>.
+        Open the dialog in the <code>action</code> of the{" "}
+        <a href="/components/menu#open-from-item">menu item</a>:
       </p>
       <CodeBlock>{`const [confirming, setConfirming] = useState(false);
 
-<Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
+<Menu.Item action={() => setConfirming(true)}>Delete…</Menu.Item>
 
-{/* The handler alone: Cancel, the Action's close and Escape all close at once. */}
-<AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
+<AlertDialog.Root open={confirming} openChangeAction={setConfirming}>
   <AlertDialog.Popup>
     <AlertDialog.Title>Delete 3 files?</AlertDialog.Title>
     <AlertDialog.Description>They are moved to the trash.</AlertDialog.Description>
@@ -620,35 +580,6 @@ export function AlertDialogPage() {
       <p>
         The focus moves to the Cancel, and when the dialog closes, it returns to the Trigger of the
         menu.
-      </p>
-      <p>
-        The close waits for nothing either, because the Root has <code>open</code> and{" "}
-        <code>onOpenChange</code> but no <code>openChangeAction</code>. The Cancel, and the Action
-        when its <code>action</code> has resolved, close the dialog at once and call{" "}
-        <code>{'onOpenChange(false, { reason: "activate", returnValue })'}</code>. This has four
-        consequences:
-      </p>
-      <ul>
-        <li>
-          You cannot refuse the close. If you keep <code>open</code>, the dialog closes and opens
-          again.
-        </li>
-        <li>
-          The close animates with your CSS exit, not the Popup&apos;s <code>transition</code>.
-        </li>
-        <li>
-          A Cancel during the Action's <code>action</code> closes the dialog, but the work goes on.
-          A later failure is still reported, but the dialog is gone. If the user must stay, make the
-          Cancel unavailable while the work runs.
-        </li>
-        <li>
-          An <code>AlertDialog.Trigger</code> calls <code>onOpenChange(true)</code> in the click. An
-          open that must wait for work needs an <code>openChangeAction</code>.
-        </li>
-      </ul>
-      <p>
-        If you pass <code>{"openChangeAction={setConfirming}"}</code> instead, you can refuse a
-        Cancel.
       </p>
       <h4>Confirm before closing an editor</h4>
       <p>
@@ -663,7 +594,6 @@ export function AlertDialogPage() {
     if (!next && returnValue === "discard") await discardDraft();
     startTransition(() => setOpen(next));
   }}
-  onOpenChange={setOpen}
 >
   …
   <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>

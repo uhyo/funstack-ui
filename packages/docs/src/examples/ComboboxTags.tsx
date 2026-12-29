@@ -1,7 +1,6 @@
 "use client";
 import { startTransition, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // The values are ids, as they usually are in an app. The chip text comes from this list, not from
@@ -31,70 +30,66 @@ export function ComboboxTags() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoActionErrors>
-        <Combobox.Root
-          selectionMode="multiple"
-          name="languages"
-          defaultValue={["ts"]}
-          allowCustomValue
-          // With free text, Enter on no active option adds the typed text as a tag: make the first
-          // match active, so "ja" then Enter picks Java rather than adding "ja".
-          autoHighlight
-          valueChangeAction={async (_next, { added, removed }) => {
-            // Persist the diff, not `next`: an earlier change may still fail.
-            await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-            startTransition(() =>
-              setSaved((prev) => [
-                ...prev.filter((v) => !removed.includes(v)),
-                ...added.filter((v) => !prev.includes(v)),
-              ]),
-            );
-          }}
-        >
-          <Combobox.Label>Languages</Combobox.Label>
-          <div className="demo-combobox-field demo-combobox-tags">
-            <Combobox.Chips className="demo-combobox-chips">
-              {({ value }) =>
-                value.map((id) => (
-                  <Combobox.Chip key={id} value={id} className="demo-combobox-chip">
-                    {nameOf(id)}
-                    <Combobox.ChipRemove
-                      className="demo-combobox-chip-remove"
-                      aria-label={`Remove ${nameOf(id)}`}
-                    >
-                      <span aria-hidden>×</span>
-                    </Combobox.ChipRemove>
-                  </Combobox.Chip>
-                ))
-              }
-            </Combobox.Chips>
-            <Combobox.Input className="demo-combobox-input" placeholder="Add a language" />
-            {/* As wide as the field box: combobox.css makes the box the Popup's anchor (the Root
+      <Combobox.Root
+        selectionMode="multiple"
+        name="languages"
+        defaultValue={["ts"]}
+        allowCustomValue
+        // With free text, Enter on no active option adds the typed text as a tag: make the first
+        // match active, so "ja" then Enter picks Java rather than adding "ja".
+        autoHighlight
+        valueChangeAction={async (_next, { added, removed }) => {
+          // Persist the diff, not `next`: an earlier change may still fail.
+          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
+          startTransition(() =>
+            setSaved((prev) => [
+              ...prev.filter((v) => !removed.includes(v)),
+              ...added.filter((v) => !prev.includes(v)),
+            ]),
+          );
+        }}
+      >
+        <Combobox.Label>Languages</Combobox.Label>
+        <div className="demo-combobox-field demo-combobox-tags">
+          <Combobox.Chips className="demo-combobox-chips">
+            {({ value }) =>
+              value.map((id) => (
+                <Combobox.Chip key={id} value={id} className="demo-combobox-chip">
+                  {nameOf(id)}
+                  <Combobox.ChipRemove
+                    className="demo-combobox-chip-remove"
+                    aria-label={`Remove ${nameOf(id)}`}
+                  >
+                    <span aria-hidden>×</span>
+                  </Combobox.ChipRemove>
+                </Combobox.Chip>
+              ))
+            }
+          </Combobox.Chips>
+          <Combobox.Input className="demo-combobox-input" placeholder="Add a language" />
+          {/* As wide as the field box: combobox.css makes the box the Popup's anchor (the Root
                 anchors to the Input). */}
-            <Combobox.Popup className="demo-combobox-popup">
-              <Combobox.List>
-                {({ query }) =>
-                  LANGUAGES.filter((l) => l.name.toLowerCase().includes(query.toLowerCase())).map(
-                    (l) => (
-                      <Combobox.Option key={l.id} value={l.id}>
-                        {({ pending }) => (
-                          <>
-                            {l.name}
-                            {pending && <span className="demo-spinner" aria-hidden />}
-                          </>
-                        )}
-                      </Combobox.Option>
-                    ),
-                  )
-                }
-              </Combobox.List>
-              <Combobox.Empty className="demo-combobox-status">
-                Press Enter to add it.
-              </Combobox.Empty>
-            </Combobox.Popup>
-          </div>
-        </Combobox.Root>
-      </DemoActionErrors>
+          <Combobox.Popup className="demo-combobox-popup">
+            <Combobox.List>
+              {({ query }) =>
+                LANGUAGES.filter((l) => l.name.toLowerCase().includes(query.toLowerCase())).map(
+                  (l) => (
+                    <Combobox.Option key={l.id} value={l.id}>
+                      {({ pending }) => (
+                        <>
+                          {l.name}
+                          {pending && <span className="demo-spinner" aria-hidden />}
+                        </>
+                      )}
+                    </Combobox.Option>
+                  ),
+                )
+              }
+            </Combobox.List>
+            <Combobox.Empty className="demo-combobox-status">Press Enter to add it.</Combobox.Empty>
+          </Combobox.Popup>
+        </div>
+      </Combobox.Root>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

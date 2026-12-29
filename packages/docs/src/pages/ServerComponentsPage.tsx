@@ -147,11 +147,12 @@ import { saveOpenSections } from "./actions"; // "use server"
 </Accordion.Root>`}</CodeBlock>
       <p>
         The component awaits a Server Function that you pass directly. The part shows pending state
-        and rolls back on failure, and while the call runs,{" "}
+        and rolls back on failure. Pass it directly when the UI should wait for the save. A
+        navigation by your router also waits, because{" "}
         <a href="/concepts/action-props#pending-actions-hold-transitions">
-          React holds other transitions in the app
+          React holds its transition
         </a>
-        . Pass it directly when the UI should wait for the save.
+        .
       </p>
       <p>
         To save in the background, wrap the call in a Client Component:{" "}

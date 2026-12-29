@@ -399,23 +399,12 @@ export function DrawerPage() {
           "As for a Dialog, the Trigger is pending while an open is pending, and a Close from the click until the drawer has closed. A swipe is never pending, and overrides a close that a part has asked for. The `action` of that Close keeps running."
         }
       >
-        <h4>What happens on a swipe</h4>
-        <ol>
-          <li>
-            The user presses on the header and drags down. The drawer gets <code>data-swiping</code>
-            , and <code>--drawer-swipe-y</code> follows the pointer. Your <code>translate</code>{" "}
-            moves the drawer, and your backdrop fades with <code>--drawer-swipe-progress</code>.
-          </li>
-          <li>
-            The user releases at 40%. <code>data-swiping</code> goes away, and your transition
-            slides the drawer off its edge.
-          </li>
-          <li>
-            When the transition has finished, the drawer closes. The focus returns to the Trigger,
-            and <code>{'onOpenChange(false, { reason: "dismiss", event })'}</code> is called. If
-            your <code>onCancel</code> prevents the close, the drawer slides back instead.
-          </li>
-        </ol>
+        <p>
+          During the drag, the drawer has <code>data-swiping</code>, and your CSS moves it with the
+          swipe properties. After the release, your transition slides it off its edge, and then the
+          drawer closes and the focus returns to the Trigger. If your <code>onCancel</code> prevents
+          the close, the drawer slides back instead.
+        </p>
       </BehaviourSection>
 
       <BehaviourSection

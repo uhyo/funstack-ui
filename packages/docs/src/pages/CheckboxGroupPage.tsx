@@ -449,33 +449,11 @@ export function CheckboxGroupPage() {
           "The Items and the Parent show the optimistic set. `data-pending` is on the Root while `valueChangeAction` runs, and on each Item or Parent whose state is changing."
         }
       >
-        <h4>What happens on a click</h4>
-        <ol>
-          <li>
-            The user clicks Ham, and the browser checks it. The group calls{" "}
-            <code>
-              {
-                'valueChangeAction(["cheese", "ham"], { reason: "activate", added: ["ham"], removed: [] })'
-              }
-            </code>
-            . The Root and the Ham box get <code>data-pending</code>. A Parent for both values is
-            checked at once.
-          </li>
-          <li>
-            If the action resolves, an uncontrolled group commits the set, and{" "}
-            <code>data-pending</code> goes away.
-          </li>
-          <li>
-            If it rejects, the box is unchecked again, the Parent is mixed again, and the error goes
-            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            If the user clicks while a save is pending, the next set is computed from what the user
-            sees. When every save has settled, an uncontrolled group commits the changes whose saves
-            resolved. See{" "}
-            <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
-          </li>
-        </ol>
+        <p>
+          If the user clicks while a save is pending, the next set is computed from what the user
+          sees. When every save has settled, an uncontrolled group commits the changes whose saves
+          resolved (<a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>).
+        </p>
       </BehaviourSection>
 
       <BehaviourSection

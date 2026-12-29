@@ -318,28 +318,14 @@ export function TabsPage() {
           "The Tab and the Indicator show the optimistic selection, and the Panels show the committed one. `data-pending` is on the Root, on the Tab that the user is waiting for, and on the Indicator. It is never on a Panel."
         }
       >
-        <h4>What happens on a switch</h4>
         <Example file="TabsSaved.tsx" css="tabs.css">
           <TabsSaved />
         </Example>
-        <ol>
-          <li>
-            The user selects Billing. The tab and the indicator change at once, and the Root and the
-            Billing tab get <code>data-pending</code>. The Profile panel stays.
-          </li>
-          <li>
-            If the save resolves, the Billing panel replaces the Profile panel in one commit, and
-            slides because of the <code>fsui-tabs-next</code> type.
-          </li>
-          <li>
-            If the save rejects, the selection goes back to the committed tab, and the error goes to
-            the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            If the user selects another tab in the meantime, the latest one wins. A click on the
-            committed tab cancels the pending switch.
-          </li>
-        </ol>
+        <p>
+          The tab and the indicator change at once. The Panel follows when the save has resolved. If
+          the user selects another tab in the meantime, the latest one wins, and a click on the
+          committed tab cancels the switch.
+        </p>
         <Callout title="Automatic activation and slow actions">
           <p>
             With <code>{'activationMode="automatic"'}</code>, every arrow key press runs the action.
@@ -347,30 +333,6 @@ export function TabsPage() {
             promise: <code>{"(next) => { void save(next); }"}</code>.
           </p>
         </Callout>
-        <p>A switch does not wait for other pending actions in the app:</p>
-        <ul>
-          <li>
-            <strong>
-              Uncontrolled, without a <code>valueChangeAction</code>
-            </strong>
-            : the Panel follows at once, and keeps its old content while the new content loads.
-          </li>
-          <li>
-            <strong>
-              Controlled, or with a <code>valueChangeAction</code>
-            </strong>
-            : the Panel also follows at once if the action returns no promise. If it returns one,
-            the Panel switches when that promise and the other pending actions have settled, and the
-            Root has <code>data-pending</code> until then.
-          </li>
-        </ul>
-        <p>
-          See{" "}
-          <a href="/concepts/action-props#pending-actions-hold-transitions">
-            Pending actions hold other transitions
-          </a>
-          .
-        </p>
       </BehaviourSection>
 
       <BehaviourSection

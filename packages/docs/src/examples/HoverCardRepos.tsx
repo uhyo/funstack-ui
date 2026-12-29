@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, startTransition, use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { HoverCard } from "@funstack/ui/hover-card";
 import type { HoverCardOpenChangeDetails } from "@funstack/ui/hover-card";
 import { DemoErrorBoundary } from "./DemoErrorBoundary.js";
@@ -23,28 +23,21 @@ function Summary({ repo }: { repo: string }) {
   return <p className="demo-card-bio">{use(loadSummary(repo))}</p>;
 }
 
-// Requests and facts side by side. `openChangeAction` hears the open (a 400 ms pretend analytics
-// call: the link is pending meanwhile) and the cancel of an open that never appeared;
-// `onOpenChange` hears every close of a shown card (lost interest, Escape, a press outside),
-// synchronously. The readout is plain text, not a live region.
+// `openChangeAction` hears every open and close. The open waits for it (a pretend 400 ms request:
+// the link is pending meanwhile). A close does not wait: the card is gone when the action is
+// called (lost interest, Escape, a press outside). The readout is plain text, not a live region.
 export function HoverCardRepos() {
   const [log, setLog] = useState("(none yet)");
-  const request = async (open: boolean, { reason }: HoverCardOpenChangeDetails) => {
-    const call = `openChangeAction(${open}, "${reason}")`;
-    setLog(`${call}: running…`);
-    await sleep(400);
-    // After an await: wrap the update in startTransition (React limitation).
-    startTransition(() => setLog(`${call}: settled`));
-  };
-  const fact = (open: boolean, { reason, event }: HoverCardOpenChangeDetails) => {
-    setLog(`onOpenChange(${open}, "${reason}") after ${event?.type ?? "no event"}`);
+  const change = async (open: boolean, { reason }: HoverCardOpenChangeDetails) => {
+    if (open) await sleep(400);
+    setLog(`openChangeAction(${open}, "${reason}")`);
   };
   return (
     <div className="demo-stack">
       <ul className="demo-repo-list">
         {repos.map((repo) => (
           <li key={repo}>
-            <HoverCard.Root openChangeAction={request} onOpenChange={fact}>
+            <HoverCard.Root openChangeAction={change}>
               <HoverCard.Trigger
                 href={`https://github.com/uhyo/${repo}`}
                 className="demo-mention"

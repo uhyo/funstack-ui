@@ -424,26 +424,10 @@ export function SelectPage() {
           "The Select shows the optimistic value, in `option:checked` and `data-selected`. `data-pending` is on the Root and the Trigger while `valueChangeAction` runs, and on the Option that is being selected."
         }
       >
-        <h4>What happens on a pick</h4>
-        <ol>
-          <li>
-            The user picks Banana, and the browser shows it in the button. The Root calls{" "}
-            <code>{'valueChangeAction("banana", { reason: "activate" })'}</code>. The Root, the
-            Trigger and the Banana option get <code>data-pending</code>.
-          </li>
-          <li>
-            If the action resolves, an uncontrolled Select commits the value, and{" "}
-            <code>data-pending</code> goes away.
-          </li>
-          <li>
-            If it rejects, the old option is selected again, and the error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            In controlled mode, you veto a pick by not adopting the value. The Select shows Banana
-            while the action runs, and then the old option again.
-          </li>
-        </ol>
+        <p>
+          In controlled mode, you veto a pick by not adopting the value. The Select shows it while
+          the action runs, and then the old option again.
+        </p>
       </BehaviourSection>
 
       <BehaviourSection

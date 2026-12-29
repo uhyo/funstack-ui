@@ -2,6 +2,7 @@ import { CodeBlock } from "../components/CodeBlock.js";
 import { Term } from "../components/Concept.js";
 import { Callout } from "../components/Callout.js";
 import { DocPage } from "../components/DocPage.js";
+import { ExampleSource } from "../components/Example.js";
 import { Table } from "../components/Tables.js";
 
 export function GettingStartedPage() {
@@ -117,6 +118,16 @@ export default defineConfig({
         Production builds are not affected.
       </p>
 
+      <h3 id="app-root">The root of your app</h3>
+      <p>
+        Render an <a href="/concepts/action-errors">ActionErrorProvider</a> and a{" "}
+        <a href="/components/toast">Toast.Viewport</a> once, around your app. When an action fails,
+        the component goes back to what it showed before, and the provider tells the user. Your
+        components then need no code for errors. This is the root of this site, with{" "}
+        <code>className</code>s of its own:
+      </p>
+      <ExampleSource file="AppRoot.tsx" />
+
       <h3>A first component</h3>
       <CodeBlock>{`"use client";
 import { Toggle } from "@funstack/ui/toggle";
@@ -138,8 +149,8 @@ export function FavoriteButton({ postId, initial }: { postId: string; initial: b
         While its promise is pending, the button already shows the new state, which is the{" "}
         <a href="/concepts/pending-and-optimistic#optimistic">optimistic</a> value, and carries{" "}
         <code>data-pending</code>. If the promise rejects, the state rolls back, and the error goes
-        to the <a href="/concepts/action-errors">ActionErrorProvider</a>, where your app shows a
-        message. See <a href="/concepts/action-props">Action props</a> for the details.
+        to the provider at the root. See <a href="/concepts/action-props">Action props</a> for the
+        details.
       </p>
 
       <h3 id="styling">Styling: data attributes and CSS</h3>

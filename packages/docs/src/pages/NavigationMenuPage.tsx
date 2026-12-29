@@ -192,14 +192,8 @@ export function NavigationMenuPage() {
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        An open panel closes when something around it hides, because the focus in its Item holds it
-        open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
-        <code>{"<Suspense>"}</code> that shows its fallback again.
-      </p>
-      <p>
-        The Item calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
-        panel is still closed when its surroundings come back. If you keep the <code>open</code> of
-        a controlled Item, it is shown again with them, without moving the focus. See{" "}
+        An open panel closes when something around it hides, such as a Dialog that closes, and does
+        not come back with it. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -264,7 +258,7 @@ export function NavigationMenuPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously and not awaited. In controlled mode, set your state in it, without `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           ...functionProps(
             "NavigationMenuItemState",

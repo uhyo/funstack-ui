@@ -11,11 +11,9 @@ Headless UI library for React — the first **Async React-native** UI library. P
   `valueChangeAction`, …), run inside a React transition. Actions can be async; components expose
   `data-pending` and show optimistic state while they run.
 - **Server Functions pass directly.** `<Toggle pressedChangeAction={serverFn} />` works from a
-  Server Component. Passed directly, the call is awaited and holds every other transition in the
-  app until it settles; for a background save, wrap it in a Client Component
-  (`(v) => { void serverFn(v); }`). See
-  [Pending actions hold other transitions](https://ui.funstack.work/concepts/action-props#pending-actions-hold-transitions)
-  and, for Next.js, the [Next.js App Router](https://ui.funstack.work/concepts/nextjs) guide. React
+  Server Component. The component shows `data-pending` until the call has settled, and the other
+  components stay usable. For Next.js, see the
+  [Next.js App Router](https://ui.funstack.work/concepts/nextjs) guide. React
   Router framework mode has no Server Functions: see the
   [React Router framework mode](https://ui.funstack.work/concepts/react-router) guide.
 - **Suspense-native.** Content that suspends keeps the previous UI visible instead of flashing a

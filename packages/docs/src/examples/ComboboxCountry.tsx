@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Country {
@@ -62,48 +61,46 @@ export function ComboboxCountry() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoActionErrors>
-        <Combobox.Root
-          valueChangeAction={async (next) => {
-            await fakeSave(`country ${next}`, { fail });
-            startTransition(() => setCountry(next));
-          }}
-        >
-          <Combobox.Label>Country</Combobox.Label>
-          <div className="demo-combobox-field demo-combobox-country">
-            <Combobox.Input className="demo-combobox-input" placeholder="Type to search" />
-            <Combobox.Clear className="demo-combobox-icon demo-combobox-clear" aria-label="Clear">
-              ×
-            </Combobox.Clear>
-            <Combobox.Trigger className="demo-combobox-icon" aria-label="Show countries">
-              ▾
-            </Combobox.Trigger>
-            {/* As wide as the field with its buttons: combobox.css makes the field the Popup's
+      <Combobox.Root
+        valueChangeAction={async (next) => {
+          await fakeSave(`country ${next}`, { fail });
+          startTransition(() => setCountry(next));
+        }}
+      >
+        <Combobox.Label>Country</Combobox.Label>
+        <div className="demo-combobox-field demo-combobox-country">
+          <Combobox.Input className="demo-combobox-input" placeholder="Type to search" />
+          <Combobox.Clear className="demo-combobox-icon demo-combobox-clear" aria-label="Clear">
+            ×
+          </Combobox.Clear>
+          <Combobox.Trigger className="demo-combobox-icon" aria-label="Show countries">
+            ▾
+          </Combobox.Trigger>
+          {/* As wide as the field with its buttons: combobox.css makes the field the Popup's
                 anchor (the Root anchors to the Input alone). */}
-            <Combobox.Popup
-              className="demo-combobox-popup"
-              transition={{
-                "fsui-combobox-open": "demo-combobox-pop",
-                "fsui-combobox-close": "demo-combobox-pop",
-                default: "none",
-              }}
-            >
-              <Combobox.List>
-                {({ query }) => (
-                  <Suspense
-                    fallback={
-                      <Combobox.Status className="demo-combobox-status">Searching…</Combobox.Status>
-                    }
-                  >
-                    <CountryOptions query={query} />
-                  </Suspense>
-                )}
-              </Combobox.List>
-              <Combobox.Empty className="demo-combobox-status">No country matches.</Combobox.Empty>
-            </Combobox.Popup>
-          </div>
-        </Combobox.Root>
-      </DemoActionErrors>
+          <Combobox.Popup
+            className="demo-combobox-popup"
+            transition={{
+              "fsui-combobox-open": "demo-combobox-pop",
+              "fsui-combobox-close": "demo-combobox-pop",
+              default: "none",
+            }}
+          >
+            <Combobox.List>
+              {({ query }) => (
+                <Suspense
+                  fallback={
+                    <Combobox.Status className="demo-combobox-status">Searching…</Combobox.Status>
+                  }
+                >
+                  <CountryOptions query={query} />
+                </Suspense>
+              )}
+            </Combobox.List>
+            <Combobox.Empty className="demo-combobox-status">No country matches.</Combobox.Empty>
+          </Combobox.Popup>
+        </div>
+      </Combobox.Root>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

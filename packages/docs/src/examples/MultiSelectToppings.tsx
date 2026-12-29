@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, startTransition, use, useState } from "react";
 import { MultiSelect } from "@funstack/ui/multi-select";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave, sleep } from "./fake-api.js";
 
 interface Topping {
@@ -64,45 +63,43 @@ export function MultiSelectToppings() {
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
-      <DemoActionErrors>
-        <MultiSelect.Root
-          name="toppings"
-          defaultValue={["ham", "olive"]}
-          valueChangeAction={async (_next, { added, removed }) => {
-            // Persist the diff, not `next`: an earlier pick may still fail.
-            await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-            startTransition(() =>
-              setSaved((prev) => [
-                ...prev.filter((v) => !removed.includes(v)),
-                ...added.filter((v) => !prev.includes(v)),
-              ]),
-            );
-          }}
-        >
-          <MultiSelect.Label className="demo-field">Toppings</MultiSelect.Label>
-          <MultiSelect.Trigger className="demo-multi-select-trigger">
-            <MultiSelect.Value placeholder="Choose toppings">
-              {({ value }) => value.map((v) => NAMES[v] ?? v).join(", ")}
-            </MultiSelect.Value>
-            <span className="demo-multi-select-chevron" aria-hidden>
-              ▾
-            </span>
-          </MultiSelect.Trigger>
-          <MultiSelect.Popup className="demo-multi-select-popup">
-            <MultiSelect.List>
-              <Suspense
-                fallback={
-                  <MultiSelect.Status className="demo-multi-select-status">
-                    Loading the menu…
-                  </MultiSelect.Status>
-                }
-              >
-                <ToppingOptions />
-              </Suspense>
-            </MultiSelect.List>
-          </MultiSelect.Popup>
-        </MultiSelect.Root>
-      </DemoActionErrors>
+      <MultiSelect.Root
+        name="toppings"
+        defaultValue={["ham", "olive"]}
+        valueChangeAction={async (_next, { added, removed }) => {
+          // Persist the diff, not `next`: an earlier pick may still fail.
+          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
+          startTransition(() =>
+            setSaved((prev) => [
+              ...prev.filter((v) => !removed.includes(v)),
+              ...added.filter((v) => !prev.includes(v)),
+            ]),
+          );
+        }}
+      >
+        <MultiSelect.Label className="demo-field">Toppings</MultiSelect.Label>
+        <MultiSelect.Trigger className="demo-multi-select-trigger">
+          <MultiSelect.Value placeholder="Choose toppings">
+            {({ value }) => value.map((v) => NAMES[v] ?? v).join(", ")}
+          </MultiSelect.Value>
+          <span className="demo-multi-select-chevron" aria-hidden>
+            ▾
+          </span>
+        </MultiSelect.Trigger>
+        <MultiSelect.Popup className="demo-multi-select-popup">
+          <MultiSelect.List>
+            <Suspense
+              fallback={
+                <MultiSelect.Status className="demo-multi-select-status">
+                  Loading the menu…
+                </MultiSelect.Status>
+              }
+            >
+              <ToppingOptions />
+            </Suspense>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
         the save fail

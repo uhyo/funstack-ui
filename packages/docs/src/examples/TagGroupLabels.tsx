@@ -22,25 +22,17 @@ const LABELS: readonly Label[] = [
 
 // The app holds the labels. A press on × hides the label at once, announces "bug removed" and
 // moves focus to the next ×; the save runs in the Root's transition. On success the app drops
-// the label inside the action, so it never shows again; on failure the action calls
-// `details.reject()` and the label comes back in its place.
+// the label inside the action, so it never shows again; when the save rejects, the label comes
+// back in its place and a toast shows the message.
 export function TagGroupLabels() {
   const [labels, setLabels] = useState(LABELS);
   const [fail, setFail] = useState(false);
-  const [message, setMessage] = useState("");
   return (
     <div className="demo-stack">
       <TagGroup.Root
-        removeAction={async (id, details) => {
+        removeAction={async (id) => {
           const label = labels.find((l) => l.id === id)!;
-          try {
-            await fakeSave(`removing "${label.name}"`, { fail });
-          } catch (error) {
-            details.reject();
-            setMessage((error as Error).message);
-            return;
-          }
-          setMessage("");
+          await fakeSave(`removing "${label.name}"`, { fail });
           startTransition(() => setLabels((prev) => prev.filter((l) => l.id !== id)));
         }}
       >
@@ -74,10 +66,6 @@ export function TagGroupLabels() {
           Restore the labels
         </button>
       </div>
-      {/* Mounted from the start, so a screen reader announces each new message. */}
-      <p role="status" className="demo-readout">
-        {message}
-      </p>
     </div>
   );
 }

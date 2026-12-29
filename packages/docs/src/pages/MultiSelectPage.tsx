@@ -158,14 +158,8 @@ export function MultiSelectPage() {
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        An open listbox closes when something around it hides, because the focus on the Trigger
-        holds it open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
-        <code>{"<Suspense>"}</code> that shows its fallback again.
-      </p>
-      <p>
-        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
-        listbox is still closed when its surroundings come back. If you keep the <code>open</code>{" "}
-        of a controlled Root, it is shown again with them, without moving the focus. See{" "}
+        An open listbox closes when something around it hides, such as a Dialog that closes, and
+        does not come back with it. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -218,7 +212,7 @@ export function MultiSelectPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",

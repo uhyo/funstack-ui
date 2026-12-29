@@ -129,34 +129,18 @@ export function TogglePage() {
           "`aria-pressed` and `data-pressed` follow the optimistic state. `data-pending` is on the Toggle while `pressedChangeAction` runs. Animate the pressed state with a CSS transition on `[data-pressed]`.\n\nThe Toggle has no `transition` prop. To animate what changes when the action ends, such as a spinner that turns back into an icon, wrap the content in your own `<ViewTransition>` with a map on the `fsui-toggle` types."
         }
       >
-        <h4>What happens on a click</h4>
-        <ol>
-          <li>
-            The user clicks. <code>aria-pressed</code> and <code>data-pressed</code> change at once,{" "}
-            <code>data-pending</code> appears, and <code>pressedChangeAction(true, details)</code>{" "}
-            runs.
-          </li>
-          <li>
-            If the action resolves, <code>data-pending</code> goes away. An uncontrolled Toggle
-            commits the value. A controlled one shows your <code>pressed</code>.
-          </li>
-          <li>
-            If it rejects, the pressed state rolls back and the error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            If the user clicks again while the action is pending, the second click undoes the first,
-            because the next value is the opposite of the <em>optimistic</em> one. Only the latest
-            value is committed.
-          </li>
-        </ol>
+        <p>
+          If the user clicks again while the action is pending, the second click undoes the first,
+          because the next value is the opposite of the <em>optimistic</em> one. Only the latest
+          value is committed.
+        </p>
         <Example file="ToggleErrors.tsx">
           <ToggleErrors />
         </Example>
         <p>
           The first Toggle catches its errors, shows them inline and calls{" "}
-          <code>details.reject()</code>. The second leaves them to an{" "}
-          <code>ActionErrorProvider</code>.
+          <code>details.reject()</code>. The second leaves them to the provider at the root of this
+          site, which shows a toast.
         </p>
       </BehaviourSection>
 

@@ -6,7 +6,6 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { TextFieldNotes } from "../examples/TextFieldNotes.js";
 import { TextFieldRename } from "../examples/TextFieldRename.js";
-import { ToastNotifications } from "../examples/ToastNotifications.js";
 import { ACTION_WAITS, renderProp, stylingProps } from "./shared-props.js";
 
 export function TextFieldPage() {
@@ -30,9 +29,6 @@ export function TextFieldPage() {
         For a text input that does not save itself, use the native element, or{" "}
         <a href="/components/field">Field.Control</a> inside a Field.
       </p>
-
-      {/* This page's toast region, fed by the notes example's failed save. */}
-      <ToastNotifications />
 
       <Example file="TextFieldRename.tsx" css="text-field.css">
         <TextFieldRename />
@@ -174,8 +170,7 @@ export function TextFieldPage() {
       <h4 id="a-save-that-fails">A save that fails</h4>
       <p>
         An uncontrolled field saves the text when the action resolves. A controlled field shows the
-        new text when you <a href="/concepts/action-props#adopt">adopt</a> it. After an{" "}
-        <code>await</code>, do this inside <code>startTransition</code>.
+        new text when you <a href="/concepts/action-props#adopt">adopt</a> it.
       </p>
       <p>A failed save never changes the saved text. The action chooses what the field shows:</p>
       <Table
@@ -198,16 +193,8 @@ export function TextFieldPage() {
       />
       <ul>
         <li>
-          <strong>When the text is kept</strong>, the text on screen does not change, and the caret
-          stays where it was. <code>data-pending</code> is replaced by <code>data-unsaved</code>.{" "}
-          <code>state.value</code> is the saved text, <code>state.text</code> the kept one, and{" "}
-          <code>state.unsaved</code> is <code>true</code>. In a controlled field, do not adopt the
-          text.
-        </li>
-        <li>
-          <strong>To try again</strong>, the user presses the commit key, which calls the action
-          with the same text. Leaving the field without an edit does not try again, and neither does
-          the field itself. After an edit, the next commit works as usual.
+          <strong>To try again</strong>, the user presses the commit key. Leaving the field without
+          an edit does not try again.
         </li>
         <li>
           <strong>To give up</strong>, the user presses Escape, which shows the saved text. A form
@@ -218,36 +205,22 @@ export function TextFieldPage() {
           <strong>
             <code>keepDraft(message)</code>
           </strong>{" "}
-          makes the message the error of the field, if the TextField is inside a Field. It goes away
-          when the user edits, tries again or gives up. The form can still be submitted, and the
-          focus does not move. Outside a Field, the message is not used.
+          also makes the message the error of the Field around the TextField, until the user edits,
+          tries again or gives up. A screen reader does not announce it by itself, and the user has
+          usually left the field, so show a toast as well.
         </li>
         <li>
-          <strong>Show a toast as well.</strong> A save usually fails after the user has left the
-          field, and a screen reader does not announce a <code>Field.Error</code> by itself. The
-          toast tells the user now, and the message is there when they come back.{" "}
-          <code>data-unsaved</code> is only for styling.
-        </li>
-        <li>
-          <strong>Only the latest commit can keep its text</strong>, and only if the user is not
-          typing again. Call <code>keepDraft()</code> before the action settles. A later call does
-          nothing and logs a warning in development. If an action calls both{" "}
-          <code>keepDraft()</code> and <code>reject()</code>, the text is kept, with a warning.
-        </li>
-        <li>
-          <strong>An action that catches its error must call one of the two.</strong> Otherwise it
-          resolves, and an uncontrolled field takes the text as saved.
+          <strong>An action that catches its error must call one of the two</strong>, before it
+          settles. Otherwise it resolves, and an uncontrolled field takes the text as saved.
         </li>
         <li>
           <strong>If the user types while the save runs</strong>, the new draft stays on screen. It
           is committed at the next blur or commit key.
         </li>
         <li>
-          <strong>A second commit while the first runs</strong> replaces it, and{" "}
-          <code>data-pending</code> stays until both have settled. The two requests may reach your
-          server in the wrong order. If this matters, abort the first or run them one after the
-          other. If nothing should wait for a save, do not return its promise:{" "}
-          <code>{"(next) => { void save(next); }"}</code>.
+          <strong>A second commit while the first runs</strong> replaces it. The two requests may
+          reach your server in the wrong order. If this matters, abort the first or run them one
+          after the other.
         </li>
       </ul>
 

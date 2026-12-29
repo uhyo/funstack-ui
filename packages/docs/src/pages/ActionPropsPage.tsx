@@ -1135,7 +1135,7 @@ useEffect(() => {
         </li>
       </ul>
       <ConceptExample component="Tabs" href="/components/tabs">
-        <CodeBlock>{`// Waits behind every pending save:
+        <CodeBlock>{`// Waits for the log request, because track() returns a promise:
 <Tabs.Root defaultValue="general" valueChangeAction={(tab) => track("tab", tab)}>
 
 // Never waits: the click is logged, the switch is urgent.
