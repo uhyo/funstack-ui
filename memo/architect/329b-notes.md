@@ -1,15 +1,17 @@
 # #329b: the traps that are left after steps 1 to 4
 
 Architect notes, 2026-12-29. Input: `memo/technical-writer/329-step5-plan.md` (branch
-`dev/329-5`), sections 1, 3 and 6. Prototype: branch `proto/329b`, from `origin/dev/329-4`
-(`298e62b4`), not for merging. Four commits, one or more items each:
+`dev/329-5`), sections 1, 3 and 6. Prototype: branch `proto/329b`, not for merging. It was made
+on `origin/dev/329-4` (`298e62b4`), where the suites below were run, and then rebased on
+`origin/master` after step 4 was merged; after the rebase only the type check and the
+prototype's own tests were run again (all pass). Four commits, one or more items each:
 
 | Commit | Items |
 | --- | --- |
-| `64cda074` | 1 (the queue) |
-| `65f2652c` | 3 (invalid commit), and the probe of item 2 |
-| `630ca048` | 4, 5, 6 |
-| `e789d152` | 5, narrowed |
+| `6cbb0020` | 1 (the queue) |
+| `3082b6ca` | 3 (invalid commit), and the probe of item 2 |
+| `85c1ef2a` | 4, 5, 6 |
+| `b57f4f22` | 5, narrowed |
 
 New tests on the branch, all passing there: `packages/ui/src/zz-329b.test.tsx` (item 1),
 `zz-329b-item2.test.tsx`, `zz-329b-item4.browser.test.tsx`, `zz-329b-item5.test.tsx`,
