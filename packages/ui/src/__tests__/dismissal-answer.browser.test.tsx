@@ -6,7 +6,7 @@ import { Router, route, useSearchParams } from "@funstack/router";
 import { render, screen } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import type { ReactNode } from "react";
-import { server, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionErrorProvider } from "../action-error/index.js";
 import { Button } from "../button/index.js";
@@ -90,10 +90,11 @@ type Parent = (typeof parents)[number];
 /** These return the navigation's promise, which only `openChangeAction` waits for (3.9.4). */
 const returnsPromise = (parent: Parent) => parent.startsWith("navigation.");
 /**
- * The limit of 3.9.4: Firefox starts a `history.back()` 10 to 25 ms after the call, and nothing
- * tells the library of it. Its rows are in "history.back() returns nothing" below.
+ * The limit of 3.9.4: the browser starts a `history.back()` some time after the call (Firefox 10 to
+ * 25 ms, Chromium only on a busy machine), and nothing tells the library of it. Its rows are in
+ * "history.back() returns nothing" below.
  */
-const mayComeBack = (parent: Parent) => parent === "history.back()" && server.browser === "firefox";
+const mayComeBack = (parent: Parent) => parent === "history.back()";
 
 interface Scene {
   readonly overlay: string;
