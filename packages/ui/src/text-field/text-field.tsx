@@ -378,8 +378,6 @@ export function TextField(props: TextFieldProps) {
         optimistic: shown,
         disabled: off,
         readOnly: ro,
-        uncontrolled,
-        hasAction,
       } = latest.current;
       // Disabled or read-only, or nothing changed (conventions 2.3 item 8): no dispatch.
       if (off || ro || open === shown) {
@@ -395,42 +393,11 @@ export function TextField(props: TextFieldProps) {
         if (kept.kind === "invalid" && !commitDetails.valid) return;
         if (kept.kind === "refused" && !byKey) return;
       }
-      // Step 5: uncontrolled, invalid text stays a draft; the action runs, nothing is written.
-      if (!commitDetails.valid && uncontrolled) {
-        const token: KeptDraft = { text: open, kind: "invalid" };
-        keptRef.current = token;
-        // A dispatch ends the unsaved mark and the message (rule 11); the settle sets them again.
-        markUnsaved(false);
+      // proto/329b item 3: invalid text stays a draft in both modes, and the action is not called.
+      if (!commitDetails.valid) {
+        keptRef.current = { text: open, kind: "invalid" };
         showRefusal(undefined);
-        // Rule 10: no action, nothing to settle: unsaved at the commit. The dispatch below then
-        // only logs the commit (conventions 16.5) and calls neither callback.
-        if (!hasAction) markUnsaved(true);
-        dispatch(open, commitDetails, {
-          stateless: true,
-          keepDraft: true,
-          // The mark (and a message) lands with the end of the dispatch's pending state, as for
-          // a refused writing commit (`keepDraft` above).
-          onResolve: () => {
-            if (keptRef.current === token) commitWithAction(() => markUnsaved(true));
-          },
-          onReject: (refusal) => {
-            // Settles act on the draft they were dispatched for, not a newer one.
-            if (keptRef.current !== token) return;
-            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message; so is a
-            // throw or a rejection (rule 6).
-            if (refusal.keptDraft) {
-              // The owner left (unmounted, hidden): no effect, and no message for the Field.
-              if (!refusal.connected) return;
-              commitWithAction(() => {
-                markUnsaved(true);
-                showRefusal(refusal.message);
-              });
-              return;
-            }
-            // Rule 6: `details.reject()` drops the draft.
-            clearDraft();
-          },
-        });
+        markUnsaved(true);
         return;
       }
       // Step 6.

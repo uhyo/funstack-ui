@@ -642,7 +642,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     (event: Event, byKey: boolean) => {
       const open = draftRef.current;
       if (open === null) return;
-      const { uncontrolled, formatter: f, disabled: off, readOnly: ro } = latest.current;
+      const { formatter: f, disabled: off, readOnly: ro } = latest.current;
       if (off || ro) {
         clearDraft();
         return;
@@ -659,7 +659,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       // An invalid typed value stays a draft, uncontrolled (conventions 3.3.1; design 4.1). The
       // hidden input is written first, so `details.valid` reads it (field-form.md 7.5).
       const next = parsed === null ? parsed : f.round(parsed);
-      if (uncontrolled && !Object.is(next, shownRef.current)) {
+      if (!Object.is(next, shownRef.current)) {
         syncHidden(next);
         const hidden = hiddenRef.current;
         const valid = nextValidity.native(hidden);
@@ -670,34 +670,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
           const token: KeptDraft = { text: open, value: next, kind: "invalid" };
           keptRef.current = token;
           setKept(token);
-          // A dispatch ends the unsaved mark and the message (rule 11); its settle sets them.
-          markUnsaved(false);
+          // proto/329b item 3: both modes, and the action is not called.
           showRefusal(undefined);
-          // Rule 10: no commit action, nothing settles: unsaved at the commit.
-          if (valueCommitAction === undefined) markUnsaved(true);
-          commitStateless(next, "input", "activate", event, {
-            onReject: () => {
-              // Rule 6: `details.reject()` drops the draft it was dispatched for, not a newer one,
-              // and the hidden input returns to the shown value at once (the `"dismiss"` notice
-              // reads it).
-              if (keptRef.current !== token) return false;
-              clearDraft();
-              syncHidden(shownRef.current);
-              return true;
-            },
-            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message; the mark
-            // lands with the end of the dispatch's pending state.
-            onKept: (message) => {
-              if (keptRef.current !== token) return;
-              commitWithAction(() => {
-                markUnsaved(true);
-                showRefusal(message);
-              });
-            },
-            onResolve: () => {
-              if (keptRef.current === token) commitWithAction(() => markUnsaved(true));
-            },
-          });
+          markUnsaved(true);
           return;
         }
       }
@@ -708,7 +683,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     [
       clearDraft,
       commit,
-      commitStateless,
       hiddenRef,
       latest,
       markUnsaved,
@@ -718,7 +692,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       shownRef,
       step,
       syncHidden,
-      valueCommitAction,
     ],
   );
 

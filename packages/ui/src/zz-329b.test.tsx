@@ -11,14 +11,14 @@ const flush = () => act(async () => {});
 
 describe("329b item 1", () => {
   it("Toggle: controlled, the first save finishes last", async () => {
-    const saves: { next: boolean; d: ReturnType<typeof deferred> }[] = [];
+    const saves: { next: boolean; d: ReturnType<typeof deferred<void>> }[] = [];
     function App() {
       const [on, setOn] = useState(false);
       return (
         <Toggle
           pressed={on}
           pressedChangeAction={async (next) => {
-            const d = deferred();
+            const d = deferred<void>();
             saves.push({ next, d });
             await d.promise;
             setOn(next);
@@ -48,14 +48,14 @@ describe("329b item 1", () => {
   });
 
   it("Tabs: three quick selections, the middle one is never saved", async () => {
-    const saves: { next: string; d: ReturnType<typeof deferred> }[] = [];
+    const saves: { next: string; d: ReturnType<typeof deferred<void>> }[] = [];
     function App() {
       const [tab, setTab] = useState("a");
       return (
         <Tabs.Root
           value={tab}
           valueChangeAction={async (next) => {
-            const d = deferred();
+            const d = deferred<void>();
             saves.push({ next, d });
             await d.promise;
             setTab(next);
@@ -90,7 +90,7 @@ describe("329b item 1", () => {
   });
 
   it("CheckboxGroup: controlled, two ticks, the first save finishes last", async () => {
-    const saves: { next: readonly string[]; d: ReturnType<typeof deferred> }[] = [];
+    const saves: { next: readonly string[]; d: ReturnType<typeof deferred<void>> }[] = [];
     function App() {
       const [v, setV] = useState<readonly string[]>([]);
       return (
@@ -98,7 +98,7 @@ describe("329b item 1", () => {
           aria-label="g"
           value={v as string[]}
           valueChangeAction={async (next) => {
-            const d = deferred();
+            const d = deferred<void>();
             saves.push({ next, d });
             await d.promise;
             setV(next);
@@ -127,7 +127,7 @@ describe("329b item 1", () => {
   });
 
   it("CheckboxGroup: the first save fails, the second call carries both and the end agrees with the server", async () => {
-    const saves: { next: readonly string[]; d: ReturnType<typeof deferred> }[] = [];
+    const saves: { next: readonly string[]; d: ReturnType<typeof deferred<void>> }[] = [];
     function App() {
       const [v, setV] = useState<readonly string[]>([]);
       return (
@@ -135,7 +135,7 @@ describe("329b item 1", () => {
           aria-label="g"
           value={v as string[]}
           valueChangeAction={async (next, details) => {
-            const d = deferred();
+            const d = deferred<void>();
             saves.push({ next, d });
             try {
               await d.promise;
