@@ -1,13 +1,12 @@
 "use client";
 import {
-  startTransition as startSeparateTransition,
+  startTransition,
   useCallback,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useTransition,
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
@@ -23,6 +22,7 @@ import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
+import { useOwnTransition } from "../internal/action/use-own-transition.js";
 import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
 import { useTurns } from "../internal/action/use-turns.js";
@@ -235,7 +235,7 @@ export function FormRoot({
   render,
   ...rest
 }: FormRootProps) {
-  const [isPending, startTransition] = useTransition();
+  const [isPending, startOwnTransition] = useOwnTransition();
   const [statusPending, setStatusPending] = useState(false);
   const pending = isPending || statusPending;
   // The newest submission the Form ran: only its failure is the form's (design 3.6).
@@ -443,7 +443,7 @@ export function FormRoot({
         }
         release(id);
         // Commits with the result, which this action still holds back.
-        startSeparateTransition(() => setSettled(true));
+        startTransition(() => setSettled(true));
       } catch (error) {
         // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
         afterScope(() => {
@@ -469,7 +469,7 @@ export function FormRoot({
       // `null`: called without this transition, which has to end (`Turns.lost`).
       if (begin !== null) await act(begin);
     };
-    startInScope(() => startTransition(run));
+    startInScope(() => startOwnTransition(run));
   };
 
   const registerField = useCallback((registration: FormFieldRegistration) => {
@@ -534,7 +534,7 @@ export function FormRoot({
       setStatusPending(next);
       // A submission that React runs: joins its action, so it commits with the result.
       if (next && submission.current?.intercepted !== true) {
-        startSeparateTransition(() => setSettled(true));
+        startTransition(() => setSettled(true));
       }
       if (!next) uncount(REPLAYED);
       else if (submission.current === null) {

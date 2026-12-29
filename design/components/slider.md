@@ -356,7 +356,7 @@ export interface SliderValueChangeDetails extends ActionDetails {
 export interface SliderValueCommitDetails extends ActionDetails {
   /**
    * "activate": a gesture ended (`details.event` is the native `change` event for a key press,
-   * the `pointerup` / `pointercancel` / `lostpointercapture` for a drag, the `keydown` for a
+   * or the `keyup` or `blur` where Firefox fires none, the `pointerup` / `pointercancel` / `lostpointercapture` for a drag, the `keydown` for a
    * JS-normalised key). "platform": a form reset (the `reset` event) or mount reconciliation
    * (`undefined`). Never "dismiss".
    */
@@ -602,6 +602,7 @@ The native input handles every key (section 7). What arrives:
 | --- | --- |
 | `input` (React `onChange` on the input) | `step(index, Number(input.value), "activate", nativeEvent)`; `gestureStart` = the shown value before this press if no gesture is open (a key press is a one-step gesture) |
 | `change` (a native listener through the input's ref: React surfaces no `onChange` for it, research finding 2) | `commit(index, "activate", event)` |
+| `keyup`, `blur` (native listeners) | the same, for a gesture that is still open: Firefox fires no `change` for a value equal to that of its last `change`, also when the input was written since (a failed save, a value the parent did not take) |
 | `keydown` ArrowLeft / ArrowRight while `orientation="vertical"`, or horizontal with the input's computed `direction` `rtl` (read at each `keydown` from `event.currentTarget`, so a direction set on any ancestor at any time counts; no `instanceof`, the pre-hydration row runs in an iframe realm) | `preventDefault()`; `step` to `value ± step`, then `commit`, both with the `keydown`. Vertical: Right increases (APG; Firefox decreases natively, Chromium increases). RTL: Left increases (the track is mirrored, `min` on the right; Chromium and Firefox mirror a native range, WebKit does not: `RangeInputType::handleKeydownEvent` maps Left to −step with no direction check). A press with Alt, Ctrl or Meta is left to the browser. No native `input` / `change` fires for these keys. Horizontal LTR keys are never touched. |
 
 Because `input` and `change` fire back to back in one task, the thumb renders the new value in

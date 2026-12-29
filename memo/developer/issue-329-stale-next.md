@@ -11,3 +11,7 @@
   the updates made then are queued behind the render that is under way.
 - In the trial's app, "wh" + Enter within 60 ms of the last key adds the text "wh" on a busy machine
   (`allowCustomValue` with `autoHighlight`): the trial's finding 2, not this defect.
+- `useTransition`'s `pending` ends early in the same render. It matters where a value is shown "while pending":
+  `live` of `useStepCommit`. Hence `useOwnTransition`; do not use a bare `useTransition` for an action's pending.
+- Firefox fires `change` on a range only when the value differs from that of its last `change`; writing the
+  input in between does not count.

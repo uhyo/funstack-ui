@@ -7,7 +7,12 @@ import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveActEnvironment, onCleanup } from "../../__tests__/browser-helpers.js";
+import { Button } from "../../button/index.js";
 import { CheckboxGroup } from "../../checkbox-group/index.js";
+import { Combobox } from "../../combobox/index.js";
+import { Form } from "../../form/index.js";
+import { NumberField } from "../../number-field/index.js";
+import { Slider } from "../../slider/index.js";
 import { TagGroup } from "../../tag-group/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { isActionPending } from "./pending-actions.js";
@@ -64,6 +69,55 @@ function watch(read: () => string): string[] {
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
+
+/** A key that the library handles itself, so a synthetic one will do. */
+function press(element: HTMLElement, key: string): void {
+  element.focus();
+  for (const type of ["keydown", "keyup"]) {
+    element.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+  }
+}
+
+type NumberAction = (next: number | null) => Promise<void>;
+type NumberProp = "valueChangeAction" | "valueCommitAction";
+interface NumberProps {
+  value?: number | null;
+  defaultValue?: number;
+  name: string;
+  prop: NumberProp;
+  action: NumberAction;
+}
+const numberInput = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+/** One step up for each `press(element, key)`. */
+const NUMBERS = {
+  NumberField: {
+    key: "ArrowUp",
+    Control: ({ name, prop, action, ...props }: NumberProps) => (
+      <NumberField.Root {...props} {...{ [prop]: action }}>
+        <NumberField.Input aria-label={name} />
+      </NumberField.Root>
+    ),
+  },
+  Slider: {
+    // Vertical, ArrowRight: the library's own step (slider.md 4.2).
+    key: "ArrowRight",
+    Control: ({ name, prop, action, value, defaultValue }: NumberProps) => (
+      <Slider.Root
+        orientation="vertical"
+        {...(defaultValue === undefined ? { value: value! } : { defaultValue })}
+        {...{ [prop]: action }}
+      >
+        <Slider.Track>
+          <Slider.Thumb aria-label={name} />
+        </Slider.Track>
+      </Slider.Root>
+    ),
+  },
+};
+const NUMBER_CASES = (["NumberField", "Slider"] as const).flatMap((control) =>
+  (["valueChangeAction", "valueCommitAction"] as const).map((prop) => [control, prop] as const),
+);
+
 const PARENTS = ["uncontrolled", "controlled", "controlled, in a transition"] as const;
 type Parent = (typeof PARENTS)[number];
 
@@ -171,6 +225,143 @@ describe("the action settles while React renders data that has just loaded", () 
     await expect.poll(() => nexts).toEqual(["ab", "a", ""]);
   });
 
+  describe.each(NUMBER_CASES)("%s, %s", (control, prop) => {
+    it.each(PARENTS)("%s: no press is lost", async (parent) => {
+      const { key, Control } = NUMBERS[control];
+      const nexts: (number | null)[] = [];
+      function App({ save }: { save: () => Promise<void> }) {
+        const [value, setValue] = useState<number | null>(5);
+        return (
+          <Control
+            name="Amount"
+            prop={prop}
+            {...(parent === "uncontrolled" ? { defaultValue: 5 } : { value })}
+            action={async (next) => {
+              nexts.push(next);
+              await save();
+              if (parent.endsWith("transition")) startTransition(() => setValue(next));
+              else setValue(next);
+            }}
+          />
+        );
+      }
+      const up = () => press(numberInput("Amount"), key);
+      const seen = await overlap(up, up, App, () => numberInput("Amount").value);
+      expect(seen).toEqual(["5", "6", "7"]);
+      up();
+      await expect.poll(() => nexts).toEqual([6, 7, 8]);
+    });
+  });
+
+  it.each(PARENTS)("Combobox with several values, %s", async (parent) => {
+    const nexts: string[] = [];
+    function App({ save }: { save: () => Promise<void> }) {
+      const [value, setValue] = useState<readonly string[]>(["a", "b", "c"]);
+      return (
+        <Combobox.Root
+          multiple
+          {...(parent === "uncontrolled" ? { defaultValue: value } : { value })}
+          valueChangeAction={async (next) => {
+            nexts.push(next.join(""));
+            await save();
+            if (parent.endsWith("transition")) startTransition(() => setValue(next));
+            else setValue(next);
+          }}
+        >
+          <Combobox.Chips data-testid="chips">
+            {({ value }) =>
+              value.map((v) => (
+                <Combobox.Chip key={v} value={v}>
+                  {v}
+                  <Combobox.ChipRemove aria-label={`Remove ${v}`} />
+                </Combobox.Chip>
+              ))
+            }
+          </Combobox.Chips>
+          <Combobox.Input aria-label="Tags" />
+        </Combobox.Root>
+      );
+    }
+    const seen = await overlap(
+      () => button("Remove c").click(),
+      () => button("Remove b").click(),
+      App,
+      () => screen.getByTestId("chips").textContent!,
+    );
+    expect(seen).toEqual(["abc", "ab", "a"]);
+    button("Remove a").click();
+    await expect.poll(() => nexts).toEqual(["ab", "a", ""]);
+  });
+
+  it.each(PARENTS)("Combobox with one value, %s", async (parent) => {
+    function App({ save }: { save: () => Promise<void> }) {
+      const [value, setValue] = useState<string | null>("a");
+      return (
+        <Combobox.Root
+          open
+          {...(parent === "uncontrolled" ? { defaultValue: value } : { value })}
+          valueChangeAction={async (next) => {
+            await save();
+            if (parent.endsWith("transition")) startTransition(() => setValue(next));
+            else setValue(next);
+          }}
+        >
+          <Combobox.Input aria-label="Tag" />
+          <Combobox.Popup aria-label="Tags">
+            <Combobox.List>
+              {["a", "b", "c"].map((v) => (
+                <Combobox.Option key={v} value={v}>
+                  {v}
+                </Combobox.Option>
+              ))}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+      );
+    }
+    const option = (name: string) => screen.getByRole("option", { name, hidden: true });
+    const seen = await overlap(
+      () => option("b").click(),
+      () => option("c").click(),
+      App,
+      () => screen.getByRole<HTMLInputElement>("combobox", { name: "Tag" }).value,
+    );
+    // The first text: the options have not registered their labels yet.
+    expect(seen.slice(1)).toEqual(["b", "c"]);
+  });
+
+  it.each(["Button", "Form"])("%s: it is pending until the result shows", async (control) => {
+    function App({ save }: { save: () => Promise<void> }) {
+      const [done, setDone] = useState(0);
+      const action = async () => {
+        await save();
+        startTransition(() => setDone((prev) => prev + 1));
+      };
+      return (
+        <>
+          <output>{done}</output>
+          {control === "Button" ? (
+            <Button data-testid="control" action={action}>
+              Send
+            </Button>
+          ) : (
+            <Form.Root data-testid="control" action={action}>
+              <button>Send</button>
+            </Form.Root>
+          )}
+        </>
+      );
+    }
+    const click = () => button("Send").click();
+    const seen = await overlap(click, click, App, () => {
+      const pending = screen.getByTestId("control").hasAttribute("data-pending");
+      return `${screen.getByRole("status").textContent}${pending ? " pending" : ""}`;
+    });
+    // The result shows with the page's next data, which has not come.
+    expect(seen.filter((text) => !text.endsWith("pending"))).toEqual(["0"]);
+    expect(seen.at(-1)).toContain("pending");
+  });
+
   it("TagGroup: a removed tag does not come back", async () => {
     function App({ save }: { save: () => Promise<void> }) {
       const [tags, setTags] = useState(["a", "b", "c"]);
@@ -266,6 +457,7 @@ it.each(PARENTS)(
       const observer = new MutationObserver(() => {
         if (shown() !== wanted.join("")) wrong.push(`${shown()}, not ${wanted.join("")}`);
       });
+      onCleanup(() => observer.disconnect());
       observer.observe(document.body, { subtree: true, childList: true, characterData: true });
       for (let i = 0; i < 10; i++) {
         const v = all[Math.floor(random() * 4)]!;
@@ -279,6 +471,67 @@ it.each(PARENTS)(
       expect(wrong, `seed ${seed}`).toEqual([]);
       expect([shown(), server], `seed ${seed}`).toEqual([wanted.join(""), wanted.join("")]);
     }
+  },
+  40_000,
+);
+
+it.each(NUMBER_CASES.flatMap((row) => PARENTS.map((parent) => [...row, parent] as const)))(
+  "random saves and reloads, %s, %s, %s: no press is lost",
+  async (control, prop, parent) => {
+    const { key, Control } = NUMBERS[control];
+    const random = randomOf(1);
+    const { loads, Page } = pageData();
+    const name = "Amount";
+    const wrong: string[] = [];
+    let wanted = 5;
+    let server = 5;
+    let running = 0;
+    function App() {
+      const [rev, setRev] = useState(0);
+      const [value, setValue] = useState<number | null>(5);
+      return (
+        <>
+          <Page rev={rev} />
+          <Control
+            name={name}
+            prop={prop}
+            {...(parent === "uncontrolled" ? { defaultValue: 5 } : { value })}
+            action={async (next) => {
+              if (++running > 1) wrong.push("two calls at a time");
+              await sleep(random() * 150);
+              running--;
+              server = next!;
+              const adopt = () => setValue(next);
+              if (parent.endsWith("transition")) startTransition(adopt);
+              else if (parent === "controlled") adopt();
+              startTransition(() =>
+                setRev((prev) => {
+                  setTimeout(loads[prev + 1]!.resolve, random() * 150);
+                  return prev + 1;
+                }),
+              );
+            }}
+          />
+        </>
+      );
+    }
+    await mount(<App />);
+    const observer = new MutationObserver(() => {
+      if (numberInput(name).value !== `${wanted}`)
+        wrong.push(`${numberInput(name).value}, not ${wanted}`);
+    });
+    onCleanup(() => observer.disconnect());
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    for (let i = 0; i < 10; i++) {
+      wanted++;
+      press(numberInput(name), key);
+      await sleep(random() * 200);
+    }
+    await expect.poll(isActionPending, { timeout: 5_000 }).toBe(false);
+    await sleep(300);
+    observer.disconnect();
+    expect(wrong).toEqual([]);
+    expect([numberInput(name).value, server]).toEqual(["15", 15]);
   },
   40_000,
 );

@@ -77,7 +77,10 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   at its end, so the old value comes back on screen, until whatever that transition loads next has
   arrived, and the next change is made on it. `hold` therefore keeps the patch in a state of
   the same transition as well, and `release`, in the task of the write, takes it out: a render without
-  the write shows the patch. While a patch is `held` its owner is pending.
+  the write shows the patch. While a patch is `held` its owner is pending. The pending state of
+  `useTransition` ends early in the same render: `useActionTrigger` and `Form.Root` use
+  `useOwnTransition` (`use-own-transition.ts`), which counts the runs in the same way. A step of
+  Slider or NumberField is shown while its call is pending, so for them this is the value.
 - **Turns** (conventions 2.5): one module of `internal/action/` keeps, per owner, whether a
   call is unsettled and which dispatches wait (`"newest"`: a new one replaces the waiting one,
   which resolves as replaced; `"all"`: first in, first out). `useControllableAction` uses it
@@ -492,6 +495,7 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
+    use-own-transition.ts # section 3.4: useOwnTransition, useTransition whose pending state lasts until the commit of what the action wrote
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free

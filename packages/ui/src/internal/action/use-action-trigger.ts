@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useActionErrorReport } from "./action-error.js";
 import {
   afterScope,
@@ -14,6 +14,7 @@ import type { Turns } from "./use-turns.js";
 import { failureOf } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
+import { useOwnTransition } from "./use-own-transition.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 
 export interface ActionTriggerOptions {
@@ -90,7 +91,7 @@ export interface ActionTrigger {
 export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
   const { part, consumer, openGeneration, ignoreWhilePending = false, turns } = options;
 
-  const [pending, startOwnTransition] = useTransition();
+  const [pending, startOwnTransition] = useOwnTransition();
   const latest = useRef(0);
   // Runs whose work has not settled yet, a synchronous one's included (it settles a microtask
   // later): the burst that `resolvedThen` waits for.
