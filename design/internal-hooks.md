@@ -449,6 +449,7 @@ packages/ui/src/internal/
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
+  user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free
   announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
   shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
   inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free

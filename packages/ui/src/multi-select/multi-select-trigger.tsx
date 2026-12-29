@@ -10,7 +10,7 @@ import type {
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
-import { useFieldControl } from "../internal/form/use-field-control.js";
+import { useFieldControl, useNeedsValidityElement } from "../internal/form/use-field-control.js";
 import { supportsUserInvalid } from "../internal/form/validity.js";
 import { RESERVED_INVOKER_KEYS } from "../internal/overlay/use-popover-trigger.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
@@ -134,6 +134,7 @@ export function MultiSelectTrigger({
   const avail = availability(rest, render, { disabled: ownDisabled || ctx.disabled });
   const { disabled, unavailable } = avail;
 
+  const hasValidity = useNeedsValidityElement(required);
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
   // Inside a Field.Root the Trigger is the control and the validity element is the Field's
   // validity element (conventions 3.6, the NumberField case without the message mirror).
@@ -144,7 +145,7 @@ export function MultiSelectTrigger({
     readOnly: ctx.readOnly,
     id: rest.id,
     component: part,
-    validityElement: required ? readValidity : undefined,
+    validityElement: hasValidity ? readValidity : undefined,
   });
 
   const checkElement = useElementCheck(
@@ -292,8 +293,8 @@ export function MultiSelectTrigger({
     unavailable,
   });
 
-  const validityStyle = useInlineStyle(VALIDITY_RECIPE, required);
-  if (!required) return button;
+  const validityStyle = useInlineStyle(VALIDITY_RECIPE, hasValidity);
+  if (!hasValidity) return button;
   return (
     <>
       {button}
@@ -307,7 +308,7 @@ export function MultiSelectTrigger({
         form={ctx.form}
         disabled={disabled}
         // Read-only bars the control from validation (conventions 3.6.1 rule 5).
-        required={!ctx.readOnly && ctx.values.length === 0}
+        required={required && !ctx.readOnly && ctx.values.length === 0}
         {...validityStyle.props}
         onFocus={() => triggerRef.current?.focus()}
         onPointerDown={preventDefault}

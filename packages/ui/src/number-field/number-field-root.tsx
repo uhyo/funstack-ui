@@ -31,11 +31,7 @@ import type { FormAssociatedElement } from "../internal/form/use-form-owner-even
 import { useLatest } from "../internal/use-latest.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
-import {
-  hasOwnDescription,
-  useLateCommit,
-  useRefusalAdvice,
-} from "../internal/form/use-late-commit.js";
+import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -437,11 +433,10 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
 
   const nextValidity = useNextValidity();
   const adviseRefusal = useRefusalAdvice("NumberField.Root");
-  const inField = fieldContext !== null;
   const rendersState = typeof children === "function" || typeof render === "function";
   const adviseUnseen = useCallback(() => {
-    adviseRefusal(rendersState || hasOwnDescription(visibleRef.current, inField));
-  }, [adviseRefusal, inField, rendersState]);
+    adviseRefusal(visibleRef.current, rendersState);
+  }, [adviseRefusal, rendersState]);
 
   /** Hands the Field the refusal message, or withdraws it; in the caller's batch (same commit). */
   const showRefusal = useCallback(
@@ -799,6 +794,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   useLateCommit({
     element: hiddenRef,
     owns: (node) => node === visibleRef.current || node === hiddenRef.current,
+    isOpen: () => draftRef.current !== null,
     isKept: () => keptRef.current?.kind === "invalid" && holdRef.current === null,
     isValid: () => {
       syncHidden(keptRef.current?.value ?? null);
@@ -1016,6 +1012,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     min,
     max,
     bounds,
+    stepConstraint,
     stepValid,
     largeStepValid,
     formatter,

@@ -26843,6 +26843,31 @@ one. `number-field.browser.test.tsx`: the two typed-comma rows lost the `step={0
 had added. The two server HTML sweep snapshots: `step="any"`. New: `field/late-commit.test.tsx`,
 `field/late-commit.browser.test.tsx`.
 
+## 2026-12-29, #329: refused values, second review
+
+Decided by the team lead. Changed: conventions 3.3.1 rules 4 and 6; field-form.md 2.1, 4.1, 7.5;
+number-field.md 3.1, 5.5.
+
+- **`validate` outside a form got `""` for every value.** Harmless while `valid` was information; with
+  "an invalid value is not committed" a TextField without a form was never saved. It gets the Field's own
+  entries now. Built by hand: the platform constructs an entry list for a `<form>` only, and cloning the
+  controls into one loses a `<select>`'s choice. Without a `name` nothing changed: the controls post
+  several unnamed elements (NumberField has two inputs), so the value could not be told apart.
+- **"While the user types in another field of the form" was too narrow** (corrects the entry above). A page
+  without a form saved at `100` on the way to `15`, and a parent that adopts each step of a drag or
+  a held button saved in the middle of it. The rule is about the user, not about the form.
+- **The listeners start with the draft, not with the refusal.** The press that blurs the text, and with it
+  refuses it, begins earlier: a drag that starts there would not be known.
+- **A release is checked before its `click`.** Otherwise a click on "Close" after a correction would always
+  lose the late commit, which it did not before.
+- **A default off the grid** is misuse (`console.error`): the form cannot be submitted. It is never
+  silent for the user, since the visible input reports.
+- `details.valid` of a MultiSelect that is not `required` was computed without the rest of the form's data.
+
+**Rows changed**: `details-valid.test.tsx`, RadioGroup "inside a Field: validate for the requested
+value" pinned the empty `FormData` and expects `false` now. New: `field/validate-without-form.test.tsx`,
+`internal/user-activity.test.ts`, and rows in `field/late-commit*.test.tsx`.
+
 ## 2026-12-29, #329: one action at a time, step 1, after the review of `dev/queue-1`
 
 Changed: conventions 2.2 and 2.5 rules 5 and 7; internal-hooks.md 3.4 "Turns"; field-form.md 7.5.
@@ -26870,6 +26895,29 @@ Changed: conventions 2.2 and 2.5 rules 5 and 7; internal-hooks.md 3.4 "Turns"; f
 owner itself" in `use-turns.test.tsx`; "a late commit while another runs" and the Slider row after it in
 `field/late-commit.test.tsx`. The four rows about the fallback assert its count, and "a rejected open rolls back" of
 `tree-hydration.test.tsx` does so at once.
+
+## 2026-12-29, #329: a held key whose release is not seen
+
+Decided by the team lead. Conventions 3.3.1 rule 6: a held key also ends when its target loses focus and
+at a press, not only with its `keyup`, the next key or the window's blur. Exception, found while writing it: a held
+arrow key in a radio group or a listbox moves the focus itself, once per repeat. Ending the hold there would save a
+value the selection only passes through, so the hold follows the focus.
+
+## 2026-12-29, #334: a Field's own message on a MultiSelect or Listbox that is not `required`
+
+`dev/329b-2`. multi-select.md B.10, listbox.md 7, conventions 1.1, field-form.md 7.2. The hidden validity
+`<select>` existed only with `required`, so `validate` and a server error had no slot: `validate` showed no error
+and neither blocked a submission. It is rendered for them too, after hydration, so the server HTML is
+unchanged. It has no name, so the form data is unchanged too.
+
+- **These two are the only such controls.** Every other one registers a native input or select. Grid has a
+  `name` but is no Field control; TagGroup and Tree post nothing.
+- **An invalid pick shows its error at once.** Before, a MultiSelect showed one after a submission attempt
+  only, so outside a form never. A checkbox matches `:user-invalid` after the user's change. This also
+  holds for `required`: removing the last value shows the message.
+- When the element goes away (the rule is removed), the Field forgets the error it held.
+
+No existing row changed. New: `field/custom-validity-element.test.tsx` and `.browser.test.tsx`.
 
 ## 2026-12-29, #329: one action at a time, step 2 (turns for steps and removals), implemented
 

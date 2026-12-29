@@ -203,7 +203,12 @@ on blur and on a submission attempt (the mirror's reads recompute the slot too),
 (`useFormReset`, when the values are the reset values), and after a commit in which the `validate`
 prop changed (by identity: keep it stable with `useCallback` or a module-level function, see the
 note under 4.1). `value` is `formData.get(name)` when it is a string, else `""`; `formData` is
-`new FormData(form)` (or an empty `FormData` for a field with no form owner). `validate` is
+`new FormData(form)`. **Outside a form** it holds the entries that the named controls inside the
+Field would add to one (`formDataWithin`, `internal/form/validity.ts`: the platform's rules for
+disabled, checked, multiple and file controls), so `value` is the same with and without a form. If a
+function `render` drops the Field's `ref`, only the registered control is read. Without a `name`
+there is no entry in either case, `value` is always `""`, and a development error says so (which
+element holds the value is known by its name only). `validate` is
 **sync in v1**; an async or debounced validator is a v2 question (section 12).
 
 **`setCustomValidity` is cleared on the control's next edit**, which is the research's finding
@@ -816,7 +821,8 @@ export interface FieldRootProps
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
    * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
-   * form's `FormData`, so a cross-field rule can read the other field. Runs at mount, on every
+   * form's `FormData`, so a cross-field rule can read the other field (outside a form: this field's
+   * entries only). Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
    * reset, on a submission attempt, and when this prop changes (by identity: keep it stable with
    * `useCallback` or a module-level function). Return a string or strings for an error,
@@ -1411,7 +1417,7 @@ hook is also what Slider needs (#60): a pointer gesture fires no native `input` 
 | `Select.Root` | the `<select>` | yes | `for` | itself | `name` / `required` / `disabled` default from the Field. Nothing changes for `<selectedcontent>`. `useFieldValueChange(optimistic)`. |
 | `Combobox` | `Combobox.Input` registers the input (labelable); the Root reads `FieldContext` directly for the hidden input's `name` and `disabled`, the Input's id, and the List's `aria-labelledby` when no `Combobox.Label` is mounted (choice 7; the Field's `referencedIds.label`, so only while a `Field.Label` is mounted, 4.2) | yes | `for` on the Input | the Input (`required` lands there) | `Combobox.Root name` defaults from the Field (hidden input). `validate`'s `value` is `formData.get(name)`, the hidden input: the **selection**, not the typed text. A pick is an edit: `useFieldValueChange(selection, takeEdit)` re-runs `validate` and dismisses a server error at once (H1). `Combobox.Label` stays for use outside a Field. |
 | `Slider` (#60, **proposed**: the design is slider.md 9.4, pending product-owner acceptance) | `Slider.Root` calls the hook (the thumb count is known there) with `labelable: count === 1`; the returned ref registers the only Thumb's `<input type="range">` (through context) or, with several thumbs, the Root's group `div` | per shape | `for` (the Root makes `thumbId(0)` the Field's control id) / `aria-labelledby` on the Root, token-merged with `Slider.Label`'s id | the first Thumb's input in DOM order (a range has no native constraints; the slot carries `validate` and server errors; `:user-invalid` matches it after a submit attempt) | `name` / `disabled` default from the Field (a Thumb's own `name` still wins; `errors` and `validate` key on the Field's name). `required` is not applicable (a range always has a value; `Field.Root required` warns). `aria-invalid` on every Thumb input (never on the group `div`, 5.1); `aria-describedby`: the input (one thumb) or the Root (several). `useFieldValueChange` keyed on the optimistic values, `edit = true` for `"activate"` commits (pointer and normalised keys fire no native event). `Slider.Label` stays for use outside a Field. |
-| `MultiSelect` | `MultiSelect.Trigger` registers the button (labelable) with the validity element as `validityElement` while `required` is set; the Root reads `FieldContext` for `name`, `disabled`, `required`, the Trigger's id and the List's `aria-labelledby` (`referencedIds.label`: only while a `Field.Label` is mounted, 4.2) | yes | `for` on the Trigger; the Label's click focuses it (4.2) | the hidden one-option `<select>` (with `required`), else none | `validate`'s `value` is the first value (`formData.get(name)`); a rule over the selection reads `formData.getAll(name)`. The browser's bubble is never shown (multi-select.md B.10), so `Field.Error` is where the `required` message appears. `useFieldValueChange(selection, takeEdit)`. |
+| `MultiSelect` | `MultiSelect.Trigger` registers the button (labelable) with the validity element as `validityElement` while it is rendered (`required`, or the Field's `usesCustomValidity`: `validate` or a server error); the Root reads `FieldContext` for `name`, `disabled`, `required`, the Trigger's id and the List's `aria-labelledby` (`referencedIds.label`: only while a `Field.Label` is mounted, 4.2) | yes | `for` on the Trigger; the Label's click focuses it (4.2) | the hidden one-option `<select>`, while rendered; else none (nothing to hold) | `validate`'s `value` is the first value (`formData.get(name)`); a rule over the selection reads `formData.getAll(name)`. The browser's bubble is never shown (multi-select.md B.10), so `Field.Error` is where the `required` message appears. `useFieldValueChange(selection, takeEdit)`. |
 | `OTPField` (#171) | `OTPField.Input` registers the one `<input>` (labelable), as `Field.Control` does; the Root reads `FieldContext` for `name`, `disabled`, `required` and `data-invalid` | yes | `for` on the Input | the Input itself (`required`, the derived `pattern`) | No hidden input and no validity mirror: the text shown is the value posted (`design/components/otp-field.md` 7). `useFieldValueChange(value, takeEdit)`: `takeEdit` is `true` for the library's write-back and a WebOTP fill, `false` for a controlled change, a reset and text adopted at hydration. |
 | `TextField` (#181) | its one `<input>` or `<textarea>` (labelable), as `Field.Control` does | yes | `for` | itself | `name` / `required` / `disabled` default from the Field. The text shown is the value posted, the draft included, and `validate` sees it per keystroke (`design/components/text-field.md` 7). Its `data-pending` is its own `valueCommitAction`'s. `useFieldValueChange(text)` with no `takeEdit`: an Escape revert, a rollback and a controlled change move the text with no event. |
 | `Toggle`, `Menu`, `Tabs`, … | nothing | | | | not form controls; a Field around them is a dev warning (no registration). |
@@ -1503,7 +1509,7 @@ valid = native(next) && custom(next)
   `onChange` runs before the `input` / `change` the Field listens to.) A control whose value
   reaches the DOM only in the commit after the dispatch computes it from its own props.
 - **`custom(next)`**: inside a Field with a `validate`, `validate(value, formData)` returns no
-  message, where `formData` is `new FormData(form)` (empty with no form owner) **as it would be
+  message, where `formData` is that of 2.1 **as it would be
   with the requested value**, and `value` is `formData.get(name)` as in 2.1. A control whose DOM
   already holds the value needs nothing; the others patch their own entries into the
   `FormData`. `true` outside a Field, without `validate`, and while read-only (`validate` is not

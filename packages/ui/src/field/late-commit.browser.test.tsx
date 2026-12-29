@@ -2,12 +2,16 @@
 // field, and the step base of NumberField (the jsdom rows are in late-commit.test.tsx).
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { centre, mouse } from "../__tests__/browser-commands.js";
+import { onCleanup, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { flushTasks } from "../__tests__/helpers.js";
 import { NumberField } from "../number-field/index.js";
 import type { NumberFieldRootProps } from "../number-field/index.js";
+import { RadioGroup } from "../radio-group/index.js";
 import { Slider } from "../slider/index.js";
 import { TextField } from "../text-field/index.js";
 import { Field } from "./index.js";
@@ -107,6 +111,314 @@ it("Slider: a thumb at its end is saved when the other slider makes room", async
   ]);
   expect(screen.queryByTestId("error-b")).toBeNull();
   expect(screen.getByTestId("b")).not.toHaveAttribute("data-unsaved");
+});
+
+it("`validate` outside a form gets the files and the options that a form would post", async () => {
+  type Seen = [string, string[]];
+  const control = (seen: Seen[], children: ReactNode) => (
+    <Field.Root
+      name="n"
+      validate={(value, formData) => {
+        const all = formData.getAll("n");
+        seen.push([value, all.map((v) => (typeof v === "string" ? v : `${v.name}:${v.size}`))]);
+        return null;
+      }}
+    >
+      {children}
+    </Field.Root>
+  );
+  const last: Seen[] = [];
+  for (const Wrap of ["form", "div"] as const) {
+    const files: Seen[] = [];
+    const options: Seen[] = [];
+    const view = render(
+      <>
+        <Wrap>{control(files, <Field.Control type="file" multiple data-testid="file" />)}</Wrap>
+        <Wrap>
+          {control(
+            options,
+            <Field.Control
+              render={
+                <select multiple defaultValue={["a", "b", "c"]}>
+                  <option>a</option>
+                  <option disabled>b</option>
+                  <option>c</option>
+                </select>
+              }
+            />,
+          )}
+        </Wrap>
+      </>,
+    );
+    expect(files.at(-1)).toEqual(["", [":0"]]);
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "1.txt"));
+    data.items.add(new File(["yz"], "2.txt"));
+    const input = screen.getByTestId<HTMLInputElement>("file");
+    input.files = data.files;
+    act(() => void input.dispatchEvent(new Event("change", { bubbles: true })));
+    await flushTasks(2);
+    last.push(files.at(-1)!, options.at(-1)!);
+    view.unmount();
+  }
+  expect(last.slice(0, 2)).toEqual([
+    ["", ["1.txt:1", "2.txt:2"]],
+    ["a", ["a", "c"]],
+  ]);
+  expect(last.slice(2)).toEqual(last.slice(0, 2));
+});
+
+describe("waits while the user is in the middle of something else", () => {
+  const save = vi.fn();
+  beforeEach(() => void save.mockReset());
+  afterEach(() => mouse.releaseHeld());
+
+  /** N must be below the limit, which the other control sets at every change. */
+  function Limit({ form, other }: { form: boolean; other: "input" | "TextField" | "number" }) {
+    const [max, setMax] = useState("5");
+    const Wrap = form ? "form" : "div";
+    const props = { "aria-label": "Max", value: max } as const;
+    return (
+      <>
+        <Wrap>
+          <Field.Root
+            name="n"
+            validate={(v) => (Number(v) > Number(max) ? `At most ${max}` : null)}
+          >
+            <Field.Label>N</Field.Label>
+            <TextField defaultValue="3" valueCommitAction={(next) => save(next, max)} />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          {other === "TextField" ? (
+            <TextField
+              {...props}
+              valueCommitAction={setMax}
+              onInput={(event) => setMax(event.currentTarget.value)}
+            />
+          ) : (
+            <input
+              {...props}
+              type={other === "number" ? "number" : "text"}
+              onChange={(event) => setMax(event.currentTarget.value)}
+            />
+          )}
+        </Wrap>
+        <button type="button">out</button>
+      </>
+    );
+  }
+  const max = () => screen.getByLabelText("Max");
+
+  it.each([true, false])("typing 100 on the way to 15 or 25, in a form: %s", async (form) => {
+    for (const other of ["input", "TextField", "number"] as const) {
+      save.mockReset();
+      const view = render(<Limit form={form} other={other} />);
+      await retype("N", "20");
+      await user.click(screen.getByText("out"));
+      await flushTasks(2);
+      await user.click(max());
+      await user.clear(max());
+      await user.keyboard("100");
+      await flushTasks(2);
+      expect(save).not.toHaveBeenCalled();
+      await user.keyboard("{Backspace}{Backspace}5");
+      await user.click(screen.getByText("out"));
+      await flushTasks(3);
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.getByTestId("error")).toHaveTextContent("At most 15");
+
+      await user.click(max());
+      await user.clear(max());
+      await user.keyboard("25");
+      await user.click(screen.getByText("out"));
+      await flushTasks(3);
+      expect(save.mock.calls).toEqual([["20", "25"]]);
+      expect(screen.queryByTestId("error")).toBeNull();
+      view.unmount();
+    }
+  });
+
+  /** a + b must be at most 100; a adopts every step. */
+  function Sum({ kind, form = true }: { kind: "slider" | "number"; form?: boolean }) {
+    const [a, setA] = useState(50);
+    const Wrap = form ? "form" : "div";
+    return (
+      <Wrap>
+        <Field.Root name="b" validate={(b) => (a + Number(b) > 100 ? "Too much" : null)}>
+          <Field.Label>N</Field.Label>
+          <TextField defaultValue="40" valueCommitAction={(next) => save("b", next)} />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        {kind === "slider" ? (
+          <Slider.Root
+            value={a}
+            valueChangeAction={(next) => setA(next)}
+            valueCommitAction={(next) => save("a", next)}
+          >
+            <Slider.Track
+              data-testid="track"
+              style={{ position: "relative", width: 200, height: 20 }}
+            >
+              <Slider.Thumb aria-label="a" />
+            </Slider.Track>
+          </Slider.Root>
+        ) : (
+          <NumberField.Root
+            value={a}
+            valueChangeAction={(next) => setA(next ?? 0)}
+            valueCommitAction={(next) => save("a", next)}
+          >
+            <NumberField.Input aria-label="A" />
+            <NumberField.Decrement data-testid="dec">-</NumberField.Decrement>
+          </NumberField.Root>
+        )}
+      </Wrap>
+    );
+  }
+  const at = (percent: number) => centre(screen.getByTestId("track"), { x: percent * 2, y: 10 });
+  const saved = () => save.mock.calls.map(([name]) => name as string);
+
+  it.each([true, false])(
+    "a drag through valid values that ends on a refusing one, in a form: %s",
+    async (form) => {
+      render(<Sum kind="slider" form={form} />);
+      await retype("N", "60");
+      // The press that blurs the text begins before the refusal.
+      let p = at(50);
+      await mouse.down(p.x, p.y);
+      await flushTasks(2);
+      expect(screen.getByTestId("error")).toHaveTextContent("Too much");
+      p = at(20);
+      await mouse.move(p.x, p.y);
+      await flushTasks(4);
+      expect(Number(thumb("a").value)).toBeLessThan(40);
+      expect(saved()).toEqual([]);
+      p = at(70);
+      await mouse.move(p.x, p.y);
+      await flushTasks(4);
+      await mouse.up(p.x, p.y);
+      await flushTasks(4);
+      expect(saved()).toEqual(["a"]);
+      expect(screen.getByTestId("error")).toHaveTextContent("Too much");
+
+      p = at(70);
+      await mouse.down(p.x, p.y);
+      p = at(20);
+      await mouse.move(p.x, p.y);
+      await flushTasks(4);
+      expect(saved()).toEqual(["a"]);
+      await mouse.up(p.x, p.y);
+      await flushTasks(4);
+      expect(saved()).toEqual(["a", "a", "b"]);
+      expect(screen.queryByTestId("error")).toBeNull();
+    },
+  );
+
+  it("a held step button: saved after the release, the changed number first", async () => {
+    render(<Sum kind="number" />);
+    // The press takes no focus from the text.
+    await retype("N", "52{Enter}");
+    const p = centre(screen.getByTestId("dec"));
+    await mouse.down(p.x, p.y);
+    await act(() => sleep(700));
+    expect(Number(box("A").value)).toBeLessThan(48);
+    expect(saved()).toEqual([]);
+    await mouse.up(p.x, p.y);
+    await flushTasks(4);
+    expect(saved()).toEqual(["a", "b"]);
+  });
+
+  it("a held key", async () => {
+    render(<Sum kind="number" />);
+    await retype("N", "51{Enter}");
+    await user.click(box("A"));
+    await user.keyboard("{ArrowDown>}");
+    await flushTasks(4);
+    expect(saved()).toEqual(["a"]);
+    await user.keyboard("{/ArrowDown}");
+    await flushTasks(4);
+    expect(saved()).toEqual(["a", "b"]);
+  });
+
+  it("a held arrow key that moves the focus through a radio group", async () => {
+    function App() {
+      const [limit, setLimit] = useState("a");
+      return (
+        <>
+          <Field.Root name="n" validate={() => (limit === "b" ? null : "Only with b")}>
+            <Field.Label>N</Field.Label>
+            <TextField defaultValue="x" valueCommitAction={(next) => save("n", next)} />
+          </Field.Root>
+          <RadioGroup.Root
+            aria-label="limit"
+            value={limit}
+            valueChangeAction={(next) => setLimit(next ?? "")}
+          >
+            {["a", "b", "c"].map((v) => (
+              <RadioGroup.Item key={v} value={v} aria-label={v} />
+            ))}
+          </RadioGroup.Root>
+        </>
+      );
+    }
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    onCleanup(() => vi.restoreAllMocks());
+    render(<App />);
+    await retype("N", "y{Enter}");
+    act(() => screen.getByRole("radio", { name: "a" }).focus());
+    await user.keyboard("{ArrowDown>}");
+    await flushTasks(4);
+    expect(screen.getByRole("radio", { name: "b" })).toHaveFocus();
+    expect(saved()).toEqual([]);
+    await user.keyboard("{/ArrowDown}");
+    await flushTasks(4);
+    expect(saved()).toEqual(["n"]);
+  });
+
+  it("a click that corrects by its blur and then unmounts the form: both are saved", async () => {
+    function App() {
+      const [open, setOpen] = useState(true);
+      const [start, setStart] = useState("5");
+      return (
+        <>
+          {/* First: the error that goes away must not move it under the pointer. */}
+          <button type="button" onClick={() => setOpen(false)}>
+            Close
+          </button>
+          {open && (
+            <form>
+              <Field.Root
+                name="end"
+                validate={(end) => (Number(end) < Number(start) ? "Order" : null)}
+              >
+                <Field.Label>End</Field.Label>
+                <TextField defaultValue="9" valueCommitAction={(next) => save("end", next)} />
+                <Field.Error />
+              </Field.Root>
+              <TextField
+                aria-label="Start"
+                value={start}
+                valueCommitAction={(next) => {
+                  save("start", next);
+                  setStart(next);
+                }}
+              />
+            </form>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    await retype("End", "3{Enter}");
+    await retype("Start", "1");
+    const p = centre(screen.getByText("Close"));
+    await mouse.down(p.x, p.y);
+    await sleep(80);
+    await mouse.up(p.x, p.y);
+    await flushTasks(3);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(saved()).toEqual(["start", "end"]);
+  });
 });
 
 describe("NumberField: which numbers fit", () => {
@@ -246,10 +558,49 @@ describe("NumberField: which numbers fit", () => {
     expect(save.mock.calls).toEqual([[50]]);
   });
 
-  it("a default that is off the grid is the consumer's: it is invalid, as with a `min`", () => {
-    render(<Price save={() => {}} defaultValue={0.12} step={0.05} />);
-    expect(hidden().value).toBe("0.12");
-    expect(hidden().validity.stepMismatch).toBe(true);
-    expect(screen.queryByTestId("error")).toBeNull();
-  });
+  it.each([true, false])(
+    "a default off the grid blocks the submission, visibly (a Field: %s)",
+    async (inField) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const submit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+      const number = (
+        <NumberField.Root name="n" defaultValue={0.12} step={0.05} locale="en-US">
+          <NumberField.Input {...(!inField && { "aria-label": "N" })} />
+        </NumberField.Root>
+      );
+      render(
+        <form onSubmit={submit}>
+          {inField ? (
+            <Field.Root name="n">
+              <Field.Label>N</Field.Label>
+              {number}
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          ) : (
+            number
+          )}
+          <button type="submit">Send</button>
+        </form>,
+      );
+      expect(error.mock.calls).toEqual([[expect.stringContaining("does not fit `step`")]]);
+      error.mockRestore();
+      const invalid = vi.fn((event: Event) => event.defaultPrevented);
+      window.addEventListener("invalid", invalid, true);
+      onCleanup(() => window.removeEventListener("invalid", invalid, true));
+      expect(screen.queryByTestId("error")).toBeNull();
+      await user.click(screen.getByText("Send"));
+      await flushTasks(2);
+      expect(submit).not.toHaveBeenCalled();
+      // The visible input reports: the browser's bubble, or the Field's error.
+      expect(invalid.mock.calls.map(([event]) => event.target)).toContain(box());
+      expect(box()).toHaveFocus();
+      expect(box().validationMessage).toBe(hidden().validationMessage);
+      expect(box().validationMessage).not.toBe("");
+      if (inField)
+        expect(screen.getByTestId("error")).toHaveTextContent(hidden().validationMessage);
+      await retype("N", "0.15{Enter}");
+      await flushTasks(2);
+      expect(submit).toHaveBeenCalledTimes(1);
+    },
+  );
 });

@@ -577,8 +577,9 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         <a href="/components/otp-field">OTPField</a> are never called with an invalid value. The
         control keeps the value on screen with <code>data-unsaved</code> (an OTPField has no such
         attribute), and the Field around it shows the error. If the value becomes valid without an
-        edit, for example because another field changed, the action is called then. These actions
-        need no check, and their <code>details</code> have no <code>valid</code>.
+        edit, for example because another field changed, the action is called when the user has
+        finished that change. These actions need no check, and their <code>details</code> have no{" "}
+        <code>valid</code>.
       </p>
       <CodeBlock>{`<TextField required defaultValue={task.title} valueCommitAction={saveTitle} />`}</CodeBlock>
 

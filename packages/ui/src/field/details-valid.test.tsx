@@ -195,9 +195,9 @@ describe("details.valid: RadioGroup", () => {
       </Field.Root>,
     );
     const user = setupUser();
-    // Outside a form the Field's `FormData` is empty: the custom half sees no value.
+    // Outside a form the Field's `FormData` holds its own control.
     await user.click(screen.getByRole("radio", { name: "m" }));
-    expect(valids(action)).toEqual([true]);
+    expect(valids(action)).toEqual([false]);
   });
 
   it("inside a Field in a form: validate failing for the requested value", async () => {
@@ -384,6 +384,37 @@ describe("details.valid: MultiSelect (computed)", () => {
       </MultiSelect.Root>
     );
   }
+
+  it.each([true, false])(
+    "not required, in a form (%s): validate gets the next set",
+    async (inForm) => {
+      const action = vi.fn();
+      const seen: string[][] = [];
+      const Wrap = inForm ? InForm : "div";
+      render(
+        <Wrap>
+          <input name="other" defaultValue="x" />
+          <Field.Root
+            name="toppings"
+            validate={(_, data) => {
+              seen.push([...data.getAll("toppings"), ...data.getAll("other")] as string[]);
+              return data.getAll("toppings").length > 1 ? "One." : null;
+            }}
+          >
+            <Field.Label>Toppings</Field.Label>
+            <Toppings action={action} />
+          </Field.Root>
+        </Wrap>,
+      );
+      const user = setupUser();
+      await user.click(trigger());
+      await flushTasks(2);
+      await user.click(screen.getByTestId("opt-olive"));
+      await flushTasks(2);
+      expect(valids(action)).toEqual([false]);
+      expect(seen).toContainEqual(["ham", "olive", ...(inForm ? ["x"] : [])]);
+    },
+  );
 
   it("required: removing the last value gives false (comparison row)", async () => {
     const action = vi.fn();

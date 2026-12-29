@@ -107,6 +107,40 @@ export function setEntries(
   };
 }
 
+/** The controls that post nothing by themselves. */
+const BUTTON_TYPES = new Set(["button", "reset", "submit", "image"]);
+
+/**
+ * The entries that the named controls inside `root` would add to a form's data, for controls that
+ * have no form (field-form.md 2.1): the HTML "constructing the entry list", which the platform
+ * offers for a `<form>` only.
+ */
+export function formDataWithin(root: Element): FormData {
+  const formData = new FormData();
+  const controls = isValidatable(root) ? [root] : root.querySelectorAll("input, select, textarea");
+  for (const control of controls) {
+    if (!isValidatable(control) || control.form !== null) continue;
+    const { name } = control;
+    if (name === "" || control.matches(":disabled")) continue;
+    if (control instanceof HTMLSelectElement) {
+      for (const option of control.selectedOptions) {
+        if (!option.matches(":disabled")) formData.append(name, option.value);
+      }
+    } else if (control instanceof HTMLTextAreaElement) {
+      formData.append(name, control.value);
+    } else if (control.type === "file") {
+      const files = [...(control.files ?? [])];
+      if (files.length === 0) files.push(new File([], "", { type: "application/octet-stream" }));
+      for (const file of files) formData.append(name, file);
+    } else if (control.type === "checkbox" || control.type === "radio") {
+      if (control.checked) formData.append(name, control.value);
+    } else if (!BUTTON_TYPES.has(control.type)) {
+      formData.append(name, control.value);
+    }
+  }
+  return formData;
+}
+
 export function validityEquals(a: FieldValidity, b: FieldValidity): boolean {
   return VALIDITY_KEYS.every((key) => a[key] === b[key]);
 }

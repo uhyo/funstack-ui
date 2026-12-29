@@ -26,3 +26,17 @@ After the review (`useLateCommit`, `internal/form/use-late-commit.ts`):
 - `details.event` is not enumerable: `toMatchObject({ event })` never matches.
 - jsdom has one validation message for every constraint; a row about a changed message needs a browser.
 - `fireEvent.change` in a test is a native `change` for the form listeners. Use `fireEvent.input` for typing.
+
+Second review (`internal/user-activity.ts`):
+
+- NumberField's step buttons and the Slider take no focus away from a text (`preventDefault` on the
+  press), so a draft elsewhere is not committed by pressing them.
+- In a browser row, an error that disappears at `mousedown` moves what is below it, and the click misses.
+- jsdom's `FormData(form)` includes disabled options, and `user.upload` sets a `files` property it does
+  not read: rows about these need a browser. In jsdom `event.target` of a window event is not
+  `document.defaultView`.
+- `nextValidity.native` and the Field's slot need a validity element: a MultiSelect or Listbox that is not
+  `required` has none, so `validate` shows no error there (older than this branch).
+
+#334: MultiSelect and Listbox render the validity `<select>` for a Field's own message as well
+(`useNeedsValidityElement`), after hydration. This replaces the last item above.

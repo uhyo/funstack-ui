@@ -33,6 +33,7 @@ import { useRender } from "../internal/use-render.js";
 import { useServerErrorVisibility } from "./use-server-error-visibility.js";
 import {
   focusTargetOf,
+  formDataWithin,
   normaliseErrorValue,
   snapshotValidity,
   supportsUserInvalid,
@@ -94,7 +95,8 @@ export interface FieldRootProps extends Omit<
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
    * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
-   * form's `FormData`, so a cross-field rule can read the other field. Runs at mount, on every
+   * form's `FormData`, so a cross-field rule can read the other field. Outside a form it receives the
+   * same value, and a `FormData` with the entries of this field only. Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
    * reset, on a submission attempt, and in every commit in which this prop changed identity, so
    * a rule that reads outside state (a list that loads, a sibling value in React state) updates
@@ -172,16 +174,18 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 }
 
 /**
- * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (empty without one),
- * with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
+ * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
+ * the Field, without one), with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
  */
 function validateInput(
   el: ValidatableElement | null,
+  root: Element,
   name: string | undefined,
   patch: ((formData: FormData) => void) | null,
 ): { readonly formData: FormData; readonly value: string } {
-  const owner = el?.form ?? null;
-  const formData = owner === null ? new FormData() : new FormData(owner);
+  // Without an element of its own (a MultiSelect that is not `required`), the form around it.
+  const owner = el === null ? root.closest("form") : el.form;
+  const formData = owner === null ? formDataWithin(root) : new FormData(owner);
   patch?.(formData);
   const entry = name === undefined ? null : formData.get(name);
   return { formData, value: typeof entry === "string" ? entry : "" };
@@ -228,7 +232,7 @@ export function FieldRoot({
     validate !== undefined && name === undefined,
     isDev &&
       "Field.Root: `validate` without `name`. `validate` receives `formData.get(name)`, which is " +
-        'always "" without a name.',
+        'always "" without a name. Give the Field a `name`, also outside a form.',
   );
 
   const id = useId();
@@ -247,6 +251,8 @@ export function FieldRoot({
   // --- Registration -------------------------------------------------------------------------
 
   const controlRef = useRef<FieldControlRegistration | null>(null);
+  /** The Field's own element; `null` if a function `render` drops the ref. */
+  const rootRef = useRef<HTMLElement | null>(null);
   const [control, setControl] = useState<FieldControlRegistration | null>(null);
   const warnedTwoControls = useRef(false);
   const registerControl = useCallback((registration: FieldControlRegistration) => {
@@ -353,7 +359,12 @@ export function FieldRoot({
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
-      const { formData, value } = validateInput(el, name, null);
+      const { formData, value } = validateInput(
+        el,
+        rootRef.current ?? registration.element,
+        name,
+        null,
+      );
       const custom =
         validate === undefined || readOnly ? NONE : normaliseErrorValue(validate(value, formData));
 
@@ -387,7 +398,14 @@ export function FieldRoot({
   const refresh = useCallback(
     (options: RefreshOptions = {}): readonly string[] => {
       const read = writeSlot(options);
-      if (read === null) return NONE;
+      if (read === null) {
+        // Nothing can hold an error (any more: a MultiSelect whose Field lost its `validate`).
+        if (!mirrorEquals(mirrorRef.current, INITIAL_MIRROR)) {
+          mirrorRef.current = INITIAL_MIRROR;
+          setMirror(INITIAL_MIRROR);
+        }
+        return NONE;
+      }
       const { el, surface, formData, custom, showServer } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
@@ -606,7 +624,12 @@ export function FieldRoot({
       if (validate === undefined || readOnly) return true;
       const registration = controlRef.current;
       if (registration === null) return true;
-      const { formData, value } = validateInput(validityTarget(registration), name, patch);
+      const { formData, value } = validateInput(
+        validityTarget(registration),
+        rootRef.current ?? registration.element,
+        name,
+        patch,
+      );
       return normaliseErrorValue(validate(value, formData)).length === 0;
     },
     [latest],
@@ -688,6 +711,7 @@ export function FieldRoot({
     [labelId, descriptionId, errorId],
   );
 
+  const usesCustomValidity = validate !== undefined || serverMessages.length > 0;
   const labelable = control?.labelable ?? true;
   const controlElement = useCallback(() => controlRef.current?.element ?? null, []);
   const context = useMemo<FieldContextValue>(
@@ -710,6 +734,7 @@ export function FieldRoot({
       reportRefusal,
       showCommitError,
       refresh: refreshControl,
+      usesCustomValidity,
       showsError,
     }),
     [
@@ -731,6 +756,7 @@ export function FieldRoot({
       reportRefusal,
       showCommitError,
       refreshControl,
+      usesCustomValidity,
       showsError,
     ],
   );
@@ -742,6 +768,7 @@ export function FieldRoot({
     className,
     style,
     children,
+    ref: rootRef,
     props: rest,
     libraryProps: fieldDataAttributes(memoState),
   });

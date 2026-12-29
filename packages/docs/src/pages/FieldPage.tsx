@@ -165,6 +165,32 @@ import { Form } from "@funstack/ui/form";
         like one of the browser: it blocks the submit, and shows at the same time as other errors.
       </p>
       <p>
+        The value is the string that the field submits, <code>formData.get(name)</code>, so the
+        Field needs a <code>name</code>:
+      </p>
+      <ul>
+        <li>
+          <strong>A NumberField or a Slider</strong> gives the number as a string, such as{" "}
+          <code>"1234.5"</code>.
+        </li>
+        <li>
+          <strong>A control with several values</strong>, such as a CheckboxGroup or a Slider with
+          two thumbs, gives the first one. Read all of them with <code>formData.getAll(name)</code>.
+        </li>
+        <li>
+          <strong>A file input</strong> gives <code>""</code>. Read the files with{" "}
+          <code>formData.getAll(name)</code>.
+        </li>
+        <li>
+          <strong>An empty or disabled control</strong> gives <code>""</code>.
+        </li>
+        <li>
+          <strong>Outside a form</strong>, the value is the same, and the <code>FormData</code> has
+          only the entries of this field. A rule that compares two fields reads the other one from
+          your state.
+        </li>
+      </ul>
+      <p>
         It runs when anything in the form changes, so a rule can compare two fields. It also runs
         after a reset, before a submit, and when the function itself changes. An inline function
         changes with every render, so a rule that reads your state is always up to date. If the rule
@@ -540,7 +566,7 @@ function NewTaskForm() {
             name: "validate",
             type: "(value: string, formData: FormData) => FieldErrorValue",
             description:
-              'A rule of your own, which must be synchronous. Returns a message or several for an error, and `null`, `undefined` or `""` for none ([Custom rules](#custom-rules)).',
+              'A rule of your own, which must be synchronous. Receives the value of the field and the `FormData` of the form. Returns a message or several for an error, and `null`, `undefined` or `""` for none ([Custom rules](#custom-rules)).',
           },
           ...functionProps("FieldState"),
           renderProp("div", "FieldState"),

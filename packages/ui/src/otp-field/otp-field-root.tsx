@@ -354,6 +354,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
   });
   const nextValidity = useNextValidity();
   const adviseRefusal = useRefusalAdvice("OTPField.Root");
+  const rendersState = typeof children === "function" || typeof render === "function";
 
   // The latest committed props and `run`, for the stable callbacks below. Named `*Ref` so that
   // React Compiler's lint treats `.current` as a ref read, not a missing memo dependency.
@@ -454,7 +455,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
           refusedRef.current = { code, reason };
           // Focus stays in the input. With `submitOnComplete` the submission attempt speaks.
           showCommitError?.(!submitting);
-          adviseRefusal(typeof children === "function");
+          adviseRefusal(inputRef.current, rendersState);
         }
       }
       if (!submitting) return;
@@ -462,7 +463,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
       if (composing) submitAfterComposition.current = true;
       else submit();
     },
-    [adviseRefusal, children, propsRef, runComplete, submit],
+    [adviseRefusal, propsRef, rendersState, runComplete, submit],
   );
 
   // A refused code that became valid with no edit (conventions 3.3.1 rule 6). No submission: with
@@ -470,6 +471,8 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
   useLateCommit({
     element: inputRef,
     owns: (node) => node === inputRef.current,
+    // A refusal is no state: pasting the same code again renders nothing.
+    isOpen: () => value.length === length,
     isKept: () => {
       const refused = refusedRef.current;
       return refused !== null && refused.code === value;
