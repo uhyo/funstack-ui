@@ -19,7 +19,12 @@ A "section N" below is a section of this document; "17.x" is `design/collection.
 ```tsx
 import { TagGroup } from "@funstack/ui/tag-group";
 
-<TagGroup.Root removeAction={async (id) => { await removeLabel(issueId, id); }}>
+<TagGroup.Root
+  removeAction={async (id) => {
+    await removeLabel(issueId, id);
+    setLabels((labels) => labels.filter((label) => label.id !== id));
+  }}
+>
   <TagGroup.Label>Labels</TagGroup.Label>
   <TagGroup.List className="tags">
     {labels.map((label) => (
@@ -163,9 +168,9 @@ While a value is in the removing set its `Tag` renders nothing. So:
   error is routed as every action's (conventions 2.4): every removal's error goes to the
   app's `ActionErrorProvider`, and `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
 - **Removals take turns** (conventions 2.5): each hides its own tag at once; `removeAction` is
-  called for one at a time, in the user's order, none dropped, with the action of the latest
-  commit. So `await api(id); setTags(tags.filter((t) => t !== id));` is right for two quick
-  removals; inside `startTransition` use `setTags((tags) => …)` (2.5 rule 4). One rejection
+  called for one at a time, in the user's order, none dropped, with the action of its
+  press (2.5 rule 4). So the app updates its list with `setTags((tags) => tags.filter(…))`:
+  `setTags(tags.filter(…))` of the second removal would bring the first tag back. One rejection
   brings back only its own tag, and the removals after it are still called. React holds the
   rolled-back tag until the last of them settles.
 - **The consumer removes a tag itself** (its data changed): nothing is dispatched or announced;

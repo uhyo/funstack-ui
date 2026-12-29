@@ -284,26 +284,29 @@ export function CheckboxGroupRoot({
   const defaultSet = useValueSet(defaultValue);
 
   /** Sorts by the Items' current document order. Reads the DOM: handlers and effects only. */
+  const documentOrder = (): string[] =>
+    readItems(fieldsetRef.current, name).map((item) => item.value);
   const sortByDocument = (values: Iterable<string>): string[] =>
-    sortByOrder(
-      values,
-      readItems(fieldsetRef.current, name).map((item) => item.value),
-    );
+    sortByOrder(values, documentOrder());
 
   // `details.valid` (field-form.md 7.5): computed, never read, since a Parent click changes the
   // Items only in the next commit. The native half is the derived `required` below
   // (`itemsRequired`) for the next set; the patch is what the form submits for it: the values
   // whose Item is enabled, in document order.
   const nextValidity = useNextValidity();
-  const validOf = (next: ValueSet): boolean => {
+  const validity = (): ((next: ValueSet) => boolean) => {
     const registry = summarize(itemRegistry.current);
-    const submitted = sortByDocument(next).filter((v) => registry.get(v) === true);
-    const missing =
-      required &&
-      !readOnly &&
-      !disabled &&
-      (registry.size === 0 ? next.size === 0 : submitted.length === 0);
-    return nextValidity(!missing, setEntries(name, submitted, disabled));
+    const order = documentOrder();
+    const check = nextValidity.now();
+    return (next) => {
+      const submitted = sortByOrder(next, order).filter((v) => registry.get(v) === true);
+      const missing =
+        required &&
+        !readOnly &&
+        !disabled &&
+        (registry.size === 0 ? next.size === 0 : submitted.length === 0);
+      return check(!missing, setEntries(name, submitted, disabled));
+    };
   };
 
   const { optimistic, committed, pending, dispatch, latestInFlight, writes } =
@@ -323,7 +326,7 @@ export function CheckboxGroupRoot({
       // resolved (conventions 3.3). A form reset is absolute: `dispatchPatch` dispatches it with
       // `whole`, so it bypasses this reducer and leaves nothing of the changes before it.
       reducer: (prev, _next, details) => applyPatch(prev, details),
-      validOf,
+      validity,
       warn: { component: "CheckboxGroup.Root", prop: "value" },
       log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
     });
@@ -352,7 +355,7 @@ export function CheckboxGroupRoot({
       reason,
       added,
       removed,
-      valid: validOf(next),
+      valid: validity()(next),
     });
     latestIsReset.current = reset;
     dispatch(next, details, { whole: reset });

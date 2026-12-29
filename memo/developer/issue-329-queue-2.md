@@ -18,3 +18,17 @@ Continues `issue-329-queue-1.md`.
 - `listbox-hydration.test.tsx`, "a pick during the window; its transition commits once the boundary
   hydrated" failed in 2 of about 20 full jsdom runs (`data-pending` gone too early, line 153). Not reproduced
   alone, under CPU load, or with other transition lanes. Cause unknown.
+
+## Rule 4: the action of the act (user decision, 2026-12-29)
+
+- `useTurns` waits for no commit any more. The parts of `issue-329-queue-1.md` about the commit after the
+  settle, the 1-second fallback and view transitions are history.
+- React holds a render error while an async action is pending. A component that throws in the update after a
+  settle therefore still delays that update and all later ones until the waiting calls have settled; it no longer
+  stops them. `lost` is still needed, for the same reason.
+- `Change.onto` in `use-controllable-action.ts`: the ground of a controlled set's change that waits. "Another
+  record" and "the parent cleared the set" look the same at the turn, so both are ignored.
+- `validity` is a function that returns the check, because the Field's `validate` and form data must be read
+  at the act and the `next` is known at the turn.
+- Mutation that survives: `pass()` instead of `queueMicrotask(pass)` in `during`. The waiting act continues in a
+  promise reaction anyway.

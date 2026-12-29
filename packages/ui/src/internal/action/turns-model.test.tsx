@@ -19,8 +19,12 @@ beforeEach(() => {
 });
 
 type Kind = "set" | "single";
-/** How a controlled parent takes the answer. `closure`: from the value its render closed over. */
-const PARENTS = ["uncontrolled", "plain", "closure", "transition"] as const;
+/**
+ * How a controlled parent takes the answer. `next`: whole, as it was passed. `records`: the owner
+ * stays mounted while the parent shows another record, and the action saves to the record of its
+ * render (`save(item.id, next)`).
+ */
+const PARENTS = ["uncontrolled", "plain", "next", "transition", "records"] as const;
 type Parent = (typeof PARENTS)[number];
 
 interface Step extends ActionDetails {
@@ -50,6 +54,7 @@ function applyTo(kind: Kind, value: string, change: string): string {
 interface Act {
   readonly id: number;
   readonly change: string;
+  readonly record: number;
   /** `null`: the action returns no promise for it. */
   readonly work: Deferred<void> | null;
   readonly outcome: "ok" | "throws" | "reject()";
@@ -61,15 +66,28 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
   const calls: { readonly id: number; readonly next: string }[] = [];
   let running: Act | null = null;
   /** Two servers: one applies the change, the other keeps what it was sent. */
-  let server = "";
-  let whole = "";
+  const server = ["", ""];
+  const whole = ["", ""];
   /** What a right screen shows: the acts that did not fail, in the user's order. */
   const failed = new Set<number>();
-  const kept = () => acts.filter((act) => !failed.has(act.id));
+  const kept = () => acts.filter((act) => !failed.has(act.id) && act.record === record);
+  /**
+   * The record on screen, and whether changes of the other one still show on it: React keeps an
+   * optimistic value until nothing is pending. The user does nothing then: an owner that shows
+   * another record should have a `key`.
+   */
+  let record = 0;
+  let mixed = false;
+  let show!: (record: number) => void;
 
   const owner: { current: ControllableAction<string, Step> | null } = { current: null };
   function Owner() {
-    const [value, setValue] = useState("");
+    const [values, setValues] = useState(["", ""]);
+    const [item, setItem] = useState(0);
+    show = setItem;
+    const value = values[item]!;
+    const setValue = (to: (prev: string) => string) =>
+      setValues((prev) => prev.map((old, i) => (i === item ? to(old) : old)));
     const hook = useControllableAction<string, Step>({
       controlled: parent === "uncontrolled" ? undefined : value,
       defaultValue: undefined,
@@ -78,16 +96,17 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
         expect(running, "one call at a time").toBeNull();
         const act = acts[id]!;
         calls.push({ id, next });
+        expect(item, "the record of the act").toBe(act.record);
         const answer = () => {
           if (act.outcome === "throws") throw new Error(change);
           if (act.outcome === "reject()") {
             reject();
             return;
           }
-          server = applyTo(kind, server, change);
-          whole = next;
+          server[item] = applyTo(kind, server[item]!, change);
+          whole[item] = next;
           if (parent === "plain") setValue((prev) => applyTo(kind, prev, change));
-          if (parent === "closure") setValue(applyTo(kind, value, change));
+          if (parent === "next" || parent === "records") setValue(() => next);
           if (parent === "transition") {
             startTransition(() => setValue((prev) => applyTo(kind, prev, change)));
           }
@@ -127,7 +146,7 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
   const text = () => screen.getByTestId("owner").textContent!.split("|");
   const dispatch = (change: string, work: Deferred<void> | null, outcome: Act["outcome"]) => {
     const id = acts.length;
-    acts.push({ id, change, work, outcome });
+    acts.push({ id, change, record, work, outcome });
     const { optimistic, dispatch, latestInFlight } = owner.current!;
     const from = latestInFlight()?.next ?? optimistic;
     dispatch(applyTo(kind, from, change), {
@@ -137,7 +156,9 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
       id,
     } as Step);
   };
+  const saving = random() < 0.5;
   const check = (at: string) => {
+    if (running === null && !saving) mixed = false;
     const [, optimistic, pending] = text();
     if (running !== null) expect(pending, at).toBe("true");
     const expected =
@@ -145,17 +166,20 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
         ? // A failure with a newer act waiting changes nothing on screen.
           (kept().at(-1)?.change ?? "")
         : kept().reduce((value, { change }) => applyTo(kind, value, change), "");
-    if (kind === "set" || failed.size === 0) expect(optimistic, at).toBe(expected);
+    if (!mixed && (kind === "set" || failed.size === 0)) expect(optimistic, at).toBe(expected);
   };
 
-  const saving = random() < 0.5;
   if (saving) act(() => void fireEvent.click(screen.getByTestId("save")));
-  for (let i = 0; i < 9; i++) {
-    if (running === null || random() < 0.6) {
+  for (let i = 0; i < (parent === "records" ? 14 : 9); i++) {
+    if (parent === "records" && random() < 0.25) {
+      record = 1 - record;
+      mixed ||= running !== null || (saving && acts.length > 0);
+      await act(async () => show(record));
+    } else if (!mixed && (running === null || random() < 0.6)) {
       // Sometimes two in one task, before React renders, and sometimes the next step comes before a
-      // synchronous action's transition has committed. Not over a closure, which is React's rule.
+      // synchronous action's transition has committed.
       const user = () => {
-        for (let n = parent !== "closure" && random() < 0.25 ? 2 : 1; n > 0; n--) {
+        for (let n = random() < 0.25 ? 2 : 1; n > 0; n--) {
           const letter = "abcd"[Math.floor(random() * 4)]!;
           const change =
             kind === "set" ? (random() < 0.6 ? "+" : "-") + letter : `${letter}${acts.length}`;
@@ -167,9 +191,9 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
           );
         }
       };
-      if (parent === "closure" || random() < 0.7) await act(async () => user());
+      if (random() < 0.7) await act(async () => user());
       else act(user);
-    } else {
+    } else if (running !== null) {
       await act(async () => (running as Act).work!.resolve());
     }
     check(`step ${i}`);
@@ -186,19 +210,22 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
   if (kind === "set") expect(ids).toEqual(acts.map((act) => act.id));
   else expect(ids.at(-1)).toBe(acts.length - 1);
   // `next` is the value the acts before it left, without a failed one, and its own change.
-  let value = "";
+  const value = ["", ""];
   for (const { id, next } of calls) {
-    const { change, outcome } = acts[id]!;
-    expect(next, `call of ${change}`).toBe(applyTo(kind, value, change));
-    if (outcome === "ok") value = next;
+    const { change, outcome, record } = acts[id]!;
+    expect(next, `call of ${change}`).toBe(applyTo(kind, value[record]!, change));
+    if (outcome === "ok") value[record] = next;
   }
-  const [committed, optimistic, pending] = text();
-  expect({ committed, optimistic, pending, whole }).toEqual({
-    committed: server,
-    optimistic: server,
-    pending: "false",
-    whole: server,
-  });
+  for (const at of parent === "records" ? [record, 1 - record] : [0]) {
+    await act(async () => show(at));
+    const [committed, optimistic, pending] = text();
+    expect({ committed, optimistic, pending, whole: whole[at] }).toEqual({
+      committed: server[at],
+      optimistic: server[at],
+      pending: "false",
+      whole: server[at],
+    });
+  }
   expect(isActionPending()).toBe(false);
 }
 

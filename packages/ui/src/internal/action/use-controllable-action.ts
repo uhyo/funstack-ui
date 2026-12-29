@@ -79,11 +79,11 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    */
   reducer?: (prev: T, next: T, details: Details) => T;
   /**
-   * `details.valid` for a requested value (conventions 2.2), for an owner with a `reducer` whose
-   * details have it: read again at the turn of a dispatch whose `next` was rebuilt there. An event
-   * handler or a promise reaction calls it.
+   * `details.valid` for an owner with a `reducer` whose details have it. Called at the act that has to
+   * wait; the function it returns is called at the turn, if `next` was rebuilt there (conventions
+   * 2.2): with the constraints, the Field's `validate` and the form's data of the act.
    */
-  validOf?: ((next: T) => boolean) | undefined;
+  validity?: (() => (next: T) => boolean) | undefined;
   /**
    * Names used in development warnings: `component` is the public part name the messages start
    * with (`"Select.Root"`, conventions 7.2), `prop` the controlled prop (`"value"`, `"open"`).
@@ -258,6 +258,12 @@ interface Change<T, Details> {
    * before an urgent update; read by the renders after it.
    */
   out?: boolean;
+  /**
+   * Of a controlled set, while it waits: the parent's value that the user acted on, and the changes
+   * that were shown on top of it. `next` is built from these, less those that have failed, and not
+   * from a later value, which can be that of another record.
+   */
+  onto?: { readonly value: T; readonly changes: readonly Change<T, Details>[] } | undefined;
   /** A controlled owner's action was called in the event and returned no promise. */
   request?: Request<T>;
 }
@@ -512,7 +518,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   );
   const connected = useConnected();
   const reportError = useActionErrorReport(warn.component, connected);
-  const turns = useTurns(connected, warn.component, consumer.prop);
+  const turns = useTurns(warn.component, consumer.prop);
   const report = useCallback(
     (error: unknown): void => {
       if (reportError(error)) turns.lost();
@@ -533,7 +539,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     action,
     transitionTypes,
     reducer,
-    validOf: options.validOf,
+    validity: options.validity,
     component: warn.component,
     consumerProp: consumer.prop,
     asks: consumer.action !== undefined,
@@ -561,6 +567,29 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       ).value;
     },
     [props],
+  );
+
+  /** What a controlled set shows now, as the ground of a change that has to wait. */
+  const ground = useCallback((): Change<T, Details>["onto"] => {
+    const { committed, shown } = props.current;
+    // Answered: the parent's value has it, except that it is applied again over an older one.
+    let older = false;
+    const changes = live([...shown, ...inFlight.current], superseded.current).filter(
+      ({ request }) => (older ||= request?.state !== "answered"),
+    );
+    return { value: committed, changes };
+  }, [props]);
+
+  /** The `next` of a change whose turn has come (conventions 2.5 rule 6). */
+  const nextAtTurn = useCallback(
+    (change: Change<T, Details>): T => {
+      const { onto } = change;
+      if (onto === undefined) return intentOf([change]);
+      change.onto = undefined;
+      const changes = live([...onto.changes, change], superseded.current);
+      return applyChanges(onto.value, changes, props.current.reducer);
+    },
+    [props, intentOf],
   );
 
   /** `next` is newer than the call in flight and than everything that waits. */
@@ -621,6 +650,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         details,
         whole,
         wait: waits ? { from: prev, for: "turn" } : undefined,
+        onto: waits && isControlled && reducer !== undefined ? ground() : undefined,
       };
       const types = transitionTypes?.(next, prev, details) ?? [];
 
@@ -669,10 +699,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       let holds = false;
       /** Calls the action; until the promise it returns has settled, the owner's turn is taken. */
       const call = (): Promise<void> | undefined => {
-        const now = props.current;
-        // At its turn the action of the latest commit, whose closure has what the last call set.
-        // One that is gone is still the one the user acted on.
-        const action = waits ? (now.action ?? made.action) : made.action;
+        // Also at its turn the action of the act: a later one can be about another record.
+        const { action } = made;
         const repeats = waits && repeatsLast(change.next);
         left.current = null;
         const result = turns.during(() =>
@@ -759,6 +787,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         }
         void called.then(close, close);
       }
+      const validAt = waits && reducer !== undefined ? made.validity?.() : undefined;
       const turn = waits
         ? turns.wait(
             reducer === undefined,
@@ -774,12 +803,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const act = async (begin?: () => void): Promise<void> => {
         try {
           if (begin !== undefined) {
-            const next = intentOf([change]);
-            const { validOf } = props.current;
+            const next = nextAtTurn(change);
             // `details.valid` is about the `next` it is passed with (conventions 2.2). The object
             // stays the one of the act: the library's maps are keyed by it.
-            if (validOf !== undefined && !sameValue(next, change.next)) {
-              Object.assign(details, { valid: validOf(next) });
+            if (validAt !== undefined && !sameValue(next, change.next)) {
+              Object.assign(details, { valid: validAt(next) });
             }
             change.next = next;
             change.wait = { from: prev, for: "answer" };
@@ -817,7 +845,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       };
       startInScope(() => startOwnTransition(run));
     },
-    [props, turns, supersede, intentOf, repeatsLast, addPatch, connected, report],
+    [props, turns, supersede, ground, nextAtTurn, repeatsLast, addPatch, connected, report],
   );
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {

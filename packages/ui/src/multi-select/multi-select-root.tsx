@@ -255,11 +255,14 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   // `<select>` change only in the next commit. The same predicate as the validity element's
   // `required` (multi-select-trigger.tsx); the patch is what the hidden inputs will submit.
   const nextValidity = useNextValidity();
-  const validOf = (next: ReadonlySet<string>): boolean =>
-    nextValidity(
-      !(required && !readOnly && !disabled && next.size === 0),
-      setEntries(name, [...next], disabled),
-    );
+  const validity = (): ((next: ReadonlySet<string>) => boolean) => {
+    const check = nextValidity.now();
+    return (next) =>
+      check(
+        !(required && !readOnly && !disabled && next.size === 0),
+        setEntries(name, [...next], disabled),
+      );
+  };
 
   const multi = useMultipleSelection<Record<never, never>>({
     component: "multi-select",
@@ -270,7 +273,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     defaultValue,
     valueChangeAction,
     resetFields: {},
-    validOf,
+    validity,
   });
   const selectedRef = useLatest(multi.optimistic);
 

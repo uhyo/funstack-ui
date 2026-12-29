@@ -118,11 +118,11 @@ export function CheckboxGroupPage() {
   else await save(details.added, details.removed);
 }}`}</CodeBlock>
       </Callout>
-      <Callout title="Setting state in startTransition? Use an updater">
+      <Callout title="Applying added and removed? Use an updater">
         <p>
-          While another change waits, React holds an update that you make in{" "}
-          <code>startTransition</code>. The next call of your action does not see it yet, so build
-          the new state from the previous one:
+          Your action is the one from the moment of the user's change, and so is the state that it
+          reads. Another change may have been saved since, so build the new state from the previous
+          one:
         </p>
         <CodeBlock>{`valueChangeAction={async (_next, { added, removed }) => {
   await save(added, removed);

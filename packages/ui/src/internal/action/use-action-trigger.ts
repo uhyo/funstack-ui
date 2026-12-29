@@ -38,7 +38,7 @@ export interface ActionTriggerOptions {
   /**
    * One call at a time (conventions 2.5): the owner's `useTurns`. `"newest"`: a run replaces the one
    * that waits, whose `work` is never called (the steps). `"all"`: every run waits for its turn, in
-   * order (TagGroup's removals). `work` is called at the turn, so it reads the action then. Absent
+   * order (TagGroup's removals). `work` is called at the turn, with the action of the act. Absent
    * for a pure trigger, which ignores or overlaps.
    */
   readonly turns?: { readonly of: Turns; readonly keep: "newest" | "all" } | undefined;

@@ -295,7 +295,7 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
         driver.expectShown(values[4]);
       });
 
-      it("the step that waited is told to the action of the latest commit, or to its own when that is gone", async () => {
+      it("a step that waited is told to the action of the step, also when that is another or gone at the turn", async () => {
         const runs = [deferred(), deferred()];
         const log: string[] = [];
         const by = (name: string) => (next: V) => {
@@ -315,7 +315,7 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
         await act(async () => runs[1]!.resolve());
         expect(log).toEqual([
           `a: ${String(values[2])}`,
-          `b: ${String(values[3])}`,
+          `a: ${String(values[3])}`,
           `b: ${String(values[4])}`,
         ]);
       });

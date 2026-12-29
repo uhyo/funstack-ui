@@ -283,7 +283,7 @@ export function useStepCommit<T, V, S, F extends object>(
 
   // Steps take turns apart from the commits (conventions 2.5 rule 2): while the promise of one is
   // unsettled the newest waits. A synchronous action hears every step.
-  const stepTurns = useTurns(connected, warn.component, "valueChangeAction");
+  const stepTurns = useTurns(warn.component, "valueChangeAction");
   const { pending: stepPending, run: runStep } = useActionTrigger({
     part: warn.component,
     consumer: {
@@ -322,19 +322,17 @@ export function useStepCommit<T, V, S, F extends object>(
   /** Calls the step action, or lets the step wait for its turn. Built in the event. */
   const tellStep = useCallback(
     (next: V, source: S | null, reason: ChangeReason, event: Event | undefined): void => {
-      const { stepAction: made, stepTypes, fromShown, details, isValid } = latest.current;
+      const { stepAction, stepTypes, fromShown, details, isValid } = latest.current;
       // Without a step action there is nothing to run and no consumer update to keep
       // interruptible: no transition, so `data-pending` does not blink on every pointer move.
-      if (made === undefined) return;
+      if (stepAction === undefined) return;
       // In the event, not in the transition callback: `details.valid` reads the DOM.
       const fields = { ...details(reason, source), valid: isValid(next) };
       const { runStep, warnName } = latest.current;
       runStep(
         () =>
           callAction(warnName, createActionDetails(event, fields), (d) =>
-            // At its turn the action of the latest commit; one that is gone is still the one the
-            // user stepped with.
-            (latest.current.stepAction ?? made)(fromShown(next), d),
+            stepAction(fromShown(next), d),
           ),
         undefined,
         () => addTypes(stepTypes),

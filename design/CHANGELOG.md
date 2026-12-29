@@ -26980,3 +26980,29 @@ come one by one; the two rows about a newer submission that settles before an ol
 `whilePending="run"` now) and "an edit saved again" of the three dialogs; four rows of `form-repeat-submit.browser.test.tsx`. New:
 `form/form-turns.test.tsx`
 (cases and a model), "submissions" in `use-turns.browser.test.tsx`.
+
+## 2026-12-29, #329: a waiting call uses the action of the act
+
+User decision, on `dev/queue-2`. Conventions 2.5 rule 4 is replaced: a call that waited uses the action from when
+the user acted, everywhere, not the action of the latest commit. With that one, a component that
+stays mounted for another record wrote the change of A to B (`save(item.id, next)`), and a form with
+`save.bind(null, id)` sent A's data to B. `useActionState` keeps the action of the dispatch as well.
+Changed: conventions 2.2 and 2.5 rules 4, 6 and 8, internal-hooks.md 3.4, overlay-open-state.md 3.9.1,
+tag-group.md 11, field-form.md 3.6 and 7.5, testing.md.
+
+- **The turn comes at the settle.** Removed: the wait for the commit after it, the 1-second fallback, its
+  exception for view transitions, and the check of the fallback in every test's teardown.
+- **A component that throws in the update after a settle** no longer stops the turn. React still shows the
+  error, and every later update, only when the waiting calls have settled. For the owner's own rethrown
+  failure the waiting acts still leave their transitions (`lost`); without it a `redirect()` would wait for them.
+- **A controlled set's `next`** is built from the value and the changes of the act, without those that failed,
+  and `valid` with the constraints and the `validate` of the act. The parent's value at the turn can be another record's.
+  Consequence: what the parent does to the value meanwhile ("Clear all") is not in `next`.
+- **`setTags(tags.filter(...))` in an async action is wrong for two quick removals**; the updater form is needed.
+- The hidden-input advice for the id of a record (field-form.md 3.6) is withdrawn.
+
+**Rows changed**: every row that asserted the action of the latest commit asserts the action of the act;
+the rows about the fallback and the commit are gone; the models of `turns-model.test.tsx`,
+`tag-group-turns.test.tsx` and `form-turns.test.tsx` have "records" (another record is shown while acts
+wait) instead of "closure". New: `src/__tests__/action-of-the-act.test.tsx`; "is called by the action of
+the moment it is committed" in `field/late-commit.test.tsx`.

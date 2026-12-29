@@ -167,7 +167,7 @@ describe("Popover, openChangeAction alone: one call for one close", () => {
   );
 
   it.each(["another function", undefined])(
-    "a dismissal that waited is told to the action of the latest commit: %s",
+    "a dismissal that waited is told to the action of the dismissal, not to %s",
     async (later) => {
       const reports = errorProbe();
       const work = deferred();
@@ -206,8 +206,7 @@ describe("Popover, openChangeAction alone: one call for one close", () => {
       const error = new Error("not closed");
       await act(async () => work.reject(error));
       await flushTasks(2);
-      // One that is gone is still the one the user acted on.
-      expect(called.slice(1)).toEqual([`${later ?? "first"} false`]);
+      expect(called.slice(1)).toEqual(["first false"]);
       expectReported(reports, error);
     },
   );

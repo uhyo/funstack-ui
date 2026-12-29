@@ -427,7 +427,7 @@ export function GridRoot(publicProps: GridRootProps) {
     consumerAction: { given: props.valueChangeAction },
     resetFields: {},
     // Not a Field control: no `details.valid`.
-    validOf: undefined,
+    validity: undefined,
   });
 
   const singleSelected = useMemo(

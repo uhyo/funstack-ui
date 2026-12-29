@@ -68,7 +68,9 @@ export interface TagGroupRootProps<V extends string = string> {
   /**
    * Runs inside the Root's transition when the user removes a tag. `value` is the Tag's `value`.
    * The tag is hidden at once and stays hidden while the action runs; update your data inside
-   * the action. Awaited; a rejection shows the tag again. May be a Server Function.
+   * the action, with the updater form (`setTags((tags) => …)`): the call for a tag removed
+   * meanwhile was made for the older list. Awaited; a rejection shows the tag again. May be a
+   * Server Function.
    */
   removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails & Rejectable]>;
   /**
@@ -129,7 +131,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
-  const turns = useTurns(useConnected(), "TagGroup.Root", "removeAction");
+  const turns = useTurns("TagGroup.Root", "removeAction");
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
     turns: { of: turns, keep: "all" },
@@ -228,10 +230,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
       latest.current.trigger.run(
         () => {
-          // At its turn the action of the latest commit; one that is gone is still the one the user
-          // pressed with.
-          const { props: now, settleAfter } = latest.current;
-          const settling = settleAfter((now.removeAction ?? action) as typeof action, false)!;
+          const settling = latest.current.settleAfter(action, false)!;
           return callAction("TagGroup.Root", details, (d) => settling(value, d));
         },
         undefined,

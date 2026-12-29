@@ -76,26 +76,22 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   for every action (`"newest"` without a reducer, `"all"` with one), `useActionTrigger` with
   the option `turns` (`"newest"` for the steps of `useStepCommit`, `"all"` for TagGroup; absent
   for a pure trigger, whose `whilePending` decides). The owner calls `useTurns` and passes it, so
-  that a Button does not contain the module; `work` reads the action when it is called. A dispatch that waits enters the owner's
+  that a Button does not contain the module; `work` calls the action of the act. A dispatch that waits enters the owner's
   transition at once with its types and its optimistic update, and awaits its turn there. The
-  turn is handed out in an effect of the owner, in the commit of an ordinary state update made
-  when the call before settled, so the props read then are that commit's; when the owner's
-  effects are not connected (`useConnected`), in the settle's reaction. Given its turn, the
-  dispatch takes the path of a dispatch made now (below; the count without its own entry), with
-  the action of the latest commit, and for a reducer owner with `next` rebuilt from the value,
-  the changes that resolved meanwhile, and its own. `adoptFact` resolves every waiting
-  dispatch as replaced.
+  turn comes in the reaction to the settle of the call before, after that call's write or report,
+  and needs no commit. Given its turn, the dispatch takes the path of a dispatch made now (below;
+  the count without its own entry), with the action it was made with, and for a reducer owner
+  with `next` rebuilt: controlled, from the value and the changes shown at the act, without those
+  that failed since; uncontrolled, from the value, which has the changes that resolved.
+  `adoptFact` resolves every waiting dispatch as replaced.
   The module is `useTurns` (`use-turns.ts`): `during` around a call, which passes the turn at once
-  when no promise came back, `pass` when that has settled, `wait` for an act,
+  when no promise came back (in a microtask when the call made its own owner wait, so after its
+  own write), `pass` when that has settled, `wait` for an act,
   `drop` for a fact, and `lost` for an owner whose render throws from now on
   (`useActionErrorReport`'s function returns whether it does): its waiting dispatches end their
-  transitions and are called outside one. `pass` also starts the 1-second timer of 2.5 rule 4,
-  which starts again while a view transition runs and ends with the commit, a fact, or the owner.
-  When a synchronous action has made its own owner wait, the turn is passed in a microtask: the state
-  update that brings the turn must not be made inside a transition, which the waiting act would
-  hold. The fallback is for a component that throws only: every test fails in its teardown if a
-  turn came that way (`takeLateTurns`), unless the row asserts it.
-  The option `validOf` recomputes `details.valid` for a rebuilt `next` (conventions 2.2).
+  transitions and are called outside one.
+  The option `validity` gives `details.valid` for a rebuilt `next` (conventions 2.2): it is called at the
+  act that waits, and the check it returns at the turn.
   Two things are for overlays (overlay-open-state.md 3.9.1). The option `skipRepeat`: a dispatch
   that waited is not called when the call before it has just brought its value about, unless a
   fact or the parent has taken that value back. The field `waited`: the shown value is that of a
@@ -488,11 +484,11 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
-    use-turns.ts          # section 3.4: useTurns(connected, part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
+    use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
     use-details-log.ts    # useDetailsLog: the facts of a JS-free <details> (Collapsible.Root, Accordion.Item), its `click` and `toggle` listeners only under a provider (conventions 16.8)
-    use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
+    use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, absolute reset (combobox.md 15.4); `validity: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
     use-late-commit.ts    # useLateCommit: commits a refused value that became valid (conventions 3.3.1 rule 6); useRefusalAdvice (rule 4)
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)

@@ -20,7 +20,6 @@ import { TagGroup } from "../../tag-group/index.js";
 import { Tabs } from "../../tabs/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { isActionPending } from "./pending-actions.js";
-import { takeLateTurns } from "./use-turns.js";
 
 async function mount(ui: ReactNode): Promise<void> {
   leaveActEnvironment();
@@ -153,11 +152,11 @@ describe("a popup closed while the action that opened it still runs", () => {
 
 describe("removals and steps", () => {
   it.each([
-    // The documented limit (conventions 2.5 rule 4): React holds that update while a removal waits,
-    // so the second closure does not have it. The updater form is right there.
-    ["setTags(tags.filter(...)) after an await", false, "c"],
-    ["the same in startTransition: the limit", true, "ac"],
-  ])("two quick removals, %s", async (_, inTransition, end) => {
+    // The documented trap (conventions 2.5 rule 4): the action called is the one of the press, and
+    // so are the tags in its closure.
+    ["the updater form", true, "c"],
+    ["setTags(tags.filter(...)): the trap", false, "ac"],
+  ])("two quick removals, %s", async (_, updater, end) => {
     const calls: string[] = [];
     function App() {
       const [tags, setTags] = useState(["a", "b", "c"]);
@@ -166,9 +165,8 @@ describe("removals and steps", () => {
           removeAction={async (value) => {
             calls.push(value);
             await sleep(value === "a" ? 150 : 20);
-            const adopt = () => setTags(tags.filter((tag) => tag !== value));
-            if (inTransition) startTransition(adopt);
-            else adopt();
+            const without = (tags: string[]) => tags.filter((tag) => tag !== value);
+            setTags(updater ? without : without(tags));
           }}
         >
           <TagGroup.List aria-label="Tags" data-testid="tags">
@@ -304,46 +302,9 @@ describe("the turn (rule 4)", () => {
     await press("Bold", 2);
     await expect.poll(() => probe.caught.mock.calls.length, { timeout: 5_000 }).toBe(1);
     expect(calls).toEqual([true, false]);
-    expect(takeLateTurns()).toBe(1);
     button("Count 0").click();
     await expect.poll(() => screen.queryByRole("button", { name: "Count 1" })).not.toBeNull();
     await idle();
-  });
-
-  it("a view transition longer than the bound: the turn still has the closure of the commit", async () => {
-    if (typeof document.startViewTransition !== "function") return;
-    addStyle("::view-transition-group(*) { animation-duration: 1.6s; }");
-    const seen: string[] = [];
-    function App() {
-      const [value, setValue] = useState("a");
-      return (
-        <Tabs.Root
-          value={value}
-          valueChangeAction={async (next) => {
-            seen.push(`${value}>${next}`);
-            await sleep(100);
-            setValue(next);
-          }}
-        >
-          <Tabs.List aria-label="T">
-            {["a", "b", "c"].map((v) => (
-              <Tabs.Tab key={v} value={v}>
-                {v}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.Root>
-      );
-    }
-    await mount(<App />);
-    const transition = document.startViewTransition(() => {});
-    await transition.ready;
-    screen.getByRole("tab", { name: "b" }).click();
-    screen.getByRole("tab", { name: "c" }).click();
-    await expect.poll(() => seen, { timeout: 5_000 }).toEqual(["a>b", "b>c"]);
-    await transition.finished;
-    await idle();
-    expect(seen).toEqual(["a>b", "b>c"]);
   });
 
   it("a redirect with an act waiting: the boundary gets it without waiting for the next call", async () => {
@@ -389,7 +350,7 @@ describe("submissions", () => {
           action={async (data) => {
             calls.push(`${String(data.get("title"))} after ${saved.length}`);
             await new Promise<void>((resolve) => (answer = resolve));
-            setSaved([...saved, String(data.get("title"))]);
+            setSaved((saved) => [...saved, String(data.get("title"))]);
           }}
         >
           <input aria-label="Title" name="title" />
@@ -404,7 +365,7 @@ describe("submissions", () => {
     await userEvent.type(title, "b{Enter}");
     expect(calls).toEqual(["a after 0"]);
     answer();
-    await expect.poll(() => calls).toEqual(["a after 0", "ab after 1"]);
+    await expect.poll(() => calls).toEqual(["a after 0", "ab after 0"]);
     await sleep(50);
     expect(title.value).toBe("ab");
     answer();

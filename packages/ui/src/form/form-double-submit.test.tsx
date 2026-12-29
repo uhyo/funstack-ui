@@ -320,7 +320,7 @@ describe("Form.Root: a submit with other data than the pending one", () => {
   it("an edit of a control without a name is a change that the data does not show", async () => {
     const runs = sequencedDeferreds(3);
     const saved: string[] = [];
-    // The action of the latest commit is called, and it reads the state of that commit.
+    // The action of the submit is called, and it reads the state that the user submitted.
     function App() {
       const [text, setText] = useState("");
       return (

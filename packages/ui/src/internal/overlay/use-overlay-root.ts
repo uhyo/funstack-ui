@@ -649,9 +649,8 @@ export function useOverlayRoot<
       const call = (repeats: boolean): unknown => {
         let answer: unknown;
         try {
-          // At its turn the action of the latest commit; not again for a close that ran already.
-          const action = callbacks.current.openChangeAction ?? openChangeAction;
-          if (!repeats) answer = tellAction(built, reject, (d) => action(false, d));
+          // Not again for a close that ran already.
+          if (!repeats) answer = tellAction(built, reject, (d) => openChangeAction(false, d));
         } catch (error) {
           report(error);
         }

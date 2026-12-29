@@ -40,7 +40,12 @@ export function TagGroupPage() {
       <h3 id="anatomy">Anatomy</h3>
       <CodeBlock>{`import { TagGroup } from "@funstack/ui/tag-group";
 
-<TagGroup.Root removeAction={async (id) => { await removeLabel(issueId, id); }}>
+<TagGroup.Root
+  removeAction={async (id) => {
+    await removeLabel(issueId, id);
+    setLabels((labels) => labels.filter((label) => label.id !== id));
+  }}
+>
   <TagGroup.Label>Labels</TagGroup.Label>                       {/* div */}
   <TagGroup.List>                                                {/* ul tabindex=-1 */}
     {labels.map((label) => (
@@ -109,6 +114,11 @@ export function TagGroupPage() {
         The user can remove several tags without waiting. Each tag disappears at once, and{" "}
         <code>removeAction</code> is called for one tag at a time, in the user's order. A tag whose
         removal failed shows again when all of the removals have settled.
+      </p>
+      <p>
+        Update your list with a function, as in <code>{"setLabels((labels) => …)"}</code>. The
+        action called is the one from the moment of the press, so <code>labels</code> outside that
+        function still has the tags that were removed since, and would bring them back.
       </p>
       <h4>Focus</h4>
       <p>

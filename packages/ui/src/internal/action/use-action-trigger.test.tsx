@@ -553,7 +553,7 @@ describe("useActionTrigger: turns (conventions 2.5)", () => {
     suspender.resolve("one");
     function Owner() {
       const connected = useConnected();
-      const turns = useTurns(connected, "Owner", "action");
+      const turns = useTurns("Owner", "action");
       hook = useActionTrigger({ part: "Owner", turns: { of: turns, keep } });
       const [page, set] = useState("one");
       setPage = set;

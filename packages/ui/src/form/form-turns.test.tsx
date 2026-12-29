@@ -84,38 +84,21 @@ describe("Form.Root: submissions with other data take turns", () => {
     expect(isActionPending()).toBe(false);
   });
 
-  it("the action of the latest commit is called: it sees what the one before has set", async () => {
-    const { runs, calls, begin } = server(2);
-    function App() {
-      const [version, setVersion] = useState(1);
-      return (
-        <SaveForm
-          action={async (data) => {
-            await begin(`${titleOf(data)} on ${version}`);
-            setVersion(version + 1);
-          }}
-        />
-      );
-    }
-    render(<App />);
-    await send("a");
-    await send("b");
-    await act(async () => runs[0]!.resolve());
-    expect(calls).toEqual(["a on 1", "b on 2"]);
-    await act(async () => runs[1]!.resolve());
-  });
-
-  it("`action` is a URL at the turn: the function that was submitted to is called", async () => {
-    const { runs, calls, begin } = server(2);
-    const action = (data: FormData) => begin(titleOf(data));
-    const { rerender } = render(<SaveForm action={action} />);
-    await send("a");
-    await send("b");
-    rerender(<SaveForm action="/save" />);
-    await act(async () => runs[0]!.resolve());
-    expect(calls).toEqual(["a", "b"]);
-    await act(async () => runs[1]!.resolve());
-  });
+  it.each(["a bound id", "a URL", "unmounted"])(
+    "`save.bind(null, id)`: the action of the submit is called, with its data; at the turn: %s",
+    async (later) => {
+      const { runs, calls, begin } = server(2);
+      const save = (id: string, data: FormData) => begin(`${titleOf(data)} to ${id}`);
+      const { rerender } = render(<SaveForm action={save.bind(null, "A")} />);
+      await send("a");
+      await send("b");
+      if (later === "unmounted") rerender(<i />);
+      else rerender(<SaveForm action={later === "a URL" ? "/save" : save.bind(null, "B")} />);
+      await act(async () => runs[0]!.resolve());
+      expect(calls).toEqual(["a to A", "b to A"]);
+      await act(async () => runs[1]!.resolve());
+    },
+  );
 
   for (const how of ["rejects", "throws"] as const)
     it(`the first ${how} while the second waits: reported, and the second is sent and decides`, async () => {
@@ -246,18 +229,8 @@ describe("Form.Root: submissions with other data take turns", () => {
         await second.promise;
         return "saved";
       }, "");
-      const [plain, setPlain] = useState(true);
       return (
-        <SaveForm
-          action={
-            plain
-              ? async () => {
-                  await first.promise;
-                  setPlain(false);
-                }
-              : dispatch
-          }
-        >
+        <SaveForm action={(data) => (titleOf(data) === "a" ? first.promise : dispatch())}>
           <output data-testid="state">{state}</output>
         </SaveForm>
       );
@@ -536,7 +509,7 @@ function randomOf(seed: number): () => number {
   };
 }
 
-const APPS = ["plain", "strict", "during a save", "some synchronous"] as const;
+const APPS = ["plain", "strict", "during a save", "some synchronous", "records"] as const;
 
 async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   const random = randomOf(seed);
@@ -549,26 +522,23 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   const submitted: string[] = [];
   let over = 0;
   let newestFailed = false;
-  let version = 0;
+  let item = 0;
+  let show!: (record: number) => void;
   const describeData = (data: FormData) => [...data].map(([, value]) => value).join("/");
 
   function App(): ReactNode {
-    const [saved, setSaved] = useState(0);
+    const [record, setRecord] = useState(0);
+    show = setRecord;
     return (
       <ActionErrorProvider onError={(error) => void failures.push(error)}>
         <Button action={() => saving.promise}>Other</Button>
         <SaveForm
           action={(data) => {
             if (running.length > 0) wrong.push("two calls at a time");
-            // What a synchronous action sets is in the Form's transition, which the next one holds.
-            if (app !== "some synchronous" && saved !== version) {
-              wrong.push("the closure of an older render");
-            }
-            sent.push(describeData(data));
+            sent.push(`${describeData(data)} to ${record}`);
             const settle = () => {
               over += 1;
               newestFailed = false;
-              setSaved(++version);
             };
             if (app === "some synchronous" && random() < 0.4) return settle();
             const work = deferred();
@@ -612,6 +582,10 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   };
   for (let i = 0; i < 14; i++) {
     const draw = random();
+    if (app === "records" && random() < 0.3) {
+      item = 1 - item;
+      act(() => show(item));
+    }
     if (draw < 0.35) {
       if (running.length > 0) {
         const kept = title().value;
@@ -626,7 +600,11 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
       if (draw < 0.7) type("ab"[Math.floor(random() * 2)]!);
       const name = random() < 0.7 ? "Save" : "Close";
       const data = name === "Save" ? title().value : `${title().value}/close`;
-      if (over === submitted.length || submitted.at(-1) !== data) submitted.push(data);
+      const newest = submitted.at(-1);
+      // The record is not in the data: the same data is a repeat, whichever record is shown.
+      if (over === submitted.length || newest!.slice(0, -5) !== data) {
+        submitted.push(`${data} to ${item}`);
+      }
       await submit(name);
     }
     check(`step ${i}`);

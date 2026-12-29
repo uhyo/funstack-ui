@@ -21,7 +21,7 @@ export type MultipleSelectionDetails<Extra extends object> = ActionDetails & {
   readonly removed: readonly string[];
   /**
    * The control would be valid holding this value (conventions 2.2, field-form.md 7.5). Not
-   * present when the owner passed no `validOf` (Tree), whose public details type has no `valid`.
+   * present when the owner passed no `validity` (Tree), whose public details type has no `valid`.
    */
   readonly valid: boolean;
 } & Readonly<Extra>;
@@ -47,11 +47,10 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly resetFields: Extra;
   /**
    * `details.valid` for a requested selection (field-form.md 7.5), computed by the Root from its
-   * own `required` and the Field's `validate`. Called in the handler that dispatches, and at the
-   * turn of a change whose `next` was rebuilt (conventions 2.2). Absent: the details have no
-   * `valid` (Tree, which is not a form control; tree.md 10).
+   * own `required` and the Field's `validate`; see `UseControllableActionOptions.validity`. Absent: the
+   * details have no `valid` (Tree, which is not a form control; tree.md 10).
    */
-  readonly validOf: ((next: ValueSet) => boolean) | undefined;
+  readonly validity: (() => (next: ValueSet) => boolean) | undefined;
 }
 
 export interface MultipleSelection<Extra extends object> {
@@ -100,7 +99,7 @@ export function useMultipleSelection<Extra extends object>({
   valueChangeAction,
   consumerAction,
   resetFields,
-  validOf,
+  validity,
 }: MultipleSelectionOptions<Extra>): MultipleSelection<Extra> {
   type Details = MultipleSelectionDetails<Extra>;
   const controlledSet = useValueSet(enabled ? value : undefined);
@@ -133,7 +132,7 @@ export function useMultipleSelection<Extra extends object>({
     // A patch, re-based on the committed set, and applied to the uncontrolled value when it
     // resolved (conventions 3.3). A form reset is dispatched `whole` and bypasses it.
     reducer: (prev, _next, details) => applyPatch(prev, details),
-    validOf,
+    validity,
     warn: { component: part, prop: "value" },
     log: { ...log, state: "value", value: listOf },
   });
@@ -158,7 +157,7 @@ export function useMultipleSelection<Extra extends object>({
       added,
       removed: ordered,
       ...(extra as Extra),
-      ...(validOf !== undefined && { valid: validOf(next) }),
+      ...(validity !== undefined && { valid: validity()(next) }),
     }) as Details;
     latestIsReset.current = false;
     dispatch(next, details);
@@ -182,7 +181,7 @@ export function useMultipleSelection<Extra extends object>({
       added: [...target].filter((v) => !from.has(v)),
       removed: [...from].filter((v) => !target.has(v)),
       ...resetFields,
-      ...(validOf !== undefined && { valid: validOf(target) }),
+      ...(validity !== undefined && { valid: validity()(target) }),
     }) as Details;
     latestIsReset.current = true;
     dispatch(new Set(target), details, { whole: true });

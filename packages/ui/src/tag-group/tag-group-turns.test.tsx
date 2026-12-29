@@ -1,5 +1,5 @@
 // Removals take turns (conventions 2.5, tag-group.md 3): one call at a time, in the user's order,
-// none dropped, each by the action of the latest commit. First the cases a person would name,
+// none dropped, each by the action of its press. First the cases a person would name,
 // then random sequences against a model.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Activity, StrictMode, startTransition, useState } from "react";
@@ -47,7 +47,7 @@ function server(count = 3) {
 }
 
 describe("TagGroup: removals take turns", () => {
-  it("`setTags(tags.filter(...))` after an await is right for quick removals", async () => {
+  it("the updater form is right for quick removals; the action called is the one of the press", async () => {
     const { runs, calls, begin } = server();
     function App() {
       const [tags, setTags] = useState(["a", "b", "c", "d"]);
@@ -56,7 +56,7 @@ describe("TagGroup: removals take turns", () => {
           tags={tags}
           remove={async (value) => {
             await begin(`${value} of ${tags.join("")}`);
-            setTags(tags.filter((tag) => tag !== value));
+            setTags((tags) => tags.filter((tag) => tag !== value));
           }}
         />
       );
@@ -64,13 +64,8 @@ describe("TagGroup: removals take turns", () => {
     render(<App />);
     for (const value of ["a", "c", "b"]) await remove(value);
     expect(shown()).toBe("d");
-    expect(calls).toEqual(["a of abcd"]);
-    await act(async () => runs[0]!.resolve());
-    expect(calls).toEqual(["a of abcd", "c of bcd"]);
-    await act(async () => runs[1]!.resolve());
-    expect(calls).toEqual(["a of abcd", "c of bcd", "b of bd"]);
-    expect(shown()).toBe("d");
-    await act(async () => runs[2]!.resolve());
+    for (const run of runs) await act(async () => run.resolve());
+    expect(calls).toEqual(["a of abcd", "c of abcd", "b of abcd"]);
     expect(shown()).toBe("d");
     expect(screen.getByTestId("list")).not.toHaveAttribute("data-pending");
   });
@@ -140,9 +135,13 @@ function randomOf(seed: number): () => number {
   };
 }
 
-/** How the app takes the answer. `closure`: from the tags its render closed over. */
-const APPS = ["closure", "updater", "transition"] as const;
+/**
+ * How the app takes the answer. `records`: the group stays mounted while another record's tags are
+ * shown, and the action removes from the record of its render.
+ */
+const APPS = ["updater", "transition", "records"] as const;
 const ALL = [..."abcdefgh"];
+const OTHER = [..."stuvwxyz"];
 
 async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   const random = randomOf(seed);
@@ -151,8 +150,15 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   const failed = new Set<string>();
   let running: { value: string; work: Deferred<void> } | null = null;
   const save = deferred();
+  let show!: (item: number) => void;
+  let item = 0;
   function App(): ReactNode {
-    const [tags, setTags] = useState<readonly string[]>(ALL);
+    const [records, setRecords] = useState<readonly (readonly string[])[]>([ALL, OTHER]);
+    const [item, setItem] = useState(0);
+    show = setItem;
+    const tags = records[item]!;
+    const setTags = (to: (tags: readonly string[]) => readonly string[]) =>
+      setRecords((now) => now.map((tags, i) => (i === item ? to(tags) : tags)));
     return (
       <>
         <Button action={() => save.promise}>Save</Button>
@@ -161,10 +167,8 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
           remove={(value) => {
             expect(running, "one call at a time").toBeNull();
             called.push(value);
-            const adopt = () => {
-              if (app === "closure") setTags(tags.filter((tag) => tag !== value));
-              else setTags((now) => now.filter((tag) => tag !== value));
-            };
+            expect(tags, "the record of the press").toContain(value);
+            const adopt = () => setTags((now) => now.filter((tag) => tag !== value));
             if (random() < 0.2) {
               if (random() < 0.3) {
                 failed.add(value);
@@ -197,6 +201,10 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   if (random() < 0.4) await act(async () => screen.getByText("Save").click());
   let gone = false;
   for (let i = 0; i < 12; i++) {
+    if (app === "records" && !gone && random() < 0.3) {
+      item = 1 - item;
+      act(() => show(item));
+    }
     const left = gone ? [] : [...shown()].filter((value) => !pressed.includes(value));
     if (left.length > 0 && random() < 0.6) {
       const value = left[Math.floor(random() * left.length)]!;
@@ -219,7 +227,11 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
   expect(called).toEqual(pressed);
   expect(isActionPending()).toBe(false);
   if (gone) return;
-  expect(shown()).toBe(ALL.filter((v) => !pressed.includes(v) || failed.has(v)).join(""));
+  for (const [at, all] of [ALL, OTHER].entries()) {
+    if (at === 1 && app !== "records") continue;
+    act(() => show(at));
+    expect(shown()).toBe(all.filter((v) => !pressed.includes(v) || failed.has(v)).join(""));
+  }
   expect(screen.getByTestId("list")).not.toHaveAttribute("data-pending");
   view.unmount();
 }

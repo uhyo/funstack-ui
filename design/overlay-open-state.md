@@ -85,7 +85,7 @@ A fact is told at the action's turn (conventions 2.5 rule 9): while a call of
 popup, which the browser has closed, is not shown again meanwhile (3.9.4), also when the call
 that runs sets `open={true}`: that answers the request before the fact. So an action that
 ends with `setOpen(open)` ends on the dismissal. The telling is made at its turn as it would be in the
-event, outside any transition, and by the action of the latest commit. A promise it returns takes the
+event, outside any transition, and by the action of the event (conventions 2.5 rule 4). A promise it returns takes the
 turn until it has settled, so a re-open made meanwhile is shown at once and told after it. A re-open
 made while the telling waits replaces it: the dismissal is never told.
 

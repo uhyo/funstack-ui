@@ -314,10 +314,9 @@ export function ToggleGroupPage() {
       <h4>Controlled, saved on the server</h4>
       <p>
         <code>next</code> is the whole set, and <code>details.added</code> and{" "}
-        <code>details.removed</code> say what changed. If you update your state after an{" "}
-        <code>await</code> inside <code>startTransition</code>, apply the difference with a
-        functional update. While another press waits for its turn, React holds the update, and the
-        next call of your action does not see it yet.
+        <code>details.removed</code> say what changed. If you update your state from the difference,
+        pass a function to the state setter. The state that your action reads directly is from the
+        moment of the press, and another press may have been saved since.
       </p>
       <CodeBlock>{`const [styles, setStyles] = useState<string[]>(doc.styles);
 

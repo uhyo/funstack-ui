@@ -598,10 +598,9 @@ is announced instead (3.7).
   - *A submit with other data waits its turn.* What the user changed is never dropped, and the
     server gets the submissions in the user's order. The `FormData` is taken at the submit; a
     plain function is called with it when the submissions before it have settled, also when they
-    failed, and also when the form is unmounted by then. It is the function of the latest commit
-    (conventions 2.5 rule 4), so what belongs to the submission, such as the id of the record,
-    belongs in the form data (a hidden input), not in `action={save.bind(null, id)}` of a form
-    that stays mounted when the record changes. A
+    failed, and also when the form is unmounted by then. It is the function of the
+    submit (conventions 2.5 rule 4), so `action={save.bind(null, id)}` is right for a form that
+    stays mounted when the record changes. A
     `useActionState` dispatch returns no promise and is queued by React itself (its action
     queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
@@ -1526,6 +1525,8 @@ interface NextValidity {
    * Field's own refresh does that after the dispatch, 2.4).
    */
   (native: boolean, patch: ((formData: FormData) => void) | null): boolean;
+  /** The same check for one later call, with the `validate` and the form data of now. */
+  now(): (native: boolean, patch: ((formData: FormData) => void) | null) => boolean;
   /** The "read" controls of the table below: `nativeValid(element)` (`true` without one), no patch. */
   native(element: ValidatableElement | null): boolean;
 }
@@ -1533,9 +1534,9 @@ export function useNextValidity(): NextValidity;
 ```
 
 A change of a set that waited for its turn is checked again there if its `next` was rebuilt
-(conventions 2.2, 2.5 rule 6): the owner passes the same function to `useControllableAction` as
-`validOf`. An unmounted or hidden control is not registered with the Field any more, so `custom`
-is `true` then.
+(conventions 2.2, 2.5 rule 6): the owner passes `validity` to `useControllableAction`,
+which calls `now()` at the act: it takes the `validate` and the form data of that moment, so a Field that
+is gone or shows another record at the turn does not matter.
 
 `validate` is therefore called once more per dispatch. It is already required to be a sync,
 pure function of its arguments (2.1).

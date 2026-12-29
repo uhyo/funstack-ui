@@ -245,8 +245,7 @@ export function FormRoot({
   const [failed, setFailed] = useState(false);
   const connected = useConnected();
   const report = useActionErrorReport("Form.Root", connected);
-  const turns = useTurns(connected, "Form.Root", "action");
-  const latestAction = useLatest(action);
+  const turns = useTurns("Form.Root", "action");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
@@ -417,9 +416,7 @@ export function FormRoot({
     const takesTurns = whilePending === "ignore";
     const waits = takesTurns && turns.taken();
     const call = (): unknown => {
-      // At its turn the action of the latest commit; one that is gone is still the one submitted to.
-      const now = waits ? latestAction.current : action;
-      const send = (): unknown => (typeof now === "function" ? now : action)(formData);
+      const send = (): unknown => action(formData);
       const result = takesTurns ? turns.during(send) : send();
       if (!isThenable(result)) {
         // A `useActionState` dispatch returns nothing: its work is this transition's. No commit ends

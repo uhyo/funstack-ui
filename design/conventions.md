@@ -752,9 +752,9 @@ readonly valid: boolean;
   called with, and inside a Field the Field's `validate` for that value. Outside a Field it is
   the native constraints alone. It is `true` for a control with no constraint.
 - **`valid` always describes the `next` it is passed with.** A change of a set that waited for its
-  turn gets a `next` built there (2.5 rule 6); when that differs from the one of the act, `valid`
-  is computed again for it. An owner that has left the page by then has no Field to ask: its own
-  constraints alone count.
+  turn gets a `next` without the changes that failed (2.5 rule 6); when that differs from the one
+  of the act, `valid` is computed again for it, with the constraints, the `validate` and the form
+  data of the act.
 - **What it does not cover**: a server error (`Form.Root errors`). That is a statement about a
   value already submitted, and the change that is being dispatched is the edit that dismisses
   it.
@@ -1552,40 +1552,46 @@ prop again.** What happens to an act of the user in that time depends on what th
 3. **On screen nothing waits.** The optimistic value follows every act, and `data-pending`
    lasts from the first act until the last call has settled. A replaced value leaves no trace:
    no call, no report; its event-log entry was made at the act (16), like every other.
-4. **The turn comes after the commit that follows the settle of the call before.** The action
-   that is called is the one of that commit, so a closure in it sees what the call before set
-   with an ordinary `setState` (`setTags(tags.filter(…))` after an `await` is right for two
-   quick removals). State that the call before set inside `startTransition` is not there yet:
-   React holds it while a dispatch waits. There the updater form is needed
-   (`setTags((tags) => …)`). An owner that is unmounted, or hidden by an `<Activity>` or a
-   Suspense fallback, gets its turn at the settle itself, with the action of its last commit.
+4. **The turn comes when the call before has settled, and the action called is the one of the
+   user's act.** It is the function that the prop held when the user acted, never a later one, and
+   this holds for values, steps, commits, removals, the requests and facts of an overlay, and
+   submissions. A component may stay mounted while the app shows another record in it: with
+   `(next) => save(item.id, next)` a later function would write the change of A to B.
+   `useActionState` does the same: React keeps the action of the dispatch. A refused value that
+   is committed late (3.3.1 rule 6) is acted on when it is committed: the action of that moment.
 
-   **A turn never depends on that commit.** React shows a render error only when no async action
-   is pending, and the act that waits is one: if something throws in the update after the
-   settle, the commit would wait for the act and the act for the commit. So:
-   - An owner whose own failure is rethrown in its render (an `onError` that throws, a Next.js
-     `redirect()` or `notFound()`) gets no commit any more: its waiting acts get their turns at
-     once, one at a time, with the action of the last commit. They are called outside their
-     transitions, which end now, so they delay neither the Error Boundary nor the navigation.
-   - Otherwise the turn comes after **1 second** without the commit, with the action of the last
-     commit; the time in which `document.activeViewTransition` is set does not count, as React
-     holds commits back then. Only a component that throws while rendering that update should
-     get there. A render that is healthy and takes longer costs the act the newest closure: it
-     is never lost and never called twice.
+   So the closure of a waiting call is as old as the act, and does not have what the call before
+   it set. An action that derives its state from the state before uses the updater form:
+
+   ```tsx
+   removeAction={async (id) => {
+     await api.remove(id);
+     setTags((tags) => tags.filter((t) => t !== id)); // not tags.filter(…): two quick removals bring one back
+   }}
+   ```
+
+   A turn waits for no commit of React. So a component that throws in an update that the call before
+   made cannot stop it. React shows that error, like every update after it, when the calls
+   that wait have settled too: it holds a render error while an async action is pending. For
+   the owner's own failure that is rethrown in its render (an `onError` that throws, a Next.js
+   `redirect()` or `notFound()`) the library ends the transitions of the waiting acts at once, so
+   they delay neither the Error Boundary nor the navigation; they are still called, one at a
+   time, outside a transition.
 5. **A waiting act is called like an act made at that moment** (2.3): the path is chosen by
    what else is pending then. `details` is the object built at the user's act, with its
    `reason` and its own fields; only `valid` follows a rebuilt `next` (2.2). **`details.event` is the user's event, which is over**:
    `preventDefault()` does nothing, and the browser's user activation may have expired (a
    clipboard write, `window.open`, a file picker, fullscreen). An action must not rely on being
    called inside the user's event. That was already true after its first `await`.
-6. **`next`.** A single value: as dispatched. A set: built at the turn, from the owner's value
-   with the changes that resolved while this one waited, and its own change. A change that
-   failed is not in it, so an action may save `next` whole or `details.added` /
-   `details.removed`; both agree with the screen. (Controlled, the changes that resolved are
-   applied to the parent's value again, which changes nothing when the parent has adopted them
-   and covers a parent whose update is still held in a transition.) A set's change made without
-   an action prop while a call runs keeps its place in the order too; a single value is then
-   written at once and supersedes the call (3.3).
+6. **`next`.** A single value: as dispatched. A set: what the user saw when they made the change,
+   without the changes in it that have failed since. So an
+   action may save `next` whole or `details.added` / `details.removed`; both agree with the
+   screen. Controlled, it is built from the parent's value at the act, never from a newer one,
+   which may be another record's and cannot be told from it. So what the parent does to the value
+   meanwhile ("Clear all", a list normalised by the server) is not in it; an app that does this
+   disables its button while the control is pending, or saves the patch. A set's change made
+   without an action prop while a call runs keeps its place in the order too; a single value is
+   then written at once and supersedes the call (3.3).
 7. **The next call is made whatever became of the one before**: resolved, thrown,
    `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
    own change alone and is reported as 2.4 says. The user made the later change; it is theirs.
@@ -1593,7 +1599,9 @@ prop again.** What happens to an act of the user in that time depends on what th
    an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
-   arrive.
+   arrive. An owner that stays mounted for another record saves right (rule 4), but until the
+   calls have settled it shows their optimistic values on the new record, and a change of a set
+   made there is built on them. Give it a `key` per record.
 9. **A fact ends the wait.** A fact (3.9) is adopted at once, and the acts that
    were waiting for a turn are dropped with what they asked for: they are older than what
    happened. The call that is running goes on; its outcome changes nothing on screen.

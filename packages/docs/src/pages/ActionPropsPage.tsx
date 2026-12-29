@@ -1329,9 +1329,25 @@ useEffect(() => {
         <code>details.added</code> and <code>details.removed</code>.
       </p>
       <p>
+        The action called is always the one from the moment of the user's change, also when your
+        component has rendered again since. So <code>{"(next) => save(item.id, next)"}</code> saves
+        to the right item, even if the control shows another item by then. The state that such an
+        action reads is from that moment too. To compute new state from the current one, pass a
+        function to your state setter:
+      </p>
+      <CodeBlock>{`removeAction={async (id) => {
+  await api.removeTag(id);
+  setTags((tags) => tags.filter((tag) => tag !== id)); // not setTags(tags.filter(…))
+}}`}</CodeBlock>
+      <p>
+        Give a control that shows another item a <code>key</code>, such as{" "}
+        <code>{"key={item.id}"}</code>. Otherwise it shows the pending changes of the old item on
+        the new one until they are saved.
+      </p>
+      <p>
         If you change a controlled set yourself while changes are pending, for example with a "Clear
-        all" button, those changes are applied to your new value again. Disable such a button until
-        the last call has settled.
+        all" button, those changes are applied to your new value again, and the next call does not
+        know about the clearing. Disable such a button until the last call has settled.
       </p>
       <p>
         The submissions of a <a href="/components/field">Form</a> with different data wait in the
