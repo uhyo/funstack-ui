@@ -1361,6 +1361,10 @@ remember an element inside the hidden popover and its close would leave focus on
    Popover 6.2 rule: focus is on `<body>` or inside the dialog → focus the Trigger if connected,
    else blur. Cleared whenever the content unmounts while the dialog stays open.
 
+**The opener is disabled.** The platform's return to a natively disabled button does nothing and
+focus is on `<body>`. The rule of gap 1 then focuses the opener, or the Trigger, by conventions 3.6: it
+is rendered `aria-disabled` until the blur.
+
 A dialog opened with no Trigger (a script's `showModal()` routed through the Root, a
 controlled `open` set by the app) follows the same rule: focus returns to what was focused
 when the library showed it, and the Trigger is only the fallback of gap 1 (conventions 3.9.18

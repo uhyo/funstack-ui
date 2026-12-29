@@ -3,6 +3,7 @@ import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionCla
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { eventSource } from "../internal/overlay/invokers.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
+import { hasOpenPopup } from "../internal/overlay/trigger-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
@@ -159,7 +160,12 @@ export function HoverCardPopup({
     quietShow: true,
     // No open until fresh interest (design 2.4): the flagged path's interest show after Escape,
     // a press on the Trigger or the library's focus return is cancelled and dispatches nothing.
-    allowOpen: (event) => !(suppressed.current && eventSource(event) === triggerRef.current),
+    // Nor over the Trigger's own open menu, popover or listbox (design 2.2).
+    allowOpen: (event) => {
+      const trigger = triggerRef.current;
+      if (trigger === null || eventSource(event) !== trigger) return true;
+      return !suppressed.current && !hasOpenPopup(trigger, event.target as HTMLElement);
+    },
     elements: POPUP_ELEMENTS,
     // The flagged path's lost-interest hide returns no focus to the Trigger (design 6.2): with
     // `hint` the platform would restore it there, and that focus is interest again.

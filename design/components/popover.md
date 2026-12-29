@@ -1214,7 +1214,9 @@ both modes:
    connected and not inside a hidden popover; if there is no such Trigger, `blur()` the active
    element so focus does not stay on an element inside a `display: none` subtree. For a
    library-driven close the apply effect runs the same check right after its `hidePopover()`
-   (2.5), so focus is back on the Trigger in the close commit rather than a task later.
+   (2.5), so focus is back on the Trigger in the close commit rather than a task later. An
+   opener or Trigger that was natively disabled meanwhile takes the focus too, rendered
+   `aria-disabled` until the blur (conventions 3.6).
 
 **The unmounted-content case.** A library-driven close with `transition` set and
 `keepMounted` false unmounts the children *in the close commit*, before `hidePopover()` runs in

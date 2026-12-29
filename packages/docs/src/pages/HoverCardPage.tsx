@@ -153,7 +153,8 @@ export function HoverCardPage() {
         <li>
           <strong>Nesting.</strong> A card that opens never closes another popup. It also works
           inside a modal Dialog, a Popover or a Menu, and a press in it does not close them. A Menu,
-          Popover, Tooltip or HoverCard that opens from inside the card keeps the card open.
+          Popover, Tooltip or HoverCard that opens from inside the card keeps the card open. While
+          the Trigger's own menu or popover is open, the card does not open.
         </li>
       </ul>
 

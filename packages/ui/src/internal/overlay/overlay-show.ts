@@ -230,6 +230,14 @@ export interface ShowWithFocusOptions {
   readonly show: () => void;
 }
 
+/** The element focused when a popup was last shown by the library, where the focus returns to. */
+const openers = new WeakMap<HTMLElement, WeakRef<HTMLElement>>();
+
+/** What had focus before the library's last show of `popup`, or `null`. */
+export function openerOf(popup: HTMLElement): HTMLElement | null {
+  return openers.get(popup)?.deref() ?? null;
+}
+
 /**
  * Runs a library show with a quiet show's `inert` guard and the initial focus `autofocus`
  * write, both undone right after the call (also when it throws).
@@ -243,7 +251,13 @@ export function showWithFocus(
   const autofocused = autofocus !== null && !autofocus.hasAttribute("autofocus") ? autofocus : null;
   autofocused?.setAttribute("autofocus", "");
   const doc = element.ownerDocument;
-  const focused = quiet ? doc.activeElement : null;
+  const before = doc.activeElement;
+  if (before instanceof HTMLElement && before !== doc.body && !element.contains(before)) {
+    openers.set(element, new WeakRef(before));
+  } else {
+    openers.delete(element);
+  }
+  const focused = quiet ? before : null;
   try {
     show();
   } finally {

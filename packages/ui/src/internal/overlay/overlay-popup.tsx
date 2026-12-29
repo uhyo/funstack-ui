@@ -6,11 +6,13 @@
 // platform listeners and the JS-free `autofocus` write.
 import { Activity, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
+import { focusDisabled } from "../kept-focus.js";
 import { ToolbarContext } from "../toolbar-context.js";
 import { useDevAdvice } from "../use-dev-warning.js";
 import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useExitAnimation } from "./use-exit-animation.js";
 import { LayerGateContext } from "./layer-gate.js";
+import { openerOf } from "./overlay-show.js";
 import type { LayerGate } from "./layer-gate.js";
 import type { ExitAnimation } from "./use-exit-animation.js";
 
@@ -209,6 +211,10 @@ export function useInitialFocusTarget(part: string, noun: string): InitialFocusT
  * Design 6.2 rule 2, after a close that began with focus inside (or whose commit unmounted the
  * focused content): when focus is now on `<body>` or still inside the hidden popup, focus the
  * Trigger (connected, and `canFocus` when given), else blur what holds focus.
+ *
+ * A natively disabled button takes no focus (it was disabled while the popup was open): the
+ * element focused before the show (the platform's own target), else the Trigger, is then rendered
+ * focusable and takes it (conventions 3.6).
  */
 export function returnFocusToTrigger(
   popup: HTMLElement,
@@ -218,7 +224,11 @@ export function returnFocusToTrigger(
   const doc = popup.ownerDocument;
   const active = doc.activeElement;
   if (active !== null && active !== doc.body && !popup.contains(active)) return;
-  if (trigger !== null && trigger.isConnected && (canFocus === undefined || canFocus(trigger))) {
+  const may = (element: HTMLElement | null): element is HTMLElement =>
+    element !== null && element.isConnected && (canFocus === undefined || canFocus(element));
+  const opener = openerOf(popup);
+  const disabled = [opener, trigger].find((element) => may(element) && focusDisabled(element));
+  if (disabled === undefined && may(trigger)) {
     trigger.focus();
   } else if (active instanceof HTMLElement && active !== doc.body) {
     active.blur();

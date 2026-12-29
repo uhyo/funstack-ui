@@ -147,7 +147,10 @@ export function AlertDialogPage() {
       <h4 id="focus-after-delete">Focus after a delete</h4>
       <p>
         When the dialog closes, the focus returns to the element that opened it. If that element is
-        gone, it goes to the Trigger, and if the Trigger is gone too, to <code>{"<body>"}</code>.
+        gone, it goes to the Trigger, and if the Trigger is gone too, to <code>{"<body>"}</code>. A
+        Trigger that your action has disabled still gets the focus: it has{" "}
+        <code>{'aria-disabled="true"'}</code> until the focus leaves it, and native{" "}
+        <code>disabled</code> after that.
       </p>
       <p>
         A confirmed delete often removes both. For example, the dialog was opened from a button in a

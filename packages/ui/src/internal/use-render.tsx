@@ -9,6 +9,7 @@ import {
   useStyleWithheld,
   withheldStyle,
 } from "./use-inline-style.js";
+import { hasFocus, registerKeeper } from "./kept-focus.js";
 import { mergeRefs } from "./merge-props.js";
 import { useMergedRefs } from "./use-merged-refs.js";
 import { renderElement, resolveRender } from "./render-element.js";
@@ -96,19 +97,14 @@ export function useRender<Props extends ElementLikeProps, State>(
 }
 
 /**
- * The elements whose focus a part keeps now. Parts composed on one element
- * (`<Dialog.Trigger render={<Button />}>`) all see it natively disabled; the innermost one, whose
- * effect runs first, keeps the focus, and it still knows that it is disabled.
- */
-const keptBy = new WeakMap<Element, object>();
-
-/**
  * `useRender` for a part that spreads `disabledButton`'s props (design/components/button.md 5.3).
  * Where they are the native `disabled` and the element has focus when it turns on, the part is
  * rendered as in the focusable branch instead (`aria-disabled="true"`, no native `disabled`, no
  * invoker attributes) until focus leaves it: a natively disabled element loses focus to the
  * `<body>`. It does nothing meanwhile: `unavailable` cancels the click, which Enter, Space and a
- * submission by the button all go through.
+ * submission by the button all go through. The same when an overlay closes and its focus return
+ * goes to the disabled element (`focusDisabled`, `kept-focus.ts`): it is made focusable, then
+ * focused.
  *
  * Decided in a layout effect, from the document and not from focus events: the engines move the
  * focus only when they next render, so the second, synchronous render is in time. The server HTML
@@ -122,17 +118,23 @@ export function useButtonRender<Props extends ElementLikeProps, State>(
   const native = owned.disabled === true && unavailable !== undefined && unavailable !== false;
   const [kept, setKept] = useState(false);
   const elementRef = useRef<HTMLElement | null>(null);
+  const focusWanted = useRef(false);
   const ref = useMergedRefs<unknown>(options.ref, elementRef);
 
   useLayoutEffect(() => {
     const element = elementRef.current;
-    if (!native || element === null || !hasFocus(element) || keptBy.has(element)) {
+    const unregister =
+      native && element !== null
+        ? registerKeeper(element, () => {
+            focusWanted.current = true;
+            setKept(true);
+          })
+        : null;
+    if (element === null || unregister === null) {
       setKept(false);
       return;
     }
-    const token = {};
-    keptBy.set(element, token);
-    setKept(true);
+    setKept(hasFocus(element));
     const onBlur = (): void => {
       // The window lost focus, not the element: it has it again when the user comes back.
       if (!hasFocus(element)) setKept(false);
@@ -140,9 +142,21 @@ export function useButtonRender<Props extends ElementLikeProps, State>(
     element.addEventListener("blur", onBlur);
     return () => {
       element.removeEventListener("blur", onBlur);
-      if (keptBy.get(element) === token) keptBy.delete(element);
+      focusWanted.current = false;
+      unregister();
     };
   }, [native]);
+
+  // The commit that made the element focusable for a focus return: focus it, unless focus has
+  // gone somewhere else meanwhile.
+  useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (!kept || !focusWanted.current || element === null) return;
+    focusWanted.current = false;
+    const { activeElement, body } = element.ownerDocument;
+    if (activeElement === null || activeElement === body) element.focus();
+    if (!hasFocus(element)) setKept(false);
+  }, [kept]);
 
   const libraryProps = (
     native && kept
@@ -150,11 +164,6 @@ export function useButtonRender<Props extends ElementLikeProps, State>(
       : options.libraryProps
   ) as typeof options.libraryProps;
   return useRender<Props, State>({ ...options, libraryProps, ref });
-}
-
-/** Whether `element` is the active element of its document or shadow root. */
-function hasFocus(element: Element): boolean {
-  return (element.getRootNode() as Document | ShadowRoot).activeElement === element;
 }
 
 /** The ref of a part's element: the merge, or on a host element the one ref there is (or none). */

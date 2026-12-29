@@ -171,7 +171,7 @@ The library's interaction effect checks whether the trigger element has the
 `interestfor` attribute **and** `"interestForElement" in triggerElement`. If both hold it attaches
 no interaction listeners at all (beyond the `disabled` cleanup above); since wave 12 one passive
 `beforetoggle` listener on the popup writes `data-instant` on both paths (the amendment for
-#93), which handles nothing and cancels nothing, and the placement observer's `toggle` listener
+#93) and cancels a show over the trigger's own open popup (2.2, "The trigger's own popup"), and the placement observer's `toggle` listener
 (7.4, `useResolvedPlacement`) is attached on every path as before. The two flags are designed to be set together; `experimental_interestFor`
 without `experimental_hint` leaves a `manual` popup driven by interest, which still works in
 Chromium (interest loss and Escape hide it) but has no outside-click dismissal.
@@ -205,6 +205,17 @@ guarded by `popup.matches(":popover-open")`, not only by the asynchronous `toggl
 would otherwise find the flag and the document listeners one task behind (reviewer probe). A timer
 that fires after `disabled` became true, or after unmount, does nothing (the effect cleanup
 clears timers and hides an open popup).
+
+**The trigger's own popup.** A trigger whose menu, popover, listbox or select picker is open opens no
+tooltip: it would lie over the popup and take the next Escape. Asked when the tooltip would show,
+not when the timer starts. Open is read from the DOM (`hasOpenPopup`,
+`src/internal/overlay/trigger-popup.ts`): a popover the library showed from the trigger (its
+`source`: also a link, `MultiSelect.Trigger`, `Combobox.Input`, a context menu's region), one that
+`popovertarget` or `commandfor` names, or `select:open`. A Dialog does not count: a modal one makes the
+page inert, a non-modal one stays open beside the page. A tooltip that is showing closes at the `toggle`
+of such a popup (one opened from the keyboard that leaves focus on the trigger). On the native path
+the popup's `beforetoggle` is cancelled instead; a showing one is the browser's. When the popup has
+closed, the next hover or keyboard focus (its focus return included) opens the tooltip as usual.
 
 Why hover and focus share one delay: Chromium's `interest-delay-start` applies to both, and the
 flags should change the user-visible behaviour of a page as little as possible (the residual
