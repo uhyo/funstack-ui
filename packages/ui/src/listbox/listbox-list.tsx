@@ -7,7 +7,7 @@ import {
 } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
-import { useFieldControl } from "../internal/form/use-field-control.js";
+import { useFieldControl, useNeedsValidityElement } from "../internal/form/use-field-control.js";
 import { supportsUserInvalid } from "../internal/form/validity.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
@@ -119,6 +119,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
   const form = useCollectionStore(store, (s) => s.form);
   const nothingSelected = useListboxItemState(ctx, (s) => s.selected.size === 0);
 
+  const hasValidity = useNeedsValidityElement(required);
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
   // Inside a Field.Root the List is the control (listbox.md 7). It is not labelable: the Field
   // names it with `aria-labelledby` and its Label drops `for`.
@@ -128,7 +129,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     disabled,
     readOnly,
     component: part,
-    validityElement: required ? readValidity : undefined,
+    validityElement: hasValidity ? readValidity : undefined,
   });
 
   const checkName = useNameWarning(
@@ -235,8 +236,8 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     ref: mergedRef,
   });
 
-  const validityStyle = useInlineStyle(VALIDITY_RECIPE, required);
-  if (!required) return list;
+  const validityStyle = useInlineStyle(VALIDITY_RECIPE, hasValidity);
+  if (!hasValidity) return list;
   return (
     <>
       {list}
@@ -250,7 +251,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
         form={form}
         disabled={disabled}
         // Read-only bars the control from validation (conventions 3.6.1 rule 5).
-        required={!readOnly && nothingSelected}
+        required={required && !readOnly && nothingSelected}
         {...validityStyle.props}
         onFocus={() => containerRef.current?.focus()}
         onPointerDown={preventDefault}

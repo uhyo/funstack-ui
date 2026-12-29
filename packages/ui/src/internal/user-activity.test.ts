@@ -1,6 +1,6 @@
 // The user is in the middle of something (conventions 3.3.1 rule 6): what begins it, and that every
 // way it can end is noticed. Real input is in field/late-commit.browser.test.tsx.
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../__tests__/cleanups.js";
 import { flushTasks } from "../__tests__/helpers.js";
 import { watchUserActivity } from "./user-activity.js";
@@ -100,6 +100,49 @@ it.each<[string, () => void]>([
   fire(input, "keydown", { code: "ArrowUp", key: "ArrowUp" });
   fire(input, "keyup", { code: "KeyA", key: "a" });
   await expectEnd(end);
+});
+
+describe("a key whose `keyup` is lost or has another `code` (an IME)", () => {
+  const hold = (key: string) => {
+    input.focus();
+    fire(input, "keydown", { code: "KeyA", key });
+    fire(input, "keyup", { code: "", key: "Process" });
+  };
+
+  it.each<[string, () => void]>([
+    ["the blur of its target", () => input.blur()],
+    ["the focus moving to another field", () => own.focus()],
+  ])("ends with %s", async (_, end) => {
+    hold("Process");
+    await expectEnd(end);
+  });
+
+  it("ends with a press, and is checked at the release", async () => {
+    hold("ArrowDown");
+    await flushTasks(1);
+    settled.mockClear();
+    press();
+    expect(busy()).toBe(true);
+    fire(input, "pointerup", { pointerId: 1 });
+    await flushTasks(1);
+    expect(settled).toHaveBeenCalled();
+    expect(busy()).toBe(false);
+  });
+
+  it("another element's focusout does not end it", () => {
+    hold("a");
+    fire(document.body, "focusout");
+    expect(busy()).toBe(true);
+  });
+
+  it("an arrow key that moves the focus between items is still held, until focus is lost", () => {
+    const next = document.body.appendChild(document.createElement("input"));
+    hold("ArrowDown");
+    next.focus();
+    expect(busy()).toBe(true);
+    next.blur();
+    expect(busy()).toBe(false);
+  });
 });
 
 it("a modifier, and a key in the watcher's own element, do not count", () => {

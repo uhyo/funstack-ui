@@ -151,7 +151,7 @@ documented `hiddenInputRef` to the control, and the props the control needs (`na
 `min`, `max`, `step`, `required`) are listed as forwarded to it.
 MultiSelect uses the same exception for constraint validation only: `MultiSelect.Trigger`
 renders a visually hidden one-option `<select>` immediately after its button while `required`
-is set (the **validity element**, `design/components/multi-select.md` B.10), with no `name`,
+is set or its Field has a message of its own (`validate`, a server error) (the **validity element**, `design/components/multi-select.md` B.10), with no `name`,
 no props and no `ref` of its own, because neither a button nor a hidden input can hold
 validity.
 A third exception (Combobox): a `Root` that has no element of its own renders the form
@@ -2241,8 +2241,10 @@ what the user (or the browser) entered, as a kept draft.
      down outside the control. It is checked when that ends, and after each commit of the control. The
      other control's own commit comes first; a release is checked before its `click`, which may
      unmount the control.
-   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, all of
-     it with the window's blur, and typing when the field is removed or loses focus without an event.
+   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, a held
+     key (its `keyup` may be lost, or have another `code` with an IME) with the next key, a press, or
+     its target losing focus (an arrow key that moves the focus between the items of a control is
+     still held), all of it with the window's blur, and typing when the field is removed or loses focus without an event.
      `internal/user-activity.ts` has one set of listeners per document, only while a control has a
      draft or a refused value.
    - A control that is unmounted in the same instant as the correction may lose the late commit: there

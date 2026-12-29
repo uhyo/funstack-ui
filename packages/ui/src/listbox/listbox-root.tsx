@@ -375,11 +375,15 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   const userEdit = useRef(false);
   // Inside a Field: React writes the hidden inputs with no `input` / `change` event, so the
   // Field is told after the commit (a user's pick dismisses a shown server error like typing).
-  useFieldValueChange(values, () => {
-    const edit = userEdit.current;
-    userEdit.current = false;
-    return edit;
-  });
+  useFieldValueChange(
+    values,
+    () => {
+      const edit = userEdit.current;
+      userEdit.current = false;
+      return edit;
+    },
+    true,
+  );
 
   // --- Registry and focus (collection.md 17.3, 17.4, 17.5) -----------------------------------
 

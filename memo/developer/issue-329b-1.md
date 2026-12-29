@@ -37,3 +37,6 @@ Second review (`internal/user-activity.ts`):
   `document.defaultView`.
 - `nextValidity.native` and the Field's slot need a validity element: a MultiSelect or Listbox that is not
   `required` has none, so `validate` shows no error there (older than this branch).
+
+#334: MultiSelect and Listbox render the validity `<select>` for a Field's own message as well
+(`useNeedsValidityElement`), after hydration. This replaces the last item above.
