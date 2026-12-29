@@ -1,5 +1,5 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { ConceptExample, Term } from "../components/Concept.js";
+import { ConceptExample, Term, OldAnchors } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 
 export function ActionPropsPage() {
@@ -16,6 +16,7 @@ export function ActionPropsPage() {
         asks for a change or a task. The component waits for the promise that the action returns, so
         it can show that work is going on, and go back when the work fails.
       </p>
+      <OldAnchors ids={["terms"]} />
       <h3 id="rules">The rules</h3>
       <ol>
         <li>
@@ -54,6 +55,7 @@ export function ActionPropsPage() {
         </li>
       </ol>
       <p>The rest of this page explains the rules.</p>
+      <OldAnchors ids={["dispatch", "settle", "short-actions"]} />
       <h3>What happens on a click</h3>
       <CodeBlock>{`<Toggle
   defaultPressed={post.favorite}
@@ -89,6 +91,7 @@ export function ActionPropsPage() {
         A click that changes nothing calls no action. For example, this is a click on the tab that
         is already selected.
       </p>
+      <OldAnchors ids={["veto"]} />
       <h3 id="naming">Names of the props</h3>
       <p>
         A state that you can control has three props. For a state named <code>x</code>:
@@ -172,6 +175,7 @@ const [selected, setSelected] = useOptimistic(saved);
 />
 <Button action={() => suspendUsers(selected)}>Suspend selected</Button>`}</CodeBlock>
       </ConceptExample>
+      <OldAnchors ids={["urgent-update"]} />
       <h4 id="after-await">
         After an <code>await</code>
       </h4>
@@ -197,6 +201,7 @@ const [selected, setSelected] = useOptimistic(saved);
   <Orders status={status} />
 </Suspense>`}</CodeBlock>
       <p>The panels of the component itself do not need this.</p>
+      <OldAnchors ids={["no-action", "logging", "refetch-after"]} />
       <h3 id="await-only">What the component waits for</h3>
       <p>
         Return or <code>await</code> a promise if the UI should wait for it. The component then
@@ -285,6 +290,7 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           example, disable a "Clear all" button while the control is pending.
         </li>
       </ul>
+      <OldAnchors ids={["what-waits"]} />
       <h3 id="pending-actions-hold-transitions">While another action is pending</h3>
       <p>
         A pending action in one component does not delay another component. But React holds every
@@ -311,6 +317,7 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           <code>{"<form action>"}</code>, and a Button with a <code>formAction</code>.
         </li>
       </ul>
+      <OldAnchors ids={["request", "fact", "urgent-open", "urgent-from-part"]} />
       <h3 id="overlays">Overlays</h3>
       <p>
         An overlay that only its Trigger opens needs no state of yours. To open or close it from
@@ -335,6 +342,7 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
         The server receives <code>(next, details)</code>, but <code>details.event</code> and{" "}
         <code>details.reject</code> cannot be sent. A Server Function refuses a change by throwing.
       </p>
+      <OldAnchors ids={["form-actions"]} />
       <h3 id="form-channel">Forms</h3>
       <p>
         React's form features and a control's action are independent. A control in a{" "}
@@ -363,6 +371,7 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           : why the component changed.
         </li>
         <li id="details-valid">
+          <OldAnchors ids={["reject-valid"]} />
           <a href="/concepts/action-details#valid">
             <code>details.valid</code>
           </a>
@@ -377,12 +386,14 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           arrays.
         </li>
         <li id="handlers">
+          <OldAnchors ids={["on-handler", "urgent-lane"]} />
           <a href="/concepts/action-details#handlers">
             <code>on*</code> handlers
           </a>
           : callbacks for what has already happened.
         </li>
         <li id="reject">
+          <OldAnchors ids={["reject-server", "keep-draft"]} />
           <a href="/concepts/action-errors#reject">
             <code>details.reject()</code> and <code>keepDraft()</code>
           </a>

@@ -141,3 +141,11 @@ export function BehaviourSection({
     </>
   );
 }
+
+/**
+ * Link targets that a published version of the page had. They keep links from other sites working:
+ * put them where the topic is explained now, or next to the link to its new page.
+ */
+export function OldAnchors({ ids }: { ids: readonly string[] }) {
+  return ids.map((id) => <span key={id} id={id} />);
+}

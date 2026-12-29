@@ -1,5 +1,5 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { ConceptExample, Term } from "../components/Concept.js";
+import { ConceptExample, Term, OldAnchors } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 
 export function BrowserOwnedStatePage() {
@@ -15,6 +15,7 @@ export function BrowserOwnedStatePage() {
         example, the browser closes a popover when the user presses Escape. FUNSTACK UI leaves such
         state to the browser, because only then can a component work without JavaScript.
       </p>
+      <OldAnchors ids={["terms", "browser-owned", "library-owned"]} />
       <h3 id="two-modes">Two modes</h3>
       <p>
         Some components are built on a native element that can do the whole interaction by itself,
@@ -51,6 +52,7 @@ export function BrowserOwnedStatePage() {
         is showing. Style such state with a pseudo-class like <code>:popover-open</code>, and
         animate it with CSS.
       </p>
+      <OldAnchors ids={["request-and-fact"]} />
       <h3 id="requests-and-facts">Requests and facts</h3>
       <p>An overlay in library mode changes in two ways:</p>
       <ul>
@@ -155,11 +157,13 @@ export function BrowserOwnedStatePage() {
         A form reset returns an uncontrolled component to its default value. A controlled one asks
         for the value that it had when it mounted.
       </p>
+      <OldAnchors ids={["foreign-invokers", "scripts", "popup-triggers"]} />
       <h3 id="foreign-invoker">Your own buttons</h3>
       <p>
         An <Term id="invoker">invoker</Term> is a button that opens or closes a popup by its id,
         without JavaScript: <code>{'<button popovertarget="id">'}</code> or{" "}
-        <code>{'<button commandfor="id" command="…">'}</code>. The Trigger of a popup is one.
+        <code>{'<button commandfor="id" command="…">'}</code>. The{" "}
+        <a href="/components/popover#triggers">Trigger of a popup</a> is one.
       </p>
       <p>
         You can write your own, a <em>foreign invoker</em>, with the <code>id</code> of the Popup.
@@ -186,6 +190,7 @@ export function BrowserOwnedStatePage() {
         example popups that are open at page load. One Escape then closes all of them. Browsers do
         this so that a page cannot trap the user.
       </p>
+      <OldAnchors ids={["consumer-owned"]} />
       <h3 id="native-inputs">Native inputs</h3>
       <p>
         A control that is a real <code>{"<input>"}</code>, such as a Switch, changes in the browser

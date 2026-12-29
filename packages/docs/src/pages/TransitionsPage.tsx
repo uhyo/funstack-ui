@@ -1,5 +1,5 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { Term } from "../components/Concept.js";
+import { Term, OldAnchors } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { Table } from "../components/Tables.js";
 
@@ -16,6 +16,7 @@ export function TransitionsPage() {
         <code>{"<ViewTransition>"}</code>. This page is about animation.{" "}
         <a href="/concepts/action-props">Actions</a> explains when a change waits.
       </p>
+      <OldAnchors ids={["terms", "view-transition", "upgrading"]} />
       <h3 id="what-animates-when">What to animate with</h3>
       <p>
         A <strong>view transition</strong> is an animation that the browser runs between two
@@ -105,6 +106,7 @@ export function TransitionsPage() {
         first effects, the <code>ref</code> of the Popup is still <code>null</code>. Read it in an
         event handler, or use a callback ref.
       </p>
+      <OldAnchors ids={["transition-type"]} />
       <h3 id="transition-types">Transition types</h3>
       <p>
         A transition type is a string that says what kind of change a transition is. Every change of

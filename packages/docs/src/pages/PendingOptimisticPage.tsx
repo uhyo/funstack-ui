@@ -1,5 +1,5 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { ConceptExample, Term } from "../components/Concept.js";
+import { ConceptExample, Term, OldAnchors } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { Example } from "../components/Example.js";
 import { TabsSuspending } from "../examples/TabsSuspending.js";
@@ -52,6 +52,7 @@ export function PendingOptimisticPage() {
         Assistive technology hears the optimistic value, for example in <code>aria-pressed</code>.
         For a popup it hears whether the popup is shown.
       </p>
+      <OldAnchors ids={["pending", "testing"]} />
       <h3 id="data-pending">
         Where <code>data-pending</code> lands
       </h3>
@@ -85,6 +86,7 @@ export function PendingOptimisticPage() {
         for the button by name does not find it. Use an <code>aria-hidden</code> spinner, or an{" "}
         <code>aria-label</code> that stays the same.
       </p>
+      <OldAnchors ids={["selective-hydration"]} />
       <h3 id="suspense">Suspense</h3>
       <p>
         Content that loads with <code>use()</code> works in every content region. The component
@@ -98,6 +100,10 @@ export function PendingOptimisticPage() {
       <p>
         You place every <code>{"<Suspense>"}</code>. The library never adds one, and has no{" "}
         <code>fallback</code> props.
+      </p>
+      <p>
+        For a boundary that is still loading its server HTML, see{" "}
+        <a href="/concepts/server-components#late-hydration">Boundaries that hydrate late</a>.
       </p>
       <h4 id="fallback">Showing a fallback instead</h4>
       <p>
@@ -113,6 +119,7 @@ export function PendingOptimisticPage() {
         A boundary that stays mounted shows its fallback only the first time. To see it at every
         change, give the boundary a <code>key</code>.
       </p>
+      <OldAnchors ids={["triggers"]} />
       <h4 id="no-suspense-in-triggers">Triggers must not suspend</h4>
       <p>
         Do not load data in the content of a trigger. A trigger changes at once, so React would show
