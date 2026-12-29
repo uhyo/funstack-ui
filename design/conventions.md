@@ -2485,6 +2485,13 @@ the innermost does it. Consequence: `:disabled` does not match for that time; st
 part in a native `<fieldset disabled>`: the fieldset disables the element itself, the part does not
 know, and focus is lost.
 
+The same part **takes the focus return of an overlay**. When an overlay closes and its focus return
+(popover.md 6.2, dialog.md 6.2) finds the element that was focused at the show, or else the Trigger,
+natively disabled by such a part (it was disabled while the overlay was open, or by the close
+commit), the part renders `aria-disabled` as above, is focused in that commit, and is natively
+disabled after the blur (`internal/kept-focus.ts`). Not when focus has gone somewhere else
+meanwhile. While the overlay is open the Trigger is natively disabled as usual.
+
 **Disabled is not submitted.** A disabled form control contributes nothing to `FormData`, the
 HTML rule, whatever element carries its value: a component that submits through hidden inputs
 (Combobox, one per value in multiple mode; MultiSelect) renders them `disabled` while the owner

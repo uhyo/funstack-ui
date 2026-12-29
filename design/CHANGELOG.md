@@ -27036,6 +27036,40 @@ Field now. MultiSelect and the other controls render their constraint in the com
 No existing row changed. New: `field/error-at-change.browser.test.tsx`, ten controls, with real clicks and keys:
 no error in any commit of a valid pick, not only at the end.
 
+## 2026-12-30, trial 13: the focus return to a Trigger that became disabled
+
+Conventions 3.6, popover.md 6.2, dialog.md 6.2. A bulk "Cancel" AlertDialog whose action clears the selection
+disables its own Trigger; the focus return at the close went to a natively disabled button, so to `<body>`. The
+rule of 3.6 for a focused button now covers it: the disabled opener or Trigger is rendered `aria-disabled` and
+focused at the close, and is natively disabled after the blur. All overlays with a focus return, and a Dialog
+without a Trigger opened from a Button. Rejected: keeping the Trigger focusable for as long as its overlay is
+open, which puts a disabled button in the Tab order next to a non-modal popup.
+
+No existing row changed. New: `src/__tests__/focus-return-disabled.browser.test.tsx`, `src/internal/kept-focus.test.tsx`.
+
+## 2026-12-30, trial 13: no Tooltip or HoverCard over the open popup of its Trigger
+
+tooltip.md 2.2, hover-card.md 2.2. A Tooltip on a `Menu.Trigger` opened over the open menu when the pointer
+rested on the Trigger (it also came back there when a submenu closed), and took the next Escape. Both now ask
+whether the Trigger has an open popup before they show, and close when one opens. The tooltip's native path
+listener, which "cancels nothing" until now, cancels this show.
+
+No existing row changed. New: `src/__tests__/trigger-open-popup.browser.test.tsx`.
+
+## 2026-12-30, trial 13: Enter of a tag picker waits for the results of the text
+
+combobox.md 15.9, 6.5. With `selectionMode="multiple"`, `allowCustomValue` and `autoHighlight`, Enter pressed before the
+List had rendered for the text added the typed text although an option matched. The Enter is kept until the
+results are there, or the next key, a focus change or a close ends the wait and adds the text as before.
+
+- Waits for a request too, not only for a render: the two cannot be told apart, and the answer is the same.
+- The caret keys disarm a highlight that has not come yet, in all modes: End + Enter is the documented way to add
+  a text that matches an option, and it must not depend on the speed either.
+- Single mode is unchanged: "a fast Enter commits the text or does nothing" stays its rule.
+
+No existing row changed. New: `combobox/combobox-held-enter.test.tsx`; "Enter pressed before the list for the text
+has rendered" in `combobox/combobox-multiple.browser.test.tsx`.
+
 ## 2026-12-30, #329: the old value came back when an action settled during a render
 
 `dev/329c-1`. Seen in trial 13: a removed tag came back in a multiple Combobox, and the next removal was made on

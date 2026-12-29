@@ -1155,13 +1155,15 @@ the moment the user edits, so a screen reader is not held on an option the text 
 matches, and Enter never accepts an option the user has typed past. With `autoHighlight`, the
 first enabled option becomes active whenever none is **and the results are settled** (not
 stale, not loading): a fast Enter after a keystroke therefore commits the typed text (with
-`allowCustomValue`) or does nothing, never a stale option. This is an urgent write
+`allowCustomValue`) or does nothing, never a stale option. In multiple mode with
+`allowCustomValue` that Enter waits for the results (15.9). This is an urgent write
 in a layout effect (it is virtual focus; see 2) and it never dispatches anything.
 `aria-activedescendant` is never left pointing at a missing id.
 
 **Accepted side effect of `autoHighlight`.** The auto-highlight is armed once per open and once
 per edit (typing re-arms it; Home, End, Left and Right clear the active option *without*
-re-arming, so the caret keys really return visual focus to the input), and it fires once when
+re-arming, and disarm one whose results are still on their way, so the caret keys really return visual
+focus to the input), and it fires once when
 the results for that edit settle. If the active option later unmounts for a reason other than an
 input edit (the results change from outside: a live data source re-renders the list, a
 `<Suspense>` boundary swaps content), the active option is cleared (never a dangling id) but
@@ -2098,7 +2100,26 @@ is prevented in both cases (the user is adding an item, not submitting the form)
 already a value adds nothing and is cleared. **Focus leaving the combobox** with such text adds
 it the same way (the `focusout` as `details.event`), as single mode commits on leave: a typed
 address followed by a click on Submit must not be lost. Without `allowCustomValue`, text is
-never a value and is cleared when focus leaves. The text is taken as typed (no trimming, no
+never a value and is cleared when focus leaves.
+
+**Enter waits for the results of the text.** With `autoHighlight`, Enter means "the first match,
+else the text", so it is decided by the options for the text it was pressed for. Pressed while the
+listbox is open and those results are still on their way (stale or loading, 6.2, with the highlight
+still armed, 6.5), it is kept, and the commit that has them picks the first match or adds the text, with the `keydown` as
+`details.event`. Otherwise a slow render or request would turn "inter" + Enter into the tag "inter" instead of
+"interpreter". What ends the wait before that:
+
+| Event | Effect |
+| --- | --- |
+| The next key (a second Enter, the next word, a shortcut, an IME key; not a modifier alone or the Enter's own repeat) | the text is added, in `flushSync`, then the key does its work |
+| Focus leaving, or the listbox closing | the text is added |
+| Escape | the Enter is taken back; the text stays |
+| The text changes by other means (a pick, `Clear`, a reset, a controlled parent) | the Enter is void |
+
+End, Home, Left or Right before Enter disarm the highlight, so the text is added at once. Single
+mode does not wait (5.3, 6.5): the committed text is in the input, where the user sees and corrects it.
+
+The text is taken as typed (no trimming, no
 splitting at commas: section 13).
 
 ### 15.10 Walkthroughs

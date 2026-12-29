@@ -19,6 +19,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { axProperty, axNodeOf } from "../__tests__/ax-tree.js";
@@ -366,4 +367,65 @@ describe("Combobox multiple (browser)", () => {
       expect(axProperty(item, "posinset")).toBeUndefined();
     },
   );
+});
+
+// Trial 13 (`repro/autohighlight-enter`): the keys are faster than the list renders. Outside act,
+// with the real keyboard: React schedules the deferred render of the List as in an app.
+describe("Enter pressed before the list for the text has rendered", () => {
+  // Many options that each take a while: React yields between them, so keys come in between.
+  const TAGS = ["interpreter", "wheelchair"].flatMap((tag) => [
+    tag,
+    ...Array.from({ length: 30 }, (_, i) => `${tag} ${i}`),
+  ]);
+
+  function SlowTag({ tag }: { tag: string }) {
+    const start = performance.now();
+    while (performance.now() - start < 5);
+    return <Combobox.Option value={tag}>{tag}</Combobox.Option>;
+  }
+
+  it.each([
+    ["inter{Enter}", ["interpreter"]],
+    ["new{Enter}", ["new"]],
+    ["inter{Enter}wheel{Enter}", ["inter", "wheelchair"]],
+  ])("%s", async (keys, values) => {
+    leaveActEnvironment();
+    let last: string[] = [];
+    render(
+      <Combobox.Root
+        selectionMode="multiple"
+        allowCustomValue
+        autoHighlight
+        valueChangeAction={(next) => {
+          last = next;
+        }}
+      >
+        <Combobox.Input data-testid="input" aria-label="Tags" />
+        <Combobox.Popup data-testid="popup" style={popupStyle}>
+          <Combobox.List>
+            {({ query }) =>
+              TAGS.filter((tag) => tag.includes(query)).map((tag) => (
+                <SlowTag key={tag} tag={tag} />
+              ))
+            }
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    );
+    const field = screen.getByTestId<HTMLInputElement>("input");
+    await userEvent.click(field);
+    // The listbox is shown first: an Enter while it is still opening keeps the text (15.6).
+    await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(screen.getByTestId("popup").matches(":popover-open")).toBe(true));
+    await userEvent.keyboard(keys);
+    // The next word ends the wait of the first, unless its results were in time (slow keys).
+    await vi.waitFor(
+      () => {
+        expect(last.at(-1)).toBe(values.at(-1));
+        expect(last).toHaveLength(values.length);
+      },
+      { timeout: 5000 },
+    );
+    expect(field.value).toBe("");
+  });
 });

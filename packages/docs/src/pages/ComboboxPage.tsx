@@ -287,7 +287,9 @@ export function ComboboxPage() {
           </strong>{" "}
           Without it, typing "ja" and Enter adds a "ja" tag instead of picking Java. With it, Enter
           picks the first match, and a text that matches nothing is still added. To add a text that
-          does match an option, the user presses End or Escape before Enter.
+          does match an option, the user presses End or Escape before Enter. If the results are not
+          there yet, Enter waits for them. The next key, or leaving the field, adds the text at
+          once.
         </li>
       </ul>
       <CodeBlock>{`// Your app's names: "jp" is preselected, so no option has shown it yet.

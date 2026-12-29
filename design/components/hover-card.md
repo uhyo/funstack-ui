@@ -216,7 +216,10 @@ What the timers do when they fire:
 - **Open timer**: `requestOpen(event, "activate")` with the `pointerenter` or `focus` event
   that started it. The Root's transition runs `openChangeAction(true)`, commits, mounts the
   content, and the apply effect calls `popup.showPopover({ source: trigger })`. Skipped when
-  `disabled`, when the Trigger is disconnected, or when `true` is already intended.
+  `disabled`, when the Trigger is disconnected, or when `true` is already intended. Skipped too
+  while the Trigger's own menu, popover, listbox or picker is open, by the rule of tooltip.md 2.2
+  ("The trigger's own popup"); a card that is shown closes when such a popup opens, and the flagged
+  path's interest show is cancelled by `allowOpen`.
 - **Close timer**, and "close now": a **dismissal** with the event that caused it.
   - The card is shown: the library records a `"dismiss"` close intent and calls
     `hidePopover()`. Its closing `beforetoggle` reports the fact, inside that call (2.5, conventions 3.9.2.1). This is the immediate, browser-shaped
