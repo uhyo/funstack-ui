@@ -598,10 +598,13 @@ is announced instead (3.7).
   - *A submit with other data waits its turn.* What the user changed is never dropped, and the
     server gets the submissions in the user's order. The `FormData` is taken at the submit; a
     plain function is called with it when the submissions before it have settled, also when they
-    failed, and also when the form is unmounted by then. It is the function of the
-    submit (conventions 2.5 rule 4), so `action={save.bind(null, id)}` is right for a form that
-    stays mounted when the record changes. A
-    `useActionState` dispatch returns no promise and is queued by React itself (its action
+    failed, and also when the form is unmounted by then. It is the function of the submit
+    (conventions 2.5 rule 4). Every submission is sent, so a form that submits itself on every key
+    builds a backlog, which also delays the page's transitions: debounce it.
+  - *A form that switches to another record needs a `key`* (conventions 2.5 rule 4), or the id in its
+    data (a hidden input): with `action={approve.bind(null, id)}` alone, the same data for B is a duplicate
+    of A's pending submission and is ignored.
+  - *A `useActionState` dispatch.* It returns no promise and is queued by React itself (its action
     queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
     an older one's result neither resets the form nor closes a dialog nor clears newer text. The

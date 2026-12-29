@@ -89,12 +89,9 @@ function createTurns(part: string, prop: string): Turns {
         holds = isThenable(result);
         return result;
       } finally {
-        // A synchronous action makes nothing wait, not even in the same task. Only an act that it
-        // made itself waits, until this call's own write or report is done.
-        if (!holds) {
-          if (waiting.length > 0) queueMicrotask(pass);
-          else taken = false;
-        }
+        // A synchronous action makes nothing wait, not even in the same task, except an act that
+        // it made itself: that one is called in a microtask, after this call's write or report.
+        if (!holds) pass();
       }
     },
     pass,

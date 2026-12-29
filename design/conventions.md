@@ -1555,10 +1555,14 @@ prop again.** What happens to an act of the user in that time depends on what th
 4. **The turn comes when the call before has settled, and the action called is the one of the
    user's act.** It is the function that the prop held when the user acted, never a later one, and
    this holds for values, steps, commits, removals, the requests and facts of an overlay, and
-   submissions. A component may stay mounted while the app shows another record in it: with
-   `(next) => save(item.id, next)` a later function would write the change of A to B.
+   submissions. With `(next) => save(item.id, next)` a later function could write a change of A to B.
    `useActionState` does the same: React keeps the action of the dispatch. A refused value that
    is committed late (3.3.1 rule 6) is acted on when it is committed: the action of that moment.
+
+   **A control or form that switches to another record needs `key={record.id}`.** Without it,
+   changes of A that wait can be lost or mixed with B's: the library cannot tell another record from a
+   render of the same one, so an act on B replaces A's waiting value, a set of B is saved with A's
+   pending items, B's close counts as A's, and B's submission with the same data is a duplicate.
 
    So the closure of a waiting call is as old as the act, and does not have what the call before
    it set. An action that derives its state from the state before uses the updater form:
@@ -1594,14 +1598,13 @@ prop again.** What happens to an act of the user in that time depends on what th
    then written at once and supersedes the call (3.3).
 7. **The next call is made whatever became of the one before**: resolved, thrown,
    `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
-   own change alone and is reported as 2.4 says. The user made the later change; it is theirs.
+   own change alone and is reported as 2.4 says. The user made the later change; it is theirs. (An
+   overlay is not asked for what it is already: 3.9.1.)
    A failed change of a set leaves the screen at that moment, also while an unrelated action, or
    an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
-   arrive. An owner that stays mounted for another record saves right (rule 4), but until the
-   calls have settled it shows their optimistic values on the new record, and a change of a set
-   made there is built on them. Give it a `key` per record.
+   arrive.
 9. **A fact ends the wait.** A fact (3.9) is adopted at once, and the acts that
    were waiting for a turn are dropped with what they asked for: they are older than what
    happened. The call that is running goes on; its outcome changes nothing on screen.

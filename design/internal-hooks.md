@@ -85,16 +85,15 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   that failed since; uncontrolled, from the value, which has the changes that resolved.
   `adoptFact` resolves every waiting dispatch as replaced.
   The module is `useTurns` (`use-turns.ts`): `during` around a call, which passes the turn at once
-  when no promise came back (in a microtask when the call made its own owner wait, so after its
-  own write), `pass` when that has settled, `wait` for an act,
+  when no promise came back, `pass` when that has settled, `wait` for an act,
   `drop` for a fact, and `lost` for an owner whose render throws from now on
   (`useActionErrorReport`'s function returns whether it does): its waiting dispatches end their
   transitions and are called outside one.
   The option `validity` gives `details.valid` for a rebuilt `next` (conventions 2.2): it is called at the
   act that waits, and the check it returns at the turn.
   Two things are for overlays (overlay-open-state.md 3.9.1). The option `skipRepeat`: a dispatch
-  that waited is not called when the call before it has just brought its value about, unless a
-  fact or the parent has taken that value back. The field `waited`: the shown value is that of a
+  that waited is not called when the call before it has left things as it asks (brought its value about, or
+  failed and changed nothing), unless a fact or the parent has changed that since. The field `waited`: the shown value is that of a
   dispatch that had to wait, with the committed value it was made from; until a commit has the
   value, `useOverlayRoot` shows what the user asked for and not the answer to the call before.
   In development a dispatch that has waited 10 seconds warns once per

@@ -325,9 +325,18 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>A submit with changed data waits for the one before it.</strong> When that one has
           settled, also if it failed, the action is called with the data that the form had at the
-          submit. Every submission is sent, in the order the user made them, and only the newest one
-          decides whether the form is reset and whether a <code>Dialog.Form</code> closes. With{" "}
-          <code>{'whilePending="run"'}</code>, nothing waits.
+          submit. The Form sends every submission, in the order the user made them, and only the
+          newest one decides whether the form is reset and whether a <code>Dialog.Form</code>{" "}
+          closes. With <code>{'whilePending="run"'}</code>, nothing waits. If your form submits
+          itself while the user types, debounce it, because every submission is sent in turn.
+        </li>
+        <li>
+          <strong>
+            Give a form that switches to another record a <code>key</code>
+          </strong>
+          , such as <code>{"key={record.id}"}</code>. Without it, a submit for the new record with
+          the same data as the pending one is ignored as a double click. The id in the form data,
+          for example in a hidden input, prevents that too.
         </li>
         <li>
           <strong>
@@ -341,9 +350,11 @@ import { Form } from "@funstack/ui/form";
           <strong>
             A submit button with its own <code>formAction</code>
           </strong>{" "}
-          is not part of this, because React runs its submission. Use a{" "}
-          <a href="/components/button#forms">Button</a>, which ignores a second click itself. Before
-          hydration, a second click is not ignored either.
+          is not part of this, because React runs its submission. It does not wait, so it can reach
+          the server before a submission that waits. If the order matters, use one{" "}
+          <code>action</code> and submit buttons with a <code>name</code> and a <code>value</code>.
+          For the double click, use a <a href="/components/button#forms">Button</a>, which ignores a
+          second click itself. Before hydration, a second click is not ignored either.
         </li>
       </ul>
       <h5 id="form-level-errors">

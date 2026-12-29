@@ -166,6 +166,34 @@ describe("Popover, openChangeAction alone: one call for one close", () => {
     },
   );
 
+  it("a dismissal is told and fails, opened again meanwhile: it is open still, so no open is asked for", async () => {
+    const reports = errorProbe();
+    const work = deferred();
+    const called = vi.fn((_open: boolean) => work.promise);
+    render(
+      <ErrorWatch probe={reports}>
+        <Popover.Root open openChangeAction={called}>
+          <Popover.Trigger>Filters</Popover.Trigger>
+          <Popover.Popup aria-label="Filters" data-testid="popup">
+            Name
+          </Popover.Popup>
+        </Popover.Root>
+      </ErrorWatch>,
+    );
+    await flushTasks(2);
+    await act(async () => popup().hidePopover());
+    await flushTasks(2);
+    await act(async () => void fireEvent.click(screen.getByText("Filters")));
+    await flushTasks(2);
+    const error = new Error("not closed");
+    await act(async () => work.reject(error));
+    await flushTasks(3);
+    expect(called.mock.calls.map(([open]) => open)).toEqual([false]);
+    expectReported(reports, error);
+    expect(isOpen()).toBe(true);
+    expect(isActionPending()).toBe(false);
+  });
+
   it.each(["another function", undefined])(
     "a dismissal that waited is told to the action of the dismissal, not to %s",
     async (later) => {

@@ -87,7 +87,8 @@ that runs sets `open={true}`: that answers the request before the fact. So an ac
 ends with `setOpen(open)` ends on the dismissal. The telling is made at its turn as it would be in the
 event, outside any transition, and by the action of the event (conventions 2.5 rule 4). A promise it returns takes the
 turn until it has settled, so a re-open made meanwhile is shown at once and told after it. A re-open
-made while the telling waits replaces it: the dismissal is never told.
+made while the telling waits replaces it: the dismissal is never told, and the re-open is not asked for
+when the open that ran has succeeded.
 
 **One call for one close.** The telling is left out when the call before it was a `false` that
 succeeded and the parent has not set `open={true}` since: a close was asked for, opened again before
@@ -98,7 +99,10 @@ twice would leave the page.
 **Requests take turns too.** A Close part pressed while `openChangeAction(true)` is unsettled
 hides the popup at once; `openChangeAction(false)` is called when the open has settled. A
 re-open made in that time replaces the waiting close, and neither is called (the re-open is, when
-the open failed or something else closed the popup since). Until the last request's own call is
+the open failed or something else closed the popup since). A call that fails leaves things as they were:
+after an open that failed, a waiting close is not called, since nothing was opened and `navigation.back()`
+would leave the page; after a close that failed, neither is a waiting re-open. An action that sets
+`open` early and then fails has changed it, so there the waiting request is called. Until the last request's own call is
 over, the popup and the Trigger follow what the user asked for, not the answer to the call before:
 a waiting close stays hidden although the parent sets `open={true}`, and a re-open during a slow
 close keeps the popup shown although it sets `false`. Calling the close

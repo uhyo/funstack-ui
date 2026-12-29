@@ -1,6 +1,7 @@
 // A call that waited is the call that the user asked for (conventions 2.5 rules 4 and 6): the action,
 // and the value it is given, are those of the act. Here a component stays mounted while the app shows
-// another record in it, and `save(record.id, next)` must not write to that one.
+// another record in it, and `save(record.id, next)` must not write to that one. When the user acts
+// there as well, a `key` per record is needed (the last describe).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -343,4 +344,126 @@ it("a change that the parent took, and has removed since, is not in the `next` o
   await click(screen.getByTestId("b"));
   for (const run of [...runs, saving]) await act(async () => run.resolve());
   expect(seen).toEqual(["a", "ab"]);
+});
+
+// Another record cannot be told from a render of the same one: without `key={id}` the change made on B
+// is one more change of the same control (conventions 2.5 rule 4).
+describe.each([true, false])("the user acts on both records; a `key` per record: %s", (keyed) => {
+  /** Calls the action in order; `finish` lets every call succeed. */
+  function start(App: (props: { id: Id; save: Save }) => ReactNode) {
+    const calls: string[] = [];
+    const runs: (() => void)[] = [];
+    const save: Save = (id, what) => {
+      calls.push(`${id} ${String(what)}`);
+      return new Promise((resolve) => runs.push(resolve));
+    };
+    const ui = (id: Id) => <App id={id} save={save} />;
+    const { rerender } = render(ui("A"));
+    return {
+      calls,
+      show: async (id: Id) => {
+        rerender(ui(id));
+        await flushTasks(2);
+      },
+      finish: async () => {
+        for (let run = runs.shift(); run !== undefined; run = runs.shift()) {
+          await act(async () => run!());
+          await flushTasks(2);
+        }
+        expect(isActionPending()).toBe(false);
+      },
+    };
+  }
+
+  it("a value: without it, the change of A that waits is replaced", async () => {
+    const { calls, show, finish } = start(function App({ id, save }) {
+      const [on, set] = useRecords(false, false);
+      return (
+        <Switch
+          key={keyed ? id : undefined}
+          aria-label="On"
+          checked={on[id]}
+          checkedChangeAction={async (next) => {
+            await save(id, next);
+            set(id, () => next);
+          }}
+        />
+      );
+    });
+    for (let i = 0; i < 2; i++) await click(screen.getByRole("switch"));
+    await show("B");
+    await click(screen.getByRole("switch"));
+    await finish();
+    expect([...calls].sort()).toEqual(
+      keyed ? ["A false", "A true", "B true"] : ["A true", "B true"],
+    );
+  });
+
+  it("a set: without it, B is saved with the item of A", async () => {
+    const { calls, show, finish } = start(function App({ id, save }) {
+      const [items, set] = useRecords<readonly string[]>([], ["p"]);
+      return (
+        <CheckboxGroup.Root
+          key={keyed ? id : undefined}
+          aria-label="Items"
+          value={items[id]}
+          valueChangeAction={async (next) => {
+            await save(id, next.join(""));
+            set(id, () => next);
+          }}
+        >
+          {["a", "p", "q"].map((v) => (
+            <CheckboxGroup.Item key={v} value={v} aria-label={v} data-testid={v} />
+          ))}
+        </CheckboxGroup.Root>
+      );
+    });
+    await click(screen.getByTestId("a"));
+    await show("B");
+    await click(screen.getByTestId("q"));
+    await finish();
+    expect(calls).toEqual(["A a", keyed ? "B pq" : "B apq"]);
+  });
+
+  it("an overlay: without it, the close of B counts as the one of A and is not told", async () => {
+    const { calls, show, finish } = start(function App({ id, save }) {
+      const [open, set] = useRecords(true, true);
+      return (
+        <Dialog.Root
+          key={keyed ? id : undefined}
+          open={open[id]}
+          openChangeAction={async (next) => {
+            await save(id, next);
+            set(id, () => next);
+          }}
+        >
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Popup aria-label="Edit">
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Root>
+      );
+    });
+    await flushTasks(2);
+    await press("Close");
+    await show("B");
+    if (!keyed) await click(screen.getByText("Open")); // B is hidden by the close of A
+    await flushTasks(2);
+    await press("Close");
+    await finish();
+    expect(calls).toEqual(keyed ? ["A false", "B false"] : ["A false"]);
+  });
+
+  it("a form: without it, the same data for B is a repeat", async () => {
+    const { calls, show, finish } = start(({ id, save }) => (
+      <Form.Root key={keyed ? id : undefined} action={() => save(id, "approved")}>
+        <button>Approve</button>
+      </Form.Root>
+    ));
+    await press("Approve");
+    await show("B");
+    await press("Approve");
+    await finish();
+    expect(calls).toEqual(keyed ? ["A approved", "B approved"] : ["A approved"]);
+  });
 });

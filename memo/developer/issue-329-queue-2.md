@@ -30,5 +30,12 @@ Continues `issue-329-queue-1.md`.
   record" and "the parent cleared the set" look the same at the turn, so both are ignored.
 - `validity` is a function that returns the check, because the Field's `validate` and form data must be read
   at the act and the `next` is known at the turn.
-- Mutation that survives: `pass()` instead of `queueMicrotask(pass)` in `during`. The waiting act continues in a
-  promise reaction anyway.
+- `during` passes the turn at once: the waiting act continues in a
+  promise reaction anyway, after the write of the call.
+
+## Review of queue-2
+
+- `reached` in `use-controllable-action.ts` is now what is in effect after the last call, also after a failure
+  (the value from before it). The committed value is no proof of that after an uncontrolled fact, hence `null`.
+- Not covered: a request made while nothing runs, after a failed open whose end another action still holds on
+  screen. It is called in the event as always (`false` for a popup that never opened).

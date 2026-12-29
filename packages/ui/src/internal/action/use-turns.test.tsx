@@ -649,6 +649,30 @@ describe("skipRepeat (an overlay's `open`)", () => {
     expect(shown()).toBe("b|b|false");
   });
 
+  it.each(["uncontrolled", "controlled", "controlled, and the parent took it early"])(
+    "a call that fails leaves the value as it was, so a wish to go back is not passed: %s",
+    async (mode) => {
+      vi.stubGlobal("reportError", vi.fn());
+      const { runs, action, nexts } = sequence();
+      const early = mode.endsWith("early");
+      const ui = (value: string) => (
+        <Owner action={action} skipRepeat {...(mode !== "uncontrolled" && { value })} />
+      );
+      const view = render(ui("a"));
+      act(() => dispatch("b"));
+      if (early) view.rerender(ui("b"));
+      act(() => dispatch("a"));
+      await act(async () => runs[0]!.reject(new Error("no")));
+      // What the parent took early has to be taken back.
+      expect(nexts()).toEqual(early ? ["b", "a"] : ["b"]);
+      if (early) await act(async () => runs[1]!.resolve());
+      expect(shown()).toBe(early ? "b|b|false" : "a|a|false");
+      expect(isActionPending()).toBe(false);
+      act(() => dispatch("b"));
+      expect(nexts().at(-1)).toBe("b");
+    },
+  );
+
   it("it is, when a fact came after that call was made", async () => {
     const { runs, action, nexts } = sequence();
     render(<Owner action={action} skipRepeat />);

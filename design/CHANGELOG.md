@@ -27006,3 +27006,21 @@ the rows about the fallback and the commit are gone; the models of `turns-model.
 `tag-group-turns.test.tsx` and `form-turns.test.tsx` have "records" (another record is shown while acts
 wait) instead of "closure". New: `src/__tests__/action-of-the-act.test.tsx`; "is called by the action of
 the moment it is committed" in `field/late-commit.test.tsx`.
+
+## 2026-12-29, #329: review of the turns
+
+`dev/queue-2`. Conventions 2.5 rules 4, 7 and 8, overlay-open-state.md 3.9.1, field-form.md 3.6.
+
+- **A control or form that switches to another record needs `key={record.id}`** (team lead). The entry above
+  promised too much: the action of the act saves to the right record, but an act on B replaces or mixes with
+  A's waiting change, and the same form data for B is a duplicate. No code change: another record cannot be told from a
+  render. For a form, the id in the data works too, so that advice of 3.6 is back.
+- **An open is asked for once**: opened, dismissed and opened again while the open runs called
+  `openChangeAction(true)` twice.
+- **A call that failed leaves things as they were**: a waiting close after a failed open is not called, nor a
+  waiting re-open after a failed close. Before, `navigation.back()` left the page.
+
+**Rows changed**: "opened again meanwhile" of `overlay-one-callback-suite.tsx` and "an open, then a close click" of
+`overlay-open-state-suite.tsx` assert one call. New: the user acts on both records, with and without a `key`, in
+`action-of-the-act.test.tsx`; "a call that fails leaves the value as it was" in `use-turns.test.tsx`; a failed
+dismissal in `popover-turns.test.tsx`.

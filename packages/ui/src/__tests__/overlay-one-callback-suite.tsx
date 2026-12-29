@@ -357,7 +357,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
           expect(open).not.toHaveBeenCalled();
         });
 
-        it("opened again meanwhile: the dismissal is not told, the open is asked again", async () => {
+        it("opened again meanwhile: the dismissal is not told, and the open is not asked again", async () => {
           const { only, load } = await opening();
           await act(async () => dismiss());
           await flushTasks(3);
@@ -367,10 +367,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
           const close = spyClose();
           await act(async () => load.resolve());
           await flushTasks(3);
-          expect(calls(only)).toEqual([
-            [true, "activate"],
-            [true, "activate"],
-          ]);
+          expect(calls(only)).toEqual([[true, "activate"]]);
           expect(isOpen()).toBe(true);
           expect(close).not.toHaveBeenCalled();
         });

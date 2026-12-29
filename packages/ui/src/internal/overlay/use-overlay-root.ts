@@ -610,9 +610,7 @@ export function useOverlayRoot<
       const id = ++facts.current;
       let refused = false;
       const wait = (step: UnansweredFact["step"]): void => {
-        if (refused) return;
-        // At its turn the parent may have closed the popup itself.
-        setUnanswered(callbacks.current.open === true ? { id, step } : null);
+        if (!refused) setUnanswered({ id, step });
       };
       const waitFor = (answer: PromiseLike<unknown>, failed: (error: unknown) => void): void => {
         wait("waiting");
