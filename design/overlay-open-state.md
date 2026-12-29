@@ -67,9 +67,16 @@ dismissal urgently, in the fact's commit, exactly as `onOpenChange={setOpen}` do
 It is not a request:
 
 - nothing is pending or optimistic for it, and the popup is already closed;
-- a promise it returns is not awaited and does not count as pending (conventions 2.3.1);
-- `details.reject()` does nothing, with a development warning: a dismissal cannot be refused
-  (a popup that must not be dismissed is configured on the platform side, 3.9.4);
+- a promise it returns is not awaited and does not count as pending (conventions 2.3.1). On a
+  controlled Root it is the parent's answer on its way: until it settles the popup is not shown
+  again (3.9.4);
+- it is not told a dismissal while its own `false` for the same open is unsettled (3.9.5);
+- its synchronous part runs inside React's action scope (`internal/action/tell-action.ts`), so the
+  callback's own `useOptimistic` may be set for a fact as for a request. The scope is not a
+  transition: a `setState` there is urgent;
+- `details.reject()` refuses nothing, since the popup has closed. On a controlled Root it says that
+  `open` will stay `true`, so the popup is shown again now, without the wait of 3.9.4. It may be
+  called after an `await`. On an uncontrolled Root it has no effect;
 - a throw or a rejected promise is the action prop's failure and is reported as one
   (conventions 2.4); there is nothing to roll back.
 
@@ -464,9 +471,8 @@ steps out when a commit finds the popup hidden (`nested-popups.md` 2.5), the com
 Steps 1, 2 and 4 are the same; step 3 is the parent's. `setOpen(false)` inside the handler is an
 urgent update, batched with the library's bookkeeping into the same commit.
 
-**A parent that keeps `open={true}` gets the popup re-opened.** The prop and the DOM never
-disagree for longer than the hide: the commit that follows its end renders `open={true}` over a
-hidden popup, and the apply effect shows it again (`showPopover({ source })` / `showModal()` /
+**A parent that keeps `open={true}` gets the popup re-opened**, once its answer can no longer be on
+its way (below). The apply effect shows it again (`showPopover({ source })` / `showModal()` /
 `show()`).
 
 - The library forces that commit itself, so the re-open does not depend on the parent
@@ -476,13 +482,12 @@ hidden popup, and the apply effect shows it again (`showPopover({ source })` / `
   hides commit there anyway (the `shown` mirror changes, a hold is released); the write is for
   the one that would not: a popup hidden before the `toggle` of its show arrived, with a CSS
   exit running.
-- It happens in the task of the `toggle` / `close` event, when the hide has ended (3.9.3). A
-  popover part's parent was told at the `beforetoggle`, a task earlier. The popup was hidden
-  for about one task (a frame may paint).
+- It never happens before the hide has ended (3.9.3). With nothing else pending the popup is hidden
+  for a few tasks (a frame or two may paint).
 - It is a fresh show: a new open generation, the CSS enter (`@starting-style`) runs; a CSS exit
   still running is reversed by the browser. The children were never unmounted (committed never
   left `true`), so their state is kept.
-- **A refused re-open never moves focus.** Focus stays where the dismissal put it (the Trigger
+- **A refused re-open never takes focus from where the user is.** Focus stays where the dismissal put it (the Trigger
   after Escape, the next tab stop after a Tab-out, the element the user clicked outside, with
   no `blur` / `focus` event and its selection kept), so a controlled Root without
   `onOpenChange` cannot trap the keyboard. The popup hook keeps a `quietNextShow` flag: set when
@@ -494,32 +499,66 @@ hidden popup, and the apply effect shows it again (`showPopover({ source })` / `
   `autofocus` in a `<div>` popup. A non-modal Dialog follows the same rule. **A modal Dialog
   does not**: its re-open with `showModal()` is a normal open with initial focus, because a
   modal dialog must hold focus.
+- **What is inside it comes back the same way**, however deep: the re-open passes its quietness on
+  (`nested-popups.md` 8.2), so a non-modal Dialog in a Popover does not take the keys of a user who
+  types elsewhere by then. Inside a modal Dialog, focus stays where the dialog's own show put it.
+- **Focus goes back in only if it was in there and has gone nowhere since.** A press on the empty page
+  leaves nothing focused; the element that had focus last, if it is inside the popup, is then focused
+  again after the re-open. An element that took focus meanwhile ends that, also when it has lost it
+  again.
 - No callback is called for the re-open (the parent was told `false` and chose `true`), and no
   view transition runs (the commit is urgent).
 - While a request is in flight the apply effect waits, and re-opens when it has settled
   (3.9.15: the refused value is not the latest intent).
 
+**The parent's answer.** Most parents answer in the event (`setOpen(false)`), and nothing below
+concerns them. Others answer later: a router or `startTransition(() => setOpen(false))` renders in a
+transition, which a slow render or another pending action holds, and
+`async (open) => { await save(); setOpen(open) }` answers after its promise. `open` is still `true`
+meanwhile, exactly as for a parent that refuses. So a fact told to a controlled Root is
+**unanswered** (`factUnanswered` in `use-overlay-root.ts`) until one of these:
+
+- `open` changes: the parent has answered;
+- a new request (a Trigger click is an open), which supersedes the fact;
+- `details.reject()` (3.9.1): the parent refuses, and the popup is shown again now;
+- the callback has returned, or the promise that the only `openChangeAction` returned has settled,
+  **and** an update that the parent made in it would have committed. A parent that still keeps
+  `open={true}` then gets the popup again, and an error is reported.
+
+While the fact is unanswered the popup stays hidden, its content stays mounted (committed is
+`true`), the Trigger has neither `data-open` nor `data-pending`, and a second Escape or a Close part
+of the hidden popup calls nothing.
+
+The last item ends in two steps, because React promises no order between two transitions (it renders
+their lanes one at a time, and a later one can come first): a transition, which commits with the
+parent's when another action holds both, and then a deferred value, which React renders after every
+transition that is ready. The cost: while another action is pending, a parent that refuses without
+`reject()` gets the popup back only when that action has settled. `onOpenChange` has no `reject()`
+(conventions 2.4.1 item 8), so its parent always waits.
+
+What is not waited for:
+
+- a promise returned from `onOpenChange`: a `setOpen` after an `await` there comes after the popup is
+  shown again. An answer that needs an `await` belongs in `openChangeAction`;
+- a parent's transition that suspends on its own;
+- work that the callback starts without saying so. `history.back()` returns nothing, and the browser
+  navigates later (Firefox 10 to 25 ms after the call). If the wait ends first, the popup comes back
+  until the navigation has rendered, and an Escape in that time goes back a second page. The callback
+  returns the navigation's promise instead, which is waited for in every engine:
+
+  ```tsx
+  <Dialog.Root open={open} openChangeAction={(open) => {
+    if (!open) return navigation.back().finished;
+  }}>
+  ```
+
+  If another navigation replaces it, `finished` rejects with an `AbortError`, which is not reported
+  (conventions 2.4). The library has no time allowance for the `history.back()` form: any length
+  would be a guess, and every refusal would be slower.
+
 This is **not a veto**: the user sees the popup go and come back. A popup that must not be
 dismissed is configured on the platform side (Dialog without `lightDismiss`,
 `experimental_closedBy="none"`), and the docs say "adopt a fact's `false`".
-
-**The callback that is told a fact must write state directly**, whether it is `onOpenChange`
-or an `openChangeAction` that is the only callback (3.9.1). `onOpenChange={(o) =>
-startTransition(() => setOpen(o))}`, or a `setOpen` after an `await`, leaves `open={true}` in
-the event's own commit.
-The popup ends closed, but what happens until the late update lands is not the library's to
-promise:
-
-- **A dialog** is re-opened in that commit and closed again when the late update lands (with a
-  view transition if `transition` is set). Its fact and the end of its hide are one event.
-- **A popover part** is re-opened only if the late update has not landed by the `toggle`, the
-  end of its hide (3.9.3). A transition that React commits between the `beforetoggle` and the
-  `toggle` adopts the fact in time, and nothing is re-opened. One that is held longer (behind
-  another pending action, or after an `await`) is late: the popup comes back and goes again.
-- Until the late update lands, the Trigger keeps `data-open` over a hidden popup.
-
-So a `startTransition` there may work in one run and flash in the next. No warning can catch it
-(3.9.13), so the docs of every Root say it next to the prop.
 
 A controlled parent's own later updates are its own: if a request that was in flight when the
 fact arrived calls `setOpen(true)` after its `await`, the popup opens. The library does not
@@ -539,7 +578,7 @@ filter controlled state.
 
 | In flight when the fact arrives | What happens |
 | --- | --- |
-| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | `onOpenChange(false, { reason: "dismiss" })` at once. Uncontrolled: committed `false` now. The request keeps running; its outcome decides nothing. Both callbacks were called: the consumer was asked, then told. |
+| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | With `onOpenChange`: `onOpenChange(false, { reason: "dismiss" })` at once. With `openChangeAction` alone: nothing is called, since it is at work on this close already, and a save must not run twice; the event log still gets the fact. The popup is hidden at once either way. Uncontrolled: committed `false` now; the request keeps running and its outcome decides nothing. Controlled with `openChangeAction` alone: the request's promise is the answer (3.9.4), so if it fails or the parent keeps `open`, the popup is shown again. "This close" is one open of the popup: a dismissal after it was opened again is told. |
 | A Close part's own `action` (the Close's transition; no Root request yet), then Escape | The fact, at once. The continuation's close request is a no-op (open-generation guard), so `openChangeAction(false)` is never called for this close. |
 | Trigger clicked twice while shown (close requested, then open requested again), then Escape | The fact wins: the pending open request does not show the popup again when it resolves. |
 
@@ -550,8 +589,13 @@ One leftover: React's `isPending` stays `true` until the superseded action settl
 Trigger shows `data-pending` (without `data-open`) for that time. It reports the request that
 is still running; a dismissal by itself never produces `data-pending`.
 
-Controlled: the handler is called at once and the parent adopts urgently. If the parent keeps
-`open={true}`, the re-open waits until nothing is in flight.
+Controlled: if the parent keeps `open={true}`, the re-open waits until nothing is in flight.
+
+**Asking again.** Two requests for one value ask once (internal-hooks.md 3.8 rule 1). That includes a
+request the parent answered by changing nothing while another action is pending (conventions 2.3): the
+library cannot tell a refusal from an answer that the pending action holds, and asking a
+`history.back()` twice goes back two pages. `details.reject()` says that it was a refusal: the request
+leaves the screen, and the next click on Close asks again.
 
 ### 3.9.6 The handler's contract
 
@@ -617,7 +661,7 @@ the library cuts the CSS transition around its own show and hide (5.1,
 | `openChangeAction`, told a fact (3.9.1), throws or its promise rejects | reported; the UI is untouched |
 | `onOpenChange` throws or its promise rejects | `reportError`; the UI is untouched |
 | Controlled veto of an open, or of a part's close | snap-back |
-| Controlled refusal of a fact | re-open at once (3.9.4) |
+| Controlled refusal of a fact | re-open (3.9.4) |
 | A request in flight, superseded by a fact, rejects | reported (3.9.5) |
 
 ### 3.9.10 Server Functions
@@ -675,7 +719,7 @@ Dialog.Root is told. Without it the dialog re-opens after every dismissal. Pass
 ```
 
 This is React's `value` without `onChange`. There is **no runtime heuristic** for late adoption
-(a callback that sets state in `startTransition` or after an `await`, 3.9.4): at runtime it
+(an `onOpenChange` that sets state after an `await`, a `history.back()`, 3.9.4): at runtime it
 looks exactly like an intentional re-open followed by an unrelated programmatic close.
 
 ### 3.9.14 A controlled Root with `onOpenChange` alone asks nothing
@@ -714,7 +758,10 @@ Combobox pick, a routed foreign close command) on a Root with `open` set and no
 3. Nothing is dispatched: no transition, no optimistic value, no `data-pending` on the Root,
    the Trigger or the part (conventions 4.3), no view transition and no `fsui-<c>-close` type
    (3.9.8, a fact: the CSS exit animates it). An async action pending elsewhere delays nothing.
-4. If the popup is not shown (nothing to hide), nothing happens.
+4. If the popup is not shown, there is nothing to hide. When it has not been shown since the
+   parent adopted the open (its content is still loading: a second Trigger click, a hover card
+   whose link the pointer left), the close is told directly: `onOpenChange(false, { reason, event })`
+   in the event, a fact in the event log. Otherwise nothing happens: its hide was told already.
 
 It is every close on such a Root, not only a Close part without `action`: the Root, not the
 part, is what has nobody to ask. A part's own `action` still runs first, in the part's
@@ -726,8 +773,9 @@ content is not mounted, and mounting it is the parent's value. It is told:
 `onOpenChange(true, { reason, event })`, in the event, synchronous and urgent, as a fact is
 told. A parent that adopts (`setOpen(true)`) shows the popup in that commit; its content
 follows in a deferred render, so nothing falls back. A parent that does not adopt shows
-nothing, and a popup found open at hydration is then hidden (the refused pre-hydration open of
-3.9.12). Nothing is dispatched, pending or optimistic, and the event log's entry for it is a
+nothing, is told again by the next click, and a popup found open at hydration is then hidden
+(the refused pre-hydration open of 3.9.12). Until a commit contains the parent's answer, the
+open counts as in flight, so two events in one task tell it once. Nothing is dispatched, pending or optimistic, and the event log's entry for it is a
 request (conventions 16).
 
 What the consumer chooses with the prop:

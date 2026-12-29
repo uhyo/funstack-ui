@@ -15,10 +15,22 @@ import type { CloseHold } from "./overlay-popup.js";
 import type { PopupFlags } from "./overlay-show.js";
 import type { OverlayRootValue } from "./use-overlay-root.js";
 
+/** The focused element, or `null` when nothing has focus (the platform then says `<body>`). */
+function focusedElement(doc: Document): Element | null {
+  const active = doc.activeElement;
+  return active === doc.body ? null : active;
+}
+
 /** What the apply effect reads from the Root (both Popups' contexts have it). */
 export type ApplyOpenStateContext<Popup extends HTMLElement> = Pick<
   OverlayRootValue<Popup, never[]>,
-  "mode" | "deferred" | "pending" | "latestInFlight" | "latestIntent" | "recordCloseIntent"
+  | "mode"
+  | "deferred"
+  | "pending"
+  | "factUnanswered"
+  | "latestInFlight"
+  | "latestIntent"
+  | "recordCloseIntent"
 > & { readonly popupRef: RefObject<Popup | null> };
 
 export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
@@ -94,7 +106,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
  * intent (conventions 3.9.15), makes the DOM follow the deferred committed state (conventions
  * 3.2). One effect covers the normal open, `defaultOpen`, a controlled open or
  * close, a library-driven close after `openChangeAction(false)` settled, the re-open of a dismissal a controlled parent refused
- * (in the fact's own commit, or once the requests it superseded settled: conventions 3.9.4), and
+ * (once the fact counts as answered and the requests it superseded settled: conventions 3.9.4), and
  * the close after a refused or failed pre-hydration open. The Root's value is memoised, so an
  * unrelated Root render does not re-render the Popup and does not run this; every path that makes
  * the DOM diverge from state goes through a dispatch, whose `pending` flips do, or a fact, whose
@@ -189,14 +201,43 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     stepOut: closeJsFree,
     rejoin: () => {},
   }));
+  // The last element that took focus anywhere in the document while the popup is open in state.
+  const lastFocused = useRef<Element | null>(null);
+  const tracksFocus = ctx.mode === "library" && ctx.deferred;
+  // Before the apply effect below, whose show may move focus.
+  useLayoutEffect(() => {
+    const doc = popupRef.current?.ownerDocument;
+    if (!tracksFocus || doc === undefined) return;
+    lastFocused.current = focusedElement(doc);
+    const record = (event: FocusEvent): void => {
+      lastFocused.current = event.target as Element;
+    };
+    doc.addEventListener("focusin", record, true);
+    return () => {
+      doc.removeEventListener("focusin", record, true);
+      lastFocused.current = null;
+    };
+  }, [tracksFocus, popupRef]);
+  // After the re-open of a refused fact: focus goes back into the popup if it was in there and has
+  // gone nowhere since (a press on the empty page, conventions 3.9.4). An element inside a nested
+  // popup that is still hidden cannot take it; that popup's own return tries again.
+  // `activeElement` is read as well: in a window without focus it moves with no `focusin`.
+  const refocus = (element: Popup): void => {
+    const last = lastFocused.current;
+    if (last === null || !element.contains(last) || focusedElement(element.ownerDocument) !== null)
+      return;
+    (last as HTMLElement).focus({ preventScroll: true });
+  };
   // The library's show: the popover parts still shown inside step out first (the show would hide
   // them, a dismissal), then whatever nested Popup waited for it, then every nested popup still
   // open comes back, also one that did not re-render in this commit (#258). `quiet`: the popup
   // comes back with no container being shown (after a boundary, or a panel that opens, #259,
   // conventions 3.9.16.3): a quiet show (`quietNextShow`: no initial focus, `inert` for the
   // call; a modal dialog still takes focus), and the popups it brings back come back the same
-  // way.
-  const showNow = (element: Popup, quiet: boolean): void => {
+  // way. So does the re-open of a refused fact, whose flag is set already (3.9.4).
+  const showNow = (element: Popup, returns: boolean): void => {
+    const refused = flags.nextShowIsQuiet();
+    const quiet = returns || refused;
     gate.stepOutNested(true);
     if (quiet) flags.markQuiet();
     // A blocked show (3.9.2.3) did not happen for the layer gate either: nothing queued on the
@@ -208,6 +249,7 @@ export function useApplyOpenState<Popup extends HTMLElement>(
       gate.flush();
       gate.rejoinNested();
     });
+    if (refused) refocus(element);
   };
   // The check the apply effect's cleanup schedules: its effects stayed disconnected through the
   // commit.
@@ -266,14 +308,17 @@ export function useApplyOpenState<Popup extends HTMLElement>(
     // nothing returns, it is no longer stepped out, and a later show is a new open, with initial
     // focus.
     gate.commit(ctx.deferred);
-    if (!ctx.deferred) flags.clearQuiet();
+    // Or opened again by a request while a fact is unanswered (conventions 3.9.4).
+    if (!ctx.deferred || ctx.latestIntent() === true) flags.clearQuiet();
     let cancel: (() => void) | undefined;
     // Conventions 3.9.15: when nothing is in flight, or when the value rendered is what the
     // latest request or fact asked for, even while that request is still held (an urgent
     // controlled value wins over a held request). Not keyed on `latestInFlight()`: a synchronous
-    // `openChangeAction` has settled while React still holds its transition.
+    // `openChangeAction` has settled while React still holds its transition. A fact the parent has
+    // not answered yet waits like a request (3.9.4).
     const settled = (): boolean =>
-      (!ctx.pending && ctx.latestInFlight() === null) || ctx.latestIntent() === ctx.deferred;
+      (!ctx.pending && !ctx.factUnanswered && ctx.latestInFlight() === null) ||
+      ctx.latestIntent() === ctx.deferred;
     // What the popup needs now, from this run's committed `open` and the state read at the call.
     const decide = (now: Pick<ApplyFacts, "settled" | "layerShown">): ApplyDecision =>
       decideApply({

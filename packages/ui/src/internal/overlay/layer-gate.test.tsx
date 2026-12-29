@@ -676,6 +676,9 @@ describe("an open after a close that came while stepped out (review of #259, S1;
     rerender(ui("hidden"));
     await act(flushTasks);
     expect(screen.getByTestId("panel").matches(":popover-open")).toBe(false);
+    // The boundary's close, a fact, told to the only callback (conventions 3.9.1).
+    expect(action.mock.calls).toEqual([[false]]);
+    action.mockClear();
     rerender(ui("visible"));
     await act(flushTasks);
     const trigger = screen.getByTestId("trigger");

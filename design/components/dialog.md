@@ -139,8 +139,8 @@ committed content. One anatomy, two modes, chosen by the Root's props (research,
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
 | `data-open` on Trigger | **DOM-synced**: written from the `<dialog>`'s `toggle` event (reading `dialog.open`), as Popover's and NavigationMenu's Triggers do from their popup's (conventions 7.4), so `[data-open]` on a Trigger styles both modes. `state.open` stays `false` (conventions 4.1 rule 3) | optimistic, rendered |
 | `data-pending` on Trigger | never emitted (nothing pends) | emitted |
-| `openChangeAction` | n/a | requests only: awaited for `true` and for a part-initiated `false` |
-| `onOpenChange` | n/a | facts only: called synchronously for a dismissal, not awaited |
+| `openChangeAction` | n/a | requests: awaited for `true` and for a part-initiated `false`; told dismissals too when it is the only callback (conventions 3.9.1) |
+| `onOpenChange` | n/a | facts: called synchronously for a dismissal, not awaited; on a controlled Root without `openChangeAction` every change (conventions 3.9.14) |
 | Works before hydration | yes | the native open happens; the library reconciles on mount (2.4) |
 | `transition` (ViewTransition) on Popup | accepted, no effect, dev warning | yes |
 
@@ -372,14 +372,14 @@ in the same task sequence before the timer, and `takeCloseIntent()` already empt
 
 **A controlled parent that refuses a dismissal.** The dialog is already closed when
 `onOpenChange(false)` is called. If the parent keeps `open={true}`, the Popup's apply effect
-sees committed `true` with a closed dialog in the fact's own commit and calls `showModal()`
+sees committed `true` with a closed dialog once the fact counts as answered (conventions 3.9.4) and calls `showModal()`
 again: the dialog re-opens, with focus moved back into it (a modal dialog must hold focus). A
 non-modal dialog (`modal={false}`) is re-shown with `show()` without moving focus: the Popup
 writes no `autofocus` and is `inert` for the duration of the call (unless the consumer set
 `inert`), so the dialog focusing steps focus nothing (conventions 3.9.4). It is **not a veto
 mechanism**: the user sees the dialog close and come back. The docs say so and recommend
-adopting a dismissal's `false` unconditionally (`onOpenChange={setOpen}`); a controlled Root
-without `onOpenChange` warns in development.
+adopting a dismissal's `false` unconditionally (`openChangeAction={setOpen}` or
+`onOpenChange={setOpen}`); a controlled Root with neither callback warns in development.
 
 **A controlled parent that refuses a part-initiated close** (keeps `open={true}` after a Close
 click, a Form submit or settle) gets a plain snap-back: nothing was closed, the Trigger's
@@ -700,24 +700,22 @@ export interface DialogRootProps {
    * cannot be server-rendered).
    */
   defaultOpen?: boolean;
-  /**
-   * Requests only. Awaited for `true` (the dialog opens when it resolves and the content has
+  /** Requests. Awaited for `true` (the dialog opens when it resolves and the content has
    * rendered) and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form`
    * submit or settled action, a foreign close command: the dialog closes with
    * `details.returnValue` when it resolves, with a view transition if `transition` is set; a
-   * controlled parent that keeps `open` vetoes it). Never called for a dismissal. May be a
-   * Server Function. Rejections are reported (conventions 2.4).
+   * controlled parent that keeps `open` vetoes it). Without `onOpenChange` it is
+   * told a dismissal too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, DialogOpenChangeDetails>;
-  /**
-   * Facts only: the dialog was closed without the library performing the close (Escape,
+  /** Facts: the dialog was closed without the library performing the close (Escape,
    * Android back, a click outside, script). Called synchronously with `false`, outside any
    * Transition, not awaited; `details.returnValue` is the browser's (`""` for Escape). A
    * returned promise's rejection and a throw go to `reportError`. A controlled Root adopts it
-   * directly (`onOpenChange={setOpen}`, never wrapped in `startTransition`); a parent that
+   * directly (`onOpenChange={setOpen}`, not after an `await`); a parent that
    * keeps `open` gets the dialog re-opened, which is not a veto.
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
@@ -1170,7 +1168,7 @@ The Popup never carries `data-pending` (it is a content region, conventions 4.3)
 - **Controlled veto of an open** (parent does not adopt `true`): optimistic shows the Trigger
   open while pending, then snaps back; the dialog never opened.
 - **Controlled veto of a part-initiated close**: snap-back; the dialog stays open (a real veto,
-  2.3). **Controlled refusal of a dismissal**: re-opens at once (2.3); not a veto.
+  2.3). **Controlled refusal of a dismissal**: re-opens (2.3); not a veto.
 
 ### 4.4 Exit animations and the deferred unmount
 
@@ -1831,9 +1829,9 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    `data-open` and never shows `data-pending`; children stay mounted (`held`) → the fade ends →
    `held=false` (a normal update, 4.4) → children unmount. In Firefox `held` is never set and
    the children unmount in the fact's commit. `openChangeAction` is not called.
-5. **Escape, controlled parent refuses.** As 4, with `open` still `true` in the fact's commit:
-   the apply effect sees `C=true`, `dialog.open=false`, nothing in flight → `showModal()`
-   again, in the task of the `close` event. The user saw the dialog close and return.
+5. **Escape, controlled parent refuses.** As 4, with `open` still `true`. Once the fact counts
+   as answered (conventions 3.9.4) the apply effect sees `C=true`, `dialog.open=false`, nothing in flight → `showModal()`
+   again. The user saw the dialog close and return.
    Documented as the consequence of not adopting `false`; not a veto.
 6. **Close part with `action` (Delete confirmation), action rejects.** Click "Delete" →
    `preventDefault` (cancels the command) → the Close part's transition: `data-pending` on the

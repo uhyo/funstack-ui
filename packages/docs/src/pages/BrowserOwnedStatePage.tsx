@@ -59,7 +59,7 @@ export function BrowserOwnedStatePage() {
             id: "request-and-fact",
             term: "Request and fact",
             definition:
-              "A [request](/concepts/action-props#request) is a change that the library can still roll back. It goes to an action prop, such as `openChangeAction`. A [fact](/concepts/action-props#fact) is a change that had already happened when the library heard of it. It goes to an [`on*` handler](/concepts/action-props#on-handler), such as `onOpenChange`. [Requests and facts](#requests-and-facts) explains what this means for a popup.",
+              "A [request](/concepts/action-props#request) is a change that the library can still roll back. It goes to an action prop, such as `openChangeAction`. A [fact](/concepts/action-props#fact) is a change that had already happened when the library heard of it. It goes to an [`on*` handler](/concepts/action-props#on-handler), such as `onOpenChange`, or to the action prop if the component has no handler. [Requests and facts](#requests-and-facts) explains what this means for a popup.",
           },
           {
             id: "parts-close",
@@ -201,7 +201,8 @@ export function BrowserOwnedStatePage() {
         A <a href="#dismissal">dismissal</a> is a fact. The browser closes the element at once, and
         the library calls <code>onOpenChange(false, details)</code> synchronously in the browser's
         event. Nothing is pending and no view transition runs, so animate the exit with CSS. A close
-        that the library performs because focus has left the popup is a fact too.
+        that the library performs because focus has left the popup is a fact too. Without an{" "}
+        <code>onOpenChange</code>, the fact goes to <code>openChangeAction</code>.
       </p>
       <p>
         A dismissal cannot be a request, because the library cannot reliably hold it. For Escape and
@@ -215,50 +216,94 @@ export function BrowserOwnedStatePage() {
       <p>
         A popup that the browser opened before hydration is still a request:{" "}
         <code>{'openChangeAction(true, { reason: "platform" })'}</code>. The library can roll it
-        back by hiding the popup, and an action that loads data on open runs as usual. As a result,{" "}
-        <code>onOpenChange</code> is only ever called with <code>false</code>.
+        back by hiding the popup, and an action that loads data on open runs as usual. A fact is
+        always a close.
       </p>
-      <h4 id="controlled-open">Controlled: pass both props</h4>
+      <h4 id="controlled-open">Controlled: one callback is enough</h4>
       <p>
-        Pass the same setter to <code>openChangeAction</code> and <code>onOpenChange</code>. The
-        first adopts a request in a transition, and the second adopts a fact in an{" "}
-        <a href="/concepts/action-props#urgent-update">urgent update</a>. A controlled Root without{" "}
-        <code>onOpenChange</code> logs a warning in development.
+        Pass your setter to one of the two props. It then hears every open and close, the dismissals
+        included. A controlled Root with neither prop logs a warning in development.
+      </p>
+      <ul>
+        <li>
+          <strong>
+            <code>{"openChangeAction={setOpen}"}</code>
+          </strong>{" "}
+          asks you about requests, so you can refuse them or make them wait. It is also told about
+          facts, in an <a href="/concepts/action-props#urgent-update">urgent update</a>. Nothing is
+          pending for that call.
+        </li>
+        <li>
+          <strong>
+            <code>{"onOpenChange={setOpen}"}</code>
+          </strong>{" "}
+          makes nothing wait. The library performs a part's close at once and then tells you. An
+          open is shown when your state says <code>true</code>.
+        </li>
+      </ul>
+      <p>
+        Pass both props only if requests and facts need different code. Then{" "}
+        <code>openChangeAction</code> hears requests, and <code>onOpenChange</code> hears facts.
       </p>
       <p>
-        In <code>onOpenChange</code>, set the state directly. Do not wrap it in{" "}
-        <code>startTransition</code>, and do not set it after an <code>await</code>. If your state
-        still says <code>{"open={true}"}</code> when the browser's event has ended, the library
-        shows the popup again at once. A <code>false</code> that arrives later then closes it a
-        second time.
+        An <code>openChangeAction</code> may do work before it sets the state, such as{" "}
+        <code>{"async (open) => { await save(); setOpen(open); }"}</code>. If the user presses
+        Escape, the popup closes at once and stays closed while the promise is pending. If a Close
+        part started the same save and it is still running, Escape does not call the action again.
       </p>
       <p>
-        Keeping <code>{"open={true}"}</code> on purpose after a dismissal does not veto it. The
-        popup closes and comes back, which the user can see. To make a popup that cannot be
-        dismissed, use the component's own props for that, where it has them.
+        An <code>onOpenChange</code> must not set the state after an <code>await</code>, because the
+        library does not wait for its promise. If the state depends on asynchronous work, use{" "}
+        <code>openChangeAction</code>.
       </p>
       <p>
-        A popup that comes back this way does not take the focus. For example, focus stays on the
-        Trigger after Escape, or on the field that the user clicked. The keyboard therefore cannot
-        be trapped in the popup. The exception is a modal Dialog, which must hold focus, so focus
-        moves back inside it.
+        If you keep <code>{"open={true}"}</code> after a dismissal, the popup comes back, which the
+        user can see. The library first waits until an update of yours would have been rendered, so
+        while another action is pending, the popup comes back when that action has finished. To show
+        it again now, call <code>details.reject()</code> in <code>openChangeAction</code>. To make a
+        popup that cannot be dismissed, use the component's own props for that, where it has them.
+      </p>
+      <p>
+        A popup that comes back this way, or a popup inside it, does not take the focus from another
+        element. For example, focus stays on the Trigger after Escape, or on the field that the user
+        clicked. The keyboard therefore cannot be trapped in the popup. The exception is a modal
+        Dialog, which must hold focus, so focus moves back inside it.
+      </p>
+      <h4 id="open-in-the-url">Controlled by the URL</h4>
+      <p>
+        A popup whose <code>open</code> comes from the URL closes on Escape at once, and stays
+        closed while the router renders the new page. A router's setter, such as{" "}
+        <code>setSearchParams</code> of FUNSTACK Router, can be called in either callback.
+      </p>
+      <p>To close the popup by going back in the history, return the promise of the navigation:</p>
+      <CodeBlock>{`<Dialog.Root
+  open={searchParams.has("edit")}
+  openChangeAction={(open) => {
+    if (!open) return navigation.back().finished;
+  }}
+>`}</CodeBlock>
+      <p>
+        Do not call <code>history.back()</code> for this. It returns nothing, and the browser
+        navigates a moment later, so the library cannot know that the popup is about to close. On a
+        page that is slow to render, the popup can then appear again for a moment, for example in
+        Firefox. If the user presses Escape in that moment, the page goes back twice.
       </p>
       <h4>Uncontrolled: pass what you need</h4>
       <p>
         Use <code>openChangeAction</code> for work that opening or a part's close must wait for,
-        such as loading data. Use <code>onOpenChange</code> to observe a dismissal, for example to
-        log it. To hear about every close, pass one function to both props. Check its first
-        argument, because the action is also called with <code>true</code> when the popup opens.
+        such as loading data. Without an <code>onOpenChange</code>, it hears dismissals too. Check
+        its first argument, because it is also called with <code>true</code> when the popup opens.
+        Use <code>onOpenChange</code> alone to observe only dismissals, for example to log them.
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
           A Dialog in library mode opens through its Trigger. It closes through its Close parts and{" "}
           <code>Dialog.Form</code> after <code>openChangeAction</code> has resolved. Escape or a
-          click outside closes it at once and calls <code>onOpenChange(false, details)</code> with{" "}
-          <code>{'reason: "dismiss"'}</code>. This one is controlled, with both props:
+          click outside closes it at once, and the setter is called with <code>false</code>. This
+          one is controlled, with one callback:
         </p>
         <CodeBlock>{`const [open, setOpen] = useState(false);
-<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>`}</CodeBlock>
+<Dialog.Root open={open} openChangeAction={setOpen}>`}</CodeBlock>
         <p>
           A Dialog without <code>lightDismiss</code> ignores a click outside; Escape still closes a
           modal dialog.
@@ -346,9 +391,8 @@ export function BrowserOwnedStatePage() {
       <p>
         A press on such a Trigger while the popup is open counts as a click outside. The browser
         closes the popup before the click arrives, so the close is a{" "}
-        <a href="#dismissal">dismissal</a>: it is reported to <code>onOpenChange</code> with{" "}
-        <code>{'reason: "dismiss"'}</code>, and you cannot veto it. The click itself then does
-        nothing, so it does not open the popup again.
+        <a href="#dismissal">dismissal</a>: it has <code>{'reason: "dismiss"'}</code>, and you
+        cannot veto it. The click itself then does nothing, so it does not open the popup again.
       </p>
       <p>
         A disabled Trigger that stays focusable, with <code>aria-disabled</code>, is not an invoker

@@ -115,7 +115,11 @@ export interface MultiSelectRootProps<V extends string = string> {
     MultiSelectValueChangeDetails<InferredValue<V>>
   >;
 
-  /** Controlled open state. `undefined`: uncontrolled. */
+  /**
+   * Controlled open state. `undefined`: uncontrolled. A controlled Root needs one callback:
+   * `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every change, also
+   * when the browser closes the listbox without asking (development warns when both are missing).
+   */
   open?: boolean;
   /**
    * Initial open state when uncontrolled. Opens after hydration.
@@ -124,14 +128,18 @@ export interface MultiSelectRootProps<V extends string = string> {
    */
   defaultOpen?: boolean;
   /**
-   * Requests only: awaited for opens and for the closes the parts ask for (the Trigger,
-   * Alt+ArrowUp). Never called for a dismissal: that goes to `onOpenChange`.
+   * Requests: awaited for opens and for the closes the parts ask for (the Trigger,
+   * Alt+ArrowUp). A dismissal goes to `onOpenChange`; without
+   * that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the listbox is
+   * closed already. On a controlled Root it stays closed until a returned promise settles, and
+   * `details.reject()` shows it again.
    */
   openChangeAction?: ChangeAction<boolean, MultiSelectOpenChangeDetails>;
   /**
-   * Facts only: the listbox was closed without the library closing it on request (Escape, light
-   * dismiss, focus leaving the Trigger, another top-layer element, script). Always `false`.
-   * Called synchronously in the closing `beforetoggle` (the listbox still shown), outside any
+   * Facts: the listbox was closed without the library closing it on request (Escape, light
+   * dismiss, focus leaving the Trigger, another top-layer element, script). Always `false`,
+   * except on a controlled Root without `openChangeAction`: it is also told each open a part asks
+   * for. Called synchronously in the closing `beforetoggle` (the listbox still shown), outside any
    * Transition, and not awaited: nothing is pending.
    * Controlled: set your state **directly** here (`onOpenChange={setOpen}`). May return a
    * promise; a rejection or a throw goes to `reportError`.

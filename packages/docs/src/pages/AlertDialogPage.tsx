@@ -112,7 +112,7 @@ export function AlertDialogPage() {
       </p>
       <p>
         If a dialog must not go away, such as "your session has expired", control it. If you keep{" "}
-        <code>open</code> after <code>onOpenChange(false)</code>, the dialog is shown again at once.
+        <code>open</code> after <code>onOpenChange(false)</code>, the dialog is shown again.
       </p>
       <h4 id="where-the-work-goes">Where the confirmed work goes</h4>
       <p>
@@ -206,7 +206,7 @@ export function AlertDialogPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `onOpenChange` too, because Escape closes the dialog without asking. Without it, a warning is logged in development.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because Escape closes the dialog without asking.",
           },
           {
             name: "defaultOpen",
@@ -225,7 +225,7 @@ export function AlertDialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`). On a controlled Root without an `openChangeAction`, it also reports a close by a part, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "children",
@@ -526,7 +526,7 @@ export function AlertDialogPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape is a fact that `onOpenChange` reports.\n\nCancel and Escape both mean "no", but reach you through different props. To hear every "no", pass the same function to both.'
+          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape is a fact that `onOpenChange` reports.\n\nCancel and Escape both mean "no". An `openChangeAction` without an `onOpenChange` hears both.'
         }
       />
 
@@ -642,11 +642,13 @@ export function AlertDialogPage() {
           Cancel unavailable while the work runs.
         </li>
         <li>
-          An <code>AlertDialog.Trigger</code> does nothing, and logs a warning in development.
+          An <code>AlertDialog.Trigger</code> calls <code>onOpenChange(true)</code> in the click. An
+          open that must wait for work needs an <code>openChangeAction</code>.
         </li>
       </ul>
       <p>
-        If you add <code>{"openChangeAction={setConfirming}"}</code>, you can refuse a Cancel.
+        If you pass <code>{"openChangeAction={setConfirming}"}</code> instead, you can refuse a
+        Cancel.
       </p>
       <h4>Confirm before closing an editor</h4>
       <p>

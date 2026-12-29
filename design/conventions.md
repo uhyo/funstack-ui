@@ -1266,8 +1266,8 @@ The contract:
 6. **Owner gone** (unmounted or hidden when the action settles): no effect, and no report.
 7. **Controlled mode.** The parent's prop is the truth, as always. `reject()` there equals
    "resolve without adopting" for the state, and it is still what keeps a trigger's container
-   open. When `openChangeAction` is told a fact (3.9.1) there is nothing to refuse: `reject()`
-   does nothing there and warns in development. A parent that adopts the value and also calls `reject()` gets the value it adopted.
+   open. When `openChangeAction` is told a fact (3.9.1) the popup has closed already, and
+   `reject()` shows it again now instead of when the parent's update would have committed (3.9.4). A parent that adopts the value and also calls `reject()` gets the value it adopted.
 8. **Not on handlers.** An `on*` handler reports a fact (2.1) and its `details` has no
    `reject`: the type is `Details`, not `Details & Rejectable`, and the property is `undefined`
    at run time.
@@ -2250,7 +2250,7 @@ can delay or roll it back. The boundary:
 | Examples | Toggle `pressed`, Tabs `value`, Accordion `value` in the JS variant, Collapsible `open` in library mode | Tooltip/Popover `open`, `<details open>` in the static (JS-free) mode of Accordion and Collapsible, `<dialog open>`; the Toast region (`popover="manual"`), which the library shows and hides in both directions, driven by the urgent queue, and never notifies: it has no `openChangeAction` because nothing a consumer could do with "the region opened" exists |
 | Who changes it | The library, inside its transition | The browser (top layer, light dismiss, `interestfor`, find-in-page) |
 | Optimistic source | `useOptimistic` | The DOM itself. An ARIA attribute on another element that must report it to assistive technology (`aria-expanded` on a non-button overlay Trigger render or the Combobox Input; a `<button>` Trigger renders none, its `popovertarget` exposes the state) renders an urgent `useState` mirror written from the platform event (`toggle`, reading `:popover-open`), never transition state |
-| `xChangeAction` | Can be awaited; the UI waits for it | Requests only (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, reported to the `on*` handler (`onOpenChange`) synchronously in the platform event (a popover's closing `beforetoggle`, a dialog's `close`; 3.9.2.1), outside any transition, not awaited |
+| `xChangeAction` | Can be awaited; the UI waits for it | Requests (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, told to the `on*` handler (`onOpenChange`), or to `openChangeAction` when it is the only callback (3.9.1), synchronously in the platform event (a popover's closing `beforetoggle`, a dialog's `close`; 3.9.2.1), outside any transition, not awaited |
 | Controlled mode | React value is the source of truth | React value is re-applied to the DOM after every commit once nothing is in flight (`showPopover()` / `hidePopover()`, `showModal()` / `close()`); a parent that keeps `open={true}` after a fact gets the popup re-shown in the fact's own commit. It follows the browser, it does not gate it |
 | Pending | `data-pending` while the action runs | `data-pending` while a request runs; a fact never pends (the open/close itself is already done) |
 | Server Components | Only through Server Functions as actions | Uncontrolled form needs no behaviour JS; the part may still be a client module (section 7.3) |
@@ -4920,7 +4920,7 @@ The nine owners of an overlay's `open` (the list of 2.1), with `state: "open"`:
 | `kind` | Emitted | `value` |
 | --- | --- | --- |
 | `"request"` | Every dispatch of the Root (3.9): an open, and a close a part asks for (Trigger, item, Close, Form, a key), a popup found open at hydration (3.9.12), a close the library holds (`reason: "dismiss"`, 3.9.2). With or without `openChangeAction`. | `true` or `false` |
-| `"fact"` | Every fact (3.9.2): Escape, light dismiss, focus leaving, a swipe, a consumer's own invoker; a part's close on a controlled Root without `openChangeAction` (3.9.14). With or without `onOpenChange`. | `false` |
+| `"fact"` | Every fact (3.9.2): Escape, light dismiss, focus leaving, a swipe, a consumer's own invoker; a part's close on a controlled Root without `openChangeAction` (3.9.14). Whichever callback hears it, if any. | `false` |
 | `"fact"` | A Root in JS-free mode (3.9.11), after hydration: every open and every close the browser performed (16.6). | `true` or `false` |
 
 `component` is the namespace the consumer imported: an `AlertDialog` and a `Drawer` report their

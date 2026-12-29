@@ -412,12 +412,13 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
           </li>
           <li>
             Pressing Escape and clicking outside are facts. The browser has already hidden the popup
-            when <code>onOpenChange</code> is called with <code>false</code>.
+            when your callback is called with <code>false</code>: <code>onOpenChange</code>, or{" "}
+            <code>openChangeAction</code> if there is no <code>onOpenChange</code>.
           </li>
         </ul>
-        <p>A controlled Popover adopts both with the same setter:</p>
+        <p>A controlled Popover hears both through one setter:</p>
         <CodeBlock>{`const [open, setOpen] = useState(false);
-<Popover.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>`}</CodeBlock>
+<Popover.Root open={open} openChangeAction={setOpen}>`}</CodeBlock>
         <p>
           <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a> explains
           what each one does to the popup.
@@ -1007,9 +1008,8 @@ checkedChangeAction={async (checked) => {
           <code>{"<ViewTransition>"}</code>, because it is not a React transition.
         </li>
         <li>
-          Trigger parts, and keys that open the popup, do nothing. In development, a warning says
-          so. If you want a Trigger, add <code>{"openChangeAction={setOpen}"}</code>. The Close
-          parts are then requests again.
+          An open cannot wait for work. A Trigger, or a key that opens the popup, calls{" "}
+          <code>onOpenChange(true)</code> in the event, and the popup opens when your state says so.
         </li>
       </ul>
       <h4 id="urgent-from-part">Open, close or navigate from another part</h4>
@@ -1118,8 +1118,8 @@ useEffect(() => {
             </a>
           </strong>
           , where the component has one. A handler never waits, but it reports facts only. For
-          example, <code>onOpenChange</code> is called when the user presses Escape, but not when
-          the popup opens.
+          example, an <code>onOpenChange</code> next to an <code>openChangeAction</code> is called
+          when the user presses Escape, but not when the popup opens.
         </li>
         <li>
           <strong>

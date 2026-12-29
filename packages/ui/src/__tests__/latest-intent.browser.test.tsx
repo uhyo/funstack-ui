@@ -432,7 +432,7 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
       $("opener")!.click();
       expect(await within(isOpen, AT_ONCE_MS + 300)).not.toBeNull();
       expect(
-        errors.mock.calls.filter(([m]) => String(m).includes("an open was requested")),
+        errors.mock.calls.filter(([m]) => String(m).includes("`open` is set without")),
       ).toHaveLength(0);
       view.unmount();
     });

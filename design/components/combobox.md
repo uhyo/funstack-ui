@@ -435,9 +435,9 @@ export interface ComboboxRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** As Popover, requests only: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Never called for a dismissal. */
+  /** As Popover, requests: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Without `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
-  /** As Popover, facts only: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Always `false`; synchronous, not awaited (5.6). */
+  /** As Popover, facts: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Synchronous, not awaited (5.6). A controlled Root without `openChangeAction` is told every change (conventions 3.9.14). */
   onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
@@ -940,7 +940,7 @@ decided by CI); Shift+click, Shift+arrows and the double click still select.
 
 As Popover 2.5 / 4.3 with the combobox's words: a controlled parent that refuses an open gets a
 snap-back of `aria-expanded`; one that refuses the close after an accepted option keeps the
-listbox open (a real veto); one that refuses a dismissal gets it re-opened at once, with the
+listbox open (a real veto); one that refuses a dismissal gets it re-opened, with the
 input still focused (not a veto; conventions 3.9.4). Overlapping
 value dispatches (a pick, the listbox opened again, another pick before the first save
 settled) follow latest intent; `data-pending` and `data-selected` move to the latest
@@ -985,7 +985,7 @@ dismisses; conventions 3.9).
   value's ever closes or opens the listbox afterwards.
 - `aria-expanded` on the Input is the `shown` mirror; `data-open` on Input and Trigger is
   optimistic (conventions 3.9.7).
-- Controlled `open` with a refusing parent: the listbox re-opens at once after Escape, with the
+- Controlled `open` with a refusing parent: the listbox re-opens after Escape, with the
   input still focused. Controlled `open` on a Combobox is rare; it needs
   `onOpenChange={setOpen}` (development warns without it).
 - `onInputValueChange` follows the handler rule (conventions 2.1): it may return a promise,
@@ -1335,7 +1335,7 @@ focused. Screen-reader pass (NVDA, JAWS, VoiceOver) in the example app before le
 
 Development warnings: an Option outside a List; a List outside a Popup; a part outside a Root
 (throws, as every component); two Options with one value; `value` / `defaultValue` set with no
-text prop (2.2); `open` without `onOpenChange` (a promise returned from `onInputValueChange`
+text prop (2.2); `open` with neither callback (a promise returned from `onInputValueChange`
 does not warn, conventions 2.1); a Trigger with
 no accessible name; a List with no `Label` and no `aria-label`; a `render` element of the wrong
 kind (section 1); `transition` toggled between `undefined` and a value (conventions 5.1).

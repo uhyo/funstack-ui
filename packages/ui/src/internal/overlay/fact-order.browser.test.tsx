@@ -537,9 +537,9 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
   // microtasks run mid-hide in every engine (Playwright's Firefox defers them for Escape). The
   // Activity hide's step out leaves the hide alone; the end-of-hide check armed at the
   // `beforetoggle` (#308, conventions 3.9.2.1) ends its wait while the Popover is hidden, so the
-  // reveal's commit shows the refused fact again, quietly. (The step-out guard is pinned by the
+  // refused fact is shown again after the reveal, quietly. (The step-out guard is pinned by the
   // "reveals it in a microtask" rows below; this one can no longer reach it.)
-  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again in the reveal's commit (#304, #308)", async () => {
+  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304, #308)", async () => {
     const fact = vi.fn<Handler>();
     let reveal: () => void = () => {};
     function Hiding() {
@@ -575,10 +575,11 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     await flushFor(50);
     expect(shown("popup")).toBe(false);
     const active = document.activeElement;
-    act(() => reveal());
-    // The wait ended while hidden: the reveal's commit shows the refused fact again, and the
-    // return moves no focus.
-    expect(shown("popup")).toBe(true);
+    // Awaited: a synchronous `act` leaves React's deferred render in its finished queue.
+    await act(async () => reveal());
+    // The wait for the hide ended while hidden; the parent's answer counts as given soon after the
+    // reveal (3.9.4). The return moves no focus.
+    await settle(() => expect(shown("popup")).toBe(true));
     expect(document.activeElement).toBe(active);
     await quietPeriod(100, "a second fact, a late hide");
     expect(shown("popup")).toBe(true);

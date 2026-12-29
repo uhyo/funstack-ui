@@ -26382,3 +26382,103 @@ Tests: `held-request.test.tsx` and `held-request.browser.test.tsx` use a real pe
 count, because only then does React hold anything: FUNSTACK Router, `startTransition`, a wrapped
 dispatch and an ordinary `setState`, on Toggle, Tabs, CheckboxGroup, Dialog, Popover and a Menu item,
 and 400 random sequences with parents that adopt, wait or refuse.
+
+## 2026-12-29, #329 step 4: one callback is enough for a controlled overlay, implemented
+
+`dev/329-4`. As designed in the entry "#329: good by default", with these amendments. "The design" is
+that entry and the text it amended.
+
+1. **A fact told to `openChangeAction` waits for the promise before it re-opens** (3.9.1, 3.9.4). The
+   design said that the promise is not awaited, and that a parent which sets its state after an
+   `await` gets the popup back until then. With one callback that is the ordinary
+   `async (open) => { await save(); setOpen(open) }`: on Escape the popup would have closed, come
+   back for the length of the save, and closed again. Now it stays hidden, and is shown again only if
+   the parent has answered and kept `open`. The promise is still not counted and nothing is pending.
+   Not taken: treating the fact as adopted (committed `false`), which unmounts the content that a
+   refusing parent brings back.
+2. **The callback runs in React's action scope for a fact** (3.9.1), so that a `useOptimistic` in it
+   does not log an error on Escape only.
+3. **`onOpenChange` alone is told a close before the popup was ever shown** (3.9.14 item 4). The
+   design said that nothing happens. The parent had adopted an open whose content was loading, so a
+   second click on the Trigger, or the pointer leaving a hover card's link, was lost and the popup
+   appeared anyway.
+4. **Asking again** (new 3.9.5.1). While another action is pending, a controlled Dialog whose parent
+   refused a close ignored every later click on Close until that action settled: the kept request
+   of step 3 counted as intended.
+5. **A form holds repeats while the close it asked for is awaited** (field-form.md 3.6).
+6. **When a kept request is answered** is judged by the controlled value, not by the value under an
+   older pending patch (`use-controllable-action.ts`). With an awaited change to X in flight and then
+   a synchronous one to X, whose parent used `startTransition`, the second lost its place on screen
+   when the first failed.
+
+The prototype called HoverCard's action twice around the focus return. That was an open and a fact,
+not one fact twice; each change is told once, and rows assert it for every owner.
+
+Known limits, not changed:
+
+- A parent that only starts a transition for a dismissal and returns nothing (a router that owns
+  `open`) may still see the popup come back until the transition lands (3.9.4).
+- A close that is refused synchronously while another action is pending holds a form's repeats
+  until that action settles.
+
+Existing rows that changed, by reason: the warning needs both callbacks missing (five rows); a
+controlled Root with `onOpenChange` alone is told an open instead of dropping it (five rows, the #256 and
+#325 rows about dropped opens); `openChangeAction` alone hears the dismissal (seven rows in HoverCard,
+Menu, Dialog and the layer gate).
+
+## 2026-12-29, #329 step 4: the end of the wait for a parent's answer has two steps
+
+`dev/329-4`. Corrects point 1 of the entry above (3.9.4). The wait ended in one transition, on the
+assumption that it commits with, or after, the parent's own `startTransition(() => setOpen(false))`.
+CI found that it does not always: two updates in separate microtasks get separate lanes, React
+renders the lowest lane first, and the ten lanes are handed out in turn, so on one lane in ten the
+later update commits first and the popup was shown again for a moment (measured in Chromium and
+Firefox). The wait now ends in a deferred value after that transition. Rows: every lane in turn, for
+every owner in jsdom and for Popover in the browsers, and one with a real held save, which is what
+the transition step is for.
+
+## 2026-12-29, #329 step 4, review: every fact waits for the parent's answer
+
+`dev/329-4`. Decided by the team lead after the review. Corrects points 1 and 4 and the first known
+limit of the entry "one callback is enough for a controlled overlay, implemented".
+
+1. **Asking again is removed** (3.9.5.1, now a paragraph of 3.9.5). It could not tell a refusal from an
+   answer that the pending action holds: with `history.back()`, two clicks on Close went back two pages.
+   `details.reject()` marks a refusal, and then the next click asks.
+2. **A fact is unanswered until `open` changes or the parent's update would have committed** (3.9.4), for
+   both callbacks and with no promise needed. Before, a popup whose `open` is in the URL came back
+   after Escape until the router had rendered, and for as long as a save was pending. The rule "the
+   callback must write state directly" is gone; "not after an `await` in `onOpenChange`" is left. The
+   cost: a parent that refuses while another action is pending gets the popup back when that settles.
+3. **`details.reject()` for a dismissal shows the popup again now** (3.9.1). It was a no-op with a
+   development warning, which is deleted.
+4. **No second call for one close** (3.9.5). Close and then Escape, with one awaited callback, ran its
+   save twice.
+5. **`history.back()` is a documented limit.** Firefox navigates 10 to 25 ms after the call, so on a slow
+   page the wait ends first. Not taken: waiting 100 ms before a refusal counts, a guess that makes
+   every refusal slower and fails on a slower page. The recommended form returns
+   `navigation.back().finished`.
+
+Not changed: with `transition="auto"` or a type map, no document view transition runs for an awaited
+dismissal. The reviewer had measured extra ones with `transition={true}`, which is not a value of the prop.
+
+Existing rows that changed, by reason: late adoption in a transition never shows the popup again (three
+owners); a refusing parent waits for the pending action (3.9.4 rows on the event path); a dismissal
+during an awaited close is one call, not two; `reject()` for a dismissal shows the popup instead of
+warning; the rows about asking again. Two consequences for what is inside or around the popup, also in
+rows: a layer that the parent keeps open stays hidden for some commits, so a dialog or popover inside it
+steps out and comes back (no callback is called), where it used to stay in the top layer; and a popover whose
+`<Activity>` hides with the fact comes back shortly after the reveal, not in its commit. New:
+`dismissal-answer.browser.test.tsx`.
+
+## 2026-12-29, #329 step 4, second review: a refused re-open is quiet for the popups inside it too
+
+`dev/329-4`. Decided by the team lead after the re-check of the entry above (3.9.4, nested-popups.md 8.2).
+Since a refused popup stays hidden for some commits, what is inside it steps out and comes back with
+it, and that return ran a normal show: a non-modal Dialog in a Popover took the focus, and the keys, from
+a text field the user had gone to. The re-open now passes its quietness on, as a return after a boundary
+does.
+
+New with it: focus goes back into the popup if it was in there and has gone nowhere since. A press on the
+empty page used to leave it on `<body>`. After Escape nothing changes, because the dismissal moves focus to
+the Trigger. Rows: `refused-return-focus.browser.test.tsx`.

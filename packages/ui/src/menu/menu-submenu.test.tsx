@@ -469,7 +469,8 @@ describe("submenus", () => {
       expect(isOpen(sub())).toBe(false);
       await advance(500);
       expect(isOpen(sub())).toBe(false);
-      expect(subAction.mock.calls.map(([next]) => next)).toEqual([true]);
+      // The hover open, then the dismissal, told to the only callback (conventions 3.9.1).
+      expect(subAction.mock.calls.map(([next]) => next)).toEqual([true, false]);
       expect(isOpen()).toBe(true);
     });
 

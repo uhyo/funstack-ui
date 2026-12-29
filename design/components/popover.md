@@ -156,8 +156,8 @@ is Chromium-only (Chromium places the popup after its `source` wherever it is in
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
 | Trigger open state | exposed by the browser from the popover (`popoverTarget`); `data-open` DOM-synced from `toggle` after hydration (section 9) | exposed by the browser likewise; `data-open` React-rendered (optimistic); `aria-expanded` only on a non-button `render`, from the Root's `shown` mirror |
 | `data-open`, `data-pending` on Trigger | never emitted | emitted |
-| `openChangeAction` | n/a | requests only: awaited for `true` and for part-initiated `false` |
-| `onOpenChange` | n/a | facts only: called synchronously for a dismissal, not awaited |
+| `openChangeAction` | n/a | requests: awaited for `true` and for part-initiated `false`; told dismissals too when it is the only callback (conventions 3.9.1) |
+| `onOpenChange` | n/a | facts: called synchronously for a dismissal, not awaited; on a controlled Root without `openChangeAction` every change (conventions 3.9.14) |
 | Works before hydration | yes | the native open happens; the library reconciles on mount (2.4) |
 | `transition` on Popup | accepted, no effect, dev warning | yes |
 
@@ -326,7 +326,7 @@ focus a button such as Safari on macOS, a script `click()`).
 **A controlled parent that refuses a dismissal.** The popup is already closed when
 `onOpenChange(false)` is called. If the parent keeps `open={true}`, the apply effect re-shows
 the popup in the fact's own commit, without moving focus (conventions 3.9.4); a controlled Root
-without `onOpenChange` warns in development. This is not a veto. A controlled parent that
+with neither callback warns in development. This is not a veto. A controlled parent that
 refuses a **part-initiated** close (keeps `open={true}` after a Trigger or Close click) gets a
 plain snap-back: nothing was hidden, the Trigger's `data-open` returns, the popup stays open.
 That is a real veto, because the close was library-owned; the docs say so and show the usual
@@ -702,22 +702,20 @@ export interface PopoverRootProps {
    * attribute for an open popover).
    */
   defaultOpen?: boolean;
-  /**
-   * Requests only. Awaited for `true` (the popover opens when it resolves and the content has
+  /** Requests. Awaited for `true` (the popover opens when it resolves and the content has
    * rendered) and for a `false` the user asked a part for (Trigger, Close: the popover hides
-   * when it resolves, with a view transition if `transition` is set). Never called for a
-   * dismissal. May be a Server Function. Rejections are reported (conventions 2.4).
+   * when it resolves, with a view transition if `transition` is set). Without
+   * `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, PopoverOpenChangeDetails>;
-  /**
-   * Facts only: the popover was closed without the library performing the close (Escape, a
+  /** Facts: the popover was closed without the library performing the close (Escape, a
    * click outside, a foreign invoker, script). Called synchronously with `false`, outside any
    * Transition, not awaited; a returned promise's rejection and a throw go to `reportError`.
-   * A controlled Root adopts it directly (`onOpenChange={setOpen}`, never wrapped in
-   * `startTransition`); a parent that keeps `open={true}` gets the popover re-shown.
+   * A controlled Root adopts it directly (`onOpenChange={setOpen}`, not after an
+   * `await`); a parent that keeps `open={true}` gets the popover re-shown.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
   children?: StateValue<ReactNode, PopoverRootState>;
@@ -1073,7 +1071,7 @@ dim it selects `.popup:has([data-pending])` (a `Close` with `action`) or styles 
   2.4).
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing opened.
 - **Controlled veto of a part-initiated close**: snap-back; the popup stays open (a real veto,
-  2.3). **Controlled refusal of a dismissal**: re-shown at once, without moving focus; not a veto.
+  2.3). **Controlled refusal of a dismissal**: re-shown (conventions 3.9.4), without moving focus; not a veto.
 
 ### 4.4 Exit animations and the deferred unmount
 

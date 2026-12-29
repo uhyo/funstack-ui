@@ -376,7 +376,7 @@ function TransitionDemo() {
         dismissals, facts: the browser closes them with the CSS exit and <code>onOpenChange</code>{" "}
         is called at once (not <code>openChangeAction</code>). With "refuse" on, the controlled
         parent keeps <code>open</code> for a part's close (snap-back, a real veto); a refused
-        dismissal re-opens at once.
+        dismissal re-opens.
       </p>
       <fieldset className="dlg-flags">
         <legend>Options</legend>

@@ -192,7 +192,7 @@ a transition, and never calls the action. It:
   for its commit (same serial, so it is dropped with that commit);
 - advances `epoch`, which is part of the returned value, so a memoised context built on it
   re-renders its parts in the fact's commit even when a controlled parent keeps its value.
-  That is how a refused dismissal is re-shown at once.
+  A refused dismissal is re-shown once it counts as answered (overlay-open-state.md 3.9.4).
 
 Only the overlay Roots call it.
 
@@ -452,6 +452,7 @@ packages/ui/src/internal/
     pending-actions.ts    # conventions 2.3.1: the count of awaited actions on globalThis; directive-free
     use-dispatch-check.ts # conventions 2.3.1: the development error for a useActionState dispatch passed as an action prop
     call-action.ts        # callAction: runs an action, settles its `details`, counts it while pending, and tells a refusal (`reject()`, `keepDraft()`, a rejection kept as a draft) from a failure; chainAction, a follow-up that stays synchronous after a synchronous action; ActionRefusal, failureOf; directive-free
+    tell-action.ts        # tellAction: calls `openChangeAction` with a fact (overlay-open-state.md 3.9.1): in the event, in React's action scope, not counted, `reject()` calls the caller's `onReject`
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it

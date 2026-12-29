@@ -408,19 +408,18 @@ export interface HoverCardRootState {
 }
 
 export interface HoverCardRootProps {
-  /** Controlled open state. A controlled Root needs `onOpenChange` too (conventions 3.9.13). */
+  /** Controlled open state. A controlled Root needs one of the two callbacks (conventions 3.9.13). */
   open?: boolean;
   /** Initial open state when uncontrolled. Shown after hydration. Default `false`. */
   defaultOpen?: boolean;
-  /**
-   * Requests only. Awaited for `true` when the user shows interest: the card appears when it
+  /** Requests. Awaited for `true` when the user shows interest: the card appears when it
    * resolves and the content has rendered. Called with `false` only to cancel an open that has
-   * not appeared yet (the user moved on). Never called for the close of a shown card. May be a
-   * Server Function. Rejections are reported (conventions 2.4).
+   * not appeared yet (the user moved on). Without `onOpenChange` it is told the
+   * close of a shown card too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
-  /**
-   * Facts only: the card was closed (lost interest, Escape, a press outside). Always `false`.
+  /** Facts: the card was closed (lost interest, Escape, a press outside). A controlled Root without
+   * `openChangeAction` is told an open the user's interest asks for too (conventions 3.9.14).
    * Called synchronously, outside any Transition, not awaited. A controlled Root adopts it
    * directly (`onOpenChange={setOpen}`); a parent that keeps `open={true}` gets the card
    * re-shown.
@@ -584,7 +583,7 @@ designs will leave it unstyled.
   link stays.
 - **`onOpenChange` throws or rejects**: `reportError`.
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing appears.
-- **Controlled refusal of a close**: the card is re-shown at once without moving focus
+- **Controlled refusal of a close**: the card is re-shown without moving focus
   (conventions 3.9.4). Not a veto. `open` with `onOpenChange={() => {}}` is the way to pin a
   card open while styling it.
 
@@ -679,7 +678,7 @@ card offers, the action buttons included, must also exist where the link leads. 
 this first.
 
 Development warnings (once per instance): the mounted Trigger is not focusable; a controlled
-Root without `onOpenChange` (conventions 3.9.13); a Popup or Trigger mounted without a Root
+Root with neither callback (conventions 3.9.13); a Popup or Trigger mounted without a Root
 (throws).
 
 **Touch.** The JS path ignores `pointerType === "touch"`, and a tap moves focus without
@@ -788,7 +787,7 @@ Notation: `C` committed, `O` optimistic, `P` pending. Uncontrolled, JS path, `ma
    (conventions 2.4) and the link stays. With the fetch in the content and an Error Boundary
    inside the Popup instead (section 5), the card opens showing that boundary's fallback.
 8. **A controlled parent refuses the close.** As 4, with `open={true}` kept: the popup is hidden
-   for a task and re-shown in the fact's commit, without focus movement. It then stays until
+   and, once the fact counts as answered (conventions 3.9.4), re-shown, without focus movement. It then stays until
    the parent changes `open`.
 9. **Flagged path, Chromium.** Hover → after `interest-delay-start` the platform fires
    `interest` and tries to show → `beforetoggle` cancelled → `requestOpen` → as 1. The pointer
@@ -855,12 +854,12 @@ const [open, setOpen] = useState(false);
 ```
 
 `setOpen` in the action is a transition update, in the handler an urgent one (conventions
-3.9.1). Never wrap the handler's update in `startTransition`.
+3.9.1). The handler's update does not come after an `await` (3.9.4).
 
-A controlled HoverCard needs `openChangeAction` to open by interest: without it every open the
-Trigger asks for (hover, focus) is dropped, with the development warning of conventions 3.9.14
-once per Root, because the library cannot ask and cannot show a card whose content the parent
-has not mounted. `open` + `onOpenChange` alone is a card the parent opens itself.
+Either callback alone is enough (conventions 3.9.1, 3.9.14): `openChangeAction={setOpen}` is told the
+close too, and `onOpenChange={setOpen}` is told the open that hover or focus asks for. When the
+pointer leaves while the content of an adopted open is still loading, `onOpenChange(false)` takes the
+open back.
 
 ### 11.5 Both flags
 

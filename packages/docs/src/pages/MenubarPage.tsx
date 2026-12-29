@@ -295,7 +295,7 @@ import { Menubar } from "@funstack/ui/menubar";
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The browser shows one menu at a time, and handles Escape and light dismiss. A switch is a dismissal of the old menu, which its `onOpenChange` reports. A controlled `Menu.Root` in a bar therefore needs `onOpenChange`. If you keep `open={true}` after a switch, the old menu is shown again, and the new one is hidden."
+          "The browser shows one menu at a time, and handles Escape and light dismiss. A switch is a dismissal of the old menu, which its `onOpenChange` reports, or its `openChangeAction` if there is no `onOpenChange`. If you keep `open={true}` after a switch, the old menu is shown again, and the new one is hidden."
         }
       />
 

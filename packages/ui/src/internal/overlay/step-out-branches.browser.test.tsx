@@ -168,97 +168,112 @@ describe("the closing walk passes through a layer that does not close with it (L
   }
 });
 
+type Refusal = (open: boolean, details: { reject: () => void }) => void;
+
 describe("a dialog inside a layer that is shown again is passed through, not stepped out (LG2, AO9)", () => {
-  it("a non-modal Dialog in a Popover whose dismissal the parent refused: no close event, still open, no call", async () => {
-    // The press outside hides the Popover (a fact), the parent keeps `open`, and the refused
-    // re-open shows it again in the fact's own commit. The step out before that show is for the
-    // popovers inside (the show would hide them); the dialog, which no show hides, stays open.
-    const onOuter = vi.fn<OnOpenChange>();
-    const onDialog = vi.fn<OnOpenChange>();
-    render(
-      <>
-        <button type="button" data-testid="outside" style={{ margin: 200 }}>
-          Outside
-        </button>
-        <Popover.Root open onOpenChange={onOuter}>
-          <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
-          <Popover.Popup data-testid="outer">
-            <Popover.Title>Filters</Popover.Title>
-            <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
-              <Dialog.Trigger data-testid="dialog-trigger">Details</Dialog.Trigger>
-              <Dialog.Popup data-testid="dialog">
+  // `details.reject()`: shown again in the fact's own commit. A parent that only keeps `open` gets the
+  // layer back some commits later (conventions 3.9.4); the layer is hidden meanwhile, so what is
+  // inside steps out and comes back. Nobody is told either way.
+  for (const how of ["reject()", "keeps `open`"] as const) {
+    const refusal = () =>
+      vi.fn<Refusal>((_open, details) => {
+        if (how === "reject()") details.reject();
+      });
+    it(`a non-modal Dialog in a Popover whose dismissal the parent refused (${how}): still open, no call`, async () => {
+      // The press outside hides the Popover (a fact), and the parent refuses. The step out before that show is for the
+      // popovers inside (the show would hide them); the dialog, which no show hides, stays open.
+      const onOuter = refusal();
+      const onDialog = vi.fn<OnOpenChange>();
+      render(
+        <>
+          <button type="button" data-testid="outside" style={{ margin: 200 }}>
+            Outside
+          </button>
+          <Popover.Root open openChangeAction={onOuter}>
+            <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
+            <Popover.Popup data-testid="outer">
+              <Popover.Title>Filters</Popover.Title>
+              <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
+                <Dialog.Trigger data-testid="dialog-trigger">Details</Dialog.Trigger>
+                <Dialog.Popup data-testid="dialog">
+                  <Dialog.Title>Details</Dialog.Title>
+                </Dialog.Popup>
+              </Dialog.Root>
+            </Popover.Popup>
+          </Popover.Root>
+        </>,
+      );
+      await settle(() => expect(isShown(query("dialog"))).toBe(true));
+      const closes = countCloses(byId("dialog"));
+      await userEvent.click(byId("outside"));
+      await settle(() => expect(onOuter).toHaveBeenCalledTimes(1));
+      await settle(() => {
+        expect(isShown(byId("outer"))).toBe(true);
+        expect(isShown(byId("dialog"))).toBe(true);
+      });
+      await flushFor(50);
+      expect(isShown(byId("dialog"))).toBe(true);
+      if (how === "reject()") expect(closes.count()).toBe(0);
+      expect(onDialog).not.toHaveBeenCalled();
+    });
+
+    it(`a Popover in a non-modal Dialog in a modal Dialog, its close refused (${how}): both still open, no call`, async () => {
+      // A script closes the outer dialog (a fact; `close()` closes neither the dialog nor the
+      // popover inside). The parent keeps it open: its show steps the popover out (through the
+      // middle dialog, which is passed through), then re-joins what is inside, through the middle
+      // dialog that is still shown, so the popover is shown again.
+      const onOuter = refusal();
+      const onMiddle = vi.fn<OnOpenChange>();
+      const onInner = vi.fn<OnOpenChange>();
+      render(
+        <Dialog.Root open openChangeAction={onOuter}>
+          <Dialog.Trigger data-testid="outer-trigger">Palette</Dialog.Trigger>
+          <Dialog.Popup data-testid="outer">
+            <Dialog.Title>Palette</Dialog.Title>
+            <Dialog.Root defaultOpen modal={false} onOpenChange={onMiddle}>
+              <Dialog.Trigger data-testid="middle-trigger">Details</Dialog.Trigger>
+              <Dialog.Popup data-testid="middle">
                 <Dialog.Title>Details</Dialog.Title>
+                <Popover.Root defaultOpen onOpenChange={onInner}>
+                  <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
+                  <Popover.Popup data-testid="inner">
+                    <Popover.Title>Dates</Popover.Title>
+                  </Popover.Popup>
+                </Popover.Root>
               </Dialog.Popup>
             </Dialog.Root>
-          </Popover.Popup>
-        </Popover.Root>
-      </>,
-    );
-    await settle(() => expect(isShown(query("dialog"))).toBe(true));
-    const closes = countCloses(byId("dialog"));
-    await userEvent.click(byId("outside"));
-    await settle(() => expect(onOuter).toHaveBeenCalledTimes(1));
-    await settle(() => expect(isShown(byId("outer"))).toBe(true));
-    await flushFor(50);
-    expect(isShown(byId("dialog"))).toBe(true);
-    expect(closes.count()).toBe(0);
-    expect(onDialog).not.toHaveBeenCalled();
-  });
-
-  it("a Popover inside a non-modal Dialog inside a modal Dialog whose close the parent refused: the popover comes back through the shown middle dialog", async () => {
-    // A script closes the outer dialog (a fact; `close()` closes neither the dialog nor the
-    // popover inside). The parent keeps it open: its show steps the popover out (through the
-    // middle dialog, which is passed through), then re-joins what is inside, through the middle
-    // dialog that is still shown, so the popover is shown again.
-    const onOuter = vi.fn<OnOpenChange>();
-    const onMiddle = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
-    render(
-      <Dialog.Root open onOpenChange={onOuter}>
-        <Dialog.Trigger data-testid="outer-trigger">Palette</Dialog.Trigger>
-        <Dialog.Popup data-testid="outer">
-          <Dialog.Title>Palette</Dialog.Title>
-          <Dialog.Root defaultOpen modal={false} onOpenChange={onMiddle}>
-            <Dialog.Trigger data-testid="middle-trigger">Details</Dialog.Trigger>
-            <Dialog.Popup data-testid="middle">
-              <Dialog.Title>Details</Dialog.Title>
-              <Popover.Root defaultOpen onOpenChange={onInner}>
-                <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
-                <Popover.Popup data-testid="inner">
-                  <Popover.Title>Dates</Popover.Title>
-                </Popover.Popup>
-              </Popover.Root>
-            </Dialog.Popup>
-          </Dialog.Root>
-        </Dialog.Popup>
-      </Dialog.Root>,
-    );
-    await settle(() => {
-      expect(isShown(query("middle"))).toBe(true);
-      expect(isShown(query("inner"))).toBe(true);
-    });
-    const middleCloses = countCloses(byId("middle"));
-    // The popover's step out and its return run in one task, so its `toggle` events coalesce
-    // into one that finds it open. Shown again only by its own run (after a `toggle` to closed
-    // re-rendered it), it would be hidden for a task.
-    const innerStates: string[] = [];
-    byId("inner").addEventListener("toggle", (event) => {
-      innerStates.push((event as ToggleEvent).newState);
-    });
-    await act(async () => (byId("outer") as HTMLDialogElement).close());
-    await settle(() => expect(onOuter).toHaveBeenCalledTimes(1));
-    await settle(() => {
-      expect(isShown(byId("outer"))).toBe(true);
+          </Dialog.Popup>
+        </Dialog.Root>,
+      );
+      await settle(() => {
+        expect(isShown(query("middle"))).toBe(true);
+        expect(isShown(query("inner"))).toBe(true);
+      });
+      const middleCloses = countCloses(byId("middle"));
+      // The popover's step out and its return run in one task, so its `toggle` events coalesce
+      // into one that finds it open. Shown again only by its own run (after a `toggle` to closed
+      // re-rendered it), it would be hidden for a task.
+      const innerStates: string[] = [];
+      byId("inner").addEventListener("toggle", (event) => {
+        innerStates.push((event as ToggleEvent).newState);
+      });
+      await act(async () => (byId("outer") as HTMLDialogElement).close());
+      await settle(() => expect(onOuter).toHaveBeenCalledTimes(1));
+      await settle(() => {
+        expect(isShown(byId("outer"))).toBe(true);
+        expect(isShown(byId("inner"))).toBe(true);
+      });
+      await flushFor(50);
+      expect(isShown(byId("middle"))).toBe(true);
       expect(isShown(byId("inner"))).toBe(true);
+      if (how === "reject()") {
+        expect(middleCloses.count()).toBe(0);
+        expect(innerStates).not.toContain("closed");
+      }
+      expect(onMiddle).not.toHaveBeenCalled();
+      expect(onInner).not.toHaveBeenCalled();
     });
-    await flushFor(50);
-    expect(isShown(byId("middle"))).toBe(true);
-    expect(isShown(byId("inner"))).toBe(true);
-    expect(middleCloses.count()).toBe(0);
-    expect(innerStates).not.toContain("closed");
-    expect(onMiddle).not.toHaveBeenCalled();
-    expect(onInner).not.toHaveBeenCalled();
-  });
+  }
 });
 
 describe("a popup still shown inside a layer that a script hid steps out at its own next run (AO2)", () => {

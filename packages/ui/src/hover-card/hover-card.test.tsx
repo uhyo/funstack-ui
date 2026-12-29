@@ -13,7 +13,7 @@
 // with the delays, `:focus-visible`, Tab into the card, Escape inside a modal dialog, and the
 // `interestfor` flag in Chromium.
 import { act, render, screen } from "@testing-library/react";
-import { Suspense, useState } from "react";
+import { Suspense, use, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -275,12 +275,14 @@ describe("Anatomy, roles and ARIA", () => {
     );
   });
 
-  it("warns for a controlled Root without onOpenChange", () => {
+  it("warns for a controlled Root with neither callback", () => {
     const errors = silenceErrors();
     render(<Harness root={{ open: false }} />);
     expect(
       errors.mock.calls.some(([m]) =>
-        String(m).includes("HoverCard.Root: `open` is set without `onOpenChange`"),
+        String(m).includes(
+          "HoverCard.Root: `open` is set without `openChangeAction` or `onOpenChange`",
+        ),
       ),
     ).toBe(true);
   });
@@ -689,12 +691,13 @@ describe("Closing: every user close is a fact", () => {
     expect(document.activeElement).toBe(trigger());
     await advance(2000);
     expect(isPopoverOpen(popup())).toBe(false);
-    expect(action).toHaveBeenCalledTimes(1);
+    // The Escape, once: the focus it returned is no open, and no second close (conventions 3.9.1).
+    expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
     // Fresh interest: focus leaves and returns.
     keyboardFocus(screen.getByRole("button", { name: "After" }));
     keyboardFocus(trigger());
     await advance(600);
-    expect(action).toHaveBeenCalledTimes(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual([true, false, true]);
   });
 
   it("Escape while the open is pending cancels it (a dismiss request)", async () => {
@@ -1337,7 +1340,8 @@ describe("Flagged path (experimental_interestFor)", () => {
     expect(document.activeElement).toBe(trigger());
     act(() => gainInterest(popup(), trigger()));
     await task();
-    expect(action).toHaveBeenCalledTimes(1);
+    // The Escape is told, once, to the only callback; the focus return's interest is not.
+    expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
     expect(isPopoverOpen(popup())).toBe(false);
   });
 
@@ -1491,30 +1495,101 @@ describeStrictStyle(
   })(),
 );
 // #256 (conventions 3.9.14): a controlled card with `open` + `onOpenChange` and no
-// `openChangeAction` has nobody to ask for an open: interest opens nothing and warns once.
+// `openChangeAction` has nobody to ask for an open: interest tells the handler.
 describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
-  it("hover and keyboard focus open nothing; the dropped open warns once", async () => {
-    const errors = silenceErrors();
+  it("hover and keyboard focus are told to onOpenChange; a parent that keeps open={false} shows nothing", async () => {
     const fact = vi.fn();
     await renderAsync(<Harness root={{ open: false, onOpenChange: fact }} />);
-    const warnings = () =>
-      errors.mock.calls.filter(([m]) => String(m).includes("an open was requested"));
-    expect(warnings()).toHaveLength(0);
     await hoverOpen();
     expect(showSpy).not.toHaveBeenCalled();
     expect(isPopoverOpen(popup())).toBe(false);
     expect(trigger()).not.toHaveAttribute("data-open");
     expect(trigger()).not.toHaveAttribute("data-pending");
-    expect(warnings()).toHaveLength(1);
-    expect(String(warnings()[0]![0])).toContain("HoverCard.Root");
+    expect(fact.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
+      [true, "activate"],
+    ]);
     pointer("pointerleave", trigger());
     await advance(400);
     keyboardFocus(trigger());
     await advance(600);
     await task();
     expect(isPopoverOpen(popup())).toBe(false);
-    expect(warnings()).toHaveLength(1);
-    expect(fact).not.toHaveBeenCalled();
+    expect(fact.mock.calls.map(([next]) => next)).toEqual([true, true]);
+  });
+
+  for (const prop of ["onOpenChange", "openChangeAction"] as const)
+    it(`one callback, ${prop}={setOpen}: hover, lost interest, Escape and a press, each told once`, async () => {
+      const heard = vi.fn<(next: boolean, details: Details) => void>();
+      function Controlled() {
+        const [open, setOpen] = useState(false);
+        const set = (next: boolean, details: Details) => {
+          heard(next, details);
+          setOpen(next);
+        };
+        return <Harness root={{ open, [prop]: set }} />;
+      }
+      await renderAsync(<Controlled />);
+      const closes = [
+        async () => {
+          pointer("pointerleave", trigger());
+          await advance(300);
+        },
+        async () => void escape(document.body),
+        async () => pointer("pointerdown", document.body),
+      ];
+      for (const [i, close] of closes.entries()) {
+        pointer("pointerleave", trigger());
+        await hoverOpen();
+        expect(isPopoverOpen(popup())).toBe(true);
+        expect(showSpy).toHaveBeenCalledTimes(i + 1);
+        await close();
+        await task();
+        expect(isPopoverOpen(popup())).toBe(false);
+        // Not shown again, and nothing more is told.
+        await advance(100);
+        expect(showSpy).toHaveBeenCalledTimes(i + 1);
+        expect(heard).toHaveBeenCalledTimes(2 * (i + 1));
+      }
+      expect(heard.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual(
+        closes.flatMap(() => [
+          [true, "activate"],
+          [false, "dismiss"],
+        ]),
+      );
+    });
+
+  it("onOpenChange alone: the pointer leaves while the content still loads, the open is taken back", async () => {
+    const heard = vi.fn<(next: boolean, details: Details) => void>();
+    const loading = deferred<string>();
+    const Loading = () => use(loading.promise);
+    function Controlled() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Harness
+          root={{
+            open,
+            onOpenChange: (next, details) => {
+              heard(next, details);
+              setOpen(next);
+            },
+          }}
+          content={<Loading />}
+        />
+      );
+    }
+    await renderAsync(<Controlled />);
+    await hoverOpen();
+    expect(isPopoverOpen(popup())).toBe(false);
+    pointer("pointerleave", trigger());
+    await advance(300);
+    await task();
+    expect(heard.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
+      [true, "activate"],
+      [false, "dismiss"],
+    ]);
+    await act(async () => loading.resolve("late"));
+    await advance(100);
+    expect(showSpy).not.toHaveBeenCalled();
   });
 
   it("the parent's own open={true} shows it", async () => {

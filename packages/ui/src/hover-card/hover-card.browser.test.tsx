@@ -371,7 +371,8 @@ describe("HoverCard (browser)", () => {
       });
       await quietPeriod(400, "no open until fresh interest");
       expect(isOpen()).toBe(false);
-      expect(openChangeAction).toHaveBeenCalledTimes(1);
+      // The open, then the press's dismissal, told to the only callback.
+      expect(openChangeAction.mock.calls.map(([next]) => next)).toEqual([true, false]);
     });
 
     it("Escape with focus inside returns focus to the link; its interest does not re-open the card", async () => {
@@ -392,8 +393,9 @@ describe("HoverCard (browser)", () => {
       expect(trigger()).toHaveFocus();
       await quietPeriod(400, "the focus return's interest must not re-open the card");
       expect(isOpen()).toBe(false);
-      // Only the open was a request: no `loseinterest` arrived before the toggle as a cancel.
-      expect(openChangeAction.mock.calls.map(([next]) => next)).toEqual([true]);
+      // The Escape is told once (conventions 3.9.1): neither the focus return nor a `loseinterest`
+      // before the toggle adds a call.
+      expect(openChangeAction.mock.calls.map(([next]) => next)).toEqual([true, false]);
     });
 
     it("both flags: Tab in, the pointer crosses the card and leaves; focus is not returned to the link and the card stays closed", async () => {

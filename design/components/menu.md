@@ -397,7 +397,7 @@ Menu-specific:
   Root gets `onOpenChange(false, { reason: "dismiss" })` (section 7, "A menu closes its
   submenus": from its own closing `beforetoggle`, or directly when the close commit already hid the
   content). A controlled
-  submenu Root needs `onOpenChange` like any other controlled Root (the library would otherwise
+  submenu Root needs one of the two callbacks like any other controlled Root (the library would otherwise
   try to show it again under a hidden parent); the development warning covers it.
 - `ContextTrigger` and `SubmenuTrigger` render optimistic `data-open` and the Root's
   `data-pending` like the Trigger. `data-context` on the Popup keeps its own rule (until the
@@ -407,7 +407,7 @@ Menu-specific:
 - `CheckboxItem` / `RadioItem` state (`checkedChangeAction`, `valueChangeAction`) is not open
   state: actions.
 - **A refused re-open runs no initial focus** (conventions 3.9.4): focus stays where the
-  dismissal put it, so a controlled Menu without `onOpenChange` cannot trap the keyboard.
+  dismissal put it, so a controlled Menu whose parent keeps `open={true}` cannot trap the keyboard.
 
 ---
 
@@ -436,14 +436,13 @@ export interface MenuRootState {
 export interface MenuRootProps {
   open?: boolean;
   defaultOpen?: boolean;
-  /**
-   * Requests only: awaited for `true` and for closes the user asks a part for (Trigger toggle,
-   * item activation, ArrowLeft). Never called for a dismissal. May be a Server Function. A
+  /** Requests: awaited for `true` and for closes the user asks a part for (Trigger toggle,
+   * item activation, ArrowLeft). Without `onOpenChange` it is told a
+   * dismissal too, not awaited (conventions 3.9.1). May be a Server Function. A
    * `setState` after your own `await` needs `startTransition`.
    */
   openChangeAction?: ChangeAction<boolean, MenuOpenChangeDetails>;
-  /**
-   * Facts only: the menu was closed without the library holding the close (Escape, click
+  /** Facts: the menu was closed without the library holding the close (Escape, click
    * outside, Tab, the parent menu closing, a foreign invoker). Called synchronously with
    * `false`, not awaited; a controlled Root adopts it directly (`onOpenChange={setOpen}`).
    * Conventions 3.9, section 2.4.
