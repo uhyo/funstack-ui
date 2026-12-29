@@ -61,16 +61,30 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   does this. A wrapper names the consumer's own prop in the `consumer` option, for the development
   messages and for the table of conventions 2.3 (a controlled owner whose consumer passed no
   action stays on the transition path).
-  The urgent path is: advance the latest-dispatch counters (and the in-flight intent, if any
-  dispatch is in flight); record the write as the urgent intent; for single-valued state
-  (or `{ whole: true }`) advance the **drop epoch**, which drops the optimistic patches of
-  dispatches in flight as `adoptFact` does, and `setInternal(next)`; with a `reducer`,
-  the change is added to the written changes and applied to the value from before the burst, in
-  dispatch order (conventions 3.3); then the companion transition below. The write is a plain `setState`: the caller must not be inside a transition scope
+  The urgent path is: record the write as the urgent intent; for single-valued state
+  (or `{ whole: true }`) `setInternal(next)`; with a `reducer`, the change applied to the
+  value in a functional update (conventions 3.3); then the companion transition below. (A call
+  can be pending here only when the action prop was removed meanwhile: the write then
+  supersedes it as `adoptFact` does.) The write is a plain `setState`: the caller must not be inside a transition scope
   (3.3). An app's action may make a dispatch of another component inside such a scope; it then
   takes the transition path (`takesEventPath`), and a write of the urgent path that must be an
   ordinary update waits until the callback has returned (`afterScope`).
 - `writes` counts the dispatches written at once. It is in the contexts of CheckboxGroup and RadioGroup, whose members must render after every dispatch to put `checked` back (a form reset).
+- **Turns** (conventions 2.5): one module of `internal/action/` keeps, per owner, whether a
+  call is unsettled and which dispatches wait (`"newest"`: a new one replaces the waiting one,
+  which resolves as replaced; `"all"`: first in, first out). `useControllableAction` uses it
+  for every action (`"newest"` without a reducer, `"all"` with one), `useActionTrigger` with
+  the option `turns` (`"newest"` for the steps of `useStepCommit`, `"all"` for TagGroup; absent
+  for a pure trigger, whose `whilePending` decides). A dispatch that waits enters the owner's
+  transition at once with its types and its optimistic update, and awaits its turn there. The
+  turn is handed out in an effect of the owner, in the commit of an ordinary state update made
+  when the call before settled, so the props read then are that commit's; when the owner's
+  effects are not connected (`useConnected`), in the settle's reaction. Given its turn, the
+  dispatch takes the path of a dispatch made now (below; the count without its own entry), with
+  the action of the latest commit, and for a reducer owner with `next` rebuilt from the value,
+  the changes that resolved meanwhile, and its own. `adoptFact` resolves every waiting
+  dispatch as replaced. In development a dispatch that has waited 10 seconds warns once per
+  owner.
 - **The pending count** (conventions 2.3.1) is kept where every action prop is called
   (`callAction`): when the consumer's function returned a thenable, the count is incremented
   and a reaction that decrements it is registered on the promise that is handed to the hook,
@@ -153,7 +167,8 @@ optimistic value is the dispatched `next`, the uncontrolled commit is the latest
 `next`): Toggle, Tabs, Select, RadioGroup, overlay `open`, Collapsible `open`, and the
 `exclusive` modes of ToggleGroup and Accordion. It passes one for set-valued state: CheckboxGroup, and ToggleGroup
 and Accordion without `exclusive`. Passing one changes two things at once: the optimistic value
-is re-based change by change, and the uncontrolled commit becomes the replay of 3.3. A reducer:
+is re-based change by change, and the uncontrolled commit applies the change instead of
+writing `next` (3.3). A reducer:
 
 - reads the change from `details` (a patch's `added` / `removed`, or `item` and `open`), not
   from `next`. It has no exception to make: an absolute dispatch is made with
@@ -161,7 +176,7 @@ is re-based change by change, and the uncontrolled commit becomes the replay of 
 - is pure and does not depend on the optimistic value at dispatch time: it runs again, later,
   against a different base;
 - is `undefined` for a mode that is single-valued, never a "replace" reducer: with a reducer
-  the dispatch would enter the replay.
+  every change would wait its turn instead of the newest (conventions 2.5).
 
 **`adoptFact(next)`** (3.9.5) is the one way a state owner takes a change it could not hold.
 It is called from the platform event's listener (an overlay's `toggle` / `close`), never inside

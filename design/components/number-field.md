@@ -254,8 +254,8 @@ page:
 - `valueChangeAction` resolving changes no library state; it is the preview channel.
 - A typed value that is invalid at its commit is not written: the text stays a draft and the
   value before the gesture stays the saved one (4.1; conventions 3.3.1).
-- Overlapping gestures (a key press while a save is pending, typing and committing again)
-  follow latest intent.
+- A gesture while a save is pending (a key press, typing and committing again) waits for that
+  save, and of several the newest (conventions 2.5).
 
 ### 2.4 Step, commit, and the `"dismiss"` revert
 
@@ -664,9 +664,9 @@ feature and is not designed. Product-owner item 9.
 - A step to the shown value dispatches nothing; a commit whose value equals the gesture's start
   dispatches nothing (a hold that returns to its start value, `+` then `−`, fired steps and no
   commit).
-- Typing while a commit is pending is urgent and unaffected; the next commit supersedes the
-  pending one (latest intent, conventions 2.5). A step while a commit is pending shows `live`
-  at once and its commit supersedes too.
+- Typing while a commit is pending is urgent and unaffected; the next commit waits for the
+  pending one (conventions 2.5). A step while a commit is pending shows `live`
+  at once and its commit waits too.
 - A hold while a step transition from a slow `valueChangeAction` is pending: ticks keep
   dispatching steps (each its own run); the input follows `live`; `data-pending` stays on.
 - Two commits resolved out of order: the latest dispatched wins the uncontrolled write; the

@@ -80,6 +80,17 @@ It is not a request:
 - a throw or a rejected promise is the action prop's failure and is reported as one
   (conventions 2.4); there is nothing to roll back.
 
+A fact is told at the action's turn (conventions 2.5 rule 9): while a call of
+`openChangeAction` is unsettled (an open that awaits a load), the telling waits for it, and the
+popup, which the browser has closed, is not shown again meanwhile (3.9.4). So an action that
+ends with `setOpen(open)` ends on the dismissal.
+
+**Requests take turns too.** A Close part pressed while `openChangeAction(true)` is unsettled
+hides the popup at once; `openChangeAction(false)` is called when the open has settled. A
+re-open made in that time replaces the waiting close, and neither is called. Calling the close
+at once, next to the open, would let the open's `setOpen(true)` land last and show the popup
+again.
+
 An action that must tell the two apart reads nothing new: load-on-open code runs for `true`,
 which is always a request, and a fact is always `false`.
 

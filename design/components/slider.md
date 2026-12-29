@@ -253,9 +253,9 @@ for it. Consequences of a `valueCommitAction`, documented on the component page:
   The slider stays mounted, the user sees the thumb slide back (the 6.2 CSS), and the error is
   reported (conventions 2.4).
 - `valueChangeAction` resolving changes no library state; it is the preview channel.
-- Overlapping gestures (a new drag while a save is pending) follow latest intent: the last
-  commit's value is what lands; the earlier save's result is ignored, its rejection reported
-  (conventions 2.4; section 4.4).
+- A gesture while a save is pending (conventions 2.5): its commit waits for that save, and of
+  several the newest; the last commit's value is what lands. While a `valueChangeAction` call
+  is unsettled, later steps show at once and only the newest is passed to it.
 
 ### 2.4 Step, commit, and the "dismiss" revert
 

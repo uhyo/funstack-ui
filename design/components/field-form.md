@@ -49,7 +49,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root` and `Form.Submit`: `data-pending` while the submission's transition is pending (`useFormStatus`). `Field.Root`: `data-pending` from `useFormStatus().pending` of the enclosing form, the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
-| 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data runs: a `useActionState` dispatch queues it in order (React's own semantics), a plain action runs concurrently (3.6). `"run"`: duplicates run too. |
+| 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data waits its turn and is called with the `FormData` of its submit, in order (conventions 2.5, 2.7); a `useActionState` dispatch is queued by React itself (3.6). `"run"`: everything runs at once. |
 | 12 | Directives | Every part file is `"use client"` (context, `useId`, `useFormStatus`). Server Components may render all parts with serialisable props: `Form.Root action={serverFn} errors={…}`, `Field.Root name required`; `validate` is a function and needs a client component. |
 
 ---
@@ -572,10 +572,11 @@ is announced instead (3.7).
     Files are compared by name, size, type and `lastModified`. On, off, on is three submissions:
     each differs from the one before. A submission that is older than the newest is not compared
     with, also when it is the only one still pending.
-  - *A submit with other data runs at once.* What the user changed is never dropped, and a screen
-    that shows the change must not disagree with the server. A `useActionState` dispatch queues it
-    after the first (React's action queue); a plain function runs concurrently and the consumer
-    orders or guards it. The Form's `pending` stays true until the last settles; one settle per
+  - *A submit with other data waits its turn.* What the user changed is never dropped, and the
+    server gets the submissions in the user's order. The `FormData` is taken at the submit; a
+    plain function is called with it when the submissions before it have settled. A
+    `useActionState` dispatch returns no promise and is queued by React itself (its action
+    queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
     an older one's result neither resets the form nor closes a dialog nor clears newer text. The
     new `submit` event resets every Field's `suppressNext` (3.4), since it sends the values of that

@@ -879,8 +879,7 @@ that could be made to wait.
 | controlled | absent | transition (nothing is called; the value is the parent's) | the same |
 
 The path is decided per dispatch, in the event, from the props of the render the user acted
-on: an owner whose action prop comes and goes changes path with it (3.3 covers a burst that
-mixes paths). A dispatch made synchronously inside another library dispatch's transition (an
+on: an owner whose action prop comes and goes changes path with it. A dispatch made synchronously inside another library dispatch's transition (an
 action that clicks another component, or calls its action) takes the transition path even while
 something is pending: every update it makes is a transition update there. `Form.Root` always
 submits in its own transition, also a second submission (2.7). Where this document or another says **"the awaited path"**, it means the
@@ -1094,8 +1093,9 @@ so it counts until its content has loaded, and a dispatch meanwhile is on the ev
    later need takes a new key.
 2. **It follows the promise, not the component.** Incremented in the event, when the action
    has returned the promise. Decremented once, when the promise settles, fulfilled or rejected.
-   Unmounting or hiding the owner, a later dispatch that supersedes this one, and
-   `details.reject()` change nothing. A promise that never settles keeps the count up for the
+   Unmounting or hiding the owner and `details.reject()` change nothing. An act that waits
+   for its turn (2.5) is counted from the act until its call has settled, or until it is
+   replaced or dropped: React holds transitions for it all that time. A promise that never settles keeps the count up for the
    life of the page, which is right: React holds every transition for as long.
 3. **It drops before anything else reacts to the settle.** The decrement is the first reaction
    registered on the promise, so it runs before the hook's continuation (the commit, the
@@ -1166,11 +1166,11 @@ Contract (implemented per instance by `useControllableAction`, `useActionTrigger
 `Form.Root`):
 
 - **A synchronous throw is a rejection.**
-- **Every rejection is reported, once, when it arrives**: the latest dispatch's, a superseded
-  one's (an older dispatch, when a newer one of the same owner was made before it settled, or
-  a request superseded by a fact, 3.9.5), and one whose owner is unmounted or hidden by then.
-  Only the latest dispatch of an owner has something to roll back; a superseded rejection
-  changes nothing on screen. The report does not wait for other pending actions.
+- **Every rejection is reported, once, when it arrives**, also when a newer act of the same
+  owner is waiting (2.5), when a fact superseded the request (3.9.5), and when the owner is
+  unmounted or hidden by then. A failure undoes its own change; with a newer act waiting, or
+  after a fact, that changes nothing on screen. The report does not wait for other pending
+  actions.
 - **`details.reject()` and `details.keepDraft()` report nothing** (2.4.1, 2.4.2): the action
   handled its failure. **A cancelled action, which is a rejection whose `name` is
   `"AbortError"`, is rolled back like any other (typed text is kept) and is not reported**,
@@ -1233,8 +1233,8 @@ rejected, except that nothing is reported.** Everything this document and the co
 documents say about "a rejection" applies, minus the report (2.4):
 
 - the optimistic state reverts when the transition ends;
-- uncontrolled state is not written (3.3); in a set-valued component the dispatch leaves no
-  trace in the replay (2.5);
+- uncontrolled state is not written (3.3); in a set-valued component that change alone is
+  undone (2.5);
 - a pure trigger's continuation does not run: `Menu.Item` and `Toast.Action` do not close their
   container (`closeOnActivate`), a Close part and `AlertDialog.Action` do not close the dialog;
 - an overlay's `openChangeAction` leaves `open` as it was;
@@ -1259,11 +1259,11 @@ The contract:
    `void save().catch(() => details.reject())`: return or await the promise.
 4. **Called, and then the action throws or rejects anyway**: the throw wins. It is a real
    rejection and takes the route of 2.4.
-5. **Overlaps and superseded dispatches.** `reject()` belongs to its own dispatch and has
-   exactly the standing a rejection of that dispatch would have (2.5). Single-valued state: on
-   the latest dispatch it rolls back; on a superseded one it changes nothing on screen (that
-   dispatch's outcome was already irrelevant). Set-valued state: that one change is dropped,
-   the others are kept. A pure trigger with `whilePending="run"`: the continuation runs once,
+5. **With an act waiting, or after a fact.** `reject()` belongs to its own dispatch and has
+   exactly the standing a rejection of that dispatch would have (2.5 rule 7). Single-valued
+   state: it rolls back, which shows nothing when a newer act waits or a fact came after (the
+   waiting act is then called). Set-valued state: that one change is dropped, the others are
+   kept. A pure trigger with `whilePending="run"`: the continuation runs once,
    when the last run settles, and only if the **latest** run resolved without `reject()`; an
    older run's `reject()` does not stop it (2.5.1).
 6. **Owner gone** (unmounted or hidden when the action settles): no effect, and no report.
@@ -1518,50 +1518,74 @@ export type ActionErrorHandler = (error: unknown, info: ActionErrorInfo) => void
     because the format is Next's own and may change. An error that another framework navigates
     with is a rejection like any other: `onError` rethrows it (item 6).
 
-### 2.5 Overlapping actions
+### 2.5 One action at a time
 
-React neither cancels nor orders overlapping actions. The library's stance:
+React neither cancels nor orders overlapping actions. Two saves of one control would be in
+flight together: the server may apply them in either order, and a parent that sets its state
+after the `await` ends on whichever finished last. So the library does not overlap them.
 
-- **Single-valued state (Toggle, Tabs, Select, RadioGroup, an overlay's `open`, Collapsible's
-  `open`, Accordion and ToggleGroup with `exclusive`): latest intent wins.** The optimistic value already shows the
-  most recent dispatch; the library commits uncontrolled state only for the most recently
-  dispatched action, ignoring earlier ones that resolve later. (Verified: without this guard the
-  slowest promise wins.) An earlier action's *rejection* changes nothing on screen; it is
-  reported (section 2.4).
-- **Set-valued state (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox
-  in multiple mode; MultiSelect): every resolved change is kept**. Each dispatch is one change to the set (a patch: `added` /
-  `removed`, or one item opened or closed), and the changes are independent intents, so "latest
-  wins" would be wrong in both directions: the latest `next` is computed from the intended set
-  and so contains earlier in-flight changes, including one whose action later rejects. The
-  uncontrolled value is therefore committed from the dispatches that **resolved**: when the last
-  overlapping dispatch settles, they are replayed with the component's reducer onto the
-  committed value, in dispatch order (not resolution order); a rejected dispatch leaves no trace
-  (section 3.3). Check A (its save rejects), check B (its save resolves): the group ends with B
-  only. Consequence for the consumer: the `next` an action receives is the *intended* value
-  (B's action is called with `[A, B]`), which may contain a change that fails later. An app that
-  persists `next` whole can end out of step with the group; persist `details.added` /
-  `details.removed` instead. Component docs say so.
-- **Controlled parents are not guarded.** The latest-intent guard protects uncontrolled state
-  only. A controlled "update on success" parent that writes the *whole value*
-  (`startTransition(() => setChecked(next))` after its `await`) lands writes in completion order,
-  so under overlap with differing completion order the slower, older intent wins, and a
-  set-valued parent that adopts `next` whole also adopts a change whose action rejected (the
-  replay above is uncontrolled only; `design/components/accordion.md` 2.2).
-  Recommended: functional updates keyed by what changed, or a sequence check in the parent, or
-  uncontrolled mode. Component docs show the pattern next to every "update on success" example.
-- **No queueing in the library.** Components that need ordered, result-threaded actions (forms,
-  counters) use `useActionState` internally and document that. None of the initial four do.
-- **Pure triggers: `whilePending` decides.** A part with a bare `action` and no value has nothing for
-  "latest intent wins" to protect. Whether an activation that arrives while the part's own
-  action is pending **runs** (React's behaviour for `useTransition` and `<button formAction>`)
-  or is **ignored** (what a Save button wants) is the part's `whilePending` prop, default
-  `"ignore"`: section 2.5.1. `Form.Submit` is not a pure trigger (its pending is the form's,
-  2.7): the guard and the prop are `Form.Root`'s. A state owner (Toggle, Tabs, the
-  Menu checkbox / radio items) is not a pure trigger either: latest intent wins there, no prop.
-  The *steps* of a continuous control (`Slider.Root`, `NumberField.Root`, which run them through
-  `useActionTrigger`) always run: a step is not a re-entry, no prop.
-- Consumers who need abort semantics implement them in the action (`AbortController` captured in
-  a ref); the library passes no signal in v0.
+**While a promise that an action prop returned is unsettled, the library does not call that
+prop again.** What happens to an act of the user in that time depends on what the prop is for:
+
+| The prop | A new act meanwhile |
+| --- | --- |
+| The action of a pure trigger (`Button`, the Close parts, `Menu.Item`, `Toast.Action`) | **ignored** (`whilePending`, 2.5.1) |
+| `Form.Root action` | the same data: **ignored** (`whilePending`); other data: waits its turn, every submission in order (2.7) |
+| A single value (Toggle, Tabs, Select, RadioGroup, an overlay's `open`, Collapsible's `open`, Accordion and ToggleGroup with `exclusive`, a commit action), and the steps of Slider and NumberField (`valueChangeAction`) | shown at once; **the newest waits**, and a value it replaces is never passed to the action |
+| A set (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox in multiple mode; MultiSelect), and TagGroup's `removeAction` | shown at once; **every change waits its turn**, in the user's order, none dropped |
+
+```tsx
+// Right as written: the saves reach the server in order, and the last `setOn` is the latest.
+<Toggle pressed={on} pressedChangeAction={async (next) => { await save(next); setOn(next); }} />
+```
+
+1. **Only an unsettled promise makes anything wait.** A synchronous action never does, and an
+   act on an idle owner is never delayed: its action is called in the user's event (2.3).
+2. **The unit is one action prop of one component instance.** Different props are independent:
+   Combobox's value and its `open`, each `Menu.CheckboxItem`, and the steps and the commit of a
+   Slider or NumberField (`valueChangeAction` and `valueCommitAction`). A commit is therefore
+   not ordered after the calls of its steps; an application that saves, saves in one of the two.
+3. **On screen nothing waits.** The optimistic value follows every act, and `data-pending`
+   lasts from the first act until the last call has settled. A replaced value leaves no trace:
+   no call, no report; its event-log entry was made at the act (16), like every other.
+4. **The turn comes after the commit that follows the settle of the call before.** The action
+   that is called is the one of that commit, so a closure in it sees what the call before set
+   with an ordinary `setState` (`setTags(tags.filter(…))` after an `await` is right for two
+   quick removals). State that the call before set inside `startTransition` is not there yet:
+   React holds it while a dispatch waits. There the updater form is needed
+   (`setTags((tags) => …)`). An owner that is unmounted, or hidden by an `<Activity>`, gets
+   its turn at the settle itself, with the action of its last commit.
+5. **A waiting act is called like an act made at that moment** (2.3): the path is chosen by
+   what else is pending then. `details` is the object built at the user's act, with its
+   `reason` and its own fields. **`details.event` is the user's event, which is over**:
+   `preventDefault()` does nothing, and the browser's user activation may have expired (a
+   clipboard write, `window.open`, a file picker, fullscreen). An action must not rely on being
+   called inside the user's event. That was already true after its first `await`.
+6. **`next`.** A single value: as dispatched. A set: built at the turn, from the owner's value
+   with the changes that resolved while this one waited, and its own change. A change that
+   failed is not in it, so an action may save `next` whole or `details.added` /
+   `details.removed`; both agree with the screen. (Controlled, the changes that resolved are
+   applied to the parent's value again, which changes nothing when the parent has adopted them
+   and covers a parent whose update is still held in a transition.)
+7. **The next call is made whatever became of the one before**: resolved, thrown,
+   `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
+   own change alone and is reported as 2.4 says. The user made the later change; it is theirs.
+8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
+   page that is closed does: a waiting call is never made, as a request in flight may never
+   arrive.
+9. **A fact ends the wait.** A fact (3.9) is adopted at once, and the acts that
+   were waiting for a turn are dropped with what they asked for: they are older than what
+   happened. The call that is running goes on; its outcome changes nothing on screen.
+   A fact that is told to the action itself (an overlay with `openChangeAction` alone, 3.9.1)
+   is told at the action's turn.
+10. **A waiting act counts as pending** for the path of other dispatches (2.3.1), from the act:
+    its transition is open.
+11. **An action that never settles blocks its owner**: later acts show and are never saved.
+    In development, an act that has waited 10 seconds logs one `console.warn` per owner, naming
+    the component and the prop. It states a fact (something has waited that long), so a slow
+    upload gets it too, rightly.
+12. **Wanted overlap is asked for**: `whilePending="run"` on a pure trigger or a `Form.Root`
+    (2.5.1). No value owner offers it. The library passes no abort signal.
 - **Overlap never includes user input.** An action that awaits a promise another user action is
   supposed to resolve cannot overlap with it: the second action's commit can be held by the
   first (section 2.3 item 6). Design flows as independent dispatches.
@@ -1590,10 +1614,9 @@ A string, not a boolean, so that a later mode can be added without a second prop
 values name what happens to the new activation. Every pure trigger **part** accepts both, so
 the prop can be computed (`whilePending={saving ? "ignore" : "run"}`). A pure trigger that
 carries a value and is not a part the user presses (`completeAction`, 2.1) has no
-`whilePending` and always runs. **Not offered: `"queue"`.**
-Ordered, result-threaded runs are `useActionState`, passed as `formAction` or called from the
-action (also the answer for a set-valued action whose `next` may contain still-pending
-changes, 2.5).
+`whilePending` and always runs. **Not offered: `"queue"`**: value owners queue (2.5), and
+ordered, result-threaded runs of a trigger are `useActionState`, passed as `formAction` or
+called from the action.
 
 **The default is `"ignore"` on every part that has the prop.** A second run of the same save,
 delete or submission is almost never wanted, and nobody should have to know a prop to prevent
@@ -1622,8 +1645,8 @@ form has no activation of a part, and "settled" there means more than "the actio
 | the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`) | `"ignore"` |
 | `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a **duplicate** of the pending submission is cancelled; a submit with other data runs (2.7) |
 | `Form.Submit` | submits its form | no prop: the form's. Never `aria-disabled` from pending: with changed data it submits (3.6) |
-| `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: latest intent wins |
-| `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | no prop: every step runs |
+| `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: the newest waits (2.5) |
+| `Slider.Root`, `NumberField.Root` steps (`valueChangeAction`; `NumberField.Increment` / `Decrement` request them) | a state change, one step of a gesture | no prop: the newest step waits (2.5) |
 | a toast's `onClose` | a handler, not an action (2.1): runs once when the toast leaves, by construction | no prop |
 | `OTPField.Root` `completeAction` | a pure trigger that carries a value (2.1): each edit that leaves the code complete | no prop: every completion runs. A second completion while one is pending is a different code (or the same code entered again to retry); `"ignore"` would drop what the user typed |
 
@@ -1822,13 +1845,16 @@ are independent and the library does not couple them:
 - **`Form.Root` ignores a duplicate submission by default** (`whilePending`, default `"ignore"`,
   2.5.1): a submit whose form data equals that of the newest submission, while that one is
   pending (a double click, Enter and a click), is cancelled before anything starts. **A submit
-  with other data runs at once and overlaps**, as a change of a state owner does: what the user
-  changed is never dropped. There is no queue. `whilePending="run"` runs duplicates too. A
+  with other data waits its turn**, as a change of a set does (2.5): its `FormData` is taken at
+  the submit, and the action is called with it when the submissions before it have settled, in
+  order, none dropped (two submitters are two intents, so a newer one does not replace an
+  older one). Not for an action that returned no promise (a `useActionState` dispatch, which
+  React queues itself). `whilePending="run"` runs everything at once, duplicates too. A
   submitter with its own `formaction` is React's path: the form neither ignores it nor compares
   with it. The comparison and its limits: `design/components/field-form.md` 3.6.
 - **A submission that throws or rejects is rolled back and reported** (2.4): no reset, the
   values stay, no focus moves, nothing is announced, the errors shown before stay as they were,
-  a dialog around the form stays open. When submissions overlap, the newest one decides whether
+  a dialog around the form stays open. With several submissions, the newest one decides whether
   the form resets and the dialog closes. An expected failure is still better returned than
   thrown (`error`, `errors`), because then the form can show it where it belongs.
 - **`Dialog.Form`, `Drawer.Form` and `AlertDialog.Form` render a `Form.Root` when `action` is a
@@ -2056,18 +2082,13 @@ re-show.) The component doc says so explicitly.
 **On the urgent path** (2.3: uncontrolled, no action prop of the consumer's): in the dispatch
 itself, with an urgent `setState`, outside any transition.
 
-- Single-valued state: `next`. The write supersedes every dispatch still in flight exactly as a
-  later awaited dispatch would (they no longer commit, and a later rejection of one is
-  reported, 2.4), and it drops their optimistic values in its own commit, so the trigger shows
-  `next` and not an older in-flight intent. (The mechanism is the epoch of `adoptFact`, 3.4.)
-- Set-valued state: the change is applied at once and **keeps its place in dispatch order**.
-  Changes of different items are independent, but two of the same item are not: an item added by
-  a pending save and then removed at once must stay removed when the save resolves. So the state
-  keeps the value from before the burst and the changes written since, and when the dispatches in
-  flight settle, the resolved ones and the written ones are applied to that value together, in
-  dispatch order. The optimistic value is computed in the same way.
+- Single-valued state: `next`.
+- Set-valued state: the change, applied with the reducer.
 
-The event path writes the same way after an action that returned no promise.
+The urgent path has no action, so nothing of this owner can be pending when it writes (an owner
+whose action prop is removed while a call is pending is the one exception: the write then
+supersedes that call as a fact does). The event path writes the same way after an action that
+returned no promise, and so does an act that waited (2.5) when its action returns none.
 
   Controlled, a synchronous change that the parent refuses shows over an older pending change of the
   same set until the pending actions settle (2.3, "A request that is not answered yet").
@@ -2085,37 +2106,30 @@ The event path writes the same way after an action that returned no promise.
   (`internal-hooks.md` 3.4), so a second dispatch in the same task (StrictMode's re-run of a
   mount reconciliation) builds on it as it builds on an awaited dispatch in flight.
 
-**On the awaited path**: after the action resolves, inside a re-wrapped `startTransition`.
-Which value is written depends on the shape of the state (section 2.5):
+**With an action**: when the action resolves, in a transition.
 
-- **Without a reducer** (single-valued state): the dispatch's `next`, and only if no later action
-  has been dispatched since (the latest-dispatch guard; latest intent wins).
-- **With a reducer** (set-valued state: CheckboxGroup, and ToggleGroup and Accordion without
-  `exclusive`): nothing is written while another dispatch of the same owner is in flight.
-  When the last of the overlapping dispatches settles (resolved or rejected), the dispatches that
-  **resolved** are replayed with the reducer onto the committed value, in dispatch order, in one
-  functional update; the rejected ones are skipped. If none resolved, nothing is written. A
-  single dispatch with no overlap is the degenerate case: its change is applied when it
-  resolves.
+- **Single-valued state**: the dispatch's `next`, unless a fact has superseded it.
+- **Set-valued state** (a reducer: CheckboxGroup, and ToggleGroup and Accordion without
+  `exclusive`): the dispatch's change, applied with the reducer to the committed value.
 
-Both (on the awaited path) give:
+Calls of one owner never overlap (2.5), so each write is made alone, in the user's order. This
+gives:
 
 - Rollback on rejection for free (nothing was written for the rejected dispatch).
 - Identical observable timing to writing before the `await`: transition-lane writes inside an
-  async action are held until it settles anyway (verified), and React entangles overlapping
-  actions, so waiting for the whole burst costs nothing visible either.
+  async action are held until it settles anyway (verified).
 - Controlled/uncontrolled parity when the controlled parent follows the "update on success"
-  pattern (for set-valued state: with functional updates keyed by what changed, section 2.5).
+  pattern.
 
-Details of the replay:
+Details:
 
-- **The reducer is the optimistic reducer.** One function does both jobs: it re-bases stacked
-  optimistic patches onto a changed committed value (section 3.4), and it replays resolved
-  changes at commit. It must therefore read the change from `details` (the patch or the item),
-  not from `next`.
+- **The reducer is the optimistic reducer.** One function does three jobs: it re-bases stacked
+  optimistic patches onto a changed committed value (section 3.4), it applies a resolved change
+  at commit, and it builds the `next` of a change that waited (2.5 rule 6). It must therefore
+  read the change from `details` (the patch or the item), not from `next`.
 - **Absolute dispatches.** A dispatch that is not a change by the user but the whole value the
   browser left behind is made with the internal option `dispatch(next, details, { whole: true })`:
-  its `next` bypasses the reducer, in the optimistic step and in the replay. The reducer itself
+  its `next` bypasses the reducer everywhere. The reducer itself
   never decides it. Two exist: CheckboxGroup's
   **form reset** (a reset replaces the value, so a change rejected after it cannot survive it),
   recognised from the path `useNativeGroupReconciliation` names in `onPlatformChange`'s third
@@ -2124,19 +2138,14 @@ Details of the replay:
   multiple mode (all pre-hydration clicks as one `next`), dispatched whole from the Root's mount
   layout effect. The option is internal and appears in no public details type.
 - **Exclusive modes pass no reducer.** `exclusive` ToggleGroup and Accordion are single-valued:
-  the optimistic value is `next` and the latest dispatch commits it, exactly like Tabs. (A patch
-  reducer there would bring a replaced item back: a rejected press followed by a resolved
-  release replays to the old item.)
-- **When the latest dispatch rejects**, the earlier resolved changes are still committed; the
-  rejection is reported (section 2.4).
-- **Controlled mode writes nothing**, with or without a reducer; the reducer is then only the
-  optimistic re-base.
-- **An absolute reset joins a burst even with an empty diff**. A CheckboxGroup form reset
-  whose target equals the intended value is still dispatched (with empty `added` / `removed`)
-  while a dispatch is in flight, uncontrolled, unless the latest dispatch is itself a reset;
-  otherwise it would not enter the burst and an earlier in-flight change that rejects later would
-  roll the group back past the reset. With nothing in flight, or controlled, an equal reset
-  dispatches nothing (`useNativeGroupReconciliation`'s `dispatchEqualReset` option).
+  the optimistic value is `next`, exactly like Tabs.
+- **Controlled mode writes nothing**, with or without a reducer.
+- **An absolute reset is dispatched even with an empty diff** while a dispatch of the owner is
+  pending or waiting, uncontrolled: a CheckboxGroup form reset whose target equals the
+  intended value still takes its turn (with empty `added` / `removed`), or an earlier change
+  that fails later would roll the group back past the reset. With nothing pending, or
+  controlled, an equal reset dispatches nothing (`useNativeGroupReconciliation`'s
+  `dispatchEqualReset` option).
 
 For a continuous control (Slider) "the action" is the gesture's **commit** action: steps
 (`valueChangeAction`) write no uncontrolled state, the commit's resolution does, so a rejected
