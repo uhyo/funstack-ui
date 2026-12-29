@@ -16,3 +16,13 @@ useful for the next change here:
   suspended; use `await act(async () => ...)`. A sync `rerender` with a pending transition too.
 - A reset button's click runs React's reset listeners before the engine writes the values: read
   validity only after writing the target.
+
+After the review (`useLateCommit`, `internal/form/use-late-commit.ts`):
+
+- Removing the `value` attribute of a number input nobody has written to empties it: write the value
+  first. React puts the attribute back in updates; the no-deps layout effect removes it again.
+- During a click on a reset button React can commit between the listeners, so `resetting` keeps the
+  attribute until the reset algorithm has run.
+- `details.event` is not enumerable: `toMatchObject({ event })` never matches.
+- jsdom has one validation message for every constraint; a row about a changed message needs a browser.
+- `fireEvent.change` in a test is a native `change` for the form listeners. Use `fireEvent.input` for typing.

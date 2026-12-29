@@ -466,6 +466,7 @@ packages/ui/src/internal/
     use-details-log.ts    # useDetailsLog: the facts of a JS-free <details> (Collapsible.Root, Accordion.Item), its `click` and `toggle` listeners only under a provider (conventions 16.8)
     use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, replay, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
+    use-late-commit.ts    # useLateCommit: commits a refused value that became valid (conventions 3.3.1 rule 6); useRefusalAdvice (rule 4)
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)
     use-form-owner-event.ts # section 3.8; declares FormAssociatedElement
     use-native-checked.ts # section 3.8; also exports guardCheckableChange

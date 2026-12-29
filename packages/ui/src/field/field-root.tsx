@@ -649,6 +649,13 @@ export function FieldRoot({
     },
     [refresh, errorCount],
   );
+  const refreshControl = useCallback(() => void refresh(), [refresh]);
+  // The function forms receive `messages`: the consumer may render them.
+  const rendersState = typeof children === "function" || typeof render === "function";
+  const showsError = useCallback(
+    () => rendersState || errorCount.current > 0,
+    [rendersState, errorCount],
+  );
   const constraintMessages = serverShown ? serverMessages : userInvalid ? mirror.messages : NONE;
   const invalid = userInvalid || serverShown || refusal !== undefined;
   const messages = useMemo(
@@ -702,6 +709,8 @@ export function FieldRoot({
       validateNext,
       reportRefusal,
       showCommitError,
+      refresh: refreshControl,
+      showsError,
     }),
     [
       ids,
@@ -721,6 +730,8 @@ export function FieldRoot({
       validateNext,
       reportRefusal,
       showCommitError,
+      refreshControl,
+      showsError,
     ],
   );
 

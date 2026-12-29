@@ -577,7 +577,8 @@ export function SliderPage() {
           The thumb stays where the user left it, with the error, and the Root has{" "}
           <code>data-unsaved</code>. The next drag or key press starts from there. Escape on a thumb
           and a form reset show the saved value again. <code>valueChangeAction</code> is then called
-          with it, with <code>{'reason: "dismiss"'}</code>.
+          with it, with <code>{'reason: "dismiss"'}</code>. If the value becomes valid without
+          another drag or key press, it is saved.
         </li>
         <li>
           The Field validates at each <strong>commit</strong>, not at each step. A commit also

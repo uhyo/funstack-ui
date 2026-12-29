@@ -11,6 +11,7 @@ import {
 } from "react";
 import { commitWithAction } from "../internal/action/action-scope.js";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
+import { afterDispatch } from "../internal/after-dispatch.js";
 import { announce as speak } from "../internal/announce.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
@@ -30,6 +31,11 @@ import type { FormAssociatedElement } from "../internal/form/use-form-owner-even
 import { useLatest } from "../internal/use-latest.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import {
+  hasOwnDescription,
+  useLateCommit,
+  useRefusalAdvice,
+} from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -152,6 +158,8 @@ export interface NumberFieldRootProps extends Omit<
    */
   valueChangeAction?: ChangeAction<number | null, NumberFieldValueChangeDetails>;
   /**
+   * Never called with an invalid number, which stays in the field, unsaved, and is committed when it
+   * becomes valid without another edit.
    * Runs inside the Root's commit transition once per gesture: a valid typed text's blur or Enter, a
    * hold's release, each key press, each wheel event, a form reset, text typed before hydration.
    * Where the save goes; uncontrolled state is committed when it resolves. A rejection keeps what
@@ -166,9 +174,10 @@ export interface NumberFieldRootProps extends Omit<
   /** Native `max` on the hidden input (a constraint) and the upper bound of stepping. */
   max?: number;
   /**
-   * Native `step` and the stepping grid from `min` (else `0`).
+   * The size of a step, on a grid from `min` (else `0`). When given, also a constraint (native
+   * `step`): a typed number off the grid is invalid. Without it every number is valid.
    *
-   * @defaultValue `1`, or `0.01` when `format.style` is `"percent"`
+   * @defaultValue steps of `1`, or `0.01` when `format.style` is `"percent"`, and no constraint
    */
   step?: number;
   /**
@@ -269,11 +278,28 @@ interface KeptDraft {
   readonly text: string;
   readonly value: number | null;
   readonly kind: "invalid" | "refused";
+  /** Where the commit that left it came from. */
+  readonly source: NumberFieldSource | null;
+  readonly reason: ChangeReason;
 }
 
 /** The hidden input's value for `value`. */
 function hiddenText(value: number | null): string {
   return value === null ? "" : String(value);
+}
+
+/**
+ * Without a `min` the engine counts the steps of a number input from its `value` attribute, the
+ * default value: 25 would be invalid with `defaultValue={19.99}`. The library counts from 0
+ * (design 5.5), so the attribute is only there for a submission without JavaScript and while a form
+ * reset reads it.
+ */
+function countStepsFromZero(hidden: HTMLInputElement): void {
+  if (hidden.hasAttribute("min") || !hidden.hasAttribute("value")) return;
+  const { value } = hidden;
+  hidden.removeAttribute("value");
+  // The value follows the attribute until something has been written.
+  if (hidden.value !== value) hidden.value = value;
 }
 
 /**
@@ -358,6 +384,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const defaultStep = formatter.percent ? 0.01 : 1;
   const stepValid = stepProp === undefined || (Number.isFinite(stepProp) && stepProp > 0);
   const stepSize = stepProp !== undefined && stepValid ? stepProp : defaultStep;
+  // Without the prop there is no grid to fit (design 5.6): 1 is only the size of a step.
+  const stepConstraint = stepProp !== undefined && stepValid ? stepProp : "any";
   const largeStepValid =
     largeStepProp === undefined || (Number.isFinite(largeStepProp) && largeStepProp > 0);
   const largeStep = largeStepProp !== undefined && largeStepValid ? largeStepProp : 10 * stepSize;
@@ -403,10 +431,17 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   /** The value the next tick of a hold steps from. */
   const holdBase = useRef<number | null>(null);
   const holdRef = useRef<StepDirection | null>(null);
+  const committingLate = useRef(false);
   const visibleRef = useRef<HTMLInputElement | null>(null);
   const hiddenRef = useRef<HTMLInputElement | null>(null);
 
   const nextValidity = useNextValidity();
+  const adviseRefusal = useRefusalAdvice("NumberField.Root");
+  const inField = fieldContext !== null;
+  const rendersState = typeof children === "function" || typeof render === "function";
+  const adviseUnseen = useCallback(() => {
+    adviseRefusal(rendersState || hasOwnDescription(visibleRef.current, inField));
+  }, [adviseRefusal, inField, rendersState]);
 
   /** Hands the Field the refusal message, or withdraws it; in the caller's batch (same commit). */
   const showRefusal = useCallback(
@@ -450,9 +485,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
    * Writes `next` into the hidden input, then mirrors its validity onto the visible input, which
    * is invalid exactly when the hidden one is (6.2).
    */
+  const resetting = useRef(false);
   const syncHidden = useCallback((next: number | null) => {
     const hidden = hiddenRef.current;
     if (hidden !== null) {
+      if (!resetting.current) countStepsFromZero(hidden);
       const text = hiddenText(next);
       if (hidden.value !== text) hidden.value = text;
     }
@@ -506,13 +543,20 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     keepsLive: false,
     // Both are declared below; this runs in an event, long after the render.
     onInvalid: (next, source, reason) => {
-      keepInvalid(formatter.format(next), next);
+      keepInvalid({
+        text: formatter.format(next),
+        value: next,
+        kind: "invalid",
+        source,
+        reason,
+      });
       // The channel heard the number as a step.
       previewed.current = true;
       if (reason === "platform") return;
       announceValue(next);
       // Spoken when the error appears, not again at each step from there.
       showCommitError?.(fieldInvalid !== true);
+      adviseUnseen();
     },
     captured: hold !== null,
     // What the text can show is what the form posts (5.4): a step finer than the format's
@@ -532,10 +576,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     },
     // `announceValue` is declared below; this runs in an event, long after the render.
     onCommit: (next, source, reason) => {
-      if (reason === "activate" && source !== "input" && source !== null) announceValue(next);
+      if (reason !== "activate" || source === "input" || source === null) return;
+      if (!committingLate.current) announceValue(next);
     },
     // `keepRefused` is declared below; this runs at a settle, long after the render.
-    onKeptDraft: (next, _source, message) => keepRefused(next, message),
+    onKeptDraft: (next, source, message) => keepRefused(next, source, message),
   });
 
   const text = draft ?? formatter.format(shown);
@@ -652,13 +697,18 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
    * transition, so the draft, `data-unsaved`, the message and the end of `data-pending` are one
    * commit and the text on screen never changes; a keystroke meanwhile is applied after it.
    */
-  const keepRefused = (next: number | null, message: string | undefined): void => {
+  const keepRefused = (
+    next: number | null,
+    source: NumberFieldSource | null,
+    message: string | undefined,
+  ): void => {
     previewed.current = true;
     if (draftRef.current !== null) return;
     // `format(next)` for every gesture, typed text included: the text the commit showed while it
     // was pending, so nothing on screen changes (conventions 2.4.2 item 4).
     const text = formatter.format(next);
-    const token: KeptDraft = { text, value: next, kind: "refused" };
+    // The reason is only used for an invalid one.
+    const token: KeptDraft = { text, value: next, kind: "refused", source, reason: "activate" };
     draftRef.current = text;
     keptRef.current = token;
     unsavedRef.current = true;
@@ -676,10 +726,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
    * 3.3.1). The hidden input holds its number already.
    */
   const keepInvalid = useCallback(
-    (text: string, next: number | null) => {
-      const token: KeptDraft = { text, value: next, kind: "invalid" };
-      draftRef.current = text;
-      setDraft(text);
+    (token: KeptDraft) => {
+      draftRef.current = token.text;
+      setDraft(token.text);
       keptRef.current = token;
       setKept(token);
       showRefusal(undefined);
@@ -712,8 +761,17 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       if (!Object.is(next, shownRef.current)) {
         syncHidden(next);
         if (!nextValidity.native(hiddenRef.current)) {
-          if (keptRef.current?.kind !== "invalid") keepInvalid(open, next);
+          if (keptRef.current?.kind !== "invalid") {
+            keepInvalid({
+              text: open,
+              value: next,
+              kind: "invalid",
+              source: "input",
+              reason: "activate",
+            });
+          }
           showCommitError?.(byKey && (event as KeyboardEvent));
+          adviseUnseen();
           return;
         }
       }
@@ -722,6 +780,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       commit("input", "activate", event);
     },
     [
+      adviseUnseen,
       clearDraft,
       commit,
       showCommitError,
@@ -734,6 +793,28 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       syncHidden,
     ],
   );
+
+  // A kept invalid number that became valid with no edit (conventions 3.3.1 rule 6): one gesture, as
+  // Enter on it would be, but nothing is announced: the user is elsewhere.
+  useLateCommit({
+    element: hiddenRef,
+    owns: (node) => node === visibleRef.current || node === hiddenRef.current,
+    isKept: () => keptRef.current?.kind === "invalid" && holdRef.current === null,
+    isValid: () => {
+      syncHidden(keptRef.current?.value ?? null);
+      return nextValidity.native(hiddenRef.current);
+    },
+    commit: () => {
+      const draft = keptRef.current;
+      if (draft === null) return;
+      openGesture();
+      // Equal to the shown value: a parent adopted it.
+      if (!step(draft.value, draft.source, draft.reason, undefined)) clearDraft();
+      committingLate.current = true;
+      commit(draft.source, draft.reason, undefined);
+      committingLate.current = false;
+    },
+  });
 
   /**
    * Ends a kept draft with no step of its own (Escape, `disabled` / `readOnly`, a reset to the
@@ -909,11 +990,21 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       const text = formatter.format(shownRef.current);
       if (visible !== null && visible.value !== text) visible.value = text;
     },
-    onResetEvent: () => {
+    onResetEvent: (event) => {
       // react-dom rewrites a controlled text input's `defaultValue` after every update; the
       // visible text's reset target is written right before the reset algorithm reads it.
       const visible = visibleRef.current;
       if (visible !== null) visible.defaultValue = formatter.format(resetTarget);
+      const hidden = hiddenRef.current;
+      if (hidden === null) return;
+      hidden.defaultValue = resetTargetText;
+      resetting.current = true;
+      // Registered before the library's own step after the reset, which then reads the validity
+      // from the right base.
+      afterDispatch(event, () => {
+        resetting.current = false;
+        countStepsFromZero(hidden);
+      });
     },
   });
 
@@ -954,6 +1045,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       form,
       allowsFractions: formatter.allowsFractions || !Number.isInteger(stepSize),
       stepOnWheel,
+      stepConstraint,
       resetTargetText,
       fieldInvalid,
       visibleRef,
@@ -985,6 +1077,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       formatter,
       stepSize,
       stepOnWheel,
+      stepConstraint,
       resetTargetText,
       fieldInvalid,
       typed,

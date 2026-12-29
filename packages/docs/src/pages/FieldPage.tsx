@@ -465,6 +465,10 @@ function NewTaskForm() {
           made at each render, such as <code>{"{ ...state.errors }"}</code>, is not recognised.
         </p>
         <p>
+          A form that mounts again with values from your own state, such as a step of a wizard,
+          shows these values without the last errors.
+        </p>
+        <p>
           There are two exceptions, where the errors and the typed values stay. With{" "}
           <code>keepMounted</code>, the content stays mounted. In JS-free mode, which is a{" "}
           <code>Dialog.Root</code> without <code>open</code>, <code>defaultOpen</code>,{" "}

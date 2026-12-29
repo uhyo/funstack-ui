@@ -24,6 +24,7 @@ import { FieldContext } from "../internal/form/field-context.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
+import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
@@ -132,7 +133,8 @@ export interface OTPFieldRootProps extends Omit<
    * An edit left the code complete: runs in the Root's transition and is awaited, with
    * `data-pending` on the Root and the Input. Runs for every such edit, also while an earlier run
    * is pending (a different code), and for the same code pasted again. Not at mount, on a reset,
-   * for a controlled change, or while disabled or read-only. A rejection leaves the code as it is
+   * for a controlled change, or while disabled or read-only. A code that a Field's `validate`
+   * refuses waits: it runs when the unchanged code becomes valid. A rejection leaves the code as it is
    * and is reported to the nearest `ActionErrorProvider`. May be a Server Function.
    */
   completeAction?: Action<[value: string, details: OTPFieldCompleteDetails & Rejectable]>;
@@ -351,6 +353,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
     consumer: { prop: "completeAction", action: props.completeAction },
   });
   const nextValidity = useNextValidity();
+  const adviseRefusal = useRefusalAdvice("OTPField.Root");
 
   // The latest committed props and `run`, for the stable callbacks below. Named `*Ref` so that
   // React Compiler's lint treats `.current` as a ref read, not a missing memo dependency.
@@ -374,10 +377,13 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
 
   // --- Writes ---------------------------------------------------------------------------------
 
+  /** The completed code that `validate` refused, unchanged since. */
+  const refusedRef = useRef<{ readonly code: string; readonly reason: ChangeReason } | null>(null);
   /** Writes the value (urgent) and reports it to `onValueChange` (design 3.2). */
   const commitValue = useCallback(
     (next: string, reason: ChangeReason, event: Event | undefined, edit: boolean) => {
       const props = propsRef.current;
+      refusedRef.current = null;
       editRef.current = edit;
       // Controlled: the value is the parent's until it renders it (it may not adopt the edit).
       if (!props.controlled) {
@@ -403,6 +409,23 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
     form.requestSubmit();
   }, [propsRef]);
 
+  const runComplete = useCallback(
+    (code: string, reason: ChangeReason, event: Event | undefined) => {
+      const { completeAction: action, run: runAction } = propsRef.current;
+      refusedRef.current = null;
+      if (action === undefined) return;
+      const details = createActionDetails(event, { reason });
+      runAction(
+        () => callAction("OTPField.Root", details, (d) => action(code, d)),
+        undefined,
+        () => {
+          for (const type of COMPLETE_TYPES) addTransitionType(type);
+        },
+      );
+    },
+    [propsRef],
+  );
+
   /** The code is complete after an edit or a WebOTP fill (design 3.1). */
   const complete = useCallback(
     (code: string, reason: ChangeReason, event: Event | undefined, composing = false) => {
@@ -411,7 +434,6 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
         readOnly: ro,
         completeAction: action,
         submitOnComplete: submitting,
-        run: runAction,
         name: fieldName,
         nextValidity: validityOf,
         showCommitError,
@@ -427,17 +449,12 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
         // the filtered code (the Field's `input` listener saw the browser's text before the
         // filter's write-back). A code it refuses is not completed (conventions 3.3.1 rule 7).
         if (validityOf(true, setEntries(fieldName, [code], off))) {
-          const details = createActionDetails(event, { reason });
-          runAction(
-            () => callAction("OTPField.Root", details, (d) => action(code, d)),
-            undefined,
-            () => {
-              for (const type of COMPLETE_TYPES) addTransitionType(type);
-            },
-          );
+          runComplete(code, reason, event);
         } else {
+          refusedRef.current = { code, reason };
           // Focus stays in the input. With `submitOnComplete` the submission attempt speaks.
           showCommitError?.(!submitting);
+          adviseRefusal(typeof children === "function");
         }
       }
       if (!submitting) return;
@@ -445,8 +462,28 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
       if (composing) submitAfterComposition.current = true;
       else submit();
     },
-    [propsRef, submit],
+    [adviseRefusal, children, propsRef, runComplete, submit],
   );
+
+  // A refused code that became valid with no edit (conventions 3.3.1 rule 6). No submission: with
+  // `submitOnComplete` the attempt was made, and the form's button makes the next.
+  useLateCommit({
+    element: inputRef,
+    owns: (node) => node === inputRef.current,
+    isKept: () => {
+      const refused = refusedRef.current;
+      return refused !== null && refused.code === value;
+    },
+    isValid: () => nextValidity(true, setEntries(name, [value], disabled)),
+    commit: () => {
+      const refused = refusedRef.current;
+      if (refused !== null) runComplete(refused.code, refused.reason, undefined);
+    },
+  });
+
+  useLayoutEffect(() => {
+    if (disabled || readOnly) refusedRef.current = null;
+  }, [disabled, readOnly]);
 
   const readSelection = useCallback(() => {
     const input = inputRef.current;
@@ -621,6 +658,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
       // The reset algorithm wrote the text past react-dom's value tracker (rule 6).
       syncValueTracker(inputRef.current);
       composingRef.current = false;
+      refusedRef.current = null;
       setComposingText(null);
       // The target is computed, not read from the input: after a click on a reset button this
       // microtask runs before the browser's reset algorithm (there is a microtask checkpoint

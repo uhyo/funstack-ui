@@ -144,6 +144,11 @@ export function TextFieldPage() {
           the draft. This is the same in a controlled field.
         </li>
         <li>
+          <strong>Text that becomes valid without an edit is saved.</strong> For example, an end
+          date is refused because it is before the start date. When the user then corrects the start
+          date, both are saved, and the error goes away.
+        </li>
+        <li>
           <strong>A form reset to an invalid text saves nothing.</strong> For example, a{" "}
           <code>required</code> field without a <code>defaultValue</code> becomes empty, with{" "}
           <code>data-unsaved</code>. Escape shows the saved text again.

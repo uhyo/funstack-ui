@@ -124,6 +124,13 @@ export interface FieldContextValue {
    * attempt speaks.
    */
   readonly showCommitError: (speak: KeyboardEvent | boolean) => void;
+  /**
+   * Re-reads the control's validity: a constraint prop changed, which no event tells. Renders
+   * nothing when nothing changed.
+   */
+  readonly refresh: () => void;
+  /** The Field can show a message: a `Field.Error`, or a function `children` / `render`. */
+  readonly showsError: () => boolean;
 }
 
 export const FieldContext = createContext<FieldContextValue | null>(null);

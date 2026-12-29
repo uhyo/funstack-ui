@@ -240,7 +240,7 @@ export function NumberFieldInput({
     ref: mergedRef,
   });
 
-  const { min, max, step } = ctx.bounds;
+  const { min, max } = ctx.bounds;
   const hidden = useInlineStyle(HIDDEN_RECIPE);
   return (
     <>
@@ -252,10 +252,11 @@ export function NumberFieldInput({
         form={ctx.form}
         min={min}
         max={max}
-        step={step}
+        step={ctx.stepConstraint}
         required={field.required}
         disabled={field.disabled}
         readOnly={state.readOnly}
+        // Removed after hydration when it would be the step base (`countStepsFromZero`).
         defaultValue={ctx.resetTargetText}
         autoComplete="off"
         aria-hidden="true"

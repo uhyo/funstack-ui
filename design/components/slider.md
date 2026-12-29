@@ -260,7 +260,8 @@ for it. Consequences of a `valueCommitAction`, documented on the component page:
   `data-unsaved` and `state.unsaved` is `true`, and the Field shows its error. The next
   gesture starts from there; Escape on a thumb, a form reset, `disabled` or `readOnly` returns
   to the saved value, with one `"dismiss"` step on the change channel. Escape consumes the key
-  (conventions 15). A gesture that ends on the saved value commits nothing. A commit that was
+  (conventions 15). If the value becomes valid with no further gesture, the library commits it
+  (conventions 3.3.1 rule 6). A gesture that ends on the saved value commits nothing. A commit that was
   pending and fails leaves the thumbs on the unsaved value. A parent that adopts every step
   holds the refused value itself: nothing is unsaved, the Field still shows its error, and the
   slider follows the parent's next value. The library writes the inputs before it asks the Field

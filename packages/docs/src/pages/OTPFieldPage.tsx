@@ -192,7 +192,7 @@ import { Separator } from "@funstack/ui/separator";
             name: "completeAction",
             type: "Action<[value: string, details: OTPFieldCompleteDetails & Rejectable]>",
             description:
-              "Called when an edit has completed the code. Runs in a transition and is awaited, with `data-pending`. Not called with a code that the `validate` of a Field rejects: the code stays, and the Field shows the error. May be a Server Function.",
+              "Called when an edit has completed the code. Runs in a transition and is awaited, with `data-pending`. Not called with a code that the `validate` of a Field rejects: the code stays, and the Field shows the error. If the code becomes valid without an edit, it is called then. May be a Server Function.",
           },
           {
             name: "submitOnComplete",

@@ -135,6 +135,13 @@ export interface StepCommit<T, V, S> {
    * preview channel hears one `"dismiss"`. Returns whether there was one.
    */
   readonly endKept: () => boolean;
+  /** `keepsLive`: a kept value that no open gesture is moving. */
+  readonly isKept: () => boolean;
+  /**
+   * `keepsLive`: commits the kept value, which has become valid, with the source and the reason of
+   * its refused commit (conventions 3.3.1 rule 6). The preview channel has heard it.
+   */
+  readonly commitKept: () => void;
   /** Opens a gesture at the shown value. */
   readonly openGesture: () => void;
   /** Opens a gesture at the shown value and shows it as `live` (a pointer capture begins). */
@@ -183,7 +190,8 @@ export function useStepCommit<T, V, S, F extends object>(
   const [pendingSource, setPendingSource] = useState<S | null>(null);
   /** `live` is an invalid value a commit left on screen (`keepsLive`), also while a gesture moves it. */
   const [kept, setKept] = useState(false);
-  const keptRef = useRef(false);
+  /** The commit that was refused, while `kept`. */
+  const keptRef = useRef<{ readonly source: S | null; readonly reason: ChangeReason } | null>(null);
 
   /** The value of the latest step, read by the commit in the same or a later event. */
   const liveRef = useRef<Boxed<V> | null>(null);
@@ -238,7 +246,8 @@ export function useStepCommit<T, V, S, F extends object>(
         if (controlled === undefined && seq === commitSeq.current) {
           // A kept value stays on screen, and the preview channel on its number.
           const revert = (): boolean =>
-            !keptRef.current && step(toShown(committedRef.current), null, "dismiss", undefined);
+            keptRef.current === null &&
+            step(toShown(committedRef.current), null, "dismiss", undefined);
           if (endedInEvent()) revert();
           else queueMicrotask(revert);
         }
@@ -355,10 +364,9 @@ export function useStepCommit<T, V, S, F extends object>(
     shownRef.current = latest.current.optimisticShown;
   }, [latest, shownRef]);
 
-  const markKept = useCallback((on: boolean) => {
-    if (keptRef.current === on) return;
-    keptRef.current = on;
-    setKept(on);
+  const markKept = useCallback((refused: typeof keptRef.current) => {
+    keptRef.current = refused;
+    setKept(refused !== null);
   }, []);
 
   const commit = useCallback(
@@ -372,21 +380,21 @@ export function useStepCommit<T, V, S, F extends object>(
       if (start === null || reached === null) return false;
       // Nothing changed since the gesture began (a drag out and back, a trailing `change`). A kept
       // value is not saved, so a gesture from it is compared with the saved one.
-      const saved = keptRef.current ? latest.current.optimisticShown : start.value;
+      const saved = keptRef.current !== null ? latest.current.optimisticShown : start.value;
       if (equals(reached.value, saved)) {
-        markKept(false);
+        markKept(null);
         return false;
       }
       const next = reached.value;
       // Conventions 3.3.1 rule 7: an invalid value is not committed, whatever the way to it.
       if (!isValid(next)) {
         lastReason.current = reason;
-        if (latest.current.keepsLive) markKept(true);
+        if (latest.current.keepsLive) markKept({ source, reason });
         else dropLive();
         onInvalid(next, source, reason);
         return false;
       }
-      markKept(false);
+      markKept(null);
       lastReason.current = reason;
       setPendingSource(source);
       dispatchSource.current = source;
@@ -423,8 +431,8 @@ export function useStepCommit<T, V, S, F extends object>(
   }, [latest, shownRef]);
 
   const endKept = useCallback((): boolean => {
-    if (!keptRef.current) return false;
-    markKept(false);
+    if (keptRef.current === null) return false;
+    markKept(null);
     setStepHeld(false);
     gestureStart.current = null;
     const equal = latest.current.equals(shownRef.current, latest.current.optimisticShown);
@@ -437,8 +445,26 @@ export function useStepCommit<T, V, S, F extends object>(
   // from here, and must follow it.
   const adopted = kept && !unsaved && !options.captured && !stepHeld;
   useLayoutEffect(() => {
-    if (adopted) markKept(false);
+    if (adopted) markKept(null);
   }, [adopted, markKept]);
+
+  /** A gesture moves the kept value: its own commit decides. */
+  const isKept = useCallback(
+    (): boolean => keptRef.current !== null && gestureStart.current === null,
+    [],
+  );
+  const commitKept = useCallback((): void => {
+    const refused = keptRef.current;
+    const reached = liveRef.current;
+    if (refused === null || reached === null || !isKept()) return;
+    const { source, reason } = refused;
+    const { equals, fromShown, details, optimisticShown } = latest.current;
+    markKept(null);
+    if (equals(reached.value, optimisticShown)) return;
+    setPendingSource(source);
+    dispatchSource.current = source;
+    dispatch(fromShown(reached.value), createActionDetails(undefined, details(reason, source)));
+  }, [dispatch, isKept, latest, markKept]);
 
   const openGesture = useCallback(() => {
     const start = { value: shownRef.current };
@@ -475,6 +501,8 @@ export function useStepCommit<T, V, S, F extends object>(
     commit,
     notifyDismiss,
     endKept,
+    isKept,
+    commitKept,
     openGesture,
     captureGesture,
     markGestureStart,

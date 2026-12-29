@@ -112,7 +112,7 @@ describe("NumberField (browser)", () => {
       const onCommit = vi.fn<Fn>();
       const { unmount } = render(
         <>
-          <Fixture locale="de-DE" step={0.5} defaultValue={1} valueCommitAction={onCommit} />
+          <Fixture locale="de-DE" defaultValue={1} valueCommitAction={onCommit} />
           <button type="button">next</button>
         </>,
       );
@@ -127,7 +127,7 @@ describe("NumberField (browser)", () => {
       onCommit.mockClear();
       render(
         <>
-          <Fixture locale="en-US" step={0.5} defaultValue={1} valueCommitAction={onCommit} />
+          <Fixture locale="en-US" defaultValue={1} valueCommitAction={onCommit} />
           <button type="button">next</button>
         </>,
       );
