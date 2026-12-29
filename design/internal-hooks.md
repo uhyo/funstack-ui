@@ -36,7 +36,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - `dispatch(next, details)` is the execution contract of 2.3. It decides the path per call, in
   the event, from the props of the last committed render and from the pending count
   (conventions 2.3.1):
-  1. **Controlled, or an action prop** (and every stateless dispatch), **and nothing pending:
+  1. **Controlled, or an action prop, and nothing pending:
      the transition path.** The own transition is entered first, with the transition types
      and the optimistic update, and the action is called and awaited inside it.
   2. **The same, and something pending: the event path.** The hook opens React's action scope
@@ -107,8 +107,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - **The event log** (conventions 16).
   `dispatch` is the one place a request of a non-overlay state is logged: right after it has
   read its props, so that an `onEvent` that renders cannot change what this dispatch sees, and
-  before the path is chosen, it emits the `"request"` entry, so the urgent path, the awaited path
-  and a stateless dispatch (with or without an action) are all covered by one call, and no
+  before the path is chosen, it emits the `"request"` entry, so every path is covered by one call, and no
   component emits by itself. The hook reads the log's context once per owner. The owner names
   the entry with a required `log` option (a new owner must decide): the `component` and `state` strings, the state's class
   (16.7), and for a state the hook holds in another shape than the action receives (a
@@ -127,16 +126,9 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   under the root and comparing their DOM order.
 - `latestInFlight()` is the base of the residual paths (3.8 rule 1, `intendedValue`);
   `adopt(next)` takes a browser default without a dispatch (uncontrolled Select, 3.8).
-- `dispatch(next, details, { stateless: true, onReject })` runs the action and writes no
-  state (conventions 3.3.1, an invalid typed draft): no transition types, no optimistic value,
-  no uncontrolled write, not the in-flight intent, no burst entry. It counts for `pending`, but a writing dispatch still in flight
-  still commits when it resolves (the uncontrolled write has its own latest-dispatch guard,
-  which only writing dispatches and `adoptFact` advance). **With no action it does nothing at
-  all** and returns before starting a transition (conventions 3.3.1 rule 10), controlled or
-  not: a caller need not check. `onReject` (any dispatch) runs when
-  the action rejects, before the error is reported. TextField dispatches through it
-  directly; NumberField through `useStepCommit`'s `commitStateless`, which also runs the step
-  action and sends the `"dismiss"` notice of number-field.md 4.1.
+- **Every dispatch writes.** An invalid typed draft is not dispatched at all (conventions
+  3.3.1): TextField and NumberField keep it and mark it unsaved themselves, in the event.
+  `onReject` (any dispatch) runs when the action rejects, before the error is reported.
 - `dispatch(next, details, { keepDraft: true, onReject, onResolve })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
   `reject`, served only with the opt-in, so every other action's `details.keepDraft` is
@@ -150,8 +142,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
   unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
   reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. `onResolve` runs when the action resolved, before the
-  uncontrolled write (a stateless dispatch's kept draft is `unsaved` from its settle, 3.3.1
-  rule 11). A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  uncontrolled write. A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored
   draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
   consumer's action through `callAction` again passes its own record (`useStepCommit`'s

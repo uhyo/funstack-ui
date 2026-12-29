@@ -242,8 +242,7 @@ Field's mirror), used where React requires it.
 `useControllableAction`'s action is `valueCommitAction`, so the uncontrolled write happens when
 the gesture's commit resolves (Slider 2.3). With no `valueCommitAction` on an uncontrolled
 field the commit is on the urgent path, as Slider's (conventions 2.3); an invalid typed draft
-is still not written (4.1), and with no `valueCommitAction` its commit dispatches nothing and
-shows no `data-pending` (conventions 3.3.1 rule 10; `valueChangeAction` still hears it). Consequences of a `valueCommitAction`, documented on the component
+is never dispatched (4.1; conventions 3.3.1). Consequences of a `valueCommitAction`, documented on the component
 page:
 
 - A `valueCommitAction` that calls `details.reject()` rolls the text and the hidden input back
@@ -519,10 +518,9 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
   field holding `1` shows `1` again after blur).
 - Typed values are **not** clamped to `min` / `max` and **not** snapped to `step` (5.6): the
   hidden input's constraints report them and the browser's localised message says so.
-- **An invalid typed value stays a draft** (uncontrolled; conventions 3.3.1). When the parsed
-  value is invalid (`details.valid` is `false`: out of range, off the grid, empty with
-  `required`, or a Field's `validate`), both actions are called as usual, with `valid: false`,
-  and `data-pending` shows, but:
+- **An invalid typed value stays a draft**, in both modes (conventions 3.3.1). When the parsed
+  value is invalid (out of range, off the grid, empty with `required`, or a Field's
+  `validate`), **neither action is called** and nothing is pending:
   - the draft is **not** cleared and the text is not re-formatted;
   - no value is written, optimistic or committed: `state.value` is the saved number;
   - the hidden input **keeps the draft's number** for as long as the draft is kept (it was
@@ -531,27 +529,14 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
     text on screen. When the kept draft ends, the hidden input returns to the shown value.
   - a second blur or Enter on the unchanged, still invalid draft dispatches nothing;
   - Escape reverts it (4.2); a step uses it as the base and replaces it (5.5); a valid typed
-    value commits normally; a reset, `disabled` or `readOnly` drops it; a `details.reject()` of
-    the invalid dispatch drops it and shows the saved number (a throw keeps it, and is
-    reported);
-  - **the preview channel ends on the shown value.** `valueChangeAction` heard the typed number,
-    so when a kept draft ends without a step of its own (Escape, `disabled` or `readOnly`
-    turning on, a reset whose target is the shown number and which therefore dispatches nothing,
-    or the `details.reject()` of its own dispatch) it hears one `"dismiss"` step (`source:
-    null`, `event: undefined`) carrying the shown number, after the hidden input has returned to
-    it. An edit sends none (the draft becomes an ordinary one, never previewed); a step, a valid
-    typed commit and a reset that dispatches report themselves. A refusal sends none when the
-    user typed again meanwhile (the draft stays) or a writing commit came after it. When a
-    writing commit is still in flight at that refusal, the notice waits for it: if it is refused
-    too, its own revert is the one `"dismiss"`; if it resolves, the notice carries its value
-    then. So a writing commit and a kept draft that both call `details.reject()` send exactly
-    one `"dismiss"`, of the saved number. Like the writing path's revert, the notice leaves the
-    commit transition first (one `await`, conventions 2.6). The Root and the Input carry
-    `data-unsaved` from the settle of that dispatch, through an edit of the kept draft, until
-    the draft is cleared (conventions 3.3.1 rule 11). A later commit that fails therefore rolls
-    back to the saved number, not to the invalid one. Steps (keys, buttons, wheel) have no draft
-    and are written as before. Controlled mode is unchanged: the draft is cleared and the parent
-    decides. `"platform"` values (reset, mount) are written whatever their validity.
+    value commits normally; a reset, `disabled` or `readOnly` drops it;
+  - `valueChangeAction` never heard the number, so the end of the kept draft sends it no
+    `"dismiss"` step;
+  - the Root and the Input carry `data-unsaved` from that commit, through an edit of the kept
+    draft, until the draft is cleared (conventions 3.3.1 rule 7). A later commit that fails
+    therefore rolls back to the saved number, not to the invalid one. Steps (keys, buttons,
+    wheel) have no draft and are dispatched as before. `"platform"` values (reset, mount) are
+    written whatever their validity.
 - The rounding of 5.4 applies before the comparison with the shown value and before the
   dispatch.
 
@@ -817,9 +802,9 @@ A native `<input type="number" min="1" step="1">` accepts a typed `0` or `1.5` a
 `rangeUnderflow` / `stepMismatch`; it does not rewrite the user's number. The library does the
 same: the hidden input holds the typed value, the browser's message says what is wrong
 ("Value must be greater than or equal to 1."), the form does not submit until it is fixed, and
-inside a Field the message shows (section 7). The actions are told: `details.valid` is `false`
-for such a value (conventions 2.2; the hidden input is written before the dispatch so that it
-can be read, field-form.md 7.5). Base UI (`allowOutOfRange: false`) and React Aria
+inside a Field the message shows (section 7). The actions are not called for such a value
+(conventions 3.3.1; the hidden input is written before the check so that it can be read,
+field-form.md 7.5). Base UI (`allowOutOfRange: false`) and React Aria
 clamp on commit and Base UI snaps with `snapOnStep`; both hide the constraint from the user by
 changing their number. Platform first; a consumer who wants clamping does it in
 `valueChangeAction` with controlled mode. Product-owner item 3.

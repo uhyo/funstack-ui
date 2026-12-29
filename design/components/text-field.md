@@ -311,25 +311,21 @@ What a commit does:
      draft stays;
    - kept by `details.keepDraft()` (section 5): a **blur** dispatches nothing and the draft
      stays; **the commit key** goes on to step 5 or 6 and dispatches the same text again.
-5. Uncontrolled, and the text is invalid (`details.valid` would be `false`): the action is
-   dispatched, `valueCommitAction(next, { reason: "activate", valid: false })` awaited,
-   `data-pending` meanwhile, but **the draft is not cleared and no value is written**, neither
-   optimistic nor committed. The draft is now a kept draft, and the field is `data-unsaved`
-   once the action has settled.
+5. The text is invalid (a native constraint, or a Field's `validate`): **nothing is
+   dispatched and the action is not called**, in both modes. The draft is not cleared and no
+   value is written. It is now a kept draft, and the field is `data-unsaved` (conventions
+   3.3.1).
 6. Otherwise the draft is cleared and the value is dispatched: `setOptimistic(next)`,
    `valueCommitAction(next, { reason: "activate" })` awaited, `data-pending` meanwhile. The
    input shows the same characters before and after (the draft, then the optimistic value), so
    the caret does not move.
 
-**The action is always told, and always called**: `details.valid` is `false` for text that
-fails `required`, `pattern`, `minLength` or a Field's `validate` (conventions 2.2). An action
-that must not save such text returns early:
+**The action is never called with invalid text the user typed**, so it needs no check
+(`details.valid` is `false` only for a `"platform"` commit, such as a form reset to an empty
+`required` field):
 
 ```tsx
-valueCommitAction={async (next, details) => {
-  if (!details.valid) return;   // nothing saved
-  await saveName(next);
-}}
+<TextField required valueCommitAction={saveName} />
 ```
 
 **An invalid draft stays a draft** (step 5; conventions 3.3.1). Uncontrolled, the text the user
@@ -352,8 +348,8 @@ target, and a rollback writes the text from script. The platform flags `tooShort
 and was invalid, with no error (#220). A kept draft is never rewritten by the library, so
 those two flags keep working.
 
-A commit of invalid text while a valid save is still in flight does not cancel that save's
-commit: the invalid dispatch is not a request for the value (conventions 3.3.1 rule 7).
+A commit of invalid text while a valid save is still in flight does not touch that save:
+nothing is dispatched for it (conventions 3.3.1).
 
 Controlled, nothing changes: the draft is cleared at the commit (step 6 for every text), and
 a parent that does not adopt the text shows the saved one again. A `"platform"` commit (a form
@@ -762,10 +758,8 @@ Each of these is a question for a later issue, not a decision made against it.
   the draft outside the component (2.1).
 - **The Field speaking a refusal message itself** (`ariaNotify()`), and a message shown for a
   standalone field: the announcement at the failure is the application's (section 8).
-- **A commit that waits for validity** (do not call the action while the element is invalid).
-  The action is always called (`details.valid`, 4.2); what an invalid commit does not do is
-  write the value. The edited, unfocused draft this leaves on screen is accepted (#220), and
-  NumberField follows.
+- **An opt-in to call the action with invalid text.** Remove the constraint and check in the
+  action (`details.keepDraft(message)`, section 5).
 - **A commit key that also submits the form**, or a prop that changes or removes the key
   (section 7 has the form-level handler).
 - **`commitOnBlur={false}`** (Atlassian's `keepEditViewOpenOnBlur`, for long text), **saving
