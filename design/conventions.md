@@ -599,7 +599,9 @@ still hide). A popup the user dismissed, a keystroke and a toast that left fail 
 3. **may return a promise** (an `async` function, a Server Function): a returned promise's
    rejection is passed to `reportError`, and so is a synchronous throw (the library catches it
    so that its own bookkeeping after the call still runs). It is not an action's error and does
-   not go to the `ActionErrorProvider` (2.4);
+   not go to the `ActionErrorProvider` (2.4). The one thing a returned promise changes: a
+   controlled overlay that was dismissed is not shown again before its `onOpenChange` has
+   settled (3.9.4);
 4. gets **no development warning for a returned promise**.
 
 The complete list of such handlers (anything else named `on*` on a part is a DOM pass-through
@@ -751,16 +753,17 @@ readonly valid: boolean;
 - **What it does not cover**: a server error (`Form.Root errors`). That is a statement about a
   value already submitted, and the change that is being dispatched is the edit that dismisses
   it.
-- **It is information, not a gate.** The action is always called, also for an invalid value
-  (the control holds what the user entered; validity is a separate fact that a Field shows and
-  a form submission enforces). An action that saves checks it:
-  `if (!details.valid) return;`. The control then keeps showing what the user entered, with
-  the Field's error next to it, and nothing is saved.
-- **One exception, for typed text: an invalid draft is not written to uncontrolled state**
+- **It is information, not a gate, for a change the control has already made.** A checkbox the
+  user unchecked is unchecked, `required` or not: the action is called (the control holds what
+  the user entered; validity is a separate fact that a Field shows and a form submission
+  enforces). An action that must not save such a value checks it: `if (!details.valid) return;`.
+- **Typed text is the exception: an invalid draft is not committed, and no action is called**
   (3.3.1). In TextField and NumberField, text the user typed that is invalid at the commit
-  stays a draft, marked `data-unsaved`: the action runs, but the saved value does not change
-  and remains what a later rollback returns to. Every other control, and controlled mode everywhere, writes or adopts
-  an invalid value as it does a valid one.
+  stays a draft, marked `data-unsaved`, in both modes. So a commit the user made
+  (`reason: "activate"`) of typed text always has `valid: true`, and an action that saves on
+  commit needs no check. `valid` can still be `false` where there is no draft to keep: a
+  `"platform"` dispatch (a form reset to an empty `required` field), and a NumberField step
+  that a Field's `validate` refuses.
 - **Every reason**: `"activate"`, `"platform"` (a form reset, a value adopted at mount) and
   NumberField's `"dismiss"` notice all carry it, computed the same way.
 - **Serialisable** (a boolean own property), so a Server Function passed directly receives it.
@@ -1293,8 +1296,8 @@ The contract:
 11. **With `details.valid`** (2.2). The two compose into the two things an inline-save action
     can do with an invalid value: `if (!details.valid) return;` keeps what the user entered in
     the control and saves nothing (the Field shows why); `if (!details.valid) return
-    details.reject();` puts the saved value back. For typed text the first keeps it as a draft
-    and the second drops the draft (3.3.1).
+    details.reject();` puts the saved value back. Invalid typed text never reaches an action
+    (3.3.1).
 12. **No state for it.** There is no `data-rejected`, no `state.error` and no error object held
     by the library: the action that calls `reject()` is the one that shows the message.
 13. **It always means "roll back"**, on the draft controls too: `reject()` on a TextField or a
@@ -1377,7 +1380,7 @@ The contract:
    screen; it stays, as an ordinary draft, and commits at their next blur or commit key.
 6. **The state afterwards**: `state.value` is the saved value, `state.text` the kept text,
    `state.pending` is `false`, `state.unsaved` is `true` and the element carries `data-unsaved`
-   (3.3.1 rule 11). A form posts what the field shows: TextField's own text; for NumberField
+   (3.3.1 rule 7). A form posts what the field shows: TextField's own text; for NumberField
    the hidden input holds the draft's number for as long as the draft is kept (until the
    user edits it, from when it posts the saved number, as during any typing).
 7. **Trying again.**
@@ -1393,7 +1396,7 @@ The contract:
      user's, so there is no loop. The commit key followed by a blur is one dispatch (the
      commit cleared the draft). There is no part or method that commits from outside.
 8. **What ends it** is what ends any kept draft (3.3.1 rule 4); the `unsaved` mark stays
-   through an edit (3.3.1 rule 11). Escape puts the saved value back and consumes the key
+   through an edit (3.3.1 rule 7). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop
    the draft: an application that makes a field read-only while it holds unsaved text discards
    that text. A controlled `value` that changes from outside does **not** end it: the draft
@@ -1405,9 +1408,9 @@ The contract:
 10. **Every `reason`.** A `"platform"` commit can keep its text too: text typed before
     hydration whose save fails stays in the field instead of disappearing, and a refused form
     reset leaves the reset text as the draft.
-11. **With `details.valid`.** In uncontrolled mode an invalid dispatch already keeps its draft
-    (3.3.1), so `keepDraft()` there is a bare `return`. In controlled mode, where an invalid
-    draft is otherwise cleared (3.3.1 rule 9), `keepDraft()` is how the action keeps it.
+11. **With validity.** Text that the field's own constraints refuse is kept without the action
+    (3.3.1). `keepDraft(message)` is for what only the action can know: a check on the server,
+    or a rule the app did not express as a constraint.
 12. **Unmount** drops the draft, silently, as it drops any draft: a navigation is not a
     mistake. An application that wants to ask before leaving looks for
     `document.querySelector("[data-unsaved]")`.
@@ -1435,7 +1438,7 @@ object. The optional `message` is the application's text for "this is not saved"
   unsaved, with no message. It never outlasts `data-unsaved`: a `keepDraft(message)` that
   leaves nothing unsaved (the parent adopted the value, item 9) shows no message.
 - **It is not a constraint.** It is not written to the custom-validity slot: the control stays
-  valid for the platform, `details.valid` of the retry is not `false` because of it, and a
+  valid for the platform, the retry is not an invalid commit because of it, and a
   form submission, which is a legitimate way to save the text, is not blocked. No focus moves.
 - **Outside a Field the message is not used**, and there is no warning: one action can serve
   both. `state.unsaved` and `data-unsaved` are the same everywhere, and the lasting mark of a
@@ -1449,7 +1452,7 @@ object. The optional `message` is the application's text for "this is not saved"
 Why a second call and not the alternatives: an option on `reject()` (`reject({ keepDraft:
 true })`) would put a parameter on a function every action shares and that means "roll back";
 making `reject()` itself keep the text on these two components would break the one rule of
-2.4.1 and take away the documented way to discard a draft (3.3.1 rule 6).
+2.4.1 and take away the documented way to discard a draft.
 
 #### 2.4.3 `ActionErrorProvider`: where a failed action goes
 
@@ -2150,75 +2153,60 @@ The commit controls have a stage the others lack: the **draft**, the text the us
 which is not yet the value. A **kept draft** is a draft that a commit left in the field: it is
 on screen, also after a blur, and it is not the value. There are two ways into it. This section
 is the first: the text was invalid. The second is the action's own `details.keepDraft()`
-(2.4.2). Both show **`data-unsaved`** (rule 11).
+(2.4.2). Both show **`data-unsaved`** (rule 7).
 
-A draft that is invalid when the user commits it (`details.valid` is `false`, 2.2) does not
-leave the draft stage in uncontrolled mode:
+A draft that is invalid when the user commits it does not leave the draft stage, in both modes,
+and **no action is called**. Invalid means: a native constraint of the element fails
+(`required`, `pattern`, `minLength`, `maxLength`, `type`; NumberField: `required`, `min`,
+`max`, `step`), or, inside a Field, `validate` returns a message.
 
 ```tsx
 <TextField
   defaultValue={doc.title}            // saved: "Untitled draft"
   required
   minLength={3}
-  valueCommitAction={async (next, details) => {
-    if (!details.valid) return;       // "ab": stays in the input as a draft, with its error
-    try { await rename(doc.id, next); }
-    catch { toast({ title: "Could not rename" }); details.reject(); }  // back to "Untitled draft"
-  }}
+  valueCommitAction={(next) => rename(doc.id, next)}   // never called with "" or "ab"
 />
 ```
 
-1. **The action still runs**, in the owner's transition, with `data-pending`, with the parsed
-   `next` and `valid: false`. `valid` stays information for the consumer.
-2. **Nothing is written.** No optimistic value, no uncontrolled value: the control's value
-   (`state.value`, the saved one) is unchanged, and it is what a later rollback returns to.
+1. **Nothing is dispatched.** No action (TextField's `valueCommitAction`; both of
+   NumberField's), no transition, no `data-pending`, no event-log entry.
+2. **Nothing is written.** The control's value (`state.value`, the saved one) is unchanged; a
+   controlled parent is not asked.
 3. **The draft is kept**, exactly as typed, also after a blur. The library does not write the
    text back, so the browser still counts it as the user's edit: `tooShort` and `tooLong`,
-   which the platform flags only for text the user typed, keep flagging it, and the Field's
-   error stays. It is what a form submission posts (and what the form's validation blocks).
+   which the platform flags only for text the user typed, keep flagging it, `:user-invalid`
+   matches, and a Field shows its error. It is what a form submission posts (and what the
+   form's validation blocks).
 4. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
-   marked unsaved, rule 11); Escape (reverts to the saved value, as for any draft); a later
-   commit that writes (the normal commit of valid text, or a retry, 2.4.2); a step
-   (NumberField: the draft is its base, as always); a form reset; `disabled` or `readOnly`
-   turning on; and a rejection of the invalid dispatch itself (rule 6).
-5. **Not dispatched twice.** A commit (blur, the commit key) of a kept draft whose text has not
-   changed and which is still invalid dispatches nothing: Enter followed by a blur is one
-   request. If it has become valid meanwhile (another field changed, a prop changed) it is a
-   normal commit. (A draft kept by `keepDraft()` has its own rule for unchanged text: the
-   commit key tries again, a blur does not, 2.4.2.)
-6. **`details.reject()`** (2.4.1) of the invalid dispatch: the draft is dropped, if it is still
-   the text that was dispatched, and the control shows the saved value. That keeps item 11 of
-   2.4.1: a bare `return` keeps the user's text, `return details.reject()` discards it. A
-   throw keeps the draft, as for any failed commit (2.4.2), and is reported (2.4).
-7. **Overlap.** An invalid dispatch is not a state request, so for the *value* it supersedes
-   nothing: a valid commit still in flight when it is made commits when it resolves (it is the
-   latest request for the value), and its rejection rolls back to the saved value. For
-   *errors* it is a dispatch like any other: every rejection is reported (2.4).
-8. **Only a typed draft, only `"activate"`.** A `"platform"` dispatch (a form reset, text
+   marked unsaved, rule 7); Escape (reverts to the saved value, as for any draft); a later
+   commit that is dispatched; a step (NumberField: the draft is its base, as always); a form
+   reset; `disabled` or `readOnly` turning on.
+5. **A commit of a kept draft that has not changed and is still invalid does nothing.** If it
+   has become valid meanwhile (another field changed, a prop changed) it is a normal commit.
+   (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
+   again, a blur does not, 2.4.2.)
+6. **Only a typed draft, only `"activate"`.** A `"platform"` dispatch (a form reset, text
    adopted at mount) is a fact the browser performed and is committed as before, valid or not:
    a reset to an empty `required` field makes the empty text the value. NumberField's steps
-   (keys, buttons, wheel) have no draft and are committed as before; they are clamped, so only
-   a Field's `validate` can make one invalid.
-9. **Controlled mode is unchanged.** The draft is cleared at the commit, the optimistic value
-   shows during the action, and then the parent's `value` shows: adopted, or the previous one.
-10. **No commit action**: the draft is kept in the same way, and **nothing is dispatched**:
-    there is no action to run and none to reject, so rule 1 has no case, no transition is
-    started and the control shows no `data-pending` (a transition with nothing in it would
-    still be held by any action pending elsewhere, 2.3 item 5). NumberField's step action
-    (`valueChangeAction`) still hears the number, with `valid: false`. The rule is the shared
-    hook's (`internal-hooks.md` 3.4), so TextField and NumberField cannot differ.
-11. **`unsaved`.** A commit that keeps a draft marks the field: `state.unsaved` is `true` and
-    the element carries `data-unsaved` (TextField: the element; NumberField: Root and Input).
-    It starts when the commit that kept the draft settles (an invalid dispatch with no action
-    to run: at the commit). It **outlasts the kept draft by the user's edit**: text they type
-    on from a kept draft is an ordinary draft for every other rule and still unsaved. It ends
-    when that draft is cleared: Escape, a commit that is dispatched (so it is off while a
-    retry or a new commit is pending, and returns if that commit keeps the draft again), a
-    step, a reset, `disabled` or `readOnly`, the rejection of rule 6. It is also `false`
-    whenever the draft's text equals the shown value's. A draft no commit has left behind is
-    never `unsaved`: it is being typed, and `:focus` says so.
-    The name is not `data-dirty`: in form libraries "dirty" is "differs from the initial
-    value", which is true of any text being typed.
+   (keys, buttons, wheel) have no draft and are dispatched as before, with `details.valid`;
+   they are clamped, so only a Field's `validate` can make one invalid.
+7. **`unsaved`.** A commit that keeps a draft marks the field: `state.unsaved` is `true` and
+   the element carries `data-unsaved` (TextField: the element; NumberField: Root and Input),
+   from that commit for an invalid draft, and from the settle for one an action kept (2.4.2).
+   It **outlasts the kept draft by the user's edit**: text they type
+   on from a kept draft is an ordinary draft for every other rule and still unsaved. It ends
+   when that draft is cleared: Escape, a commit that is dispatched (so it is off while a
+   retry or a new commit is pending, and returns if that commit keeps the draft again), a
+   step, a reset, `disabled` or `readOnly`. It is also `false`
+   whenever the draft's text equals the shown value's. A draft no commit has left behind is
+   never `unsaved`: it is being typed, and `:focus` says so.
+   The name is not `data-dirty`: in form libraries "dirty" is "differs from the initial
+   value", which is true of any text being typed.
+
+**No opt-in.** An application that wants the action for text the field would refuse removes the
+constraint and checks in the action, where `details.keepDraft(message)` shows its message
+(2.4.2). A check on the server is unchanged: the action runs for text the browser accepts.
 
 **Why not the other controls.** Checkbox, Switch, RadioGroup, Select, Combobox, MultiSelect,
 CheckboxGroup and Slider have no draft: what the user entered is already the control's native

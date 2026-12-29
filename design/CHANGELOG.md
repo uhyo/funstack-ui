@@ -26482,3 +26482,75 @@ does.
 New with it: focus goes back into the popup if it was in there and has gone nowhere since. A press on the
 empty page used to leave it on `<body>`. After Escape nothing changes, because the dismissal moves focus to
 the Trigger. Rows: `refused-return-focus.browser.test.tsx`.
+
+## 2026-12-29, #329: the traps that were left, part 1 (accepted; not implemented yet)
+
+Approved by the user after the prototype of `memo/architect/329b-notes.md` (branch
+`proto/329b`, items 3 to 6 there). Part 2 is the queue (one action of an owner at a time).
+Amended: conventions 2.1 (handler rule, item 3), 2.2 (`details.valid`), 2.4.1 item 11, 2.4.2
+item 11, 3.3.1 (rewritten, 11 rules to 7); `internal-hooks.md` 3.4 (the stateless dispatch is
+removed); `overlay-open-state.md` 3.9.4; `testing.md` 10.1 (row "Invalid commit");
+`text-field.md` 4.2, `number-field.md` 4.1, `field-form.md` 3.6.1 (new) and 7.5, `button.md`
+5.3.
+
+### Decisions
+
+- **An invalid typed draft is not dispatched**, in both modes: no action, nothing pending, no
+  log entry; the draft is kept with `data-unsaved`. No opt-in. Before, the action was called
+  with `valid: false` and every inline save needed `if (!details.valid) return;`.
+- **`details.valid` stays in the types**, against the prototype notes, which said it leaves
+  the commit actions: a `"platform"` commit (a form reset to an empty `required` field) and a
+  NumberField step refused by a Field's `validate` have no draft to keep and are still
+  dispatched, so it can be `false` there. For a typed commit it is always `true`.
+- **NumberField's `valueChangeAction` does not hear an invalid typed number either**, so the
+  `"dismiss"` notice for the end of an invalid kept draft is gone.
+- **A promise returned by a controlled overlay's `onOpenChange` is an answer on its way**: the
+  popup is not shown again before it settles (measured: 18 frames open again before, none
+  after). Still not awaited for anything else, no pending state, errors to `reportError`.
+- **A `Form.Root` that mounts with the result its predecessor unmounted with ignores it**, by
+  identity, and only for a result of that predecessor's own submission. A first version without
+  the last condition failed 45 existing rows that share a constant `errors` object.
+- **A Button that is disabled while focused keeps focus** (`aria-disabled` until the blur).
+- Not taken: a development message when a Status replaces loaded content (it cannot tell a
+  mistake from a Suspense boundary with a changing `key`). The rule "state set before an
+  `await` shows when the action ends, unless something else is pending" stays: inside a
+  transition a `setState` and a `useOptimistic` set next to it share a lane, so one cannot
+  commit early while the other lasts (probe `zz-329b-item2.test.tsx` on `proto/329b`).
+
+### Implementation plan
+
+Four steps that merge alone, in any order; the prototype commits are `3082b6ca` (item 3) and
+`85c1ef2a`, `b57f4f22` (items 4 to 6).
+
+1. **Invalid commit** (small, mostly deletion; low risk). TextField `commit` and NumberField
+   `commitDraft`: keep the draft and mark it unsaved in the event, dispatch nothing, in both
+   modes. Delete `DispatchOptions.stateless` and its branches in `useControllableAction`, and
+   `commitStateless` with the invalid-draft `"dismiss"` in `useStepCommit`. Docs pages of both
+   components. About 53 jsdom and 8 browser rows change (NumberField 26, TextField 16,
+   `details-valid` 8, event log 3).
+2. **Async `onOpenChange`** (tiny; low risk). `notifyClosed` in `useOverlayRoot`: keep what
+   the handler returned and wait for it as for the action. One existing row to check
+   (`dialog-close-kept`, row 4).
+3. **Form mounted again** (small; low risk). `Form.Root`: the `WeakMap`, the mount check, the
+   unmount cleanup. No existing row changes.
+4. **Button keeps focus** (tiny; low risk). `Button`: focus tracked with `onFocus` / `onBlur`,
+   the derived state, `alwaysFocusable`. Two existing rows change (#158: pending and then
+   disabled; the click is still cancelled).
+
+### Test plan
+
+- **Invalid commit**: the row "Invalid commit" of `testing.md` 10.1, for both components and
+  both modes; in a browser, `tooShort` (flagged only for typed text) keeps the draft and the
+  Field's error.
+- **Async `onOpenChange`** (browser, all engines): Escape and a press outside with a handler
+  that awaits 300 ms before `setOpen`: the popup is open in no frame; with a handler that
+  never adopts, it is shown again when the promise settles; a rejected promise is reported
+  and the popup is shown again.
+- **Form mounted again**: failed submission, unmount, mount: no error; next failed submission:
+  error; a constant `errors` object across two mounts: shown both times; a `keepMounted`
+  dialog: errors stay; StrictMode; a streamed server render with errors, then hydration:
+  shown.
+- **Button keeps focus** (browser, all engines): `disabled` set by an ordinary update while
+  focused: focus stays, `aria-disabled`, no native `disabled`, click and Enter cancelled; after
+  Tab: native `disabled`; `disabled` ended while focused: enabled, focus kept; not focused when
+  disabled: native at once; a `formAction` submitter in that state does not submit.

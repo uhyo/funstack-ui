@@ -634,6 +634,32 @@ is announced instead (3.7).
 
 ---
 
+### 3.6.1 A Form that is mounted again
+
+```tsx
+const [state, formAction] = useActionState(save, {});   // above the dialog
+<Dialog.Popup>
+  <Dialog.Form action={formAction} errors={state.errors}>…</Dialog.Form>
+</Dialog.Popup>
+```
+
+The dialog closes after a failed submission and is opened again: the form is new and empty, and
+`state.errors` still holds the errors of the old one. So:
+
+- **A `Form.Root` that mounts with the result a Form unmounted with ignores it, until it
+  changes.** The result is `errors` and `error`. "The same" is by identity: the same `errors`
+  object, or, with no `errors`, the same `action` function and the same `error`.
+- **Only a result of a submission that the unmounted Form made itself is remembered.** Errors
+  given from elsewhere (a constant, a result loaded with the page) show at every mount.
+- The next result (a new object from the next submission) shows as always.
+- Not affected: a form that stays mounted (a `keepMounted` popup: its values stay too, and the
+  errors still belong to them); a submission without JavaScript, whose errors arrive with
+  hydration; a server render, which remembers nothing.
+- Not recognised: an `errors` object that is rebuilt on every render (`errors={{ ...state.errors }}`).
+
+The memory is a module-level `WeakMap` keyed by the `errors` object or the action, written in
+the unmount cleanup, so it holds nothing alive.
+
 ### 3.7 Form-level errors: `error` and `Form.Error`
 
 ```tsx
@@ -1467,7 +1493,7 @@ pure function of its arguments (2.1).
 | `Checkbox`, `Switch` | read from the `<input>` | `null` | The dispatch is in the click; the browser has already toggled `checked`, also for a controlled input (React restores it after the handler). |
 | `RadioGroup` | read from the validity element (the first enabled radio) | `null` | A checked radio clears `valueMissing` on every radio of the group. |
 | `Select` | read from the `<select>` | `null` | The dispatch is in `change`. |
-| `TextField` | read from the `<input>` / `<textarea>`, which holds the draft being committed | `null` | `tooShort` / `tooLong` are flagged by the platform only for text the user edited: `valid` follows the platform. |
+| `TextField` | read from the `<input>` / `<textarea>`, which holds the draft being committed | `null` | An invalid typed draft is not dispatched (conventions 3.3.1), so `valid` is `false` only for a `"platform"` commit. `tooShort` / `tooLong` are flagged by the platform only for text the user edited: `valid` follows the platform. |
 | `OTPField` (`completeAction`) | `true`: a complete code satisfies `required` and the derived `pattern` by construction | set `name` to the code | The patch is needed because the Field's `input` listener saw the browser's text before the filter's write-back (otp-field.md 3.1). Only `validate` can make it `false`. |
 | `NumberField` (both actions) | write the hidden `input[type=number]` first (`syncHidden(next)`, which a step already calls in the same task; the typed-text commit does the same before it dispatches), then read the hidden input | `null` (the hidden input is the form control and now holds the value) | `rangeUnderflow`, `rangeOverflow`, `stepMismatch` and `valueMissing` apply to a script-set value. The Input's layout effect re-syncs the hidden input to the shown value after every commit, so a rollback restores it. A `"dismiss"` notice is computed for the value it reports. |
 | `Slider` (both actions) | `true` (a range is never invalid, slider.md 9) | set each thumb's name to its next value | Only `validate` can make it `false` (the "narrow the range" rule of slider.md 9.4). |

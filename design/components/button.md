@@ -463,6 +463,13 @@ focused button becomes `disabled`; WebKit leaves focus on a dead element), never
 `aria-busy` (its meaning is "my content is being modified"; NVDA and VoiceOver ignore it and JAWS
 may hide the button's name, research 1.1). The consumer may add `aria-busy` through pass-through.
 
+**A Button that is disabled while it has focus keeps it.** When `disabled` turns on while the
+Button is focused (`disabled={saving}`), it renders as `focusableWhenDisabled` does
+(`aria-disabled="true"`, `data-disabled`, the click cancelled, no native `disabled`) until focus
+leaves it or `disabled` ends; after the blur it is natively disabled. Without this the browser
+drops focus to `<body>`. For that time `:disabled` does not match; `[data-disabled]` does. No
+prop: `focusableWhenDisabled` is for a Button that must be reachable while disabled.
+
 Whether the `aria-disabled` *change* on the focused element is spoken is not known (research
 2.4 did not verify it); the value is that a user who presses again, or returns to the button,
 hears "unavailable" rather than nothing.

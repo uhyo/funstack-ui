@@ -472,7 +472,9 @@ Steps 1, 2 and 4 are the same; step 3 is the parent's. `setOpen(false)` inside t
 urgent update, batched with the library's bookkeeping into the same commit.
 
 **A parent that keeps `open={true}` gets the popup re-opened**, once its answer can no longer be on
-its way (below). The apply effect shows it again (`showPopover({ source })` / `showModal()` /
+its way (below). A callback that returned a promise is still answering until it settles, whichever
+prop it is: `onOpenChange={async (open) => { await log(open); setOpen(open); }}` leaves the
+popup closed, as the same function does as `openChangeAction`. The apply effect shows it again (`showPopover({ source })` / `showModal()` /
 `show()`).
 
 - The library forces that commit itself, so the re-open does not depend on the parent
