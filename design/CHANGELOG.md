@@ -26888,3 +26888,26 @@ tag-group.md 11, internal-hooks.md 3.4.
 is replaced by the rows of the turn; "a superseded step's rejection" asserts that the waiting step is called
 after it. `tag-group.test.tsx`: three rows about overlapping removals. New: `tag-group-turns.test.tsx` (cases
 and a model), "removals and steps" in `use-turns.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 3 (facts told to `openChangeAction` alone), implemented
+
+`dev/queue-2`. `useControllableAction` returns `tell(next, call, accepted)`, which waits in the queue of
+the requests. Changed: overlay-open-state.md 3.9.1 and 3.9.5, internal-hooks.md 3.4.
+
+- **A fact is unanswered from its event on**, not from the call: a new first step `untold`, which a change
+  of `open` does not end. Without it the open that still runs shows the popup again with its
+  `setOpen(true)`. While it lasts, that change is not the latest intent either (3.9.15).
+- **One call for one close** (found by the model test): Close, opened again, Escape, all while the close
+  runs, called `openChangeAction(false)` twice, so a `navigation.back()` went back two pages. The rule
+  that leaves out a repeated request covers the telling now. The same rule fixes an older case: a close
+  that has settled while another action holds its commit, then Escape. A parent that kept `open` is
+  still told of the next dismissal.
+- **A close that waited no longer flashes** (found by the model test, a defect of step 1): in the render
+  between the write of an uncontrolled close and its deferred commit the popup, hidden already, was shown
+  again. The written value keeps the `waited` of its change until the deferred value has it.
+
+**Rows changed** in `overlay-one-callback-suite.tsx` (every overlay): "an open asked for while the parent
+has not answered a dismissal" is told after the answer, and "a dismissal after the parent opened it
+again itself" when the first close has settled. New: "a dismissal while the callback is at work on an
+open that shows the popup early" in the same suite, `popover/popover-turns.test.tsx` (cases and a model), "Escape during a
+slow open" in `dismissal-answer.browser.test.tsx`.

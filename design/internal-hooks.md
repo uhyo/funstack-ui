@@ -197,6 +197,11 @@ writing `next` (3.3). A reducer:
 - is `undefined` for a mode that is single-valued, never a "replace" reducer: with a reducer
   every change would wait its turn instead of the newest (conventions 2.5).
 
+**`tell(next, call, accepted)`** calls the action prop for a fact that `adoptFact` has just adopted, when the
+fact has no handler of its own (3.9.1): in the event, or at the action's turn, replaced by a newer
+request or fact. A promise that `call` returns takes the turn; nothing is pending for it. `call(true)`
+means that the call before it has brought about `next` already, so the action is not called.
+
 **`adoptFact(next)`** (3.9.5) is the one way a state owner takes a change it could not hold.
 It is called from the platform event's listener (an overlay's `toggle` / `close`), never inside
 a transition, and never calls the action. It:
