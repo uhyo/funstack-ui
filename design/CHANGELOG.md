@@ -27024,3 +27024,14 @@ the moment it is committed" in `field/late-commit.test.tsx`.
 `overlay-open-state-suite.tsx` assert one call. New: the user acts on both records, with and without a `key`, in
 `action-of-the-act.test.tsx`; "a call that fails leaves the value as it was" in `use-turns.test.tsx`; a failed
 dismissal in `popover-turns.test.tsx`.
+
+## 2026-12-29, #334: a `required` Listbox showed its error after a valid pick
+
+Correction to the #334 entry above. listbox.md 7. The Root told the Field about a pick in its own commit, when the
+validity element, which the List renders from the store one render later, still said "nothing is selected". The stale read is
+older (after a blocked submission the error stayed until the blur); since an invalid pick shows its error
+at once, it also appeared after the first valid pick and moved the page under the next click. The List tells the
+Field now. MultiSelect and the other controls render their constraint in the commit that tells the Field.
+
+No existing row changed. New: `field/error-at-change.browser.test.tsx`, ten controls, with real clicks and keys:
+no error in any commit of a valid pick, not only at the end.

@@ -7,7 +7,11 @@ import {
 } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
-import { useFieldControl, useNeedsValidityElement } from "../internal/form/use-field-control.js";
+import {
+  useFieldControl,
+  useFieldValueChange,
+  useNeedsValidityElement,
+} from "../internal/form/use-field-control.js";
 import { supportsUserInvalid } from "../internal/form/validity.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
@@ -117,7 +121,8 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
   const hasLabel = useCollectionStore(store, (s) => s.hasLabel);
   const hasEmpty = useCollectionStore(store, (s) => s.hasEmpty);
   const form = useCollectionStore(store, (s) => s.form);
-  const nothingSelected = useListboxItemState(ctx, (s) => s.selected.size === 0);
+  const selected = useListboxItemState(ctx, (s) => s.selected);
+  const nothingSelected = selected.size === 0;
 
   const hasValidity = useNeedsValidityElement(required);
   const readValidity = useCallback(() => validityRef.current, [validityRef]);
@@ -131,6 +136,12 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
     component: part,
     validityElement: hasValidity ? readValidity : undefined,
   });
+
+  // Inside a Field: React writes the hidden inputs with no `input` / `change` event, so the Field is
+  // told after the commit (a user's pick dismisses a shown server error like typing). From here and
+  // not from the Root: the validity element below shows a change one render after the Root's
+  // commit (collection.md 17.11 rule 5), and until then it still says "nothing is selected".
+  useFieldValueChange(selected, ctx.takeEdit, true);
 
   const checkName = useNameWarning(
     isDev &&

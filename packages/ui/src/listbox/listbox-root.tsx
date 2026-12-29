@@ -21,7 +21,7 @@ import {
 import { useRealFocus } from "../internal/collection/use-real-focus.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
-import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
+import { resolveFieldDefaults } from "../internal/form/use-field-control.js";
 import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
@@ -379,17 +379,12 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
 
   /** The next change of the optimistic selection comes from the user (a dispatch). */
   const userEdit = useRef(false);
-  // Inside a Field: React writes the hidden inputs with no `input` / `change` event, so the
-  // Field is told after the commit (a user's pick dismisses a shown server error like typing).
-  useFieldValueChange(
-    values,
-    () => {
-      const edit = userEdit.current;
-      userEdit.current = false;
-      return edit;
-    },
-    true,
-  );
+  /** The List tells the Field (`Listbox.List`), once its validity element has the new value. */
+  const takeEdit = useCallback(() => {
+    const edit = userEdit.current;
+    userEdit.current = false;
+    return edit;
+  }, []);
 
   // --- Registry and focus (collection.md 17.3, 17.4, 17.5) -----------------------------------
 
@@ -581,6 +576,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       multiple,
       store,
       validityRef,
+      takeEdit,
       focus,
       registerOption: registry.registerItem,
       registerStatus: registry.registerStatus,
@@ -594,6 +590,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       ids,
       multiple,
       store,
+      takeEdit,
       focus,
       registry.registerItem,
       registry.registerStatus,

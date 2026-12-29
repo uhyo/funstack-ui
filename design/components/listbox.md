@@ -291,7 +291,9 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
   value is empty; its `invalid` is cancelled and a submission attempt focuses the List through
   the Field's first-invalid collector. The message is `Field.Error`'s. In a Field with `validate` or
   a server error the element is there without `required` too, and an invalid pick shows the error
-  (multi-select.md B.10).
+  (multi-select.md B.10). **The List, not the Root, tells the Field that the value changed**
+  (`useFieldValueChange`): it renders the element from the store, one render after the Root's commit
+  (collection.md 17.11 rule 5), and the Field must not read it before.
 - **Inside a `Field.Root`** the List is the control. It is not labelable, so it registers as a
   group control does: `Field.Label` drops `for`, the List takes `aria-labelledby` → the Field
   label, `aria-describedby`, `aria-invalid`, `data-invalid`, and the label's click focuses the
