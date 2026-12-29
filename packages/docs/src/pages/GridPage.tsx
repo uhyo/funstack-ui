@@ -115,14 +115,13 @@ export function GridPage() {
         <code>announceSort</code>. It is announced with <code>ariaNotify</code> (Chrome 141, Firefox
         150, Safari 27). In a browser without it, nothing is announced.
       </p>
-      <Callout title="After an await">
-        <p>
-          If your <code>sortChangeAction</code> awaits before it sets the sort, wrap the update:{" "}
-          <code>{"startTransition(() => setSort(next))"}</code>. Only the synchronous part of an
-          action runs in its transition. Without this, the rows change in an urgent update, so the
-          old rows are not kept and nothing animates.
-        </p>
-      </Callout>
+      <p>
+        If your action awaits before it sets the sort, wrap the update in{" "}
+        <a href="/concepts/action-props#after-await">
+          <code>startTransition</code>
+        </a>
+        . Otherwise the old rows do not stay while the new ones load, and nothing animates.
+      </p>
       <h4>Interactive mode and selection</h4>
       <Example file="GridSelectable.tsx" css="grid.css">
         <GridSelectable />
@@ -214,7 +213,7 @@ export function GridPage() {
             name: "value",
             type: 'V | null ("single"), or readonly V[] ("multiple")',
             description:
-              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. For the order of an array and fast lookups, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. For the order of an array and fast lookups, see [Several values](/concepts/action-details#several-values). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -601,7 +600,7 @@ export function GridPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML is a complete table, with the sort and the selection. A SortTrigger does nothing yet. If sorting must work without JavaScript, render links in the headers. A click on a SelectRow before hydration is undone.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
+          "The server HTML is a complete table, with the sort and the selection. A SortTrigger does nothing yet. If sorting must work without JavaScript, render links in the headers. A click on a SelectRow before hydration is undone.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/server-components#late-hydration))."
         }
       />
     </DocPage>

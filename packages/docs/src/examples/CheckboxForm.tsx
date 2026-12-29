@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Checkbox } from "@funstack/ui/checkbox";
 import { fakeSave } from "./fake-api.js";
@@ -24,7 +24,7 @@ export function CheckboxForm() {
       className="demo-stack"
       action={async (formData) => {
         await fakeSave("the form");
-        startTransition(() => setSubmitted(JSON.stringify([...formData])));
+        setSubmitted(JSON.stringify([...formData]));
       }}
     >
       <label className="demo-field">

@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Collapsible } from "@funstack/ui/collapsible";
 import { fakeSave } from "./fake-api.js";
 
@@ -16,7 +16,7 @@ export function CollapsibleFilters() {
         className="demo-collapsible"
         openChangeAction={async (open) => {
           await fakeSave("the preference", { fail });
-          startTransition(() => setSaved(open));
+          setSaved(open);
         }}
       >
         <Collapsible.Trigger className="demo-collapsible-trigger">Filters</Collapsible.Trigger>

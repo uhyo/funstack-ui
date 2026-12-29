@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { AlertDialog } from "@funstack/ui/alert-dialog";
 import { fakeSave } from "./fake-api.js";
 
@@ -41,7 +41,7 @@ export function AlertDialogDeleteProject() {
               className="demo-button demo-danger"
               action={async () => {
                 await fakeSave('"Atlas"', { ms: 1000, fail });
-                startTransition(() => setDeleted(true));
+                setDeleted(true);
               }}
             >
               {({ pending }) => (

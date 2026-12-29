@@ -185,7 +185,7 @@ export function ButtonPage() {
         The Button does not set <code>aria-busy</code>, because screen readers either ignore it or
         may hide the button's name. A label that changes while pending, such as "Saving…", is not
         reliably spoken either. It also breaks a test that finds the button by name: see{" "}
-        <a href="/concepts/pending-and-optimistic#testing">Testing pending state</a>.
+        <a href="/concepts/pending-and-optimistic#data-pending">Testing pending state</a>.
       </p>
 
       <BehaviourSection
@@ -413,11 +413,8 @@ import { archive } from "./actions"; // "use server"
           <strong>
             Uncontrolled, with no <code>openChangeAction</code>
           </strong>
-          : the dialog opens at once, whatever <code>a</code> does (
-          <a href="/concepts/action-props#no-action">
-            An uncontrolled component with no action prop
-          </a>
-          ). The Button shows <code>data-pending</code> while <code>a</code> runs.
+          : the dialog opens at once, whatever <code>a</code> does. The Button shows{" "}
+          <code>data-pending</code> while <code>a</code> runs.
         </li>
         <li>
           <strong>
@@ -457,7 +454,7 @@ import { archive } from "./actions"; // "use server"
         </a>{" "}
         inside the action. A <code>setState</code> before the action's first <code>await</code> does
         not show it, because that update is part of the transition, and React{" "}
-        <a href="/concepts/action-props#what-waits">holds it until the action settles</a>.
+        <a href="/concepts/action-props#held-local-state">holds it until the action settles</a>.
       </p>
       <CodeBlock>{`type Phase = "idle" | "preparing" | "sending";
 

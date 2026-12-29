@@ -22,7 +22,7 @@ const chores = [
   {
     title: "No fallback flashes",
     body: "When the next tab, accordion item or dialog loads data, the current screen stays as it is and the trigger shows pending until the new content is ready.",
-    href: "/concepts/suspense",
+    href: "/concepts/pending-and-optimistic#suspense",
   },
   {
     title: "No JavaScript copies of the browser",

@@ -1,7 +1,6 @@
 "use client";
-import { startTransition, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { CheckboxGroup } from "@funstack/ui/checkbox-group";
-import type { CheckboxGroupValueChangeDetails } from "@funstack/ui/checkbox-group";
 import { fakeSave } from "./fake-api.js";
 
 const toppings = [
@@ -11,45 +10,23 @@ const toppings = [
   { value: "basil", label: "Basil" },
 ];
 
-/** The functional update keyed by what changed: overlapping saves can never lose a change. */
-function applyChange(prev: readonly string[], change: CheckboxGroupValueChangeDetails) {
-  return [
-    ...prev.filter((v) => !change.removed.includes(v)),
-    ...change.added.filter((v) => !prev.includes(v)),
-  ];
-}
-
-// Controlled, "update on success": your state takes a change only after its save resolves. The
-// Parent box derives its checked / mixed state from the Items' optimistic state and its click
-// follows the APG cycle: mixed → all → none → the last combination that was saved → … Every
-// click is one `valueChangeAction` with `added` / `removed`. A failed save is caught and not
-// adopted, so the boxes roll back (the Parent to mixed) when it settles. `aria-controls` on the
-// Parent lists the boxes it controls, as in the APG mixed-state example (it passes through).
+// Controlled: your state takes a change after its save has succeeded. A click on "All toppings"
+// goes from mixed to all, to none, and back to the last combination that was saved. If a save
+// fails, only that change is undone, and the ActionErrorProvider of the app shows a toast.
 export function CheckboxGroupToppings() {
   const idPrefix = useId();
   const itemId = (value: string) => `${idPrefix}-${value}`;
-  const [selected, setSelected] = useState<string[]>(["cheese"]);
-  // Read from a ref: state set inside a pending transition is not visible to a second click.
-  const failNext = useRef(false);
-  const [failNextShown, setFailNextShown] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<readonly string[]>(["cheese"]);
+  const [fail, setFail] = useState(false);
 
   return (
     <>
       <CheckboxGroup.Root
         className="demo-checkbox-group"
         value={selected}
-        valueChangeAction={async (next, details) => {
-          setError(null);
-          const fail = failNext.current;
-          failNext.current = false;
-          if (fail) setFailNextShown(false);
-          try {
-            await fakeSave(`[${next.join(", ")}]`, { fail });
-            startTransition(() => setSelected((prev) => applyChange(prev, details)));
-          } catch (e) {
-            startTransition(() => setError(e instanceof Error ? e.message : String(e)));
-          }
+        valueChangeAction={async (next) => {
+          await fakeSave(`[${next.join(", ")}]`, { fail });
+          setSelected(next);
         }}
       >
         <CheckboxGroup.Label>
@@ -80,20 +57,12 @@ export function CheckboxGroupToppings() {
       </CheckboxGroup.Root>
       <div className="demo-row demo-options">
         <label className="demo-field">
-          <input
-            type="checkbox"
-            checked={failNextShown}
-            onChange={(e) => {
-              failNext.current = e.target.checked;
-              setFailNextShown(e.target.checked);
-            }}
-          />
-          Make the next save fail
+          <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} />
+          Make the save fail
         </label>
       </div>
       <output className="demo-readout">
         saved toppings: <code>{selected.join(", ") || "none"}</code>
-        {error && <span className="demo-inline-error"> {error}</span>}
       </output>
     </>
   );

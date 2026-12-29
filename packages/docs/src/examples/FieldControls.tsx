@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Checkbox } from "@funstack/ui/checkbox";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
@@ -23,10 +23,8 @@ export function FieldControls() {
       action={async (formData) => {
         await fakeSave("the profile");
         const bio = String(formData.get("bio"));
-        startTransition(() => {
-          setErrors(bio.includes("http") ? { bio: "Links are not allowed in the bio." } : {});
-          setSaved(bio.includes("http") ? null : `plan=${String(formData.get("plan"))}`);
-        });
+        setErrors(bio.includes("http") ? { bio: "Links are not allowed in the bio." } : {});
+        setSaved(bio.includes("http") ? null : `plan=${String(formData.get("plan"))}`);
       }}
     >
       <Field.Root name="plan" required className="demo-fieldset">

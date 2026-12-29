@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Dialog } from "@funstack/ui/dialog";
 import { Tooltip } from "@funstack/ui/tooltip";
@@ -20,9 +20,7 @@ export function ButtonCompose() {
             <Button
               className="demo-btn"
               action={() => {
-                void fakeSave("the profile").then(() =>
-                  startTransition(() => setPrefetches((n) => n + 1)),
-                );
+                void fakeSave("the profile").then(() => setPrefetches((n) => n + 1));
               }}
             />
           }

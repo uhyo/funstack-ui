@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { fakeSave } from "./fake-api.js";
 
@@ -24,7 +24,7 @@ export function ButtonCounter() {
           whilePending="run"
           action={async () => {
             await fakeSave("the job", { ms: 1000 });
-            startTransition(() => setJobs((j) => j + 1));
+            setJobs((j) => j + 1);
           }}
         >
           Add job

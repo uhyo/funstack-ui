@@ -12,8 +12,8 @@ const SITE: readonly Page[] = [
     path: "/concepts/action-props",
     title: "Concepts",
     children: [
-      { path: "/concepts/action-props", title: "Action props" },
-      { path: "/concepts/suspense", title: "Suspense" },
+      { path: "/concepts/action-props", title: "Actions" },
+      { path: "/concepts/pending-and-optimistic", title: "Suspense" },
       { path: "/concepts/transitions", title: "Transitions" },
     ],
   },

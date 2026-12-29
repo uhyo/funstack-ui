@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckboxGroup } from "@funstack/ui/checkbox-group";
 import type { CheckboxGroupValueChangeDetails } from "@funstack/ui/checkbox-group";
@@ -42,7 +42,7 @@ export function CheckboxGroupForm() {
       action={async (formData) => {
         await fakeSave("the invitation");
         const perms = formData.getAll("perm").map(String);
-        startTransition(() => setInvited(perms));
+        setInvited(perms);
       }}
     >
       <CheckboxGroup.Root

@@ -4,7 +4,6 @@ import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
-import { ToggleErrors } from "../examples/ToggleErrors.js";
 import { ToggleFavorite } from "../examples/ToggleFavorite.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
@@ -134,13 +133,9 @@ export function TogglePage() {
           because the next value is the opposite of the <em>optimistic</em> one. Only the latest
           value is committed.
         </p>
-        <Example file="ToggleErrors.tsx">
-          <ToggleErrors />
-        </Example>
         <p>
-          The first Toggle catches its errors, shows them inline and calls{" "}
-          <code>details.reject()</code>. The second leaves them to the provider at the root of this
-          site, which shows a toast.
+          To show your own message when a save fails, see{" "}
+          <a href="/concepts/action-errors#reject">Action errors</a>.
         </p>
       </BehaviourSection>
 

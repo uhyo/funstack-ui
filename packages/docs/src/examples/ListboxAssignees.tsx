@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, startTransition, use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { Listbox } from "@funstack/ui/listbox";
 import { fakeSave, sleep } from "./fake-api.js";
 
@@ -45,7 +45,7 @@ function People() {
 // `data-pending`; Shift+click, Shift+arrows and Ctrl+A select ranges. A failed save rolls back
 // that change only.
 export function ListboxAssignees() {
-  const [saved, setSaved] = useState<string[]>(["bo"]);
+  const [saved, setSaved] = useState<readonly string[]>(["bo"]);
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
@@ -53,15 +53,9 @@ export function ListboxAssignees() {
         selectionMode="multiple"
         name="assignees"
         defaultValue={["bo"]}
-        valueChangeAction={async (_next, { added, removed }) => {
-          // Persist the diff, not `next`: an earlier change may still fail.
-          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-          startTransition(() =>
-            setSaved((prev) => [
-              ...prev.filter((v) => !removed.includes(v)),
-              ...added.filter((v) => !prev.includes(v)),
-            ]),
-          );
+        valueChangeAction={async (next) => {
+          await fakeSave(next.join(", "), { fail });
+          setSaved(next);
         }}
       >
         <Listbox.Label className="demo-field">Assignees</Listbox.Label>

@@ -160,6 +160,36 @@ export function PopoverPage() {
         in development.
       </p>
 
+      <h4 id="triggers">Triggers of a popup</h4>
+      <p>
+        This section is about the Trigger of every popup that is a popover, such as a Popover, a
+        Menu or a Combobox. If it renders a <code>{"<button>"}</code>, it is an{" "}
+        <a href="/concepts/browser-owned-state#invoker">invoker</a>: the button names the popup with{" "}
+        <code>popovertarget</code>, and the browser does three things for it:
+      </p>
+      <ul>
+        <li>It opens the popup before hydration and with JavaScript off.</li>
+        <li>
+          It does not treat a press on the button as a click outside. The Trigger can therefore
+          close the popup as <a href="/concepts/browser-owned-state#parts-close">a part's close</a>.
+        </li>
+        <li>
+          It tells assistive technology whether the popup is open. The Trigger therefore has no{" "}
+          <code>aria-expanded</code>. Style <code>[data-open]</code> and <code>[data-pending]</code>
+          .
+        </li>
+      </ul>
+      <p>
+        <strong>A Trigger that is not a button</strong>, such as a link, cannot be an invoker. The
+        library opens the popup and renders <code>aria-expanded</code>, and a warning appears in
+        development. A press on it while the popup is open is a click outside, so the popup closes
+        as a <a href="/concepts/browser-owned-state#dismissal">dismissal</a>.
+      </p>
+      <p>
+        <strong>A Root has one Trigger</strong>, because the popup is anchored to it. Use one Root
+        for each trigger.
+      </p>
+
       <h4 id="other-openers">Other ways to open and close</h4>
       <ul>
         <li>
@@ -316,14 +346,14 @@ export function PopoverPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it is also told about a dismissal, when the popover has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it, without `flushSync`. If it returns a promise, the popover stays closed until the promise settles. If you keep `open`, the popover is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change). Selects library mode.',
           },
           {
             name: "children",
@@ -347,9 +377,9 @@ export function PopoverPage() {
       </h4>
       <p>
         A <code>{"<button popovertarget>"}</code>.{" "}
-        <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a> explains what
-        the browser does for it. A Root has one Trigger, which is the anchor of the popup and gets
-        the focus back.
+        <a href="/components/popover#triggers">Triggers of a popup</a> explains what the browser
+        does for it. A Root has one Trigger, which is the anchor of the popup and gets the focus
+        back.
       </p>
       <PropsTable
         rows={[
@@ -545,7 +575,7 @@ export function PopoverPage() {
           ],
           [
             "`aria-expanded`",
-            "Trigger, only when it is no [invoker](/concepts/browser-owned-state#popup-triggers): a link or other non-button element, or a disabled component `render`",
+            "Trigger, only when it is no [invoker](/components/popover#triggers): a link or other non-button element, or a disabled component `render`",
             "Whether the popup is shown, in library mode. A `<button>` Trigger has no such attribute, because the browser exposes the state.",
           ],
           [
@@ -620,8 +650,8 @@ export function PopoverPage() {
         <li>
           <strong>ARIA.</strong> The Popup has <code>{'role="dialog"'}</code> and{" "}
           <code>{'aria-modal="false"'}</code>. The browser exposes the expanded state of the Trigger
-          (<a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a>). There is
-          no <code>aria-haspopup</code>. You can add <code>{'aria-haspopup="dialog"'}</code> or{" "}
+          (<a href="/components/popover#triggers">Triggers of a popup</a>). There is no{" "}
+          <code>aria-haspopup</code>. You can add <code>{'aria-haspopup="dialog"'}</code> or{" "}
           <code>aria-controls</code> yourself.
         </li>
         <li>
@@ -783,8 +813,8 @@ export function PopoverPage() {
       <p>
         Style the Trigger with <code>data-open</code>, in both modes. A <code>{"<button>"}</code>{" "}
         Trigger has no <code>aria-expanded</code> to select (
-        <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a>). On a page
-        that never hydrates, style the Trigger from the popup that follows it:
+        <a href="/components/popover#triggers">Triggers of a popup</a>). On a page that never
+        hydrates, style the Trigger from the popup that follows it:
       </p>
       <CodeBlock language="css">{`.trigger[data-open] { color: var(--accent); }
 /* Without JavaScript: the Popup right after the Trigger. */

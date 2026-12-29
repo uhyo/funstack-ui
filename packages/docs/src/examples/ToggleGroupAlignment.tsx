@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
 import { fakeSave } from "./fake-api.js";
 
@@ -18,7 +18,7 @@ export function ToggleGroupAlignment() {
         value={align}
         valueChangeAction={async (next) => {
           await fakeSave(`alignment=${next}`);
-          startTransition(() => setAlign(next));
+          setAlign(next);
         }}
       >
         <ToggleGroup.Item value="left" className="demo-toggle-item">

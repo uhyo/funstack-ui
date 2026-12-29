@@ -124,7 +124,7 @@ export function AlertDialogPage() {
         If the action rejects, the focus stays on the Action, and the error goes to the{" "}
         <a href="/concepts/action-errors">ActionErrorProvider</a>. A toast that it shows is visible
         above the dialog. To show a message in the dialog instead, catch the error and call{" "}
-        <a href="/concepts/action-props#reject">
+        <a href="/concepts/action-errors#reject">
           <code>details.reject()</code>
         </a>
         . Give the message <code>{'role="alert"'}</code>, so that it is announced.
@@ -204,7 +204,7 @@ export function AlertDialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. In controlled mode, set your state in it (`onOpenChange={setOpen}`). If it returns a promise, the dialog stays closed until the promise settles. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "children",

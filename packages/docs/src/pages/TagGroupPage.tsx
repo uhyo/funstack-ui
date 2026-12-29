@@ -116,9 +116,9 @@ export function TagGroupPage() {
         removal failed shows again when all of the removals have settled.
       </p>
       <p>
-        Update your list with a function, as in <code>{"setLabels((labels) => …)"}</code>. The
-        action called is the one from the moment of the press, so <code>labels</code> outside that
-        function still has the tags that were removed since, and would bring them back.
+        Update your list <a href="/concepts/action-props#overlapping-actions">with a function</a>,
+        as in <code>{"setLabels((labels) => …)"}</code>. A second removal would otherwise bring the
+        first tag back.
       </p>
       <h4>Focus</h4>
       <p>
@@ -368,7 +368,7 @@ export function TagGroupPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the list, the tags and their buttons. A Remove does nothing yet, and `Empty` does not render.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
+          "The server HTML has the list, the tags and their buttons. A Remove does nothing yet, and `Empty` does not render.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/server-components#late-hydration))."
         }
       />
 

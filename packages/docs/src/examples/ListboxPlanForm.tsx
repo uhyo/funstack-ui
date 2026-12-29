@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Field } from "@funstack/ui/field";
 import { Listbox } from "@funstack/ui/listbox";
@@ -27,7 +27,7 @@ export function ListboxPlanForm() {
       action={async (formData) => {
         await fakeSave("the plan");
         const plan = String(formData.get("plan"));
-        startTransition(() => setPosted(plan));
+        setPosted(plan);
       }}
     >
       <Field.Root name="plan" required className="demo-stack">

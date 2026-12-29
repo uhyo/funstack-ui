@@ -17,17 +17,17 @@ export type NavSection = {
 };
 
 export const conceptNavItems: NavItem[] = [
-  { path: "/concepts/action-props", label: "Action props" },
+  { path: "/concepts/action-props", label: "Actions" },
   { path: "/concepts/action-errors", label: "Action errors" },
-  { path: "/concepts/pending-and-optimistic", label: "Pending & optimistic state" },
+  { path: "/concepts/pending-and-optimistic", label: "Pending, optimistic, Suspense" },
   { path: "/concepts/transitions", label: "Transitions & ViewTransition" },
-  { path: "/concepts/suspense", label: "Suspense" },
   { path: "/concepts/browser-owned-state", label: "Browser-owned state" },
   { path: "/concepts/server-components", label: "Server Components" },
   { path: "/concepts/event-log", label: "Event log" },
 ];
 
 export const guideNavItems: NavItem[] = [
+  { path: "/concepts/action-details", label: "Action details and types" },
   { path: "/concepts/render", label: "Replacing the element (render)" },
   { path: "/concepts/direction-and-locales", label: "Direction and locales" },
   { path: "/concepts/experimental", label: "Experimental features" },

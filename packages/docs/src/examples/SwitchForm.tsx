@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Switch } from "@funstack/ui/switch";
 import { fakeSave } from "./fake-api.js";
@@ -30,10 +30,8 @@ export function SwitchForm() {
           newsletter: formData.get("newsletter") === "on",
           digest: formData.get("digest") === "weekly",
         };
-        startTransition(() => {
-          setSaved(next);
-          setSubmitted(JSON.stringify([...formData]));
-        });
+        setSaved(next);
+        setSubmitted(JSON.stringify([...formData]));
       }}
     >
       <label className="demo-field">

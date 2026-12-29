@@ -66,10 +66,15 @@ export const behaviourSections = [
   {
     id: "optimistic-and-pending",
     title: "Optimistic and pending",
-    concept: "Pending & optimistic state",
+    concept: "Pending, optimistic state and Suspense",
     href: "/concepts/pending-and-optimistic",
   },
-  { id: "suspense", title: "Suspense", concept: "Suspense", href: "/concepts/suspense" },
+  {
+    id: "suspense",
+    title: "Suspense",
+    concept: "Pending, optimistic state and Suspense",
+    href: "/concepts/pending-and-optimistic#suspense",
+  },
   {
     id: "browser-owned-state",
     title: "Browser-owned state",
@@ -135,4 +140,12 @@ export function BehaviourSection({
       {children}
     </>
   );
+}
+
+/**
+ * Link targets that a published version of the page had. They keep links from other sites working:
+ * put them where the topic is explained now, or next to the link to its new page.
+ */
+export function OldAnchors({ ids }: { ids: readonly string[] }) {
+  return ids.map((id) => <span key={id} id={id} />);
 }

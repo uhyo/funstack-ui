@@ -206,20 +206,14 @@ export function NumberFieldPage() {
       <ul>
         <li>
           The text stays as typed, with the error message and <code>data-unsaved</code>.{" "}
-          <code>state.value</code> is still the saved number. A form reads the number on screen, so
-          its submit is blocked.
+          <code>state.value</code> is still the saved number.
         </li>
         <li>
-          A second blur or Enter without an edit does nothing. When the user corrects the number and
-          commits, it is saved as usual. A step starts from the number on screen.
+          The number is saved when the user corrects it and commits, or when it becomes valid
+          because something else changed, for example <code>max</code>.
         </li>
         <li>
-          If the number becomes valid without an edit, for example because you raise{" "}
-          <code>max</code>, the error goes away and the number is saved.
-        </li>
-        <li>
-          Escape, <code>disabled</code> and <code>readOnly</code> drop the draft, and the field
-          shows the saved number. A form reset drops the draft too.
+          Escape, <code>disabled</code> and <code>readOnly</code> show the saved number again.
         </li>
         <li>
           The same holds for a step to a number that the <code>validate</code> of a Field rejects,

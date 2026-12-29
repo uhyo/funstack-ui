@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Menu } from "@funstack/ui/menu";
 import { ToggleGroup } from "@funstack/ui/toggle-group";
@@ -10,7 +10,7 @@ import { fakeSave } from "./fake-api.js";
 // Buttons (Copy is disabled but stays focusable) and a text input placed last. Left /
 // Right walk every control; ArrowDown on Insert opens the menu.
 export function ToolbarEditor() {
-  const [styles, setStyles] = useState<string[]>(["bold"]);
+  const [styles, setStyles] = useState<readonly string[]>(["bold"]);
   const [align, setAlign] = useState<string | null>("left");
   const [log, setLog] = useState("Nothing yet.");
   const note = (line: string) => setLog(line);
@@ -22,15 +22,9 @@ export function ToolbarEditor() {
           aria-label="Text style"
           className="demo-toggle-group"
           value={styles}
-          valueChangeAction={async (_next, { added, removed }) => {
+          valueChangeAction={async (next) => {
             await fakeSave("styles");
-            // Functional update: overlapping saves that settle out of order lose nothing.
-            startTransition(() =>
-              setStyles((prev) => [
-                ...prev.filter((v) => !removed.includes(v)),
-                ...added.filter((v) => !prev.includes(v)),
-              ]),
-            );
+            setStyles(next);
           }}
         >
           <ToggleGroup.Item value="bold" className="demo-toggle-item" aria-label="Bold">
@@ -48,7 +42,7 @@ export function ToolbarEditor() {
           value={align}
           valueChangeAction={async (next) => {
             await fakeSave(`alignment=${next}`);
-            startTransition(() => setAlign(next));
+            setAlign(next);
           }}
         >
           <ToggleGroup.Item value="left" className="demo-toggle-item">
@@ -70,8 +64,7 @@ export function ToolbarEditor() {
           className="demo-toolbar-button"
           action={async () => {
             await fakeSave("cut");
-            // After an await: wrap the update in startTransition (React limitation).
-            startTransition(() => note("Cut."));
+            note("Cut.");
           }}
         >
           {({ pending }) => (

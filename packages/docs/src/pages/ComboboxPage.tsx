@@ -88,11 +88,11 @@ export function ComboboxPage() {
       <h4>Typing is urgent, and everything that follows can wait</h4>
       <p>
         The text changes at once with every key, even while an action is pending. It is a{" "}
-        <a href="/concepts/action-props#fact">fact</a>, not a request. Its callback is therefore a
-        handler and not an action: <code>onInputValueChange</code> is called synchronously, outside
-        any transition, and is not awaited (
-        <a href="/concepts/action-props#on-handler">on* handlers</a>). To control the text, set your
-        state in it:
+        <a href="/concepts/browser-owned-state#fact">fact</a>, not a request. Its callback is
+        therefore a handler and not an action: <code>onInputValueChange</code> is called
+        synchronously, outside any transition, and is not awaited (
+        <a href="/concepts/action-details#on-handler">on* handlers</a>). To control the text, set
+        your state in it:
       </p>
       <CodeBlock>{`const [text, setText] = useState("");
 <Combobox.Root inputValue={text} onInputValueChange={(next) => setText(next)}>`}</CodeBlock>
@@ -253,10 +253,11 @@ export function ComboboxPage() {
           wait, load the results for <code>{'""'}</code> when the page renders.
         </li>
         <li>
-          <strong>Each dispatch is one change</strong>, as for a CheckboxGroup, with{" "}
-          <code>details.added</code> and <code>details.removed</code>. The user can pick while an
-          earlier save runs, and only the changes whose action resolved are kept. Save the
-          difference, not <code>next</code>, which may contain a change that fails later.
+          <strong>
+            Save <code>next</code> as a whole.
+          </strong>{" "}
+          The user can pick while an earlier save runs, and the saves run{" "}
+          <a href="/concepts/action-props#overlapping-actions">one at a time</a>.
         </li>
         <li>
           <strong>
@@ -398,7 +399,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V | null; readonly V[] in multiple mode",
             description:
-              'Controlled selection. `null` selects nothing, and `undefined` means uncontrolled. With `selectionMode="multiple"`, an array in the order of the chips, `[]` for nothing ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values). With `allowCustomValue`, it must be `string`.',
+              'Controlled selection. `null` selects nothing, and `undefined` means uncontrolled. With `selectionMode="multiple"`, an array in the order of the chips, `[]` for nothing ([Several values](/concepts/action-details#several-values)). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values). With `allowCustomValue`, it must be `string`.',
           },
           {
             name: "defaultValue",
@@ -431,7 +432,7 @@ if (shownLocale !== locale) {
             name: "onInputValueChange",
             type: "UrgentChangeHandler<string, ComboboxInputValueChangeDetails>",
             description:
-              "A [handler](/concepts/action-props#on-handler), not an action. Called synchronously, outside any transition, on every change of the text by the user or the library. Not awaited. To control the text, set your state in it. It may return a promise. A rejection goes to `reportError` ([on* handlers](/concepts/action-props#handlers)).",
+              "A [handler](/concepts/action-details#on-handler), not an action. Called synchronously, outside any transition, on every change of the text by the user or the library. Not awaited. To control the text, set your state in it. It may return a promise. A rejection goes to `reportError` ([on* handlers](/concepts/action-details#handlers)).",
           },
           {
             name: "open",
@@ -449,14 +450,14 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it is also told about a dismissal, when the listbox has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
+              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the listbox stays closed until the promise settles. If you keep `open`, the listbox is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears each open, and the closes by a pick or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "allowCustomValue",
@@ -655,7 +656,7 @@ if (shownLocale !== locale) {
           "`type`, `tabIndex`, `disabled`, `aria-disabled`, `onClick`, `onPointerDown`, `onMouseDown`, `data-disabled`, `data-readonly`. On the Trigger also `aria-expanded`, `aria-controls`, `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`, `data-open`, `data-pending`."
         }
         note={
-          "Both leave the focus in the Input, and neither is a Tab stop.\n\nThe Trigger opens and closes the listbox. Keep it a `<button>`. Another element logs a warning in development ([Triggers of a popup](/concepts/browser-owned-state#popup-triggers)).\n\nClear empties the text and the selection. It is always rendered, so hide it with CSS (`:has(input:placeholder-shown)`) or through its state while there is nothing to clear."
+          "Both leave the focus in the Input, and neither is a Tab stop.\n\nThe Trigger opens and closes the listbox. Keep it a `<button>`. Another element logs a warning in development ([Triggers of a popup](/components/popover#triggers)).\n\nClear empties the text and the selection. It is always rendered, so hide it with CSS (`:has(input:placeholder-shown)`) or through its state while there is nothing to clear."
         }
       />
 
@@ -720,7 +721,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V",
             description:
-              "Required. Unique within the Combobox. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. Unique within the Combobox. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "label",
@@ -813,7 +814,7 @@ if (shownLocale !== locale) {
             name: "value",
             type: "V",
             description:
-              "Required. A value of the selection. Otherwise, a warning is logged in development. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. A value of the selection. Otherwise, a warning is logged in development. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "label",
@@ -1042,7 +1043,7 @@ if (shownLocale !== locale) {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          'The value and the open state are optimistic. The Input has `data-pending` while either is pending, the Trigger while the open state is, and an Option while it is being saved.\n\nWith `selectionMode="multiple"`, a removed chip disappears at once, and comes back if the save fails. An added chip has `data-pending` until it is saved.\n\nThe text is not optimistic. It is a [fact](/concepts/action-props#fact) that `onInputValueChange` reports.'
+          'The value and the open state are optimistic. The Input has `data-pending` while either is pending, the Trigger while the open state is, and an Option while it is being saved.\n\nWith `selectionMode="multiple"`, a removed chip disappears at once, and comes back if the save fails. An added chip has `data-pending` until it is saved.\n\nThe text is not optimistic. It is a [fact](/concepts/browser-owned-state#fact) that `onInputValueChange` reports.'
         }
       >
         <h4 id="slow-open-change-action">

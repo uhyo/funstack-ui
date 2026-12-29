@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
 import { fakeSave } from "./fake-api.js";
 
@@ -26,7 +26,7 @@ const NAMES = new Map(LANGUAGES.map((l) => [l.id, l.name]));
 const nameOf = (value: string) => NAMES.get(value) ?? value;
 
 export function ComboboxTags() {
-  const [saved, setSaved] = useState<string[]>(["ts"]);
+  const [saved, setSaved] = useState<readonly string[]>(["ts"]);
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
@@ -38,15 +38,9 @@ export function ComboboxTags() {
         // With free text, Enter on no active option adds the typed text as a tag: make the first
         // match active, so "ja" then Enter picks Java rather than adding "ja".
         autoHighlight
-        valueChangeAction={async (_next, { added, removed }) => {
-          // Persist the diff, not `next`: an earlier change may still fail.
-          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-          startTransition(() =>
-            setSaved((prev) => [
-              ...prev.filter((v) => !removed.includes(v)),
-              ...added.filter((v) => !prev.includes(v)),
-            ]),
-          );
+        valueChangeAction={async (next) => {
+          await fakeSave(next.join(", "), { fail });
+          setSaved(next);
         }}
       >
         <Combobox.Label>Languages</Combobox.Label>

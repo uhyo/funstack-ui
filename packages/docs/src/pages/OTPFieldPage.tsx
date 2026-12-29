@@ -80,7 +80,7 @@ import { Separator } from "@funstack/ui/separator";
           ],
           [
             "Kind",
-            "A [handler](/concepts/action-props#on-handler), called synchronously, outside any transition. To control the text, set your state in it.",
+            "A [handler](/concepts/action-details#on-handler), called synchronously, outside any transition. To control the text, set your state in it.",
             "An action, which runs in a transition and is awaited.",
           ],
           [
@@ -186,7 +186,7 @@ import { Separator } from "@funstack/ui/separator";
             name: "onValueChange",
             type: "UrgentChangeHandler<string, OTPFieldValueChangeDetails>",
             description:
-              "A [handler](/concepts/action-props#on-handler), not an action. Called synchronously, outside any transition, on every change of the text. Not awaited. Called before `completeAction`.",
+              "A [handler](/concepts/action-details#on-handler), not an action. Called synchronously, outside any transition, on every change of the text. Not awaited. Called before `completeAction`.",
           },
           {
             name: "completeAction",

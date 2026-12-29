@@ -100,7 +100,7 @@ export function ToggleGroupPage() {
             name: "value",
             type: "readonly V[] | (exclusive) V | null",
             description:
-              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. The order does not matter ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled pressed values. `[]` / `null` presses nothing; `undefined` means uncontrolled. The order does not matter ([Several values](/concepts/action-details#several-values)). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -169,7 +169,7 @@ export function ToggleGroupPage() {
             name: "value",
             type: "V",
             description:
-              "The value this Item presses. Unique within the group. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "The value this Item presses. Unique within the group. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",
@@ -312,25 +312,14 @@ export function ToggleGroupPage() {
 
       <h3 id="recipes">Recipes</h3>
       <h4>Controlled, saved on the server</h4>
-      <p>
-        <code>next</code> is the whole set, and <code>details.added</code> and{" "}
-        <code>details.removed</code> say what changed. If you update your state from the difference,
-        pass a function to the state setter. The state that your action reads directly is from the
-        moment of the press, and another press may have been saved since.
-      </p>
-      <CodeBlock>{`const [styles, setStyles] = useState<string[]>(doc.styles);
+      <CodeBlock>{`const [styles, setStyles] = useState<readonly string[]>(doc.styles);
 
 <ToggleGroup.Root
   aria-label="Text style"
   value={styles}
-  valueChangeAction={async (_next, { added, removed }) => {
-    await api.patchStyles(doc.id, { added, removed });
-    startTransition(() =>
-      setStyles((prev) => [
-        ...prev.filter((v) => !removed.includes(v)),
-        ...added.filter((v) => !prev.includes(v)),
-      ]),
-    );
+  valueChangeAction={async (next) => {
+    await api.saveStyles(doc.id, next);
+    setStyles(next);
   }}
 >
   …

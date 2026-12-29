@@ -103,7 +103,7 @@ export function AccordionPage() {
             name: "value",
             type: "readonly V[]  |  V | null (exclusive)",
             description:
-              "Controlled open items. `[]` or `null` means that none is open. The order does not matter ([Several values](/concepts/action-props#multiple-values)). Selects library mode. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled open items. `[]` or `null` means that none is open. The order does not matter ([Several values](/concepts/action-details#several-values)). Selects library mode. `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -158,7 +158,7 @@ export function AccordionPage() {
             name: "value",
             type: "V",
             description:
-              "Required in both modes. Identifies the item in the Root's value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required in both modes. Identifies the item in the Root's value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "defaultOpen",

@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
 import { sleep } from "./fake-api.js";
@@ -39,7 +39,7 @@ export function DialogProfile() {
               if (next.toLowerCase().includes("fail")) {
                 throw new Error(`The server rejected the name "${next}".`);
               }
-              startTransition(() => setName(next));
+              setName(next);
             }}
           >
             <label>

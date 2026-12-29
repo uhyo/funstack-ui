@@ -115,20 +115,14 @@ export function MultiSelectPage() {
         undone.
       </p>
       <p>
-        The value is an array, in the order in which the user picked the options. Each dispatch is
-        one change, with <code>details.added</code> and <code>details.removed</code>. The user can
-        pick while an earlier save runs, and only the changes whose action resolved are kept.
+        The value is an array, in the order in which the user picked the options. The user can pick
+        while an earlier save runs. The saves run{" "}
+        <a href="/concepts/action-props#overlapping-actions">one at a time</a>, so save{" "}
+        <code>next</code> as a whole:
       </p>
-      <p>
-        Save the difference, not <code>next</code>, which may contain a change that fails later. If
-        you update your state after an <code>await</code>, apply the difference with a functional
-        update:
-      </p>
-      <CodeBlock>{`<MultiSelect.Root value={toppings} valueChangeAction={async (_next, { added, removed }) => {
-  await saveToppings({ added, removed });
-  startTransition(() =>
-    setToppings((prev) => [...prev.filter((t) => !removed.includes(t)), ...added.filter((t) => !prev.includes(t))]),
-  );
+      <CodeBlock>{`<MultiSelect.Root value={toppings} valueChangeAction={async (next) => {
+  await saveToppings(next);
+  setToppings(next);
 }}>`}</CodeBlock>
       <p>
         <code>formData.getAll(name)</code> has the values in the same order. A native{" "}
@@ -173,7 +167,7 @@ export function MultiSelectPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled selection. `[]` selects nothing, and `undefined` means uncontrolled. Duplicates are ignored. For the order, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `[]` selects nothing, and `undefined` means uncontrolled. Duplicates are ignored. For the order, see [Several values](/concepts/action-details#several-values). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -205,14 +199,14 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it is also told about a dismissal, when the listbox has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
+              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the listbox stays closed until the promise settles. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "loop",
@@ -418,7 +412,7 @@ export function MultiSelectPage() {
             name: "value",
             type: "V",
             description:
-              "Required. Unique within the MultiSelect. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. Unique within the MultiSelect. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "label",

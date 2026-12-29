@@ -1,12 +1,11 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Menu } from "@funstack/ui/menu";
 import { sleep } from "./fake-api.js";
 
-// Checkbox and radio items are state owners with useOptimistic: aria-checked flips at once,
-// data-pending shows while the (fake) save runs, and the menu stays open so several options can
-// be changed in a row. Controlled here, following "update on success": the setState after the
-// await is wrapped in startTransition.
+// Checkbox and radio items show the new value at once, and the menu stays open so that several
+// options can be changed in a row. "Dense rows" is local state, so its setter is the whole action.
+// The other two are saved first, with `data-pending` during the save.
 export function MenuViewOptions() {
   const [dense, setDense] = useState(false);
   const [archived, setArchived] = useState(true);
@@ -16,20 +15,14 @@ export function MenuViewOptions() {
       <Menu.Root>
         <Menu.Trigger className="demo-button">View</Menu.Trigger>
         <Menu.Popup className="demo-menu" experimental_focusGroup>
-          <Menu.CheckboxItem
-            checked={dense}
-            checkedChangeAction={async (next) => {
-              await sleep(600);
-              startTransition(() => setDense(next));
-            }}
-          >
+          <Menu.CheckboxItem checked={dense} checkedChangeAction={setDense}>
             Dense rows
           </Menu.CheckboxItem>
           <Menu.CheckboxItem
             checked={archived}
             checkedChangeAction={async (next) => {
               await sleep(600);
-              startTransition(() => setArchived(next));
+              setArchived(next);
             }}
           >
             Show archived
@@ -39,7 +32,7 @@ export function MenuViewOptions() {
             value={sort}
             valueChangeAction={async (next) => {
               await sleep(600);
-              startTransition(() => setSort(next));
+              setSort(next);
             }}
           >
             <Menu.GroupLabel className="demo-menu-label">Sort by</Menu.GroupLabel>

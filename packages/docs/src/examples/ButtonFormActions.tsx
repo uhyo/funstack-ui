@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Form } from "@funstack/ui/form";
 import { fakeSave } from "./fake-api.js";
@@ -10,7 +10,7 @@ import { fakeSave } from "./fake-api.js";
 // for another submitter's alone). A second click on a pending one is ignored.
 export function ButtonFormActions() {
   const [log, setLog] = useState<string[]>([]);
-  const record = (line: string) => startTransition(() => setLog((l) => [line, ...l].slice(0, 4)));
+  const record = (line: string) => setLog((l) => [line, ...l].slice(0, 4));
 
   return (
     <div className="demo-stack">

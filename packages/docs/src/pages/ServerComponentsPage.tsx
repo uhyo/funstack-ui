@@ -169,12 +169,12 @@ import { saveOpenSections } from "./actions"; // "use server"
       </p>
       <p>
         To show your own message and roll back,{" "}
-        <a href="/concepts/action-props#reject-server">wrap the Server Function on the client</a>{" "}
+        <a href="/concepts/action-errors#reject-server">wrap the Server Function on the client</a>{" "}
         and call <code>details.reject()</code> there.
       </p>
       <p>
         You can also pass a Server Function to an{" "}
-        <a href="/concepts/action-props#on-handler">
+        <a href="/concepts/action-details#on-handler">
           <code>on*</code> handler
         </a>
         . The library calls it without awaiting it, so nothing shows pending. If it rejects, the
@@ -215,7 +215,7 @@ import { saveOpenSections } from "./actions"; // "use server"
           <strong>Changes that the browser made before hydration are not lost.</strong> For example,
           the user checked a box or typed text. The component finds the change when it mounts, and
           dispatches it with <code>{'details.reason === "platform"'}</code>. See{" "}
-          <a href="/concepts/action-props#reason">
+          <a href="/concepts/action-details#reason">
             <code>details.reason</code>
           </a>
           .
@@ -248,6 +248,20 @@ import { saveOpenSections } from "./actions"; // "use server"
           <AccordionFaq />
         </Example>
       </ConceptExample>
+
+      <h3 id="late-hydration">Boundaries that hydrate late</h3>
+      <p>
+        With streaming, a <code>{"<Suspense>"}</code> boundary whose content is still loading keeps
+        its server HTML until it hydrates. In a Listbox, a Tree, a Grid or a TagGroup, the user can
+        already pick, open or remove items meanwhile. The action itself ends only when the boundary
+        has hydrated, so <code>data-pending</code> stays until then.
+      </p>
+      <p>
+        React replaces the server HTML of such a boundary with its fallback if an update outside a
+        transition reaches it. To avoid this, change a context or a controlled <code>value</code>{" "}
+        above the boundary in an action or in <code>startTransition</code>, and do not create the
+        boundary in the function <code>children</code> of the Root.
+      </p>
     </DocPage>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Grid } from "@funstack/ui/grid";
 import { fakeSave } from "./fake-api.js";
@@ -39,7 +39,7 @@ export function GridSelectable() {
       action={async (formData) => {
         await fakeSave("the removal");
         const members = formData.getAll("member").map(String);
-        startTransition(() => setPosted(members));
+        setPosted(members);
       }}
     >
       <Grid.Root selectionMode="multiple" name="member" defaultValue={["grace"]}>

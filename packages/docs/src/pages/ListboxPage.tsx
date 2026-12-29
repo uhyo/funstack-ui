@@ -148,7 +148,7 @@ export function ListboxPage() {
             name: "value",
             type: "V | null, or readonly V[] in multiple mode",
             description:
-              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an option is kept. For the order of an array, see [Several values](/concepts/action-props#multiple-values). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selection. `null` or `[]` selects nothing, and `undefined` means uncontrolled. A value without an option is kept. For the order of an array, see [Several values](/concepts/action-details#several-values). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -276,7 +276,7 @@ export function ListboxPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value of this option, unique within the Listbox. A duplicate logs an error in development. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value of this option, unique within the Listbox. A duplicate logs an error in development. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "label",
@@ -464,7 +464,7 @@ export function ListboxPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          "The server HTML has the options and the hidden inputs, so a form submits the initial value. The user cannot change the selection yet, and the List is `aria-busy`.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/suspense#selective-hydration))."
+          "The server HTML has the options and the hidden inputs, so a form submits the initial value. The user cannot change the selection yet, and the List is `aria-busy`.\n\nContent inside a `<Suspense>` hydrates later. Until then, it keeps its server HTML while the user works elsewhere, and only some changes show the fallback instead ([Suspense](/concepts/server-components#late-hydration))."
         }
       />
 

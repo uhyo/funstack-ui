@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { OTPField } from "@funstack/ui/otp-field";
 import { sleep } from "./fake-api.js";
 
@@ -63,7 +63,7 @@ export function OTPFieldVerify() {
           // The user may have edited the code meanwhile: act on the current one only.
           if (entered !== current.current) return;
           if (result.ok) {
-            startTransition(() => setVerified(true));
+            setVerified(true);
             return;
           }
           setMessage(result.message);

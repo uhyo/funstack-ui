@@ -11,7 +11,7 @@ const principles: { title: string; body: string; href?: string }[] = [
   {
     title: "Suspense-native",
     body: "Content that suspends is the normal case. The old content stays on screen while the new content loads.",
-    href: "/concepts/suspense",
+    href: "/concepts/pending-and-optimistic#suspense",
   },
   {
     title: "Transition by default",

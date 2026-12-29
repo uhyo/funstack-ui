@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Drawer } from "@funstack/ui/drawer";
 import { fakeSave } from "./fake-api.js";
 
@@ -67,11 +67,8 @@ export function DrawerFilters() {
               className="demo-button demo-primary"
               action={async () => {
                 await fakeSave("filters", { ms: 700 });
-                // After an await: wrap the update yourself (React limitation).
-                startTransition(() => {
-                  setApplied(draft);
-                  setLastClose("applied");
-                });
+                setApplied(draft);
+                setLastClose("applied");
               }}
             >
               {({ pending }) => (

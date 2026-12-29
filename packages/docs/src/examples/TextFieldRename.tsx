@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { TextField } from "@funstack/ui/text-field";
 import { sleep } from "./fake-api.js";
 
@@ -28,9 +28,8 @@ export function TextFieldRename() {
         value={title}
         valueCommitAction={async (next) => {
           const result = await rename(next);
-          // After an await: re-wrap the update in a transition.
-          if (result.ok) startTransition(() => setTitle(next));
-          else startTransition(() => setError(result.message));
+          if (result.ok) setTitle(next);
+          else setError(result.message);
         }}
         onInput={() => setError(null)}
       />

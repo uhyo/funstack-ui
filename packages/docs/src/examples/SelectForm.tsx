@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Select } from "@funstack/ui/select";
 import type { SelectValueChangeDetails } from "@funstack/ui/select";
@@ -33,7 +33,7 @@ export function SelectForm() {
       action={async (formData) => {
         await fakeSave("the order");
         const size = formData.get("size");
-        startTransition(() => setOrdered(typeof size === "string" ? size : ""));
+        setOrdered(typeof size === "string" ? size : "");
       }}
     >
       <label className="demo-field" htmlFor="size">

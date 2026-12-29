@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useOptimistic, useRef, useState } from "react";
+import { useOptimistic, useState } from "react";
 import { Checkbox } from "@funstack/ui/checkbox";
 import { fakeSave } from "./fake-api.js";
 
@@ -28,28 +28,15 @@ function apply(selection: ReadonlySet<string>, change: Change): ReadonlySet<stri
 export function CheckboxSelectAll() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(["1002"]));
   const [optimistic, addChange] = useOptimistic(selected, apply);
-  // The "fail" switch is read from a ref: state set inside a pending transition would not be
-  // visible to a second click until the first save settles.
-  const failNext = useRef(false);
-  const [failNextShown, setFailNextShown] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fail, setFail] = useState(false);
   const all = optimistic.size === rows.length;
   const some = optimistic.size > 0 && !all;
 
-  // Runs inside the Checkbox's transition. "Update on success": adopt the change only after the
-  // save resolves, with an updater so overlapping saves never close over a stale set.
+  // Shown at once by every box, and kept after the save. If the save fails, React drops it.
   async function save(change: Change) {
     addChange(change);
-    setError(null);
-    const fail = failNext.current;
-    failNext.current = false;
-    if (fail) setFailNextShown(false);
-    try {
-      await fakeSave("the selection", { fail });
-      startTransition(() => setSelected((prev) => apply(prev, change)));
-    } catch (e) {
-      startTransition(() => setError(e instanceof Error ? e.message : String(e)));
-    }
+    await fakeSave("the selection", { fail });
+    setSelected((prev) => apply(prev, change));
   }
 
   return (
@@ -77,20 +64,12 @@ export function CheckboxSelectAll() {
       </div>
       <div className="demo-row demo-options">
         <label className="demo-field">
-          <input
-            type="checkbox"
-            checked={failNextShown}
-            onChange={(e) => {
-              failNext.current = e.target.checked;
-              setFailNextShown(e.target.checked);
-            }}
-          />
-          Make the next save fail
+          <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} />
+          Make the save fail
         </label>
       </div>
       <output className="demo-readout">
         saved selection: <code>{[...selected].join(", ") || "none"}</code>
-        {error && <span className="demo-inline-error"> {error}</span>}
       </output>
     </>
   );

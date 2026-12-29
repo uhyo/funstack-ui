@@ -92,7 +92,7 @@ export function SelectPage() {
             name: "value",
             type: "V",
             description:
-              'Controlled value. `undefined` means uncontrolled. `""` selects the placeholder option. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).',
+              'Controlled value. `undefined` means uncontrolled. `""` selects the placeholder option. `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).',
           },
           {
             name: "defaultValue",
@@ -215,7 +215,7 @@ export function SelectPage() {
             name: "value",
             type: "V",
             description:
-              "Required (React cannot infer a value from rich content). Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required (React cannot infer a value from rich content). Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",
