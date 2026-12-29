@@ -26648,3 +26648,30 @@ once per family. In addition:
   comes after the first settled, with the data of its own submit; a duplicate is ignored;
   `"run"` overlaps; a `useActionState` dispatch is passed through at once.
 - **Development warning**: fake timers, 10 seconds, once per owner, not in production.
+
+## 2026-12-29, #329: a commit action is never called with an invalid value (accepted; not implemented yet)
+
+Corrects the entry "the traps that were left, part 1" of the same day, which kept two
+exceptions (a `"platform"` commit and a NumberField step refused by `validate` were still
+dispatched, so `details.valid` stayed in the types). The user had approved the rule without
+exceptions. Amended: conventions 2.2 and 3.3.1 (9 rules), 2.4.2 item 11; `text-field.md` 4.2,
+`number-field.md` 4.1, `slider.md` 2, `otp-field.md` 3, `field-form.md` 7.5; `testing.md` 10.1.
+
+- **No commit action is called with an invalid value, for any reason**: typed text, a form
+  reset, text adopted at mount, a step gesture, a Slider gesture, a complete OTP code. The
+  value stays on screen as a kept draft with `data-unsaved`.
+- **`details.valid` leaves the commit details** (`valueCommitAction` of TextField, NumberField
+  and Slider; OTPField's `completeAction`). It stays on change actions.
+- **New state for Slider**: `state.unsaved` / `data-unsaved` on the Root, and `live` kept after
+  the gesture. Slider had no kept value before; without it the thumbs would jump back to the
+  saved value and the error would disappear with them.
+- **A commit of an invalid value in a Field is a commit attempt** (from the developer of
+  step 1): the Field shows its error as after a submission attempt, also for the commit key,
+  where no blur has made `:user-invalid` match, and speaks it on the control.
+- **`"dismiss"` on the change channel** is sent at the end of a kept draft whose number the
+  channel heard (a step, a reset), not for typed text.
+
+Step 1 of part 1 grows from small to medium: the `"platform"` and step-gesture branches of
+TextField, NumberField and `useStepCommit`, Slider's kept `live`, OTPField's check, and the
+Field's commit attempt. The stateless dispatch is still deleted. Test plan: the row "Invalid
+commit" of `testing.md` 10.1, rewritten for every way to commit.

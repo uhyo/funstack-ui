@@ -737,9 +737,8 @@ carries several changes at once (mount reconciliation, a form reset) lists them 
 **`details.valid`: every value action of a form control says whether the requested value passes
 constraint validation.** A *form control* is a component that registers with a Field
 (field-form.md 7.2) and has a value action: Checkbox and Switch (`checkedChangeAction`),
-RadioGroup, CheckboxGroup, Select, MultiSelect and Combobox (`valueChangeAction`), TextField
-(`valueCommitAction`), NumberField and Slider (`valueChangeAction` and `valueCommitAction`),
-OTPField (`completeAction`). Their details types all carry
+RadioGroup, CheckboxGroup, Select, MultiSelect and Combobox (`valueChangeAction`), NumberField
+and Slider (`valueChangeAction`). Their details types all carry
 
 ```ts
 /** The control would be valid holding this value: its native constraints and, inside a Field, `validate`. */
@@ -757,15 +756,13 @@ readonly valid: boolean;
   user unchecked is unchecked, `required` or not: the action is called (the control holds what
   the user entered; validity is a separate fact that a Field shows and a form submission
   enforces). An action that must not save such a value checks it: `if (!details.valid) return;`.
-- **Typed text is the exception: an invalid draft is not committed, and no action is called**
-  (3.3.1). In TextField and NumberField, text the user typed that is invalid at the commit
-  stays a draft, marked `data-unsaved`, in both modes. So a commit the user made
-  (`reason: "activate"`) of typed text always has `valid: true`, and an action that saves on
-  commit needs no check. `valid` can still be `false` where there is no draft to keep: a
-  `"platform"` dispatch (a form reset to an empty `required` field), and a NumberField step
-  that a Field's `validate` refuses.
-- **Every reason**: `"activate"`, `"platform"` (a form reset, a value adopted at mount) and
-  NumberField's `"dismiss"` notice all carry it, computed the same way.
+- **A commit action is never called with an invalid value**, whatever the reason (3.3.1): the
+  `valueCommitAction` of TextField, NumberField and Slider, and OTPField's `completeAction`.
+  These actions save what the user entered, so the control keeps the value on screen, marked
+  `data-unsaved`, and calls nothing. Their details carry **no `valid`**: it would always be
+  `true`.
+- **Every reason** of a change action: `"activate"`, `"platform"` (a form reset, a value
+  adopted at mount) and NumberField's `"dismiss"` notice all carry it, computed the same way.
 - **Serialisable** (a boolean own property), so a Server Function passed directly receives it.
 - **Not on handlers and not on other actions**: `onValueChange` (OTPField),
   `onInputValueChange` (Combobox), `onOpenChange` / `openChangeAction`, and the actions of
@@ -1380,7 +1377,7 @@ The contract:
    screen; it stays, as an ordinary draft, and commits at their next blur or commit key.
 6. **The state afterwards**: `state.value` is the saved value, `state.text` the kept text,
    `state.pending` is `false`, `state.unsaved` is `true` and the element carries `data-unsaved`
-   (3.3.1 rule 7). A form posts what the field shows: TextField's own text; for NumberField
+   (3.3.1 rule 9). A form posts what the field shows: TextField's own text; for NumberField
    the hidden input holds the draft's number for as long as the draft is kept (until the
    user edits it, from when it posts the saved number, as during any typing).
 7. **Trying again.**
@@ -1396,7 +1393,7 @@ The contract:
      user's, so there is no loop. The commit key followed by a blur is one dispatch (the
      commit cleared the draft). There is no part or method that commits from outside.
 8. **What ends it** is what ends any kept draft (3.3.1 rule 4); the `unsaved` mark stays
-   through an edit (3.3.1 rule 7). Escape puts the saved value back and consumes the key
+   through an edit (3.3.1 rule 9). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop
    the draft: an application that makes a field read-only while it holds unsaved text discards
    that text. A controlled `value` that changes from outside does **not** end it: the draft
@@ -1408,8 +1405,8 @@ The contract:
 10. **Every `reason`.** A `"platform"` commit can keep its text too: text typed before
     hydration whose save fails stays in the field instead of disappearing, and a refused form
     reset leaves the reset text as the draft.
-11. **With validity.** Text that the field's own constraints refuse is kept without the action
-    (3.3.1). `keepDraft(message)` is for what only the action can know: a check on the server,
+11. **With validity.** A value that the field's own constraints refuse is kept without the
+    action (3.3.1). `keepDraft(message)` is for what only the action can know: a check on the server,
     or a rule the app did not express as a constraint.
 12. **Unmount** drops the draft, silently, as it drops any draft: a navigation is not a
     mistake. An application that wants to ask before leaving looks for
@@ -2162,12 +2159,13 @@ The commit controls have a stage the others lack: the **draft**, the text the us
 which is not yet the value. A **kept draft** is a draft that a commit left in the field: it is
 on screen, also after a blur, and it is not the value. There are two ways into it. This section
 is the first: the text was invalid. The second is the action's own `details.keepDraft()`
-(2.4.2). Both show **`data-unsaved`** (rule 7).
+(2.4.2). Both show **`data-unsaved`** (rule 9).
 
-A draft that is invalid when the user commits it does not leave the draft stage, in both modes,
-and **no action is called**. Invalid means: a native constraint of the element fails
-(`required`, `pattern`, `minLength`, `maxLength`, `type`; NumberField: `required`, `min`,
-`max`, `step`), or, inside a Field, `validate` returns a message.
+A value that is invalid when it is committed is **not committed, and no commit action is
+called**, in both modes and for every reason. Invalid means: a native constraint of the element
+fails (`required`, `pattern`, `minLength`, `maxLength`, `type`; NumberField: `required`, `min`,
+`max`, `step`), or, inside a Field, `validate` returns a message. The control goes on showing
+what the user (or the browser) entered, as a kept draft.
 
 ```tsx
 <TextField
@@ -2178,31 +2176,48 @@ and **no action is called**. Invalid means: a native constraint of the element f
 />
 ```
 
-1. **Nothing is dispatched.** No action (TextField's `valueCommitAction`; both of
-   NumberField's), no transition, no `data-pending`, no event-log entry.
-2. **Nothing is written.** The control's value (`state.value`, the saved one) is unchanged; a
-   controlled parent is not asked.
-3. **The draft is kept**, exactly as typed, also after a blur. The library does not write the
-   text back, so the browser still counts it as the user's edit: `tooShort` and `tooLong`,
-   which the platform flags only for text the user typed, keep flagging it, `:user-invalid`
-   matches, and a Field shows its error. It is what a form submission posts (and what the
-   form's validation blocks).
-4. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
-   marked unsaved, rule 7); Escape (reverts to the saved value, as for any draft); a later
+1. **Nothing is dispatched.** No commit action, no transition, no `data-pending`, no event-log
+   entry. A controlled parent is not asked.
+2. **Nothing is written.** The control's value (`state.value`, the saved one) is unchanged.
+3. **What was entered stays on screen as a kept draft**, also after a blur. For typed text the
+   library does not write it back, so the browser still counts it as the user's edit:
+   `tooShort` and `tooLong`, which the platform flags only for text the user typed, keep
+   flagging it. It is what a form submission posts (and what the form's validation blocks).
+4. **The user is told why.** `:user-invalid` matches after a blur. Inside a Field a commit of
+   an invalid value is a commit attempt: the Field shows its error as after a submission
+   attempt, also for the commit key, where there was no blur, and with a `Field.Error` mounted
+   it speaks the message on the control (`ariaNotify`), since focus is already there. A blur
+   shows the error and speaks nothing, as before (field-form.md 4.2). Outside a Field the
+   marks are `data-unsaved` and the browser's pseudo-classes.
+5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
+   marked unsaved, rule 9); Escape (reverts to the saved value, as for any draft); a later
    commit that is dispatched; a step (NumberField: the draft is its base, as always); a form
-   reset; `disabled` or `readOnly` turning on.
-5. **A commit of a kept draft that has not changed and is still invalid does nothing.** If it
+   reset to a valid value; `disabled` or `readOnly` turning on.
+6. **A commit of a kept draft that has not changed and is still invalid does nothing more.** If it
    has become valid meanwhile (another field changed, a prop changed) it is a normal commit.
    (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
    again, a blur does not, 2.4.2.)
-6. **Only a typed draft, only `"activate"`.** A `"platform"` dispatch (a form reset, text
-   adopted at mount) is a fact the browser performed and is committed as before, valid or not:
-   a reset to an empty `required` field makes the empty text the value. NumberField's steps
-   (keys, buttons, wheel) have no draft and are dispatched as before, with `details.valid`;
-   they are clamped, so only a Field's `validate` can make one invalid.
-7. **`unsaved`.** A commit that keeps a draft marks the field: `state.unsaved` is `true` and
-   the element carries `data-unsaved` (TextField: the element; NumberField: Root and Input),
-   from that commit for an invalid draft, and from the settle for one an action kept (2.4.2).
+7. **Every reason, every way to commit.**
+   - Typed text (TextField, NumberField): the draft is kept as typed.
+   - A `"platform"` commit (a form reset, text adopted at mount): the field shows what the
+     browser wrote, as a kept draft. A reset to an empty `required` title shows the empty
+     field, unsaved, and does not save `""`.
+   - A NumberField gesture of steps (keys, buttons, wheel) that ends on a number a Field's
+     `validate` refuses: the number stays in the input as a kept draft.
+   - A Slider gesture that ends on a value `validate` refuses: the thumbs stay where the user
+     left them (the Root keeps `live`), with `data-unsaved` on the Root; the next gesture
+     starts from there, and Escape on a thumb returns to the saved value.
+   - OTPField's `completeAction` for a code `validate` refuses: not called; the code stays
+     typed, as it always does.
+8. **The change channel is not a commit.** `valueChangeAction` of NumberField and Slider is
+   called for every step and every `"platform"` change as before, with `details.valid`. It is
+   not called for invalid typed text, which was never a step. When a kept draft whose number
+   the change channel heard (a step, a reset) ends without a step of its own, it hears one
+   `"dismiss"` step with the shown number; a typed one sends none.
+9. **`unsaved`.** A commit that keeps a draft marks the field: `state.unsaved` is `true` and
+   the element carries `data-unsaved` (TextField: the element; NumberField: Root and Input;
+   Slider: Root), from that commit for an invalid value, and from the settle for one an action
+   kept (2.4.2).
    It **outlasts the kept draft by the user's edit**: text they type
    on from a kept draft is an ordinary draft for every other rule and still unsaved. It ends
    when that draft is cleared: Escape, a commit that is dispatched (so it is off while a
@@ -2213,20 +2228,19 @@ and **no action is called**. Invalid means: a native constraint of the element f
    The name is not `data-dirty`: in form libraries "dirty" is "differs from the initial
    value", which is true of any text being typed.
 
-**No opt-in.** An application that wants the action for text the field would refuse removes the
-constraint and checks in the action, where `details.keepDraft(message)` shows its message
-(2.4.2). A check on the server is unchanged: the action runs for text the browser accepts.
+**No opt-in.** An application that wants the action for a value the field would refuse removes
+the constraint and checks in the action, where `details.keepDraft(message)` shows its message
+(2.4.2). A check on the server is unchanged: the action runs for a value the browser accepts.
 
-**Why not the other controls.** Checkbox, Switch, RadioGroup, Select, Combobox, MultiSelect,
-CheckboxGroup and Slider have no draft: what the user entered is already the control's native
-or shown state. An invalid value that resolves is written as before and **stays** (a
+**Why not the change actions.** Checkbox, Switch, RadioGroup, Select, Combobox, MultiSelect
+and CheckboxGroup have no commit and no draft: what the user entered is already the control's
+native or shown state. An invalid value that resolves is written as before and **stays** (a
 `required` checkbox can be unchecked, a `required` select can return to its placeholder, as on
 the platform; the error shows; a form does not submit). The rollback of the *next* request then
 returns to that state, which is the right one: after "uncheck" (invalid, kept) a failed
 "check" must show unchecked, not the saved "checked", and in a set-valued control a rejected
 change has always been undone alone (2.5). The problem this rule fixes does not arise there:
-their constraints (`required`, a range) do not depend on who wrote the value. OTPField's
-`completeAction` writes no state at all.
+their constraints (`required`, a range) do not depend on who wrote the value.
 
 ### 3.4 The shared hook
 

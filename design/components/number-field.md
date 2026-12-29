@@ -530,13 +530,15 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
   - a second blur or Enter on the unchanged, still invalid draft dispatches nothing;
   - Escape reverts it (4.2); a step uses it as the base and replaces it (5.5); a valid typed
     value commits normally; a reset, `disabled` or `readOnly` drops it;
-  - `valueChangeAction` never heard the number, so the end of the kept draft sends it no
+  - `valueChangeAction` never heard a typed number, so the end of its kept draft sends no
     `"dismiss"` step;
+  - a gesture of steps that ends on a number a Field's `validate` refuses, and a form reset to
+    an invalid number, are kept in the same way (conventions 3.3.1 rule 7):
+    `valueCommitAction` is not called and its details have no `valid`. `valueChangeAction`
+    heard those numbers, so the end of such a kept draft sends it one `"dismiss"` step;
   - the Root and the Input carry `data-unsaved` from that commit, through an edit of the kept
-    draft, until the draft is cleared (conventions 3.3.1 rule 7). A later commit that fails
-    therefore rolls back to the saved number, not to the invalid one. Steps (keys, buttons,
-    wheel) have no draft and are dispatched as before. `"platform"` values (reset, mount) are
-    written whatever their validity.
+    draft, until the draft is cleared (conventions 3.3.1 rule 9). A later commit that fails
+    therefore rolls back to the saved number, not to the invalid one. 
 - The rounding of 5.4 applies before the comparison with the shown value and before the
   dispatch.
 
