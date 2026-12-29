@@ -26,7 +26,10 @@ export interface ComboboxKeyboardOptions {
     "popupRef" | "requestOpen" | "requestClose" | "intended" | "deferred"
   >;
   readonly registry: VirtualFocusRegistry;
-  readonly active: Pick<VirtualFocus, "activeRef" | "setActive" | "pendingEdgeRef">;
+  readonly active: Pick<
+    VirtualFocus,
+    "activeRef" | "setActive" | "pendingEdgeRef" | "autoArmedRef"
+  >;
   /** Accepts an option (design 5.2). */
   readonly accept: (optionValue: string, event: Event) => void;
   /** Free text as the value (design 5.3). Returns whether it dispatched. */
@@ -52,12 +55,23 @@ export interface ComboboxMultipleKeys {
   readonly focusLastChip: () => boolean;
   /** `allowCustomValue`: add the text as a value (or nothing if it is one) and clear it. */
   readonly addText: (event: Event) => void;
+  /**
+   * Enter with no active option while `autoHighlight` still waits for the results of the text:
+   * keeps the key until they are there, or the wait ends (design 15.9). `false`: nothing to wait
+   * for.
+   */
+  readonly holdEnter: (event: KeyboardEvent) => boolean;
+  /** The Enter kept, if any, and no longer kept. */
+  readonly takeHeldEnter: () => KeyboardEvent | null;
   /** Clear unmatched text (`"dismiss"`). */
   readonly clearText: (event: Event) => void;
 }
 
 /** The keys a read-only Input still handles: they move the caret or focus, never the value. */
 const CARET_KEYS: ReadonlySet<string> = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
+
+/** Keys that do nothing by themselves: they do not end the wait of a held Enter. */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
 
 /** The caret is at the start of the input with nothing selected. */
 function caretAtStart(target: EventTarget | null): boolean {
@@ -92,7 +106,7 @@ export function createComboboxKeyDown({
   revertText,
   multiple,
 }: ComboboxKeyboardOptions): (event: KeyboardEvent) => boolean {
-  const { activeRef, setActive, pendingEdgeRef } = active;
+  const { activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
   // The arrow keys over the enabled options (17.3 rule 5); Home / End belong to the caret here.
   const move = (direction: "next" | "prev"): void => {
@@ -102,10 +116,37 @@ export function createComboboxKeyDown({
     scrollActiveIntoView(target);
   };
 
+  // APG: the caret keys move visual focus to the input. Results still on their way do not take it
+  // back (design 6.5): the user is editing the text, or means it.
+  const toCaret = (): void => {
+    autoArmedRef.current = false;
+    if (activeRef.current !== null) setActive(null);
+  };
+
+  /**
+   * A held Enter ends with the next key (design 15.9): the text is added before the key does
+   * anything, IME keys and shortcuts included; Escape takes the Enter back. Returns whether `event`
+   * is the Enter's own repeat.
+   */
+  const endHeldEnter = (event: KeyboardEvent): boolean => {
+    if (multiple === undefined || MODIFIER_KEYS.has(event.key)) return false;
+    const held = multiple.takeHeldEnter();
+    if (held === null) return false;
+    if (event.key === "Enter" && event.repeat) return multiple.holdEnter(held);
+    // Flushed: the key's own character goes into the emptied field.
+    if (event.key !== "Escape") flushSync(() => multiple.addText(held));
+    return false;
+  };
+
   const activeEnabled = (): string | null => enabledValue(registry, activeRef.current);
 
   return (event: KeyboardEvent): boolean => {
-    if (disabled || event.ctrlKey || event.metaKey) return false;
+    if (disabled) return false;
+    if (endHeldEnter(event)) {
+      event.preventDefault();
+      return true;
+    }
+    if (event.ctrlKey || event.metaKey) return false;
     // IME: the key belongs to the composition (Enter commits it, arrows pick a candidate).
     if (isComposingKey(event)) return false;
     // What the user sees, not what is intended: right after Escape the platform has hidden the
@@ -159,7 +200,13 @@ export function createComboboxKeyDown({
             event.preventDefault();
             const current = activeEnabled();
             if (current !== null) accept(current, event);
-            else if (allowCustomValue && multiple.textRef.current !== "") multiple.addText(event);
+            else if (
+              allowCustomValue &&
+              multiple.textRef.current !== "" &&
+              !multiple.holdEnter(event)
+            ) {
+              multiple.addText(event);
+            }
             return true;
           }
           if (multiple.textRef.current === "") return false;
@@ -226,10 +273,10 @@ export function createComboboxKeyDown({
           multiple.focusLastChip()
         ) {
           event.preventDefault();
-          if (activeRef.current !== null) setActive(null);
+          toCaret();
           return true;
         }
-        if (activeRef.current !== null) setActive(null);
+        toCaret();
         return false;
       case "Escape":
         // Shown: the listbox's close watcher takes it and the text stays (design 8).
@@ -251,8 +298,8 @@ export function createComboboxKeyDown({
         return true;
       case "Home":
       case "End":
-        // APG: the caret keys move visual focus to the input (not prevented: the caret moves).
-        if (activeRef.current !== null) setActive(null);
+        // Not prevented: the caret moves.
+        toCaret();
         return false;
       default:
         return false;

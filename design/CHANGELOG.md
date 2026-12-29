@@ -27055,3 +27055,17 @@ whether the Trigger has an open popup before they show, and close when one opens
 listener, which "cancels nothing" until now, cancels this show.
 
 No existing row changed. New: `src/__tests__/trigger-open-popup.browser.test.tsx`.
+
+## 2026-12-30, trial 13: Enter of a tag picker waits for the results of the text
+
+combobox.md 15.9, 6.5. With `selectionMode="multiple"`, `allowCustomValue` and `autoHighlight`, Enter pressed before the
+List had rendered for the text added the typed text although an option matched. The Enter is kept until the
+results are there, or the next key, a focus change or a close ends the wait and adds the text as before.
+
+- Waits for a request too, not only for a render: the two cannot be told apart, and the answer is the same.
+- The caret keys disarm a highlight that has not come yet, in all modes: End + Enter is the documented way to add
+  a text that matches an option, and it must not depend on the speed either.
+- Single mode is unchanged: "a fast Enter commits the text or does nothing" stays its rule.
+
+No existing row changed. New: `combobox/combobox-held-enter.test.tsx`; "Enter pressed before the list for the text
+has rendered" in `combobox/combobox-multiple.browser.test.tsx`.

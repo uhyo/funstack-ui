@@ -43,7 +43,7 @@ import {
   useLearningRegistration,
 } from "../internal/collection/use-label-cache.js";
 import { itemText, useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
-import { useVirtualFocus } from "../internal/collection/use-virtual-focus.js";
+import { enabledValue, useVirtualFocus } from "../internal/collection/use-virtual-focus.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
@@ -821,12 +821,39 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const clearSearch = (event: Event): void => {
     if (textRef.current !== "") writeText("", "dismiss", event);
   };
+  // An Enter pressed before the results for the text were there (design 15.9): `autoHighlight`
+  // would have made the first match active. With the text it was pressed for.
+  const heldEnter = useRef<{ readonly event: KeyboardEvent; readonly text: string } | null>(null);
+  const resultsPending = (): boolean => stale || statusCountRef.current > 0;
+  const holdEnter = (event: KeyboardEvent): boolean => {
+    if (!autoHighlight || !autoArmedRef.current || !resultsPending()) return false;
+    heldEnter.current = { event, text: textRef.current };
+    return true;
+  };
+  const takeHeldEnter = (): KeyboardEvent | null => {
+    const held = heldEnter.current;
+    heldEnter.current = null;
+    // A pick, Clear, a reset or a controlled parent changed the text: the Enter is void.
+    return held !== null && held.text === textRef.current ? held.event : null;
+  };
+  // Decided in the commit that has the results, after `useVirtualFocus`'s effect made the first
+  // match active, or when the listbox closed (then there is nothing to pick from).
+  useLayoutEffect(() => {
+    if (heldEnter.current === null || (popover.deferred && resultsPending())) return;
+    const event = takeHeldEnter();
+    if (event === null || disabled) return;
+    const match = popover.deferred ? enabledValue(registry, activeRef.current) : null;
+    if (match !== null) accept(match, event);
+    else addTypedText(event);
+  });
   const multipleKeys: ComboboxMultipleKeys = {
     textRef,
     hasChips: () => multi.optimistic.size > 0,
     removeLast,
     focusLastChip,
     addText: addTypedText,
+    holdEnter,
+    takeHeldEnter,
     clearText: clearSearch,
   };
 
