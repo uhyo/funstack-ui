@@ -27069,3 +27069,27 @@ results are there, or the next key, a focus change or a close ends the wait and 
 
 No existing row changed. New: `combobox/combobox-held-enter.test.tsx`; "Enter pressed before the list for the text
 has rendered" in `combobox/combobox-multiple.browser.test.tsx`.
+
+## 2026-12-30, #329: the old value came back when an action settled during a render
+
+`dev/329c-1`. Seen in trial 13: a removed tag came back in a multiple Combobox, and the next removal was made on
+it, so the server got it again. internal-hooks.md 3.4, "Patches".
+
+- **Cause**: a render of an earlier transition (a reload after the save before) that is under way when the action
+  settles. React drops the optimistic update in it and leaves out the updates made since it began. Plain
+  `useOptimistic` does the same.
+- **Every owner with an optimistic value was concerned**, also with a single value, controlled or not, and
+  TagGroup: `usePatches`. It needs an app that reloads after a save and a render long enough to be interrupted.
+- **The steps of a controlled Slider or NumberField** (`valueChangeAction`) had it too. Their value is shown while
+  the step's call is pending, and the pending state of `useTransition` ends early in the same render: two presses
+  showed 5, 6, 7, 6, 7, and a press at the second 6 sent 7 again. The `data-pending` of a Button and of a Form ended
+  early for the same reason. `useOwnTransition`, in `useActionTrigger` and `Form.Root`.
+- **Slider in Firefox** (slider.md 4.2), found by the same model and unrelated to renders: Firefox fires no `change`
+  for a value equal to that of its last one. After a failed save, the same key press again was shown and never
+  saved; with a parent that refuses the value it stayed on screen. `keyup` and `blur` now end a gesture that is
+  still open.
+- No change: `valueChangeAction` is the preview channel (slider.md 2.3), so a step that fails does not roll back an
+  uncontrolled Slider or NumberField without a `valueCommitAction`.
+
+New rows: `internal/action/use-patches.browser.test.tsx` (cases and models with random saves and reloads);
+"a key press repeated …" (two) in `slider/slider.browser.test.tsx`.

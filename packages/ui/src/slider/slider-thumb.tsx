@@ -190,7 +190,10 @@ export function SliderThumb({
 
   // React surfaces no `onChange` for the native `change` (design 4.2), and the vertical
   // ArrowLeft / ArrowRight normalisation needs the `keydown` before the browser acts on it.
-  const onNativeChange = useEffectEvent((event: Event) => {
+  // `keyup` and `blur` too: Firefox fires no `change` for a value equal to that of its last one,
+  // also when the input was written since (a failed save, a value the parent did not take). They
+  // find no open gesture when `change` was fired.
+  const onGestureEnd = useEffectEvent((event: Event) => {
     ctx.inputCommit(index, event);
   });
   const onNativeKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -199,11 +202,15 @@ export function SliderThumb({
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (input === null) return;
-    input.addEventListener("change", onNativeChange);
+    input.addEventListener("change", onGestureEnd);
     input.addEventListener("keydown", onNativeKeyDown);
+    input.addEventListener("keyup", onGestureEnd);
+    input.addEventListener("blur", onGestureEnd);
     return () => {
-      input.removeEventListener("change", onNativeChange);
+      input.removeEventListener("change", onGestureEnd);
       input.removeEventListener("keydown", onNativeKeyDown);
+      input.removeEventListener("keyup", onGestureEnd);
+      input.removeEventListener("blur", onGestureEnd);
     };
   }, [inRange]);
 

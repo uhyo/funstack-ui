@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
+import { ActionErrorProvider } from "../action-error/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 
@@ -189,6 +190,46 @@ describe("Slider (browser)", () => {
       await user.tab({ shift: true });
       expect(document.activeElement).toBe(input(0));
     });
+  });
+
+  it("a key press repeated after a failed save is saved (Firefox fires no `change` for it)", async () => {
+    const nexts: Value[] = [];
+    const commit: CommitFn = async (next) => {
+      nexts.push(next);
+      if (nexts.length === 1) throw new Error("save failed");
+    };
+    render(
+      <ActionErrorProvider onError={() => {}}>
+        <Slider.Root defaultValue={50} valueCommitAction={commit}>
+          <Slider.Track>
+            <Slider.Thumb aria-label="Volume" />
+          </Slider.Track>
+        </Slider.Root>
+      </ActionErrorProvider>,
+    );
+    const input = screen.getByRole<HTMLInputElement>("slider");
+    await act(async () => input.focus());
+    await user.keyboard("{ArrowRight}");
+    await expect.poll(() => input.value).toBe("50");
+    await user.keyboard("{ArrowRight}");
+    await expect.poll(() => nexts).toEqual([51, 51]);
+    await expect.poll(() => input.value).toBe("51");
+  });
+
+  it("a key press repeated on a value that the parent refuses goes back again", async () => {
+    render(
+      <Slider.Root value={50} valueChangeAction={() => {}}>
+        <Slider.Track>
+          <Slider.Thumb aria-label="Volume" />
+        </Slider.Track>
+      </Slider.Root>,
+    );
+    const input = screen.getByRole<HTMLInputElement>("slider");
+    await act(async () => input.focus());
+    for (let i = 0; i < 2; i++) {
+      await user.keyboard("{ArrowRight}");
+      await expect.poll(() => input.value).toBe("50");
+    }
   });
 
   describe("vertical", () => {

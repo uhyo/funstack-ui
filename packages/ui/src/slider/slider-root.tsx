@@ -95,7 +95,7 @@ export interface SliderValueChangeDetails extends ActionDetails {
 export interface SliderValueCommitDetails extends ActionDetails {
   /**
    * `"activate"`: a gesture ended (`details.event` is the native `change` event for a key press,
-   * the `pointerup` / `pointercancel` / `lostpointercapture` for a drag, the `keydown` for a
+   * or the `keyup` or `blur` where Firefox fires none, the `pointerup` / `pointercancel` / `lostpointercapture` for a drag, the `keydown` for a
    * JS-normalised key). `"platform"`: a form reset (the `reset` event) or mount reconciliation
    * (`undefined`). Never `"dismiss"`.
    */

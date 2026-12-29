@@ -1,18 +1,12 @@
 "use client";
-import {
-  addTransitionType,
-  useCallback,
-  useId,
-  useMemo,
-  useOptimistic,
-  useRef,
-  useState,
-} from "react";
+import { addTransitionType, useCallback, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction } from "../internal/action/call-action.js";
 import { useActionTrigger } from "../internal/action/use-action-trigger.js";
 import { useConnected } from "../internal/action/use-connected.js";
+import { isThenable } from "../internal/action/is-thenable.js";
+import { usePatches } from "../internal/action/use-patches.js";
 import { useTurns } from "../internal/action/use-turns.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import {
@@ -96,7 +90,6 @@ export interface TagGroupRootProps<V extends string = string> {
 const TAG_SERVER_CONTENT: ServerContentSelectors = { item: ":scope > li", status: null };
 
 const TYPES = transitionTypes("tag-group", "remove");
-const NO_VALUES: readonly string[] = [];
 
 /** A Remove that cannot take focus: natively disabled, or `aria-disabled` (a non-button render). */
 function isDisabledControl(element: HTMLElement): boolean {
@@ -128,9 +121,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   // --- Removing (tag-group.md 3) -------------------------------------------------------------
 
-  const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
-    prev.includes(value) ? prev : [...prev, value],
-  );
+  const { patches: removing, held, hold, release } = usePatches<string>();
   const turns = useTurns("TagGroup.Root", "removeAction");
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
@@ -139,7 +130,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
   const { epoch, settleAfter } = useSettling();
-  const pending = trigger.pending;
+  const pending = trigger.pending || held;
 
   // --- Registry and focus (collection.md 17.3, 17.5, 17.9) -----------------------------------
 
@@ -231,16 +222,24 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       latest.current.trigger.run(
         () => {
           const settling = latest.current.settleAfter(action, false)!;
-          return callAction("TagGroup.Root", details, (d) => settling(value, d));
+          const over = (): void => release(value);
+          let result: unknown;
+          try {
+            result = callAction("TagGroup.Root", details, (d) => settling(value, d));
+          } finally {
+            if (isThenable(result)) result.then(over, over);
+            else over();
+          }
+          return result;
         },
         undefined,
         () => {
           for (const type of TYPES) addTransitionType(type);
-          addRemoving(value);
+          hold(value);
         },
       );
     },
-    [latest, registry.items, removes, addRemoving],
+    [latest, registry.items, removes, hold, release],
   );
 
   // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
