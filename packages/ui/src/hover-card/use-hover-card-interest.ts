@@ -5,6 +5,7 @@ import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/
 import { containsOpenLayer } from "../internal/overlay/open-layer.js";
 import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { hasOpenPopup, watchOpenPopup } from "../internal/overlay/trigger-popup.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
 
@@ -221,10 +222,16 @@ function attachInterest(
     dismiss(event, false);
   };
   let listening = false;
+  let unwatch: (() => void) | undefined;
   const listenDocument = (listen: boolean): void => {
     if (listen === listening) return;
     listening = listen;
+    unwatch?.();
+    unwatch = undefined;
     if (listen) {
+      // A popup of the Trigger opened from the keyboard: the card makes way for it.
+      if (trigger !== null)
+        unwatch = watchOpenPopup(trigger, popup, () => dismiss(undefined, false));
       win?.addEventListener("keydown", onWindowKeyDown, true);
       doc.addEventListener("pointerdown", onDocumentPointerDown, true);
     } else {
@@ -246,6 +253,8 @@ function attachInterest(
     timers.open(delay, () => {
       if (trigger === null || !trigger.isConnected || !popup.isConnected) return;
       if (env().root.intended()) return;
+      // Not over the Trigger's own open menu, popover or listbox (design 2.2).
+      if (hasOpenPopup(trigger, popup)) return;
       listenDocument(true);
       env().root.requestOpen(event, "activate");
     });

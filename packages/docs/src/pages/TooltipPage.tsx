@@ -522,7 +522,8 @@ export function TooltipPage() {
         You can do the same with any part of the library that renders a button. A common case is the
         Trigger of an overlay. For example, <code>{"render={<Dialog.Trigger />}"}</code> gives an
         icon button that the tooltip names and that opens the dialog on a click. Keep the overlay's
-        Trigger inside its own Root.
+        Trigger inside its own Root. While the menu, popover or listbox of the Trigger is open, the
+        tooltip does not open, so Escape closes the popup.
       </p>
       <CodeBlock>{`<Popover.Root>
   <Tooltip.Root provides="name">

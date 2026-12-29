@@ -4,6 +4,7 @@ import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { syncPresence } from "../internal/form/sync-presence.js";
 import { createBlockedShowRetry, tryShowPopover } from "../internal/overlay/popover-show.js";
+import { hasOpenPopup, watchOpenPopup } from "../internal/overlay/trigger-popup.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
 
 export interface TooltipInteractionOptions {
@@ -57,6 +58,12 @@ export function useTooltipInteraction(
     // close (the library's below, the browser's, a consumer's through the ref) passes through it.
     const onBeforeToggle = (event: Event) => {
       const opening = (event as ToggleEvent).newState === "open";
+      // The native path's show while another popup of the trigger is open; `show` asks on the JS
+      // path.
+      if (opening && trigger !== null && isNativePath(trigger) && hasOpenPopup(trigger, popup)) {
+        event.preventDefault();
+        return;
+      }
       syncPresence(
         popup,
         "data-instant",
@@ -100,13 +107,7 @@ function attachInteraction(
   // the browser's interest handling and the `hint` close watcher decide, so in Chromium an Escape
   // that closes the tooltip may also close an enclosing modal `<dialog>` (the library cannot
   // `preventDefault()` a keydown it never sees).
-  if (
-    interestForRequested &&
-    trigger.hasAttribute("interestfor") &&
-    "interestForElement" in trigger
-  ) {
-    return;
-  }
+  if (interestForRequested && isNativePath(trigger)) return;
 
   const doc = trigger.ownerDocument;
   const win = doc.defaultView;
@@ -122,6 +123,8 @@ function attachInteraction(
   );
   const show = () => {
     if (isOpen(popup) || !popup.isConnected || !trigger.isConnected) return;
+    // Not over the trigger's own open menu, popover or listbox (design 2.2).
+    if (hasOpenPopup(trigger, popup)) return;
     if (!tryShowPopover(popup, { source: trigger }, blocked)) return;
     listenDocument(true);
   };
@@ -181,8 +184,13 @@ function attachInteraction(
       { global: true },
     );
   };
+  let unwatch: (() => void) | undefined;
   function listenDocument(listen: boolean) {
+    unwatch?.();
+    unwatch = undefined;
     if (listen) {
+      // A popup of the trigger opened from the keyboard: the tooltip makes way for it.
+      unwatch = watchOpenPopup(trigger!, popup, hideNow);
       win?.addEventListener("keydown", onKeyDown, true);
       doc.addEventListener("pointerdown", hideNow, true);
     } else {
@@ -253,6 +261,11 @@ function otherOpenTooltip(doc: Document, popup: HTMLElement): HTMLElement | null
     if (element !== popup && isOpen(element)) return element;
   }
   return null;
+}
+
+/** The browser owns this trigger's interest: it has `interestfor` and implements it. */
+function isNativePath(trigger: HTMLElement): boolean {
+  return trigger.hasAttribute("interestfor") && "interestForElement" in trigger;
 }
 
 /** The popover's top-layer state, read from the DOM. A removed popover is never open. */

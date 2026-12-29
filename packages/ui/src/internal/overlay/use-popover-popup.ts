@@ -23,6 +23,7 @@ import { isPopoverOpen } from "./popover-open.js";
 import { noteClosing, noteOpening } from "./running-hides.js";
 import { registerPopoverPart } from "./dialog-show-hides.js";
 import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
+import { notePopupOf } from "./trigger-popup.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
 import { useClosedDisplayCheck } from "./closed-display-check.js";
@@ -304,6 +305,7 @@ export function usePopoverPopup(
               : (interest.interestSource() ?? triggerRef.current);
           const used = source != null && source.isConnected ? source : null;
           shownSource.current = used;
+          if (used !== null) notePopupOf(used, element);
           withCssTransitionCut(element, hasTransition, () => {
             blocked = !tryShowPopover(
               element,

@@ -27046,3 +27046,12 @@ without a Trigger opened from a Button. Rejected: keeping the Trigger focusable 
 open, which puts a disabled button in the Tab order next to a non-modal popup.
 
 No existing row changed. New: `src/__tests__/focus-return-disabled.browser.test.tsx`, `src/internal/kept-focus.test.tsx`.
+
+## 2026-12-30, trial 13: no Tooltip or HoverCard over the open popup of its Trigger
+
+tooltip.md 2.2, hover-card.md 2.2. A Tooltip on a `Menu.Trigger` opened over the open menu when the pointer
+rested on the Trigger (it also came back there when a submenu closed), and took the next Escape. Both now ask
+whether the Trigger has an open popup before they show, and close when one opens. The tooltip's native path
+listener, which "cancels nothing" until now, cancels this show.
+
+No existing row changed. New: `src/__tests__/trigger-open-popup.browser.test.tsx`.
