@@ -1,7 +1,7 @@
 // A Form.Root that is mounted again with the result of an earlier one (design/components/field-form.md
 // 3.6.1, #329): the state is kept above the form (`useActionState` above a dialog), so the errors of
 // the last submission are still in the props when a new, empty form mounts.
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import {
   Activity,
   startTransition,
@@ -361,7 +361,8 @@ describe("a Form mounted with the result an earlier Form was unmounted with", ()
     await submit();
     expect(shown()).toEqual(["Taken", ""]);
     await submit("Cancel");
-    expect(screen.queryByTestId("control")).toBeNull();
+    // The popup is unmounted once its exit has ended, some tasks later.
+    await waitFor(() => expect(screen.queryByTestId("control")).toBeNull());
     await submit("Rename");
     expect(shown()).toEqual(NONE);
     await submit();
