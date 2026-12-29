@@ -26911,3 +26911,24 @@ has not answered a dismissal" is told after the answer, and "a dismissal after t
 again itself" when the first close has settled. New: "a dismissal while the callback is at work on an
 open that shows the popup early" in the same suite, `popover/popover-turns.test.tsx` (cases and a model), "Escape during a
 slow open" in `dismissal-answer.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 4 (turns for submissions), implemented
+
+`dev/queue-2`. `Form.Root` uses `useTurns`, unless `whilePending` is `"run"`. Changed: field-form.md 3.6,
+dialog.md 8 (`Dialog.Form`); conventions 2.7 already described it.
+
+- **The first fails while the second waits**: the second is sent, and decides alone whether the form is
+  reset and the dialog closes.
+- **A `useActionState` dispatch** returns no promise, so it never holds the turn: each one is called at
+  its submit and React queues them. One that waited for a plain function is called in a transition of its own.
+- **A submission replayed at hydration** makes nothing wait: the Form cannot see its promise settle.
+- **Unmounted**: what waits is sent. An action that returns no promise then is not counted as pending,
+  since no commit would end the count.
+- **The action of the latest commit is called** (rule 4), with the data of the submit. An id that is bound to
+  the action of a form that stays mounted for another record is therefore a trap; 3.6 says so.
+
+**Rows changed**: `form-double-submit.test.tsx`, "a submit with other data than the pending one" (the calls
+come one by one; the two rows about a newer submission that settles before an older one are about
+`whilePending="run"` now) and "an edit saved again" of the three dialogs; four rows of `form-repeat-submit.browser.test.tsx`. New:
+`form/form-turns.test.tsx`
+(cases and a model), "submissions" in `use-turns.browser.test.tsx`.

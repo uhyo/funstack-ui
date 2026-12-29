@@ -1580,12 +1580,13 @@ re-opened. The flag is reset by the next `submit`. In every case the action stil
 completion; `closeOnSettle` and the flag only decide whether the Form closes afterwards.
 
 An action that throws is caught by the `Form.Root` the part renders (conventions 2.7): the
-dialog stays open with its values and the error is reported (conventions 2.4). With overlapping
-submissions (`whilePending="run"`) the newest one decides.
+dialog stays open with its values and the error is reported (conventions 2.4). With several
+submissions the newest one decides, also when an older one failed.
 
 The form ignores a duplicate submit (`Form.Root`'s `whilePending`, field-form.md 3.6), with no
 prop here: pass `render={<Form.Root whilePending="run" />}` to change it. A submit with other data
-overlaps, and the dialog closes after the newest one, with the `value` of its submitter. Which
+waits its turn (conventions 2.7), and the dialog closes after the newest one, with the `value` of its submitter.
+A dialog that is dismissed meanwhile stays closed, and the submissions that wait are still sent. Which
 submission is the newest is the `Form.Root`'s to say (`newestSubmission` of its context): a
 duplicate it ignored and a submit that the consumer's `onSubmit` vetoed change neither the
 `returnValue` nor the "closed since the submit" test, which compares the submission at the

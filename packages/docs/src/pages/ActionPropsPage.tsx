@@ -1333,9 +1333,11 @@ useEffect(() => {
         the last call has settled.
       </p>
       <p>
-        A synchronous action never makes a change wait. Two submissions of a Form with different
-        data still run at the same time when the user is fast.
+        The submissions of a <a href="/components/field">Form</a> with different data wait in the
+        same way: each one is sent, in order, with the data that the form had when the user
+        submitted it.
       </p>
+      <p>A synchronous action never makes a change wait.</p>
       <p>
         An action that waited is not called inside the user's event. <code>details.event</code> is
         still that event, but <code>preventDefault()</code> has no effect any more, and the browser

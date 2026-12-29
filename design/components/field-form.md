@@ -592,7 +592,11 @@ is announced instead (3.7).
     with, also when it is the only one still pending.
   - *A submit with other data waits its turn.* What the user changed is never dropped, and the
     server gets the submissions in the user's order. The `FormData` is taken at the submit; a
-    plain function is called with it when the submissions before it have settled. A
+    plain function is called with it when the submissions before it have settled, also when they
+    failed, and also when the form is unmounted by then. It is the function of the latest commit
+    (conventions 2.5 rule 4), so what belongs to the submission, such as the id of the record,
+    belongs in the form data (a hidden input), not in `action={save.bind(null, id)}` of a form
+    that stays mounted when the record changes. A
     `useActionState` dispatch returns no promise and is queued by React itself (its action
     queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
@@ -623,15 +627,18 @@ is announced instead (3.7).
     everything. Nothing shows on the submit button for the hold: the Root's `data-pending` does.
   - *Before hydration* the browser submits, and nothing is ignored. A submission that React replays
     after hydration has no submit event for the Form to see: the Form takes its data from the
-    form's status, and it is pending until that status ends.
+    form's status, and it is pending until that status ends. Its promise is React's: the Form does not see
+    it settle before the status ends, and the status would wait for a submission that waits. So a
+    submission after it does not wait: the two overlap.
   - *Cancelled early.* The Form's native capture listener `preventDefault()`s the event. While the
     form is hidden (`<Activity>`, a Suspense fallback) the listener is detached and the Form's
     `onSubmit` does the same check. A duplicate, and a submit that a consumer's `onSubmit` vetoes,
     are no submissions: the one in flight stays the newest, for the Form and for a `Dialog.Form`
     (`FormContextValue.newestSubmission`).
   - *Not covered*: a submitter with its own `formaction`. It is React's path (3.1): it is never
-    ignored and nothing is compared with it. `Button formAction` has its own guard (button.md 5.2).
-- **With `whilePending="run"`** a duplicate runs as a submit with other data does.
+    ignored, nothing is compared with it, and it neither waits nor makes wait. `Button formAction` has its own guard (button.md 5.2).
+- **With `whilePending="run"`** every submit calls the action at once, a duplicate and one with other
+  data alike.
 - **A form inside the form.** React bubbles the `submit` of a form that is portalled out of this
   one (a dialog among the children). The Form's `onSubmit` ignores an event whose target is not
   its own element.

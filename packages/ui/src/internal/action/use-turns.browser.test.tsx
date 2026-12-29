@@ -13,6 +13,7 @@ import {
   sleep,
 } from "../../__tests__/browser-helpers.js";
 import { ErrorWatch, errorProbe } from "../../__tests__/helpers.js";
+import { Form } from "../../form/index.js";
 import { Popover } from "../../popover/index.js";
 import { Slider } from "../../slider/index.js";
 import { TagGroup } from "../../tag-group/index.js";
@@ -373,5 +374,42 @@ describe("the turn (rule 4)", () => {
     expect(isActionPending()).toBe(true);
     await idle();
     expect(calls).toEqual([true, false]);
+  });
+});
+
+describe("submissions", () => {
+  it("a quick second submit with other data is sent after the first, and its text stays until it has settled", async () => {
+    const calls: string[] = [];
+    let answer = () => {};
+    onCleanup(() => answer());
+    function App() {
+      const [saved, setSaved] = useState<readonly string[]>([]);
+      return (
+        <Form.Root
+          action={async (data) => {
+            calls.push(`${String(data.get("title"))} after ${saved.length}`);
+            await new Promise<void>((resolve) => (answer = resolve));
+            setSaved([...saved, String(data.get("title"))]);
+          }}
+        >
+          <input aria-label="Title" name="title" />
+          <Form.Submit>Save</Form.Submit>
+          <output data-testid="saved">{saved.join()}</output>
+        </Form.Root>
+      );
+    }
+    await mount(<App />);
+    const title = screen.getByLabelText<HTMLInputElement>("Title");
+    await userEvent.type(title, "a{Enter}{Enter}");
+    await userEvent.type(title, "b{Enter}");
+    expect(calls).toEqual(["a after 0"]);
+    answer();
+    await expect.poll(() => calls).toEqual(["a after 0", "ab after 1"]);
+    await sleep(50);
+    expect(title.value).toBe("ab");
+    answer();
+    await idle();
+    await expect.poll(() => screen.getByTestId("saved").textContent).toBe("a,ab");
+    await expect.poll(() => title.value).toBe("");
   });
 });
