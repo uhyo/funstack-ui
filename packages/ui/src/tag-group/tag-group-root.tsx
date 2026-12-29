@@ -130,6 +130,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
     consumer: { prop: "removeAction", action: props.removeAction },
+    queued: true,
   });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
   const { epoch, settleAfter } = useSettling();
@@ -224,7 +225,9 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
       latest.current.trigger.run(
         () => {
-          const settling = latest.current.settleAfter(action, false)!;
+          // proto/329b: the action of the render that is current when the run starts.
+          const now = (latest.current.props.removeAction as typeof action | undefined) ?? action;
+          const settling = latest.current.settleAfter(now, false)!;
           return callAction("TagGroup.Root", details, (d) => settling(value, d));
         },
         undefined,

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useActionErrorReport } from "./action-error.js";
 import {
   afterScope,
@@ -33,6 +33,8 @@ export interface ActionTriggerOptions {
    * own `useTransition`. A pure trigger passes it through `usePureTrigger`.
    */
   readonly ignoreWhilePending?: boolean | undefined;
+  /** proto/329b: runs wait for the unsettled promise of the run before, first in, first out. */
+  readonly queued?: boolean | undefined;
 }
 
 export interface ActionTrigger {
@@ -79,7 +81,7 @@ export interface ActionTrigger {
  * resolves: no rejection reaches React.
  */
 export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
-  const { part, consumer, openGeneration, ignoreWhilePending = false } = options;
+  const { part, consumer, openGeneration, ignoreWhilePending = false, queued = false } = options;
 
   const [pending, startOwnTransition] = useTransition();
   const latest = useRef(0);
@@ -91,6 +93,26 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
   const unsettled = useRef(0);
   const [awaiting, setAwaiting] = useState(false);
   const report = useActionErrorReport(part, useConnected());
+  // proto/329b: one run at a time. The next run starts in an effect of the commit that follows
+  // the settle, so the work reads the props of a render that has the settled run's updates.
+  const turns = useRef<{ busy: number; waiting: (() => void)[] }>({ busy: 0, waiting: [] });
+  const due = useRef<(() => void) | null>(null);
+  const [, setTurn] = useState(0);
+  useEffect(() => {
+    const start = due.current;
+    due.current = null;
+    start?.();
+  });
+  const endTurn = (): void => {
+    const lane = turns.current;
+    lane.busy -= 1;
+    if (lane.busy > 0) return;
+    const next = lane.waiting.shift();
+    if (next === undefined) return;
+    lane.busy += 1;
+    due.current = next;
+    setTurn((n) => n + 1);
+  };
   const prop = consumer?.prop ?? "action";
   useDispatchCheck(part, prop, consumer?.action);
   // The latest run's continuation once it resolved, waiting for the other runs in flight to
@@ -135,15 +157,40 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
       settled();
     };
 
+    let turn: Promise<void> | null = null;
+    if (queued && turns.current.busy > 0) {
+      turn = new Promise<void>((resolve) => {
+        turns.current.waiting.push(resolve);
+      });
+    }
+    /** `work`, holding the turn while its promise is unsettled. */
+    const takeTurn = (taken: boolean): unknown => {
+      if (!queued) return work();
+      let result: unknown;
+      try {
+        result = work();
+      } catch (error) {
+        if (taken) endTurn();
+        throw error;
+      }
+      if (!isThenable(result)) {
+        if (taken) endTurn();
+        return result;
+      }
+      if (!taken) turns.current.busy += 1;
+      void result.then(endTurn, endTurn);
+      return result;
+    };
+
     // The event path (conventions 2.3): something is pending that would hold a transition.
     let called: { readonly result: PromiseLike<unknown> } | null = null;
-    if ((consumer === undefined || consumer.action !== undefined) && takesEventPath()) {
+    if (turn === null && (consumer === undefined || consumer.action !== undefined) && takesEventPath()) {
       noteEventPath(part, prop);
       const close = openActionScope();
       const result = runOnEventPath((): PromiseLike<unknown> | undefined => {
         let result: unknown;
         try {
-          result = work();
+          result = takeTurn(false);
         } catch (error) {
           close();
           failed(error);
@@ -162,7 +209,17 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
     const attempt = async (): Promise<void> => {
       own?.();
       try {
-        const result = called === null ? work() : called.result;
+        let result: unknown;
+        if (turn !== null) {
+          await turn;
+          const close = openActionScope();
+          try {
+            result = runOnEventPath(() => takeTurn(true));
+          } finally {
+            if (isThenable(result)) void result.then(close, close);
+            else close();
+          }
+        } else result = called === null ? takeTurn(false) : called.result;
         if (isThenable(result)) {
           unsettled.current++;
           afterScope(() => setAwaiting(true));
