@@ -264,10 +264,10 @@ export function BrowserOwnedStatePage() {
         popup that cannot be dismissed, use the component's own props for that, where it has them.
       </p>
       <p>
-        A popup that comes back this way does not take the focus. For example, focus stays on the
-        Trigger after Escape, or on the field that the user clicked. The keyboard therefore cannot
-        be trapped in the popup. The exception is a modal Dialog, which must hold focus, so focus
-        moves back inside it.
+        A popup that comes back this way, or a popup inside it, does not take the focus from another
+        element. For example, focus stays on the Trigger after Escape, or on the field that the user
+        clicked. The keyboard therefore cannot be trapped in the popup. The exception is a modal
+        Dialog, which must hold focus, so focus moves back inside it.
       </p>
       <h4 id="open-in-the-url">Controlled by the URL</h4>
       <p>

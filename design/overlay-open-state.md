@@ -487,7 +487,7 @@ its way (below). The apply effect shows it again (`showPopover({ source })` / `s
 - It is a fresh show: a new open generation, the CSS enter (`@starting-style`) runs; a CSS exit
   still running is reversed by the browser. The children were never unmounted (committed never
   left `true`), so their state is kept.
-- **A refused re-open never moves focus.** Focus stays where the dismissal put it (the Trigger
+- **A refused re-open never takes focus from where the user is.** Focus stays where the dismissal put it (the Trigger
   after Escape, the next tab stop after a Tab-out, the element the user clicked outside, with
   no `blur` / `focus` event and its selection kept), so a controlled Root without
   `onOpenChange` cannot trap the keyboard. The popup hook keeps a `quietNextShow` flag: set when
@@ -499,6 +499,13 @@ its way (below). The apply effect shows it again (`showPopover({ source })` / `s
   `autofocus` in a `<div>` popup. A non-modal Dialog follows the same rule. **A modal Dialog
   does not**: its re-open with `showModal()` is a normal open with initial focus, because a
   modal dialog must hold focus.
+- **What is inside it comes back the same way**, however deep: the re-open passes its quietness on
+  (`nested-popups.md` 8.2), so a non-modal Dialog in a Popover does not take the keys of a user who
+  types elsewhere by then. Inside a modal Dialog, focus stays where the dialog's own show put it.
+- **Focus goes back in only if it was in there and has gone nowhere since.** A press on the empty page
+  leaves nothing focused; the element that had focus last, if it is inside the popup, is then focused
+  again after the re-open. An element that took focus meanwhile ends that, also when it has lost it
+  again.
 - No callback is called for the re-open (the parent was told `false` and chose `true`), and no
   view transition runs (the commit is urgent).
 - While a request is in flight the apply effect waits, and re-opens when it has settled

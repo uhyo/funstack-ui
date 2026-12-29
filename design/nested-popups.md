@@ -398,7 +398,8 @@ queue or `rejoin` (it is then shown with its container, 8.1).
 **Such a show passes its quietness on**: while it runs its queue and the `rejoin`s, the gate's
 `showingQuietly()` is true, and a popup shown from there is shown without moving focus too (a
 Popover in a Popover in a tab switched away and back: both come back, neither takes focus). A
-panel that opens re-joins the popups inside it the same way.
+panel that opens re-joins the popups inside it the same way, and so does the re-open of a refused
+fact (conventions 3.9.4).
 
 ## 9. JS-free mode
 

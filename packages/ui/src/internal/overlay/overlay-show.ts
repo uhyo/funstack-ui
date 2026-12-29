@@ -61,6 +61,8 @@ export interface PopupFlags {
    */
   readonly markQuiet: () => void;
   readonly clearQuiet: () => void;
+  /** Whether `quietNextShow` is set; reading it takes nothing. */
+  readonly nextShowIsQuiet: () => boolean;
   /**
    * Reads and clears `quietNextShow`; call once per show, also when the caller does not apply it
    * (a modal dialog).
@@ -161,6 +163,7 @@ export function createPopupFlags(): PopupFlags {
     clearQuiet: () => {
       quietNextShow = false;
     },
+    nextShowIsQuiet: () => quietNextShow,
     takeQuiet: () => {
       const quiet = quietNextShow;
       quietNextShow = false;
