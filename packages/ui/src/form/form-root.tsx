@@ -210,6 +210,8 @@ export function FormRoot({
   render,
   ...rest
 }: FormRootProps) {
+  // The newest submission the Form ran: only its failure is the form's (design 3.6).
+  const latestRun = useRef(0);
   const [stale, setStale] = useState(() => {
     const key = resultKey(errorsProp, action);
     const left = key === null ? undefined : leftWith.get(key);
@@ -225,7 +227,8 @@ export function FormRoot({
     () => () => {
       const { errors, error, action } = result.current;
       const key = resultKey(errors, action);
-      if (key !== null && (errors !== undefined || error !== undefined)) {
+      // Only a result of a submission this Form made: errors given from elsewhere stay.
+      if (key !== null && latestRun.current > 0 && (errors !== undefined || error !== undefined)) {
         leftWith.set(key, { errors, error });
       }
     },
@@ -234,8 +237,6 @@ export function FormRoot({
   const [isPending, startTransition] = useTransition();
   const [statusPending, setStatusPending] = useState(false);
   const pending = isPending || statusPending;
-  // The newest submission the Form ran: only its failure is the form's (design 3.6).
-  const latestRun = useRef(0);
   // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
   // that sees the status settle. Written urgently, so it commits no later than that edge.
   const [failed, setFailed] = useState(false);
