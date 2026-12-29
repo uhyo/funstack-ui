@@ -238,7 +238,7 @@ export function MenuPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the menu without asking. If you keep `true` after a dismissal, the menu is shown again at once, without moving the focus.",
+              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the menu without asking. If you keep `true` after a dismissal, the menu is shown again, without moving the focus.",
           },
           {
             name: "defaultOpen",
@@ -249,14 +249,14 @@ export function MenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Without an `onOpenChange`, it is also told about a dismissal, when the menu has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
+              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Without an `onOpenChange`, it is also told about a dismissal, when the menu has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the menu is shown again at once. It may return a promise. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also hears the opens by the Trigger and the closes by the Trigger or an item, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. If you keep `open`, the menu is shown again. It may return a promise. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also hears the opens by the Trigger and the closes by the Trigger or an item, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",

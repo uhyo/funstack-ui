@@ -211,14 +211,14 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it is also told about a dismissal, when the listbox has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
+              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it is also told about a dismissal, when the listbox has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears the opens and closes by the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",

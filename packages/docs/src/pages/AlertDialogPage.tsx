@@ -112,7 +112,7 @@ export function AlertDialogPage() {
       </p>
       <p>
         If a dialog must not go away, such as "your session has expired", control it. If you keep{" "}
-        <code>open</code> after <code>onOpenChange(false)</code>, the dialog is shown again at once.
+        <code>open</code> after <code>onOpenChange(false)</code>, the dialog is shown again.
       </p>
       <h4 id="where-the-work-goes">Where the confirmed work goes</h4>
       <p>
@@ -225,7 +225,7 @@ export function AlertDialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`). On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "children",

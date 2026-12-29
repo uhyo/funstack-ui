@@ -316,14 +316,14 @@ export function PopoverPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it is also told about a dismissal, when the popover has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it is also told about a dismissal, when the popover has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. If you keep `open`, the popover is shown again at once. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. If you keep `open`, the popover is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "children",
@@ -720,10 +720,9 @@ export function PopoverPage() {
           </p>
           <p>
             <strong>A dismissal</strong> has already happened when <code>onOpenChange</code> runs.
-            If you keep <code>open</code>, the popover is opened again at once, which the user sees
-            as a blink. The focus does not move. To accept the dismissal, set your state directly (
-            <code>{"onOpenChange={setOpen}"}</code>), not in <code>startTransition</code> and not
-            after an <code>await</code>.
+            If you keep <code>open</code>, the popover is opened again, which the user sees as a
+            blink. The focus does not move. To accept the dismissal, set your state (
+            <code>{"onOpenChange={setOpen}"}</code>), but not after an <code>await</code>.
           </p>
         </Callout>
         <h4 id="slow-open-change-action">

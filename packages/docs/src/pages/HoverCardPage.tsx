@@ -195,14 +195,14 @@ export function HoverCardPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
             description:
-              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` if the user leaves before the card has appeared. Without an `onOpenChange`, it is also told about the close of a shown card, when the card has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` if the user leaves before the card has appeared. Without an `onOpenChange`, it is also told about the close of a shown card, when the card has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
             description:
-              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "delay",

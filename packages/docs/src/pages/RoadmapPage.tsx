@@ -59,7 +59,14 @@ export function RoadmapPage() {
               calls the action for a dismissal too, with <code>false</code> and{" "}
               <code>{'reason: "dismiss"'}</code>. If the action does work for every{" "}
               <code>false</code>, such as a save, check <code>details.reason</code>. An overlay with
-              both props is unchanged.
+              both props still calls <code>onOpenChange</code> for a dismissal.
+            </li>
+            <li>
+              A dismissed overlay is no longer shown again before your state has had time to change.
+              A router's setter or <code>startTransition</code> therefore works in both callbacks.
+              If you keep <code>{"open={true}"}</code> while another action is pending, the popup
+              comes back when that action has finished. <code>details.reject()</code> in{" "}
+              <code>openChangeAction</code> brings it back at once.
             </li>
             <li>
               A controlled overlay with <code>onOpenChange</code> and no{" "}

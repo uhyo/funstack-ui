@@ -257,14 +257,14 @@ export function NavigationMenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. Without an `onOpenChange`, it is also told about a dismissal, when the panel has already closed. Nothing waits for that call, and `details.reject()` does nothing in it ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the panel does not change, and the error goes to the [ActionErrorProvider](/concepts/action-errors). May be a Server Function. " +
+              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. Without an `onOpenChange`, it is also told about a dismissal, when the panel has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the panel does not change, and the error goes to the [ActionErrorProvider](/concepts/action-errors). May be a Server Function. " +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state directly in it (`onOpenChange={setOpen}`), without `startTransition`, `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           ...functionProps(
             "NavigationMenuItemState",

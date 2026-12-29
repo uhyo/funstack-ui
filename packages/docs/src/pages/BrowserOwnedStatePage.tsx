@@ -230,9 +230,8 @@ export function BrowserOwnedStatePage() {
             <code>{"openChangeAction={setOpen}"}</code>
           </strong>{" "}
           asks you about requests, so you can refuse them or make them wait. It is also told about
-          facts, in an <a href="/concepts/action-props#urgent-update">urgent update</a>. Nothing
-          waits for that call, and <code>details.reject()</code> does nothing in it except log a
-          warning in development.
+          facts, in an <a href="/concepts/action-props#urgent-update">urgent update</a>. Nothing is
+          pending for that call.
         </li>
         <li>
           <strong>
@@ -249,27 +248,45 @@ export function BrowserOwnedStatePage() {
       <p>
         An <code>openChangeAction</code> may do work before it sets the state, such as{" "}
         <code>{"async (open) => { await save(); setOpen(open); }"}</code>. If the user presses
-        Escape, the popup closes at once and stays closed while the promise is pending. If your
-        state still says <code>{"open={true}"}</code> when the promise has settled, the popup is
-        shown again.
+        Escape, the popup closes at once and stays closed while the promise is pending. If a Close
+        part started the same save and it is still running, Escape does not call the action again.
       </p>
       <p>
-        In <code>onOpenChange</code>, set the state directly. Do not wrap it in{" "}
-        <code>startTransition</code>, and do not set it after an <code>await</code>. If your state
-        still says <code>{"open={true}"}</code> when the browser's event has ended, the library
-        shows the popup again at once. A <code>false</code> that arrives later then closes it a
-        second time.
+        An <code>onOpenChange</code> must not set the state after an <code>await</code>, because the
+        library does not wait for its promise. If the state depends on asynchronous work, use{" "}
+        <code>openChangeAction</code>.
       </p>
       <p>
-        Keeping <code>{"open={true}"}</code> on purpose after a dismissal does not veto it. The
-        popup closes and comes back, which the user can see. To make a popup that cannot be
-        dismissed, use the component's own props for that, where it has them.
+        If you keep <code>{"open={true}"}</code> after a dismissal, the popup comes back, which the
+        user can see. The library first waits until an update of yours would have been rendered, so
+        while another action is pending, the popup comes back when that action has finished. To show
+        it again now, call <code>details.reject()</code> in <code>openChangeAction</code>. To make a
+        popup that cannot be dismissed, use the component's own props for that, where it has them.
       </p>
       <p>
         A popup that comes back this way does not take the focus. For example, focus stays on the
         Trigger after Escape, or on the field that the user clicked. The keyboard therefore cannot
         be trapped in the popup. The exception is a modal Dialog, which must hold focus, so focus
         moves back inside it.
+      </p>
+      <h4 id="open-in-the-url">Controlled by the URL</h4>
+      <p>
+        A popup whose <code>open</code> comes from the URL closes on Escape at once, and stays
+        closed while the router renders the new page. A router's setter, such as{" "}
+        <code>setSearchParams</code> of FUNSTACK Router, can be called in either callback.
+      </p>
+      <p>To close the popup by going back in the history, return the promise of the navigation:</p>
+      <CodeBlock>{`<Dialog.Root
+  open={searchParams.has("edit")}
+  openChangeAction={(open) => {
+    if (!open) return navigation.back().finished;
+  }}
+>`}</CodeBlock>
+      <p>
+        Do not call <code>history.back()</code> for this. It returns nothing, and the browser
+        navigates a moment later, so the library cannot know that the popup is about to close. On a
+        page that is slow to render, the popup can then appear again for a moment, for example in
+        Firefox. If the user presses Escape in that moment, the page goes back twice.
       </p>
       <h4>Uncontrolled: pass what you need</h4>
       <p>
