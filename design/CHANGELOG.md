@@ -26827,3 +26827,10 @@ number-field.md 3.1, 5.5.
 **Rows changed**: `details-valid.test.tsx`, RadioGroup "inside a Field: validate for the requested
 value" pinned the empty `FormData` and expects `false` now. New: `field/validate-without-form.test.tsx`,
 `internal/user-activity.test.ts`, and rows in `field/late-commit*.test.tsx`.
+
+## 2026-12-29, #329: a held key whose release is not seen
+
+Decided by the team lead. Conventions 3.3.1 rule 6: a held key also ends when its target loses focus and
+at a press, not only with its `keyup`, the next key or the window's blur. Exception, found while writing it: a held
+arrow key in a radio group or a listbox moves the focus itself, once per repeat. Ending the hold there would save a
+value the selection only passes through, so the hold follows the focus.

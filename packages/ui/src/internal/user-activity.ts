@@ -18,6 +18,21 @@ interface Tracker {
   readonly stop: () => void;
 }
 
+/**
+ * The keys that move the focus between the items of one control (a radio group, a listbox): the user
+ * still holds them when the item they were pressed on loses focus.
+ */
+const MOVE_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
 const trackers = new WeakMap<Document, Tracker>();
 
 /** Keys that are held with another one, or whose `keyup` does not follow the release. */
@@ -29,7 +44,8 @@ const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsL
  * listeners, which exist only while there is one. What began before the first watcher is not known.
  *
  * Nothing waits for an event that may never come: a press also ends with `pointercancel` or a move
- * with no button, everything ends when the window loses focus, and typing ends when the field is not
+ * with no button, a held key with a press or when its target loses focus, everything when the window
+ * loses focus, and typing ends when the field is not
  * the focused element any more, removed from the document included.
  */
 export function watchUserActivity(doc: Document, onSettled: () => void): UserActivity {
@@ -53,8 +69,15 @@ function createTracker(doc: Document): Tracker {
   const watchers = new Set<() => void>();
   const view = doc.defaultView;
   let typing: Element | null = null;
-  /** The key held last: a lost `keyup` is forgotten with the next key. */
-  let key: { readonly code: string; readonly target: Element | null } | null = null;
+  /**
+   * The key held last. Its `keyup` may be lost, or have another `code` (an IME): it also ends with
+   * the next key, the next press and when its target loses focus.
+   */
+  let key: {
+    readonly code: string;
+    readonly target: Element | null;
+    readonly moves: boolean;
+  } | null = null;
   const pointers = new Set<number>();
   let removal: MutationObserver | null = null;
 
@@ -99,10 +122,16 @@ function createTracker(doc: Document): Tracker {
       afterDispatch(event, notify);
     },
     focusout: (event) => {
-      if (targetOf(event) === typing) endTyping();
+      const from = targetOf(event);
+      if (from === typing) endTyping();
+      if (key !== null && from === key.target) {
+        const to = event.relatedTarget;
+        key = key.moves && to instanceof Element ? { ...key, target: to } : null;
+      }
       afterDispatch(event, notify);
     },
     pointerdown: (event) => {
+      key = null;
       if (event.button === 0) pointers.add(event.pointerId);
     },
     pointermove: releaseIfUp,
@@ -110,7 +139,8 @@ function createTracker(doc: Document): Tracker {
     pointerup: releasePointer,
     pointercancel: releasePointer,
     keydown: (event) => {
-      if (!MODIFIERS.has(event.key)) key = { code: event.code, target: targetOf(event) };
+      if (MODIFIERS.has(event.key)) return;
+      key = { code: event.code, target: targetOf(event), moves: MOVE_KEYS.has(event.key) };
     },
     keyup: (event) => {
       // macOS sends no `keyup` for a key released while Cmd is down.

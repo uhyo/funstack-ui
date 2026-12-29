@@ -11,6 +11,7 @@ import { user } from "../__tests__/browser-user.js";
 import { flushTasks } from "../__tests__/helpers.js";
 import { NumberField } from "../number-field/index.js";
 import type { NumberFieldRootProps } from "../number-field/index.js";
+import { RadioGroup } from "../radio-group/index.js";
 import { Slider } from "../slider/index.js";
 import { TextField } from "../text-field/index.js";
 import { Field } from "./index.js";
@@ -337,6 +338,41 @@ describe("waits while the user is in the middle of something else", () => {
     await user.keyboard("{/ArrowDown}");
     await flushTasks(4);
     expect(saved()).toEqual(["a", "b"]);
+  });
+
+  it("a held arrow key that moves the focus through a radio group", async () => {
+    function App() {
+      const [limit, setLimit] = useState("a");
+      return (
+        <>
+          <Field.Root name="n" validate={() => (limit === "b" ? null : "Only with b")}>
+            <Field.Label>N</Field.Label>
+            <TextField defaultValue="x" valueCommitAction={(next) => save("n", next)} />
+          </Field.Root>
+          <RadioGroup.Root
+            aria-label="limit"
+            value={limit}
+            valueChangeAction={(next) => setLimit(next ?? "")}
+          >
+            {["a", "b", "c"].map((v) => (
+              <RadioGroup.Item key={v} value={v} aria-label={v} />
+            ))}
+          </RadioGroup.Root>
+        </>
+      );
+    }
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    onCleanup(() => vi.restoreAllMocks());
+    render(<App />);
+    await retype("N", "y{Enter}");
+    act(() => screen.getByRole("radio", { name: "a" }).focus());
+    await user.keyboard("{ArrowDown>}");
+    await flushTasks(4);
+    expect(screen.getByRole("radio", { name: "b" })).toHaveFocus();
+    expect(saved()).toEqual([]);
+    await user.keyboard("{/ArrowDown}");
+    await flushTasks(4);
+    expect(saved()).toEqual(["n"]);
   });
 
   it("a click that corrects by its blur and then unmounts the form: both are saved", async () => {

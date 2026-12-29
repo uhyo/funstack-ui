@@ -2219,8 +2219,10 @@ what the user (or the browser) entered, as a kept draft.
      down outside the control. It is checked when that ends, and after each commit of the control. The
      other control's own commit comes first; a release is checked before its `click`, which may
      unmount the control.
-   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, all of
-     it with the window's blur, and typing when the field is removed or loses focus without an event.
+   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, a held
+     key (its `keyup` may be lost, or have another `code` with an IME) with the next key, a press, or
+     its target losing focus (an arrow key that moves the focus between the items of a control is
+     still held), all of it with the window's blur, and typing when the field is removed or loses focus without an event.
      `internal/user-activity.ts` has one set of listeners per document, only while a control has a
      draft or a refused value.
    - A control that is unmounted in the same instant as the correction may lose the late commit: there
