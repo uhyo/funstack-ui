@@ -705,3 +705,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-29 #329: user approved Form.Root turns (step 4: other data waits, in order, none skipped). dev-queue-1 on steps 2-4 (dev/queue-2). dev/queue-1 green, waits for dev/329b-1 (validate outside a form, late commit timing).
 2026-12-29 #329: invalid values + small defaults merged (8f00e449), queue step 1 merged (a0a4892b). Running: dev-queue-1 steps 2-4 (dev/queue-2), dev-329b-1 on lost keyup + #334 (dev/329b-2). Then writer part 2, trial app 13, one beta.
 2026-12-29 #334 and the lost keyup fix merged (23073eb0). dev-queue-1 still on queue steps 2-4.
+2026-12-29 #329: user decided: a waiting call uses the action from when the user acted, everywhere (wrong-record risk; as useActionState). Quick tag removals need the updater form. dev-queue-1 changing rule 4 on dev/queue-2 and deleting the commit wait and 1 s fallback; then review of steps 2-4.
