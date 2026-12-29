@@ -69,6 +69,8 @@ export interface ListboxContextValue {
   readonly store: CollectionStore<ListboxStoreState>;
   /** The validity element (listbox.md 7), rendered by the List with `required`. */
   readonly validityRef: RefObject<HTMLSelectElement | null>;
+  /** Whether the user made the change of the selection that the List is showing; read once. */
+  readonly takeEdit: () => boolean;
   /** The real-focus strategy (collection.md 17.4): the List attaches itself through it. */
   readonly focus: RealFocus;
   /** Registers a mounted Option; returns the unregistration. */
