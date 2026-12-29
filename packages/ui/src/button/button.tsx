@@ -230,10 +230,20 @@ export function Button({
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const { disabled } = avail;
+  // proto/329b item 6: a Button that becomes disabled while it has focus stays focusable
+  // (`aria-disabled`) until focus leaves it, so focus is not dropped to the body.
+  const focused = useRef(false);
+  const [wasDisabled, setWasDisabled] = useState(disabled);
+  const [focusKept, setFocusKept] = useState(false);
+  if (wasDisabled !== disabled) {
+    setWasDisabled(disabled);
+    // oxlint-disable-next-line react/refs
+    setFocusKept(disabled && focused.current);
+  }
   // `focusableWhenDisabled` and a Toolbar opt into the focusable disabled control (APG Toolbar).
   const disabledProps = disabledButton(render, avail, {
     handlesClick: !browserRun,
-    alwaysFocusable: focusableWhenDisabled || toolbar !== null,
+    alwaysFocusable: focusableWhenDisabled || toolbar !== null || focusKept,
   }).props;
 
   useDevWarning(
@@ -269,6 +279,13 @@ export function Button({
       // Native `disabled` wins over it. Of both channels; the form's has only its status.
       ...trigger.pendingProps(disabledProps, pending, trigger.awaiting || formPending),
       "data-disabled": dataAttr(disabled),
+      onFocus: () => {
+        focused.current = true;
+      },
+      onBlur: () => {
+        focused.current = false;
+        if (focusKept) setFocusKept(false);
+      },
       // Never reached while unavailable (disabled, or ignoring while pending): the merge then
       // leaves `cancelClick` as the element's only `onClick` (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {

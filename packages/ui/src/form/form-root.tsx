@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useEffect,
   useTransition,
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
@@ -183,10 +184,23 @@ function sameData(a: FormData, b: FormData): boolean {
  *
  * @see https://ui.funstack.work/components/field
  */
+/**
+ * proto/329b item 5: what a Form that unmounted was showing, by its `errors` object or else its
+ * action. A Form that mounts with the same result is a new form: the errors are about values that
+ * are gone, so it ignores them until the result changes.
+ */
+const leftWith = new WeakMap<object, { readonly errors: unknown; readonly error: unknown }>();
+const resultKey = (errors: unknown, action: unknown): object | null =>
+  typeof errors === "object" && errors !== null
+    ? errors
+    : typeof action === "function"
+      ? action
+      : null;
+
 export function FormRoot({
   action,
-  errors,
-  error,
+  errors: errorsProp,
+  error: errorProp,
   autoReset = true,
   whilePending = "ignore",
   method,
@@ -196,6 +210,27 @@ export function FormRoot({
   render,
   ...rest
 }: FormRootProps) {
+  const [stale, setStale] = useState(() => {
+    const key = resultKey(errorsProp, action);
+    const left = key === null ? undefined : leftWith.get(key);
+    return left !== undefined && left.errors === errorsProp && left.error === errorProp
+      ? left
+      : null;
+  });
+  if (stale !== null && (stale.errors !== errorsProp || stale.error !== errorProp)) setStale(null);
+  const errors = stale !== null ? undefined : errorsProp;
+  const error = stale !== null ? undefined : errorProp;
+  const result = useLatest({ errors: errorsProp, error: errorProp, action });
+  useEffect(
+    () => () => {
+      const { errors, error, action } = result.current;
+      const key = resultKey(errors, action);
+      if (key !== null && (errors !== undefined || error !== undefined)) {
+        leftWith.set(key, { errors, error });
+      }
+    },
+    [result],
+  );
   const [isPending, startTransition] = useTransition();
   const [statusPending, setStatusPending] = useState(false);
   const pending = isPending || statusPending;

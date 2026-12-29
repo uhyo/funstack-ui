@@ -609,8 +609,21 @@ export function useOverlayRoot<
         });
       };
       if (onOpenChange !== undefined || openChangeAction === undefined) {
-        callUrgentHandler(onOpenChange, false, built);
-        wait("answered");
+        // proto/329b item 4: a handler that returned a promise is still answering; the popup is
+        // not shown again before it settles, as for `openChangeAction`.
+        let answer: unknown;
+        callUrgentHandler(
+          onOpenChange === undefined
+            ? undefined
+            : (...handlerArgs: Parameters<typeof onOpenChange>) => {
+                answer = onOpenChange(...handlerArgs);
+                return answer;
+              },
+          false,
+          built,
+        );
+        if (isThenable(answer)) waitFor(answer, () => {});
+        else wait("answered");
         return;
       }
       // Conventions 3.9.5: the only callback is still at work on this close (it was asked for by a
