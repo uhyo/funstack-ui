@@ -26749,3 +26749,23 @@ in all of them, so they now assert `aria-disabled` first and the native `disable
 `button.test.tsx` 2 (#158), and the one row of `overlay-close-part-suite.tsx`, which runs for
 Dialog, AlertDialog, Drawer and Popover. New: the sweep "a part disabled while focused keeps focus" in
 `render-sweep.test.tsx`, "disabled while focused" in `button.test.tsx` and `button.browser.test.tsx`.
+
+## 2026-12-29, #329: a Form that is mounted again, implemented
+
+`dev/329b-1`. `field-form.md` 3.6.1 as designed, with what it left open:
+
+- **"Until it changes" is not enough.** A failed request usually gives the same string (`error:
+  "Server down"`), and an action can return one constant object. With identity alone the second
+  failure would never be shown in the new Form. So a settled submission of the new Form ends it too, unless it threw. The
+  mark is a transition update made after the action's `await`, so it commits with the result.
+- **"A submission that the unmounted Form made itself"** includes a submitter's own `formAction` and a
+  replayed one. A Form that is unmounted while its first submission is pending has no result yet,
+  so an error loaded with the page is not remembered then. A result that arrives after the unmount
+  shows at the next mount: nobody has seen it.
+- **An `errors` without an entry is no `errors`** (key and comparison).
+- **A new `key`** in the same commit is covered with a layout effect.
+- The known gap of a rebuilt `errors` object stays, and one more: with only an `error` and an
+  `action` that is a new function at every render, nothing identifies the result.
+
+No existing row changed. New: `form/form-remount.test.tsx`. The docs no longer say that
+`useActionState` must be inside the Popup.

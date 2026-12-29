@@ -406,7 +406,7 @@ async function createTask(_: State, formData: FormData): Promise<State> {
 }
 
 function NewTaskForm() {
-  // Inside the Popup: the state starts fresh at every open.
+  // Inside the Popup, or above the Dialog.Root: each open starts without the last errors.
   const [state, formAction] = useActionState(createTask, {});
   return (
     <Dialog.Form action={formAction} render={<Form.Root errors={state.errors} error={state.error} />}>
@@ -455,18 +455,21 @@ function NewTaskForm() {
         If the user edits a field during the submission, its error is not shown, but the dialog
         still stays open. The user can then submit the new value.
       </p>
-      <Callout title="Keep useActionState inside the Popup">
+      <Callout title="Each open starts without the last errors">
         <p>
-          The content of the Popup is unmounted while the dialog is closed. If{" "}
-          <code>useActionState</code> is in a component inside the Popup, every open starts without
-          errors. If it is in the component that renders the <code>Dialog.Root</code>, the next open
-          shows the errors of the last submission on an empty form.
+          The content of the Popup is unmounted while the dialog is closed, so the next open has a
+          new, empty form. <code>useActionState</code> can be in a component inside the Popup, or
+          above the <code>Dialog.Root</code>: a <code>Form.Root</code> that mounts does not show the
+          result that the last one showed for its own submission. It shows the next result, also if
+          that is the same error. For this, pass <code>state.errors</code> as it is. A copy that is
+          made at each render, such as <code>{"{ ...state.errors }"}</code>, is not recognised.
         </p>
         <p>
-          There are two exceptions. With <code>keepMounted</code>, the content stays mounted. In
-          JS-free mode, which is a <code>Dialog.Root</code> without <code>open</code>,{" "}
-          <code>defaultOpen</code>, <code>openChangeAction</code> and <code>onOpenChange</code>, it
-          is always mounted too. To leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
+          There are two exceptions, where the errors and the typed values stay. With{" "}
+          <code>keepMounted</code>, the content stays mounted. In JS-free mode, which is a{" "}
+          <code>Dialog.Root</code> without <code>open</code>, <code>defaultOpen</code>,{" "}
+          <code>openChangeAction</code> and <code>onOpenChange</code>, it is always mounted too. To
+          leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
         </p>
       </Callout>
       <ul>
@@ -653,7 +656,7 @@ function NewTaskForm() {
             name: "errors",
             type: "FormErrors",
             description:
-              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then.",
+              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
           },
           {
             name: "error",

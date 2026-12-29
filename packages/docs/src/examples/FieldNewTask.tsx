@@ -28,8 +28,7 @@ async function createTask(_prev: TaskState, formData: FormData): Promise<TaskSta
 }
 
 // `useActionState` lives inside the Popup: its content is unmounted while the dialog is closed,
-// so the next open starts with no error. Held by the component that renders `Dialog.Root`, the
-// state would outlive the close and the next open would show the last errors on an empty form.
+// so the next open starts with no error. It could be above the `Dialog.Root` too.
 function NewTaskForm() {
   const [state, formAction] = useActionState(createTask, {});
   return (
