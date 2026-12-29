@@ -1,7 +1,7 @@
 import { CodeBlock } from "../components/CodeBlock.js";
 import { Callout } from "../components/Callout.js";
 import { DocPage } from "../components/DocPage.js";
-import { Example } from "../components/Example.js";
+import { Example, ExampleSource } from "../components/Example.js";
 import { PropsTable, Table } from "../components/Tables.js";
 import { ActionErrors } from "../examples/ActionErrors.js";
 
@@ -40,6 +40,8 @@ export function AppErrors({ children }: { children: React.ReactNode }) {
         error to the provider above the Viewport.
       </p>
 
+      <p>This site does the same, so every live example here reports its failures in a toast:</p>
+      <ExampleSource file="AppRoot.tsx" />
       <Example file="ActionErrors.tsx" css="menu.css">
         <ActionErrors />
       </Example>

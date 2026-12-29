@@ -160,13 +160,14 @@ While a value is in the removing set its `Tag` renders nothing. So:
   renders the Tag, it shows again: the library does not own the list, exactly as a controlled
   parent that does not adopt a value (conventions 3.1).
 - **The action rejects.** The tag shows again, in its place, with its content remounted. The
-  error is routed as every action's (conventions 2.4): the latest removal's error goes to the
-  app's `ActionErrorProvider` (conventions 2.4), that of a removal superseded by a later one too, and
-  `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
-- **Overlapping removals** are independent dispatches (conventions 2.5): each hides its own tag,
-  and one rejection brings back only its own. React entangles the overlapping actions, so the
-  rejected tag returns when the last of them settles, as a rolled-back change of every
-  set-valued owner does.
+  error is routed as every action's (conventions 2.4): every removal's error goes to the
+  app's `ActionErrorProvider`, and `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
+- **Removals take turns** (conventions 2.5): each hides its own tag at once; `removeAction` is
+  called for one at a time, in the user's order, none dropped, with the action of the latest
+  commit. So `await api(id); setTags(tags.filter((t) => t !== id));` is right for two quick
+  removals; inside `startTransition` use `setTags((tags) => …)` (2.5 rule 4). One rejection
+  brings back only its own tag, and the removals after it are still called. React holds the
+  rolled-back tag until the last of them settles.
 - **The consumer removes a tag itself** (its data changed): nothing is dispatched or announced;
   focus is still repaired.
 

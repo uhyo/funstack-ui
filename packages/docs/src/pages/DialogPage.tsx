@@ -139,8 +139,9 @@ export function DialogPage() {
         In library mode, the library owns the open and{" "}
         <a href="/concepts/browser-owned-state#parts-close">a part's close</a>. A{" "}
         <a href="/concepts/browser-owned-state#dismissal">dismissal</a> belongs to the browser:
-        Escape, Android back or a click outside. It is a fact, which <code>onOpenChange</code>{" "}
-        reports (<a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>).
+        Escape, Android back or a click outside. The dialog closes at once, and your code is told
+        afterwards (
+        <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>).
       </p>
       <p>
         The mode is fixed at the first render. A later switch is not supported, and logs a warning
@@ -217,7 +218,7 @@ export function DialogPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`). If it returns a promise, the dialog stays closed until the promise settles. If you keep `open`, the dialog is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously and not awaited. In controlled mode, set your state in it. If it returns a promise, the dialog stays closed until the promise settles. If you keep `open`, the dialog is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `reason: "activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "modal",
@@ -336,7 +337,7 @@ export function DialogPage() {
             name: "action",
             type: "Action<[details: DialogCloseActionDetails & Rejectable]>",
             description:
-              'Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). A second click meanwhile is ignored, unless `whilePending` is `"run"`. If the user closes the dialog and opens it again while the action runs, it stays open. A click before hydration does nothing. Without this prop, the button only closes the dialog.',
+              'Runs in a transition, with `data-pending` on the button, and then the dialog closes with `value` as its `returnValue`. If the action rejects, the dialog stays open and the error goes to the `ActionErrorProvider`. A second click meanwhile is ignored, unless `whilePending` is `"run"`. If the user closes the dialog and opens it again while the action runs, it stays open. A click before hydration does nothing. Without this prop, the button only closes the dialog.',
           },
           {
             name: "whilePending",
@@ -383,7 +384,7 @@ export function DialogPage() {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
             description:
-              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). If it rejects, the dialog stays open with its values, and the error goes to the [ActionErrorProvider](/concepts/action-errors). For a failure that you expect, return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates. Pass the function from the first render on: a change to or from a function remounts the form, and typed text is lost.",
+              "The action of the form, which may be a Server Function. The dialog closes when the action has settled, including the wait for suspended content (see `closeOnSettle`). If it rejects, the dialog stays open with its values, and the error goes to the `ActionErrorProvider`. For a failure that you expect, return an error instead ([a dialog that saves](/concepts/nextjs#dialog-toast)). Without this prop, a submit closes the dialog with the `value` of the submit button, unless your `onSubmit` calls `preventDefault()`. With a string, the form navigates. Pass the function from the first render on: a change to or from a function remounts the form, and typed text is lost.",
           },
           {
             name: "closeOnSettle",
@@ -571,11 +572,6 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           "Discard…" button can be the Trigger of a nested confirm Dialog, whose{" "}
           <code>Dialog.Close action</code> does the work and closes the outer dialog.
         </p>
-        <p>
-          Never write an action that waits for the user's answer in another dialog. React holds
-          every transition that starts while an async action is pending, so the confirm would never
-          open.
-        </p>
       </Callout>
 
       <BehaviourSection
@@ -642,73 +638,32 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           "In library mode, the Trigger shows the optimistic state in `data-open`. It has `data-pending` while an open or a part's close is pending. The content of the Popup follows the committed `open`.\n\nA Close shows `data-pending` from the click until the dialog has closed. With an `action`, it is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger), and is also `aria-disabled` while it ignores a second click."
         }
       >
-        <h4>What happens when the example opens and closes</h4>
         <Example file="DialogOrders.tsx" css="dialog.css">
           <DialogOrders />
         </Example>
-        <ol>
+        <ul>
           <li>
-            The user clicks Details. The Trigger gets <code>data-open</code> and{" "}
-            <code>data-pending</code>, and{" "}
-            <code>{'openChangeAction(true, { reason: "activate", returnValue: undefined })'}</code>{" "}
-            runs.
+            <strong>Open.</strong> The Trigger shows <code>data-open</code> and{" "}
+            <code>data-pending</code> at once. The dialog opens when the action has resolved and{" "}
+            <code>OrderDetails</code> has its data. To open at once and show a skeleton, put a{" "}
+            <code>{"<Suspense>"}</code> inside the Popup.
           </li>
           <li>
-            The content of the Popup renders, and <code>OrderDetails</code> suspends. The dialog
-            stays closed, and the Trigger still shows <code>data-pending</code>.
+            <strong>Close.</strong> The Close and the Trigger show <code>data-pending</code> while
+            the action runs. The dialog then closes in a view transition.
           </li>
           <li>
-            When the data arrives, the dialog opens with its content, and the focus moves to the
-            Close button, because of <code>initialFocus</code>.
+            <strong>Escape or a click outside.</strong> The dialog closes at once, and nothing is
+            pending. The action is told afterwards.
           </li>
-          <li>
-            The user clicks Close. The Close button and the Trigger show <code>data-pending</code>{" "}
-            while{" "}
-            <code>{'openChangeAction(false, { reason: "activate", returnValue: "done" })'}</code>{" "}
-            runs. The dialog then closes in a view transition.
-          </li>
-          <li>
-            If the user presses Escape or clicks the backdrop instead, the browser closes the dialog
-            at once. The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>, and
-            nothing is pending.
-          </li>
-          <li>
-            If the action that opens the dialog rejects, the dialog never opens, and the error goes
-            to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-        </ol>
-        <p>
-          To open at once and show a skeleton, put a <code>{"<Suspense>"}</code> inside the Popup.
-        </p>
-        <Callout kind="warning" title={"You can refuse a part's close, but not a dismissal"}>
+        </ul>
+        <Callout title="Refusing a close">
           <p>
-            A close that a part asks for waits for <code>openChangeAction(false)</code>. In
-            controlled mode, you refuse it by keeping <code>open</code>, and the dialog stays on
-            screen. Use this, for example, for "the save failed, keep editing".
-          </p>
-          <p>
-            A dismissal has already happened when <code>onOpenChange</code> runs. If you keep{" "}
-            <code>open</code>, the dialog is opened again, and the user sees it close and come back.
-            To accept the dismissal, set your state in <code>onOpenChange</code>.
-          </p>
-          <p>
-            A dismissal also overrides a part's close that is still running.{" "}
-            <code>onOpenChange</code> is called at once, and refusing the earlier close then changes
-            nothing.
-          </p>
-          <p>
-            Do not use either of them to ask the user a question first, because an action must never
-            wait for input. Ask inside the dialog, as described above.
+            In controlled mode, you refuse a close by keeping <code>open</code>. After a part's
+            close, the dialog stays on screen. After a dismissal, it is opened again, and the user
+            sees it close and come back.
           </p>
         </Callout>
-        <p>
-          An open does not wait for other pending actions in the app, unless your{" "}
-          <code>openChangeAction</code> returns a promise. If your own code opens a controlled
-          dialog, for example from a keyboard shortcut, set <code>open</code> in an urgent update.
-          See{" "}
-          <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
-          .
-        </p>
       </BehaviourSection>
 
       <BehaviourSection
@@ -775,8 +730,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         </li>
         <li>
           If the action rejects, as for a name that contains "fail", the dialog stays open and keeps
-          the typed name. The <a href="/concepts/action-errors">ActionErrorProvider</a> of this
-          example is inside the Popup, so that its message is in the dialog.
+          the typed name. A toast shows the message above the dialog.
         </li>
       </ol>
       <p>
@@ -836,46 +790,13 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <h4 id="opened-by-the-app">Controlled, opened by your app</h4>
       <CodeBlock>{`const [open, setOpen] = useState(false);
 
-// The handler alone: Escape and the Close part both close at once.
-<Dialog.Root open={open} onOpenChange={setOpen}>
+<Dialog.Root open={open} openChangeAction={setOpen}>
   <Dialog.Popup>...</Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        For a dialog that your app opens itself, for example from a menu item, a shortcut or a
-        route, pass <code>open</code> and <code>onOpenChange</code> without an{" "}
-        <code>openChangeAction</code>.
-      </p>
-      <p>
-        Open it with a plain <code>setOpen(true)</code> in an event handler, not in the action of
-        another part. State that you set in an action waits for the promise that the action returns
-        (<a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>
-        ). For a menu, see{" "}
-        <a href="/components/menu#open-from-item">Open a dialog or navigate from an item</a>.
-      </p>
-      <p>
-        Without an <code>openChangeAction</code>, a Close part and a <code>Dialog.Form</code> close
-        the dialog at once, even while a save is pending elsewhere. They call{" "}
-        <code>{'onOpenChange(false, { reason: "activate", returnValue })'}</code>. This has three
-        consequences:
-      </p>
-      <ul>
-        <li>
-          You cannot refuse the close. If you keep <code>open</code>, the dialog closes and opens
-          again, as after Escape.
-        </li>
-        <li>
-          The close animates with your CSS exit, not the Popup&apos;s <code>transition</code>.
-        </li>
-        <li>
-          A <code>Dialog.Trigger</code> calls <code>onOpenChange(true)</code> in the click. An open
-          that must wait for work needs an <code>openChangeAction</code>.
-        </li>
-      </ul>
-      <p>
-        For a close that you want to be asked about, pass{" "}
-        <code>{"openChangeAction={setOpen}"}</code> instead. A Close part then asks first, and waits
-        if the action returns a promise. Escape still closes at once, and so does your own urgent{" "}
-        <code>setOpen(false)</code>.
+        Your app opens the dialog with <code>setOpen(true)</code>, for example from a{" "}
+        <a href="/components/menu#open-from-item">menu item</a>, a shortcut or a route. The{" "}
+        <code>openChangeAction</code> hears every close, also Escape.
       </p>
       <h4 id="reopen-focus">Closing and reopening at once does not move the focus</h4>
       <p>

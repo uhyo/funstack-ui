@@ -128,11 +128,8 @@ export function SliderPage() {
       <Callout title="The save goes in valueCommitAction">
         <p>
           Keep <code>valueChangeAction</code> cheap, and put the network call in{" "}
-          <code>valueCommitAction</code>. A drag has dozens of steps, and an awaited action{" "}
-          <a href="/concepts/action-props#pending-actions-hold-transitions">
-            holds every transition in the app
-          </a>
-          . The commit runs once per gesture.
+          <code>valueCommitAction</code>. A drag has dozens of steps, but the commit runs once per
+          gesture.
         </p>
       </Callout>
       <p>

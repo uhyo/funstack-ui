@@ -9,7 +9,6 @@ import { ButtonCounter } from "../examples/ButtonCounter.js";
 import { ButtonFormActions } from "../examples/ButtonFormActions.js";
 import { ButtonInvoker } from "../examples/ButtonInvoker.js";
 import { ButtonSave } from "../examples/ButtonSave.js";
-import { ToastNotifications } from "../examples/ToastNotifications.js";
 import { functionProps, renderProp } from "./shared-props.js";
 
 export function ButtonPage() {
@@ -39,9 +38,6 @@ export function ButtonPage() {
         </li>
       </ul>
 
-      {/* This page's toast region, fed by the caught-inside example. */}
-      <ToastNotifications />
-
       <Example file="ButtonSave.tsx" css="button.css">
         <ButtonSave />
       </Example>
@@ -49,11 +45,7 @@ export function ButtonPage() {
         Click Save several times quickly: the action runs once. While it runs, the button carries{" "}
         <code>data-pending</code> and <code>{'aria-disabled="true"'}</code>, and keeps focus.
       </p>
-      <p>
-        The second button rejects, and an <a href="/concepts/action-errors">ActionErrorProvider</a>{" "}
-        around it shows the message. The third catches the error inside its action, shows a toast
-        itself and calls <code>details.reject()</code>.
-      </p>
+      <p>The second button rejects. It can be used again at once, and a toast shows the message.</p>
       <Example file="ButtonCounter.tsx" css="button.css">
         <ButtonCounter />
       </Example>
@@ -84,7 +76,7 @@ export function ButtonPage() {
             name: "action",
             type: "Action<[details: ButtonActionDetails & Rejectable]>",
             description:
-              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). A click while its promise is unsettled is ignored, unless `whilePending` is `"run"`. Do not combine it with `formAction`, which logs an error in development.',
+              'Runs in the Button\'s transition on a click, Enter or Space. May be a Server Function. If it rejects, the error goes to the `ActionErrorProvider`. A click while its promise is unsettled is ignored, unless `whilePending` is `"run"`. Do not combine it with `formAction`, which logs an error in development.',
           },
           {
             name: "formAction",
@@ -227,11 +219,8 @@ export function ButtonPage() {
             away from it.
           </li>
           <li>
-            The Button takes clicks again when its own action has settled. It may still look pending
-            at that moment, because React{" "}
-            <a href="/concepts/action-props#pending-actions-hold-transitions">holds its commit</a>{" "}
-            while another action is pending elsewhere. A Button with <code>formAction</code> ignores
-            clicks until its submission has committed.
+            The Button takes clicks again when its own action has settled. A Button with{" "}
+            <code>formAction</code> ignores clicks until its submission has committed.
           </li>
           <li>
             If the runs must happen in order, each with the result of the one before, use{" "}
@@ -243,8 +232,7 @@ export function ButtonPage() {
           With <code>{'whilePending="run"'}</code>, every click runs the action, also while an
           earlier run is pending. The Button shows <code>data-pending</code> until the last run has
           settled, and does not get <code>aria-disabled</code>, because it still acts. Each run that
-          rejects reports its error to the <a href="/concepts/action-errors">ActionErrorProvider</a>
-          .
+          rejects reports its error to the <code>ActionErrorProvider</code>.
         </p>
       </BehaviourSection>
 

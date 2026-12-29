@@ -32,10 +32,6 @@ export function NavigationMenuRecent() {
   const request = (open: boolean, { reason }: NavigationMenuOpenChangeDetails) => {
     setLog(`openChangeAction(${open}, "${reason}")`);
   };
-  // A fact: Escape, a click outside, another panel opening, focus leaving the Item.
-  const dismissed = (open: boolean, { reason }: NavigationMenuOpenChangeDetails) => {
-    setLog(`onOpenChange(${open}, "${reason}")`);
-  };
   return (
     <div className="demo-stack">
       <NavigationMenu.Root aria-label="Workspace" className="demo-nav">
@@ -53,7 +49,7 @@ export function NavigationMenuRecent() {
               </ul>
             </NavigationMenu.Popup>
           </NavigationMenu.Item>
-          <NavigationMenu.Item openChangeAction={request} onOpenChange={dismissed}>
+          <NavigationMenu.Item openChangeAction={request}>
             <NavigationMenu.Trigger className="demo-nav-trigger">
               {({ pending }) => (
                 <>Recent{pending && <span className="demo-spinner" aria-hidden />}</>

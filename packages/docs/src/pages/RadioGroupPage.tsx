@@ -308,27 +308,11 @@ export function RadioGroupPage() {
           "The checked radio is the optimistic value. `data-pending` is on the Root while `valueChangeAction` runs, and on the Item that is being checked. Animate the check with CSS on `:checked`."
         }
       >
-        <h4>What happens on a click</h4>
-        <ol>
-          <li>
-            The user clicks Dark. The browser checks it and unchecks the old radio. The group calls{" "}
-            <code>{'valueChangeAction("dark", { reason: "activate" })'}</code>, and the Root and the
-            Dark radio get <code>data-pending</code>.
-          </li>
-          <li>
-            If the action resolves, an uncontrolled group commits the value, and{" "}
-            <code>data-pending</code> goes away.
-          </li>
-          <li>
-            If it rejects, the old radio is checked again, and the error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-          <li>
-            If the user presses arrow keys quickly, each press dispatches, and only the latest value
-            is committed. If a save need not make the UI wait, do not return its promise:{" "}
-            <code>{"(next) => { void save(next); }"}</code>.
-          </li>
-        </ol>
+        <p>
+          If the user presses arrow keys quickly, each press dispatches, and only the latest value
+          is committed. If a save need not make the UI wait, do not return its promise:{" "}
+          <code>{"(next) => { void save(next); }"}</code>.
+        </p>
         <p>
           <code>details.event.preventDefault()</code> does not veto the change. To veto, use
           controlled mode and do not <a href="/concepts/action-props#adopt">adopt</a> the value.

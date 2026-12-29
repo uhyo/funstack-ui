@@ -49,7 +49,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root` and `Form.Submit`: `data-pending` while the submission's transition is pending (`useFormStatus`). `Field.Root`: `data-pending` from `useFormStatus().pending` of the enclosing form, the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
-| 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data runs: a `useActionState` dispatch queues it in order (React's own semantics), a plain action runs concurrently (3.6). `"run"`: duplicates run too. |
+| 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data waits its turn and is called with the `FormData` of its submit, in order (conventions 2.5, 2.7); a `useActionState` dispatch is queued by React itself (3.6). `"run"`: everything runs at once. |
 | 12 | Directives | Every part file is `"use client"` (context, `useId`, `useFormStatus`). Server Components may render all parts with serialisable props: `Form.Root action={serverFn} errors={…}`, `Field.Root name required`; `validate` is a function and needs a client component. |
 
 ---
@@ -572,10 +572,11 @@ is announced instead (3.7).
     Files are compared by name, size, type and `lastModified`. On, off, on is three submissions:
     each differs from the one before. A submission that is older than the newest is not compared
     with, also when it is the only one still pending.
-  - *A submit with other data runs at once.* What the user changed is never dropped, and a screen
-    that shows the change must not disagree with the server. A `useActionState` dispatch queues it
-    after the first (React's action queue); a plain function runs concurrently and the consumer
-    orders or guards it. The Form's `pending` stays true until the last settles; one settle per
+  - *A submit with other data waits its turn.* What the user changed is never dropped, and the
+    server gets the submissions in the user's order. The `FormData` is taken at the submit; a
+    plain function is called with it when the submissions before it have settled. A
+    `useActionState` dispatch returns no promise and is queued by React itself (its action
+    queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
     an older one's result neither resets the form nor closes a dialog nor clears newer text. The
     new `submit` event resets every Field's `suppressNext` (3.4), since it sends the values of that
@@ -1493,7 +1494,7 @@ pure function of its arguments (2.1).
 | `Checkbox`, `Switch` | read from the `<input>` | `null` | The dispatch is in the click; the browser has already toggled `checked`, also for a controlled input (React restores it after the handler). |
 | `RadioGroup` | read from the validity element (the first enabled radio) | `null` | A checked radio clears `valueMissing` on every radio of the group. |
 | `Select` | read from the `<select>` | `null` | The dispatch is in `change`. |
-| `TextField` | read from the `<input>` / `<textarea>`, which holds the draft being committed | `null` | An invalid typed draft is not dispatched (conventions 3.3.1), so `valid` is `false` only for a `"platform"` commit. `tooShort` / `tooLong` are flagged by the platform only for text the user edited: `valid` follows the platform. |
+| `TextField` | read from the `<input>` / `<textarea>`, which holds the draft being committed | `null` | Used for the commit's own check: an invalid value is not dispatched (conventions 3.3.1) and the commit details carry no `valid`. `tooShort` / `tooLong` are flagged by the platform only for text the user edited: the check follows the platform. |
 | `OTPField` (`completeAction`) | `true`: a complete code satisfies `required` and the derived `pattern` by construction | set `name` to the code | The patch is needed because the Field's `input` listener saw the browser's text before the filter's write-back (otp-field.md 3.1). Only `validate` can make it `false`. |
 | `NumberField` (both actions) | write the hidden `input[type=number]` first (`syncHidden(next)`, which a step already calls in the same task; the typed-text commit does the same before it dispatches), then read the hidden input | `null` (the hidden input is the form control and now holds the value) | `rangeUnderflow`, `rangeOverflow`, `stepMismatch` and `valueMissing` apply to a script-set value. The Input's layout effect re-syncs the hidden input to the shown value after every commit, so a rollback restores it. A `"dismiss"` notice is computed for the value it reports. |
 | `Slider` (both actions) | `true` (a range is never invalid, slider.md 9) | set each thumb's name to its next value | Only `validate` can make it `false` (the "narrow the range" rule of slider.md 9.4). |

@@ -320,9 +320,9 @@ What a commit does:
    input shows the same characters before and after (the draft, then the optimistic value), so
    the caret does not move.
 
-**The action is never called with invalid text the user typed**, so it needs no check
-(`details.valid` is `false` only for a `"platform"` commit, such as a form reset to an empty
-`required` field):
+**The action is never called with invalid text**, typed or written by the browser (a form
+reset to an empty `required` field shows the empty field, unsaved, and saves nothing), so it
+needs no check and its details have no `valid`:
 
 ```tsx
 <TextField required valueCommitAction={saveName} />

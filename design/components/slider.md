@@ -253,9 +253,15 @@ for it. Consequences of a `valueCommitAction`, documented on the component page:
   The slider stays mounted, the user sees the thumb slide back (the 6.2 CSS), and the error is
   reported (conventions 2.4).
 - `valueChangeAction` resolving changes no library state; it is the preview channel.
-- Overlapping gestures (a new drag while a save is pending) follow latest intent: the last
-  commit's value is what lands; the earlier save's result is ignored, its rejection reported
-  (conventions 2.4; section 4.4).
+- **A gesture that ends on a value a Field's `validate` refuses is not committed**
+  (conventions 3.3.1 rule 7): `valueCommitAction` is not called, and its details have no
+  `valid`. The thumbs stay where the user left them (the Root keeps `live`), the Root carries
+  `data-unsaved` and `state.unsaved` is `true`, and the Field shows its error. The next
+  gesture starts from there; Escape on a thumb, a form reset, `disabled` or `readOnly` returns
+  to the saved value, with one `"dismiss"` step on the change channel.
+- A gesture while a save is pending (conventions 2.5): its commit waits for that save, and of
+  several the newest; the last commit's value is what lands. While a `valueChangeAction` call
+  is unsettled, later steps show at once and only the newest is passed to it.
 
 ### 2.4 Step, commit, and the "dismiss" revert
 

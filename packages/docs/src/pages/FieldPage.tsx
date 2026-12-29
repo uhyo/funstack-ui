@@ -407,8 +407,7 @@ import { Form } from "@funstack/ui/form";
           <strong>
             <code>error</code> is for a failure that your action returns.
           </strong>{" "}
-          The error of an action that throws goes to the{" "}
-          <a href="/concepts/action-errors">ActionErrorProvider</a>.
+          The error of an action that throws goes to the <code>ActionErrorProvider</code>.
         </li>
       </ul>
       <h5 id="dialog-form">
@@ -468,9 +467,9 @@ function NewTaskForm() {
         </li>
         <li>
           <strong>If the action throws</strong>, the dialog stays open and the typed values stay.
-          The error goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>. Inside{" "}
-          <code>useActionState</code>, as here, a throw reaches an Error Boundary instead, so catch
-          it and return an <code>error</code>.
+          The error goes to the <code>ActionErrorProvider</code>. Inside <code>useActionState</code>
+          , as here, a throw reaches an Error Boundary instead, so catch it and return an{" "}
+          <code>error</code>.
         </li>
       </ul>
       <p>

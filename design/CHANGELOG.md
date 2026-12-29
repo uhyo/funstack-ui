@@ -26555,6 +26555,127 @@ Four steps that merge alone, in any order; the prototype commits are `3082b6ca` 
   Tab: native `disabled`; `disabled` ended while focused: enabled, focus kept; not focused when
   disabled: native at once; a `formAction` submitter in that state does not submit.
 
+## 2026-12-29, #329: the traps that were left, part 2: one action at a time (accepted; not implemented yet)
+
+Approved by the user after the prototype of `memo/architect/329b-notes.md` item 1 (branch
+`proto/329b`: `6cbb0020` for values, `ba28ef6f` for removals). Amended: conventions 2.3.1 (the
+count, rule 2), 2.4 (the contract), 2.4.1 item 5, 2.5 (rewritten: "Overlapping actions" is now
+"One action at a time"), 2.5.1, 2.7, 3.3 (the burst and its replay are removed);
+`internal-hooks.md` 3.4 (turns); `overlay-open-state.md` 3.9.1; `testing.md` 10.1 (rows "Turns"
+and "Rejection with an act waiting" replace "Overlap" and "Superseded rejection");
+`tag-group.md` 3, `slider.md` 2, `number-field.md` 2 and 4.6, `field-form.md` 3.6. Other
+component documents still say "latest intent wins" or describe two actions in flight in their
+walkthroughs; each is amended with the step that changes its code, and until then the
+conventions win.
+
+### Decisions
+
+- **While a promise an action prop returned is unsettled, that prop is not called again.**
+  Single values and steps: the newest act waits, a replaced one is never called. Sets and
+  removals: every change, in order. Triggers and forms: `whilePending`, as before.
+- **The unit is the action prop**, not the component and not the state: steps and commit of a
+  Slider or NumberField are two props and not ordered against each other. One queue for both
+  would make a save wait for a slow preview, and a rule for what a commit may replace.
+- **The turn comes after the commit that follows the settle**, and the action called is that
+  commit's. Measured in Chromium and Firefox with the natural TagGroup code
+  (`zz-329b-z2.browser.test.tsx`): `setTags(tags.filter(…))` after an `await` ends right for
+  two quick removals; the same inside `startTransition` does not, because React holds that
+  update while a dispatch waits (the waiting dispatch's own transition is an async action).
+  Nothing the library does can commit it earlier, so that case needs the updater form.
+- **`next` of a set is built at the turn** from the value, the changes that resolved meanwhile
+  and its own. In the prototype it was the `next` of the click, which after a failed first
+  change still held that change: an app that saves `next` whole then disagreed with the screen.
+- **A waiting act is called whatever became of the one before**, also for an owner that is
+  unmounted or hidden. A closed page loses it.
+- **Overlay requests take turns; the screen never waits.** A close during a slow open hides
+  the popup at once and calls `openChangeAction(false)` after the open settled. Calling it at
+  once would let the open's `setOpen(true)` land last and show the popup again, which is the
+  trap this change removes. A fact told to `openChangeAction` waits in the same way.
+- **`Form.Root`: a submission with other data waits its turn** (every one, in order) instead
+  of overlapping. One rule everywhere; duplicates are still ignored, `"run"` still overlaps.
+- **A development warning after 10 seconds of waiting**, once per owner.
+- `whilePending="run"` keeps overlapping: it is the explicit request for overlap. No
+  `details.signal`.
+
+### Implementation plan
+
+1. **Turns for values** (large; high risk). A turns module in `internal/action/` and its use
+   in `useControllableAction`: waiting in the owner's transition, the turn from an effect (or
+   from the settle when not connected), the path chosen at the turn, `next` rebuilt for a
+   reducer owner, facts dropping the waiting acts, the count of a waiting act, the
+   development warning. Deleted: the burst and its replay, the drop of older patches by an
+   event-path write, the latest-write guard between dispatches (a fact still needs it). About
+   500 jsdom rows change (measured on the prototype: 503, of which about 450 are the shared
+   overlap rows, which become the rows "Turns" and "Rejection with an act waiting"). Risks:
+   the turn of an owner that unmounts or is hidden between the settle and the effect; choosing
+   the transition path at the turn (the prototype always called as on the event path).
+2. **Turns for steps and removals** (medium; medium risk). `useActionTrigger` gets `turns`;
+   `useStepCommit` (`"newest"`) and TagGroup (`"all"`, the action read at the turn). The rule
+   "every step runs" goes. Rows of Slider, NumberField and TagGroup about overlapping steps and
+   removals change (not counted: the prototype covers TagGroup only).
+3. **Overlay facts at the action's turn** (small; medium risk). `notifyClosed` with
+   `openChangeAction` alone while its call is unsettled. About 70 rows of the open-state suites
+   are in the 500 above ("both actions run", "the fact wins").
+4. **`Form.Root`** (medium; medium risk). A submission with other data waits with its
+   `FormData`; duplicates and `"run"` as before. Can be left out without touching 1 to 3.
+5. **Docs and skill**: the writer's rule 9 goes; one line stays in the TagGroup page (the
+   updater form inside `startTransition`), one in the Actions guide ("do not rely on the
+   event").
+
+### Test plan
+
+`testing.md` 10.1, rows "Turns" and "Rejection with an act waiting", in the shared suites and
+once per family. In addition:
+
+- **Browser, all engines, a real root without `act`**: the natural controlled Toggle and Tabs
+  with the first save finishing last; TagGroup's two quick removals with `tags.filter` (right)
+  and the same in `startTransition` (pinned as the documented limit); three quick tab clicks
+  call the action twice.
+- **Order at the server**: a fake server that applies requests as they arrive, with a random
+  delay per request: after 150 random sequences of acts on a single value and on a set, the
+  server's value equals the screen's (the model test of `dispatch-order.test.tsx`, rewritten).
+- **The turn**: the action of the latest commit is called (a prop that changed while waiting);
+  an owner unmounted between the settle and the commit; hidden by `<Activity>`; StrictMode.
+- **Paths**: a waiting act whose turn comes with nothing else pending runs in a transition
+  (content that suspends keeps the old content); with something else pending, in the event
+  path's way. While an act waits, another owner's dispatch takes the event path.
+- **Overlays**: Close during a slow open (hidden at once, one `false` call after the open);
+  re-open during it (no call); Escape with `openChangeAction` alone during a slow open (told
+  after it, never shown again); with `onOpenChange` (told at once).
+- **Steps**: a drag of 20 moves with a deferred `valueChangeAction`: two calls, the first and
+  the last value; the commit is called without waiting for them.
+- **Form**: two submissions with different data, the first deferred: the second action call
+  comes after the first settled, with the data of its own submit; a duplicate is ignored;
+  `"run"` overlaps; a `useActionState` dispatch is passed through at once.
+- **Development warning**: fake timers, 10 seconds, once per owner, not in production.
+
+## 2026-12-29, #329: a commit action is never called with an invalid value (accepted; not implemented yet)
+
+Corrects the entry "the traps that were left, part 1" of the same day, which kept two
+exceptions (a `"platform"` commit and a NumberField step refused by `validate` were still
+dispatched, so `details.valid` stayed in the types). The user had approved the rule without
+exceptions. Amended: conventions 2.2 and 3.3.1 (9 rules), 2.4.2 item 11; `text-field.md` 4.2,
+`number-field.md` 4.1, `slider.md` 2, `otp-field.md` 3, `field-form.md` 7.5; `testing.md` 10.1.
+
+- **No commit action is called with an invalid value, for any reason**: typed text, a form
+  reset, text adopted at mount, a step gesture, a Slider gesture, a complete OTP code. The
+  value stays on screen as a kept draft with `data-unsaved`.
+- **`details.valid` leaves the commit details** (`valueCommitAction` of TextField, NumberField
+  and Slider; OTPField's `completeAction`). It stays on change actions.
+- **New state for Slider**: `state.unsaved` / `data-unsaved` on the Root, and `live` kept after
+  the gesture. Slider had no kept value before; without it the thumbs would jump back to the
+  saved value and the error would disappear with them.
+- **A commit of an invalid value in a Field is a commit attempt** (from the developer of
+  step 1): the Field shows its error as after a submission attempt, also for the commit key,
+  where no blur has made `:user-invalid` match, and speaks it on the control.
+- **`"dismiss"` on the change channel** is sent at the end of a kept draft whose number the
+  channel heard (a step, a reset), not for typed text.
+
+Step 1 of part 1 grows from small to medium: the `"platform"` and step-gesture branches of
+TextField, NumberField and `useStepCommit`, Slider's kept `live`, OTPField's check, and the
+Field's commit attempt. The stateless dispatch is still deleted. Test plan: the row "Invalid
+commit" of `testing.md` 10.1, rewritten for every way to commit.
+
 ## 2026-12-29, #329 part 1: an async `onOpenChange` is waited for, implemented
 
 `dev/329b-1`. As designed in the entry above. `callUrgentHandler` returns a promise that resolves when

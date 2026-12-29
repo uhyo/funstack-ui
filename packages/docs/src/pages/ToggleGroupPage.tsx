@@ -112,7 +112,7 @@ export function ToggleGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[] | (exclusive) V | null, ToggleGroupValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
+              'Runs in the Root\'s transition when the user presses an Item. May be a Server Function. If it rejects, the change is undone, and the error goes to the `ActionErrorProvider`. `next` is an array in document order. In an exclusive group, it is one value or `null`. `details` is `{ reason, added, removed, event }`, and `reason` is always `"activate"`. In an exclusive group, `removed` has the Item that was pressed before. ' +
               ACTION_WAITS,
           },
           {
@@ -336,12 +336,8 @@ export function ToggleGroupPage() {
   …
 </ToggleGroup.Root>`}</CodeBlock>
       <p>
-        A <code>valueChangeAction</code> that awaits a slow save holds every other transition in the
-        app. If the UI need not wait, call <code>void save(next)</code> and return nothing: see{" "}
-        <a href="/concepts/action-props#await-only">
-          Return the promise only when the UI must wait for it
-        </a>
-        .
+        If the UI need not wait for the save, do not{" "}
+        <a href="/concepts/action-props#await-only">return its promise</a>.
       </p>
     </DocPage>
   );

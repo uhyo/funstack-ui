@@ -2,7 +2,6 @@
 import { startTransition, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { sleep } from "./fake-api.js";
 
 function SaveButton() {
@@ -19,8 +18,8 @@ function SaveButton() {
 
 // Dialog.Form with a function `action` is a Form.Root: it runs the action and closes the
 // dialog once the action has settled, with the submitter's value as returnValue. A name
-// containing "fail" makes the save reject: the dialog stays open with the typed name, and the
-// ActionErrorProvider inside the Popup (in DemoActionErrors) shows the message.
+// containing "fail" makes the save reject: the dialog stays open with the typed name, and a
+// toast shows the message above it.
 export function DialogProfile() {
   const [name, setName] = useState("Ada Lovelace");
   return (
@@ -32,30 +31,27 @@ export function DialogProfile() {
           <Dialog.Description>
             Type a name containing &quot;fail&quot; to see a rejected save.
           </Dialog.Description>
-          <DemoActionErrors>
-            <Dialog.Form
-              className="demo-dialog-form"
-              action={async (formData) => {
-                const next = String(formData.get("name") ?? "");
-                await sleep(900);
-                if (next.toLowerCase().includes("fail")) {
-                  throw new Error(`The server rejected the name "${next}".`);
-                }
-                // After an await: wrap the update yourself (React limitation).
-                startTransition(() => setName(next));
-              }}
-            >
-              <label>
-                Name <input name="name" defaultValue={name} />
-              </label>
-              <div className="demo-dialog-actions">
-                <Dialog.Close className="demo-button" value="cancel">
-                  Cancel
-                </Dialog.Close>
-                <SaveButton />
-              </div>
-            </Dialog.Form>
-          </DemoActionErrors>
+          <Dialog.Form
+            className="demo-dialog-form"
+            action={async (formData) => {
+              const next = String(formData.get("name") ?? "");
+              await sleep(900);
+              if (next.toLowerCase().includes("fail")) {
+                throw new Error(`The server rejected the name "${next}".`);
+              }
+              startTransition(() => setName(next));
+            }}
+          >
+            <label>
+              Name <input name="name" defaultValue={name} />
+            </label>
+            <div className="demo-dialog-actions">
+              <Dialog.Close className="demo-button" value="cancel">
+                Cancel
+              </Dialog.Close>
+              <SaveButton />
+            </div>
+          </Dialog.Form>
         </Dialog.Popup>
       </Dialog.Root>
       <output className="demo-readout">

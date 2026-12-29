@@ -1,25 +1,20 @@
 "use client";
 import { startTransition, useRef, useState } from "react";
 import { Toggle } from "@funstack/ui/toggle";
-import { DemoActionErrors } from "./DemoActionErrors.js";
 import { fakeSave } from "./fake-api.js";
 
 // Two ways to handle a failing action: show your own message next to the control, or leave it to
-// the ActionErrorProvider (in DemoActionErrors). Both Toggles roll back.
+// the ActionErrorProvider of the app, which shows a toast. Both Toggles roll back.
 export function ToggleErrors() {
   return (
     <div className="demo-row">
       <ControlledWithInlineError />
-      <DemoActionErrors>
-        <Toggle
-          className="demo-toggle"
-          pressedChangeAction={(next) => fakeSave(`notify=${next}`, { fail: true })}
-        >
-          {({ pending }) => (
-            <>{pending && <span className="demo-spinner" aria-hidden />}Notify me</>
-          )}
-        </Toggle>
-      </DemoActionErrors>
+      <Toggle
+        className="demo-toggle"
+        pressedChangeAction={(next) => fakeSave(`notify=${next}`, { fail: true })}
+      >
+        {({ pending }) => <>{pending && <span className="demo-spinner" aria-hidden />}Notify me</>}
+      </Toggle>
     </div>
   );
 }

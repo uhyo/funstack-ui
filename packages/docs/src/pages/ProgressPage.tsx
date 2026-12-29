@@ -36,11 +36,9 @@ export function ProgressPage() {
 
       <Callout kind="warning" title="Report progress with a plain setState, not startTransition">
         <p>
-          Usually, you wrap updates in <code>startTransition</code>. A value that reports on a{" "}
-          <strong>pending action</strong> is the exception. React holds every transition until the
-          pending action has settled, so the bar would stay at 0% and jump to 100% at the end. A
-          plain <code>setState</code> after an <code>await</code> in the action is an urgent update,
-          and renders at once:
+          React holds a transition until the pending action has settled, so the bar would stay at 0%
+          and jump to 100% at the end. A plain <code>setState</code> after an <code>await</code>{" "}
+          renders at once:
         </p>
         <CodeBlock>{`startUpload(async () => {
   for await (const sent of upload(file)) setSent(sent);                       // renders at once
@@ -48,9 +46,7 @@ export function ProgressPage() {
 });`}</CodeBlock>
         <p>
           A <code>setState</code> before the first <code>await</code> of the action is part of the
-          transition, so it is held too. If the upload does not start at 0, set the first value
-          before you call the action. For a state that exists only while the action runs, such as a
-          "Preparing…" label, see{" "}
+          transition, so it is held too. To show a state before that, see{" "}
           <a href="/components/button#first-state">The first state of a long action</a>.
         </p>
       </Callout>

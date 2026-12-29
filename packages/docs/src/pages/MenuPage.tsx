@@ -5,7 +5,6 @@ import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { MenuRowActions } from "../examples/MenuRowActions.js";
-import { MenuSlowOpen } from "../examples/MenuSlowOpen.js";
 import { MenuViewOptions } from "../examples/MenuViewOptions.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
 
@@ -139,11 +138,6 @@ export function MenuPage() {
           <code>{"closeOnActivate={false}"}</code>.
         </li>
         <li>
-          <strong>To open a dialog from an item</strong>, set your state in a click handler, not in
-          the <code>action</code>: see{" "}
-          <a href="#open-from-item">Open a dialog or navigate from an item</a>.
-        </li>
-        <li>
           <strong>
             A <a href="/components/button">Button</a> inside a <code>Menu.Popup</code> is not a menu
             item.
@@ -163,13 +157,8 @@ export function MenuPage() {
           <a href="/components/popover#nested-popups">Popups inside a popup</a>.
         </li>
         <li>
-          <strong>An open menu closes when something around it hides</strong>, because the focus in
-          it holds it open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
-          <code>{"<Suspense>"}</code> that shows its fallback again. The Root calls{" "}
-          <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the menu is still
-          closed when its surroundings come back. If you keep the <code>open</code> of a controlled
-          Root, it is shown again with them, without moving the focus. See{" "}
-          <a href="/components/popover#which-come-back">Which popups come back</a>.
+          <strong>An open menu closes when something around it hides</strong>, such as a Dialog that
+          closes. See <a href="/components/popover#which-come-back">Which popups come back</a>.
         </li>
         <li>
           <strong>
@@ -256,7 +245,7 @@ export function MenuPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the menu stays closed until the promise settles. If you keep `open`, the menu is shown again. It may return a promise. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also hears the opens by the Trigger and the closes by the Trigger or an item, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it, without `flushSync`. If it returns a promise, the menu stays closed until the promise settles. If you keep `open`, the menu is shown again. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also hears the opens by the Trigger and the closes by the Trigger or an item, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "loop",
@@ -694,8 +683,7 @@ export function MenuPage() {
         </li>
         <li>
           <strong>Tab closes the menu at once</strong>, without a call to{" "}
-          <code>openChangeAction</code>. It is a fact, so <code>onOpenChange</code> is called with{" "}
-          <code>{'"dismiss"'}</code>.
+          <code>openChangeAction</code> first. The reason is <code>{'"dismiss"'}</code>.
         </li>
         <li>
           <strong>ARIA.</strong> The Trigger and the SubmenuTrigger have{" "}
@@ -747,42 +735,11 @@ export function MenuPage() {
           A slow <code>openChangeAction</code>
         </h4>
         <p>
-          A submenu's <code>Menu.Root</code> has its own <code>openChangeAction</code> and{" "}
-          <code>onOpenChange</code>. In this example, both actions take 2 seconds, like a call to a
-          server, and the handlers log the dismissals:
-        </p>
-        <Example file="MenuSlowOpen.tsx" css="menu.css">
-          <MenuSlowOpen />
-        </Example>
-        <ul>
-          <li>
-            <strong>Open</strong> the menu, or the "Sort by" submenu. The trigger gets{" "}
-            <code>data-open</code> and <code>data-pending</code> at once. When the action has
-            settled, the menu is shown, the focus moves into it, and the trigger is announced as
-            expanded.
-          </li>
-          <li>
-            <strong>Choose an item, or click the Trigger again.</strong> The menu stays, and the
-            Trigger is announced as expanded, until the action has settled.
-          </li>
-          <li>
-            <strong>Press Escape or click outside.</strong> The menu hides at once. Nothing is
-            pending. <code>onOpenChange</code> is called, also for each open submenu, and the slow
-            action is not.
-          </li>
-        </ul>
-        <p>
-          The readout under the example is plain text, not a live region, so it does not interrupt a
-          screen reader.
-        </p>
-        <p>
-          With <code>open</code> or an <code>openChangeAction</code>, as here, an open also waits
-          for every other pending action in the app. An uncontrolled Root without an{" "}
-          <code>openChangeAction</code> opens at once. See{" "}
-          <a href="/concepts/action-props#pending-actions-hold-transitions">
-            Pending actions hold other transitions
-          </a>
-          .
+          If the <code>openChangeAction</code> returns a promise, the menu opens when it has
+          settled, and a close by an item or the Trigger waits for it too. Escape and a click
+          outside close the menu at once. A submenu's <code>Menu.Root</code> has its own{" "}
+          <code>openChangeAction</code>. The{" "}
+          <a href="/components/popover#slow-open-change-action">Popover page</a> has a live example.
         </p>
       </BehaviourSection>
 
@@ -984,47 +941,19 @@ useEffect(() => {
 
       <h4 id="open-from-item">Open a dialog or navigate from an item</h4>
       <p>
-        Do not open a dialog from an item's <code>action</code> that also awaits work. State that
-        you set in such an action waits for the work (
-        <a href="/concepts/action-props#held-local-state">State that other UI reads at once</a>), so
-        the dialog would open late.
+        To open a dialog, set its state in the <code>action</code> of the item. For an item that
+        navigates, render the router's link, without an <code>action</code>:
       </p>
-      <p>
-        Instead, give the item no <code>action</code>, and set the state in a click handler on its{" "}
-        <code>render</code> element. For an item that navigates, render the router's link, also
-        without an <code>action</code>:
-      </p>
-      <CodeBlock>{`// Urgent: the dialog opens while a save is pending elsewhere.
-<Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
+      <CodeBlock>{`<Menu.Item action={() => setConfirming(true)}>Delete…</Menu.Item>
 
-// A router's link: the link's own click navigates, outside any action.
+// A router's link: the link's own click navigates.
 <Menu.Item render={<Link to="/settings" />}>Settings</Menu.Item>`}</CodeBlock>
-      <ul>
-        <li>
-          <strong>The click handler also runs for Enter and Space</strong>, and before the item's
-          own handler (<a href="/concepts/render">merge rules</a>). The item then closes the menu.
-        </li>
-        <li>
-          <strong>
-            A <code>disabled</code> item does not run the click handler
-          </strong>{" "}
-          (<a href="/concepts/render#unavailable">an unavailable part</a>). So{" "}
-          <code>{"disabled={!canDelete}"}</code> is all that an item with a condition needs.
-        </li>
-        <li>
-          <strong>A router may still wait.</strong> If it renders the new route in a transition, the
-          navigation waits for a pending save. React Router 8 does this unless it has{" "}
-          <code>{"useTransitions={false}"}</code> (
-          <a href="/concepts/react-router#use-transitions">React Router</a>).
-        </li>
-        <li>
-          <strong>
-            Keep an <code>action</code>
-          </strong>{" "}
-          if the menu should stay open until the work is done (
-          <a href="#how-it-works">Items, actions and closing</a>).
-        </li>
-      </ul>
+      <p>If the action also awaits work, the dialog opens when that work is done.</p>
+      <p>
+        A router that navigates in a transition waits for a pending save. React Router 8 does this
+        unless it has <code>{"useTransitions={false}"}</code> (
+        <a href="/concepts/react-router#use-transitions">React Router</a>).
+      </p>
 
       <h3 id="browser-notes">Browser notes</h3>
       <ul>

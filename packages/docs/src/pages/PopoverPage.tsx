@@ -151,8 +151,8 @@ export function PopoverPage() {
         In library mode, the library owns the open and{" "}
         <a href="/concepts/browser-owned-state#parts-close">a part's close</a>. A{" "}
         <a href="/concepts/browser-owned-state#dismissal">dismissal</a> belongs to the browser:
-        Escape, a click outside, or another popover that opens. It is a fact, which{" "}
-        <code>onOpenChange</code> reports (
+        Escape, a click outside, or another popover that opens. The popover closes at once, and your
+        code is told afterwards (
         <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>).
       </p>
       <p>
@@ -290,8 +290,8 @@ export function PopoverPage() {
         hidden with its surroundings and shown again with them, without moving the focus.
       </p>
       <p>
-        Set your state directly in <code>onOpenChange</code>, as always. Do not call{" "}
-        <code>flushSync</code> in it, because it can run while React commits.
+        Do not call <code>flushSync</code> in an <code>onOpenChange</code>, because it can run while
+        React commits.
       </p>
 
       <h3 id="props">Props</h3>
@@ -323,7 +323,7 @@ export function PopoverPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `flushSync`. If it returns a promise, the popover stays closed until the promise settles. If you keep `open`, the popover is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
+              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it, without `flushSync`. If it returns a promise, the popover stays closed until the promise settles. If you keep `open`, the popover is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears every open and close that a part asks for, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)). Selects library mode.',
           },
           {
             name: "children",
@@ -477,7 +477,7 @@ export function PopoverPage() {
             name: "action",
             type: "Action<[details: PopoverCloseActionDetails & Rejectable]>",
             description:
-              'Runs in a transition, with `data-pending` on the button, and then the popover closes. If the action rejects, the popover stays open and the error goes to the [ActionErrorProvider](/concepts/action-errors). A second click meanwhile is ignored, unless `whilePending` is `"run"`. A click before hydration does nothing. Without this prop, the button only closes the popover.',
+              'Runs in a transition, with `data-pending` on the button, and then the popover closes. If the action rejects, the popover stays open and the error goes to the `ActionErrorProvider`. A second click meanwhile is ignored, unless `whilePending` is `"run"`. A click before hydration does nothing. Without this prop, the button only closes the popover.',
           },
           {
             name: "whilePending",
@@ -682,55 +682,37 @@ export function PopoverPage() {
           "In library mode, the Trigger shows the optimistic state in `data-open`. It has `data-pending` while an open or a part's close is pending. The content of the Popup follows the committed `open`. A dismissal changes everything at once.\n\nA Close shows `data-pending` from the click until the popover has closed. With an `action`, it is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger)."
         }
       >
-        <h4>What happens when the example opens and closes</h4>
         <Example file="PopoverActions.tsx" css="popover.css">
           <PopoverActions />
         </Example>
-        <ol>
+        <ul>
           <li>
-            The user clicks ⋯. The Trigger gets <code>data-open</code> and <code>data-pending</code>
-            , and <code>{'openChangeAction(true, { reason: "activate" })'}</code> runs. Assistive
-            technology still hears "collapsed".
+            <strong>Open.</strong> The Trigger shows <code>data-open</code> and{" "}
+            <code>data-pending</code> at once. The popup opens when the action has resolved and{" "}
+            <code>RowActions</code> has its data. Until then, assistive technology hears
+            "collapsed".
           </li>
           <li>
-            The content of the Popup renders, and <code>RowActions</code> suspends. The popup stays
-            hidden, and the Trigger still shows <code>data-pending</code>.
+            <strong>Archive.</strong> The button shows its own pending label while its action runs.
+            The popup then closes in a view transition.
           </li>
           <li>
-            When the data arrives, the popup opens with its content, and the focus moves into it.
-            With <code>{'transition="pop"'}</code>, it animates in.
+            <strong>Escape or a click outside.</strong> The popup closes at once, with the CSS fade.
+            Nothing is pending, and the action is told afterwards.
           </li>
-          <li>
-            The user clicks Archive. The button shows its own pending label while its action runs.
-            Then <code>{'openChangeAction(false, { reason: "activate" })'}</code> runs, and the
-            popup closes in a view transition.
-          </li>
-          <li>
-            If the user presses Escape or clicks outside instead, the browser closes the popover at
-            once, with the CSS fade. The Root calls{" "}
-            <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>. Nothing is pending, and{" "}
-            <code>openChangeAction</code> is not called.
-          </li>
-        </ol>
-        <Callout kind="warning" title="Refusing a close">
+        </ul>
+        <Callout title="Refusing a close">
           <p>
-            In controlled mode, you refuse <strong>a part's close</strong> by keeping{" "}
-            <code>open</code>. The popup stays on screen, and only the Trigger's{" "}
-            <code>data-open</code> comes back.
-          </p>
-          <p>
-            <strong>A dismissal</strong> has already happened when <code>onOpenChange</code> runs.
-            If you keep <code>open</code>, the popover is opened again, which the user sees as a
-            blink. The focus does not move. To accept the dismissal, set your state (
-            <code>{"onOpenChange={setOpen}"}</code>).
+            In controlled mode, you refuse a close by keeping <code>open</code>. After a part's
+            close, the popup stays on screen. After a dismissal, it is opened again, which the user
+            sees as a blink. The focus does not move.
           </p>
         </Callout>
         <h4 id="slow-open-change-action">
           A slow <code>openChangeAction</code>
         </h4>
         <p>
-          Here every <code>openChangeAction</code> call takes 2 seconds, like a call to a server,
-          and <code>onOpenChange</code> logs the dismissals:
+          Here every <code>openChangeAction</code> call takes 2 seconds, like a call to a server:
         </p>
         <Example file="PopoverSlowOpen.tsx" css="popover.css">
           <PopoverSlowOpen />
@@ -748,8 +730,7 @@ export function PopoverPage() {
           </li>
           <li>
             <strong>Escape or a click outside.</strong> The popup hides and <code>data-open</code>{" "}
-            goes away at once. Nothing is pending. <code>onOpenChange</code> is called, and the slow
-            action is not.
+            goes away at once. The action runs afterwards, and nothing is pending.
           </li>
         </ul>
         <p>
@@ -862,41 +843,16 @@ export function PopoverPage() {
   </Popover.Popup>
 </Popover.Root>`}</CodeBlock>
       <h4 id="opened-by-the-app">Controlled, opened by your app</h4>
-      <CodeBlock>{`// The handler alone: Popover.Close, Escape and a click outside all close at once.
-<Popover.Root open={open} onOpenChange={setOpen}>
+      <CodeBlock>{`const [open, setOpen] = useState(false);
+
+<Popover.Root open={open} openChangeAction={setOpen}>
   <Popover.Popup side={null} className="popover centered">…</Popover.Popup>
 </Popover.Root>`}</CodeBlock>
       <p>
-        Use <code>{"side={null}"}</code>, because there is no Trigger to anchor to. The browser
-        centres the popover unless you position it.
-      </p>
-      <p>
-        Open it with a plain <code>setOpen(true)</code> in an event handler, not in the action of
-        another part, where it would wait for the promise that the action returns (
-        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>).
-      </p>
-      <p>
-        Without an <code>openChangeAction</code>, <code>Popover.Close</code> closes the popover at
-        once, even while a save is pending elsewhere. It calls{" "}
-        <code>{'onOpenChange(false, { reason: "activate" })'}</code>. This has three consequences:
-      </p>
-      <ul>
-        <li>
-          You cannot refuse the close. If you keep <code>open</code>, the popover closes and opens
-          again.
-        </li>
-        <li>
-          The close animates with your CSS exit, not with the Popup's <code>transition</code>.
-        </li>
-        <li>
-          A <code>Popover.Trigger</code> calls <code>onOpenChange(true)</code> in the click. An open
-          that must wait for work needs an <code>openChangeAction</code>.
-        </li>
-      </ul>
-      <p>
-        If you pass <code>{"openChangeAction={setOpen}"}</code> instead, <code>Popover.Close</code>{" "}
-        asks first, and waits if the action returns a promise. Escape and a click outside still
-        close at once, and so does your own urgent <code>setOpen(false)</code>.
+        Your app opens the popover with <code>setOpen(true)</code>. The{" "}
+        <code>openChangeAction</code> hears every close, also Escape and a click outside. Use{" "}
+        <code>{"side={null}"}</code>, because there is no Trigger to anchor to. The browser centres
+        the popover unless you position it.
       </p>
       <h4>Nested popovers</h4>
       <CodeBlock>{`<Popover.Root defaultOpen={false}>

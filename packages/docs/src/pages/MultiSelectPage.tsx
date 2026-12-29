@@ -158,14 +158,8 @@ export function MultiSelectPage() {
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        An open listbox closes when something around it hides, because the focus on the Trigger
-        holds it open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
-        <code>{"<Suspense>"}</code> that shows its fallback again.
-      </p>
-      <p>
-        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
-        listbox is still closed when its surroundings come back. If you keep the <code>open</code>{" "}
-        of a controlled Root, it is shown again with them, without moving the focus. See{" "}
+        An open listbox closes when something around it hides, such as a Dialog that closes, and
+        does not come back with it. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 

@@ -194,23 +194,6 @@ export function SwitchPage() {
           "`:checked` and `data-checked` change at the click, and assistive technology hears the new state at once. `data-pending` is on the Switch while `checkedChangeAction` runs. Animate the change with CSS on `:checked`."
         }
       >
-        <h4>What happens on a click</h4>
-        <ol>
-          <li>
-            The user clicks. The browser changes the input, and the Switch calls{" "}
-            <code>{'checkedChangeAction(next, { reason: "activate" })'}</code>.{" "}
-            <code>data-checked</code> and <code>data-pending</code> change at the same time.
-          </li>
-          <li>
-            If the action resolves, <code>data-pending</code> goes away. An uncontrolled Switch
-            commits the value. A controlled one shows your <code>checked</code>.
-          </li>
-          <li>
-            If it rejects, the input shows the old value again, and the error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>. The "Beta features" row above
-            does this.
-          </li>
-        </ol>
         <p>
           Do not call <code>details.event.preventDefault()</code> to veto a change. The browser
           would undo the click, and the input would then disagree with <code>data-checked</code>{" "}

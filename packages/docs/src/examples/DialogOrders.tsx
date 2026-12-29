@@ -41,16 +41,11 @@ function OrderDetails({ id }: { id: string }) {
 // data is ready, then the dialog opens once, complete. When the user presses the Close
 // button, openChangeAction(false) runs first, and then the dialog closes in a view transition
 // (`transition`). Escape and a click on the backdrop are dismissals: the browser closes the dialog
-// at once, with the CSS exit, and `onOpenChange` reports it. The readout shows what the Root received.
+// at once, with the CSS exit, and then openChangeAction(false) is told. The readout shows what the Root received.
 export function DialogOrders() {
   const [last, setLast] = useState("(none yet)");
   const record = (open: boolean, { reason, returnValue }: DialogOpenChangeDetails) => {
-    // The synchronous part of an action: this setState is a transition update.
     setLast(`openChangeAction(${open}, "${reason}") returnValue=${JSON.stringify(returnValue)}`);
-  };
-  const recordFact = (open: boolean, { reason, returnValue }: DialogOpenChangeDetails) => {
-    // A fact handler: this setState is urgent.
-    setLast(`onOpenChange(${open}, "${reason}") returnValue=${JSON.stringify(returnValue)}`);
   };
   return (
     <>
@@ -58,7 +53,7 @@ export function DialogOrders() {
         {["1042", "1043"].map((id) => (
           <li key={id} className="demo-row">
             Order #{id}
-            <Dialog.Root defaultOpen={false} openChangeAction={record} onOpenChange={recordFact}>
+            <Dialog.Root defaultOpen={false} openChangeAction={record}>
               <Dialog.Trigger className="demo-button">
                 {({ pending }) => (
                   <>

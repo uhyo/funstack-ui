@@ -183,7 +183,7 @@ export function TreePage() {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, TreeValueChangeDetails> ("single"), or ChangeAction<V[], TreeMultipleValueChangeDetails<V>> ("multiple")',
             description:
-              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the `ActionErrorProvider`. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"`. There is no `valid`, because a Tree is not a form control. ' +
               ACTION_WAITS,
           },
           {
@@ -501,31 +501,10 @@ export function TreePage() {
           "The Rows show the optimistic state in `data-open`, `data-selected` and `aria-selected`. A Row has `data-pending` until its change is committed. If an open is rolled back, a selection that is also pending is not affected, and the other way round."
         }
       >
-        <h4>What happens when a branch opens</h4>
-        <ol>
-          <li>
-            <strong>
-              With a <code>{"<Suspense>"}</code> in the Group:
-            </strong>{" "}
-            the user presses ArrowRight on "lib". The chevron turns, and the Group opens with the{" "}
-            <code>Tree.Status</code> row. When the files have arrived, ArrowRight moves to the first
-            one.
-          </li>
-          <li>
-            <strong>
-              Without a <code>{"<Suspense>"}</code>:
-            </strong>{" "}
-            the chevron turns, and the Row has <code>data-pending</code>. The branch opens when its
-            children are ready. ArrowLeft in the meantime cancels the open.
-          </li>
-          <li>
-            <strong>
-              If <code>openChangeAction</code> rejects
-            </strong>
-            , the chevron turns back and the branch closes. If the focus was inside, it moves to the
-            Row of the branch.
-          </li>
-        </ol>
+        <p>
+          ArrowLeft cancels an open that is still pending. If <code>openChangeAction</code> rejects,
+          the branch closes, and a focus inside it moves to the Row of the branch.
+        </p>
       </BehaviourSection>
 
       <BehaviourSection
