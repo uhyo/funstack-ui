@@ -70,6 +70,14 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   takes the transition path (`takesEventPath`), and a write of the urgent path that must be an
   ordinary update waits until the callback has returned (`afterScope`).
 - `writes` counts the dispatches written at once. It is in the contexts of CheckboxGroup and RadioGroup, whose members must render after every dispatch to put `checked` back (a form reset).
+- **Patches**: `usePatches` (`use-patches.ts`) is `useOptimistic` for the list of patches of
+  `useControllableAction` and TagGroup, without one flaw. A render of React can be under way when
+  an action settles: an earlier transition whose data has just loaded is rendered together with the
+  action's own. That render drops the optimistic update and does not have what the action wrote
+  at its end, so the old value comes back on screen, until whatever that transition loads next has
+  arrived, and the next change is made on it. `hold` therefore keeps the patch in a state of
+  the same transition as well, and `release`, in the task of the write, takes it out: a render without
+  the write shows the patch. While a patch is `held` its owner is pending.
 - **Turns** (conventions 2.5): one module of `internal/action/` keeps, per owner, whether a
   call is unsettled and which dispatches wait (`"newest"`: a new one replaces the waiting one,
   which resolves as replaced; `"all"`: first in, first out). `useControllableAction` uses it
@@ -483,6 +491,7 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
+    use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler

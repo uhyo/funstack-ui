@@ -27035,3 +27035,18 @@ Field now. MultiSelect and the other controls render their constraint in the com
 
 No existing row changed. New: `field/error-at-change.browser.test.tsx`, ten controls, with real clicks and keys:
 no error in any commit of a valid pick, not only at the end.
+
+## 2026-12-30, #329: the old value came back when an action settled during a render
+
+`dev/329c-1`. Seen in trial 13: a removed tag came back in a multiple Combobox, and the next removal was made on
+it, so the server got it again. internal-hooks.md 3.4, "Patches".
+
+- **Cause**: a render of an earlier transition (a reload after the save before) that is under way when the action
+  settles. React drops the optimistic update in it and leaves out the updates made since it began. Plain
+  `useOptimistic` does the same.
+- **Every owner with an optimistic value was concerned**, also with a single value, controlled or not, and
+  TagGroup. It needs an app that reloads after a save and a render long enough to be interrupted.
+- The `data-pending` of a pure trigger can end early in such a render. It has no value that could be wrong, so it is
+  left as it is.
+
+New rows: `internal/action/use-patches.browser.test.tsx` (cases and a model with random saves and reloads).

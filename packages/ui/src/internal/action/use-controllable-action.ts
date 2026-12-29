@@ -7,7 +7,6 @@ import {
   useDeferredValue,
   useInsertionEffect,
   useMemo,
-  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -31,6 +30,7 @@ import type { KeepDraftRecord } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
+import { usePatches } from "./use-patches.js";
 import { useTurns } from "./use-turns.js";
 import { useModeWarnings } from "../use-dev-warning.js";
 import { arraysEqual, setsEqual } from "../value-set.js";
@@ -359,8 +359,6 @@ function showControlled<T, Details>(
   return { value, waiting, answered };
 }
 
-const NOTHING: readonly never[] = [];
-
 /** Applies `changes`, which are in dispatch order, to `base`. */
 function applyChanges<T, Details>(
   base: T,
@@ -445,13 +443,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       ? committed
       : deferredCommitted;
   // The patches of the dispatches in flight, collected rather than reduced one by one: a patch
-  // whose change is over (`through`, `out`) must be left out although React still holds it. The
-  // passthrough is a constant: an object made per render would defeat React's bailout of a render
-  // whose state did not change, which an inline ref turns into an update loop.
-  const [patches, addPatch] = useOptimistic(
-    NOTHING as readonly Change<T, Details>[],
-    (prev, patch: Change<T, Details>) => [...prev, patch],
-  );
+  // whose change is over (`through`, `out`) must be left out although React still holds it.
+  const { patches, held, add: addPatch, hold, release } = usePatches<Change<T, Details>>();
   const shown = patches.length === 0 ? patches : live(patches, internal.through);
   const requests =
     isControlled && shown.length > 0 ? showControlled(committed, shown, reducer) : null;
@@ -479,7 +472,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   const waited =
     (last === undefined && !Object.is(committed, deferred) ? internal.waited : last?.wait) ?? null;
   const pending =
-    transitionPending || requests?.waiting === true || !Object.is(committed, deferred);
+    transitionPending || held || requests?.waiting === true || !Object.is(committed, deferred);
   // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
   // gives the transition types of an urgent-path dispatch a transition to ride on.
   const [, setTypeTick] = useState(0);
@@ -703,8 +696,10 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         return;
       }
 
+      let holding = false;
       const leave = (): void => {
         inFlight.current = inFlight.current.filter(({ id }) => id !== change.id);
+        if (holding) release(change);
       };
       inFlight.current = [...inFlight.current, change];
 
@@ -854,7 +849,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       // The transition path, the event path once the action returned a promise, and the wait.
       const run = async (): Promise<void> => {
         for (const type of types) addTransitionType(type);
-        addPatch(change);
+        hold(change);
+        holding = true;
         if (turn === undefined) return act();
         const begin = await turn;
         // `null`: replaced by a newer dispatch, dropped by a fact, or called without this
@@ -872,6 +868,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       inEffect,
       repeatsLast,
       addPatch,
+      hold,
+      release,
       connected,
       report,
     ],
