@@ -34,33 +34,6 @@ export function TextFieldPage() {
         <TextFieldRename />
       </Example>
 
-      <Callout kind="note" title="A save that fails: keep the text, or roll it back">
-        <p>Decide what the user sees when a save fails:</p>
-        <ul>
-          <li>
-            <strong>Keep the text</strong>, with <code>details.keepDraft()</code>. A throw keeps it
-            too. This is usually the better choice, because the user does not lose what they wrote.
-            The text stays on screen, marked with <code>data-unsaved</code>. The commit key tries
-            again, and Escape gives up.
-          </li>
-          <li>
-            <strong>Roll it back</strong>, with <code>details.reject()</code>. The field shows the
-            saved text again. Use this for text that must not stay.
-          </li>
-        </ul>
-        <p>
-          In both cases, also tell the user with a toast (
-          <a href="#a-save-that-fails">A save that fails</a>).
-        </p>
-        <CodeBlock>{`valueCommitAction={async (next, details) => {
-  const result = await saveNotes(id, next);
-  if (!result.ok) {
-    toast({ type: "error", title: "Could not save your notes" });
-    details.keepDraft("Not saved. Press Enter to try again.");   // the message: inside a Field
-  }
-}}`}</CodeBlock>
-      </Callout>
-
       <BehaviourIndex />
 
       <h3 id="anatomy">Anatomy</h3>
@@ -137,16 +110,10 @@ export function TextFieldPage() {
           <code>validate</code>. Your action needs no check for it.
         </li>
         <li>
-          <strong>Invalid text stays a draft.</strong> The text stays on screen with the Field's
-          error and <code>data-unsaved</code>, and the saved text does not change. A second blur or
-          Enter without an edit does nothing. When the user corrects the text and commits, it is
-          saved as usual. Escape, a form reset, <code>disabled</code> and <code>readOnly</code> drop
-          the draft. This is the same in a controlled field.
-        </li>
-        <li>
-          <strong>Text that becomes valid without an edit is saved.</strong> For example, an end
-          date is refused because it is before the start date. When the user then corrects the start
-          date, both are saved, and the error goes away.
+          <strong>Invalid text stays a draft</strong>, also in a controlled field. The text stays on
+          screen with the Field's error and <code>data-unsaved</code>. It is saved when the user
+          corrects it and commits, or when it becomes valid because another field changed. Escape, a
+          form reset, <code>disabled</code> and <code>readOnly</code> drop the draft.
         </li>
         <li>
           <strong>A form reset to an invalid text saves nothing.</strong> For example, a{" "}
@@ -193,6 +160,13 @@ export function TextFieldPage() {
           ],
         ]}
       />
+      <CodeBlock>{`valueCommitAction={async (next, details) => {
+  const result = await saveNotes(id, next);
+  if (!result.ok) {
+    toast({ type: "error", title: "Could not save your notes" });
+    details.keepDraft("Not saved. Press Enter to try again.");   // the message: inside a Field
+  }
+}}`}</CodeBlock>
       <ul>
         <li>
           <strong>To try again</strong>, the user presses the commit key. Leaving the field without
@@ -212,17 +186,15 @@ export function TextFieldPage() {
           usually left the field, so show a toast as well.
         </li>
         <li>
-          <strong>An action that catches its error must call one of the two</strong>, before it
-          settles. Otherwise it resolves, and an uncontrolled field takes the text as saved.
+          <strong>An action that catches its error must call one of the two</strong>. Otherwise the
+          text counts as saved.
         </li>
         <li>
           <strong>If the user types while the save runs</strong>, the new draft stays on screen. It
           is committed at the next blur or commit key.
         </li>
         <li>
-          <strong>A second commit while the first runs</strong> replaces it. The two requests may
-          reach your server in the wrong order. If this matters, abort the first or run them one
-          after the other.
+          <strong>A second commit while the first runs</strong> is saved when the first has ended.
         </li>
       </ul>
 
@@ -301,7 +273,7 @@ export function TextFieldPage() {
           "`value`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`. Inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (merged with yours) and `data-invalid`. Other handlers pass through, such as `onInput` and `onFocus`."
         }
         note={
-          '`TextFieldValueCommitDetails` is `{ reason, valid, event }`. `reason` is `"activate"` for a commit by the user. It is `"platform"` for a form reset, and for a text typed before hydration, which has no `event`. `valid` is `true` if the field is valid with the committed text. A Server Function receives `{ reason, valid }`. A field without an accessible name logs a warning in development. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`.'
+          '`TextFieldValueCommitDetails` is `{ reason, event }`. `reason` is `"activate"` for a commit by the user. It is `"platform"` for a form reset, and for a text typed before hydration, which has no `event`. A field without an accessible name logs a warning in development. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`.'
         }
       />
 

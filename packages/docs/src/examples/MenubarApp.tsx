@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, use, useState } from "react";
+import { use, useState } from "react";
 import { Menu } from "@funstack/ui/menu";
 import { Menubar } from "@funstack/ui/menubar";
 import { fakeSave, sleep } from "./fake-api.js";
@@ -45,7 +45,7 @@ export function MenubarApp() {
             <Menu.Item
               action={async () => {
                 await fakeSave("the file", { ms: 1200 });
-                startTransition(() => did("Saved"));
+                did("Saved");
               }}
             >
               Save

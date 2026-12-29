@@ -121,7 +121,7 @@ export function CheckboxPage() {
             name: "checkedChangeAction",
             type: "ChangeAction<boolean, CheckboxCheckedChangeDetails>",
             description:
-              'Called with the next checked state. Runs in the Checkbox\'s transition. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `details.valid` is `true` if the Checkbox is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
+              'Called with the next checked state. Runs in the Checkbox\'s transition. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-details#reason)). `details.valid` is `true` if the Checkbox is valid with the next state. The action is also called if it is not ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {
@@ -291,7 +291,7 @@ export function CheckboxPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'The browser changes a native `<input>` before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`. `indeterminate` is [decided by your code alone](/concepts/browser-owned-state#consumer-owned): the library writes it to the DOM after every commit, except while an action is pending.'
+          'The browser changes a native `<input>` before any JavaScript runs. A form reset and clicks before hydration are dispatched with `reason: "platform"`. `indeterminate` is [decided by your code alone](/concepts/browser-owned-state#native-inputs): the library writes it to the DOM after every commit, except while an action is pending.'
         }
       />
 

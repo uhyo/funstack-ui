@@ -152,7 +152,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
       </p>
       <p>
         To show the failure in the toast itself, catch the error and update the toast. Then call{" "}
-        <a href="/concepts/action-props#reject">
+        <a href="/concepts/action-errors#reject">
           <code>details.reject()</code>
         </a>
         , because an action that resolves closes the toast:
@@ -183,7 +183,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
       </Example>
       <p>
         <code>onClose</code> is a{" "}
-        <a href="/concepts/action-props#on-handler">handler, not an action</a>. It is not awaited,
+        <a href="/concepts/action-details#on-handler">handler, not an action</a>. It is not awaited,
         and may be a Server Function. If it rejects, the error goes to <code>reportError</code>. To
         show a failure to the user, catch it yourself:
       </p>
@@ -333,7 +333,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
             name: "onClose",
             type: "UrgentHandler<ToastCloseDetails>",
             description:
-              'A [handler](/concepts/action-props#on-handler) that is called once when the toast closes, and is not awaited. `details.reason` is `"activate"`, `"dismiss"` or `"timeout"`. It may return a promise or be a Server Function. A rejection goes to `reportError`. Not called when the Viewport unmounts.',
+              'A [handler](/concepts/action-details#on-handler) that is called once when the toast closes, and is not awaited. `details.reason` is `"activate"`, `"dismiss"` or `"timeout"`. It may return a promise or be a Server Function. A rejection goes to `reportError`. Not called when the Viewport unmounts.',
           },
           {
             name: "announce",

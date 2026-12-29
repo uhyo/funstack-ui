@@ -64,7 +64,7 @@ export function TabsPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled selected value. `null` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled selected value. `null` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -149,7 +149,7 @@ export function TabsPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this tab selects; unique within the Root. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this tab selects; unique within the Root. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",
@@ -181,7 +181,7 @@ export function TabsPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The tab this panel belongs to. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The tab this panel belongs to. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "keepMounted",

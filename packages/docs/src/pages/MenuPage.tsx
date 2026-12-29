@@ -116,7 +116,7 @@ export function MenuPage() {
         If the action rejects, the menu stays open, and the error goes to the{" "}
         <a href="/concepts/action-errors">ActionErrorProvider</a>. To show your own message instead,
         call{" "}
-        <a href="/concepts/action-props#reject">
+        <a href="/concepts/action-errors#reject">
           <code>details.reject()</code>
         </a>{" "}
         in the action. The menu then stays open too, and a CheckboxItem or RadioItem returns to its
@@ -238,14 +238,14 @@ export function MenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Without an `onOpenChange`, it is also told about a dismissal, when the menu has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
+              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it, without `flushSync`. If it returns a promise, the menu stays closed until the promise settles. If you keep `open`, the menu is shown again. A rejection goes to `reportError`. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it also hears the opens by the Trigger and the closes by the Trigger or an item, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "loop",
@@ -288,9 +288,9 @@ export function MenuPage() {
       </h4>
       <p>
         A <code>{"<button popovertarget>"}</code>.{" "}
-        <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a> explains what
-        the browser does for it. A Root has one Trigger, which is the anchor of the menu and gets
-        the focus back.
+        <a href="/components/popover#triggers">Triggers of a popup</a> explains what the browser
+        does for it. A Root has one Trigger, which is the anchor of the menu and gets the focus
+        back.
       </p>
       <PropsTable
         rows={[
@@ -451,7 +451,7 @@ export function MenuPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled value. `null` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled value. `null` selects nothing, and `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -487,7 +487,7 @@ export function MenuPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this item selects. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this item selects. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           ...itemRows(
             "MenuRadioItemState",
@@ -558,7 +558,7 @@ export function MenuPage() {
           ["`data-open`", "Trigger, SubmenuTrigger", "The optimistic open state of the Root."],
           [
             "`aria-expanded`",
-            "Trigger, SubmenuTrigger, only when it is no [invoker](/concepts/browser-owned-state#popup-triggers), such as a link or a disabled SubmenuTrigger",
+            "Trigger, SubmenuTrigger, only when it is no [invoker](/components/popover#triggers), such as a link or a disabled SubmenuTrigger",
             "Whether the menu is shown. A `<button>` has no such attribute, because the browser exposes the state.",
           ],
           [
@@ -688,8 +688,8 @@ export function MenuPage() {
         <li>
           <strong>ARIA.</strong> The Trigger and the SubmenuTrigger have{" "}
           <code>{'aria-haspopup="menu"'}</code>, and the browser exposes their expanded state (
-          <a href="/concepts/browser-owned-state#popup-triggers">Triggers of a popup</a>). The Popup
-          has <code>{'role="menu"'}</code>, and its trigger names it.
+          <a href="/components/popover#triggers">Triggers of a popup</a>). The Popup has{" "}
+          <code>{'role="menu"'}</code>, and its trigger names it.
         </li>
       </ul>
 

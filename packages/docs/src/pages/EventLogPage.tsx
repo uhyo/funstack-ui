@@ -137,7 +137,7 @@ export function EventLogPage() {
       <h3 id="why">Why not an action prop</h3>
       <p>
         An action prop is the wrong place for a log. It{" "}
-        <a href="/concepts/action-props#no-action">puts the change in a transition</a>, and the
+        <a href="/concepts/action-props#await-only">puts the change in a transition</a>, and the
         component awaits what the action returns. For example, a menu whose{" "}
         <code>openChangeAction</code> sends a log request and returns its promise does not open
         until the request has finished.

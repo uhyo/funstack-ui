@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Field } from "@funstack/ui/field";
 import { MultiSelect } from "@funstack/ui/multi-select";
@@ -35,7 +35,7 @@ export function MultiSelectForm() {
       action={async (formData) => {
         await fakeSave("the schedule");
         const days = formData.getAll("days").map(String);
-        startTransition(() => setPosted(days));
+        setPosted(days);
       }}
     >
       <Field.Root name="days" required className="demo-stack">

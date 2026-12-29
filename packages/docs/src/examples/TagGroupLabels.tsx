@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import type { CSSProperties } from "react";
 import { TagGroup } from "@funstack/ui/tag-group";
 import { fakeSave } from "./fake-api.js";
@@ -33,7 +33,7 @@ export function TagGroupLabels() {
         removeAction={async (id) => {
           const label = labels.find((l) => l.id === id)!;
           await fakeSave(`removing "${label.name}"`, { fail });
-          startTransition(() => setLabels((prev) => prev.filter((l) => l.id !== id)));
+          setLabels((prev) => prev.filter((l) => l.id !== id));
         }}
       >
         <TagGroup.Label className="demo-field">Labels</TagGroup.Label>

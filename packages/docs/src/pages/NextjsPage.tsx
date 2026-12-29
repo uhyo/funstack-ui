@@ -222,7 +222,7 @@ export function TextStyles({ initial }: { initial: string[] }) {
         A thrown error is still right for "something went wrong". For a failure that the user should
         read, return it as a result. Wrap the Server Function on the client, show the message, and
         call{" "}
-        <a href="/concepts/action-props#reject-server">
+        <a href="/concepts/action-errors#reject-server">
           <code>details.reject()</code>
         </a>
         . The control then rolls back, and nothing else is reported.

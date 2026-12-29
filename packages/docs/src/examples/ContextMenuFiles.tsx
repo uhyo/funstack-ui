@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Menu } from "@funstack/ui/menu";
 import { fakeSave } from "./fake-api.js";
 
@@ -23,7 +23,6 @@ const initialFiles: readonly File[] = [
 export function ContextMenuFiles() {
   const [files, setFiles] = useState(initialFiles);
   const [log, setLog] = useState("Right-click a row, or use its ⋯ button.");
-  // Plain updates: an action's synchronous part already runs in the item's transition.
   const remove = (id: string) => setFiles((f) => f.filter((x) => x.id !== id));
   const rename = (id: string) =>
     setFiles((f) => f.map((x) => (x.id === id ? { ...x, name: `Renamed ${x.name}` } : x)));
@@ -67,11 +66,8 @@ export function ContextMenuFiles() {
                     <Menu.Item
                       action={async () => {
                         await fakeSave("the archive", { ms: 1200 });
-                        // After an await: wrap the updates in startTransition (React limitation).
-                        startTransition(() => {
-                          remove(file.id);
-                          setLog(`Archived ${file.name}.`);
-                        });
+                        remove(file.id);
+                        setLog(`Archived ${file.name}.`);
                       }}
                     >
                       {({ pending }) => (pending ? "Archiving…" : "Archive")}

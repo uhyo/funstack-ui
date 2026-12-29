@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 import { NumberField } from "@funstack/ui/number-field";
@@ -17,7 +17,7 @@ export function NumberFieldField() {
       autoReset={false}
       action={async (formData) => {
         await fakeSave("the order");
-        startTransition(() => setSaved(String(formData.get("quantity"))));
+        setSaved(String(formData.get("quantity")));
       }}
     >
       <Field.Root name="quantity" className="demo-fieldset">

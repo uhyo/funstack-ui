@@ -32,7 +32,7 @@ export function stylingProps(state: string): PropRow[] {
  * it with `inline()` in a JSX one.
  */
 export const ACTION_WAITS =
-  "The change waits for a promise that this action returns, and [not for other pending actions](/concepts/action-props#pending-actions-hold-transitions). Don't add it only to log: use the [event log](/concepts/event-log) or see [Logging without waiting](/concepts/action-props#logging).";
+  "The change [waits for a promise](/concepts/action-props#await-only) that this action returns.";
 
 /** The opening sentence of every `render` row. */
 export function renderDescription(element: string): string {

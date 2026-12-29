@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { RadioGroup } from "@funstack/ui/radio-group";
 import type { RadioGroupValueChangeDetails } from "@funstack/ui/radio-group";
@@ -40,7 +40,7 @@ export function RadioGroupForm() {
       action={async (formData) => {
         await fakeSave("the order");
         const size = formData.get("size");
-        startTransition(() => setOrdered(typeof size === "string" ? size : null));
+        setOrdered(typeof size === "string" ? size : null);
       }}
     >
       <RadioGroup.Root

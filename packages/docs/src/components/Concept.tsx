@@ -66,10 +66,15 @@ export const behaviourSections = [
   {
     id: "optimistic-and-pending",
     title: "Optimistic and pending",
-    concept: "Pending & optimistic state",
+    concept: "Pending, optimistic state and Suspense",
     href: "/concepts/pending-and-optimistic",
   },
-  { id: "suspense", title: "Suspense", concept: "Suspense", href: "/concepts/suspense" },
+  {
+    id: "suspense",
+    title: "Suspense",
+    concept: "Pending, optimistic state and Suspense",
+    href: "/concepts/pending-and-optimistic#suspense",
+  },
   {
     id: "browser-owned-state",
     title: "Browser-owned state",

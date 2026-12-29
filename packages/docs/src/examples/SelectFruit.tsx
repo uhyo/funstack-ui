@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Select } from "@funstack/ui/select";
 import { fakeSave } from "./fake-api.js";
 
@@ -30,7 +30,7 @@ export function SelectFruit() {
         defaultValue=""
         valueChangeAction={async (next) => {
           await fakeSave(`fruit=${next}`);
-          startTransition(() => setSaved(next));
+          setSaved(next);
         }}
       >
         <Select.Trigger className="demo-select-button">

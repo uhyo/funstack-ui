@@ -224,7 +224,7 @@ import { Form } from "@funstack/ui/form";
           invalid value too. <code>details.valid</code> is then <code>false</code>, and an action
           that saves must check it: <code>if (!details.valid) return;</code>. An uncontrolled
           control keeps the value. For example, the user can clear a <code>required</code> checkbox.
-          See <a href="/concepts/action-props#details-valid">details.valid</a>.
+          See <a href="/concepts/action-details#valid">details.valid</a>.
         </li>
       </ul>
 
@@ -238,12 +238,8 @@ import { Form } from "@funstack/ui/form";
         it becomes the error of the field, and a screen reader reads it when the user comes back.
       </p>
       <p>
-        The message goes away at the next edit, when the user tries again, and when the text is
-        dropped, for example with Escape. It does not block the form, and the focus does not move.
-      </p>
-      <p>
-        Show a toast as well. The save usually fails after the user has left the field, and a{" "}
-        <code>Field.Error</code> is not announced by itself.
+        The message goes away at the next edit. It does not block the form. Show a toast as well,
+        because the user has usually left the field when the save fails.
       </p>
       <CodeBlock>{`<Field.Root name="displayName">
   <Field.Label>Display name</Field.Label>
@@ -334,9 +330,8 @@ import { Form } from "@funstack/ui/form";
           <strong>
             Give a form that switches to another record a <code>key</code>
           </strong>
-          , such as <code>{"key={record.id}"}</code>. Without it, a submit for the new record with
-          the same data as the pending one is ignored as a double click. The id in the form data,
-          for example in a hidden input, prevents that too.
+          , such as <code>{"key={record.id}"}</code>. See{" "}
+          <a href="/concepts/action-props#key">Another record, another key</a>.
         </li>
         <li>
           <strong>

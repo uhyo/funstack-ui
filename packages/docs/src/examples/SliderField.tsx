@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 import { Slider } from "@funstack/ui/slider";
@@ -17,7 +17,7 @@ export function SliderField() {
       autoReset={false}
       action={async (formData) => {
         await fakeSave("the price range");
-        startTransition(() => setSaved(formData.getAll("price").join(" – ")));
+        setSaved(formData.getAll("price").join(" – "));
       }}
     >
       <Field.Root

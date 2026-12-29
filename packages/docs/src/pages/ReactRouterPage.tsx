@@ -327,10 +327,9 @@ function GeneralForm({ displayName }: { displayName: string }) {
 
       <h3 id="refetch">Refetch timing and optimistic lists</h3>
       <p>
-        After a save through <code>fetch</code>, start the revalidation yourself, and do it{" "}
-        <a href="/concepts/action-props#refetch-after">after the action has settled</a>. A refetch
-        inside the action would make every held transition wait for its data as well. Call{" "}
-        <code>useRevalidator().revalidate()</code> in a <code>setTimeout</code>.
+        After a save through <code>fetch</code>, start the revalidation yourself, after the action
+        has settled. A refetch inside the action would make every held transition wait for its data
+        as well. Call <code>useRevalidator().revalidate()</code> in a <code>setTimeout</code>.
       </p>
       <p>
         A list that hides an item while its removal is saved then has a gap. The optimistic value
@@ -353,7 +352,7 @@ function GeneralForm({ displayName }: { displayName: string }) {
           The user archives a row from the row's own menu. While the save runs, the row is marked as
           busy and not removed, because removing it would unmount the open menu. The menu stays open
           until the save succeeds. On a failure,{" "}
-          <a href="/concepts/action-props#reject">
+          <a href="/concepts/action-errors#reject">
             <code>details.reject()</code>
           </a>{" "}
           keeps it open, so the user can try again.

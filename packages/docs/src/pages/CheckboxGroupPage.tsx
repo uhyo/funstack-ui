@@ -1,5 +1,4 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { Callout } from "../components/Callout.js";
 import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
@@ -94,7 +93,7 @@ export function CheckboxGroupPage() {
         <code>value</code> and <code>defaultValue</code> are arrays, but the group treats them as
         sets: the order does not matter, and duplicates are ignored. The <code>next</code> value is
         always a new array, in the document order of the Items. See{" "}
-        <a href="/concepts/action-props#multiple-values">Several values</a>.
+        <a href="/concepts/action-details#several-values">Several values</a>.
       </p>
       <p>
         <code>details.added</code> and <code>details.removed</code> say what changed. A click on an
@@ -104,36 +103,17 @@ export function CheckboxGroupPage() {
       <p>
         The saves of a group run{" "}
         <a href="/concepts/action-props#overlapping-actions">one at a time</a>, in the user's order.
-        An action can therefore save <code>next</code> as a whole, or save <code>added</code> and{" "}
-        <code>removed</code>.
+        Save <code>next</code> as a whole:
       </p>
-      <Callout title="Saving the diff? A form reset is the exception">
-        <p>
-          A form reset replaces the whole value. Check for{" "}
-          <code>{'details.event?.type === "reset"'}</code>, and save <code>next</code> as a whole.
-          In that case, <code>added</code> and <code>removed</code> can even be empty:
-        </p>
-        <CodeBlock>{`valueChangeAction={async (next, details) => {
-  if (details.reason === "platform" && details.event?.type === "reset") await saveAll(next);
-  else await save(details.added, details.removed);
+      <CodeBlock>{`valueChangeAction={async (next) => {
+  await saveToppings(next);
+  setToppings(next);
 }}`}</CodeBlock>
-      </Callout>
-      <Callout title="Applying added and removed? Use an updater">
-        <p>
-          Your action is the one from the moment of the user's change, and so is the state that it
-          reads. Another change may have been saved since, so build the new state from the previous
-          one:
-        </p>
-        <CodeBlock>{`valueChangeAction={async (_next, { added, removed }) => {
-  await save(added, removed);
-  startTransition(() =>
-    setToppings((prev) => [
-      ...prev.filter((v) => !removed.includes(v)),
-      ...added.filter((v) => !prev.includes(v)),
-    ]),
-  );
-}}`}</CodeBlock>
-      </Callout>
+      <p>
+        If you save <code>added</code> and <code>removed</code> instead, a form reset is an
+        exception. It replaces the whole value, and both can be empty. If
+        <code>{'details.event?.type === "reset"'}</code>, save <code>next</code>.
+      </p>
 
       <h3 id="props">Props</h3>
       <h4>
@@ -145,7 +125,7 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "readonly V[]",
             description:
-              "Controlled checked values; `[]` checks nothing. `undefined` means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-props#multiple-values)). `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled checked values; `[]` checks nothing. `undefined` means uncontrolled. The order does not matter, and duplicates are ignored ([Several values](/concepts/action-details#several-values)). `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -158,7 +138,7 @@ export function CheckboxGroupPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], CheckboxGroupValueChangeDetails<V>>",
             description:
-              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-props#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
+              'Runs in the Root\'s transition when the set changes. May be a Server Function. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, added, removed, valid, event }`. `reason` is `"activate"` for a click on an Item or a Parent. It is `"platform"` for a form reset or a change found at hydration ([details.reason](/concepts/action-details#reason)). `valid` is `true` if the group is valid with the next set ([details.valid](/components/field#details-valid)). ' +
               ACTION_WAITS,
           },
           {
@@ -239,7 +219,7 @@ export function CheckboxGroupPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this box contributes when checked; unique within the Root. Submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",
@@ -278,7 +258,7 @@ export function CheckboxGroupPage() {
             name: "values",
             type: "readonly V[]",
             description:
-              "Required. The values that this Parent controls, usually those of all Items. It leaves a value alone if its Item is disabled (see [Click cycle](#click-cycle)). Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The values that this Parent controls, usually those of all Items. It leaves a value alone if its Item is disabled (see [Click cycle](#click-cycle)). Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",

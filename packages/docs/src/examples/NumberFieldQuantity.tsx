@@ -1,12 +1,12 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { NumberField } from "@funstack/ui/number-field";
 import { fakeSave } from "./fake-api.js";
 
 // A cart line. Type a number (committed on blur or Enter), use the arrow keys, or press and hold
 // a button: valueCommitAction saves once, at the end (800 ms, with data-pending on the Root, the Input
-// and the pressed button). The state changes only when the save succeeds. If it fails, the field
-// shows the old quantity again.
+// and the pressed button). If the save fails, the number stays
+// in the field as unsaved, and Enter tries again.
 export function NumberFieldQuantity() {
   const [fail, setFail] = useState(false);
   const [quantity, setQuantity] = useState<number | null>(1);
@@ -23,12 +23,8 @@ export function NumberFieldQuantity() {
         min={1}
         max={99}
         valueCommitAction={async (next) => {
-          try {
-            await fakeSave(`quantity ${next}`, { fail });
-            startTransition(() => setQuantity(next));
-          } catch {
-            // The state did not change, so the field shows the old quantity again.
-          }
+          await fakeSave(`quantity ${next}`, { fail });
+          setQuantity(next);
         }}
       >
         {({ pending }) => (

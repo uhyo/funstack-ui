@@ -1,5 +1,5 @@
 "use client";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { fakeSave } from "./fake-api.js";
 
@@ -16,7 +16,7 @@ export function ButtonSave() {
           className="demo-btn"
           action={async () => {
             await fakeSave("the draft", { ms: 1200 });
-            startTransition(() => setSaved((s) => s + 1));
+            setSaved((s) => s + 1);
           }}
         >
           {({ pending }) => (

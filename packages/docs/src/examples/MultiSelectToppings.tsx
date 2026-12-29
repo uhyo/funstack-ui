@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, startTransition, use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { MultiSelect } from "@funstack/ui/multi-select";
 import { fakeSave, sleep } from "./fake-api.js";
 
@@ -59,22 +59,16 @@ function ToppingOptions() {
 // option, the listbox stays open, and each pick is its own save with the option `data-pending`.
 // A failed save rolls back that pick only.
 export function MultiSelectToppings() {
-  const [saved, setSaved] = useState<string[]>(["ham", "olive"]);
+  const [saved, setSaved] = useState<readonly string[]>(["ham", "olive"]);
   const [fail, setFail] = useState(false);
   return (
     <div className="demo-stack">
       <MultiSelect.Root
         name="toppings"
         defaultValue={["ham", "olive"]}
-        valueChangeAction={async (_next, { added, removed }) => {
-          // Persist the diff, not `next`: an earlier pick may still fail.
-          await fakeSave(`+${added.join(",")} -${removed.join(",")}`, { fail });
-          startTransition(() =>
-            setSaved((prev) => [
-              ...prev.filter((v) => !removed.includes(v)),
-              ...added.filter((v) => !prev.includes(v)),
-            ]),
-          );
+        valueChangeAction={async (next) => {
+          await fakeSave(next.join(", "), { fail });
+          setSaved(next);
         }}
       >
         <MultiSelect.Label className="demo-field">Toppings</MultiSelect.Label>

@@ -71,7 +71,7 @@ export function RadioGroupPage() {
             name: "value",
             type: "V | null",
             description:
-              "Controlled checked value; `null` checks nothing. `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-props#typed-values).",
+              "Controlled checked value; `null` checks nothing. `undefined` means uncontrolled. `V` is the type of the value: see [Typed values](/concepts/action-details#typed-values).",
           },
           {
             name: "defaultValue",
@@ -162,7 +162,7 @@ export function RadioGroupPage() {
             name: "value",
             type: "V",
             description:
-              "Required. The value this radio checks, unique within the Root; submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-props#typed-values)).",
+              "Required. The value this radio checks, unique within the Root; submitted as the form value. Any string is accepted unless you pass a type argument ([Typed values](/concepts/action-details#typed-values)).",
           },
           {
             name: "disabled",
