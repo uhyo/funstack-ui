@@ -235,7 +235,6 @@ export const gridMultipleDriver: ValueActionDriver<string[], GridMultipleValueCh
   transitionProp: false,
   props: { value: "value", defaultValue: "defaultValue" },
   commit: patchCommit,
-  orderIndependentCommit: true,
   withoutFirstGesture: [],
   format: (v) => [...v].sort().join(","),
   transitionTypes: [

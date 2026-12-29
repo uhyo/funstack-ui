@@ -83,7 +83,18 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   dispatch takes the path of a dispatch made now (below; the count without its own entry), with
   the action of the latest commit, and for a reducer owner with `next` rebuilt from the value,
   the changes that resolved meanwhile, and its own. `adoptFact` resolves every waiting
-  dispatch as replaced. In development a dispatch that has waited 10 seconds warns once per
+  dispatch as replaced.
+  The module is `useTurns` (`use-turns.ts`): `take` and `pass` around a call, `wait` for an act,
+  `drop` for a fact, and `lost` for an owner whose render throws from now on
+  (`useActionErrorReport`'s function returns whether it does): its waiting dispatches end their
+  transitions and are called outside one. `pass` also starts the 1-second timer of 2.5 rule 4,
+  which starts again while a view transition runs and ends with the commit, a fact, or the owner.
+  Two things are for overlays (overlay-open-state.md 3.9.1). The option `skipRepeat`: a dispatch
+  that waited is not called when the call before it has just brought its value about, unless a
+  fact or the parent has taken that value back. The field `waited`: the shown value is that of a
+  dispatch that had to wait, with the committed value it was made from; until a commit has the
+  value, `useOverlayRoot` shows what the user asked for and not the answer to the call before.
+  In development a dispatch that has waited 10 seconds warns once per
   owner.
 - **The pending count** (conventions 2.3.1) is kept where every action prop is called
   (`callAction`): when the consumer's function returned a thenable, the count is incremented
@@ -92,9 +103,11 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   submission's commit when its action returned no promise. The count lives on `globalThis` under a
   registered symbol, so every copy of the library on the page shares it. An action called as
   a fact (3.9.1) does not go through the counting branch.
-- The **drop epoch** and the fact count (`epoch`) are two counters. Both drop optimistic
-  patches, but only a fact makes `deferred` jump to `committed` (below): an urgent-path write
-  that advanced the fact count would skip its own deferred render.
+- **Which patches still show.** The internal state is `{ value, through }`: every change up to the
+  id `through` is in the value or superseded, and its patch is ignored although React still holds
+  it. A failed change of a set, and one that was replaced or dropped, is marked `out` on the patch
+  itself. The fact count (`epoch`) is apart from both: only a fact makes `deferred` jump to
+  `committed` (below), and an urgent write that did would skip its own deferred render.
 - `latestInFlight()` also reports an urgent-path write until a commit contains it (a counter
   set with the write and read back through `useLatest`): a second dispatch in the same task,
   before React rendered the first (StrictMode's re-run of a mount reconciliation), must see
@@ -181,14 +194,15 @@ writing `next` (3.3). A reducer:
 It is called from the platform event's listener (an overlay's `toggle` / `close`), never inside
 a transition, and never calls the action. It:
 
+- drops the dispatches that wait for a turn (conventions 2.5 rule 9);
 - advances the latest-dispatch counter, so no dispatch in flight commits uncontrolled state any
   more and a later rejection of one is reported (2.4);
 - makes `next` the in-flight intent, so `intended()` and the next Trigger click see it;
-- drops the optimistic patches of those dispatches, in the fact's own commit (each patch
-  carries the `epoch` of its dispatch and the render's reducer ignores older ones);
+- drops the optimistic patches of those dispatches, in the fact's own commit (`through`
+  is the id of the fact);
 - writes the committed value urgently in uncontrolled mode, and makes `deferred` equal
   `committed` in that same commit (3.2): the hook returns `committed` as `deferred` while
-  `useDeferredValue(epoch)` lags behind `epoch` (the fact count, not the drop epoch) **and**
+  `useDeferredValue(epoch)` lags behind `epoch` (the fact count) **and**
   `committed` is still the value the fact adopted, so the content regions and the apply effects
   see the fact at once and not one deferred render later. The second condition keeps an
   urgent-path write that lands before the fact's deferred commit deferred itself (content that
@@ -461,10 +475,11 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
+    use-turns.ts          # section 3.4: useTurns(connected, part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
     use-details-log.ts    # useDetailsLog: the facts of a JS-free <details> (Collapsible.Root, Accordion.Item), its `click` and `toggle` listeners only under a provider (conventions 16.8)
-    use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, replay, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
+    use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, absolute reset (combobox.md 15.4); `validOf: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)
     use-form-owner-event.ts # section 3.8; declares FormAssociatedElement

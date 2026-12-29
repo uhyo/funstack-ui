@@ -288,15 +288,14 @@ describe("Popover", () => {
       await act(async () => {
         dispatchLoseInterest(popup(), foreign);
       });
+      expectPending(trigger());
+      await act(async () => opening.resolve());
+      await flushTasks(3);
       expect(action).toHaveBeenCalledTimes(2);
       const [next, details] = action.mock.calls[1]!;
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
       expect(details.event!.type).toBe("loseinterest");
-      expectPending(trigger());
-      // In order, so a controlled parent adopting each resolution ends with `false` too.
-      await act(async () => opening.resolve());
-      await flushTasks(3);
       expectPending(trigger());
       expect(isOpen()).toBe(false);
       await act(async () => closing.resolve());

@@ -110,12 +110,10 @@ export interface ValueActionDriver<V, D extends { readonly event: Event | undefi
    * patches its previous value with `details.added` / `removed` (design 2.3).
    */
   commit?(prev: V, next: V, details: D): V;
-  /** `commit` gives the same result whatever order two overlapping dispatches resolve in. */
-  readonly orderIndependentCommit?: boolean;
   /**
-   * What the component commits, uncontrolled, when gesture 0's action rejects and gesture 1's
-   * resolves (default `values[2]`). A set-valued component commits only the change of gesture 1
-   * on top of `values[0]` (#150).
+   * Set-valued components only, whose every change gets its turn (conventions 2.5): the change of
+   * gesture 1 alone, on `values[0]`. It is what the action receives and what is committed when
+   * gesture 0's action failed. A single-valued component has `values[2]` there.
    */
   readonly withoutFirstGesture?: V;
   /**
@@ -280,6 +278,9 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
   const expectNonePending = (i: number) => {
     for (const el of driver.pendingOn(i)) expectNotPending(el);
   };
+  /** For a value part of which is committed already: an item without a change is not pending. */
+  const expectSomePending = (i: number) =>
+    expect(driver.pendingOn(i).some((el) => el.hasAttribute("data-pending"))).toBe(true);
   /** What the harness commits for the dispatch recorded as `call` on top of `prev`. */
   const commitOf = (prev: V, call: readonly [V, D]) =>
     driver.commit ? driver.commit(prev, call[0], call[1]) : call[0];
@@ -519,237 +520,130 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
       });
     });
 
-    describe("overlapping actions (uncontrolled)", () => {
-      it.each([
-        ["second then first", [1, 0]],
-        ["first then second", [0, 1]],
-      ] as const)("the latest dispatch wins when resolved %s", async (_label, order) => {
-        const ds = sequencedDeferreds(2);
-        const action = vi.fn<ActionFn>(() => ds.next());
-        render(<Harness mode="uncontrolled" action={action} />);
-        const user = setupUser();
+    // Conventions 2.5: one call at a time. A single value: the newest act waits. A set: every change.
+    renderBoth("turns", (mode) => {
+      const set = driver.withoutFirstGesture !== undefined;
 
-        await driver.gesture(user, 0);
-        driver.expectShown(values[1]);
-        expectAllPending(0);
-        await driver.gesture(user, 1);
-        expect(action.mock.calls.map(([next]) => next)).toEqual([values[1], values[2]]);
-        driver.expectShown(values[2]);
-        expectAllPending(1);
-        driver.expectCommitted?.(values[0]);
-
-        for (const i of order) {
-          await act(async () => {
-            ds[i]!.resolve();
-          });
-        }
-        driver.expectShown(values[2]);
-        driver.expectCommitted?.(values[2]);
-        expectNonePending(1);
-        expect(action).toHaveBeenCalledTimes(2);
-        // A parent committing whole values writes them in completion order (so in dispatch order
-        // it ends on the newer one); one that patches (ToggleGroup, CheckboxGroup) ends with both
-        // changes whatever the order.
-        if (order[0] === 0 || driver.orderIndependentCommit) {
-          expect(committed().textContent).toBe(format(values[2]));
-        }
-      });
-
-      it.each([
-        ["before", true],
-        ["after", false],
-      ] as const)(
-        "commits only the settled changes when the older action rejects %s the newer resolves",
-        async (_label, rejectFirst) => {
-          const ds = sequencedDeferreds(2);
-          const errors = errorProbe();
-          render(<Harness mode="uncontrolled" action={() => ds.next()} errors={errors} />);
-          const user = setupUser();
-
-          await driver.gesture(user, 0);
-          await driver.gesture(user, 1);
-          const err = new Error("older save failed");
-          for (const settle of rejectFirst
-            ? [() => ds[0]!.reject(err), () => ds[1]!.resolve()]
-            : [() => ds[1]!.resolve(), () => ds[0]!.reject(err)]) {
-            await act(async () => {
-              settle();
-            });
-          }
-
-          expectReported(errors, err);
-          expectNonePending(1);
-          // The rejected change is not part of the committed value (#150).
-          const settled = driver.withoutFirstGesture ?? values[2];
-          driver.expectShown(settled);
-          driver.expectCommitted?.(settled);
-        },
-      );
-
-      it("drops a change whose action called details.reject(); the newer one is committed", async () => {
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
-        const ds = sequencedDeferreds(2);
-        const errors = errorProbe();
-        let call = 0;
-        render(
-          <Harness
-            mode="uncontrolled"
-            action={(_next, details) => {
-              if (call++ === 0) details.reject();
-              return ds.next();
-            }}
-            errors={errors}
-          />,
-        );
-        const user = setupUser();
-        await driver.gesture(user, 0);
-        await driver.gesture(user, 1);
-        await act(async () => {
-          ds[0]!.resolve();
-        });
-        await act(async () => {
-          ds[1]!.resolve();
-        });
-        expectReported(errors);
-        expect(reportError).not.toHaveBeenCalled();
-        expectNonePending(1);
-        const settled = driver.withoutFirstGesture ?? values[2];
-        driver.expectShown(settled);
-        driver.expectCommitted?.(settled);
-      });
-
-      it("stays pending until every in-flight action settles", async () => {
-        const ds = sequencedDeferreds(2);
-        render(<Harness mode="uncontrolled" action={() => ds.next()} />);
-        const user = setupUser();
-
-        await driver.gesture(user, 0);
-        await driver.gesture(user, 1);
-        await act(async () => {
-          ds[1]!.resolve();
-        });
-        expectAllPending(1);
-        driver.expectShown(values[2]);
-        // One async action scope: nothing commits before every action settled.
-        driver.expectCommitted?.(values[0]);
-
-        await act(async () => {
-          ds[0]!.resolve();
-        });
-        expectNonePending(1);
-        driver.expectShown(values[2]);
-        driver.expectCommitted?.(values[2]);
-      });
-    });
-
-    renderBoth("superseded rejection", (mode) => {
-      function renderGestures(count = 2) {
+      function renderGestures(
+        count: number,
+        props?: Pick<ValueHarnessProps<V, D>, "catchErrors" | "rejectCaught">,
+      ) {
         const errors = errorProbe();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
         const ds = sequencedDeferreds(count);
         const action = vi.fn<ActionFn>(() => ds.next());
-        const view = render(<Harness mode={mode} action={action} errors={errors} />);
-        return { ds, action, errors, reportError, unmount: view.unmount };
+        const view = render(<Harness mode={mode} action={action} errors={errors} {...props} />);
+        const user = setupUser();
+        const nexts = () => action.mock.calls.map(([next]) => next);
+        return { ds, action, nexts, errors, reportError, user, unmount: view.unmount };
       }
 
-      /**
-       * The value the component shows once gesture 1 resolved and gesture 0 rejected: what the
-       * "update on success" parent committed, or what the component commits itself (#150).
-       */
-      const settledWithoutFirst = (call: readonly [V, D]): V =>
-        mode === "controlled"
-          ? commitOf(values[0], call)
-          : (driver.withoutFirstGesture ?? values[2]);
+      it("acts made while a call runs show at once and are called after it", async () => {
+        const { ds, action, nexts, user } = renderGestures(3);
+        for (const i of [0, 1, 2]) {
+          await driver.gesture(user, i);
+          driver.expectShown(values[i + 1]!);
+          if (i < 2) expectAllPending(i);
+        }
+        expect(nexts()).toEqual([values[1]]);
 
-      it.each([
-        ["after the newer resolved", true],
-        ["while the newer is pending", false],
-      ] as const)(
-        "is reported once and changes nothing when the older action rejects %s",
-        async (_label, newerFirst) => {
+        const calls = set ? [values[1], values[2], values[3]] : [values[1], values[3]];
+        for (let call = 0; call < calls.length; call++) {
+          expect(nexts()).toEqual(calls.slice(0, call + 1));
+          driver.expectShown(values[3]);
+          expectSomePending(2);
+          await act(async () => ds[call]!.resolve());
+        }
+        expect(nexts()).toEqual(calls);
+        // `details` are those of the user's act.
+        const { event } = action.mock.calls.at(-1)![1];
+        expect(event?.type).toBe(driver.eventType(2));
+
+        expectNonePending(2);
+        driver.expectShown(values[3]);
+        driver.expectCommitted?.(values[3]);
+        expect(committed().textContent).toBe(format(values[3]));
+      });
+
+      it.each(["throws", "details.reject()", "an AbortError"])(
+        "the running call fails (%s): the act that waits is called without the failed change",
+        async (how) => {
           const consoleError = silenceErrors();
-          const { ds, action, errors, reportError } = renderGestures();
-          const user = setupUser();
-
+          const { ds, nexts, errors, reportError, user } = renderGestures(2, {
+            // The harness catches the error and calls `reject()`; the parent does not adopt.
+            catchErrors: how === "details.reject()",
+            rejectCaught: true,
+          });
+          const err = new Error("save failed");
           await driver.gesture(user, 0);
           await driver.gesture(user, 1);
-          expect(action.mock.calls.map(([next]) => next)).toEqual([values[1], values[2]]);
-
-          if (newerFirst) {
-            await act(async () => {
-              ds[1]!.resolve();
-            });
-            driver.expectShown(values[2]);
-          }
-          const err = new Error("older save failed");
           await act(async () => {
-            ds[0]!.reject(err);
+            ds[0]!.reject(
+              how === "an AbortError" ? new DOMException("cancelled", "AbortError") : err,
+            );
           });
-          expectReported(errors, err);
-          if (!newerFirst) {
-            expectAllPending(1);
-            await act(async () => {
-              ds[1]!.resolve();
-            });
-          }
+          const last = driver.withoutFirstGesture ?? values[2];
+          expect(nexts()).toEqual([values[1], last]);
+          driver.expectShown(last);
+          expectSomePending(1);
+          await act(async () => ds[1]!.resolve());
 
-          // The UI stays and shows the newer action's outcome.
-          expect(driver.queryControl()).not.toBeNull();
-          expectNonePending(1);
-          const newer = commitOf(values[0], action.mock.calls[1]! as [V, D]);
-          expect(committed().textContent).toBe(format(newer));
-          driver.expectShown(settledWithoutFirst(action.mock.calls[1]! as [V, D]));
-          expectReported(errors, err);
+          if (how === "throws") expectReported(errors, err);
+          else expectReported(errors);
           expect(reportError).not.toHaveBeenCalled();
           expect(consoleError).not.toHaveBeenCalled();
+          expect(driver.queryControl()).not.toBeNull();
+          expectNonePending(1);
+          driver.expectShown(last);
+          driver.expectCommitted?.(last);
+          if (mode === "controlled") expect(committed().textContent).toBe(format(last));
         },
       );
 
-      it("reports every rejection of a burst of three, each when it arrives", async () => {
-        const { ds, errors, reportError } = renderGestures(3);
-        const user = setupUser();
-
+      it("the act that waited fails too: each failure is reported when it arrives", async () => {
+        const { ds, errors, reportError, user } = renderGestures(2);
         await driver.gesture(user, 0);
         await driver.gesture(user, 1);
-        await driver.gesture(user, 2);
-
         const first = new Error("first");
         const second = new Error("second");
-        await act(async () => {
-          ds[0]!.reject(first);
-          ds[1]!.reject(second);
-        });
+        await act(async () => ds[0]!.reject(first));
+        expectReported(errors, first);
+        await act(async () => ds[1]!.reject(second));
         expectReported(errors, first, second);
-        expect(driver.queryControl()).not.toBeNull();
-
-        const latest = new Error("latest");
-        await act(async () => {
-          ds[2]!.reject(latest);
-        });
-        expectReported(errors, first, second, latest);
         expect(reportError).not.toHaveBeenCalled();
-        expectNonePending(2);
+        expect(driver.queryControl()).not.toBeNull();
+        expectNonePending(1);
         expect(committed().textContent).toBe(format(values[0]));
-        if (driver.draft) driver.draft.expectKept(values[3]);
+        if (driver.draft) driver.draft.expectKept(values[2]);
         else driver.expectShown(values[0]);
       });
 
-      it("still reports both rejections after unmount", async () => {
-        const consoleError = silenceErrors();
-        const { ds, errors, reportError, unmount } = renderGestures();
-        const user = setupUser();
+      it("the act that waited fails: what the call before it did stays", async () => {
+        const { ds, errors, user } = renderGestures(2);
+        await driver.gesture(user, 0);
+        await driver.gesture(user, 1);
+        await act(async () => ds[0]!.resolve());
+        await act(async () => ds[1]!.reject(new Error("second")));
+        expect(errors.reported).toHaveBeenCalledOnce();
+        expectNonePending(1);
+        expect(committed().textContent).toBe(format(values[1]));
+        if (driver.draft) driver.draft.expectKept(values[2]);
+        else driver.expectShown(values[1]);
+        driver.expectCommitted?.(values[1]);
+      });
 
+      it("unmounted: the act that waits is called, and both failures are reported", async () => {
+        const consoleError = silenceErrors();
+        const { ds, nexts, errors, reportError, user, unmount } = renderGestures(2);
         await driver.gesture(user, 0);
         await driver.gesture(user, 1);
         unmount();
         const older = new Error("too late");
         const newer = new Error("too late as well");
-        await act(async () => {
-          ds[0]!.reject(older);
-          ds[1]!.reject(newer);
-        });
+        await act(async () => ds[0]!.reject(older));
+        expect(nexts()).toEqual([values[1], driver.withoutFirstGesture ?? values[2]]);
+        await act(async () => ds[1]!.reject(newer));
         expectReported(errors, older, newer);
         expect(reportError).not.toHaveBeenCalled();
         expect(consoleError).not.toHaveBeenCalled();

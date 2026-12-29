@@ -582,8 +582,8 @@ export function NumberFieldPage() {
       <ul>
         <li>
           <strong>Each key press and each wheel event is a step and a commit.</strong> If{" "}
-          <code>valueCommitAction</code> is slow, turning the wheel starts several saves, and the
-          latest one wins.
+          <code>valueCommitAction</code> is slow, the newest value waits until the running save has
+          settled, and the values in between are not saved.
         </li>
         <li>
           <strong>A press on a button does not move the focus.</strong> On a touch screen, it

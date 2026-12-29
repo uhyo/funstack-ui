@@ -1,6 +1,6 @@
-// The event path of `useControllableAction` (conventions 2.3, 3.3; internal-hooks.md 3.4): the
-// order of changes that are written at once and changes whose action is awaited, and actions that
-// call other actions.
+// The event path of `useControllableAction` (conventions 2.3, 3.3; internal-hooks.md 3.4): a change
+// after an awaited one, and actions that call other actions. The random sequences are in
+// `turns-model.test.tsx`.
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode, startTransition, useOptimistic, useState } from "react";
 
@@ -33,146 +33,8 @@ beforeEach(() => {
 
 interface Step extends ActionDetails {
   readonly item: string;
-  /** What the action returns. */
-  readonly result: Promise<void> | undefined;
 }
 type Log = readonly string[];
-
-/** mulberry32: the same sequence on every run. */
-function randomOf(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/**
- * An uncontrolled owner whose value is the list of its changes. `set`: the reducer appends, so a
- * change that is lost, doubled or out of order shows. Otherwise the value is replaced.
- */
-function setup(kind: "set" | "single") {
-  const owner: { current: ControllableAction<Log, Step> | null } = { current: null };
-  const save = deferred();
-  function Owner() {
-    const hook = useControllableAction<Log, Step>({
-      controlled: undefined,
-      defaultValue: undefined,
-      initialValue: [],
-      action: (_next, { result }) => result,
-      ...(kind === "set" && {
-        reducer: (prev: Log, _next: Log, { item }: Step) => [...prev, item],
-      }),
-      warn: { component: "Owner", prop: "value" },
-      log: undefined,
-    });
-    owner.current = hook;
-    return (
-      <output data-testid="owner">{`${hook.committed.join("")}|${hook.optimistic.join("")}`}</output>
-    );
-  }
-  render(
-    <>
-      <Button data-testid="save" action={() => save.promise}>
-        Save
-      </Button>
-      <Owner />
-    </>,
-  );
-  return {
-    save,
-    committed: () => screen.getByTestId("owner").textContent!.split("|")[0],
-    optimistic: () => screen.getByTestId("owner").textContent!.split("|")[1],
-    dispatch: (item: string, result: Promise<void> | undefined) => {
-      const { optimistic, dispatch } = owner.current!;
-      const next = kind === "set" ? [...optimistic, item] : [item];
-      dispatch(next, { reason: "activate", event: undefined, item, result } as Step);
-    },
-  };
-}
-
-describe("changes written at once and awaited changes of one owner end in dispatch order", () => {
-  interface Change {
-    readonly item: string;
-    readonly work: Deferred<void> | null;
-    state: "pending" | "done" | "failed";
-  }
-
-  async function run(kind: "set" | "single", seed: number): Promise<void> {
-    const random = randomOf(seed);
-    const { save, committed, optimistic, dispatch } = setup(kind);
-    const changes: Change[] = [];
-    let failures = 0;
-    if (random() < 0.7) act(() => void fireEvent.click(screen.getByTestId("save")));
-    for (let i = 0; i < 9; i++) {
-      const open = changes.filter((change) => change.state === "pending");
-      if (random() < 0.6 || open.length === 0) {
-        // Sometimes two in one task, before React renders.
-        act(() => {
-          for (let n = random() < 0.25 ? 2 : 1; n > 0; n--) {
-            const work = random() < 0.5 ? deferred() : null;
-            const item = String.fromCharCode(97 + changes.length);
-            changes.push({ item, work, state: work === null ? "done" : "pending" });
-            dispatch(item, work?.promise);
-          }
-        });
-      } else {
-        const change = open[Math.floor(random() * open.length)]!;
-        change.state = random() < 0.25 ? "failed" : "done";
-        if (change.state === "failed") failures += 1;
-        await act(async () => {
-          if (change.state === "failed") change.work!.reject(new Error(change.item));
-          else change.work!.resolve();
-        });
-      }
-      // What the user did last is what shows, whatever is still pending. After a failure, what is
-      // still pending decides when its optimistic value goes.
-      if (failures === 0 && kind === "set") {
-        expect(optimistic(), `step ${i}`).toBe(changes.map((change) => change.item).join(""));
-      }
-      if (failures === 0 && kind === "single") {
-        expect(optimistic(), `step ${i}`).toBe(changes.at(-1)!.item);
-      }
-    }
-    await act(async () => {
-      for (const change of changes) {
-        if (change.state !== "pending") continue;
-        change.state = "done";
-        change.work!.resolve();
-      }
-    });
-    await act(async () => save.resolve());
-    const kept = changes.filter((change) => change.state === "done");
-    if (kind === "set") {
-      expect(committed()).toBe(kept.map((change) => change.item).join(""));
-    } else {
-      // The latest dispatch decides; one that failed leaves what was written before it.
-      const last = changes.at(-1)!;
-      const written = kept.filter((change) => change.work === null).at(-1)?.item ?? "";
-      if (last.state === "done") expect(committed()).toBe(last.item);
-      else expect(committed() === written || kept.some((c) => c.item === committed())).toBe(true);
-    }
-    expect(optimistic()).toBe(committed());
-    expect(isActionPending()).toBe(false);
-  }
-
-  for (const kind of ["set", "single"] as const) {
-    it(`${kind}-valued: 150 random sequences agree with the model`, async () => {
-      silenceErrors();
-      vi.stubGlobal("reportError", () => {});
-      for (let seed = 1; seed <= 150; seed++) {
-        try {
-          await run(kind, seed);
-        } catch (error) {
-          throw new Error(`seed ${seed}: ${(error as Error).message}`, { cause: error });
-        }
-        document.body.replaceChildren();
-      }
-    });
-  }
-});
 
 describe("CheckboxGroup: the same item twice, the first change awaited, the second not", () => {
   const box = () => screen.getByRole("checkbox", { name: "A" });
@@ -210,20 +72,18 @@ describe("CheckboxGroup: the same item twice, the first change awaited, the seco
       act(() => box().click());
       expect(box()).not.toBeChecked();
       await act(async () => work.resolve());
-      // Controlled, the parent decides: this one adopts the first change when it arrives.
-      if (mode === "controlled") expect(box()).toBeChecked();
-      else expect(box()).not.toBeChecked();
+      expect(box()).not.toBeChecked();
     });
   }
 });
 
-describe("an action that dispatches on its own owner: the inner dispatch is the newer one", () => {
+describe("an action that dispatches on its own owner: the inner dispatch is called after it", () => {
   // The action of "b" makes the change "c" on the same owner before it returns.
   function setupNested(kind: "set" | "single", whole: boolean) {
     const owner: { current: ControllableAction<Log, Step> | null } = { current: null };
     const dispatch = (item: string) => {
       const { optimistic, dispatch } = owner.current!;
-      const details = { reason: "activate", event: undefined, item, result: undefined } as Step;
+      const details = { reason: "activate", event: undefined, item } as Step;
       dispatch(kind === "set" && !whole ? [...optimistic, item] : [item], details, {
         whole: whole && item === "b",
       });
@@ -267,6 +127,9 @@ describe("an action that dispatches on its own owner: the inner dispatch is the 
     ["single", false, "c"],
   ] as const)("%s-valued, whole: %s", async (kind, whole, expected) => {
     const save = setupNested(kind, whole);
+    // It shows in the same event, and has its turn after the commit of the outer one.
+    expect(screen.getByTestId("owner").textContent).toMatch(new RegExp(`\\|${expected}$`));
+    await flushTasks(1);
     expect(screen.getByTestId("owner")).toHaveTextContent(`${expected}|${expected}`);
     await act(async () => save.resolve());
     expect(screen.getByTestId("owner")).toHaveTextContent(`${expected}|${expected}`);

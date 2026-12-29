@@ -208,9 +208,9 @@ startOwnTransition(async () => {
   if (details.removed.length > 0) addTransitionType("fsui-accordion-close"); // an exclusive switch adds both
   setOptimistic({ value: item, open });         // multiple: reducer add/remove; exclusive: `next`
   await valueChangeAction?.(next, details);
-  // exclusive (no reducer): the latest dispatch commits `next`
-  if (!isControlled && id === latest.current) startTransition(() => setInternal(next));
-  // multiple (reducer): the resolved dispatches are replayed when the last one settles (4.1)
+  // one call at a time (conventions 2.5). Exclusive (no reducer): commits `next`; multiple: the
+  // change, applied with the reducer (4.1)
+  if (!isControlled) startTransition(() => setInternal(...));
 });
 ```
 
@@ -520,29 +520,28 @@ dispatch(next, details, { whole: true });
 The reducer does two jobs (conventions 3.3, #150):
 
 - **Optimistic re-base.** Stacked patches re-base onto a changed committed set.
-- **The uncontrolled commit.** Each dispatch is one item's change. When the last overlapping
-  dispatch settles, the dispatches whose actions **resolved** are replayed with the reducer onto
-  the committed set, in dispatch order; a rejected one leaves no trace. Open A (its action
-  rejects), open B (resolves): the Accordion ends with B open only, although B's action was
-  called with `["a", "b"]`. Before #150 the latest dispatch's `next` was committed, which kept A
+- **The uncontrolled commit.** Each dispatch is one item's change, applied with the reducer when
+  its action resolved; a rejected one leaves no trace. The calls run one at a time in dispatch
+  order (conventions 2.5). Open A (its action rejects), open B (resolves): B's action is called
+  after A's, with `["b"]`, and the Accordion ends with B open only. Before #150 the latest dispatch's `next` was committed, which kept A
   open (hidden then by the Error Boundary that a superseded rejection used to reach).
 
 The **mount reconciliation** dispatch (2.3: `reason: "platform"`, no event) carries all
 pre-hydration clicks as one `next` (its `details.added` / `details.removed` list every item
 that differs from the initial value), so it is
 dispatched with the internal `whole` option of `useControllableAction`'s `dispatch`: its `next`
-bypasses the reducer, in the optimistic step and in the uncontrolled replay (#153; before, the
+bypasses the reducer, in the optimistic step and when it is written (#153; before, the
 reducer recognised it as "`reason: "platform"` without an event", which rested on which platform
-paths happen to pass an event). It cannot sit in a burst behind a click whose action later
-rejects: it runs from the Root's mount layout effect, the Root's first possible dispatch, and again only when
+paths happen to pass an event). It cannot wait behind a click whose action may
+fail: it runs from the Root's mount layout effect, the Root's first possible dispatch, and again only when
 an `<Activity>` re-shows the Root, where a pending click's item already has DOM `open` equal to
 the intended value and nothing is dispatched. A find-in-page reveal (`reason: "platform"` with
-the `toggle` event) is one item's change and is replayed like a click.
+the `toggle` event) is one item's change, applied like a click's.
 
 **Exclusive mode passes no reducer.** The state is single-valued: the optimistic value is the
 dispatched `next` (which `reduce(..., exclusive = true)` computed at dispatch time, from the
 intended set), and the latest dispatch commits it, exactly like Tabs. A patch reducer would be
-wrong here: open B (rejects), then close B (resolves) would replay "remove B" onto the committed
+wrong here: open B (rejects), then close B (resolves) would apply "remove B" to the committed
 `{a}` and re-open A, although the user's last intent, and the value the resolved action was
 called with, is `null` (review finding 1 of #150). **`exclusive` is fixed at mount**, like
 ToggleGroup's mode (#153): the Root keeps the value of its first render (`useState`), for the

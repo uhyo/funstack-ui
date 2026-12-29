@@ -1101,8 +1101,9 @@ describe("MultiSelect (jsdom)", () => {
         (screen.getByTestId("form") as HTMLFormElement).reset();
       });
       await flushTasks(2);
-      expect(calls[1]).toMatchObject({ reason: "platform", removed: ["olive"] });
+      expect(formValues()).toEqual(["ham"]);
       await act(async () => gate.resolve());
+      expect(calls[1]).toMatchObject({ reason: "platform", removed: ["olive"] });
       expect(formValues()).toEqual(["ham"]);
     });
 

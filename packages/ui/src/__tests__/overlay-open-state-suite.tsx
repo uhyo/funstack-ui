@@ -24,7 +24,7 @@ import type {
   ViewTransitionClass,
 } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 import type { OverlayCloseIntent } from "../internal/overlay/use-overlay-root.js";
 import type { Rejectable } from "../internal/types.js";
 import {
@@ -1225,21 +1225,19 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         renderBoth(
           "close then open requested while shown, then a dismissal (2.5 row 3)",
           (mode) => {
-            it("the fact wins: the pending open does not show the popup when it resolves", async () => {
+            it("the fact wins: the open that waits is dropped", async () => {
               const user = setupUser();
               const action = vi.fn<Action>();
               const fact = vi.fn<Action>();
               render(<Harness mode={mode} action={action} fact={fact} />);
               await openThroughTrigger(user);
               const closing = deferred();
-              const opening = deferred();
               action.mockImplementationOnce(() => closing.promise);
-              action.mockImplementationOnce(() => opening.promise);
-              // Two clicks while shown: a close requested, then an open requested again; the popup
-              // never hid.
+              // Two clicks while shown: a close requested, then an open, which waits for its turn
+              // (conventions 2.5); the popup never hid.
               await user.click(trigger());
               await user.click(trigger());
-              expect(action.mock.calls.map(([next]) => next)).toEqual([true, false, true]);
+              expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
               expect(isOpen()).toBe(true);
               expect(trigger()).toHaveAttribute("data-open", "");
               const open = spyOpen();
@@ -1249,20 +1247,14 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
               // The stale optimistic `true` was dropped in the fact's commit.
               expect(trigger()).not.toHaveAttribute("data-open");
               expect(content()).toBeNull();
-              await act(async () => opening.resolve());
               await act(async () => closing.resolve());
               await flushTasks(2);
+              expect(action).toHaveBeenCalledTimes(2);
               expectNotPending(trigger());
-              if (mode === "uncontrolled") {
-                expect(isOpen()).toBe(false);
-                expect(open).not.toHaveBeenCalled();
-                expect(trigger()).not.toHaveAttribute("data-open");
-              } else {
-                // A controlled parent's own later updates are its own (2.4): the harness adopts each
-                // resolution in arrival order, the close last.
-                expect(committedText()).toBe("false");
-                expect(isOpen()).toBe(false);
-              }
+              expect(isOpen()).toBe(false);
+              expect(open).not.toHaveBeenCalled();
+              expect(trigger()).not.toHaveAttribute("data-open");
+              if (mode === "controlled") expect(committedText()).toBe("false");
             });
           },
         );
@@ -1271,7 +1263,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
       if (config.triggerToggles) {
         renderBoth("second click during a pending open (walkthrough 11.7)", (mode) => {
           for (const kind of triggerKinds)
-            it(`both actions run, the popup never opens, the latest intent wins${kindName(kind)}`, async () => {
+            it(`the close waits for the open's call; the popup never opens${kindName(kind)}`, async () => {
               const user = setupUser();
               const open = spyOpen();
               const opening = deferred();
@@ -1280,66 +1272,72 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
               action.mockImplementationOnce(() => opening.promise);
               action.mockImplementationOnce(() => closing.promise);
               render(<Harness mode={mode} {...triggerProps(kind)} action={action} />);
+              const calls = () => action.mock.calls.map(([next]) => next);
               await user.click(trigger());
               await user.click(trigger());
-              expect(action).toHaveBeenCalledTimes(2);
-              expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
+              expect(calls()).toEqual([true]);
               expectShown(kind, false);
               expect(trigger()).not.toHaveAttribute("data-open");
               expectPending(trigger());
-              // Out of order: the close first, then the superseded open.
-              await act(async () => closing.resolve());
               await act(async () => opening.resolve());
               await flushTasks(2);
+              expect(calls()).toEqual([true, false]);
+              expectPending(trigger());
+              expect(trigger()).not.toHaveAttribute("data-open");
+              await act(async () => closing.resolve());
+              await flushTasks(2);
               expectNotPending(trigger());
-              if (mode === "uncontrolled") {
-                expectShown(kind, false);
-                expect(trigger()).not.toHaveAttribute("data-open");
-                expect(open).not.toHaveBeenCalled();
-                expect(isOpen()).toBe(false);
-              } else {
-                // A controlled parent that adopts every resolution in arrival order ends with the
-                // slower one (conventions 2.5); the DOM follows the parent.
-                expect(committedText()).toBe("true");
-                expect(isOpen()).toBe(true);
-              }
+              expectShown(kind, false);
+              expect(trigger()).not.toHaveAttribute("data-open");
+              expect(open).not.toHaveBeenCalled();
+              expect(isOpen()).toBe(false);
+              if (mode === "controlled") expect(committedText()).toBe("false");
             });
+
+          it("a third click opens it: the action that is running is the only call", async () => {
+            const user = setupUser();
+            const open = spyOpen();
+            const opening = deferred();
+            const action = vi.fn<Action>(() => opening.promise);
+            render(<Harness mode={mode} action={action} />);
+            for (let i = 0; i < 3; i++) await user.click(trigger());
+            expect(trigger()).toHaveAttribute("data-open", "");
+            expectPending(trigger());
+            await act(async () => opening.resolve());
+            await flushTasks(2);
+            expect(action).toHaveBeenCalledOnce();
+            expectNotPending(trigger());
+            expect(isOpen()).toBe(true);
+            expect(open).toHaveBeenCalledOnce();
+          });
         });
       }
     });
 
-    describe("superseded rejection", () => {
-      /**
-       * The older dispatch's settle after the newer one's, in both orders: the rejection goes to
-       * the provider, and the overlay ends as the newer dispatch left it.
-       */
-      function rows(
+    describe("a request fails while a newer one waits", () => {
+      async function settle(
+        errors: ErrorProbe,
+        action: Mock<Action>,
+        older: Deferred<void>,
+        newer: Deferred<void>,
         newerOpen: boolean,
-        setup: () => Promise<{ errors: ErrorProbe; older: Deferred<void>; newer: Deferred<void> }>,
       ) {
-        it.each([
-          ["after the newer resolved", true],
-          ["while the newer is pending", false],
-        ] as const)(
-          "the older dispatch rejects %s: reported, not thrown",
-          async (_label, newerFirst) => {
-            const { errors, older, newer } = await setup();
-            if (newerFirst) await act(async () => newer.resolve());
-            const err = new Error("older");
-            await act(async () => older.reject(err));
-            await flushTasks(2);
-            expectReported(errors, err);
-            if (!newerFirst) await act(async () => newer.resolve());
-            await flushTasks(2);
-            expectReported(errors, err);
-            expect(isOpen()).toBe(newerOpen);
-            expectNotPending(trigger());
-          },
-        );
+        const before = action.mock.calls.length;
+        const err = new Error("older");
+        await act(async () => older.reject(err));
+        await flushTasks(2);
+        expectReported(errors, err);
+        expect(action).toHaveBeenCalledTimes(before + 1);
+        expect(action.mock.lastCall![0]).toBe(newerOpen);
+        await act(async () => newer.resolve());
+        await flushTasks(2);
+        expectReported(errors, err);
+        expect(isOpen()).toBe(newerOpen);
+        expectNotPending(trigger());
       }
 
       renderBoth("a part close, a dismissal, then a re-open", (mode) => {
-        rows(true, async () => {
+        it("the failure is reported and the re-open is called", async () => {
           const user = setupUser();
           const errors = errorProbe();
           const action = vi.fn<Action>();
@@ -1353,13 +1351,13 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           await act(async () => dismiss());
           await flushTasks(2);
           await user.click(trigger());
-          return { errors, older, newer };
+          await settle(errors, action, older, newer, true);
         });
       });
 
       if (config.triggerToggles) {
         renderBoth("an open, then a close click", (mode) => {
-          rows(false, async () => {
+          it("the failure is reported and the close is called", async () => {
             const user = setupUser();
             const errors = errorProbe();
             const older = deferred();
@@ -1370,7 +1368,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
             render(<Harness mode={mode} action={action} errors={errors} />);
             await user.click(trigger());
             await user.click(trigger());
-            return { errors, older, newer };
+            await settle(errors, action, older, newer, false);
           });
         });
       }

@@ -483,7 +483,7 @@ Nothing is disabled while pending (conventions 3.6).
 ## B.6 The value
 
 The set-valued contract of combobox.md 15.4, unchanged: normalised to a set at the prop
-boundary, the patch reducer, stacked optimistic updates, the replay of every resolved change in
+boundary, the patch reducer, stacked optimistic updates, one call at a time in
 dispatch order, "every rejection is reported and undoes only its own change", the absolute
 dispatch for a form reset, and "persist the diff, not `next`".
 
@@ -707,11 +707,11 @@ No announcement is built in. Toggling changes `aria-selected` on the element
    active. Select cannot do this (select.md 6.2: no open event).
 2. **Two picks, slow saves.** Space on Ham: `O=["ham"]`, Ham `aria-selected="true"
    data-pending`, the Trigger reads "Ham" and is `data-pending`, a hidden input `value="ham"`.
-   ArrowDown, Space on Olive: `O=["ham","olive"]`. Olive's save resolves first: nothing is
-   committed yet. Ham's resolves: both are replayed, `V=["ham","olive"]`, `P=false`. The
+   ArrowDown, Space on Olive: `O=["ham","olive"]`. Ham's save resolves: Olive's action is
+   called. It resolves: `V=["ham","olive"]`, `P=false`. The
    listbox was open throughout.
-3. **A save rejects.** As 2, but Ham's save rejects after Olive's resolved: `V=["olive"]`; Ham
-   loses `data-selected`, the Trigger reads "Olive". Ham's rejection is reported (conventions
+3. **A save rejects.** As 2, but Ham's save rejects: Ham loses `data-selected`, the Trigger
+   reads "Olive", and Olive's action is called with `["olive"]`. It resolves: `V=["olive"]`. Ham's rejection is reported (conventions
    2.4). Focus and the active option do not move.
 4. **Toggle off and Escape while pending.** Space on a selected option: `removed: [value]`,
    `aria-selected="false"`, `data-pending`. Escape: the listbox closes at once (a fact); the
@@ -721,8 +721,8 @@ No announcement is built in. Toggling changes `aria-selected` on the element
    blocked, focus arrives on the Trigger, no bubble (B.10). The removal rejects: the value
    returns and `required` leaves.
 6. **Form reset during a save.** `defaultValue={["ham"]}`, Olive added and pending. Reset: an
-   absolute dispatch of `["ham"]` (`removed: ["olive"]`, `"platform"`); if Olive's save
-   resolves later, the replay applies it first and the reset after it, so `V=["ham"]`.
+   absolute dispatch of `["ham"]` (`removed: ["olive"]`, `"platform"`); it shows
+   at once and its action is called after Olive's save has settled, so `V=["ham"]`.
 7. **Controlled, update on success.** As combobox.md 15.4: the parent applies `added` /
    `removed` as a functional update inside `startTransition` after its own `await`.
 

@@ -276,12 +276,12 @@ describe("Grid: sort (grid.md 3)", () => {
     );
     await user.click(trigger("name"));
     await user.click(trigger("name"));
-    expect(calls.map((s) => s.direction)).toEqual(["ascending", "descending"]);
     expect(trigger("name")).toHaveAttribute("data-sort", "descending");
     await act(async () => {
       second.resolve();
       first.resolve();
     });
+    expect(calls.map((s) => s.direction)).toEqual(["ascending", "descending"]);
     expect(head(1)).toHaveAttribute("aria-sort", "descending");
   });
 

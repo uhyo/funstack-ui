@@ -256,10 +256,10 @@ describe("useControllableAction: referential stability", () => {
   });
 });
 
-describe("useControllableAction: superseded rejections", () => {
-  /** Three dispatches whose actions settle when the test says; the Probe sits in an `ErrorWatch`. */
+describe("useControllableAction: a failure while another act waits", () => {
+  /** Three dispatches in one task: the first runs, the last waits. The Probe sits in an `ErrorWatch`. */
   function setupBurst() {
-    const runs = [deferred(), deferred(), deferred()];
+    const runs = [deferred(), deferred()];
     let call = 0;
     const errors = errorProbe();
     let hook!: Hook;
@@ -288,34 +288,28 @@ describe("useControllableAction: superseded rejections", () => {
     return { runs, errors, view };
   }
 
-  it("reports a superseded dispatch's rejection", async () => {
+  it("reports every failure once; the last act stays on screen until its own call ends", async () => {
+    const { runs, errors, view } = setupBurst();
+    const first = new Error("first");
+    await act(async () => runs[0]!.reject(first));
+    expectReported(errors, first);
+    expect(view.getByTestId("value").textContent).toBe("");
+    const latest = new Error("latest");
+    await act(async () => runs[1]!.reject(latest));
+    expectReported(errors, first, latest);
+    expect(view.getByTestId("value").textContent).toBe("");
+  });
+
+  it("the call after a failed one is committed", async () => {
     const { runs, errors, view } = setupBurst();
     const older = new Error("older");
     await act(async () => runs[0]!.reject(older));
+    await act(async () => runs[1]!.resolve());
     expectReported(errors, older);
-    await act(async () => {
-      runs[1]!.resolve();
-      runs[2]!.resolve();
-    });
     expect(view.getByTestId("value").textContent).toBe("c");
-    expectReported(errors, older);
   });
 
-  it("reports every rejection of a burst, each once and as it arrives", async () => {
-    const { runs, errors } = setupBurst();
-    const first = new Error("first");
-    const second = new Error("second");
-    const latest = new Error("latest");
-    await act(async () => {
-      runs[0]!.reject(first);
-      runs[1]!.reject(second);
-    });
-    expectReported(errors, first, second);
-    await act(async () => runs[2]!.reject(latest));
-    expectReported(errors, first, second, latest);
-  });
-
-  it("still reports rejections once unmounted, to the provider it had", async () => {
+  it("unmounted: the act that waits is still called, and both failures go to the provider it had", async () => {
     const consoleError = silenceErrors();
     const { runs, errors, view } = setupBurst();
     view.unmount();
@@ -323,14 +317,12 @@ describe("useControllableAction: superseded rejections", () => {
     const latest = new Error("latest");
     await act(async () => {
       runs[0]!.reject(first);
-      runs[1]!.resolve();
-      runs[2]!.reject(latest);
+      runs[1]!.reject(latest);
     });
     expectReported(errors, first, latest);
     expect(consoleError).not.toHaveBeenCalled();
   });
 
-  // #152: an owner that left still reports.
   it.each([
     ["unmounted", "gone"],
     ["hidden by <Activity>", "hidden"],
@@ -429,44 +421,23 @@ describe("useControllableAction: uncontrolled reducer commits", () => {
     return { runs, toggle, value: () => view.getByTestId("value").textContent, hook: () => hook };
   }
 
-  it.each([
-    ["the rejection first", [0, 1]],
-    ["the resolution first", [1, 0]],
-  ] as const)("drops a rejected item's change (%s)", async (_label, order) => {
-    const { runs, toggle, value } = setupSet();
-    act(() => toggle("a", true));
-    act(() => toggle("b", true));
-    expect(value()).toBe("|a,b");
-    for (const i of order) {
-      await act(async () => {
-        if (i === 0) runs[0]!.reject(new Error("a failed"));
-        else runs[1]!.resolve();
-      });
-    }
-    expect(value()).toBe("b|b");
-  });
-
-  // Discriminating: dispatch order gives {c}; resolution order would give {a, c}; the old
-  // latest-dispatch commit gave {b, c} (the latest `next` included the rejected b).
-  it("applies the resolved changes in dispatch order, whatever order they resolve in", async () => {
+  it("calls the changes in dispatch order, and drops a failed one", async () => {
     const { runs, toggle, value } = setupSet();
     act(() => toggle("a", true));
     act(() => toggle("a", false));
     act(() => toggle("b", true));
     act(() => toggle("c", true));
     expect(value()).toBe("|b,c");
-    await act(async () => runs[1]!.resolve());
+    // The answers of the later ones are there before their turn: the order is still the user's.
+    runs[3]!.resolve();
+    runs[1]!.resolve();
     await act(async () => runs[0]!.resolve());
-    await act(async () => runs[2]!.reject(new Error("b failed")));
-    // Still in flight: nothing is committed before every dispatch settled.
     expect(value()).toBe("|b,c");
-    await act(async () => runs[3]!.resolve());
+    await act(async () => runs[2]!.reject(new Error("b failed")));
     expect(value()).toBe("c|c");
   });
 
-  // #153: `{ whole: true }` bypasses the reducer, in the optimistic step and in the replay. A patch
-  // replay of the whole dispatch below ("z" on) would keep the earlier resolved "a".
-  it("a whole dispatch replaces the value in the optimistic step and in the replay", async () => {
+  it("a whole dispatch replaces the value in the optimistic step and when it is written", async () => {
     const { runs, toggle, value, hook } = setupSet();
     act(() => toggle("a", true));
     act(() =>
@@ -489,9 +460,9 @@ describe("useControllableAction: uncontrolled reducer commits", () => {
     );
     act(() => toggle("b", true));
     expect(value()).toBe("|b,z");
-    // Superseded, so reported rather than thrown (conventions 2.4).
-    await act(async () => runs[1]!.reject(new Error("z failed")));
     await act(async () => runs[0]!.resolve());
+    await act(async () => runs[1]!.reject(new Error("z failed")));
+    expect(value()).toBe("|a,b");
     await act(async () => runs[2]!.resolve());
     expect(value()).toBe("a,b|a,b");
   });
@@ -653,7 +624,7 @@ describe("useControllableAction: details.reject()", () => {
     expectReported(t.errors, failure);
   });
 
-  it("overlap: the latest calls reject(), the older resolves: nothing committed", async () => {
+  it("the act that waited calls reject(): the value of the call before it stays", async () => {
     const runs = [deferred(), deferred()];
     const calls: Rejectable[] = [];
     const t = setupReject(async (_next, d) => {
@@ -665,14 +636,14 @@ describe("useControllableAction: details.reject()", () => {
       t.dispatch("c");
     });
     expect(t.value()).toBe("a|c|true");
+    await act(async () => runs[0]!.resolve());
     calls[1]!.reject();
     await act(async () => runs[1]!.resolve());
-    await act(async () => runs[0]!.resolve());
-    expect(t.value()).toBe("a|a|false");
+    expect(t.value()).toBe("b|b|false");
     expectReported(t.errors);
   });
 
-  it("overlap: the older calls reject(), the latest resolves: the latest is committed, nothing reported", async () => {
+  it("the running call uses reject(), the act that waited resolves: it is committed, nothing reported", async () => {
     const runs = [deferred(), deferred()];
     const calls: Rejectable[] = [];
     const t = setupReject(async (_next, d) => {
@@ -741,7 +712,7 @@ describe("useControllableAction: details.reject() in set-valued state", () => {
       ? [...prev.filter((v) => v !== details.item), details.item].sort()
       : prev.filter((v) => v !== details.item);
 
-  it("A calls reject(), B resolves: the set ends with B only (the replay drops A)", async () => {
+  it("A calls reject(), B resolves: the set ends with B only", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const runs = [deferred(), deferred()];
@@ -1054,8 +1025,8 @@ describe("useControllableAction: a mixed burst (#206 S4)", () => {
     act(() => toggle("a"));
     view.rerender(<SetProbe action={undefined} />);
     act(() => toggle("b"));
-    // The urgent change is committed; the awaited one is still optimistic only.
-    expect(view.getByTestId("value").textContent).toBe("b|a,b");
+    // It waits for its place in the order, although there is nothing to call.
+    expect(view.getByTestId("value").textContent).toBe("|a,b");
     await act(async () => d.resolve());
     expect(view.getByTestId("value").textContent).toBe("a,b|a,b");
   });

@@ -504,20 +504,18 @@ describe("Combobox", () => {
       expectNotPending(option("jp"));
       act(() => popup().hidePopover());
       await flushTasks(2);
-      await act(async () => second.resolve());
-      await flushTasks(2);
       await act(async () => first.resolve());
+      await flushTasks(2);
+      expect(input().value).toBe("Jamaica");
+      expectPending(input());
+      await act(async () => second.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
       expectNotPending(input());
       expect(input()).not.toHaveAttribute("data-empty");
+      expect(input().value).toBe("Jamaica");
       if (mode === "controlled") {
-        // "Update on success" parents land writes in completion order (conventions 2.5): the
-        // older intent wins, and the text follows the committed value.
-        expect(screen.getByTestId("parent-value")).toHaveTextContent("jp");
-        expect(input().value).toBe("Japan");
-      } else {
-        expect(input().value).toBe("Jamaica");
+        expect(screen.getByTestId("parent-value")).toHaveTextContent("jm");
       }
     });
 

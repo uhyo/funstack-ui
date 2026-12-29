@@ -1,5 +1,5 @@
 "use client";
-import { createContext, use, useCallback, useState } from "react";
+import { createContext, use, useCallback, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { adviseOnce } from "../dev-warn.js";
 import { useLatest } from "../use-latest.js";
@@ -83,13 +83,16 @@ function isCancellation(error: unknown): boolean {
  * `reportError` otherwise. A navigation of Next.js takes that last route directly, and a
  * cancellation is not reported.
  *
+ * Returns whether the owner's render throws from now on: it will not commit again. A later failure
+ * of such an owner goes to `reportError`, not in place of the first.
+ *
  * Call it outside any transition scope (`afterScope`), and never for `details.reject()` or
  * `details.keepDraft()`. `part` is the public part name (`"Menu.Item"`).
  */
 export function useActionErrorReport(
   part: string,
   connected: RefObject<boolean>,
-): (error: unknown) => void {
+): (error: unknown) => boolean {
   const latest = useLatest({
     node: use(ActionErrorContext),
     scope: use(EventLogContext)?.scope ?? NO_SCOPE,
@@ -98,18 +101,21 @@ export function useActionErrorReport(
   // Boxed: `onError` may throw anything, `null` included.
   const [thrown, setThrown] = useState<{ readonly error: unknown } | null>(null);
   if (thrown !== null) throw thrown.error;
+  const throws = useRef(false);
 
   return useCallback(
-    (error: unknown): void => {
-      const rethrow = (value: unknown): void => {
-        if (connected.current) setThrown({ error: value });
-        else reportDropped(value);
+    (error: unknown): boolean => {
+      const rethrow = (value: unknown): boolean => {
+        if (connected.current && !throws.current) {
+          throws.current = true;
+          setThrown({ error: value });
+        } else {
+          reportDropped(value);
+        }
+        return throws.current;
       };
-      if (isNextControlFlow(error)) {
-        rethrow(error);
-        return;
-      }
-      if (isCancellation(error)) return;
+      if (isNextControlFlow(error)) return rethrow(error);
+      if (isCancellation(error)) return false;
       const { node, scope, part } = latest.current;
       if (node === null) {
         if (isDev) {
@@ -122,16 +128,16 @@ export function useActionErrorReport(
           );
         }
         reportDropped(error);
-        return;
+        return false;
       }
       let result: unknown;
       try {
         result = node.handler.current(error, { component: part.split(".")[0]!, scope });
       } catch (fromHandler) {
-        rethrow(fromHandler);
-        return;
+        return rethrow(fromHandler);
       }
       if (isThenable(result)) result.then(undefined, reportDropped);
+      return false;
     },
     [latest, connected],
   );

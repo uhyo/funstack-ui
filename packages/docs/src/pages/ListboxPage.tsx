@@ -123,13 +123,11 @@ export function ListboxPage() {
         Ctrl+A, or Meta+A on macOS, selects every enabled option. If all are selected, it deselects
         them. Disabled options never change.
       </p>
-      <Callout title="Controlled and updating after the save? Use the diff">
+      <Callout title="Saving the diff? A form reset is the exception">
         <p>
-          If two saves overlap, the older one can finish last. With{" "}
-          <code>{'selectionMode="multiple"'}</code>, therefore update your state from{" "}
-          <code>added</code> and <code>removed</code>, not from <code>next</code>, as in the example
-          above. The exception is a form reset (<code>{'reason: "platform"'}</code>), which replaces
-          the whole value: save its <code>next</code> as a whole.
+          With <code>{'selectionMode="multiple"'}</code>, a form reset (
+          <code>{'reason: "platform"'}</code>) replaces the whole value: save its <code>next</code>{" "}
+          as a whole, not <code>added</code> and <code>removed</code>.
         </p>
       </Callout>
 

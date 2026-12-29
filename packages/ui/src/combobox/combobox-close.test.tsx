@@ -970,12 +970,15 @@ describe("Combobox: Escape while an open is on its way", () => {
     expect(seen[0]?.defaultPrevented).toBe(true);
     expect(input().value).toBe("Japanx");
     expect(onText).not.toHaveBeenCalled();
+    // The close waits for the open's call (conventions 2.5).
+    expect(openAction).toHaveBeenCalledOnce();
+    await act(async () => opening.resolve());
+    await flushTasks(2);
+    expect(openAction).toHaveBeenCalledTimes(2);
     const [next, details] = openAction.mock.lastCall!;
     expect(next).toBe(false);
     expect(details.reason).toBe("activate");
     expect(details.event?.type).toBe("keydown");
-    await act(async () => opening.resolve());
-    await flushTasks(2);
     expect(isOpen()).toBe(false);
     await user.keyboard("{Escape}");
     expect(input().value).toBe("Japan");

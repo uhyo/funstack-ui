@@ -266,7 +266,10 @@ export function CheckboxPage() {
             If the action rejects, the box shows the old value again, and the error goes to the{" "}
             <code>ActionErrorProvider</code>.
           </li>
-          <li>If clicks overlap, the latest one wins. The box is never disabled while pending.</li>
+          <li>
+            A click while a save is pending shows at once and is saved after it. The box is never
+            disabled while pending.
+          </li>
           <li>
             <code>details.event.preventDefault()</code> does not veto the change. Use controlled
             mode for that.

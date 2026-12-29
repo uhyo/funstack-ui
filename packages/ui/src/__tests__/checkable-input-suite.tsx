@@ -541,104 +541,66 @@ function describeCheckableInputRows(config: CheckableInputConfig): void {
       });
     });
 
-    describe("overlapping actions (uncontrolled)", () => {
-      it.each([
-        ["second then first", [1, 0]],
-        ["first then second", [0, 1]],
-      ] as const)("latest dispatch wins when resolved %s (row 11)", async (_label, order) => {
-        const deferreds = sequencedDeferreds(2);
-        const action = vi.fn<ActionFn>(() => deferreds.next());
-        render(<Harness mode="uncontrolled" action={action} />);
-        const user = setupUser();
-
-        await user.click(input());
-        await user.click(input());
-        expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
-        expect(input().checked).toBe(false);
-        expectPending(input());
-
-        for (const i of order) {
-          await act(async () => {
-            deferreds[i]!.resolve();
-          });
-        }
-        expect(input().checked).toBe(false);
-        expectNotPending(input());
-      });
-
-      it("stays pending until every in-flight action settles (row 12)", async () => {
-        const deferreds = sequencedDeferreds(2);
-        render(<Harness mode="uncontrolled" action={() => deferreds.next()} />);
-        const user = setupUser();
-
-        await user.click(input());
-        await user.click(input());
-        await act(async () => {
-          deferreds[1]!.resolve();
-        });
-        expectPending(input());
-        expect(input().checked).toBe(false);
-        await act(async () => {
-          deferreds[0]!.resolve();
-        });
-        expectNotPending(input());
-      });
-    });
-
-    renderBoth("superseded rejection", (mode) => {
-      function renderTwoClicks() {
+    // Conventions 2.5: one call at a time, the newest value waits.
+    renderBoth("turns (rows 11, 12)", (mode) => {
+      function renderClicks(count: number) {
         const errors = errorProbe();
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const deferreds = sequencedDeferreds(2);
+        const deferreds = sequencedDeferreds(count);
         const action = vi.fn<ActionFn>(() => deferreds.next());
         render(<Harness mode={mode} action={action} errors={errors} />);
-        return { deferreds, action, errors, reportError };
+        const user = setupUser();
+        const nexts = () => action.mock.calls.map(([next]) => next);
+        return { deferreds, nexts, errors, reportError, user };
       }
 
-      it("is reported once and changes nothing when the older action rejects after the newer resolved (row 12a)", async () => {
-        const { deferreds, action, errors, reportError } = renderTwoClicks();
-        const user = setupUser();
-
+      it("a click while the action runs shows at once and is called after it", async () => {
+        const { deferreds, nexts, user } = renderClicks(2);
         await user.click(input());
         await user.click(input());
-        expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
-        await act(async () => {
-          deferreds[1]!.resolve();
-        });
+        expect(nexts()).toEqual([true]);
         expect(input().checked).toBe(false);
+        expectPending(input());
 
-        const err = new Error("older save failed");
-        await act(async () => {
-          deferreds[0]!.reject(err);
-        });
-        expectReported(errors, err);
-        expect(reportError).not.toHaveBeenCalled();
-        expect(screen.getByRole(role)).toBeInTheDocument();
+        await act(async () => deferreds[0]!.resolve());
+        expect(nexts()).toEqual([true, false]);
+        // The first save has landed; the screen has the user's last click.
+        expect(input().checked).toBe(false);
+        expectPending(input());
+        await act(async () => deferreds[1]!.resolve());
         expect(input().checked).toBe(false);
         expectNotPending(input());
         expect(committed()).toHaveTextContent("false");
       });
 
-      it("is reported once and changes nothing when the older action rejects while the newer is pending (row 12b)", async () => {
-        const { deferreds, errors, reportError } = renderTwoClicks();
-        const user = setupUser();
+      it("a value that is replaced while it waits is never called", async () => {
+        const { deferreds, nexts, user } = renderClicks(2);
+        for (let i = 0; i < 3; i++) await user.click(input());
+        expect(input().checked).toBe(true);
+        await act(async () => deferreds[0]!.resolve());
+        expect(nexts()).toEqual([true, true]);
+        await act(async () => deferreds[1]!.resolve());
+        expect(input().checked).toBe(true);
+        expectNotPending(input());
+        expect(committed()).toHaveTextContent("true");
+      });
 
+      it("the running action rejects: reported once, and the click that waits is called", async () => {
+        const { deferreds, nexts, errors, reportError, user } = renderClicks(2);
         await user.click(input());
         await user.click(input());
-        expectPending(input());
         const err = new Error("older save failed");
-        await act(async () => {
-          deferreds[0]!.reject(err);
-        });
+        await act(async () => deferreds[0]!.reject(err));
         expectReported(errors, err);
+        expect(nexts()).toEqual([true, false]);
+        expect(input().checked).toBe(false);
         expectPending(input());
 
-        await act(async () => {
-          deferreds[1]!.resolve();
-        });
+        await act(async () => deferreds[1]!.resolve());
         expectReported(errors, err);
         expect(reportError).not.toHaveBeenCalled();
+        expect(screen.getByRole(role)).toBeInTheDocument();
         expect(input().checked).toBe(false);
         expectNotPending(input());
         expect(committed()).toHaveTextContent("false");
@@ -1067,7 +1029,7 @@ function describeCheckableInputRows(config: CheckableInputConfig): void {
 
       // The base of a reset is the latest in-flight value (conventions 3.8 rule 1): a reset in the
       // same task as an earlier one reads what that one dispatched, not the rendered value.
-      it("two synchronous form.reset() calls while actions are pending dispatch once", async () => {
+      it("two synchronous form.reset() calls while an action is pending dispatch once", async () => {
         const d = deferred();
         const actions: [boolean, string][] = [];
         render(
@@ -1086,20 +1048,21 @@ function describeCheckableInputRows(config: CheckableInputConfig): void {
           (screen.getByTestId("form") as HTMLFormElement).reset();
           (screen.getByTestId("form") as HTMLFormElement).reset();
         });
-        // A third one in a later task, still while both actions are pending.
+        // A third one in a later task, still while the action is pending.
         await act(async () => {
           (screen.getByTestId("form") as HTMLFormElement).reset();
         });
-        expect(actions).toEqual([
-          [true, "activate"],
-          [false, "platform"],
-        ]);
+        expect(actions).toEqual([[true, "activate"]]);
         expect(input().checked).toBe(false);
         await act(async () => {
           d.resolve();
         });
         await flushMicrotasks();
-        expect(actions).toHaveLength(2);
+        // The reset's own turn (conventions 2.5).
+        expect(actions).toEqual([
+          [true, "activate"],
+          [false, "platform"],
+        ]);
         expectNotPending(input());
         expect(input().checked).toBe(false);
         expect(committed()).toHaveTextContent("false");

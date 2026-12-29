@@ -16,7 +16,7 @@ const chores = [
   },
   {
     title: "No races between fast clicks",
-    body: "The display always shows the latest click. Uncontrolled state commits only the latest one, so a slow response to an older click never overwrites a newer choice.",
+    body: "The display always shows the latest click. A component's saves run one at a time, in order, so a slow response to an older click never overwrites a newer choice.",
     href: "/concepts/action-props#overlapping-actions",
   },
   {

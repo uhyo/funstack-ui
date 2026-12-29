@@ -101,13 +101,30 @@ export function CheckboxGroupPage() {
         Item changes one value, and a click on a Parent can change several.
       </p>
       <p>A value that no Item has stays in the set when the user clicks, but is never submitted.</p>
-      <Callout title="Controlled and updating after the save? Use the diff">
+      <p>
+        The saves of a group run{" "}
+        <a href="/concepts/action-props#overlapping-actions">one at a time</a>, in the user's order.
+        An action can therefore save <code>next</code> as a whole, or save <code>added</code> and{" "}
+        <code>removed</code>.
+      </p>
+      <Callout title="Saving the diff? A form reset is the exception">
         <p>
-          If two saves overlap, the older one can finish last. A <code>setValue(next)</code> after
-          the <code>await</code> would then put the older set back. Update from <code>added</code>{" "}
-          and <code>removed</code> instead:
+          A form reset replaces the whole value. Check for{" "}
+          <code>{'details.event?.type === "reset"'}</code>, and save <code>next</code> as a whole.
+          In that case, <code>added</code> and <code>removed</code> can even be empty:
         </p>
-        <CodeBlock>{`valueChangeAction={async (next, { added, removed }) => {
+        <CodeBlock>{`valueChangeAction={async (next, details) => {
+  if (details.reason === "platform" && details.event?.type === "reset") await saveAll(next);
+  else await save(details.added, details.removed);
+}}`}</CodeBlock>
+      </Callout>
+      <Callout title="Setting state in startTransition? Use an updater">
+        <p>
+          While another change waits, React holds an update that you make in{" "}
+          <code>startTransition</code>. The next call of your action does not see it yet, so build
+          the new state from the previous one:
+        </p>
+        <CodeBlock>{`valueChangeAction={async (_next, { added, removed }) => {
   await save(added, removed);
   startTransition(() =>
     setToppings((prev) => [
@@ -115,26 +132,6 @@ export function CheckboxGroupPage() {
       ...added.filter((v) => !prev.includes(v)),
     ]),
   );
-}}`}</CodeBlock>
-        <p>
-          An uncontrolled group handles this itself. When every overlapping save has settled, it
-          commits each change whose save resolved, and leaves out one whose save rejected.
-        </p>
-        <p>
-          The exception is a form reset, which replaces the whole value. Check for{" "}
-          <code>{'details.event?.type === "reset"'}</code>, and save <code>next</code> as a whole.
-          In that case, <code>added</code> and <code>removed</code> can even be empty.
-        </p>
-        <p>
-          If your saves must not overlap at all, use React's{" "}
-          <a href="https://react.dev/reference/react/useActionState">
-            <code>useActionState</code>
-          </a>{" "}
-          and call its dispatch function from the action:
-        </p>
-        <CodeBlock>{`valueChangeAction={async (next, details) => {
-  if (details.reason === "platform" && details.event?.type === "reset") await saveAll(next);
-  else await save(details.added, details.removed);
 }}`}</CodeBlock>
       </Callout>
 
@@ -451,8 +448,9 @@ export function CheckboxGroupPage() {
       >
         <p>
           If the user clicks while a save is pending, the next set is computed from what the user
-          sees. When every save has settled, an uncontrolled group commits the changes whose saves
-          resolved (<a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>).
+          sees, and its save starts when the pending one has settled (
+          <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>). If a save
+          fails, only its own change is undone.
         </p>
       </BehaviourSection>
 

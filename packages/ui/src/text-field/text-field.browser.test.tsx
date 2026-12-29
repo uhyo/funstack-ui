@@ -19,7 +19,7 @@ import {
   spyViewTransitions,
 } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
-import { browserName, pressFocusesButtons } from "../__tests__/engine.js";
+import { browserName } from "../__tests__/engine.js";
 import {
   deferred,
   flushMicrotasks,
@@ -358,16 +358,15 @@ describe("TextField (browser)", () => {
     }
     await settle(() => expect(field().value).toBe("Draft"));
     expect(document.activeElement).toBe(field());
-    await settle(() =>
-      expect(
-        action.mock.calls.map(([n, details]) => [n, details.reason, details.event?.type]),
-      ).toEqual([
-        ["Report", "activate", "keydown"],
-        ["Draft", "platform", "reset"],
-      ]),
-    );
+    expect(action).toHaveBeenCalledOnce();
     await act(async () => d.resolve());
     await flushMicrotasks();
+    expect(
+      action.mock.calls.map(([n, details]) => [n, details.reason, details.event?.type]),
+    ).toEqual([
+      ["Report", "activate", "keydown"],
+      ["Draft", "platform", "reset"],
+    ]);
     expect(field().value).toBe("Draft");
     // The draft was cleared by the reset: leaving the field commits nothing more.
     await user.tab();
@@ -377,10 +376,9 @@ describe("TextField (browser)", () => {
   });
 
   // The sibling row with an ordinary reset button: the press moves focus to it, so the blur
-  // commits the open draft first and the reset follows (where a press does not focus a button,
+  // commits the open draft first, behind the save, and the reset takes its place (where a press does not focus a button,
   // macOS WebKit, the draft is still open at the reset, as in the row above).
-  it("a real reset click on a focusable button: the blur commits the draft, then the reset", async () => {
-    const focuses = await pressFocusesButtons();
+  it("a real reset click on a focusable button: the reset replaces the commit of the blur, which still waits", async () => {
     const d = deferred();
     const action = vi.fn<Fn>((_next, details) =>
       details.reason === "activate" ? d.promise : undefined,
@@ -411,17 +409,15 @@ describe("TextField (browser)", () => {
       restore();
     }
     await settle(() => expect(field().value).toBe("Draft"));
-    await settle(() =>
-      expect(
-        action.mock.calls.map(([n, details]) => [n, details.reason, details.event?.type]),
-      ).toEqual([
-        ["Report", "activate", "keydown"],
-        ...(focuses ? [["Report 2", "activate", "focusout"]] : []),
-        ["Draft", "platform", "reset"],
-      ]),
-    );
+    expect(action).toHaveBeenCalledOnce();
     await act(async () => d.resolve());
     await flushMicrotasks();
+    expect(
+      action.mock.calls.map(([n, details]) => [n, details.reason, details.event?.type]),
+    ).toEqual([
+      ["Report", "activate", "keydown"],
+      ["Draft", "platform", "reset"],
+    ]);
     expect(field().value).toBe("Draft");
   });
 

@@ -116,7 +116,6 @@ export const comboboxMultipleDriver: ValueActionDriver<
     ...prev.filter((v) => !details.removed.includes(v)),
     ...details.added.filter((v) => !prev.includes(v)),
   ],
-  orderIndependentCommit: true,
   withoutFirstGesture: [],
   format: (v) => [...v].sort().join(","),
   transitionTypes: [

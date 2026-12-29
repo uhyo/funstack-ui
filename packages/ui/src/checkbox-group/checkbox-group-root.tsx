@@ -303,10 +303,9 @@ export function CheckboxGroupRoot({
         ...(details.added.length > 0 ? ["fsui-checkbox-group-check"] : []),
         ...(details.removed.length > 0 ? ["fsui-checkbox-group-uncheck"] : []),
       ],
-      // A patch, re-based on the committed set; it is also how the uncontrolled commit is folded
-      // over the resolved dispatches (conventions 3.3). A form reset is absolute: `dispatchPatch`
-      // dispatches it with `whole`, so it bypasses this reducer and a change rejected after it cannot
-      // survive the reset.
+      // A patch, re-based on the committed set, and applied to the uncontrolled value when it
+      // resolved (conventions 3.3). A form reset is absolute: `dispatchPatch` dispatches it with
+      // `whole`, so it bypasses this reducer and leaves nothing of the changes before it.
       reducer: (prev, _next, details) => applyPatch(prev, details),
       warn: { component: "CheckboxGroup.Root", prop: "value" },
       log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
@@ -417,11 +416,11 @@ export function CheckboxGroupRoot({
       readGroup("defaultChecked", value === undefined ? (defaultSet ?? EMPTY_SET) : base()),
     base,
     equals: setsEqual,
-    // checkbox-group.md 5.4: a reset is absolute in the uncontrolled replay (the `reducer` above),
-    // so while a change is in flight it is dispatched even when its target equals the intended
-    // value; otherwise an earlier change that rejects later would roll the group back past the
-    // reset. Not when the latest dispatch is itself a reset: nothing after it could be rolled back,
-    // and repeated resets stay one dispatch. Controlled: no replay, the parent decides.
+    // checkbox-group.md 5.4: a reset is absolute (the `reducer` above), so while a change is in
+    // flight it is dispatched even when its target equals the intended value; otherwise a failure
+    // of that change would roll the group back past the reset. Not when the latest dispatch is
+    // itself a reset: nothing after it could be rolled back, and repeated resets stay one dispatch.
+    // Controlled: the parent decides.
     dispatchEqualReset: () =>
       value === undefined && latestInFlight() !== null && !latestIsReset.current,
     onPlatformChange: (next, event, path) => {

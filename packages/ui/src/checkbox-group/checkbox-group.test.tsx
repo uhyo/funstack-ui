@@ -607,10 +607,7 @@ describe("CheckboxGroup", () => {
       await user.click(box("a"));
       expect(dataPending()).toEqual(["a"]);
       await user.click(box("a"));
-      expect(calls(action)).toEqual([
-        [["a"], "activate", ["a"], []],
-        [[], "activate", [], ["a"]],
-      ]);
+      expect(calls(action)).toHaveLength(1);
       expect(dataPending()).toEqual([]);
       expectPending(group());
       expect(checkedValues()).toEqual([]);
@@ -618,6 +615,10 @@ describe("CheckboxGroup", () => {
         deferreds[0]!.resolve();
         deferreds[1]!.resolve();
       });
+      expect(calls(action)).toEqual([
+        [["a"], "activate", ["a"], []],
+        [[], "activate", [], ["a"]],
+      ]);
       expect(checkedValues()).toEqual([]);
       expect(committedText()).toBe("");
       expectNotPending(group());
@@ -1783,49 +1784,18 @@ describe("CheckboxGroup", () => {
   });
 
   describe("platform: reset target by mode", () => {
-    // #150 review: a reset is absolute. Folded as a diff against the in-flight value, it let a
-    // change the reset did not list (a's uncheck, later rejected) bring `a` back after the reset.
-    it("uncontrolled: a reset mid-burst lands on the default, whatever an earlier change does", async () => {
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const ds = sequencedDeferreds(4);
-      const action = vi.fn<ActionFn>(() => ds.next());
-      const errors = errorProbe();
-      render(<Harness mode="uncontrolled" initial={[]} inForm action={action} errors={errors} />);
-      const user = setupUser();
-      await user.click(box("a"));
-      await act(async () => ds[0]!.resolve());
-      expect(checkedValues()).toEqual(["a"]);
-
-      await user.click(box("a")); // uncheck a: rejects later
-      await user.click(box("b")); // check b: resolves
-      await act(async () => ds[2]!.resolve());
-      await act(async () => {
-        form().reset();
-      });
-      await flushMicrotasks();
-      expect(calls(action).at(-1)).toEqual([[], "platform", [], ["b"]]);
-      await act(async () => ds[3]!.resolve());
-      const err = new Error("uncheck a failed");
-      await act(async () => ds[1]!.reject(err));
-
-      expectReported(errors, err);
-      expect(checkedValues()).toEqual([]);
-      expect(dataChecked()).toEqual([]);
-      expect(dataPending()).toEqual([]);
-    });
-
-    // #151: the reset's target equals the intended value, so the diff is empty; it is dispatched
-    // anyway while a change is in flight, so the absolute reset joins the burst.
+    // #150 review: a reset is absolute, and has its turn after the changes that wait. It is
+    // dispatched while a change is in flight also when it equals the intended value: the failure of
+    // that change must not bring `a` back after the reset.
     it.each([
-      ["before the reset settles", true],
-      ["after the reset settled", false],
+      ["a different value", false],
+      ["the intended value", true],
     ] as const)(
-      "uncontrolled: a reset to the intended value mid-burst wins over a rollback (rejects %s)",
-      async (_label, rejectFirst) => {
+      "uncontrolled: a reset to %s behind a pending change that fails lands on the default",
+      async (_label, equal) => {
         const reportError = vi.fn();
         vi.stubGlobal("reportError", reportError);
-        const ds = sequencedDeferreds(5);
+        const ds = sequencedDeferreds(equal ? 5 : 4);
         const action = vi.fn<ActionFn>(() => ds.next());
         const errors = errorProbe();
         render(<Harness mode="uncontrolled" initial={[]} inForm action={action} errors={errors} />);
@@ -1834,22 +1804,27 @@ describe("CheckboxGroup", () => {
         await act(async () => ds[0]!.resolve());
         expect(checkedValues()).toEqual(["a"]);
 
-        await user.click(box("a")); // uncheck a: rejects later
-        await user.click(box("b")); // check b
-        await user.click(box("b")); // uncheck b: the intended value is the default, []
+        await user.click(box("a")); // uncheck a: runs, and fails later
+        await user.click(box("b")); // check b: waits
+        if (equal) await user.click(box("b")); // uncheck b: the intended value is the default, []
         await act(async () => {
           form().reset();
         });
         await flushMicrotasks();
-        expect(calls(action).at(-1)).toEqual([[], "platform", [], []]);
+        expect(checkedValues()).toEqual([]);
+        expect(action).toHaveBeenCalledTimes(2);
         const err = new Error("uncheck a failed");
-        if (rejectFirst) await act(async () => ds[1]!.reject(err));
-        await act(async () => {
-          ds[2]!.resolve();
-          ds[3]!.resolve();
-          ds[4]!.resolve();
-        });
-        if (!rejectFirst) await act(async () => ds[1]!.reject(err));
+        await act(async () => ds[1]!.reject(err));
+        // Without the failed change: `a` is still checked.
+        expect(calls(action).at(-1)).toEqual([["a", "b"], "activate", ["b"], []]);
+        expect(checkedValues()).toEqual([]);
+        await act(async () => ds[2]!.resolve());
+        if (equal) {
+          expect(calls(action).at(-1)).toEqual([["a"], "activate", [], ["b"]]);
+          await act(async () => ds[3]!.resolve());
+        }
+        expect(calls(action).at(-1)).toEqual([[], "platform", [], equal ? [] : ["b"]]);
+        await act(async () => ds.at(-1)!.resolve());
 
         expectReported(errors, err);
         expect(checkedValues()).toEqual([]);
@@ -1882,6 +1857,16 @@ describe("CheckboxGroup", () => {
         form().reset();
       });
       await flushMicrotasks();
+      expect(action).toHaveBeenCalledTimes(2);
+      const err = new Error("uncheck b failed");
+      await act(async () => {
+        ds[1]!.resolve();
+        ds[2]!.resolve();
+        ds[3]!.resolve();
+        ds[5]!.resolve();
+      });
+      expect(action).toHaveBeenCalledTimes(5);
+      await act(async () => ds[4]!.reject(err));
       expect(calls(action).map(([, reason]) => reason)).toEqual([
         "activate",
         "activate",
@@ -1890,20 +1875,12 @@ describe("CheckboxGroup", () => {
         "activate",
         "platform",
       ]);
-      const err = new Error("uncheck b failed");
-      await act(async () => {
-        ds[1]!.resolve();
-        ds[2]!.resolve();
-        ds[3]!.resolve();
-        ds[4]!.reject(err);
-        ds[5]!.resolve();
-      });
       expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
       expect(checkedValues()).toEqual([]);
       expect(dataPending()).toEqual([]);
     });
 
-    // #151 is uncontrolled only: controlled has no replay, so an empty diff is not dispatched.
+    // #151 is uncontrolled only: a controlled parent decides, so an empty diff is not dispatched.
     it("controlled: a reset to the intended value while a change is in flight dispatches nothing", async () => {
       const ds = sequencedDeferreds(2);
       const action = vi.fn<ActionFn>(() => ds.next());
@@ -1915,13 +1892,13 @@ describe("CheckboxGroup", () => {
         form().reset(); // the mount-time target, ["a"]
       });
       await flushMicrotasks();
-      expect(calls(action).map(([, reason]) => reason)).toEqual(["activate", "activate"]);
+      expect(calls(action).map(([, reason]) => reason)).toEqual(["activate"]);
       await act(async () => {
         ds[0]!.resolve();
         ds[1]!.resolve();
       });
       expect(checkedValues()).toEqual(["a"]);
-      expect(action).toHaveBeenCalledTimes(2);
+      expect(calls(action).map(([, reason]) => reason)).toEqual(["activate", "activate"]);
     });
 
     it("uncontrolled: a reset to the shown value with nothing in flight dispatches nothing", async () => {

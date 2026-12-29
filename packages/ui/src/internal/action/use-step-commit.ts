@@ -189,13 +189,14 @@ export function useStepCommit<T, V, S, F extends object>(
   const liveRef = useRef<Boxed<V> | null>(null);
   /** The shown value when the open gesture began; `null` when no gesture is open. */
   const gestureStart = useRef<Boxed<V> | null>(null);
+  /** Counts the commits when they are made: only the latest one's failure acts. */
   const commitSeq = useRef(0);
   /**
    * The reason of the latest change the user or the platform made, consumed by `takeEdit`:
    * `"activate"` dismisses a shown server error, a rollback does not.
    */
   const lastReason = useRef<ChangeReason | null>(null);
-  /** The source of the commit being dispatched, read by `runCommit` when it starts. */
+  /** The source of the latest commit, read by `runCommit` when it starts. */
   const dispatchSource = useRef<S | null>(null);
   /** Whether the owner is mounted and shown: a kept draft settling later has no effect. */
   const connected = useConnected();
@@ -212,7 +213,9 @@ export function useStepCommit<T, V, S, F extends object>(
       commitAction === undefined
         ? undefined
         : callAction(warn.component, details, (d) => commitAction(next, d), keep);
-    const seq = ++commitSeq.current;
+    // This commit is the latest one here: a commit made while another runs replaces the one that
+    // waits (conventions 2.5), so the refs are about the commit being called.
+    const seq = commitSeq.current;
     const source = dispatchSource.current;
     return chainAction(
       call,
@@ -390,6 +393,7 @@ export function useStepCommit<T, V, S, F extends object>(
       lastReason.current = reason;
       setPendingSource(source);
       dispatchSource.current = source;
+      commitSeq.current += 1;
       dispatch(fromShown(next), createActionDetails(event, details(reason, source)));
       onCommit?.(next, source, reason);
       return true;

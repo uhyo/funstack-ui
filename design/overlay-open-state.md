@@ -87,7 +87,11 @@ ends with `setOpen(open)` ends on the dismissal.
 
 **Requests take turns too.** A Close part pressed while `openChangeAction(true)` is unsettled
 hides the popup at once; `openChangeAction(false)` is called when the open has settled. A
-re-open made in that time replaces the waiting close, and neither is called. Calling the close
+re-open made in that time replaces the waiting close, and neither is called (the re-open is, when
+the open failed or something else closed the popup since). Until the last request's own call is
+over, the popup and the Trigger follow what the user asked for, not the answer to the call before:
+a waiting close stays hidden although the parent sets `open={true}`, and a re-open during a slow
+close keeps the popup shown although it sets `false`. Calling the close
 at once, next to the open, would let the open's `setOpen(true)` land last and show the popup
 again.
 

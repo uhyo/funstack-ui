@@ -1932,11 +1932,11 @@ machinery and no new rule:
   append the values of `details.added` that are missing.
 - **Optimistic.** Stacked dispatches re-base: pick A then B while A's save runs shows both
   chips; if A rejects, B's chip stays.
-- **Uncontrolled commit.** Every resolved change is kept: when the last overlapping dispatch
-  settles, the resolved ones are replayed in dispatch order onto the committed value; a
-  rejected one leaves no trace. Pick A (rejects), pick B (resolves): the value is `[B]`.
-- **`next` is the intended selection**, so it can contain a change that fails later. An action
-  that persists should persist `details.added` / `details.removed`, and a controlled "update on
+- **Uncontrolled commit.** The calls run one at a time, in dispatch order (conventions 2.5), and
+  every change that resolved is applied; a rejected one leaves no trace. Pick A (rejects), pick B
+  (resolves): the value is `[B]`.
+- **`next` is built at the turn**, without the changes that failed before it, so an action may
+  persist it whole or `details.added` / `details.removed`; and a controlled "update on
   success" parent should apply them as a functional update:
 
   ```tsx
@@ -2105,15 +2105,15 @@ splitting at commas: section 13).
 
 Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={[]}`.
 
-1. **Pick two, slow saves, out of order.** Type "ja", ArrowDown, Enter: `T=""` (urgent),
+1. **Pick two, slow saves.** Type "ja", ArrowDown, Enter: `T=""` (urgent),
    dispatch `added: ["jp"]`: `O=["jp"]`, a Japan chip with `data-pending`, the option
    `data-selected data-pending`, a hidden input `value="jp"`; the listbox stays open and shows
    the results for `""` once they render. ArrowDown to France, Enter: `O=["jp","fr"]`, two
-   pending chips. France's save resolves first: nothing is committed yet (one dispatch is in
-   flight). Japan's resolves: both are replayed in dispatch order, `V=["jp","fr"]`, `P=false`.
-2. **The first save rejects.** As 1, but Japan's save rejects after France's resolved:
-   `V=["fr"]`; the Japan chip and its hidden input are gone, the option loses `data-selected`;
-   the error is reported (conventions 2.4). The text is untouched.
+   pending chips. Japan's save resolves: France's action is called, with
+   `["jp","fr"]`. It resolves: `V=["jp","fr"]`, `P=false`.
+2. **The first save rejects.** As 1, but Japan's save rejects: the Japan chip and its hidden
+   input are gone, the option loses `data-selected`, the error is reported (conventions 2.4), and
+   France's action is called with `["fr"]`. It resolves: `V=["fr"]`. The text is untouched.
 3. **Backspace.** `V=["jp","fr"]`, empty text. Backspace: dispatch `removed: ["fr"]`; the
    France chip disappears, `ariaNotify("France removed")`; `data-pending` on the Input. A
    rejection brings the chip back in its old place (`V` never changed).
@@ -2129,16 +2129,16 @@ Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={
    pending: blocked by `valueMissing` on the visible input. The removal rejects: the chip
    returns and `required` leaves.
 7. **Form reset during a save.** `defaultValue={["jp"]}`, the user added France (pending).
-   Reset: an absolute dispatch of `["jp"]` (`removed: ["fr"]`, `reason: "platform"`). If
-   France's save resolves later, the replay applies its patch first and the reset after it, in
-   dispatch order, so the value ends as `["jp"]`.
+   Reset: an absolute dispatch of `["jp"]` (`removed: ["fr"]`, `reason: "platform"`). It
+   shows at once and its action is called after France's save has settled, so the value ends as
+   `["jp"]`.
 
 ### 15.11 What `Select multiple` (#165) can reuse
 
 Not a design of Select; the parts of this section that do not depend on a text input:
 
-- The value contract: `string[]`, the `added` / `removed` details, the patch reducer with the
-  replay of resolved changes, the absolute reset, "persist the diff".
+- The value contract: `string[]`, the `added` / `removed` details, the patch reducer, the
+  absolute reset, "persist the diff".
 - The props shape: a `selectionMode="multiple"` variant of the Root's props union, fixed at
   mount, with single selection as the default variant.
 - The listbox rules: `aria-multiselectable`, a pick toggles and does not close, per-option

@@ -907,14 +907,14 @@ describe("Menubar", () => {
       await user.keyboard("{ArrowRight}");
       await flushTasks(2);
       expect(el("view")).toHaveFocus();
-      expect(editAction).toHaveBeenCalledTimes(2);
-      expect(editAction.mock.calls[1]![0]).toBe(false);
-      expect(editAction.mock.calls[1]![1].reason).toBe("dismiss");
       // View's open is entangled with Edit's pending async action: optimistic until it settles.
       expect(el("view")).toHaveAttribute("data-open", "");
       expect(el("edit")).not.toHaveAttribute("data-open");
       await act(async () => open.resolve());
       await flushTasks(2);
+      expect(editAction).toHaveBeenCalledTimes(2);
+      expect(editAction.mock.calls[1]![0]).toBe(false);
+      expect(editAction.mock.calls[1]![1].reason).toBe("dismiss");
       expect(isOpen("edit-popup")).toBe(false);
       expect(el("edit")).not.toHaveAttribute("data-open");
       expect(isOpen("view-popup")).toBe(true);
@@ -932,12 +932,12 @@ describe("Menubar", () => {
       await flushTasks(2);
       await user.tab();
       expect(el("after")).toHaveFocus();
+      await act(async () => open.resolve());
+      await flushTasks(2);
       expect(editAction).toHaveBeenLastCalledWith(
         false,
         expect.objectContaining({ reason: "dismiss" }),
       );
-      await act(async () => open.resolve());
-      await flushTasks(2);
       expect(isOpen("edit-popup")).toBe(false);
     });
 

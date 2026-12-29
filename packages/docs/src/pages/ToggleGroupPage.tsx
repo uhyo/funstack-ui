@@ -315,8 +315,9 @@ export function ToggleGroupPage() {
       <p>
         <code>next</code> is the whole set, and <code>details.added</code> and{" "}
         <code>details.removed</code> say what changed. If you update your state after an{" "}
-        <code>await</code>, apply the difference with a functional update. Otherwise two saves that
-        finish out of order can lose a change.
+        <code>await</code> inside <code>startTransition</code>, apply the difference with a
+        functional update. While another press waits for its turn, React holds the update, and the
+        next call of your action does not see it yet.
       </p>
       <CodeBlock>{`const [styles, setStyles] = useState<string[]>(doc.styles);
 

@@ -178,7 +178,7 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
 2. **A selection change is a request**: `valueChangeAction(next, details)` in the Root's
    transition, optimistic, awaited, rolled back on rejection (2.3, 3.2). Multiple selection is
    `useMultipleSelection` unchanged: a patch reducer, `details.added` / `details.removed`,
-   stacked changes re-base, every resolved change replays in dispatch order (combobox.md 15.4).
+   stacked changes re-base, their actions run one at a time in dispatch order (combobox.md 15.4).
    Persist the diff, not `next`.
 3. **Order of a multiple value: pick order.** A new value is appended; a range or select-all
    appends in document order. Every comparison the library makes is set equality.

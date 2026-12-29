@@ -545,16 +545,16 @@ function reduce(set: ReadonlySet<string>, patch: Patch): ReadonlySet<string> {
 (`reducer: (prev, _next, details) => reduce(prev, details)`), as CheckboxGroup 5.2. It has two
 jobs (conventions 3.3, #150). As the optimistic reducer, stacked dispatches re-base: press Bold
 then Italic while Bold's save is in flight shows both pressed; if Bold's save rejects, Italic's
-patch re-applies on the reverted base and Italic stays pressed. As the commit, the uncontrolled
-value is the replay of the resolved dispatches (5.4).
+patch re-applies on the reverted base and Italic stays pressed. As the commit, each change that
+resolved is applied to the uncontrolled value (5.4).
 
 **Exclusive mode passes no reducer** (`reducer: mountExclusive ? undefined : …`; the mode is
 fixed at mount, a later change of `exclusive` warns). The state is single-valued: the optimistic
 value is the dispatched `next`, and the latest dispatch commits it when it resolves, exactly as
 Tabs. A patch reducer is wrong here because an exclusive patch's `removed` is computed from the
 optimistic value at dispatch time, not from what ends up committed. From `left`: press Center
-(rejects), press Right (resolves, `removed: [center]`) would replay to `{left, right}`; press
-Center (rejects), release Center (resolves, `next === null`) would replay to `{left}`, bringing
+(rejects), press Right (resolves, `removed: [center]`) would end on `{left, right}`; press
+Center (rejects), release Center (resolves, `next === null`) would end on `{left}`, bringing
 back an Item the user moved away from. With no reducer both end on
 the resolved action's `next`. Trade-off, accepted: in controlled exclusive mode the optimistic
 value no longer re-bases onto a parent change made while a press is pending; it shows `next`, as
@@ -590,12 +590,10 @@ optimistic and the committed set; no part renders the committed set in the DOM.
 
 ### 5.4 Overlap
 
-- **Uncontrolled, multiple**: only resolved dispatches are committed (#150). When the last
-  overlapping dispatch settles, the ones whose actions resolved are replayed with the reducer
-  onto the committed set, in dispatch order; a rejected one leaves no trace. Press Bold
-  (rejects), press Italic (resolves): the group ends with Italic only, although Italic's action
-  was called with `["bold", "italic"]`. So an action persists `details.added` /
-  `details.removed`, not `next` (conventions 2.5).
+- **Uncontrolled, multiple**: only resolved dispatches are committed (#150). The calls run one at a
+  time, in dispatch order (conventions 2.5), and each that resolved is applied with the reducer; a
+  rejected one leaves no trace. Press Bold (rejects), press Italic (resolves): Italic's action is
+  called after Bold's failure, with `["italic"]`, and the group ends with Italic only.
   History: until #150 the latest dispatch's `next` was committed and this section called that
   "correct by construction"; `next` contains earlier in-flight presses even when they later
   reject, and the Error Boundary a superseded rejection reached until #145 hid it.

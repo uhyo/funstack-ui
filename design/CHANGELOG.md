@@ -26724,3 +26724,43 @@ browser files; `otp-field.test.tsx` and the TextField driver (the details' JSON)
 `number-field.browser.test.tsx` "1,5 under de-DE" gets `step={0.5}`: 1.5 is a step mismatch with the
 default step, which was committed before. New: `invalid-commit.test.tsx` and
 `invalid-commit.browser.test.tsx` in `field/`.
+
+## 2026-12-29, #329: one action at a time, step 1 (turns for values), implemented
+
+`dev/queue-1`. `useTurns` (`internal/action/use-turns.ts`) and `useControllableAction`. Steps 2 to 5 of
+the plan are open: steps, removals and `Form.Root` overlap as before, and a fact told to
+`openChangeAction` alone is still told at once (the rule in overlay-open-state.md 3.9.1 is step 3).
+
+**A turn does not depend on the commit after the settle** (conventions 2.5 rule 4, changed). Found
+with a waiting act and either an `onError` that throws, a Next.js redirect, or an app component that
+throws while rendering what the action set: React retries a failed render with every pending lane and
+suspends it on the pending async action, which is the act that waits for this commit. The act was
+never called and no ordinary update of the page was rendered again. React alone holds the boundary in
+the same way, but its action ends. Decided: an owner that rethrows gives the turns at once and lets
+the waiting acts leave their transitions, so that the boundary or the navigation is not held; anything
+else falls back to a 1-second timer that view transitions suspend. Rejected: `flushSync` at the
+settle, which is deterministic but forces a synchronous render at every settle and cancels a view
+transition that is being prepared (#227).
+
+Readings of the design, now in the documents:
+
+- A failed change of a set leaves the screen at once also with nothing waiting and an unrelated action
+  pending (rule 7): the next change's `next` is built from what is shown.
+- An action that changes its own owner before it returns: the inner change waits for the outer call,
+  also when that is synchronous (rule 1).
+- A set's change without an action prop, over a running call, waits; a single value supersedes the call
+  (rule 6). An act whose action prop is gone at its turn calls the action of the act.
+- Overlays: the re-open after a waiting close is not called when the open succeeded (`skipRepeat`), and
+  the popup follows the user's last request until its own call is over (`waited`; 3.9.1).
+- `useStepCommit` counts a commit when it is made: the failure of the running commit does not send the
+  `"dismiss"` step while a newer commit waits.
+- A second failure of an owner whose render throws already goes to `reportError`; before, it could
+  replace the first error in the boundary.
+
+Deleted: the burst and its replay, `Internal.base` / `changes`, the drop epoch, the latest-write guard
+between dispatches.
+
+Tests: `use-turns.test.tsx`, `use-turns.browser.test.tsx`, `turns-model.test.tsx` (it replaces the random
+rows of `event-path-order.test.tsx`), the "turns" rows of the shared suites. The case "hidden by a
+Suspense fallback" is a browser row: under `act`, React alone renders forever when a boundary suspends
+during an async transition.

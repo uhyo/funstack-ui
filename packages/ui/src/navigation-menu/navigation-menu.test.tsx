@@ -423,14 +423,15 @@ describe("NavigationMenu", () => {
       expectPending(trigger());
       expect(trigger()).toHaveAttribute("data-open");
       moveFocus(trigger(), screen.getByTestId("elsewhere"));
+      expect(trigger()).not.toHaveAttribute("data-open");
+      expect(fact).not.toHaveBeenCalled();
+      await act(async () => d.resolve());
+      await flushTasks(2);
       expect(action).toHaveBeenCalledTimes(2);
       const [next, details] = action.mock.calls[1]!;
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
       expect(details.event?.type).toBe("focusout");
-      expect(fact).not.toHaveBeenCalled();
-      await act(async () => d.resolve());
-      await flushTasks(2);
       expect(isOpen()).toBe(false);
       expect(trigger()).not.toHaveAttribute("data-open");
       expect(content()).toBeNull();

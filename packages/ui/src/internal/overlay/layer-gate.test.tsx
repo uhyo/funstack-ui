@@ -640,7 +640,7 @@ describe("a menu closes when what is around it hides (#263)", () => {
 });
 
 describe("an open after a close that came while stepped out (review of #259, S1; #278)", () => {
-  it("a NavigationMenu panel closed by a boundary, opened again by its Trigger: focus leaving supersedes the pending open", async () => {
+  it("a NavigationMenu panel closed by a boundary, opened again by its Trigger: focus leaving cancels the pending open", async () => {
     // The boundary hides it once (no second walk finds it hidden), so only the commit that finds
     // it closed ends "stepped out"; still set, the pending open would be left to open.
     const action = vi.fn<(open: boolean) => void>();
@@ -686,9 +686,9 @@ describe("an open after a close that came while stepped out (review of #259, S1;
     await act(async () => trigger.click());
     expect(action.mock.calls).toEqual([[true]]);
     await act(async () => screen.getByTestId("elsewhere").focus());
-    expect(action.mock.calls).toEqual([[true], [false]]);
     await act(async () => resolve());
     await act(flushTasks);
+    expect(action.mock.calls).toEqual([[true], [false]]);
     expect(screen.getByTestId("panel").matches(":popover-open")).toBe(false);
   });
 });

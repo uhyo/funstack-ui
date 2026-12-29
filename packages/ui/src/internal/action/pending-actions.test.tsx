@@ -136,10 +136,10 @@ describe("what counts, and until when", () => {
     expect(count()).toBe(0);
   });
 
-  it("rejected, refused (details.reject()) and superseded actions release, each with its own promise", async () => {
+  it("rejected, refused (details.reject()) and replaced actions release", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const errors = errorProbe();
-    const work = sequencedDeferreds(3);
+    const work = sequencedDeferreds(2);
     let call = 0;
     const action = async (_next: boolean, details: ActionDetails & Rejectable) => {
       const index = call++;
@@ -154,13 +154,12 @@ describe("what counts, and until when", () => {
     click();
     click();
     click();
-    expect(count()).toBe(3);
+    // One runs; the second click was replaced before its turn, the third waits.
+    expect(count()).toBe(2);
     const error = new Error("offline");
     await act(async () => work[0]!.reject(error));
-    expect(count()).toBe(2);
-    await act(async () => work[1]!.resolve());
     expect(count()).toBe(1);
-    await act(async () => work[2]!.resolve());
+    await act(async () => work[1]!.resolve());
     expect(count()).toBe(0);
     expectReported(errors, error);
   });

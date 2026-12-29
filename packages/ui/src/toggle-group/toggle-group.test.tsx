@@ -277,48 +277,38 @@ describe("ToggleGroup", () => {
 
       // #150 review: exclusive is single-valued, so the latest resolved dispatch commits its
       // `next`; a rejected press in between never leaves two Items pressed or brings one back.
-      it.each([
-        ["the rejection first", [0, 1]],
-        ["the resolution first", [1, 0]],
-      ] as const)(
-        "uncontrolled: a rejected press, then a resolved release of it, presses nothing (%s)",
-        async (_label, order) => {
-          const reportError = vi.fn();
-          vi.stubGlobal("reportError", reportError);
-          const ds = sequencedDeferreds(2);
-          const action = vi.fn<ExclusiveActionFn>(() => ds.next());
-          const errors = errorProbe();
-          render(
-            <ErrorWatch probe={errors}>
-              <ToggleGroup.Root
-                exclusive
-                deselectable
-                aria-label="Alignment"
-                defaultValue="left"
-                valueChangeAction={action}
-              >
-                <ToggleGroup.Item value="left">Left</ToggleGroup.Item>
-                <ToggleGroup.Item value="center">Center</ToggleGroup.Item>
-              </ToggleGroup.Root>
-            </ErrorWatch>,
-          );
-          const user = setupUser();
-          await user.click(item("Center"));
-          await user.click(item("Center"));
-          expect(action.mock.calls.map(([next]) => next)).toEqual(["center", null]);
-          const err = new Error("center failed");
-          for (const i of order) {
-            await act(async () => {
-              if (i === 0) ds[0]!.reject(err);
-              else ds[1]!.resolve();
-            });
-          }
-          expectReported(errors, err);
-          expect(item("Left")).toHaveAttribute("aria-pressed", "false");
-          expect(item("Center")).toHaveAttribute("aria-pressed", "false");
-          expectNotPending(root());
-        },
-      );
+      it("uncontrolled: a press that rejects, then its release that waited, presses nothing", async () => {
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const ds = sequencedDeferreds(2);
+        const action = vi.fn<ExclusiveActionFn>(() => ds.next());
+        const errors = errorProbe();
+        render(
+          <ErrorWatch probe={errors}>
+            <ToggleGroup.Root
+              exclusive
+              deselectable
+              aria-label="Alignment"
+              defaultValue="left"
+              valueChangeAction={action}
+            >
+              <ToggleGroup.Item value="left">Left</ToggleGroup.Item>
+              <ToggleGroup.Item value="center">Center</ToggleGroup.Item>
+            </ToggleGroup.Root>
+          </ErrorWatch>,
+        );
+        const user = setupUser();
+        await user.click(item("Center"));
+        await user.click(item("Center"));
+        const err = new Error("center failed");
+        await act(async () => ds[0]!.reject(err));
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["center", null]);
+        await act(async () => ds[1]!.resolve());
+        expectReported(errors, err);
+        expect(item("Left")).toHaveAttribute("aria-pressed", "false");
+        expect(item("Center")).toHaveAttribute("aria-pressed", "false");
+        expectNotPending(root());
+      });
 
       it.each([
         ["the rejection first", [0, 1]],

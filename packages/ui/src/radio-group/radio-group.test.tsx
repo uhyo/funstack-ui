@@ -561,7 +561,7 @@ describe("RadioGroup", () => {
   });
 
   describe("overlapping actions", () => {
-    it("rapid arrows: the latest wins, DOM stays on it while earlier ones resolve last", async () => {
+    it("rapid arrows: the second waits for the first, and the DOM stays on it", async () => {
       const deferreds = sequencedDeferreds(2);
       const action = vi.fn<ActionFn>(() => deferreds.next());
       render(<Harness mode="uncontrolled" initial="a" action={action} />);
@@ -569,24 +569,24 @@ describe("RadioGroup", () => {
       radio("a").focus();
       await user.keyboard("[ArrowDown]");
       await user.keyboard("[ArrowDown]");
-      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "c"]);
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b"]);
       expect(checkedValues()).toEqual(["c"]);
       expect(dataChecked()).toEqual(["c"]);
       expect(dataPending()).toEqual(["c"]);
 
       await act(async () => {
-        deferreds[1]!.resolve();
+        deferreds[0]!.resolve();
       });
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "c"]);
       expect(checkedValues()).toEqual(["c"]);
       expectPending(group());
       await act(async () => {
-        deferreds[0]!.resolve();
+        deferreds[1]!.resolve();
       });
       expect(checkedValues()).toEqual(["c"]);
       expect(dataChecked()).toEqual(["c"]);
       expectNotPending(group());
-      // The harness's own mirror is not latest-wins; the DOM shows the converged optimistic value,
-      // which is the library's committed value.
+      expect(committed()).toHaveTextContent("c");
     });
 
     it("clicking back to the committed radio while another is pending (walkthrough 9.6)", async () => {
@@ -596,7 +596,7 @@ describe("RadioGroup", () => {
       const user = setupUser();
       await user.click(radio("b"));
       await user.click(radio("a"));
-      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "a"]);
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b"]);
       expect(checkedValues()).toEqual(["a"]);
       expect(dataPending()).toEqual(["a"]);
       await act(async () => {
@@ -605,6 +605,7 @@ describe("RadioGroup", () => {
       await act(async () => {
         deferreds[1]!.resolve();
       });
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "a"]);
       expect(checkedValues()).toEqual(["a"]);
       expect(committed()).toHaveTextContent("a");
       expectNotPending(group());
@@ -837,7 +838,7 @@ describe("RadioGroup", () => {
   renderBoth("platform: base comparison (conventions 3.8 rule 1)", (mode) => {
     // Guards the explicit null check in the Root's `base()`: with `?.next ?? optimistic` the
     // second reset would read the stale optimistic "c" and dispatch `null` again.
-    it("two synchronous form.reset() calls while a reset to null is pending dispatch once", async () => {
+    it("two synchronous form.reset() calls to null while a change is pending dispatch once", async () => {
       const d = deferred();
       const actions: [string | null, string][] = [];
       render(
@@ -858,16 +859,16 @@ describe("RadioGroup", () => {
         form().reset();
         form().reset();
       });
-      expect(actions).toEqual([
-        ["c", "activate"],
-        [null, "platform"],
-      ]);
+      expect(actions).toEqual([["c", "activate"]]);
       expect(checkedValues()).toEqual([]);
       await act(async () => {
         d.resolve();
       });
       await flushMicrotasks();
-      expect(actions).toHaveLength(2);
+      expect(actions).toEqual([
+        ["c", "activate"],
+        [null, "platform"],
+      ]);
       expect(checkedValues()).toEqual([]);
       expect(committed()).toHaveTextContent("null");
     });

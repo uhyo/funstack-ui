@@ -304,8 +304,8 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
 ## 8. Async walkthroughs
 
 1. **A toggle with a slow action.** Click "Bo": `aria-selected="true"` at once, `data-pending`
-   on Bo and on the List. Click "Cy" before it resolves: a second dispatch on top; both pending.
-   Bo's action rejects: Bo rolls back, Cy stays (the patch reducer replays), the error goes to
+   on Bo and on the List. Click "Cy" before it resolves: selected at once, and its action waits; both
+   pending. Bo's action rejects: Bo rolls back, Cy stays and its action is called, the error goes to
    the app's `ActionErrorProvider` unless `details.reject()` handled it (conventions 2.4).
 2. **Options that load.** The List mounts with a `Status` as the Suspense fallback:
    `aria-busy`, the List is the Tab stop. The user Tabs in: focus stays on the List. The

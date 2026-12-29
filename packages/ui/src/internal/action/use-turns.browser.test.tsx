@@ -1,0 +1,296 @@
+// Conventions 2.5, "One action at a time", with React's own schedule: a root made with `createRoot`,
+// outside the act environment, and requests that take real time.
+import { screen } from "@testing-library/react";
+import { Suspense, use, useState } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import {
+  addStyle,
+  leaveActEnvironment,
+  onCleanup,
+  sleep,
+} from "../../__tests__/browser-helpers.js";
+import { ErrorWatch, errorProbe } from "../../__tests__/helpers.js";
+import { Popover } from "../../popover/index.js";
+import { Tabs } from "../../tabs/index.js";
+import { Toggle } from "../../toggle/index.js";
+import { isActionPending } from "./pending-actions.js";
+
+async function mount(ui: ReactNode): Promise<void> {
+  leaveActEnvironment();
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  onCleanup(() => {
+    root.unmount();
+    container.remove();
+  });
+  root.render(ui);
+  await expect.poll(() => container.childNodes.length).toBeGreaterThan(0);
+}
+const idle = () => expect.poll(isActionPending, { timeout: 5_000 }).toBe(false);
+const button = (name: string) => screen.getByRole("button", { name });
+/** Separate clicks: React commits the optimistic value of each. */
+async function press(name: string, times: number): Promise<void> {
+  for (let i = 0; i < times; i++) {
+    button(name).click();
+    await sleep(0);
+  }
+}
+
+describe("a natural controlled parent, the first save slower than the second", () => {
+  it("Toggle: saved in order, and the last press is the value", async () => {
+    const server: boolean[] = [];
+    let running = 0;
+    function App() {
+      const [on, setOn] = useState(false);
+      return (
+        <Toggle
+          pressed={on}
+          pressedChangeAction={async (next) => {
+            expect(++running).toBe(1);
+            await sleep(next ? 200 : 20);
+            server.push(next);
+            running--;
+            setOn(next);
+          }}
+        >
+          Bold
+        </Toggle>
+      );
+    }
+    await mount(<App />);
+    await press("Bold", 2);
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "false");
+    await idle();
+    expect(server).toEqual([true, false]);
+    await expect.poll(() => button("Bold").hasAttribute("data-pending")).toBe(false);
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("Tabs: three quick clicks call the action twice, and the tab never goes back", async () => {
+    const calls: string[] = [];
+    const seen: string[] = [];
+    function App() {
+      const [tab, setTab] = useState("a");
+      return (
+        <Tabs.Root
+          value={tab}
+          valueChangeAction={async (next) => {
+            calls.push(next);
+            await sleep(next === "b" ? 200 : 20);
+            setTab(next);
+          }}
+        >
+          <Tabs.List aria-label="T">
+            {["a", "b", "c", "d"].map((v) => (
+              <Tabs.Tab key={v} value={v}>
+                {v}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.Root>
+      );
+    }
+    await mount(<App />);
+    const selected = () => screen.getByRole("tab", { selected: true }).textContent!;
+    const observer = new MutationObserver(() => {
+      if (seen.at(-1) !== selected()) seen.push(selected());
+    });
+    observer.observe(document.body, { attributes: true, subtree: true });
+    onCleanup(() => observer.disconnect());
+    for (const name of ["b", "c", "d"]) screen.getByRole("tab", { name }).click();
+    await idle();
+    await sleep(100);
+    expect(calls).toEqual(["b", "d"]);
+    expect(seen).toEqual(["d"]);
+  });
+});
+
+describe("a popup closed while the action that opened it still runs", () => {
+  it("is hidden at once, never shown again, and the close is told afterwards", async () => {
+    const calls: boolean[] = [];
+    const shows: string[] = [];
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Popover.Root
+          open={open}
+          openChangeAction={async (next) => {
+            calls.push(next);
+            await sleep(0);
+            setOpen(next);
+            await sleep(500);
+          }}
+        >
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Popup aria-label="P" data-testid="popup">
+            <Popover.Close>Close</Popover.Close>
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    await mount(<App />);
+    button("Open").click();
+    const popup = () => screen.queryByTestId("popup");
+    await expect.poll(() => popup()?.matches(":popover-open") ?? false).toBe(true);
+    popup()!.addEventListener("beforetoggle", (e) => shows.push((e as ToggleEvent).newState));
+    button("Close").click();
+    await expect.poll(() => popup()?.matches(":popover-open") ?? false).toBe(false);
+    expect(calls).toEqual([true]);
+    await idle();
+    await sleep(100);
+    expect(calls).toEqual([true, false]);
+    expect(shows).toEqual(["closed"]);
+    expect(popup()?.matches(":popover-open") ?? false).toBe(false);
+  });
+});
+
+describe("the turn (rule 4)", () => {
+  /** A press whose save sets `effect`, then one that waits. */
+  function Pressed({
+    effect,
+    calls,
+    wait = 100,
+  }: {
+    effect: () => void;
+    calls: boolean[];
+    wait?: number;
+  }) {
+    return (
+      <Toggle
+        pressedChangeAction={async (next) => {
+          calls.push(next);
+          await sleep(wait);
+          if (next) effect();
+        }}
+      >
+        Bold
+      </Toggle>
+    );
+  }
+
+  it("an owner that a Suspense fallback hides gets its call, once", async () => {
+    const calls: boolean[] = [];
+    let load!: () => void;
+    let loaded!: () => void;
+    const data = new Promise<void>((resolve) => (loaded = resolve));
+    const Data = () => (use(data), null);
+    function App() {
+      const [on, setOn] = useState(false);
+      load = () => setOn(true);
+      return (
+        <Suspense fallback={<i data-testid="fallback" />}>
+          <Pressed calls={calls} effect={() => {}} />
+          {on && <Data />}
+        </Suspense>
+      );
+    }
+    await mount(<App />);
+    await press("Bold", 2);
+    load();
+    await expect.poll(() => screen.queryByTestId("fallback")).not.toBeNull();
+    await expect.poll(() => calls, { timeout: 3_000 }).toEqual([true, false]);
+    await idle();
+    loaded();
+    await expect.poll(() => screen.queryByRole("button", { name: "Bold" })).not.toBeNull();
+    expect(calls).toEqual([true, false]);
+    expect(button("Bold")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a component that throws in the update after the settle: the act is called, then the boundary shows", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const calls: boolean[] = [];
+    const probe = errorProbe();
+    const Broken = ({ on }: { on: boolean }) => {
+      if (on) throw new Error("render");
+      return null;
+    };
+    function App() {
+      const [broken, setBroken] = useState(false);
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <Pressed calls={calls} effect={() => setBroken(true)} />
+          <ErrorWatch probe={probe}>
+            <Broken on={broken} />
+          </ErrorWatch>
+          <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>
+        </>
+      );
+    }
+    await mount(<App />);
+    await press("Bold", 2);
+    await expect.poll(() => probe.caught.mock.calls.length, { timeout: 5_000 }).toBe(1);
+    expect(calls).toEqual([true, false]);
+    button("Count 0").click();
+    await expect.poll(() => screen.queryByRole("button", { name: "Count 1" })).not.toBeNull();
+    await idle();
+  });
+
+  it("a view transition longer than the bound: the turn still has the closure of the commit", async () => {
+    if (typeof document.startViewTransition !== "function") return;
+    addStyle("::view-transition-group(*) { animation-duration: 1.6s; }");
+    const seen: string[] = [];
+    function App() {
+      const [value, setValue] = useState("a");
+      return (
+        <Tabs.Root
+          value={value}
+          valueChangeAction={async (next) => {
+            seen.push(`${value}>${next}`);
+            await sleep(100);
+            setValue(next);
+          }}
+        >
+          <Tabs.List aria-label="T">
+            {["a", "b", "c"].map((v) => (
+              <Tabs.Tab key={v} value={v}>
+                {v}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.Root>
+      );
+    }
+    await mount(<App />);
+    const transition = document.startViewTransition(() => {});
+    await transition.ready;
+    screen.getByRole("tab", { name: "b" }).click();
+    screen.getByRole("tab", { name: "c" }).click();
+    await expect.poll(() => seen, { timeout: 5_000 }).toEqual(["a>b", "b>c"]);
+    await transition.finished;
+    await idle();
+    expect(seen).toEqual(["a>b", "b>c"]);
+  });
+
+  it("a redirect with an act waiting: the boundary gets it without waiting for the next call", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const probe = errorProbe();
+    const calls: boolean[] = [];
+    let settled = 0;
+    let caught = 0;
+    probe.caught.mockImplementation(() => void (caught = performance.now()));
+    await mount(
+      <ErrorWatch probe={probe}>
+        <Pressed
+          calls={calls}
+          wait={600}
+          effect={() => {
+            settled = performance.now();
+            throw Object.assign(new Error("NEXT_REDIRECT"), {
+              digest: "NEXT_REDIRECT;push;/;307;",
+            });
+          }}
+        />
+      </ErrorWatch>,
+    );
+    await press("Bold", 2);
+    await expect.poll(() => caught, { timeout: 5_000 }).toBeGreaterThan(0);
+    // The call that follows takes 600 ms, and the late-commit bound is a second.
+    expect(caught - settled).toBeLessThan(500);
+    expect(isActionPending()).toBe(true);
+    await idle();
+    expect(calls).toEqual([true, false]);
+  });
+});
