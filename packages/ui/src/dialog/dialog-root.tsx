@@ -71,8 +71,8 @@ export interface DialogRootProps {
    * action, a foreign close command: the dialog closes with `details.returnValue` when it resolves,
    * with a view transition if the Popup's `transition` is set; a controlled parent that keeps
    * `open` vetoes it). A dismissal goes to `onOpenChange`; without that prop it is told here
-   * (`false`, `"dismiss"`), in its event and not awaited: the dialog is closed already, so
-   * `details.reject()` does nothing. May be a Server Function. A rejection leaves `open` as it was
+   * (`false`, `"dismiss"`), in its event and not awaited: the dialog is closed already. On a controlled Root it stays closed
+   * until a returned promise settles, and `details.reject()` shows it again. May be a Server Function. A rejection leaves `open` as it was
    * and is reported to the nearest `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
@@ -89,9 +89,8 @@ export interface DialogRootProps {
    * already `false` (uncontrolled). A dismissal while a part's close is in flight is reported at
    * once and supersedes that close.
    *
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
-   * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the
-   * dialog re-opened at once. May return a promise (a Server Function); a rejection or a throw
+   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
+   * promise is not waited for. A parent that keeps `open={true}` gets the dialog re-opened. May return a promise (a Server Function); a rejection or a throw
    * goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
@@ -176,7 +175,7 @@ export function useDialogRoot(
     isShown: isDialogOpen,
     hide: closeDialog,
   });
-  const { mode, latestInFlight, optimistic, wouldAsk, requestClose: closeRoot } = root;
+  const { mode, intended, latestInFlight, optimistic, requestClose: closeRoot } = root;
 
   // The `returnValue` of a pending part-initiated close (design 2.3), handed to the apply
   // effect's `close()`. Stale once `true` is intended again (a vetoed close snapped back, or a
@@ -196,11 +195,11 @@ export function useDialogRoot(
   // records no `returnValue`.
   const requestClose = useCallback(
     (event: Event | undefined, reason: ChangeReason, returnValue: string): void => {
-      if (mode !== "library" || !wouldAsk(false)) return;
+      if (mode !== "library" || !intended()) return;
       closeReturnValue.current = returnValue;
       closeRoot(event, reason, returnValue);
     },
-    [mode, wouldAsk, closeRoot],
+    [mode, intended, closeRoot],
   );
 
   // Memoised: `root` changes only with the open state and pending, so the value changes only

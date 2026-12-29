@@ -56,7 +56,8 @@ export interface HoverCardRootProps {
    * and the content has rendered. Called with `false` only to cancel an open that has not appeared
    * yet (the user moved on). The close of a shown card is a dismissal: it goes to `onOpenChange`;
    * without that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the
-   * card is closed already, so `details.reject()` does nothing. May be a Server Function. A
+   * card is closed already. On a controlled Root it stays closed until a returned promise settles,
+   * and `details.reject()` shows it again. May be a Server Function. A
    * rejection leaves the card closed and is reported to the nearest `ActionErrorProvider`. Content
    * that fails to load needs an Error Boundary of its own inside the Popup.
    *

@@ -61,8 +61,9 @@ export interface PopoverRootProps {
    * and for a `false` the user asked a part for (Trigger, Close: the popover hides when it
    * resolves, with a view transition if `transition` is set; a controlled parent that keeps `open`
    * vetoes it). A dismissal goes to `onOpenChange`; without that prop it is told here (`false`,
-   * `"dismiss"`), in its event and not awaited: the popover is closed already, so
-   * `details.reject()` does nothing. May be a Server Function. A rejection leaves `open` as it was
+   * `"dismiss"`), in its event and not awaited: the popover is closed already. On a
+   * controlled Root it stays closed until a returned promise settles, and `details.reject()` shows
+   * it again. May be a Server Function. A rejection leaves `open` as it was
    * and is reported to the nearest `ActionErrorProvider`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
@@ -81,9 +82,8 @@ export interface PopoverRootProps {
    * dialog closed by the same gesture. It may run inside a React commit: set state, do not call
    * `flushSync`.
    *
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
-   * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the
-   * popover re-opened at once. May return a promise (a Server Function); a rejection or a throw
+   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
+   * promise is not waited for. A parent that keeps `open={true}` gets the popover re-opened. May return a promise (a Server Function); a rejection or a throw
    * goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;

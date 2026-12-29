@@ -131,7 +131,8 @@ export interface MultiSelectRootProps<V extends string = string> {
    * Requests: awaited for opens and for the closes the parts ask for (the Trigger,
    * Alt+ArrowUp). A dismissal goes to `onOpenChange`; without
    * that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the listbox is
-   * closed already, so `details.reject()` does nothing.
+   * closed already. On a controlled Root it stays closed until a returned promise settles, and
+   * `details.reject()` shows it again.
    */
   openChangeAction?: ChangeAction<boolean, MultiSelectOpenChangeDetails>;
   /**

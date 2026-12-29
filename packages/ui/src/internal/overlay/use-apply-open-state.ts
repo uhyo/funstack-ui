@@ -100,7 +100,7 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
  * intent (conventions 3.9.15), makes the DOM follow the deferred committed state (conventions
  * 3.2). One effect covers the normal open, `defaultOpen`, a controlled open or
  * close, a library-driven close after `openChangeAction(false)` settled, the re-open of a dismissal a controlled parent refused
- * (in the fact's own commit, or once the requests it superseded settled: conventions 3.9.4), and
+ * (once the fact counts as answered and the requests it superseded settled: conventions 3.9.4), and
  * the close after a refused or failed pre-hydration open. The Root's value is memoised, so an
  * unrelated Root render does not re-render the Popup and does not run this; every path that makes
  * the DOM diverge from state goes through a dispatch, whose `pending` flips do, or a fact, whose

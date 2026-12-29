@@ -16,7 +16,6 @@ import { createActionDetails } from "../action/action-details.js";
 import { callUrgentHandler } from "../action/call-urgent-handler.js";
 import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { isThenable } from "../action/is-thenable.js";
-import { isActionPending } from "../action/pending-actions.js";
 import { tellAction } from "../action/tell-action.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
@@ -88,8 +87,8 @@ export interface OverlayRootState {
    */
   readonly epoch: number;
   /**
-   * The parent has not answered a fact yet: a controlled Root told it to its `openChangeAction`,
-   * whose promise is unsettled (conventions 3.9.4). The popup stays hidden although `deferred` is
+   * The parent of a controlled Root has not answered a fact yet: a promise is unsettled, or its
+   * update may still be on the way (conventions 3.9.4). The popup stays hidden although `deferred` is
    * `true`, its content mounted; `optimistic` is `false`.
    */
   readonly factUnanswered: boolean;
@@ -108,22 +107,16 @@ export interface OverlayRootRequests<CloseArgs extends unknown[]> {
    */
   readonly intended: () => boolean;
   /**
-   * Whether a request for `next` would be made: it is not intended yet, or a controlled parent was
-   * asked, has not changed `open`, and another pending action keeps the request on screen
-   * (conventions 3.9.5.1). Handlers only.
-   */
-  readonly wouldAsk: (next: boolean) => boolean;
-  /**
    * Open through the Root's transition (library mode): a Trigger click, a foreign open caught at
-   * `beforetoggle`, or mount reconciliation. A no-op when `true` is already intended
-   * (`wouldAsk`). On a controlled Root with no `openChangeAction` it is told to `onOpenChange` at
+   * `beforetoggle`, or mount reconciliation. A no-op when `true` is already
+   * intended. On a controlled Root with no `openChangeAction` it is told to `onOpenChange` at
    * once (conventions 3.9.14).
    */
   readonly requestOpen: (event: Event | undefined, reason: ChangeReason) => void;
   /**
    * A library-owned close (library mode): a Trigger click while open, a Close part, Menu's item
    * activation. `openChangeAction(false)` is awaited and the popup hides in the commit. A no-op
-   * when `false` is already intended (`wouldAsk`). On a controlled Root with no `openChangeAction`
+   * when `false` is already intended. On a controlled Root with no `openChangeAction`
    * the library hides the popup at once and the hide is told to `onOpenChange` as a fact (conventions
    * 3.9.14).
    */
@@ -308,9 +301,11 @@ function clearLater<Popup extends HTMLElement>(
   }, 0);
 }
 
-/** The end of the wait for a parent's answer to a fact; compared by identity. */
+/** A fact on a controlled Root that the parent has not answered (conventions 3.9.4). */
 interface UnansweredFact {
-  readonly step: "waiting" | "settled" | "released";
+  readonly id: number;
+  /** `waiting` for a promise, then `answered`, then the two steps that end the wait. */
+  readonly step: "waiting" | "answered" | "settled" | "released";
 }
 
 /** What the popup is called in the controlled-without-a-callback warning. */
@@ -385,11 +380,31 @@ export function useOverlayRoot<
   // Hooks cannot be conditional: JS-free mode calls the hook too and never dispatches.
   const id = useId();
   const instanceType = useMemo(() => instanceTransitionType(id), [id]);
+  const generation = useRef(0);
+  // A close `openChangeAction` was asked for whose promise is unsettled, with the open it is about.
+  const askedClose = useRef<{ readonly answer: PromiseLike<unknown>; readonly of: number } | null>(
+    null,
+  );
+  const action: ChangeAction<boolean, Details> = (next, details) => {
+    const answer: unknown = openChangeAction?.(next, details);
+    if (next || !isThenable(answer)) {
+      askedClose.current = null;
+      return answer as void | Promise<void>;
+    }
+    const asked = { answer, of: generation.current };
+    askedClose.current = asked;
+    const settled = (): void => {
+      if (askedClose.current === asked) askedClose.current = null;
+    };
+    answer.then(settled, settled);
+    return answer as Promise<void>;
+  };
   const state = useControllableAction<boolean, Details>({
     controlled: isLibrary ? open : undefined,
     defaultValue: isLibrary ? defaultOpen : undefined,
     initialValue: false,
-    action: isLibrary ? openChangeAction : undefined,
+    action: isLibrary && openChangeAction !== undefined ? action : undefined,
+    consumer: { prop: "openChangeAction", action: isLibrary ? openChangeAction : undefined },
     transitionTypes: (next, prev) => [
       ...transitionTypes(component, next ? "open" : "close"),
       ...(next !== prev ? [instanceType] : []),
@@ -400,24 +415,35 @@ export function useOverlayRoot<
   });
   const { deferred, pending, dispatch, adoptFact, report } = state;
 
-  // A fact told to `openChangeAction` whose promise is unsettled (conventions 3.9.4), `null` for
-  // none. Over once the parent has changed `open`.
+  // A fact the parent has not answered (conventions 3.9.4), `null` for none. Over once the parent
+  // has changed `open`.
   const [unanswered, setUnanswered] = useState<UnansweredFact | null>(null);
   if (unanswered !== null && open !== true) setUnanswered(null);
-  // Once the promise has settled, the parent's own `startTransition(() => setOpen(false))` must
-  // commit first, or the popup flashes. Two steps, because React may order the two either way:
-  // "settled" is set in a transition, which commits together with the parent's while another action
-  // holds both; "released" then counts in a deferred render, which comes after every transition
-  // that is ready (React renders the transition lanes one at a time, in no useful order).
+  // The answer may be in a transition of the parent's (a router), which must commit first, or the
+  // popup flashes. So the wait ends in steps, taken after the fact's own commit (a parent that
+  // adopted the fact there is done, and no transition starts). "settled" is set in a transition,
+  // which commits together with the parent's while another action holds both; "released" then
+  // counts in a deferred render, which comes after every transition that is ready (React renders the
+  // transition lanes one at a time, in no useful order).
   useEffect(() => {
-    if (unanswered?.step !== "settled") return;
-    setUnanswered((latest) => (latest === unanswered ? { step: "released" } : latest));
+    if (unanswered === null) return;
+    const { step } = unanswered;
+    if (step !== "answered" && step !== "settled") return;
+    const advance = (): void =>
+      setUnanswered((latest) =>
+        latest === unanswered
+          ? { id: unanswered.id, step: step === "answered" ? "settled" : "released" }
+          : latest,
+      );
+    if (step === "answered") startTransition(advance);
+    else advance();
   }, [unanswered]);
   const deferredUnanswered = useDeferredValue(unanswered);
   const factUnanswered =
     open === true &&
     unanswered !== null &&
     !(unanswered.step === "released" && deferredUnanswered === unanswered);
+  const facts = useRef(0);
   const optimistic = state.optimistic && !factUnanswered;
 
   // What was told to `onOpenChange` as the only callback without a hide of the popup (conventions
@@ -487,7 +513,6 @@ export function useOverlayRoot<
     previousRendered.current = renderedOpen;
     latestIntentRef.current = renderedOpen;
   });
-  const generation = useRef(0);
   const openGeneration = useCallback(() => generation.current, []);
   // The popup has been shown since the Root was last closed: a hide of it is told by its own event.
   const wasShown = useRef(false);
@@ -523,24 +548,6 @@ export function useOverlayRoot<
     [latestInFlight, committedOptimistic],
   );
 
-  const wouldAsk = useCallback(
-    (next: boolean): boolean => {
-      if (intended() !== next) return true;
-      // The parent was asked and left `open` as it was. While another action is pending the request
-      // stays on screen (conventions 3.9.5.1), and the user may ask again. Not while the action asked
-      // is still unsettled, nor before the request is on screen.
-      const { open, factUnanswered } = callbacks.current;
-      return (
-        open !== undefined &&
-        open !== next &&
-        !factUnanswered &&
-        latestInFlight() === null &&
-        isActionPending()
-      );
-    },
-    [intended, callbacks, latestInFlight],
-  );
-
   const send = useCallback(
     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
       const { details, onDispatch, eventLog } = callbacks.current;
@@ -564,9 +571,9 @@ export function useOverlayRoot<
 
   const requestOpen = useCallback(
     (event: Event | undefined, reason: ChangeReason): void => {
-      if (isLibrary && wouldAsk(true)) send(true, event, reason, []);
+      if (isLibrary && !intended()) send(true, event, reason, []);
     },
-    [isLibrary, wouldAsk, send],
+    [isLibrary, intended, send],
   );
 
   const notifyClosed = useCallback(
@@ -583,43 +590,57 @@ export function useOverlayRoot<
       // Conventions 16.2: a fact, where the callback is or would be called. The close of
       // 3.9.14 arrives here too, and only here: one entry.
       emitEventLog(eventLog, "fact", logName, "open", false, reason);
+      // Conventions 3.9.4: until the parent has answered, a controlled popup is not shown again.
+      // Batched with what the callback sets: a parent that adopts the fact at once ends it here.
+      const id = ++facts.current;
+      let refused = false;
+      const wait = (step: UnansweredFact["step"]): void => {
+        if (open === true && !refused) setUnanswered({ id, step });
+      };
+      const waitFor = (answer: PromiseLike<unknown>, failed: (error: unknown) => void): void => {
+        wait("waiting");
+        const answered = (): void =>
+          setUnanswered((latest) =>
+            latest?.id === id && latest.step === "waiting" ? { id, step: "answered" } : latest,
+          );
+        answer.then(answered, (error: unknown) => {
+          answered();
+          failed(error);
+        });
+      };
       if (onOpenChange !== undefined || openChangeAction === undefined) {
         callUrgentHandler(onOpenChange, false, built);
+        wait("answered");
+        return;
+      }
+      // Conventions 3.9.5: the only callback is still at work on this close (it was asked for by a
+      // part). Not called again; its failure is reported by the request.
+      const asked = askedClose.current;
+      if (asked !== null && asked.of === generation.current) {
+        waitFor(asked.answer, () => {});
         return;
       }
       // Conventions 3.9.1: the only callback hears the fact too, under the handler's rule but with
-      // an action's failures (2.4).
-      let result: unknown;
+      // an action's failures (2.4). `details.reject()`: shown again now.
+      const reject = (): void => {
+        refused = true;
+        setUnanswered((latest) => (latest?.id === id ? null : latest));
+      };
+      let answer: unknown;
       try {
-        result = tellAction(part, built, (d) => openChangeAction(false, d));
+        answer = tellAction(built, reject, (d) => openChangeAction(false, d));
       } catch (error) {
         report(error);
-        return;
       }
-      if (!isThenable(result)) return;
-      if (open === undefined) {
-        result.then(undefined, report);
-        return;
-      }
-      // Conventions 3.9.4: `await save(); setOpen(false)`. The parent answers when the promise
-      // settles; until then the popup is not shown again.
-      const fact: UnansweredFact = { step: "waiting" };
-      setUnanswered(fact);
-      const settle = (): void =>
-        startTransition(() =>
-          setUnanswered((latest) => (latest === fact ? { step: "settled" } : latest)),
-        );
-      result.then(settle, (error: unknown) => {
-        settle();
-        report(error);
-      });
+      if (isThenable(answer)) waitFor(answer, report);
+      else wait("answered");
     },
-    [isLibrary, callbacks, adoptFact, logName, part, report],
+    [isLibrary, callbacks, adoptFact, logName, report],
   );
 
   const requestClose = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
-      if (!isLibrary || !wouldAsk(false)) return;
+      if (!isLibrary || !intended()) return;
       if (factOnly.current) {
         // Conventions 3.9.14: nobody to ask, so the library performs the close in the event,
         // without the library-hide marker: its `toggle` / `close` is the fact that tells
@@ -638,7 +659,7 @@ export function useOverlayRoot<
       }
       send(false, event, reason, args);
     },
-    [isLibrary, wouldAsk, send, factOnly, callbacks, recordCloseIntent, markTold, notifyClosed],
+    [isLibrary, intended, send, factOnly, callbacks, recordCloseIntent, markTold, notifyClosed],
   );
 
   // Conventions 16.6: the event log of a JS-free Root, from the Popup's platform listeners. The
@@ -669,7 +690,6 @@ export function useOverlayRoot<
       epoch: state.epoch + told,
       factUnanswered,
       intended,
-      wouldAsk,
       openGeneration,
       nextOpenGeneration,
       requestOpen,
@@ -696,7 +716,6 @@ export function useOverlayRoot<
       told,
       factUnanswered,
       intended,
-      wouldAsk,
       openGeneration,
       nextOpenGeneration,
       requestOpen,

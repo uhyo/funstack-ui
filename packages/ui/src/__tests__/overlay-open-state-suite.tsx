@@ -1038,7 +1038,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
 
     describe("controlled refusal and veto", () => {
       for (const kind of triggerKinds)
-        it(`a refused dismissal re-opens the popup at once, in the fact's commit; not a veto, nothing pending${kindName(kind)}`, async () => {
+        it(`a refused dismissal re-opens the popup; not a veto, nothing pending${kindName(kind)}`, async () => {
           const user = setupUser();
           const action = vi.fn<Action>();
           const fact = vi.fn<Action>();
@@ -1130,24 +1130,16 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         ).toHaveLength(0);
       });
 
-      it("a parent that adopts the fact late (in startTransition) re-opens, then closes", async () => {
+      it("a parent that adopts the fact late (in startTransition): closed from the dismissal on", async () => {
         const user = setupUser();
         render(<Harness mode="controlled" factAdoption="transition" />);
         await openThroughTrigger(user);
         const open = spyOpen();
-        let close!: MockInstance;
-        await act(async () => {
-          dismiss();
-          close = spyClose();
-        });
+        await act(async () => dismiss());
+        expect(isOpen()).toBe(false);
         await flushTasks(2);
-        // The documented mistake (conventions 3.9.4): `open={true}` in the event's own
-        // commit. A dialog is re-opened (its fact and the end of its hide are one event), and the
-        // late `false` then closes it as a controlled close. A popover part was told at its
-        // `beforetoggle`, a task before the end of its hide: a transition that commits in
-        // between leaves nothing to re-open (#295). Either way it ends closed.
-        expect(open.mock.calls.length).toBe(close.mock.calls.length);
-        if (!popup().hasAttribute("popover")) expect(open).toHaveBeenCalledTimes(1);
+        // The popup waits for the parent's transition (conventions 3.9.4).
+        expect(open).not.toHaveBeenCalled();
         expect(isOpen()).toBe(false);
         expect(committedText()).toBe("false");
       });
@@ -2029,9 +2021,15 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         await part.close(user);
         await flushTasks(2);
         expect(fact).toHaveBeenCalledTimes(1);
+        // The parent's answer may be in a transition that the pending action holds: the popup
+        // stays hidden until then. A handler's details have no `reject()` to say no at once.
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        await act(async () => unrelated.resolve());
+        await flushTasks(2);
         expect(isOpen()).toBe(true);
         expect(committedText()).toBe("true");
-        await act(async () => unrelated.resolve());
+        expect(fact).toHaveBeenCalledTimes(1);
       });
 
     it("a Trigger click while closed is told, and opens when the parent adopts it (#329)", async () => {

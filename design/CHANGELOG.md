@@ -26436,3 +26436,37 @@ later update commits first and the popup was shown again for a moment (measured 
 Firefox). The wait now ends in a deferred value after that transition. Rows: every lane in turn, for
 every owner in jsdom and for Popover in the browsers, and one with a real held save, which is what
 the transition step is for.
+
+## 2026-12-29, #329 step 4, review: every fact waits for the parent's answer
+
+`dev/329-4`. Decided by the team lead after the review. Corrects points 1 and 4 and the first known
+limit of the entry "one callback is enough for a controlled overlay, implemented".
+
+1. **Asking again is removed** (3.9.5.1, now a paragraph of 3.9.5). It could not tell a refusal from an
+   answer that the pending action holds: with `history.back()`, two clicks on Close went back two pages.
+   `details.reject()` marks a refusal, and then the next click asks.
+2. **A fact is unanswered until `open` changes or the parent's update would have committed** (3.9.4), for
+   both callbacks and with no promise needed. Before, a popup whose `open` is in the URL came back
+   after Escape until the router had rendered, and for as long as a save was pending. The rule "the
+   callback must write state directly" is gone; "not after an `await` in `onOpenChange`" is left. The
+   cost: a parent that refuses while another action is pending gets the popup back when that settles.
+3. **`details.reject()` for a dismissal shows the popup again now** (3.9.1). It was a no-op with a
+   development warning, which is deleted.
+4. **No second call for one close** (3.9.5). Close and then Escape, with one awaited callback, ran its
+   save twice.
+5. **`history.back()` is a documented limit.** Firefox navigates 10 to 25 ms after the call, so on a slow
+   page the wait ends first. Not taken: waiting 100 ms before a refusal counts, a guess that makes
+   every refusal slower and fails on a slower page. The recommended form returns
+   `navigation.back().finished`.
+
+Not changed: with `transition="auto"` or a type map, no document view transition runs for an awaited
+dismissal. The reviewer had measured extra ones with `transition={true}`, which is not a value of the prop.
+
+Existing rows that changed, by reason: late adoption in a transition never shows the popup again (three
+owners); a refusing parent waits for the pending action (3.9.4 rows on the event path); a dismissal
+during an awaited close is one call, not two; `reject()` for a dismissal shows the popup instead of
+warning; the rows about asking again. Two consequences for what is inside or around the popup, also in
+rows: a layer that the parent keeps open stays hidden for some commits, so a dialog or popover inside it
+steps out and comes back (no callback is called), where it used to stay in the top layer; and a popover whose
+`<Activity>` hides with the fact comes back shortly after the reveal, not in its commit. New:
+`dismissal-answer.browser.test.tsx`.

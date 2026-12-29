@@ -247,8 +247,8 @@ describe("one callback (#329)", () => {
     await expect.poll(() => document.activeElement?.tagName).toBe("INPUT");
   });
 
-  it("Dialog: with a save pending, every click on Close asks a parent that refuses", async () => {
-    const asked = vi.fn();
+  it("Dialog: with a save pending, every click on Close asks a parent that refuses with reject()", async () => {
+    const asked = vi.fn((_open: boolean, details: { reject: () => void }) => details.reject());
     let saved = () => {};
     onCleanup(() => saved());
     render(

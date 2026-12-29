@@ -78,7 +78,8 @@ export interface MenuRootProps {
    * for the closes the user asks a part for (Trigger toggle, an item's activation, ArrowLeft in a
    * submenu, the pointer leaving a hover-opened submenu). A dismissal goes to `onOpenChange`;
    * without that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the
-   * menu is closed already, so `details.reject()` does nothing. May be a Server Function. A
+   * menu is closed already. On a controlled Root it stays closed until a returned promise settles,
+   * and `details.reject()` shows it again. May be a Server Function. A
    * rejection leaves `open` as it was and is reported to the nearest `ActionErrorProvider`. A
    * `setState` placed after your own `await` needs `startTransition` (React limitation).
    */
@@ -92,9 +93,8 @@ export interface MenuRootProps {
    * Transition, and not awaited: nothing is pending and no view transition runs. A submenu reports
    * before its menu. Do not call `flushSync` in it.
    *
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`), not in
-   * `startTransition` and not after an `await`; a parent that keeps `open={true}` gets the menu
-   * re-opened at once. May return a promise; a rejection or a throw goes to `reportError`.
+   * Controlled: set your state here (`onOpenChange={setOpen}`), not after an `await`: a returned
+   * promise is not waited for. A parent that keeps `open={true}` gets the menu re-opened. May return a promise; a rejection or a throw goes to `reportError`.
    */
   onOpenChange?: UrgentChangeHandler<boolean, MenuOpenChangeDetails>;
   /**

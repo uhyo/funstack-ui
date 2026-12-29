@@ -68,7 +68,8 @@ export interface NavigationMenuItemProps extends Omit<
    * Requests: the Trigger's toggle and a followed Link's close. Awaited: the panel opens when
    * it resolves and the content has rendered, and closes when a close resolves. A dismissal
    * goes to `onOpenChange`; without that prop it is told here (`false`, `"dismiss"`), in its event
-   * and not awaited: the panel is closed already, so `details.reject()` does nothing. May be a
+   * and not awaited: the panel is closed already. On a controlled Item it stays closed until a
+   * returned promise settles, and `details.reject()` shows it again. May be a
    * Server Function. A rejection leaves `open` as it was and is reported to the nearest
    * `ActionErrorProvider`.
    */

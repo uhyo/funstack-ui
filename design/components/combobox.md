@@ -940,7 +940,7 @@ decided by CI); Shift+click, Shift+arrows and the double click still select.
 
 As Popover 2.5 / 4.3 with the combobox's words: a controlled parent that refuses an open gets a
 snap-back of `aria-expanded`; one that refuses the close after an accepted option keeps the
-listbox open (a real veto); one that refuses a dismissal gets it re-opened at once, with the
+listbox open (a real veto); one that refuses a dismissal gets it re-opened, with the
 input still focused (not a veto; conventions 3.9.4). Overlapping
 value dispatches (a pick, the listbox opened again, another pick before the first save
 settled) follow latest intent; `data-pending` and `data-selected` move to the latest
@@ -985,7 +985,7 @@ dismisses; conventions 3.9).
   value's ever closes or opens the listbox afterwards.
 - `aria-expanded` on the Input is the `shown` mirror; `data-open` on Input and Trigger is
   optimistic (conventions 3.9.7).
-- Controlled `open` with a refusing parent: the listbox re-opens at once after Escape, with the
+- Controlled `open` with a refusing parent: the listbox re-opens after Escape, with the
   input still focused. Controlled `open` on a Combobox is rare; it needs
   `onOpenChange={setOpen}` (development warns without it).
 - `onInputValueChange` follows the handler rule (conventions 2.1): it may return a promise,

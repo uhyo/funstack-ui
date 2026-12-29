@@ -7,12 +7,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, useActionState, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deferred } from "../../__tests__/helpers.js";
+import { deferred, flushTasks } from "../../__tests__/helpers.js";
 import { ActionErrorProvider } from "../../action-error/index.js";
 import { Button } from "../../button/index.js";
 import { CheckboxGroup } from "../../checkbox-group/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
+import { Menubar } from "../../menubar/index.js";
 import { Popover } from "../../popover/index.js";
 import { Slider } from "../../slider/index.js";
 import { Tabs } from "../../tabs/index.js";
@@ -514,10 +515,10 @@ describe("a request for the value an older awaited dispatch asked for", () => {
   });
 });
 
-// #329 step 4: a controlled overlay whose parent leaves `open` as it was. The request stays on
-// screen while a save is pending, and the user can ask again.
-describe("a refused request of an overlay, during a save", () => {
-  type Answer = (next: boolean) => unknown;
+// #329 step 4: a controlled overlay whose parent leaves `open` as it was. The library cannot tell a
+// refusal from an answer the save holds, so it asks once; `details.reject()` says which it is.
+describe("a request of an overlay that changes nothing, during a save", () => {
+  type Answer = (next: boolean, details: { reject: () => void }) => unknown;
   function scene(initial: boolean, answer: Answer) {
     const asked = vi.fn<Answer>(answer);
     const save = deferred();
@@ -527,7 +528,11 @@ describe("a refused request of an overlay, during a save", () => {
       return (
         <>
           <Button action={() => save.promise}>Save</Button>
-          <Dialog.Root open={open} openChangeAction={(next) => asked(next)} modal={false}>
+          <Dialog.Root
+            open={open}
+            openChangeAction={(next, details) => asked(next, details)}
+            modal={false}
+          >
             <Dialog.Trigger>Edit</Dialog.Trigger>
             <Dialog.Popup ref={ref}>
               <Dialog.Title>Unsaved changes</Dialog.Title>
@@ -542,57 +547,36 @@ describe("a refused request of an overlay, during a save", () => {
     return { asked, save, dialog: () => ref.current! };
   }
 
-  it("every later click on Close asks again; two clicks in one task ask once", async () => {
-    const { asked, save, dialog } = scene(true, () => undefined);
+  const nexts = (fn: { mock: { calls: [boolean, ...unknown[]][] } }) =>
+    fn.mock.calls.map(([next]) => next);
+
+  it("details.reject(): every later click on Close asks again; two clicks in one task ask once", async () => {
+    const { asked, save, dialog } = scene(true, (_next, details) => details.reject());
     for (const times of [1, 2, 3]) {
-      act(() => {
-        button("Close").click();
-        button("Close").click();
-      });
-      expect(asked.mock.calls).toEqual(Array.from({ length: times }, () => [false]));
+      await act(async () => button("Close").click());
+      expect(asked).toHaveBeenCalledTimes(times);
+      expect(dialog().open).toBe(true);
+      expect(button("Edit")).toHaveAttribute("data-open", "");
     }
+    await act(async () => save.resolve());
+    expect(dialog().open).toBe(true);
+  });
+
+  it("no reject(): a second click asks nothing until the save has settled", async () => {
+    const { asked, save, dialog } = scene(true, () => undefined);
+    click("Close");
+    await act(async () => {});
+    click("Close");
+    expect(nexts(asked)).toEqual([false]);
     await act(async () => save.resolve());
     expect(dialog().open).toBe(true);
     expect(button("Edit")).toHaveAttribute("data-open", "");
     click("Close");
-    expect(asked).toHaveBeenCalledTimes(4);
+    expect(nexts(asked)).toEqual([false, false]);
     await act(async () => {});
   });
 
-  it("not while React holds an answer the library cannot see coming: a second click asks nothing", async () => {
-    const save = deferred();
-    const asked = vi.fn();
-    function Scene() {
-      const [open, setOpen] = useState(true);
-      return (
-        <>
-          <button type="button" onClick={() => startTransition(() => save.promise)}>
-            Save
-          </button>
-          <Dialog.Root
-            open={open}
-            openChangeAction={(next) => (asked(next), setOpen(next))}
-            modal={false}
-          >
-            <Dialog.Popup aria-label="Edit">
-              <Dialog.Close>Close</Dialog.Close>
-            </Dialog.Popup>
-          </Dialog.Root>
-        </>
-      );
-    }
-    render(<Scene />);
-    // The app's own transition: not counted, so the close is held (conventions 2.3.1).
-    click("Save");
-    click("Close");
-    await act(async () => {}); // the action has settled, its transition has not committed
-    click("Close");
-    expect(asked).toHaveBeenCalledTimes(1);
-    await act(async () => save.resolve());
-    expect(asked).toHaveBeenCalledTimes(1);
-  });
-
-  it("nor for a popup that is hidden while the parent has not answered a dismissal", async () => {
+  it("a Close part of a popup that is hidden asks nothing while the parent has not answered a dismissal", async () => {
     const told = deferred();
     const { asked, save, dialog } = scene(true, () => told.promise);
     await act(async () => dialog().requestClose());
@@ -641,29 +625,89 @@ describe("a refused request of an overlay, during a save", () => {
     show.mockRestore();
   });
 
-  it("not while the action asked is still unsettled; again once it has refused", async () => {
-    const confirm = deferred();
-    const { asked, save, dialog } = scene(true, () => confirm.promise);
-    click("Close");
-    click("Close");
-    expect(asked).toHaveBeenCalledTimes(1);
-    await act(async () => confirm.resolve());
-    click("Close");
-    expect(asked).toHaveBeenCalledTimes(2);
-    expect(dialog().open).toBe(true);
-    await act(async () => save.resolve());
-  });
-
-  it("a refused open: the script's next showModal() asks again", async () => {
-    const { asked, save, dialog } = scene(false, () => undefined);
+  it("a script's showModal() that the parent refuses with reject() can be asked for again", async () => {
+    const { asked, save, dialog } = scene(false, (_next, details) => details.reject());
     for (const times of [1, 2]) {
-      act(() => dialog().show());
-      expect(asked.mock.calls).toEqual(Array.from({ length: times }, () => [true]));
+      await act(async () => dialog().show());
+      expect(nexts(asked)).toEqual(Array.from({ length: times }, () => true));
       expect(dialog().open).toBe(false);
     }
     await act(async () => save.resolve());
     expect(button("Edit")).not.toHaveAttribute("data-open");
   });
+
+  // Menu.Trigger's own guards (menu-trigger.tsx): a repeated arrow key, and a repeated switch in a
+  // Menubar, ask nothing and leave no focus target behind for an open that brings none of its own.
+  for (const inBar of [false, true])
+    it(`${inBar ? "a Menubar switch" : "an arrow key"} repeated while the save holds the open: asked once, forgotten`, async () => {
+      const save = deferred();
+      const asked = vi.fn<Answer>();
+      const popup: { current: HTMLDivElement | null } = { current: null };
+      function Edit() {
+        const [open, setOpen] = useState(false);
+        return (
+          <Menu.Root
+            open={open}
+            openChangeAction={(next, details) => {
+              asked(next, details);
+              if (asked.mock.calls.length > 1) setOpen(next); // refuses the first
+            }}
+          >
+            <Menu.Trigger>Edit</Menu.Trigger>
+            <Menu.Popup ref={popup}>
+              <Menu.Item>Undo</Menu.Item>
+              <Menu.Item>Redo</Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        );
+      }
+      const file = (
+        <Menu.Root open openChangeAction={() => {}}>
+          <Menu.Trigger>File</Menu.Trigger>
+          <Menu.Popup>
+            <Menu.Item>New</Menu.Item>
+          </Menu.Popup>
+        </Menu.Root>
+      );
+      render(
+        <>
+          <Button action={() => save.promise}>Save</Button>
+          {inBar ? (
+            <Menubar aria-label="Main">
+              {file}
+              <Edit />
+            </Menubar>
+          ) : (
+            <Edit />
+          )}
+        </>,
+      );
+      await act(async () => {});
+      click("Save");
+      const role = inBar ? "menuitem" : "button";
+      const edit = screen.getByRole(role, { name: "Edit", hidden: true });
+      const press = (element: HTMLElement, key: string) =>
+        act(async () => {
+          element.focus();
+          fireEvent.keyDown(element, { key });
+        });
+      if (inBar) {
+        // From File to Edit, File asked for again, and to Edit a second time.
+        const other = screen.getByRole(role, { name: "File", hidden: true });
+        await press(other, "ArrowRight");
+        await press(other, "ArrowDown");
+        await press(other, "ArrowRight");
+      } else {
+        await press(edit, "ArrowDown");
+        await press(edit, "ArrowUp");
+      }
+      expect(nexts(asked)).toEqual([true]);
+      await act(async () => save.resolve());
+      await act(async () => popup.current!.showPopover());
+      await flushTasks(2);
+      expect(nexts(asked)).toEqual([true, true]);
+      expect(screen.getByRole("menuitem", { name: "Undo" })).toHaveFocus();
+    });
 });
 
 describe("random parents: adopt at once, adopt in a transition, refuse", () => {

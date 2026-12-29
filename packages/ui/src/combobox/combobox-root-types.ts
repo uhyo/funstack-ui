@@ -160,7 +160,8 @@ export interface ComboboxRootBaseProps {
    * Trigger, or Alt+ArrowUp; in multiple mode, the cancel of an open still on its way when a
    * chip takes focus). A dismissal goes to `onOpenChange`; without
    * that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the listbox is
-   * closed already, so `details.reject()` does nothing.
+   * closed already. On a controlled Root it stays closed until a returned promise settles, and
+   * `details.reject()` shows it again.
    */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
   /**

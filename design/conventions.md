@@ -1266,8 +1266,8 @@ The contract:
 6. **Owner gone** (unmounted or hidden when the action settles): no effect, and no report.
 7. **Controlled mode.** The parent's prop is the truth, as always. `reject()` there equals
    "resolve without adopting" for the state, and it is still what keeps a trigger's container
-   open. When `openChangeAction` is told a fact (3.9.1) there is nothing to refuse: `reject()`
-   does nothing there and warns in development. A parent that adopts the value and also calls `reject()` gets the value it adopted.
+   open. When `openChangeAction` is told a fact (3.9.1) the popup has closed already, and
+   `reject()` shows it again now instead of when the parent's update would have committed (3.9.4). A parent that adopts the value and also calls `reject()` gets the value it adopted.
 8. **Not on handlers.** An `on*` handler reports a fact (2.1) and its `details` has no
    `reject`: the type is `Details`, not `Details & Rejectable`, and the property is `undefined`
    at run time.

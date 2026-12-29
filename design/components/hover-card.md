@@ -583,7 +583,7 @@ designs will leave it unstyled.
   link stays.
 - **`onOpenChange` throws or rejects**: `reportError`.
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing appears.
-- **Controlled refusal of a close**: the card is re-shown at once without moving focus
+- **Controlled refusal of a close**: the card is re-shown without moving focus
   (conventions 3.9.4). Not a veto. `open` with `onOpenChange={() => {}}` is the way to pin a
   card open while styling it.
 
@@ -787,7 +787,7 @@ Notation: `C` committed, `O` optimistic, `P` pending. Uncontrolled, JS path, `ma
    (conventions 2.4) and the link stays. With the fetch in the content and an Error Boundary
    inside the Popup instead (section 5), the card opens showing that boundary's fallback.
 8. **A controlled parent refuses the close.** As 4, with `open={true}` kept: the popup is hidden
-   for a task and re-shown in the fact's commit, without focus movement. It then stays until
+   and, once the fact counts as answered (conventions 3.9.4), re-shown, without focus movement. It then stays until
    the parent changes `open`.
 9. **Flagged path, Chromium.** Hover → after `interest-delay-start` the platform fires
    `interest` and tries to show → `beforetoggle` cancelled → `requestOpen` → as 1. The pointer
@@ -854,7 +854,7 @@ const [open, setOpen] = useState(false);
 ```
 
 `setOpen` in the action is a transition update, in the handler an urgent one (conventions
-3.9.1). Never wrap the handler's update in `startTransition`.
+3.9.1). The handler's update does not come after an `await` (3.9.4).
 
 Either callback alone is enough (conventions 3.9.1, 3.9.14): `openChangeAction={setOpen}` is told the
 close too, and `onOpenChange={setOpen}` is told the open that hover or focus asks for. When the

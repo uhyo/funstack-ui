@@ -88,7 +88,7 @@ export function openMenuWithFocus(
   which: "first" | "last",
 ): void {
   const { popover } = menu;
-  if (!popover.wouldAsk(true)) {
+  if (popover.intended()) {
     const popup = popover.popupRef.current;
     if (popup !== null && isPopoverOpen(popup)) {
       const item = edgeItem(popup, which);
@@ -114,7 +114,7 @@ function openFromBar(menu: MenuContextValue, event: Event, focus: MenubarOpenFoc
     openMenuWithFocus(menu, event, "first");
     return;
   }
-  if (!menu.popover.wouldAsk(true)) return;
+  if (menu.popover.intended()) return;
   menu.setOpenCause("none");
   menu.popover.requestOpen(event, "activate");
 }

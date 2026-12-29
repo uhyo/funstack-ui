@@ -372,7 +372,7 @@ in the same task sequence before the timer, and `takeCloseIntent()` already empt
 
 **A controlled parent that refuses a dismissal.** The dialog is already closed when
 `onOpenChange(false)` is called. If the parent keeps `open={true}`, the Popup's apply effect
-sees committed `true` with a closed dialog in the fact's own commit and calls `showModal()`
+sees committed `true` with a closed dialog once the fact counts as answered (conventions 3.9.4) and calls `showModal()`
 again: the dialog re-opens, with focus moved back into it (a modal dialog must hold focus). A
 non-modal dialog (`modal={false}`) is re-shown with `show()` without moving focus: the Popup
 writes no `autofocus` and is `inert` for the duration of the call (unless the consumer set
@@ -715,7 +715,7 @@ export interface DialogRootProps {
    * Android back, a click outside, script). Called synchronously with `false`, outside any
    * Transition, not awaited; `details.returnValue` is the browser's (`""` for Escape). A
    * returned promise's rejection and a throw go to `reportError`. A controlled Root adopts it
-   * directly (`onOpenChange={setOpen}`, never wrapped in `startTransition`); a parent that
+   * directly (`onOpenChange={setOpen}`, not after an `await`); a parent that
    * keeps `open` gets the dialog re-opened, which is not a veto.
    */
   onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
@@ -1168,7 +1168,7 @@ The Popup never carries `data-pending` (it is a content region, conventions 4.3)
 - **Controlled veto of an open** (parent does not adopt `true`): optimistic shows the Trigger
   open while pending, then snaps back; the dialog never opened.
 - **Controlled veto of a part-initiated close**: snap-back; the dialog stays open (a real veto,
-  2.3). **Controlled refusal of a dismissal**: re-opens at once (2.3); not a veto.
+  2.3). **Controlled refusal of a dismissal**: re-opens (2.3); not a veto.
 
 ### 4.4 Exit animations and the deferred unmount
 
@@ -1829,9 +1829,9 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    `data-open` and never shows `data-pending`; children stay mounted (`held`) → the fade ends →
    `held=false` (a normal update, 4.4) → children unmount. In Firefox `held` is never set and
    the children unmount in the fact's commit. `openChangeAction` is not called.
-5. **Escape, controlled parent refuses.** As 4, with `open` still `true` in the fact's commit:
-   the apply effect sees `C=true`, `dialog.open=false`, nothing in flight → `showModal()`
-   again, in the task of the `close` event. The user saw the dialog close and return.
+5. **Escape, controlled parent refuses.** As 4, with `open` still `true`. Once the fact counts
+   as answered (conventions 3.9.4) the apply effect sees `C=true`, `dialog.open=false`, nothing in flight → `showModal()`
+   again. The user saw the dialog close and return.
    Documented as the consequence of not adopting `false`; not a veto.
 6. **Close part with `action` (Delete confirmation), action rejects.** Click "Delete" →
    `preventDefault` (cancels the command) → the Close part's transition: `data-pending` on the

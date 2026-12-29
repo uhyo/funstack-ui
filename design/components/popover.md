@@ -714,8 +714,8 @@ export interface PopoverRootProps {
   /** Facts: the popover was closed without the library performing the close (Escape, a
    * click outside, a foreign invoker, script). Called synchronously with `false`, outside any
    * Transition, not awaited; a returned promise's rejection and a throw go to `reportError`.
-   * A controlled Root adopts it directly (`onOpenChange={setOpen}`, never wrapped in
-   * `startTransition`); a parent that keeps `open={true}` gets the popover re-shown.
+   * A controlled Root adopts it directly (`onOpenChange={setOpen}`, not after an
+   * `await`); a parent that keeps `open={true}` gets the popover re-shown.
    */
   onOpenChange?: UrgentChangeHandler<boolean, PopoverOpenChangeDetails>;
   children?: StateValue<ReactNode, PopoverRootState>;
@@ -1071,7 +1071,7 @@ dim it selects `.popup:has([data-pending])` (a `Close` with `action`) or styles 
   2.4).
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing opened.
 - **Controlled veto of a part-initiated close**: snap-back; the popup stays open (a real veto,
-  2.3). **Controlled refusal of a dismissal**: re-shown at once, without moving focus; not a veto.
+  2.3). **Controlled refusal of a dismissal**: re-shown (conventions 3.9.4), without moving focus; not a veto.
 
 ### 4.4 Exit animations and the deferred unmount
 

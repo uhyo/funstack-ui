@@ -106,23 +106,64 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
       await settle();
     });
 
-    it("details.reject() for a dismissal: a development warning, nothing else", async () => {
-      const errors = silenceErrors();
+    it("details.reject() for a dismissal shows the popup again now, also while another action is pending", async () => {
+      const errors = vi.spyOn(console, "error");
+      const { Unrelated, settle } = unrelatedAction();
       const probe = errorProbe();
-      const only = vi.fn<Only>((next, details, setOpen) => {
+      const only = vi.fn<Only>((_next, details) => {
         details.reject();
         details.reject();
-        setOpen(next);
       });
-      await shown(only, { errors: probe });
+      await shown(only, { errors: probe, outside: () => <Unrelated /> });
+      const node = content();
+      await act(async () => screen.getByTestId("unrelated").click());
+      const open = spyOpen();
+      for (const times of [1, 2]) {
+        await act(async () => dismiss());
+        await flushTasks(2);
+        expect(isOpen()).toBe(true);
+        expect(open).toHaveBeenCalledTimes(times);
+        expect(only).toHaveBeenCalledTimes(times);
+      }
+      expect(content()).toBe(node);
+      expect(trigger()).toHaveAttribute("data-open", "");
+      expect(errors).not.toHaveBeenCalled();
+      expectReported(probe);
+      await settle();
+    });
+
+    it("details.reject() after an await shows it again then, without waiting for the promise", async () => {
+      const [ask, rest] = [deferred(), deferred()];
+      await shown(async (_next, details) => {
+        await ask.promise;
+        details.reject();
+        await rest.promise;
+      });
+      await act(async () => dismiss());
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      await act(async () => ask.resolve());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+      await act(async () => rest.resolve());
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
+    });
+
+    it("without reject(), a parent that keeps `open` gets the popup back when the pending action settles", async () => {
+      const { Unrelated, settle } = unrelatedAction();
+      const only = vi.fn<Only>();
+      await shown(only, { outside: () => <Unrelated /> });
+      await act(async () => screen.getByTestId("unrelated").click());
       await act(async () => dismiss());
       await flushTasks(3);
       expect(isOpen()).toBe(false);
-      expect(committed()).toBe("false");
-      expect(errors.mock.calls.map(([m]) => String(m))).toEqual([
-        expect.stringMatching(/\.(Root|Item): `details\.reject\(\)` was called for a dismissal/),
-      ]);
-      expectReported(probe);
+      expect(trigger()).not.toHaveAttribute("data-open");
+      expect(content()).toBeInTheDocument();
+      await settle();
+      await flushTasks(3);
+      expect(isOpen()).toBe(true);
+      expect(only).toHaveBeenCalledTimes(1);
     });
 
     it("a throw is reported as an action's; the parent kept `open`, so the popup is shown again", async () => {
@@ -292,17 +333,71 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
       expect(isOpen()).toBe(true);
     });
 
-    it("a dismissal during a part's awaited close: asked, then told", async () => {
+    for (const mode of ["controlled", "uncontrolled"] as const)
+      for (const outcome of ["closes", "keeps `open`", "fails"] as const)
+        it(`a dismissal during a part's awaited close calls nothing: hidden, the close that runs decides [${mode}, ${outcome}]`, async () => {
+          const user = setupUser();
+          const probe = errorProbe();
+          const save = deferred();
+          const only = vi.fn<Only>(async (next, _details, setOpen) => {
+            await save.promise;
+            if (outcome === "closes") setOpen(next);
+          });
+          const log = vi.fn<(entry: EventLogEntry) => void>();
+          if (mode === "controlled") await shown(only, { errors: probe, log });
+          else {
+            render(
+              <Harness
+                mode="uncontrolled"
+                initialOpen
+                action={(next, details) => only(next, details, () => {})}
+                errors={probe}
+                log={log}
+              />,
+            );
+            await flushTasks(2);
+          }
+          const open = spyOpen();
+          await partCloses[0].close(user);
+          expect(isOpen()).toBe(true);
+          log.mockClear();
+          await act(async () => dismiss());
+          await flushTasks(3);
+          expect(isOpen()).toBe(false);
+          expect(calls(only)).toEqual([[false, "activate"]]);
+          expect(log.mock.calls.map(([e]) => [e.kind, e.value, e.reason])).toEqual([
+            ["fact", false, "dismiss"],
+          ]);
+          const error = new Error("not saved");
+          await act(async () => (outcome === "fails" ? save.reject(error) : save.resolve()));
+          await flushTasks(3);
+          // Uncontrolled, the dismissal is the state already; nobody keeps `open`.
+          const back = mode === "controlled" && outcome !== "closes";
+          expect(isOpen()).toBe(back);
+          expect(open).toHaveBeenCalledTimes(back ? 1 : 0);
+          expect(only).toHaveBeenCalledTimes(1);
+          expectReported(probe, ...(outcome === "fails" ? [error] : []));
+          expectNotPending(trigger());
+        });
+
+    it("a dismissal after the parent opened it again itself is told, also while the first close still runs", async () => {
       const user = setupUser();
-      const save = deferred();
+      const rest = deferred();
+      let set!: SetOpen;
       const only = vi.fn<Only>(async (next, _details, setOpen) => {
-        await save.promise;
+        set = setOpen;
+        await Promise.resolve();
         setOpen(next);
+        await rest.promise;
       });
       await shown(only);
-      const open = spyOpen();
       await partCloses[0].close(user);
+      await flushTasks(3);
+      expect(isOpen()).toBe(false);
+      await act(async () => set(true));
+      await flushTasks(3);
       expect(isOpen()).toBe(true);
+      only.mockImplementation((next, _details, setOpen) => setOpen(next));
       await act(async () => dismiss());
       await flushTasks(3);
       expect(isOpen()).toBe(false);
@@ -310,10 +405,36 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         [false, "activate"],
         [false, "dismiss"],
       ]);
-      await act(async () => save.resolve());
+      expect(committed()).toBe("false");
+      await act(async () => rest.resolve());
       await flushTasks(3);
       expect(isOpen()).toBe(false);
-      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("a dismissal of a later open is told, also while the first close still runs", async () => {
+      const user = setupUser();
+      const saves = [deferred(), deferred()];
+      let closes = 0;
+      const only = vi.fn<Only>((next, _details, setOpen) =>
+        next ? setOpen(true) : saves[closes++]!.promise,
+      );
+      await shown(only);
+      await partCloses[0].close(user);
+      await act(async () => dismiss());
+      await flushTasks(3);
+      await act(async () => trigger().click());
+      await flushTasks(3);
+      expect(isOpen()).toBe(true);
+      await act(async () => dismiss());
+      await flushTasks(3);
+      expect(isOpen()).toBe(false);
+      expect(calls(only)).toEqual([
+        [false, "activate"],
+        [true, "activate"],
+        [false, "dismiss"],
+      ]);
+      await act(async () => saves.forEach((save) => save.resolve()));
+      await flushTasks(3);
     });
 
     it("its own useOptimistic state may be set for a dismissal, as for a request", async () => {
