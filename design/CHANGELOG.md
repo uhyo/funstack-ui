@@ -26870,3 +26870,21 @@ Changed: conventions 2.2 and 2.5 rules 5 and 7; internal-hooks.md 3.4 "Turns"; f
 owner itself" in `use-turns.test.tsx`; "a late commit while another runs" and the Slider row after it in
 `field/late-commit.test.tsx`. The four rows about the fallback assert its count, and "a rejected open rolls back" of
 `tree-hydration.test.tsx` does so at once.
+
+## 2026-12-29, #329: one action at a time, step 2 (turns for steps and removals), implemented
+
+`dev/queue-2`. `useActionTrigger` has the option `turns` (`"newest"`: the steps of `useStepCommit`;
+`"all"`: TagGroup's removals). Changed: button.md 16.1, slider.md 2.1 and 4.4, number-field.md 4.6,
+tag-group.md 11, internal-hooks.md 3.4.
+
+- The owner calls `useTurns` and passes it in, so a Button, which never waits, does not contain the
+  module.
+- `useTurns.during` replaces `take`: the rule "a synchronous call passes the turn at once" is in one place
+  for every user. `callInTransition` (`action-scope.ts`) is shared in the same way.
+- A tag whose removal failed still comes back with the end of the last removal, as tag-group.md 3 says,
+  unlike a failed change of a set (conventions 2.5 rule 7), whose patch the library owns.
+
+**Rows changed**: `commit-action-suite.tsx`: "a second step while the first step's action pends is called"
+is replaced by the rows of the turn; "a superseded step's rejection" asserts that the waiting step is called
+after it. `tag-group.test.tsx`: three rows about overlapping removals. New: `tag-group-turns.test.tsx` (cases
+and a model), "removals and steps" in `use-turns.browser.test.tsx`.

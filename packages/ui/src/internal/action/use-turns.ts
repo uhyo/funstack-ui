@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 import { useLatest } from "../use-latest.js";
+import { isThenable } from "./is-thenable.js";
 import { countPending } from "./pending-actions.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -41,12 +42,13 @@ interface Waiting {
 export interface Turns {
   /** A call is running, or a turn is about to be given: an act made now waits. */
   readonly taken: () => boolean;
-  /** An act is waiting. */
-  readonly waited: () => boolean;
-  /** A call begins. */
-  readonly take: () => void;
   /**
-   * The call is over. The next act gets its turn after the commit of an ordinary update made here,
+   * Runs `call`, which calls the action. The turn is taken until the promise it returned has settled
+   * and the owner calls `pass`; when it returned none, or threw, the turn is passed here.
+   */
+  readonly during: <R>(call: () => R) => R;
+  /**
+   * The call that returned a promise is over. The next act gets its turn after the commit of an ordinary update made here,
    * so that its action is one of a render that has what this call set; at once when the owner's
    * effects are not connected, and after `LATE_COMMIT` when that commit does not come.
    */
@@ -122,25 +124,39 @@ function createTurns(
     clearTimeout(late);
     taken = false;
   };
+  const pass = (): void => {
+    if (waiting.length === 0) {
+      taken = false;
+      return;
+    }
+    if (lost || !connected.current) {
+      give();
+      return;
+    }
+    due = ++serial;
+    commit(due);
+    giveLate();
+  };
   return {
     taken: () => taken,
-    waited: () => waiting.length > 0,
-    take: () => {
+    during: (call) => {
+      let holds = false;
       taken = true;
-    },
-    pass: () => {
-      if (waiting.length === 0) {
-        taken = false;
-        return;
+      try {
+        const result = call();
+        holds = isThenable(result);
+        return result;
+      } finally {
+        // A synchronous action makes nothing wait, not even in the same task. Only an act that it
+        // made itself waits: the update that brings its turn must not be made in the transition on
+        // the stack, which that act would hold.
+        if (!holds) {
+          if (waiting.length > 0) queueMicrotask(pass);
+          else taken = false;
+        }
       }
-      if (lost || !connected.current) {
-        give();
-        return;
-      }
-      due = ++serial;
-      commit(due);
-      giveLate();
     },
+    pass,
     wait: (newest, dropped, alone) => {
       const release = countPending();
       if (newest) for (const act of waiting.splice(0)) end(act, false);
@@ -196,10 +212,10 @@ export function useTurns(connected: RefObject<boolean>, part: string, prop: stri
       warned = true;
       const { part, prop } = names.current;
       console.warn(
-        `${part}: a change has waited 10 seconds for its turn, because the promise that an ` +
-          `earlier call of \`${prop}\` returned has not settled. One call runs at a time: until ` +
-          "it settles, later changes show on screen and are not passed to the action. If it never " +
-          "settles, they are never saved: give the request a timeout.",
+        `${part}: a call of \`${prop}\` has waited 10 seconds for its turn, because the promise ` +
+          "that an earlier call returned has not settled. One call runs at a time: until it " +
+          "settles, what the user does later is not passed to the action. If it never settles, " +
+          "it is never saved: give the request a timeout.",
       );
     });
   });

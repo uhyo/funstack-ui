@@ -1301,15 +1301,16 @@ useEffect(() => {
       </p>
       <ul>
         <li>
-          <strong>A single value</strong>, such as a Toggle, Tabs or the open state of a Dialog: the
-          newest value waits, and the action gets it when the running call settles. A value that was
-          replaced while it waited is never passed to the action.
+          <strong>A single value</strong>, such as a Toggle, Tabs, the open state of a Dialog or the
+          steps of a Slider: the newest value waits, and the action gets it when the running call
+          settles. A value that was replaced while it waited is never passed to the action.
         </li>
         <li>
-          <strong>A set of items</strong>: every change waits for its turn, in the user's order.
+          <strong>A set of items</strong>: every change waits for its turn, in the user's order. The
+          removals of a TagGroup are such a set.
         </li>
       </ul>
-      <p>These components have a set of items:</p>
+      <p>These components have a set of items as their value:</p>
       <ul>
         <li>CheckboxGroup and MultiSelect.</li>
         <li>
@@ -1332,10 +1333,8 @@ useEffect(() => {
         the last call has settled.
       </p>
       <p>
-        A synchronous action never makes a change wait. Three kinds of actions still run at the same
-        time when the user is fast: the steps of a Slider or a NumberField (
-        <code>valueChangeAction</code>), the removals of a TagGroup, and two submissions of a Form
-        with different data.
+        A synchronous action never makes a change wait. Two submissions of a Form with different
+        data still run at the same time when the user is fast.
       </p>
       <p>
         An action that waited is not called inside the user's event. <code>details.event</code> is

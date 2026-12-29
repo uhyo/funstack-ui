@@ -66,6 +66,28 @@ export function runOnEventPath<R>(run: () => R): R {
   }
 }
 
+/**
+ * Calls an action whose turn has come (conventions 2.5) in a transition of its own: after an
+ * `await`, React does not know any more that the caller is in one. Returns what `call` returns, and
+ * throws what it throws.
+ */
+export function callInTransition<R>(call: () => R): R {
+  let outcome!: () => R;
+  startInScope(() =>
+    startTransition(() => {
+      try {
+        const result = call();
+        outcome = () => result;
+      } catch (error) {
+        outcome = () => {
+          throw error;
+        };
+      }
+    }),
+  );
+  return outcome();
+}
+
 /** The action that has just ended was called in the event and returned no promise. */
 export function endedInEvent(): boolean {
   return eventPath && queue === null;

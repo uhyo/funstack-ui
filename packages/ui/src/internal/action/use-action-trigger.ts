@@ -3,12 +3,14 @@ import { useRef, useState, useTransition } from "react";
 import { useActionErrorReport } from "./action-error.js";
 import {
   afterScope,
+  callInTransition,
   noteEventPath,
   openActionScope,
   runOnEventPath,
   startInScope,
   takesEventPath,
 } from "./action-scope.js";
+import type { Turns } from "./use-turns.js";
 import { failureOf } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
@@ -33,6 +35,13 @@ export interface ActionTriggerOptions {
    * own `useTransition`. A pure trigger passes it through `usePureTrigger`.
    */
   readonly ignoreWhilePending?: boolean | undefined;
+  /**
+   * One call at a time (conventions 2.5): the owner's `useTurns`. `"newest"`: a run replaces the one
+   * that waits, whose `work` is never called (the steps). `"all"`: every run waits for its turn, in
+   * order (TagGroup's removals). `work` is called at the turn, so it reads the action then. Absent
+   * for a pure trigger, which ignores or overlaps.
+   */
+  readonly turns?: { readonly of: Turns; readonly keep: "newest" | "all" } | undefined;
 }
 
 export interface ActionTrigger {
@@ -79,7 +88,7 @@ export interface ActionTrigger {
  * resolves: no rejection reaches React.
  */
 export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
-  const { part, consumer, openGeneration, ignoreWhilePending = false } = options;
+  const { part, consumer, openGeneration, ignoreWhilePending = false, turns } = options;
 
   const [pending, startOwnTransition] = useTransition();
   const latest = useRef(0);
@@ -90,7 +99,10 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
   // activation in the same task (every rendered value is still stale) is seen (conventions 2.5.1).
   const unsettled = useRef(0);
   const [awaiting, setAwaiting] = useState(false);
-  const report = useActionErrorReport(part, useConnected());
+  const reportError = useActionErrorReport(part, useConnected());
+  const report = (error: unknown): void => {
+    if (reportError(error)) turns?.of.lost();
+  };
   const prop = consumer?.prop ?? "action";
   useDispatchCheck(part, prop, consumer?.action);
   // The latest run's continuation once it resolved, waiting for the other runs in flight to
@@ -119,11 +131,18 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
     // user dismisses and re-opens while the action runs, its close must not close the new open.
     const generation = openGeneration?.();
     resolvedThen.current = null;
+    /** The call returned a promise: the turn is passed when that has settled. */
+    let holds = false;
+    /** The run is over: the next one gets its turn, after this one's report. */
+    const over = (): void => {
+      settled();
+      if (holds) turns?.of.pass();
+    };
     const failed = (error: unknown): void => {
       // `then` does not run; `details.reject()` is no failure to report (2.4, 2.4.1).
       const failure = failureOf(error);
       if (failure !== null) afterScope(() => report(failure.error));
-      settled();
+      over();
     };
     const resolved = (): void => {
       if (id === latest.current && then !== undefined) {
@@ -132,37 +151,70 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
           then();
         };
       }
-      settled();
+      over();
     };
 
-    // The event path (conventions 2.3): something is pending that would hold a transition.
-    let called: { readonly result: PromiseLike<unknown> } | null = null;
-    if ((consumer === undefined || consumer.action !== undefined) && takesEventPath()) {
+    /** The action's call. With `turns`, the next one waits until its promise has settled. */
+    const call = (): unknown => {
+      if (turns === undefined) return work();
+      const result = turns.of.during(work);
+      holds = isThenable(result);
+      return result;
+    };
+    /**
+     * The event path (conventions 2.3): something is pending that would hold a transition. Returns
+     * the promise to wait for; `undefined`: all is done.
+     */
+    const callInEvent = (): PromiseLike<unknown> | undefined => {
       noteEventPath(part, prop);
-      const close = openActionScope();
-      const result = runOnEventPath((): PromiseLike<unknown> | undefined => {
+      return runOnEventPath(() => {
         let result: unknown;
         try {
-          result = work();
+          result = call();
         } catch (error) {
-          close();
           failed(error);
           return undefined;
         }
         if (isThenable(result)) return result;
-        close();
         resolved();
         return undefined;
       });
-      if (result === undefined) return true;
-      void result.then(close, close);
-      called = { result };
+    };
+
+    const waits = turns?.of.taken() === true;
+    let called: PromiseLike<unknown> | undefined;
+    if (!waits && (consumer === undefined || consumer.action !== undefined) && takesEventPath()) {
+      const close = openActionScope();
+      called = callInEvent();
+      if (called === undefined) {
+        close();
+        return true;
+      }
+      void called.then(close, close);
     }
 
-    const attempt = async (): Promise<void> => {
-      own?.();
+    const turn = waits
+      ? turns.of.wait(turns.keep === "newest", settled, (begin) => void act(begin))
+      : undefined;
+
+    /**
+     * The call, unless it was made in the event, and what follows it. `begin`: it is the turn of a
+     * run that waited.
+     */
+    const act = async (begin?: () => void): Promise<void> => {
       try {
-        const result = called === null ? work() : called.result;
+        let result: unknown = called;
+        if (begin !== undefined) {
+          begin();
+          if (takesEventPath()) {
+            result = callInEvent();
+            if (result === undefined) return;
+          } else {
+            result = callInTransition(call);
+          }
+        } else if (called === undefined) {
+          result = call();
+        }
         if (isThenable(result)) {
           unsettled.current++;
           afterScope(() => setAwaiting(true));
@@ -180,6 +232,13 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
         return;
       }
       resolved();
+    };
+    const attempt = async (): Promise<void> => {
+      own?.();
+      if (turn === undefined) return act();
+      const begin = await turn;
+      // `null`: replaced by a newer run, or called without this transition.
+      if (begin !== null) await act(begin);
     };
     startInScope(() => startOwnTransition(attempt));
     return true;

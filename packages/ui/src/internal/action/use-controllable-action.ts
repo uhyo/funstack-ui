@@ -19,6 +19,7 @@ import type { EventLogOptions } from "./event-log.js";
 import { useActionErrorReport } from "./action-error.js";
 import {
   afterScope,
+  callInTransition,
   noteEventPath,
   openActionScope,
   runOnEventPath,
@@ -640,22 +641,12 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           Object.is(reached.current?.value, change.next) &&
           (Object.is(now.committed, change.next) || !Object.is(left.current?.value, change.next));
         left.current = null;
-        let result: Promise<void> | undefined;
-        turns.take();
-        try {
-          if (action !== undefined && !repeats) {
-            result = callAction(component, details, (d) => action(change.next, d), keepDraft);
-          }
-        } finally {
-          // A synchronous action makes nothing wait, not even in the same task.
-          holds = result !== undefined;
-          if (!holds) {
-            // An act made by the action itself waits. Its turn comes with a commit, which its own
-            // transition would hold if the update were made in the scope that is on the stack.
-            if (turns.waited()) queueMicrotask(turns.pass);
-            else turns.pass();
-          }
-        }
+        const result = turns.during(() =>
+          action === undefined || repeats
+            ? undefined
+            : callAction(component, details, (d) => action(change.next, d), keepDraft),
+        );
+        holds = result !== undefined;
         return result;
       };
       /** The call is over: the next act gets its turn, after this one's write or report. */
@@ -719,24 +710,6 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           return result;
         });
       };
-      /** The transition path at a turn: what the action sets joins this dispatch's transition. */
-      const callInTransition = (): Promise<void> | undefined => {
-        let outcome!: () => Promise<void> | undefined;
-        startInScope(() =>
-          startTransition(() => {
-            try {
-              const result = call();
-              outcome = () => result;
-            } catch (error) {
-              outcome = () => {
-                throw error;
-              };
-            }
-          }),
-        );
-        return outcome();
-      };
-
       // A controlled owner whose consumer passed no action has nobody to ask and shows its
       // optimistic value on the transition path.
       let called: Promise<void> | undefined;
@@ -778,7 +751,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
               called = callInEvent();
               if (called === undefined) return;
             } else {
-              called = callInTransition();
+              called = callInTransition(call);
             }
           } else if (called === undefined) {
             called = call();

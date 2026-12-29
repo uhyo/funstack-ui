@@ -183,9 +183,9 @@ press) and there is **no React event for the native `change`** that marks the en
 | Uncontrolled state | **not written** | written when it resolves (latest wins) |
 | Meant for | adopting the value in a controlled parent (`setPrice(next)` in the sync prefix, a transition update), a live preview, cheap synchronous work | saving: a Server Function, a fetch, `requestSubmit()` |
 
-A per-step action that awaits a network call is documented against, twice: every pending async
-action entangles every transition in the app (conventions 2.3 item 5), and a drag would start
-dozens of them. The library does not warn (a sync prefix that returns a promise for a cheap
+A per-step action that awaits a network call is documented against: while it is pending the newest
+step waits (conventions 2.5), so it hears some of the steps, late, and it entangles every
+transition in the app (conventions 2.3 item 5). A synchronous one hears every step. The library does not warn (a sync prefix that returns a promise for a cheap
 reason is legitimate); the docs put the rule next to every example. A Server Function belongs in
 `valueCommitAction`.
 
@@ -285,7 +285,7 @@ inside the Root; `fromArray` restores the prop's shape for the actions.
 - Otherwise writes the reached value synchronously (a commit in the same event reads it), sets
   `live` (urgent), `pendingThumb` and the reason the Field notification reads (9.4.4), and sets
   `stepHeld` unless the reason is `"dismiss"` (a revert has no commit after it).
-- Runs `valueChangeAction` in the step transition (`useActionTrigger`, no in-flight guard; types
+- Runs `valueChangeAction` in the step transition (`useActionTrigger` with turns, the newest step waits; types
   `fsui-slider`, `fsui-slider-change`) with `{ reason, thumb }`. Without a `valueChangeAction`
   it starts no transition (2.2).
 
@@ -629,8 +629,8 @@ acted on the whole form).
   The steps it dispatched remain; the preview saw them.
 - A new gesture while a commit is pending: `live` moves at once (urgent); its steps
   run in the event (conventions 2.3, the event path), so a parent that adopts them does so at once; its
-  commit supersedes the earlier one (latest wins); the earlier commit's rejection is reported
-  and rolls nothing back (conventions 2.4).
+  commit waits for the earlier one (conventions 2.5), whose rejection is reported and rolls
+  nothing back (2.4). Steps and commits are two props: neither waits for the other.
 - A controlled parent that does not adopt steps sees the thumb follow the pointer anyway
   (`live`) and return to `value` when the gesture settles: a per-step veto is visible only at
   release, and it returns once (no `80 → 20 → 80` bounce: `stepHeld` is cleared in the same

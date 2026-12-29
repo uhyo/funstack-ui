@@ -9,6 +9,7 @@ import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
 import { useConnected } from "./use-connected.js";
+import { useTurns } from "./use-turns.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import { useLatest } from "../use-latest.js";
 
@@ -161,8 +162,8 @@ export interface StepCommit<T, V, S> {
 /**
  * The step and commit core of a continuous control (conventions 2.3 corollary; slider.md 2.2 to
  * 2.4, number-field.md 2.2 to 2.4), shared by Slider and NumberField. Two channels: every step
- * runs `stepAction` in its own transition (`useActionTrigger`, no re-entry guard), once per
- * gesture `commitAction` is the action of `useControllableAction`. The value a gesture has
+ * calls `stepAction` in its own transition (`useActionTrigger`; one call at a time, the newest
+ * step waits), once per gesture `commitAction` is the action of `useControllableAction`. The value a gesture has
  * reached is urgent state (`live`), shown while a pointer is captured, a step waits for its
  * commit (`stepHeld`) or anything is in flight. A rejected commit in uncontrolled mode, for the
  * latest commit only, leaves the transition and reports the revert as a `"dismiss"` step. A
@@ -280,15 +281,16 @@ export function useStepCommit<T, V, S, F extends object>(
   const { optimistic, committed, dispatch } = commitState;
   const committedRef = useLatest(committed);
 
-  // A step is not a re-entry: a continuous control dispatches one step per key press or pointer
-  // move and every step must run (design/components/button.md 16.1), so no in-flight guard.
+  // Steps take turns apart from the commits (conventions 2.5 rule 2): while the promise of one is
+  // unsettled the newest waits. A synchronous action hears every step.
+  const stepTurns = useTurns(connected, warn.component, "valueChangeAction");
   const { pending: stepPending, run: runStep } = useActionTrigger({
     part: warn.component,
     consumer: {
       prop: "valueChangeAction",
       action: options.consumerActions?.step ?? options.stepAction,
     },
-    ignoreWhilePending: false,
+    turns: { of: stepTurns, keep: "newest" },
   });
 
   const optimisticShown = useMemo(() => toShown(optimistic), [optimistic, toShown]);
@@ -317,6 +319,30 @@ export function useStepCommit<T, V, S, F extends object>(
     warnName: warn.component,
   });
 
+  /** Calls the step action, or lets the step wait for its turn. Built in the event. */
+  const tellStep = useCallback(
+    (next: V, source: S | null, reason: ChangeReason, event: Event | undefined): void => {
+      const { stepAction: made, stepTypes, fromShown, details, isValid } = latest.current;
+      // Without a step action there is nothing to run and no consumer update to keep
+      // interruptible: no transition, so `data-pending` does not blink on every pointer move.
+      if (made === undefined) return;
+      // In the event, not in the transition callback: `details.valid` reads the DOM.
+      const fields = { ...details(reason, source), valid: isValid(next) };
+      const { runStep, warnName } = latest.current;
+      runStep(
+        () =>
+          callAction(warnName, createActionDetails(event, fields), (d) =>
+            // At its turn the action of the latest commit; one that is gone is still the one the
+            // user stepped with.
+            (latest.current.stepAction ?? made)(fromShown(next), d),
+          ),
+        undefined,
+        () => addTypes(stepTypes),
+      );
+    },
+    [latest],
+  );
+
   const step = useCallback(
     (next: V, source: S | null, reason: ChangeReason, event: Event | undefined): boolean => {
       const { normalize, equals, onStep } = latest.current;
@@ -333,31 +359,10 @@ export function useStepCommit<T, V, S, F extends object>(
       onStep?.(next, reason);
       // A revert has no commit after it: the optimistic value already shows the committed one.
       if (reason !== "dismiss") setStepHeld(true);
-      const {
-        stepAction: action,
-        stepTypes,
-        fromShown,
-        details,
-        isValid,
-        runStep: run,
-        warnName,
-      } = latest.current;
-      // Without a step action there is nothing to run and no consumer update to keep
-      // interruptible: no transition, so `data-pending` does not blink on every pointer move.
-      if (action === undefined) return true;
-      // Built in the event, not in the transition callback: `details.valid` reads the DOM.
-      const fields = { ...details(reason, source), valid: isValid(next) };
-      run(
-        () =>
-          callAction(warnName, createActionDetails(event, fields), (d) =>
-            action(fromShown(next), d),
-          ),
-        undefined,
-        () => addTypes(stepTypes),
-      );
+      tellStep(next, source, reason, event);
       return true;
     },
-    [latest, shownRef],
+    [latest, shownRef, tellStep],
   );
 
   /** `live` is given up: the optimistic value is shown again, also to the handlers of this event. */
@@ -411,28 +416,9 @@ export function useStepCommit<T, V, S, F extends object>(
 
   /** The `"dismiss"` notice of a kept draft's end: the shown value, no `live` step. */
   const notifyDismiss = useCallback((): void => {
-    const {
-      stepAction: action,
-      stepTypes,
-      fromShown,
-      details,
-      isValid,
-      runStep: run,
-      warnName,
-    } = latest.current;
-    const value = shownRef.current;
     lastReason.current = "dismiss";
-    if (action === undefined) return;
-    const fields = { ...details("dismiss", null), valid: isValid(value) };
-    run(
-      () =>
-        callAction(warnName, createActionDetails(undefined, fields), (d) =>
-          action(fromShown(value), d),
-        ),
-      undefined,
-      () => addTypes(stepTypes),
-    );
-  }, [latest, shownRef]);
+    tellStep(shownRef.current, null, "dismiss", undefined);
+  }, [shownRef, tellStep]);
 
   const endKept = useCallback((): boolean => {
     if (keptRef.current === null) return false;

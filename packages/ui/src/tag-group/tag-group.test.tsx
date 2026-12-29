@@ -432,7 +432,7 @@ describe("TagGroup (jsdom)", () => {
       expectNotPending(list());
     });
 
-    it("two removals overlap and one rejects: only its own tag returns", async () => {
+    it("a removal waits behind another, which rejects: only its own tag returns", async () => {
       const waits = new Map([
         ["bug", deferred<boolean>()],
         ["docs", deferred<boolean>()],
@@ -457,16 +457,15 @@ describe("TagGroup (jsdom)", () => {
       await user.click(rm("bug"));
       await user.click(rm("docs"));
       expect(shown()).toEqual(["ui"]);
-      await act(async () => waits.get("docs")!.resolve(false));
-      // React entangles the two async actions: the rejected one is rolled back with the burst,
-      // when the other settles (as every set-valued owner, conventions 2.5).
+      await act(async () => waits.get("bug")!.resolve(false));
+      // React holds the tag that comes back until the last removal has settled (tag-group.md 3).
       expect(shown()).toEqual(["ui"]);
-      await act(async () => waits.get("bug")!.resolve(true));
-      expect(shown()).toEqual(["docs", "ui"]);
+      await act(async () => waits.get("docs")!.resolve(true));
+      expect(shown()).toEqual(["bug", "ui"]);
       expectNotPending(list());
     });
 
-    it("the errors of two overlapping removals are both reported; both tags return", async () => {
+    it("the errors of two quick removals are both reported; both tags return", async () => {
       const errors = errorProbe();
       const waits = new Map([
         ["bug", deferred()],
@@ -536,16 +535,17 @@ describe("TagGroup (jsdom)", () => {
       expect(seen.filter((s) => s === "fallback" || s.includes("docs"))).toEqual([]);
     });
 
-    it("a press while the tag's own removal is in flight is not possible; another tag's press stacks", async () => {
+    it("a press while the tag's own removal is in flight is not possible; another tag's removal waits its turn", async () => {
       const d = deferred();
       const action = vi.fn<RemoveAction>(() => d.promise);
       render(<Tags removeAction={action} />);
       const user = setupUser();
       await user.click(rm("bug"));
       await user.click(rm("ui"));
-      expect(action.mock.calls.map(([v]) => v)).toEqual(["bug", "ui"]);
+      expect(action.mock.calls.map(([v]) => v)).toEqual(["bug"]);
       expect(shown()).toEqual(["docs"]);
       await act(async () => d.resolve());
+      expect(action.mock.calls.map(([v]) => v)).toEqual(["bug", "ui"]);
       expect(shown()).toEqual(["bug", "docs", "ui"]);
     });
 

@@ -106,8 +106,9 @@ export function TagGroupPage() {
         must survive outside the Tag.
       </p>
       <p>
-        The user can remove several tags without waiting. A tag whose removal failed shows again
-        when all of the removals have settled.
+        The user can remove several tags without waiting. Each tag disappears at once, and{" "}
+        <code>removeAction</code> is called for one tag at a time, in the user's order. A tag whose
+        removal failed shows again when all of the removals have settled.
       </p>
       <h4>Focus</h4>
       <p>

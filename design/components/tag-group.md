@@ -296,8 +296,8 @@ is worth asking again.
 2. **The action rejects.** "bug" is back in its place; focus stays on "Remove docs"; the error
    is reported (conventions 2.4), or the action showed its own message and called
    `details.reject()`.
-3. **Two removals overlap.** "bug" and "docs" are both hidden; "docs" fails: only "docs"
-   returns.
+3. **Two quick removals.** "bug" and "docs" are both hidden; "bug" is sent, and fails; "docs" is
+   sent then. When it has settled, only "bug" returns.
 4. **The last tag.** Focus moves to the List, `Empty` shows. On rejection the tag returns and
    `Empty` leaves; focus stays on the List.
 5. **The action refetches and the list suspends.** The old tags (minus the hidden one) stay

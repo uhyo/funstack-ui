@@ -75,7 +75,8 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   which resolves as replaced; `"all"`: first in, first out). `useControllableAction` uses it
   for every action (`"newest"` without a reducer, `"all"` with one), `useActionTrigger` with
   the option `turns` (`"newest"` for the steps of `useStepCommit`, `"all"` for TagGroup; absent
-  for a pure trigger, whose `whilePending` decides). A dispatch that waits enters the owner's
+  for a pure trigger, whose `whilePending` decides). The owner calls `useTurns` and passes it, so
+  that a Button does not contain the module; `work` reads the action when it is called. A dispatch that waits enters the owner's
   transition at once with its types and its optimistic update, and awaits its turn there. The
   turn is handed out in an effect of the owner, in the commit of an ordinary state update made
   when the call before settled, so the props read then are that commit's; when the owner's
@@ -84,12 +85,13 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   the action of the latest commit, and for a reducer owner with `next` rebuilt from the value,
   the changes that resolved meanwhile, and its own. `adoptFact` resolves every waiting
   dispatch as replaced.
-  The module is `useTurns` (`use-turns.ts`): `take` and `pass` around a call, `wait` for an act,
+  The module is `useTurns` (`use-turns.ts`): `during` around a call, which passes the turn at once
+  when no promise came back, `pass` when that has settled, `wait` for an act,
   `drop` for a fact, and `lost` for an owner whose render throws from now on
   (`useActionErrorReport`'s function returns whether it does): its waiting dispatches end their
   transitions and are called outside one. `pass` also starts the 1-second timer of 2.5 rule 4,
   which starts again while a view transition runs and ends with the commit, a fact, or the owner.
-  When a synchronous action has made its own owner wait, `pass` runs in a microtask: the state
+  When a synchronous action has made its own owner wait, the turn is passed in a microtask: the state
   update that brings the turn must not be made inside a transition, which the waiting act would
   hold. The fallback is for a component that throws only: every test fails in its teardown if a
   turn came that way (`takeLateTurns`), unless the row asserts it.
@@ -231,7 +233,7 @@ a bare `action` and its own transition but no state (`Button`, `Dialog.Close`, `
 `internal/action/use-step-commit.ts`):
 
 ```ts
-const { pending, awaiting, run, ignoresNow } = useActionTrigger({ openGeneration, ignoreWhilePending }); // both optional
+const { pending, awaiting, run, ignoresNow } = useActionTrigger({ openGeneration, ignoreWhilePending, turns }); // all optional
 const started = run(() => action(details), () => close());   // `then` runs once `work` resolved, after its `await`
 if (!started) event.preventDefault();                        // ignored while pending (2.5.1)
 ```

@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction } from "../internal/action/call-action.js";
 import { useActionTrigger } from "../internal/action/use-action-trigger.js";
+import { useConnected } from "../internal/action/use-connected.js";
+import { useTurns } from "../internal/action/use-turns.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import {
   useCollectionRegistry,
@@ -127,8 +129,10 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
+  const turns = useTurns(useConnected(), "TagGroup.Root", "removeAction");
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
+    turns: { of: turns, keep: "all" },
     consumer: { prop: "removeAction", action: props.removeAction },
   });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
@@ -224,7 +228,10 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
       latest.current.trigger.run(
         () => {
-          const settling = latest.current.settleAfter(action, false)!;
+          // At its turn the action of the latest commit; one that is gone is still the one the user
+          // pressed with.
+          const { props: now, settleAfter } = latest.current;
+          const settling = settleAfter((now.removeAction ?? action) as typeof action, false)!;
           return callAction("TagGroup.Root", details, (d) => settling(value, d));
         },
         undefined,

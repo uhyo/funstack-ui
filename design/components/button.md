@@ -857,8 +857,9 @@ The users of `useActionTrigger`, and what `whilePending="ignore"` means on each 
 | `Popover.Close` | `action`, then the hide | yes | prop, default `"ignore"` |
 | `Menu.Item` | `action`, then the menu close | yes | prop, default `"ignore"` |
 | `Toast.Action` | `action`, then the toast close | yes: an Undo / Retry / View run twice is a duplicate side effect | prop, default `"ignore"` |
-| `Slider.Root` (`runStep`) | each step's `valueChangeAction` | **no**: a continuous control dispatches one step per pointer move or key press and every step must run (conventions 2.1, 10.1 "Continuous control"); the hook is used for per-step `pending` and superseded-rejection reporting (`reportError`, conventions 2.4) only | none: every step runs |
-| `NumberField.Root` (`runStep`) | each step's `valueChangeAction` (press-and-hold) | **no**, as Slider | none: every step runs |
+| `Slider.Root` (`runStep`) | each step's `valueChangeAction` | **no**: a continuous control dispatches one step per pointer move or key press; the hook is used for `pending`, the error report (conventions 2.4) and turns (`turns: "newest"`, 2.5) | none: while a promise of the action is unsettled the newest step waits |
+| `NumberField.Root` (`runStep`) | each step's `valueChangeAction` (press-and-hold) | **no**, as Slider | none, as Slider |
+| `TagGroup.Root` | each removal's `removeAction` | **no**: turns (`"all"`, conventions 2.5) | none: every removal is called, one at a time |
 
 ### 16.2 The hook's option
 

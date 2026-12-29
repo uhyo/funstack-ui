@@ -161,7 +161,7 @@ export function SliderPage() {
             name: "valueChangeAction",
             type: "ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>",
             description:
-              "Called on every step while the user moves a thumb. Runs in a transition of its own. In controlled mode, set your state here. Do not save here, but in `valueCommitAction`. `next` is a `number`, or a new `number[]` with several thumbs (`SliderActionValue<T>`). " +
+              "Called on every step while the user moves a thumb. Runs in a transition of its own. In controlled mode, set your state here. Do not save here, but in `valueCommitAction`. `next` is a `number`, or a new `number[]` with several thumbs (`SliderActionValue<T>`). If it returns a promise, it is not called again until that settles, and then with the newest step only. " +
               ACTION_WAITS,
           },
           {

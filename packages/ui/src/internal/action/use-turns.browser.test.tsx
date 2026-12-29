@@ -1,10 +1,11 @@
 // Conventions 2.5, "One action at a time", with React's own schedule: a root made with
 // `createRoot`, outside the act environment, and requests that take real time.
 import { screen } from "@testing-library/react";
-import { Suspense, use, useState } from "react";
+import { Suspense, startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   addStyle,
   leaveActEnvironment,
@@ -13,6 +14,8 @@ import {
 } from "../../__tests__/browser-helpers.js";
 import { ErrorWatch, errorProbe } from "../../__tests__/helpers.js";
 import { Popover } from "../../popover/index.js";
+import { Slider } from "../../slider/index.js";
+import { TagGroup } from "../../tag-group/index.js";
 import { Tabs } from "../../tabs/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { isActionPending } from "./pending-actions.js";
@@ -144,6 +147,82 @@ describe("a popup closed while the action that opened it still runs", () => {
     expect(calls).toEqual([true, false]);
     expect(shows).toEqual(["closed"]);
     expect(popup()?.matches(":popover-open") ?? false).toBe(false);
+  });
+});
+
+describe("removals and steps", () => {
+  it.each([
+    // The documented limit (conventions 2.5 rule 4): React holds that update while a removal waits,
+    // so the second closure does not have it. The updater form is right there.
+    ["setTags(tags.filter(...)) after an await", false, "c"],
+    ["the same in startTransition: the limit", true, "ac"],
+  ])("two quick removals, %s", async (_, inTransition, end) => {
+    const calls: string[] = [];
+    function App() {
+      const [tags, setTags] = useState(["a", "b", "c"]);
+      return (
+        <TagGroup.Root
+          removeAction={async (value) => {
+            calls.push(value);
+            await sleep(value === "a" ? 150 : 20);
+            const adopt = () => setTags(tags.filter((tag) => tag !== value));
+            if (inTransition) startTransition(adopt);
+            else adopt();
+          }}
+        >
+          <TagGroup.List aria-label="Tags" data-testid="tags">
+            {tags.map((tag) => (
+              <TagGroup.Tag key={tag} value={tag}>
+                {tag}
+                <TagGroup.Remove aria-label={`Remove ${tag}`} />
+              </TagGroup.Tag>
+            ))}
+          </TagGroup.List>
+        </TagGroup.Root>
+      );
+    }
+    await mount(<App />);
+    await press("Remove a", 1);
+    await press("Remove b", 1);
+    expect(screen.getByTestId("tags").textContent).toBe("c");
+    expect(calls).toEqual(["a"]);
+    await idle();
+    expect(calls).toEqual(["a", "b"]);
+    await expect.poll(() => screen.getByTestId("tags").textContent).toBe(end);
+  });
+
+  it("a slow step action hears the first step and the newest; the thumb never waits", async () => {
+    const calls: number[] = [];
+    function App() {
+      const [value, setValue] = useState(1);
+      return (
+        <Slider.Root
+          value={value}
+          max={9}
+          valueChangeAction={async (next) => {
+            calls.push(next);
+            await sleep(150);
+            setValue(next);
+          }}
+        >
+          <Slider.Track>
+            <Slider.Thumb aria-label="Level" />
+          </Slider.Track>
+        </Slider.Root>
+      );
+    }
+    await mount(<App />);
+    screen.getByRole("slider").focus();
+    for (const shown of ["2", "3", "4", "5"]) {
+      await userEvent.keyboard("{ArrowRight}");
+      expect(screen.getByRole("slider")).toHaveValue(shown);
+    }
+    await idle();
+    await sleep(100);
+    expect(screen.getByRole("slider")).toHaveValue("5");
+    expect(calls[0]).toBe(2);
+    expect(calls.at(-1)).toBe(5);
+    expect(calls).toEqual([...new Set(calls)].sort());
   });
 });
 

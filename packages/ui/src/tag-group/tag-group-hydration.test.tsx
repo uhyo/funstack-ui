@@ -184,7 +184,7 @@ describe("TagGroup: a dehydrated boundary in the List keeps its server HTML (col
     expect(h.errors).toEqual([]);
   });
 
-  it("two overlapping removals", async () => {
+  it("two quick removals", async () => {
     const first = deferred();
     const second = deferred();
     const h = await hydrateLabels({
