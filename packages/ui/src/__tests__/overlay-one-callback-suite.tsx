@@ -411,20 +411,31 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
       expect(isOpen()).toBe(false);
     });
 
-    it("a dismissal of a later open is told, also while the first close still runs", async () => {
+    it("a re-open is told after the close that still runs; the popup stays shown meanwhile", async () => {
       const user = setupUser();
-      const saves = [deferred(), deferred()];
+      const save = deferred();
       let closes = 0;
-      const only = vi.fn<Only>((next, _details, setOpen) =>
-        next ? setOpen(true) : saves[closes++]!.promise,
-      );
+      const only = vi.fn<Only>(async (next, _details, setOpen) => {
+        if (!next && closes++ === 0) await save.promise;
+        await Promise.resolve();
+        setOpen(next);
+      });
       await shown(only);
       await partCloses[0].close(user);
       await act(async () => dismiss());
       await flushTasks(3);
       await act(async () => trigger().click());
       await flushTasks(3);
+      expect(calls(only)).toEqual([[false, "activate"]]);
       expect(isOpen()).toBe(true);
+      expect(trigger()).toHaveAttribute("data-open", "");
+      const close = spyClose();
+      await act(async () => save.resolve());
+      await flushTasks(3);
+      // The first close set `open={false}`; the user's open is newer.
+      expect(close).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+      expect(committed()).toBe("true");
       await act(async () => dismiss());
       await flushTasks(3);
       expect(isOpen()).toBe(false);
@@ -433,8 +444,73 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         [true, "activate"],
         [false, "dismiss"],
       ]);
-      await act(async () => saves.forEach((save) => save.resolve()));
-      await flushTasks(3);
+    });
+
+    describe("a part's close while the call that opened the popup still runs", () => {
+      /** The parent shows the popup, and its action goes on. */
+      async function opened(close?: () => Promise<void>) {
+        const user = setupUser();
+        const rest = deferred();
+        const only = vi.fn<Only>(async (next, _details, setOpen) => {
+          if (!next) await close?.();
+          await Promise.resolve();
+          setOpen(next);
+          if (next) await rest.promise;
+        });
+        render(<Harness mode="controlled" onlyAction={only} />);
+        await act(async () => trigger().click());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        await partCloses[0].close(user);
+        await flushTasks(3);
+        // It is hidden now, and the action hears it at its turn (conventions 2.5, 3.9.1).
+        expect(isOpen()).toBe(false);
+        expect(trigger()).not.toHaveAttribute("data-open");
+        expectPending(trigger());
+        expect(calls(only)).toEqual([[true, "activate"]]);
+        return { rest, only };
+      }
+
+      it("hides it at once and is told after that call", async () => {
+        const save = deferred();
+        const { rest, only } = await opened(() => save.promise);
+        await act(async () => rest.resolve());
+        await flushTasks(3);
+        expect(calls(only)).toEqual([
+          [true, "activate"],
+          [false, "activate"],
+        ]);
+        expect(isOpen()).toBe(false);
+        await act(async () => save.resolve());
+        await flushTasks(3);
+        expect(isOpen()).toBe(false);
+        expect(committed()).toBe("false");
+        expectNotPending(trigger());
+      });
+
+      it("fails: the popup is shown again", async () => {
+        vi.stubGlobal("reportError", vi.fn());
+        const save = deferred();
+        const { rest } = await opened(() => save.promise);
+        await act(async () => rest.resolve());
+        await act(async () => save.reject(new Error("not closed")));
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        expect(trigger()).toHaveAttribute("data-open", "");
+        expect(committed()).toBe("true");
+      });
+
+      it("is taken back by a re-open: shown again, and nothing is called", async () => {
+        const { rest, only } = await opened();
+        await act(async () => trigger().click());
+        await flushTasks(3);
+        expect(isOpen()).toBe(true);
+        await act(async () => rest.resolve());
+        await flushTasks(3);
+        expect(calls(only)).toEqual([[true, "activate"]]);
+        expect(isOpen()).toBe(true);
+        expectNotPending(trigger());
+      });
     });
 
     it("its own useOptimistic state may be set for a dismissal, as for a request", async () => {

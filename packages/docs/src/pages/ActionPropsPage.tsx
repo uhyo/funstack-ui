@@ -627,7 +627,7 @@ type UrgentHandler<Details extends ActionDetails = ActionDetails> = (details: De
         </li>
         <li>
           <strong>A part is never natively disabled while pending.</strong> A trigger that changes a
-          state takes every click, and the latest one wins. For a{" "}
+          state takes every click, and the last one decides. For a{" "}
           <a href="/concepts/pending-and-optimistic#pure-trigger">pure trigger</a>, the{" "}
           <code>whilePending</code> prop decides{" "}
           <a href="/concepts/pending-and-optimistic#second-click">what a second click does</a>. By
@@ -1288,30 +1288,29 @@ useEffect(() => {
   await saveOwner(next);
 }}`}</CodeBlock>
 
-      <h3 id="overlapping-actions">Overlapping actions: the latest intent wins</h3>
+      <h3 id="overlapping-actions">Overlapping actions: one at a time</h3>
       <p>
-        Two actions that start one after the other run at the same time, and either may finish
-        first. React neither cancels nor orders them. The components handle this so that the latest
-        change wins:
+        A component does not call an action that changes its state again while a promise that the
+        action returned is still pending. Your saves therefore reach the server in the order of the
+        user's changes, and a slow response to an older change never overwrites a newer one. This
+        holds in controlled and in uncontrolled mode, and you write nothing for it.
+      </p>
+      <p>
+        The screen does not wait. Every change shows at once, and <code>data-pending</code> stays
+        until the last call has settled. What happens to a change that is made in the meantime
+        depends on the value:
       </p>
       <ul>
-        <li>The optimistic value is always the most recent one.</li>
         <li>
-          An uncontrolled component commits only the value of the most recent action, even if an
-          older one resolves later.
+          <strong>A single value</strong>, such as a Toggle, Tabs or the open state of a Dialog: the
+          newest value waits, and the action gets it when the running call settles. A value that was
+          replaced while it waited is never passed to the action.
+        </li>
+        <li>
+          <strong>A set of items</strong>: every change waits for its turn, in the user's order.
         </li>
       </ul>
-      <p>
-        The library does not cancel the older action. If you want to cancel its request, keep an{" "}
-        <code>AbortController</code> in a ref and abort it in your action. The{" "}
-        <code>AbortError</code> of the cancelled action{" "}
-        <a href="/concepts/action-errors#not-covered">is not reported</a>.
-      </p>
-      <p>
-        A component whose value is a set of items commits each change on its own instead. When every
-        overlapping action has settled, the changes whose actions resolved are applied in the order
-        they were made. A change whose action rejected is left out. These components do this:
-      </p>
+      <p>These components have a set of items:</p>
       <ul>
         <li>CheckboxGroup and MultiSelect.</li>
         <li>
@@ -1323,29 +1322,42 @@ useEffect(() => {
         <li>The open branches of a Tree.</li>
       </ul>
       <p>
-        For example, the user checks A and then B. If saving A fails and saving B succeeds, an
-        uncontrolled group ends with only B checked. The action for B still received{" "}
-        <code>{'["A", "B"]'}</code> as <code>next</code>, because A was pending at that moment. So
-        save <code>details.added</code> and <code>details.removed</code> rather than the whole{" "}
-        <code>next</code>.
+        A call that fails does not stop the next one. For example, the user checks A and then B. If
+        saving A fails, A is unchecked again, and the action for B receives <code>{'["B"]'}</code>{" "}
+        as <code>next</code>. You can save <code>next</code> as a whole, or save{" "}
+        <code>details.added</code> and <code>details.removed</code>.
       </p>
       <p>
-        In controlled mode, you must handle the order yourself, because the committed value is your
-        state. A <code>setState</code> after an <code>await</code> runs when that action's promise
-        resolves, so an older response that arrives last overwrites the newer value. To prevent
-        this, keep the id of the latest request in a ref and skip a stale one, or run the actions in
-        order with <code>useActionState</code>.
+        If you change a controlled set yourself while changes are pending, for example with a "Clear
+        all" button, those changes are applied to your new value again. Disable such a button until
+        the last call has settled.
+      </p>
+      <p>
+        A synchronous action never makes a change wait. Three kinds of actions still run at the same
+        time when the user is fast: the steps of a Slider or a NumberField (
+        <code>valueChangeAction</code>), the removals of a TagGroup, and two submissions of a Form
+        with different data.
+      </p>
+      <p>
+        An action that waited is not called inside the user's event. <code>details.event</code> is
+        still that event, but <code>preventDefault()</code> has no effect any more, and the browser
+        may refuse what needs a user gesture, such as writing to the clipboard.
+      </p>
+      <p>
+        Give your requests a timeout. If a promise never settles, the changes after it show on the
+        screen and are never saved. In development, a warning appears in the console after 10
+        seconds.
       </p>
       <p>
         Use React's{" "}
         <a href="https://react.dev/reference/react/useActionState">
           <code>useActionState</code>
         </a>{" "}
-        if your actions must run one after another, or if each needs the result of the one before.
-        Call its dispatch function from the component's action, and control the component with its
-        state. React requires the dispatch function to be called in a transition, so wrap the call
-        in <code>startTransition</code>. React queues the calls, runs them in order, and passes each
-        one the state that the previous one returned:
+        if each action needs the result of the one before. Call its dispatch function from the
+        component's action, and control the component with its state. React requires the dispatch
+        function to be called in a transition, so wrap the call in <code>startTransition</code>.
+        React queues the calls, runs them in order, and passes each one the state that the previous
+        one returned:
       </p>
       <ConceptExample component="Toggle" href="/components/toggle">
         <CodeBlock>{`const [pressed, dispatch] = useActionState(async (_previous: boolean, next: boolean) => {
@@ -1363,8 +1375,8 @@ useEffect(() => {
         nearest Error Boundary above the component that called <code>useActionState</code>.
       </p>
       <p>
-        If an older action rejects after a newer one has started, nothing changes on screen, because
-        the UI already shows the newer change. The error goes to the{" "}
+        If an action rejects while a newer single value waits, nothing changes on screen, because
+        the component already shows the newer value. The error goes to the{" "}
         <a href="/concepts/action-errors">ActionErrorProvider</a> all the same.
       </p>
 

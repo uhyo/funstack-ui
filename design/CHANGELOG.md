@@ -26770,6 +26770,46 @@ Dialog, AlertDialog, Drawer and Popover. New: the sweep "a part disabled while f
 No existing row changed. New: `form/form-remount.test.tsx`. The docs no longer say that
 `useActionState` must be inside the Popup.
 
+## 2026-12-29, #329: one action at a time, step 1 (turns for values), implemented
+
+`dev/queue-1`. `useTurns` (`internal/action/use-turns.ts`) and `useControllableAction`. Steps 2 to 5 of
+the plan are open: steps, removals and `Form.Root` overlap as before, and a fact told to
+`openChangeAction` alone is still told at once (the rule in overlay-open-state.md 3.9.1 is step 3).
+
+**A turn does not depend on the commit after the settle** (conventions 2.5 rule 4, changed). Found
+with a waiting act and either an `onError` that throws, a Next.js redirect, or an app component that
+throws while rendering what the action set: React retries a failed render with every pending lane and
+suspends it on the pending async action, which is the act that waits for this commit. The act was
+never called and no ordinary update of the page was rendered again. React alone holds the boundary in
+the same way, but its action ends. Decided: an owner that rethrows gives the turns at once and lets
+the waiting acts leave their transitions, so that the boundary or the navigation is not held; anything
+else falls back to a 1-second timer that view transitions suspend. Rejected: `flushSync` at the
+settle, which is deterministic but forces a synchronous render at every settle and cancels a view
+transition that is being prepared (#227).
+
+Readings of the design, now in the documents:
+
+- A failed change of a set leaves the screen at once also with nothing waiting and an unrelated action
+  pending (rule 7): the next change's `next` is built from what is shown.
+- An action that changes its own owner before it returns: the inner change waits for the outer call,
+  also when that is synchronous (rule 1).
+- A set's change without an action prop, over a running call, waits; a single value supersedes the call
+  (rule 6). An act whose action prop is gone at its turn calls the action of the act.
+- Overlays: the re-open after a waiting close is not called when the open succeeded (`skipRepeat`), and
+  the popup follows the user's last request until its own call is over (`waited`; 3.9.1).
+- `useStepCommit` counts a commit when it is made: the failure of the running commit does not send the
+  `"dismiss"` step while a newer commit waits.
+- A second failure of an owner whose render throws already goes to `reportError`; before, it could
+  replace the first error in the boundary.
+
+Deleted: the burst and its replay, `Internal.base` / `changes`, the drop epoch, the latest-write guard
+between dispatches.
+
+Tests: `use-turns.test.tsx`, `use-turns.browser.test.tsx`, `turns-model.test.tsx` (it replaces the random
+rows of `event-path-order.test.tsx`), the "turns" rows of the shared suites. The case "hidden by a
+Suspense fallback" is a browser row: under `act`, React alone renders forever when a boundary suspends
+during an async transition.
+
 ## 2026-12-29, #329: refused values, after the review of `dev/329b-1`
 
 Decided by the team lead on the review's findings. Corrects "an invalid value is not
@@ -26827,3 +26867,31 @@ number-field.md 3.1, 5.5.
 **Rows changed**: `details-valid.test.tsx`, RadioGroup "inside a Field: validate for the requested
 value" pinned the empty `FormData` and expects `false` now. New: `field/validate-without-form.test.tsx`,
 `internal/user-activity.test.ts`, and rows in `field/late-commit*.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 1, after the review of `dev/queue-1`
+
+Changed: conventions 2.2 and 2.5 rules 5 and 7; internal-hooks.md 3.4 "Turns"; field-form.md 7.5.
+
+- **`details.valid` describes the `next` it is passed with** (team lead's decision). A set's `next` is
+  rebuilt at the turn, and `valid` was still that of the act: after a failed change it could be `true`
+  for a set that `required` refuses, or `false` for a good one, which `if (!details.valid) return` then
+  did not save. Everything else in `details` stays that of the act. An owner that has left has no Field
+  registration, so only its own constraints are checked there.
+- **A failed change of a set always leaves the screen at once.** The hook skipped the update when it knew
+  of nothing pending, but it cannot know an async transition of the app: the change stayed on screen and
+  in the next `next`. Two consequences: the rollback is always an urgent render, like the pick itself, so
+  a `<ViewTransition>` around an item does not animate it; and it no longer waits for a boundary that is
+  still dehydrated (collection.md 17.11 rules 1 and 5).
+- **An idle owner whose synchronous action changes the owner itself**: the inner change was called one
+  second later, by the fallback of rule 4, since the update that brings the turn was made inside the
+  outer act's transition. It is made in a microtask now. `afterScope` was tried first in the review; it
+  does not leave a `startTransition` of the app around the act.
+- **The fallback is watched**: the teardown of every test fails when a turn came by it.
+- **A refused value that is committed late** (the entry before this one) is a commit like any other: it
+  takes its turn, and counts as the latest commit, so a failure of the one before it does not move a
+  Slider's thumb back.
+
+**Rows**: new `src/__tests__/set-changes.test.tsx`; "an idle owner whose synchronous action changes the
+owner itself" in `use-turns.test.tsx`; "a late commit while another runs" and the Slider row after it in
+`field/late-commit.test.tsx`. The four rows about the fallback assert its count, and "a rejected open rolls back" of
+`tree-hydration.test.tsx` does so at once.

@@ -397,9 +397,9 @@ describe("Menu.RadioGroup", () => {
       expect(isOpen()).toBe(true);
     });
 
-    it("overlapping dispatches: optimistic follows the latest", async () => {
+    it("a second pick while the action runs shows at once and is called after it", async () => {
       const user = setupUser();
-      const runs = [deferred(), deferred(), deferred()];
+      const runs = [deferred(), deferred()];
       let call = 0;
       render(<Radios action={() => runs[call++]!.promise} />);
       await openMenu(user);
@@ -408,13 +408,15 @@ describe("Menu.RadioGroup", () => {
       expect(item("name")).toHaveAttribute("aria-checked", "true");
       expectPending(item("name"));
       expectNotPending(item("date"));
-      await act(async () => runs[1]!.resolve());
+      expect(call).toBe(1);
       await act(async () => runs[0]!.resolve());
+      expect(call).toBe(2);
+      expect(item("name")).toHaveAttribute("aria-checked", "true");
+      expectPending(item("name"));
+      await act(async () => runs[1]!.resolve());
       await flushTasks(2);
       expectNotPending(item("group"));
-      if (mode === "uncontrolled") {
-        expect(item("name")).toHaveAttribute("aria-checked", "true");
-      }
+      expect(item("name")).toHaveAttribute("aria-checked", "true");
     });
 
     it("a rejection is reported and rolls back; the menu stays open", async () => {

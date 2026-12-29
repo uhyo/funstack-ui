@@ -47,8 +47,9 @@ export interface MultipleSelectionOptions<Extra extends object> {
   readonly resetFields: Extra;
   /**
    * `details.valid` for a requested selection (field-form.md 7.5), computed by the Root from its
-   * own `required` and the Field's `validate`. Called in the handler that dispatches. Absent: the
-   * details have no `valid` (Tree, which is not a form control; tree.md 10).
+   * own `required` and the Field's `validate`. Called in the handler that dispatches, and at the
+   * turn of a change whose `next` was rebuilt (conventions 2.2). Absent: the details have no
+   * `valid` (Tree, which is not a form control; tree.md 10).
    */
   readonly validOf: ((next: ValueSet) => boolean) | undefined;
 }
@@ -82,7 +83,7 @@ const listOf = (next: ValueSet): string[] => [...next];
  * The set-valued selection of a listbox component, `Combobox.Root selectionMode="multiple"` and
  * `MultiSelect.Root` (design/components/combobox.md 15.4, multi-select.md B.6): a set-valued
  * owner under the shared rules (conventions 2.2, 2.5, 3.3), with CheckboxGroup's machinery. The
- * patch reducer re-bases stacked optimistic changes and replays the resolved ones in dispatch
+ * patch reducer re-bases stacked optimistic changes, whose actions run one at a time in dispatch
  * order; a form reset is the one absolute dispatch. The order is the value's own (a JS `Set`
  * keeps insertion order): the order of `value` / `defaultValue`, then the picks, appended.
  *
@@ -129,10 +130,10 @@ export function useMultipleSelection<Extra extends object>({
       ...(details.added.length > 0 ? [`fsui-${component}-select`] : []),
       ...(details.removed.length > 0 ? [`fsui-${component}-deselect`] : []),
     ],
-    // A patch, re-based on the committed set; also how the uncontrolled commit is folded over
-    // the resolved dispatches (conventions 3.3). A form reset is dispatched `whole` and bypasses
-    // it.
+    // A patch, re-based on the committed set, and applied to the uncontrolled value when it
+    // resolved (conventions 3.3). A form reset is dispatched `whole` and bypasses it.
     reducer: (prev, _next, details) => applyPatch(prev, details),
+    validOf,
     warn: { component: part, prop: "value" },
     log: { ...log, state: "value", value: listOf },
   });
@@ -167,9 +168,8 @@ export function useMultipleSelection<Extra extends object>({
   const reset: MultipleSelection<Extra>["reset"] = (target, event) => {
     const from = intendedValue(latestInFlight, optimistic);
     // While a change is in flight the reset is dispatched even when it equals the intended
-    // value: the replay applies it absolutely, so an earlier change that rejects later cannot
-    // roll the selection back past the reset (conventions 3.3, last rule). Controlled: the
-    // parent decides, no replay.
+    // value: it is absolute, so a failure of that change cannot roll the selection back past the
+    // reset (conventions 3.3, last rule). Controlled: the parent decides.
     const equal = setsEqual(from, target);
     if (
       equal &&

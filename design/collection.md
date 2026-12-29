@@ -178,7 +178,7 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
 2. **A selection change is a request**: `valueChangeAction(next, details)` in the Root's
    transition, optimistic, awaited, rolled back on rejection (2.3, 3.2). Multiple selection is
    `useMultipleSelection` unchanged: a patch reducer, `details.added` / `details.removed`,
-   stacked changes re-base, every resolved change replays in dispatch order (combobox.md 15.4).
+   stacked changes re-base, their actions run one at a time in dispatch order (combobox.md 15.4).
    Persist the diff, not `next`.
 3. **Order of a multiple value: pick order.** A new value is appended; a range or select-all
    appends in document order. Every comparison the library makes is set equality.
@@ -339,7 +339,7 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
      `required`). The epoch moves on every awaited dispatch, a controlled Root with no action
      prop included (its dispatch is awaited too, conventions 2.3, and ends with the optimistic
      value reverting to the parent's). It is what makes a change that arrives in a transition
-     commit (a rollback, `data-pending` clearing, a returning tag, a controlled value or
+     commit (the rollback of a single value, `data-pending` clearing, a returning tag, a controlled value or
      `disabled` replaced in a transition) part of that commit, so a `<ViewTransition>` around an
      item captures it. An urgent render (a pick, an open, a removal) provides the same object,
      and so does the deferred render that follows an urgent change of a fact when the snapshot
@@ -372,8 +372,9 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
    task, before paint. A change in a transition shows in the transition's own commit (rule
    4). While a boundary is still dehydrated, that transition's context change reaches it, and
    React holds the whole transition until the boundary has hydrated: the commit that ends an
-   action (`data-pending` clearing, a rollback, the committed value) waits for the late
-   content, with no fallback. The optimistic step does not wait. React also holds the
+   action (`data-pending` clearing, the rollback of a single value, the committed value) waits
+   for the late content, with no fallback. The optimistic step does not wait, nor does a failed
+   change of a set, which leaves the screen in an urgent render (conventions 2.5 rule 7). React also holds the
    boundary's hydration while an async action of the Root is in flight.
 6. **A part that the store renders again does not call a function `children` again unless its
    state object changed**, so elements the consumer created there (a `<Suspense>` among them)

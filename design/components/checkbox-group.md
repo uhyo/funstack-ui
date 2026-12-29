@@ -542,22 +542,21 @@ which is dispatched with the hook's internal `whole` option and bypasses it:
 
 ```ts
 reducer: (prev, _next, details) => reduce(prev, details), // the patch is `details` itself
-// form reset: absolute, replaces the value whole (optimistic step and uncontrolled replay)
+// form reset: absolute, replaces the value whole (in the optimistic step and when it is written)
 dispatch(next, details, { whole: true });
 ```
 
 The reducer has two jobs (conventions 3.3, #150). As the **optimistic reducer**, stacked
 dispatches re-base: click A then B while A's save is in flight shows both checked, and if A
-rejects, B's patch re-applies on top of the reverted base. As the **commit**, the uncontrolled
-value is built from it: the resolved dispatches are replayed onto the committed set when the last
-overlapping one settles (5.4).
+rejects, B's patch re-applies on top of the reverted base. As the **commit**, a
+dispatch that resolved is applied to the uncontrolled value with it (5.4).
 
 Platform dispatches carry the same `added` / `removed` (the diff against `base()`), and the mount
 and late-mount reconciliations are applied as that patch. The **form reset** is not: a reset says
 "the value is now the default", not "these boxes changed", so the reducer adopts its `next`
 whole. As a patch it would miss a value that an earlier in-flight dispatch had already removed
 from `base()`: check A (committed), uncheck A (its save will reject), check B, reset
-(`removed: [b]`), then A's uncheck rejects; replaying `removed: [b]` onto `{a}` leaves A checked
+(`removed: [b]`), then A's uncheck rejects; applying `removed: [b]` to `{a, b}` leaves A checked
 in a form that was reset to nothing (review finding 2 of #150). Which dispatch is the reset is
 said explicitly (#153): `useNativeGroupReconciliation` names the path in `onPlatformChange`'s
 third argument (`"reset"` from its `reset` listener: the reset button, `form.reset()`, React's
@@ -595,25 +594,24 @@ renders committed state in the DOM, but Items and the Parent compare against it.
 
 ### 5.4 Overlap
 
-- **Uncontrolled**: only resolved dispatches are committed (#150). Each dispatch is recorded;
-  when the last overlapping one settles, the ones whose actions resolved are replayed with the
-  reducer of 5.2 onto the committed set, in dispatch order (not resolution order), in one
-  transition update. A rejected dispatch leaves no trace: check A (rejects), check B (resolves)
-  ends on `{b}`. Nothing is committed before the whole burst has settled, which is when React
-  would release the writes anyway (entanglement, conventions 2.3 item 5).
+- **Uncontrolled**: only resolved dispatches are committed (#150). The calls run one at a time, in
+  dispatch order (conventions 2.5), and each that resolved is applied with the reducer of 5.2. A
+  rejected dispatch leaves no trace: check A (rejects), check B (resolves) ends on `{b}`, and B's
+  action, called after A's failure, gets `[b]`.
   History: until #150 the latest dispatch's `next` was committed and this section called that
   "correct by construction". It was not: `next` is computed from the intended set, so it
   contains earlier in-flight clicks even when their actions later reject (B's action is called
   with `[a, b]`). The Error Boundary that a rejection reached until #329 hid the
   wrong value.
-- The action's `next` therefore can be ahead of what the group commits. Persist the patch (2.6).
-- A **form reset** inside a burst replaces the value whole (5.2), then later resolved patches
-  apply on top of it. A reset whose target already equals the intended value is still
+- The action's `next` is what the group will be when it resolves: built at the turn, without the
+  changes that failed. Persisting `next` or the patch (2.6) agree with the screen.
+- A **form reset** behind pending changes has its turn after them and replaces the value whole
+  (5.2); later changes apply on top of it. A reset whose target already equals the intended value is still
   dispatched while a dispatch is in flight (#151), with `reason: "platform"`, the `reset` event
-  and empty `added` / `removed`, so it enters the burst; otherwise an earlier in-flight uncheck
-  that rejects later would bring its box back checked after the reset. Not when the latest
+  and empty `added` / `removed`, and has its turn; otherwise the uncheck in flight, if it
+  rejects, would bring its box back checked after the reset. Not when the latest
   dispatch is itself a reset (repeated resets stay one dispatch), not with nothing in flight
-  (8.2: nothing to do), and not controlled (no replay; the parent decides). Implemented through
+  (8.2: nothing to do), and not controlled (the parent decides). Implemented through
   `useNativeGroupReconciliation`'s `dispatchEqualReset` option. Such a reset has empty
   `added` / `removed`, so an action that persists the patch must persist a reset's `next` whole
   (2.6).
@@ -924,16 +922,12 @@ Controlled "update on success" is identical; a consumer who catches inside gets 
 none (commit; memory unchanged, since neither all nor none is partial). Click: `added: ["cheese"]`
 → mixed again. A user who wants "all" from "none" clicks again.
 
-### 10.5 Rapid clicks on two Items, resolved out of order
+### 10.5 Rapid clicks on two Items
 
-`C={}`. Click A (slow), click B (fast): dispatch 1 `added:[a]`, `next=[a]`; dispatch 2
-`added:[b]`, `next=[a,b]` (from `O`). `O={a,b}` throughout. B resolves first: its entry is
-marked resolved, nothing is written yet (A is still in flight). A resolves: the burst has
-settled, both patches are replayed in dispatch order onto `{}`: `C={a,b}`, one commit. If A
-**rejects** instead (before or after B resolved), A's error is reported (conventions 2.4), only
-B's patch is replayed, `C={b}`, and A's box rolls back while B's stays checked. B's action was
-called with `[a,b]`: a server that stored that array now disagrees with the group, which is why
-actions persist the patch (2.6).
+`C={}`. Click A, click B: `O={a,b}`, and only A's action is called (`added: [a]`, `next=[a]`). It
+resolves: B's action is called with `added: [b]`, `next=[a,b]`. It resolves: `C={a,b}`. If A
+**rejects** instead, A's error is reported (conventions 2.4), its box rolls back at once while B's
+stays checked, and B's action is called with `next=[b]`: `C={b}`.
 
 ### 10.6 Unchecking the last box in a required group, pending
 

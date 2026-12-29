@@ -1,7 +1,8 @@
-// Conventions 3.3, "keeps its place in dispatch order": an awaited change and one written at once,
-// on one owner. Every commit is asserted, not only the end: `shown` is the optimistic value (the
-// triggers), `value` the committed one (the content). `event-path-order.test.tsx` has the random
-// sequences; these are the ones a person would name.
+// Conventions 2.5 and 3.3: an awaited change, then one whose action returns no promise, on one
+// owner. The later one shows at once and is called after the first. Every commit is asserted, not
+// only the end: `shown` is the optimistic value (the triggers), `value` the committed one (the
+// content). `turns-model.test.tsx` has the random sequences; these are the ones a person would
+// name.
 import { act, render } from "@testing-library/react";
 import { startTransition, useLayoutEffect, useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,14 +138,14 @@ function rows(kind: Kind, owners: readonly Owner[], table: readonly Row[]): void
 // "-" is the empty set.
 rows(
   "set",
-  ["event", "urgent"],
+  ["event", "urgent", "adopts"],
   [
     ["-", "+x?1, -x, 1 ok", "- > x > -", "-"],
     ["-", "+x?1, -x, 1 throws", "- > x > -", "-"],
     ["-", "+x?1, -x, 1 reject()", "- > x > -", "-"],
     ["y", "-y?1, +y, 1 ok", "y > - > y", "y"],
     ["y", "-y?1, +y, 1 throws", "y > - > y", "y"],
-    ["-", "+x?1, +y, 1 ok", "- > x > xy", "- > y > xy"],
+    ["-", "+x?1, +y, 1 ok", "- > x > xy", "- > xy"],
     ["-", "+x?1, +y, 1 throws", "- > x > xy > y", "- > y"],
     // The first settles after a third change.
     ["-", "+x?1, -x, +y, 1 ok", "- > x > - > y", "- > y"],
@@ -162,43 +163,33 @@ rows(
 
 rows(
   "single",
-  ["event", "urgent", "guarded"],
+  ["event", "adopts", "guarded"],
   [
     ["o", "a?1, b, 1 ok", "o > a > b", "o > b"],
     ["o", "a?1, b, 1 throws", "o > a > b", "o > b"],
     ["o", "a?1, b, 1 reject()", "o > a > b", "o > b"],
-    ["o", "a?1, b, c, 1 ok", "o > a > b > c", "o > b > c"],
-    ["o", "a?1, b, c, 1 throws", "o > a > b > c", "o > b > c"],
-    ["o", "a?1, b, c?2, 1 ok, 2 ok", "o > a > b > c", "o > b > c"],
-    ["o", "a?1, b, c?2, 2 ok, 1 ok", "o > a > b > c", "o > b > c"],
-    ["o", "a?1, b, c?2, 1 throws, 2 ok", "o > a > b > c", "o > b > c"],
-    ["o", "a?1, b, c?2, 1 ok, 2 throws", "o > a > b > c > b", "o > b"],
-    ["o", "a?1, b, c?2, 1 reject(), 2 reject()", "o > a > b > c > b", "o > b"],
+    // `b` was replaced before its turn: nothing goes back to it.
+    ["o", "a?1, b, c, 1 ok", "o > a > b > c", "o > c"],
+    ["o", "a?1, b, c, 1 throws", "o > a > b > c", "o > c"],
+    ["o", "a?1, b, c?2, 1 ok, 2 ok", "o > a > b > c", "o > c"],
+    ["o", "a?1, b, c?2, 2 ok, 1 ok", "o > a > b > c", "o > c"],
+    ["o", "a?1, b, c?2, 1 throws, 2 ok", "o > a > b > c", "o > c"],
+    ["o", "a?1, b, c?2, 1 ok, 2 throws", "o > a > b > c > a", "o > a"],
+    ["o", "a?1, b, c?2, 1 reject(), 2 reject()", "o > a > b > c > o", "o"],
   ],
 );
 
-// Controlled, the value is the parent's: one that adopts every answer when it arrives gets them in
-// the order of arrival, so the awaited change comes last (Action props page, "Overlapping
-// actions"). Until it arrives the triggers show the later change.
-rows(
-  "set",
-  ["adopts"],
-  [
-    ["-", "+x?1, -x, 1 ok", "- > x > - > x", "- > x"],
-    ["-", "+x?1, -x, 1 throws", "- > x > -", "-"],
-    ["-", "+x?1, +y, 1 ok", "- > x > xy", "- > y > xy"],
-    ["-", "+x?1, +y, 1 reject()", "- > x > xy > y", "- > y"],
-    ["-", "+x?1, -x, +y, 1 throws", "- > x > - > y", "- > y"],
-    ["-", "+x?1, -x, +x?2, 1 ok, 2 ok", "- > x > - > x", "- > x"],
-    ["-", "+x?1, -x, +x?2, 1 throws, 2 throws", "- > x > - > x > -", "-"],
-  ],
-);
+// With no action prop there is nothing to call: a single value is written at once and supersedes
+// the call that still runs.
 rows(
   "single",
-  ["adopts"],
+  ["urgent"],
   [
-    ["o", "a?1, b, 1 ok", "o > a > b > a", "o > b > a"],
+    ["o", "a?1, b, 1 ok", "o > a > b", "o > b"],
     ["o", "a?1, b, 1 throws", "o > a > b", "o > b"],
+    ["o", "a?1, b, c, 1 ok", "o > a > b > c", "o > b > c"],
     ["o", "a?1, b, c?2, 1 ok, 2 ok", "o > a > b > c", "o > b > c"],
+    ["o", "a?1, b, c?2, 1 ok, 2 throws", "o > a > b > c > b", "o > b"],
+    ["o", "a?1, b, c?2, 1 reject(), 2 reject()", "o > a > b > c > b", "o > b"],
   ],
 );

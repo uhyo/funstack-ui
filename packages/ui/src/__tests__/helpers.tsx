@@ -82,12 +82,14 @@ export function sequencedDeferreds<T = void>(count: number): DeferredSequence<T>
  * behind. Called by vitest.setup.ts after each test, after `cleanup()`.
  */
 export async function settleOpenDeferreds(): Promise<void> {
-  if (openDeferreds.size === 0) return;
-  const open = [...openDeferreds];
-  openDeferreds.clear();
-  await act(async () => {
-    for (const settle of open) settle();
-  });
+  // An act that waited for a settled one is called now (conventions 2.5), and may open another.
+  for (let round = 0; round < 10 && openDeferreds.size > 0; round++) {
+    const open = [...openDeferreds];
+    openDeferreds.clear();
+    await act(async () => {
+      for (const settle of open) settle();
+    });
+  }
 }
 
 interface TrackedPromise<T> extends Promise<T> {

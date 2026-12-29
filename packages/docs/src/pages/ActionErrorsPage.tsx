@@ -131,10 +131,10 @@ export function AppErrors({ children }: { children: React.ReactNode }) {
           value, catch the error in the action.
         </li>
         <li>
-          <strong>Every failure is reported.</strong> This includes an action that a{" "}
-          <a href="/concepts/action-props#overlapping-actions">newer one</a> has replaced, and one
-          whose component has unmounted or is hidden. If one save fails for several components, show
-          one message for them, for example by giving the toast a fixed <code>id</code>.
+          <strong>Every failure is reported.</strong> This includes an action after which a{" "}
+          <a href="/concepts/action-props#overlapping-actions">newer change</a> waits, and one whose
+          component has unmounted or is hidden. If one save fails for several components, show one
+          message for them, for example by giving the toast a fixed <code>id</code>.
         </li>
       </ul>
 

@@ -725,7 +725,7 @@ describe("Slider", () => {
   // --- Overlap -------------------------------------------------------------------------------------
 
   eachCommitMode("overlap", (mode) => {
-    it("a drag while a commit is pending supersedes it", async () => {
+    it("the commit of a drag waits for the one that is pending", async () => {
       const first = deferred();
       const second = deferred();
       const onCommit = vi
@@ -742,10 +742,11 @@ describe("Slider", () => {
       expect(thumbInput().value).toBe("80");
       pointer("pointerUp", track, 80);
       await flushMicrotasks();
+      expect(onCommit).toHaveBeenCalledOnce();
+      // The thumb keeps the newer gesture's value.
+      await act(async () => first.resolve());
       expect(onCommit).toHaveBeenCalledTimes(2);
       expect(onCommit.mock.calls[1]![0]).toBe(80);
-      // The earlier save's resolution does not land: the thumb keeps the newer gesture's value.
-      await act(async () => first.resolve());
       expect(thumbInput().value).toBe("80");
       expectPending(root());
       await act(async () => second.resolve());

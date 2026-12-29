@@ -323,8 +323,8 @@ export function TabsPage() {
         </Example>
         <p>
           The tab and the indicator change at once. The Panel follows when the save has resolved. If
-          the user selects another tab in the meantime, the latest one wins, and a click on the
-          committed tab cancels the switch.
+          the user selects another tab in the meantime, that tab is saved next. Until that save has
+          resolved, the Panel of an earlier tab stays under the newly selected tab.
         </p>
         <Callout title="Automatic activation and slow actions">
           <p>

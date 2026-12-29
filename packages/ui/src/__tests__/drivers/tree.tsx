@@ -114,7 +114,6 @@ export const treeOpenDriver: ValueActionDriver<string[], TreeOpenChangeDetails> 
   transitionProp: false,
   props: { value: "open", defaultValue: "defaultOpen" },
   commit: patchCommit,
-  orderIndependentCommit: true,
   format: (v) => [...v].sort().join(","),
   transitionTypes: [
     ["fsui-tree", "fsui-tree-open"],
@@ -221,7 +220,6 @@ export const treeMultipleDriver: ValueActionDriver<string[], TreeMultipleValueCh
   transitionProp: false,
   props: { value: "value", defaultValue: "defaultValue" },
   commit: patchCommit,
-  orderIndependentCommit: true,
   withoutFirstGesture: [],
   format: (v) => [...v].sort().join(","),
   transitionTypes: [

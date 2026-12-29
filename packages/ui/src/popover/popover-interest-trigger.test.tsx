@@ -254,11 +254,12 @@ describe("Popover.experimental_InterestTrigger", () => {
       await act(async () => {
         dispatchLoseInterest(popup(), interestTrigger());
       });
+      expect(interestTrigger()).not.toHaveAttribute("data-open");
+      await act(async () => opening.resolve());
+      await flushTasks(3);
       expect(action).toHaveBeenCalledTimes(2);
       expect(action.mock.calls[1]![0]).toBe(false);
       expect(action.mock.calls[1]![1].reason).toBe("dismiss");
-      await act(async () => opening.resolve());
-      await flushTasks(3);
       expect(isOpen()).toBe(false);
       expectNotPending(interestTrigger());
       expect(interestTrigger()).not.toHaveAttribute("data-open");

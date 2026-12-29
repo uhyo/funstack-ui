@@ -129,14 +129,15 @@ describe("Collapsible (browser)", () => {
       root().open = true; // what find-in-page does
     });
     await flushToggle();
-    expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-      [false, "activate"],
-      [true, "platform"],
-    ]);
+    expect(trigger()).toHaveAttribute("data-open", "");
     await act(async () => {
       d.resolve();
     });
     await flushToggle();
+    expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+      [false, "activate"],
+      [true, "platform"],
+    ]);
     expect(root().open).toBe(true); // the revealed content stays
     expect(trigger()).toHaveAttribute("data-open", "");
   });

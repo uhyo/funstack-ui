@@ -412,8 +412,19 @@ export function useOverlayRoot<
     warn: { component: part, prop: "open" },
     // Logged below, at `send` and `notifyClosed`: a second emit in `dispatch` would double it.
     log: undefined,
+    // Conventions 3.9.1: opened, closed and opened again during one load loads once.
+    skipRepeat: true,
   });
-  const { deferred, pending, dispatch, adoptFact, report } = state;
+  const { pending, dispatch, adoptFact, report } = state;
+  // A request that waits for the call before it (conventions 2.5, 3.9.1) does not wait on screen,
+  // nor does the answer to that call show. A close hides the popup until its own call is over, also
+  // when the parent's value becomes `true` meanwhile; an open keeps a popup that is shown, also
+  // when it becomes `false`. An open does not show one that is closed: its action may be loading
+  // it.
+  const deferred =
+    state.waited === null
+      ? state.deferred
+      : state.optimistic && (state.deferred || state.waited.from);
 
   // A fact the parent has not answered (conventions 3.9.4), `null` for none. Over once the parent
   // has changed `open`.

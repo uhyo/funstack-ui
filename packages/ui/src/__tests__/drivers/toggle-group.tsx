@@ -57,7 +57,6 @@ export const toggleGroupDriver: ValueActionDriver<string[], ToggleGroupValueChan
     ...prev.filter((v) => !details.removed.includes(v)),
     ...details.added.filter((v) => !prev.includes(v)),
   ],
-  orderIndependentCommit: true,
   withoutFirstGesture: ["italic"],
   format: (v) => [...v].sort().join(","),
   transitionTypes: [

@@ -365,7 +365,7 @@ describe("Collapsible", () => {
       await user.click(trigger());
       expect(trigger()).toHaveAttribute("data-open", "");
       await user.click(trigger());
-      expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
+      expect(action.mock.calls.map(([next]) => next)).toEqual([true]);
       expect(trigger()).not.toHaveAttribute("data-open");
       expect(root()).not.toHaveAttribute("data-open");
       // The Root's own transition: pending although optimistic equals committed (design 2.2).
@@ -375,6 +375,7 @@ describe("Collapsible", () => {
       await act(async () => {
         deferreds[0]!.resolve();
       });
+      expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
       expectPending(trigger());
       await act(async () => {
         deferreds[1]!.resolve();
@@ -730,7 +731,7 @@ describe("Collapsible", () => {
     });
 
     renderBoth("superseded reveal", (mode) => {
-      it("a reveal superseded by a click, then rejected, is reported; the click stands", async () => {
+      it("a reveal that rejects while a click waits, is reported; the click stands", async () => {
         const ds = sequencedDeferreds(2);
         const errors = errorProbe();
         const action = vi.fn<ActionFn>(() => ds.next());
@@ -743,10 +744,7 @@ describe("Collapsible", () => {
         expect(root().open).toBe(true); // revealed, pending
         // The user closes it again while the reveal's action runs.
         await setupUser().click(trigger());
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [true, "platform"],
-          [false, "activate"],
-        ]);
+        expect(action).toHaveBeenCalledOnce();
         expect(trigger()).not.toHaveAttribute("data-open");
 
         const err = new Error("reveal not saved");
@@ -754,6 +752,10 @@ describe("Collapsible", () => {
           ds[0]!.reject(err);
         });
         expectReported(errors, err);
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [true, "platform"],
+          [false, "activate"],
+        ]);
         expect(screen.getByTestId("root")).toBeInTheDocument();
 
         await act(async () => {
@@ -823,10 +825,7 @@ describe("Collapsible", () => {
           root().setAttribute("open", "");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [false, "activate"],
-          [true, "platform"],
-        ]);
+        expect(action).toHaveBeenCalledTimes(1); // waits for its turn (conventions 2.5)
         expect(trigger()).toHaveAttribute("data-open", "");
 
         await act(async () => {
@@ -835,7 +834,10 @@ describe("Collapsible", () => {
         await flushToggle();
         expect(root().open).toBe(true); // the revealed content stays
         expect(committed()).toBe("true");
-        expect(action).toHaveBeenCalledTimes(2);
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [false, "activate"],
+          [true, "platform"],
+        ]);
         expectNotPending(root());
       });
 
@@ -854,10 +856,7 @@ describe("Collapsible", () => {
           root().removeAttribute("open");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [true, "activate"],
-          [false, "platform"],
-        ]);
+        expect(action).toHaveBeenCalledTimes(1); // waits for its turn (conventions 2.5)
 
         await act(async () => {
           d.resolve();
@@ -865,7 +864,10 @@ describe("Collapsible", () => {
         await flushToggle();
         expect(root().open).toBe(false);
         expect(committed()).toBe("false");
-        expect(action).toHaveBeenCalledTimes(2);
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [true, "activate"],
+          [false, "platform"],
+        ]);
       });
 
       it("a click between a commit and that commit's `toggle` stands: the echo is not dispatched", async () => {

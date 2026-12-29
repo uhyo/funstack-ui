@@ -38,9 +38,9 @@ export interface UseNativeGroupReconciliationOptions<T> {
   /**
    * Form reset only: dispatch the reset target even when it equals `base()`, while this returns
    * `true`. A set-valued group (CheckboxGroup) passes "a dispatch is in flight"
-   * (`latestInFlight() !== null`): its reset is absolute in the uncontrolled replay (conventions
-   * 3.3), so it must enter the burst even with an empty diff, or an earlier in-flight change that
-   * rejects later would roll the group back past the reset (checkbox-group.md 5.4). Default: never.
+   * (`latestInFlight() !== null`): its reset is absolute (conventions 3.3), so it must be
+   * dispatched even with an empty diff, or a failure of the change in flight would roll the group
+   * back past the reset (checkbox-group.md 5.4). Default: never.
    */
   readonly dispatchEqualReset?: (() => boolean) | undefined;
   /**

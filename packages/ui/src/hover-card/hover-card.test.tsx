@@ -524,25 +524,22 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
     expect(isPopoverOpen(popup())).toBe(true);
   });
 
-  it("overlap: true, false, true resolves by latest intent", async () => {
-    const ds = [deferred(), deferred(), deferred()];
-    let call = 0;
-    const action = vi.fn((_next: boolean) => ds[call++]!.promise);
+  it("leaving and coming back while the open is pending: one call, and it opens", async () => {
+    const d = deferred();
+    const action = vi.fn((_next: boolean) => d.promise);
     await renderAsync(<Harness root={{ openChangeAction: action }} />);
     await hoverOpen();
     pointer("pointerleave", trigger());
     await advance(300);
+    expect(trigger()).not.toHaveAttribute("data-open");
     pointer("pointerenter", trigger());
     await advance(600);
-    expect(action.mock.calls.map(([next]) => next)).toEqual([true, false, true]);
-    await act(async () => {
-      ds[0]!.resolve();
-      ds[1]!.resolve();
-    });
+    expect(trigger()).toHaveAttribute("data-open");
     expect(isPopoverOpen(popup())).toBe(false);
-    await act(async () => ds[2]!.resolve());
+    await act(async () => d.resolve());
     await task();
     expect(isPopoverOpen(popup())).toBe(true);
+    expect(action.mock.calls).toEqual([[true, expect.anything()]]);
   });
 
   it("a rejected open reverts data-open and is reported; the Trigger stays", async () => {
@@ -707,6 +704,10 @@ describe("Closing: every user close is a fact", () => {
     await hoverOpen();
     const key = escape(document.body);
     await flush();
+    expect(trigger()).not.toHaveAttribute("data-open");
+    await act(async () => d.resolve());
+    await flush();
+    expect(isPopoverOpen(popup())).toBe(false);
     expect(action.mock.calls[1]?.[0]).toBe(false);
     expect(action.mock.calls[1]?.[1].event).toBe(key);
     expect(trigger()).not.toHaveAttribute("data-open");
@@ -929,10 +930,10 @@ describe("Closing: every user close is a fact", () => {
     expect(action).toHaveBeenCalledTimes(1);
     const press = pointer("pointerdown", trigger());
     await flush();
-    expect(action.mock.calls[1]?.[0]).toBe(false);
-    expect(action.mock.calls[1]?.[1].event).toBe(press);
     await act(async () => d.resolve());
     await task();
+    expect(action.mock.calls[1]?.[0]).toBe(false);
+    expect(action.mock.calls[1]?.[1].event).toBe(press);
     expect(isPopoverOpen(popup())).toBe(false);
   });
 
@@ -1380,6 +1381,8 @@ describe("Flagged path (experimental_interestFor)", () => {
       key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
       document.body.dispatchEvent(key);
     });
+    await flush();
+    await act(async () => d.resolve());
     await flush();
     expect(action.mock.calls.map(([next]) => next)).toEqual([true, false]);
     expect(action.mock.calls[1]?.[1].event).toBe(key);

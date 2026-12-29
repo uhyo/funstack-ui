@@ -290,32 +290,6 @@ export function CheckboxGroupRoot({
       readItems(fieldsetRef.current, name).map((item) => item.value),
     );
 
-  const { optimistic, committed, pending, dispatch, latestInFlight, writes } =
-    useControllableAction<ValueSet, CheckboxGroupValueChangeDetails>({
-      controlled: controlledSet,
-      defaultValue: defaultSet,
-      initialValue: EMPTY_SET,
-      action:
-        valueChangeAction && ((next, details) => valueChangeAction(sortByDocument(next), details)),
-      consumer: { prop: "valueChangeAction", action: valueChangeAction },
-      transitionTypes: (_next, _prev, details) => [
-        ...transitionTypes("checkbox-group"),
-        ...(details.added.length > 0 ? ["fsui-checkbox-group-check"] : []),
-        ...(details.removed.length > 0 ? ["fsui-checkbox-group-uncheck"] : []),
-      ],
-      // A patch, re-based on the committed set; it is also how the uncontrolled commit is folded
-      // over the resolved dispatches (conventions 3.3). A form reset is absolute: `dispatchPatch`
-      // dispatches it with `whole`, so it bypasses this reducer and a change rejected after it cannot
-      // survive the reset.
-      reducer: (prev, _next, details) => applyPatch(prev, details),
-      warn: { component: "CheckboxGroup.Root", prop: "value" },
-      log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
-    });
-  // Deliberately no warning when neither `value` nor `defaultValue` is given: an empty group is
-  // the HTML default (design 3.1).
-
-  const base = (): ValueSet => intendedValue(latestInFlight, optimistic);
-
   // `details.valid` (field-form.md 7.5): computed, never read, since a Parent click changes the
   // Items only in the next commit. The native half is the derived `required` below
   // (`itemsRequired`) for the next set; the patch is what the form submits for it: the values
@@ -331,6 +305,32 @@ export function CheckboxGroupRoot({
       (registry.size === 0 ? next.size === 0 : submitted.length === 0);
     return nextValidity(!missing, setEntries(name, submitted, disabled));
   };
+
+  const { optimistic, committed, pending, dispatch, latestInFlight, writes } =
+    useControllableAction<ValueSet, CheckboxGroupValueChangeDetails>({
+      controlled: controlledSet,
+      defaultValue: defaultSet,
+      initialValue: EMPTY_SET,
+      action:
+        valueChangeAction && ((next, details) => valueChangeAction(sortByDocument(next), details)),
+      consumer: { prop: "valueChangeAction", action: valueChangeAction },
+      transitionTypes: (_next, _prev, details) => [
+        ...transitionTypes("checkbox-group"),
+        ...(details.added.length > 0 ? ["fsui-checkbox-group-check"] : []),
+        ...(details.removed.length > 0 ? ["fsui-checkbox-group-uncheck"] : []),
+      ],
+      // A patch, re-based on the committed set, and applied to the uncontrolled value when it
+      // resolved (conventions 3.3). A form reset is absolute: `dispatchPatch` dispatches it with
+      // `whole`, so it bypasses this reducer and leaves nothing of the changes before it.
+      reducer: (prev, _next, details) => applyPatch(prev, details),
+      validOf,
+      warn: { component: "CheckboxGroup.Root", prop: "value" },
+      log: { component: "CheckboxGroup", state: "value", value: sortByDocument },
+    });
+  // Deliberately no warning when neither `value` nor `defaultValue` is given: an empty group is
+  // the HTML default (design 3.1).
+
+  const base = (): ValueSet => intendedValue(latestInFlight, optimistic);
 
   /** The latest dispatch was a form reset (see `reducer`); read by `dispatchEqualReset`. */
   const latestIsReset = useRef(false);
@@ -417,11 +417,11 @@ export function CheckboxGroupRoot({
       readGroup("defaultChecked", value === undefined ? (defaultSet ?? EMPTY_SET) : base()),
     base,
     equals: setsEqual,
-    // checkbox-group.md 5.4: a reset is absolute in the uncontrolled replay (the `reducer` above),
-    // so while a change is in flight it is dispatched even when its target equals the intended
-    // value; otherwise an earlier change that rejects later would roll the group back past the
-    // reset. Not when the latest dispatch is itself a reset: nothing after it could be rolled back,
-    // and repeated resets stay one dispatch. Controlled: no replay, the parent decides.
+    // checkbox-group.md 5.4: a reset is absolute (the `reducer` above), so while a change is in
+    // flight it is dispatched even when its target equals the intended value; otherwise a failure
+    // of that change would roll the group back past the reset. Not when the latest dispatch is
+    // itself a reset: nothing after it could be rolled back, and repeated resets stay one dispatch.
+    // Controlled: the parent decides.
     dispatchEqualReset: () =>
       value === undefined && latestInFlight() !== null && !latestIsReset.current,
     onPlatformChange: (next, event, path) => {

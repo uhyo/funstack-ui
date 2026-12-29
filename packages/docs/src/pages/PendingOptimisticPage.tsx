@@ -186,7 +186,8 @@ export function PendingOptimisticPage() {
       <h3 id="second-click">A second click while pending</h3>
       <p>
         A trigger that changes a state takes every click. A second click on a pending trigger is a
-        new request: the optimistic value follows it, and the latest one wins. See{" "}
+        new request: the optimistic value follows it at once, and the action gets it when the
+        pending call has settled. See{" "}
         <a href="/concepts/action-props#overlapping-actions">Overlapping actions</a>.
       </p>
       <p>

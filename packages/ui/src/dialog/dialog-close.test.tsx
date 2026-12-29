@@ -384,8 +384,8 @@ describe("Dialog", () => {
           expect(action.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
             [true, "activate"],
             [false, "activate"],
-            [true, "activate"],
           ]);
+          // The click's own open waited behind the close, and the dismissal dropped it.
           expect(fact.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
             [false, "dismiss"],
           ]);

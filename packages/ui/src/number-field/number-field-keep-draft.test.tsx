@@ -417,11 +417,11 @@ describe("NumberField: keepDraft() review rows (#300)", () => {
     blur();
     input().focus();
     key("ArrowUp");
-    expect(commit).toHaveBeenCalledTimes(2);
-    expect(commit.mock.calls[1]![0]).toBe(13);
     await flushMicrotasks(3);
     await act(async () => gate.resolve());
     await flushMicrotasks(3);
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit.mock.calls[1]![0]).toBe(13);
     expect(input().value).toBe("13");
     expectUnsaved(false);
   });

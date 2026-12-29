@@ -783,8 +783,10 @@ describe("Combobox multiple (jsdom)", () => {
       await user.click(option("fr"));
       await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
       await flushTasks(1);
-      expect(actions.at(-1)![1]).toMatchObject({ reason: "platform", removed: ["fr"] });
+      expect(formValues()).toEqual(["jp"]);
       await act(async () => save.resolve());
+      expect(actions).toHaveLength(2);
+      expect(actions[1]![1]).toMatchObject({ reason: "platform", removed: ["fr"] });
       expect(formValues()).toEqual(["jp"]);
       expect(chipTexts()).toEqual(["Japan"]);
     });
@@ -1097,15 +1099,16 @@ describe("Combobox multiple (jsdom)", () => {
       await typeText(user, "j");
       await user.keyboard("{Home}{ArrowLeft}");
       expect(document.activeElement).toBe(chip("jp"));
+      expect(onOpenChange).not.toHaveBeenCalled();
+      await act(async () => opens[0]!.resolve());
+      await flushTasks(2);
       expect(openAction.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
         [true, "activate"],
         [false, "activate"],
       ]);
       expect(openAction.mock.calls[1]![1].event?.type).toBe("focusin");
       expect(onOpenChange).not.toHaveBeenCalled();
-      await act(async () => {
-        for (const d of opens) d.resolve();
-      });
+      await act(async () => opens[1]!.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
     });
@@ -1179,10 +1182,11 @@ describe("Combobox multiple (jsdom)", () => {
       expect(formValues()).toEqual(["jp"]);
       await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
       await flushTasks(1);
+      expect(actions.map((d) => d.reason)).toEqual(["activate"]);
+      await act(async () => add.resolve());
+      await act(async () => remove.reject(new Error("not removed")));
       expect(actions.map((d) => d.reason)).toEqual(["activate", "activate", "platform"]);
       expect(actions[2]).toMatchObject({ added: [], removed: [] });
-      await act(async () => add.resolve());
-      await act(async () => remove.reject(new Error("superseded")));
       expect(formValues()).toEqual(["jp"]);
       expect(chipTexts()).toEqual(["Japan"]);
       vi.unstubAllGlobals();

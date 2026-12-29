@@ -633,18 +633,22 @@ describe("NumberField", () => {
       expect(input().value).toBe("-1");
     });
 
-    it("auto-repeat dispatches per event; keys on a button do nothing", async () => {
+    it("auto-repeat commits per event; keys on a button do nothing", async () => {
       const onCommit = vi.fn<Fn>();
       render(<Fixture mode={mode} onCommit={onCommit} />);
       key("ArrowUp");
       key("ArrowUp", { repeat: true });
       key("ArrowUp", { repeat: true });
       await flushMicrotasks();
-      expect(onCommit).toHaveBeenCalledTimes(3);
+      // This parent's action is async: the second commit is replaced by the third (conventions
+      // 2.5).
+      const commits = mode === "commit" ? 2 : 3;
+      expect(onCommit).toHaveBeenCalledTimes(commits);
+      expect(onCommit.mock.lastCall![0]).toBe(4);
       expect(input().value).toBe("4");
       expect(key("ArrowUp", {}, inc())).toBe(true);
       await flushMicrotasks();
-      expect(onCommit).toHaveBeenCalledTimes(3);
+      expect(onCommit).toHaveBeenCalledTimes(commits);
     });
   });
 

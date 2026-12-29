@@ -800,8 +800,6 @@ describe("Tabs", () => {
       await user.click(tab("B"));
       expectSelected("B");
       await user.click(tab("A"));
-      // A real dispatch: the no-op rule compares against the optimistic value.
-      expect(action.mock.calls.map(([next]) => next)).toEqual(["b", "a"]);
       expectSelected("A");
       expectPending(tab("A"));
       expect(panelOf("A")).toBeInTheDocument();
@@ -809,6 +807,8 @@ describe("Tabs", () => {
       await act(async () => {
         ds[0]!.resolve();
       });
+      // A real dispatch: the no-op rule compares against the optimistic value.
+      expect(action.mock.calls.map(([next]) => next)).toEqual(["b", "a"]);
       expect(panelOf("A")).toBeInTheDocument();
       expect(panelOf("B")).not.toBeInTheDocument();
       await act(async () => {

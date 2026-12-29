@@ -590,14 +590,19 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
       });
     });
 
-    eachCommitMode("overlap", (mode) => {
-      it("keeps data-pending across two gestures; the latest commit lands", async () => {
+    eachCommitMode("turns", (mode) => {
+      it("a commit made while one runs waits for it; data-pending lasts until the last has settled", async () => {
         const { first, second, onCommit } = sequencedCommits();
-        render(<Fixture mode={mode} initial={values[2]} onCommit={onCommit} />);
+        render(<Fixture mode={mode} initial={values[1]} onCommit={onCommit} />);
+        const nexts = () => onCommit.mock.calls.map(([next]) => next);
+        await gesture(1);
         await gesture(2);
         await gesture(3);
-        expect(onCommit).toHaveBeenCalledTimes(2);
+        expect(nexts()).toEqual([values[2]]);
+        driver.expectShown(values[4]);
         await act(async () => first.resolve());
+        // The commit in between was replaced: it is never called.
+        expect(nexts()).toEqual([values[2], values[4]]);
         expectPending(root());
         driver.expectShown(values[4]);
         await act(async () => second.resolve());
@@ -606,41 +611,36 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
         if (mode !== "uncontrolled") expect(parent()).toHaveTextContent(String(values[4]));
       });
 
-      it.each([
-        ["while the newer is pending", false],
-        ["after the newer resolved", true],
-      ] as const)(
-        "reports the superseded commit's rejection %s, and nothing is rolled back",
-        async (_label, newerFirst) => {
-          const reportError = vi.fn();
-          vi.stubGlobal("reportError", reportError);
-          const { first, second, onCommit } = sequencedCommits();
-          const errors = errorProbe();
-          const onChange = vi.fn<ChangeFn>();
-          render(
-            <Fixture
-              mode={mode}
-              initial={values[1]}
-              onChange={onChange}
-              onCommit={onCommit}
-              errors={errors}
-            />,
-          );
-          await gesture(1);
-          await gesture(2);
-          if (newerFirst) await act(async () => second.resolve());
-          const err = new Error("older");
-          await act(async () => first.reject(err));
-          expectReported(errors, err);
-          if (!newerFirst) await act(async () => second.resolve());
-          expectReported(errors, err);
-          expect(reportError).not.toHaveBeenCalled();
-          expectNotPending(root());
-          driver.expectShown(values[3]);
-          // A superseded commit's rejection is no "dismiss" step: only the latest one reverts.
-          expect(onChange.mock.calls.filter((c) => c[1].reason === "dismiss")).toHaveLength(0);
-        },
-      );
+      it("the running commit rejects: reported, nothing is rolled back, the one that waits is called", async () => {
+        const reportError = vi.fn();
+        vi.stubGlobal("reportError", reportError);
+        const { first, second, onCommit } = sequencedCommits();
+        const errors = errorProbe();
+        const onChange = vi.fn<ChangeFn>();
+        render(
+          <Fixture
+            mode={mode}
+            initial={values[1]}
+            onChange={onChange}
+            onCommit={onCommit}
+            errors={errors}
+          />,
+        );
+        await gesture(1);
+        await gesture(2);
+        const err = new Error("older");
+        await act(async () => first.reject(err));
+        expectReported(errors, err);
+        expect(onCommit.mock.calls.map(([next]) => next)).toEqual([values[2], values[3]]);
+        driver.expectShown(values[3]);
+        await act(async () => second.resolve());
+        expectReported(errors, err);
+        expect(reportError).not.toHaveBeenCalled();
+        expectNotPending(root());
+        driver.expectShown(values[3]);
+        // A superseded commit's rejection is no "dismiss" step: only the latest one reverts.
+        expect(onChange.mock.calls.filter((c) => c[1].reason === "dismiss")).toHaveLength(0);
+      });
     });
 
     describe("superseded rejection across channels", () => {
@@ -673,6 +673,7 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
           await act(async () => {
             for (const d of [...steps, ...commits]) d.resolve();
           });
+          expect(onCommit).toHaveBeenCalledTimes(2);
           expect(errors.reported).toHaveBeenCalledOnce();
           expect(errors.caught).not.toHaveBeenCalled();
           expect(reportError).not.toHaveBeenCalled();
@@ -687,7 +688,7 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
         await gesture(1);
         await gesture(2);
         expect(onChange).toHaveBeenCalledTimes(2);
-        expect(onCommit).toHaveBeenCalledTimes(2);
+        expect(onCommit).toHaveBeenCalledOnce();
         const err = new Error("older step");
         await act(async () => steps[0]!.reject(err));
         expectReported(errors, err);

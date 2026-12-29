@@ -227,7 +227,7 @@ export function describeNativeGroupPlatform<V, D extends PlatformDetails>(
 
       // The base of a reset is the latest in-flight value (conventions 3.8 rule 1), compared with
       // the group's `equals`: a later reset reads the value the first one dispatched.
-      it("two synchronous form.reset() calls while a reset is pending dispatch once", async () => {
+      it("two synchronous form.reset() calls while a change is pending dispatch once", async () => {
         const d = deferred();
         const action = vi.fn<ActionFn>(() => d.promise);
         render(<Harness mode={mode} action={action} inForm />);
@@ -236,20 +236,21 @@ export function describeNativeGroupPlatform<V, D extends PlatformDetails>(
           form().reset();
           form().reset();
         });
-        // A third one in a later task, still while both actions are pending.
+        // A third one in a later task, still while the action is pending.
         await act(async () => {
           form().reset();
         });
-        expect(summary(action)).toEqual([
-          [values[1], "activate"],
-          [values[0], "platform"],
-        ]);
+        expect(summary(action)).toEqual([[values[1], "activate"]]);
         driver.expectShown(values[0]);
         await act(async () => {
           d.resolve();
         });
         await flushMicrotasks();
-        expect(action).toHaveBeenCalledTimes(2);
+        // The reset's own turn (conventions 2.5).
+        expect(summary(action)).toEqual([
+          [values[1], "activate"],
+          [values[0], "platform"],
+        ]);
         driver.expectShown(values[0]);
         expect(committed()).toBe(format(values[0]));
       });

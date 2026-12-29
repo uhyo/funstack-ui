@@ -671,7 +671,7 @@ describe("Accordion", () => {
 
       await user.click(trigger("a"));
       await user.click(trigger("a"));
-      expect(action.mock.calls.map(([next]) => next)).toEqual([["a"], []]);
+      expect(action.mock.calls.map(([next]) => next)).toEqual([["a"]]);
       expect(trigger("a")).not.toHaveAttribute("data-open");
       expectNotPending(trigger("a"));
       expectPending(root());
@@ -680,6 +680,7 @@ describe("Accordion", () => {
         deferreds[0]!.resolve();
         deferreds[1]!.resolve();
       });
+      expect(action.mock.calls.map(([next]) => next)).toEqual([["a"], []]);
       expectNotPending(root());
       expect(item("a").open).toBe(false);
     });
@@ -1186,16 +1187,17 @@ describe("Accordion", () => {
           item("b").setAttribute("open", "");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [["a"], "activate"],
-          [["a", "b"], "platform"],
-        ]);
+        expect(action).toHaveBeenCalledOnce();
         expect(trigger("a")).toHaveAttribute("data-open", "");
         expect(trigger("b")).toHaveAttribute("data-open", "");
 
         await act(async () => {
           d.resolve();
         });
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [["a"], "activate"],
+          [["a", "b"], "platform"],
+        ]);
         expect(item("a").open).toBe(true);
         expect(item("b").open).toBe(true);
         expect(committed()).toEqual(["a", "b"]);
@@ -1213,13 +1215,14 @@ describe("Accordion", () => {
           item("b").setAttribute("open", "");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next]) => next)).toEqual(["a", "b"]);
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["a"]);
         expect(trigger("a")).not.toHaveAttribute("data-open");
         expect(trigger("b")).toHaveAttribute("data-open", "");
 
         await act(async () => {
           d.resolve();
         });
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["a", "b"]);
         expect(item("a").open).toBe(false);
         expect(item("b").open).toBe(true);
         expect(committed()).toBe("b");
@@ -1244,10 +1247,7 @@ describe("Accordion", () => {
           item("a").setAttribute("open", "");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [[], "activate"],
-          [["a"], "platform"],
-        ]);
+        expect(action).toHaveBeenCalledTimes(1); // waits for its turn (conventions 2.5)
         expect(trigger("a")).toHaveAttribute("data-open", "");
 
         await act(async () => {
@@ -1256,7 +1256,10 @@ describe("Accordion", () => {
         await flushToggle();
         expect(item("a").open).toBe(true); // the revealed content stays
         expect(committed()).toEqual(["a"]);
-        expect(action).toHaveBeenCalledTimes(2);
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [[], "activate"],
+          [["a"], "platform"],
+        ]);
         expectNotPending(root());
       });
 
@@ -1275,10 +1278,7 @@ describe("Accordion", () => {
           item("a").removeAttribute("open");
         });
         await flushToggle();
-        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
-          [["a"], "activate"],
-          [[], "platform"],
-        ]);
+        expect(action).toHaveBeenCalledTimes(1); // waits for its turn (conventions 2.5)
 
         await act(async () => {
           d.resolve();
@@ -1286,7 +1286,10 @@ describe("Accordion", () => {
         await flushToggle();
         expect(item("a").open).toBe(false);
         expect(committed()).toEqual([]);
-        expect(action).toHaveBeenCalledTimes(2);
+        expect(action.mock.calls.map(([next, details]) => [next, details.reason])).toEqual([
+          [["a"], "activate"],
+          [[], "platform"],
+        ]);
       });
 
       it("a click between a commit and that commit's `toggle` stands: the echo is not dispatched", async () => {
@@ -1532,10 +1535,7 @@ describe("Accordion", () => {
   // #150 review: exclusive mode is single-valued, so the latest resolved dispatch commits its
   // `next`; the item the user moved away from never comes back.
   describe("exclusive: a rejected open, then a resolved close (uncontrolled)", () => {
-    it.each([
-      ["the rejection first", [0, 1]],
-      ["the resolution first", [1, 0]],
-    ] as const)("ends with nothing open (%s)", async (_label, order) => {
+    it("ends with nothing open", async () => {
       const reportError = vi.fn();
       vi.stubGlobal("reportError", reportError);
       const ds = sequencedDeferreds(2);
@@ -1545,14 +1545,10 @@ describe("Accordion", () => {
       const user = setupUser();
       await user.click(trigger("b"));
       await user.click(trigger("b"));
-      expect(action.mock.calls.map(([next]) => next)).toEqual(["b", null]);
       const err = new Error("open b failed");
-      for (const i of order) {
-        await act(async () => {
-          if (i === 0) ds[0]!.reject(err);
-          else ds[1]!.resolve();
-        });
-      }
+      await act(async () => ds[0]!.reject(err));
+      expect(action.mock.calls.map(([next]) => next)).toEqual(["b", null]);
+      await act(async () => ds[1]!.resolve());
       expectReported(errors, err);
       for (const v of ["a", "b", "c"]) {
         expectOpenAttr(item(v), false);

@@ -662,7 +662,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
     });
   }
 
-  it("a panel closed in state while stepped out is not stepped out at its next pending open: focus leaving supersedes it (review of #259, S1)", async () => {
+  it("a panel closed in state while stepped out is not stepped out at its next pending open: focus leaving cancels it (review of #259, S1)", async () => {
     const action = vi.fn<OnOpenChange>();
     const control = { setOpen: (_: boolean) => {}, setPanel: (_: boolean) => {} };
     let resolve: () => void = () => {};
@@ -727,8 +727,11 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
     expect(action).toHaveBeenCalledWith(true, expect.anything());
     await act(async () => screen.getByTestId("elsewhere").focus());
     await flushFor(20);
-    expect(action.mock.calls.map((call) => call[0])).toEqual([true, false]);
+    expect(screen.getByTestId("inner-trigger")).not.toHaveAttribute("data-open");
     await act(async () => resolve());
+    await flushFor(20);
+    expect(action.mock.calls.map((call) => call[0])).toEqual([true, false]);
+    expect(isShown(innerQuery())).toBe(false);
   });
 });
 

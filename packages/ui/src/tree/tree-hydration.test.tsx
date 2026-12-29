@@ -201,20 +201,23 @@ describe("Tree: a dehydrated boundary in a Group keeps its server HTML (collecti
     });
   });
 
-  it("a rejected open rolls back once the boundary hydrated, without the fallback", async () => {
+  it("a rejected open rolls back at once, without the fallback", async () => {
+    const answer = deferred();
     const h = await hydrateFiles({
       openChangeAction: async (_next, details) => {
-        await Promise.resolve();
+        await answer.promise;
         details.reject();
       },
     });
     await withRealScheduler(async () => {
       nativeClick(ind("docs"));
       await eventually(() => expect(row("docs")).toHaveAttribute("data-open"));
+      answer.resolve();
+      // A failed change of a set does not wait for the end of its transition (conventions 2.5
+      // rule 7), which the boundary holds.
+      await eventually(() => expect(row("docs")).not.toHaveAttribute("data-open"));
       await realTime();
     });
-    // The rollback is the action's transition commit: it waits for the boundary.
-    expect(row("docs")).toHaveAttribute("data-open");
     await finishReal(h, () => {
       expect(row("docs")).not.toHaveAttribute("data-open");
       expect(row("docs")).toHaveAttribute("aria-expanded", "false");

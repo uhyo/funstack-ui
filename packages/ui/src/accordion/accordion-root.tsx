@@ -370,13 +370,13 @@ export function AccordionRoot(props: AccordionRootProps) {
       ...details.removed.map(instanceTypeOf),
     ],
     // Multiple: the dispatch's diff (one item for a click or a reveal), re-based on the committed
-    // set; it is also how the uncontrolled commit is folded over the resolved dispatches
-    // (conventions 3.3). Exclusive is single-valued: no reducer, so the optimistic value is `next`
-    // and the latest dispatch commits it, like Tabs.
+    // set, and applied to the uncontrolled value when it resolved (conventions 3.3). Exclusive is
+    // single-valued: no reducer, so the optimistic value is `next` and the latest dispatch commits
+    // it, like Tabs.
     //
     // The mount reconciliation folds every pre-hydration click into one `next` and is dispatched
-    // with `whole` (adopted whole, bypassing the reducer). It never sits in a burst behind a
-    // click whose action later rejects: it runs only from the Root's mount layout effect, the
+    // with `whole` (adopted whole, bypassing the reducer). It never waits behind a
+    // click whose action may fail: it runs only from the Root's mount layout effect, the
     // Root's first possible dispatch (children do not dispatch from layout effects, and no user
     // event can run between a commit and its layout effects). It runs again only when an
     // `<Activity>` re-shows the Root; a pending click's item then has DOM `open` equal to the

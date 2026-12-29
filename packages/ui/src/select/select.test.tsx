@@ -405,12 +405,13 @@ describe("Select", () => {
       await user.selectOptions(sel(), "b");
       expect(dataPending()).toEqual(["b"]);
       await user.selectOptions(sel(), "a");
-      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "a"]);
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b"]);
       expect(sel().value).toBe("a");
       expect(dataSelected()).toEqual(["a"]);
       await act(async () => {
         slow.resolve();
       });
+      expect(action.mock.calls.map(([n]) => n)).toEqual(["b", "a"]);
       expect(sel().value).toBe("a");
       expectNotPending(sel());
     });
