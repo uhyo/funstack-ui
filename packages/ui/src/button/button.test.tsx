@@ -1954,7 +1954,7 @@ describe("Button", () => {
     );
 
     // Native `disabled` wins over the pending `aria-disabled` (#158 decision).
-    it("pending and then disabled, a host <button> with action: native disabled, no aria-disabled", async () => {
+    it("pending and then disabled, a host <button> with action, while focused: aria-disabled; after the blur: native disabled, no aria-disabled", async () => {
       const d = deferred();
       const action = vi.fn(() => d.promise);
       const ui = (disabled: boolean) => (
@@ -1967,6 +1967,10 @@ describe("Button", () => {
       expect(button("Go")).toHaveAttribute("aria-disabled", "true");
       rerender(ui(true));
       expectPending(button("Go"));
+      // Disabled while focused (design 5.3, #329).
+      expect(button("Go")).not.toBeDisabled();
+      expect(button("Go")).toHaveAttribute("aria-disabled", "true");
+      act(() => button("Go").blur());
       expect(button("Go")).toBeDisabled();
       expect(button("Go")).not.toHaveAttribute("aria-disabled");
       await act(async () => d.resolve());
@@ -1975,7 +1979,7 @@ describe("Button", () => {
       expect(button("Go")).not.toHaveAttribute("aria-disabled");
     });
 
-    it("pending and then disabled, a component-render formAction submitter: native disabled, no aria-disabled", async () => {
+    it("pending and then disabled, a component-render formAction submitter, while focused: aria-disabled; after the blur: native disabled, no aria-disabled", async () => {
       const d = deferred();
       const submit = vi.fn<(formData: FormData) => Promise<void>>(() => d.promise);
       const ui = (disabled: boolean) => (
@@ -1991,6 +1995,10 @@ describe("Button", () => {
       expect(button("Go")).toHaveAttribute("aria-disabled", "true");
       rerender(ui(true));
       expectPending(button("Go"));
+      // Disabled while focused (design 5.3, #329).
+      expect(button("Go")).not.toBeDisabled();
+      expect(button("Go")).toHaveAttribute("aria-disabled", "true");
+      act(() => button("Go").blur());
       expect(button("Go")).toBeDisabled();
       expect(button("Go")).not.toHaveAttribute("aria-disabled");
       await act(async () => d.resolve());
@@ -2014,6 +2022,70 @@ describe("Button", () => {
       expect(button("Go")).toHaveAttribute("aria-disabled", "true");
       await act(async () => d.resolve());
       expect(button("Go")).toHaveAttribute("aria-disabled", "true");
+    });
+  });
+
+  // Design 5.3 (#329). Every other part: render-sweep.test.tsx; real engines: the browser file.
+  describe("disabled while focused", () => {
+    it("the state is `disabled` and `:disabled` does not match until the blur; another Button is natively disabled", () => {
+      const ui = (disabled: boolean) => (
+        <>
+          <Button disabled={disabled}>{(state) => (state.disabled ? "off" : "on")}</Button>
+          <Button disabled={disabled}>Other</Button>
+        </>
+      );
+      const { rerender } = render(ui(false));
+      const el = button("on");
+      act(() => el.focus());
+      rerender(ui(true));
+      expect(el).toHaveTextContent("off");
+      expect(el).toHaveFocus();
+      expect(el).not.toBeDisabled();
+      expect(button("Other")).toBeDisabled();
+      expect(button("Other")).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("a blur of the window (the element is still the active one) changes nothing", () => {
+      const { rerender } = render(<Button>Go</Button>);
+      act(() => button("Go").focus());
+      rerender(<Button disabled>Go</Button>);
+      fireEvent.blur(button("Go"));
+      expect(button("Go")).toHaveFocus();
+      expect(button("Go")).not.toBeDisabled();
+      expect(button("Go")).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("enabled, focus moved away, disabled again: natively disabled at once", () => {
+      const { rerender } = render(<Button>Go</Button>);
+      act(() => button("Go").focus());
+      rerender(<Button disabled>Go</Button>);
+      rerender(<Button>Go</Button>);
+      act(() => button("Go").blur());
+      rerender(<Button disabled>Go</Button>);
+      expect(button("Go")).toBeDisabled();
+      expect(button("Go")).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("composed with an overlay Trigger: the Button still knows that it is disabled", () => {
+      const ui = (disabled: boolean) => (
+        <Dialog.Root>
+          <Dialog.Trigger
+            disabled={disabled}
+            render={<Button>{(state) => (state.disabled ? "off" : "on")}</Button>}
+          />
+          <Dialog.Popup aria-label="Edit">Form</Dialog.Popup>
+        </Dialog.Root>
+      );
+      const { rerender } = render(ui(false));
+      const el = button("on");
+      act(() => el.focus());
+      rerender(ui(true));
+      expect(el).toHaveTextContent("off");
+      expect(el).toHaveFocus();
+      expect(el).not.toBeDisabled();
+      expect(el).toHaveAttribute("aria-disabled", "true");
+      act(() => el.blur());
+      expect(el).toBeDisabled();
     });
   });
 

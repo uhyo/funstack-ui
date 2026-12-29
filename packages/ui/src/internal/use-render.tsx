@@ -1,5 +1,5 @@
 "use client";
-import { isValidElement, use, useMemo } from "react";
+import { isValidElement, use, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { useCopyCheck } from "./use-copy-check.js";
 import { CSPContext } from "./csp-context.js";
@@ -10,6 +10,7 @@ import {
   withheldStyle,
 } from "./use-inline-style.js";
 import { mergeRefs } from "./merge-props.js";
+import { useMergedRefs } from "./use-merged-refs.js";
 import { renderElement, resolveRender } from "./render-element.js";
 import type { ElementLikeProps, RenderElementOptions } from "./render-element.js";
 
@@ -92,6 +93,68 @@ export function useRender<Props extends ElementLikeProps, State>(
       {element}
     </>
   );
+}
+
+/**
+ * The elements whose focus a part keeps now. Parts composed on one element
+ * (`<Dialog.Trigger render={<Button />}>`) all see it natively disabled; the innermost one, whose
+ * effect runs first, keeps the focus, and it still knows that it is disabled.
+ */
+const keptBy = new WeakMap<Element, object>();
+
+/**
+ * `useRender` for a part that spreads `disabledButton`'s props (design/components/button.md 5.3).
+ * Where they are the native `disabled` and the element has focus when it turns on, the part is
+ * rendered as in the focusable branch instead (`aria-disabled="true"`, no native `disabled`, no
+ * invoker attributes) until focus leaves it: a natively disabled element loses focus to the
+ * `<body>`. It does nothing meanwhile: `unavailable` cancels the click, which Enter, Space and a
+ * submission by the button all go through.
+ *
+ * Decided in a layout effect, from the document and not from focus events: the engines move the
+ * focus only when they next render, so the second, synchronous render is in time. The server HTML
+ * and the hydration render keep the native `disabled`.
+ */
+export function useButtonRender<Props extends ElementLikeProps, State>(
+  options: UseRenderOptions<Props, State>,
+): ReactNode {
+  const { unavailable } = options;
+  const owned = options.libraryProps as { readonly disabled?: boolean | undefined };
+  const native = owned.disabled === true && unavailable !== undefined && unavailable !== false;
+  const [kept, setKept] = useState(false);
+  const elementRef = useRef<HTMLElement | null>(null);
+  const ref = useMergedRefs<unknown>(options.ref, elementRef);
+
+  useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (!native || element === null || !hasFocus(element) || keptBy.has(element)) {
+      setKept(false);
+      return;
+    }
+    const token = {};
+    keptBy.set(element, token);
+    setKept(true);
+    const onBlur = (): void => {
+      // The window lost focus, not the element: it has it again when the user comes back.
+      if (!hasFocus(element)) setKept(false);
+    };
+    element.addEventListener("blur", onBlur);
+    return () => {
+      element.removeEventListener("blur", onBlur);
+      if (keptBy.get(element) === token) keptBy.delete(element);
+    };
+  }, [native]);
+
+  const libraryProps = (
+    native && kept
+      ? { ...options.libraryProps, disabled: undefined, "aria-disabled": true }
+      : options.libraryProps
+  ) as typeof options.libraryProps;
+  return useRender<Props, State>({ ...options, libraryProps, ref });
+}
+
+/** Whether `element` is the active element of its document or shadow root. */
+function hasFocus(element: Element): boolean {
+  return (element.getRootNode() as Document | ShadowRoot).activeElement === element;
 }
 
 /** The ref of a part's element: the merge, or on a host element the one ref there is (or none). */

@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentPropsWithRef } from "react";
 import { usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
-import { availability, useRender } from "../internal/use-render.js";
+import { availability, useButtonRender } from "../internal/use-render.js";
 import type { PopoverTriggerProps, PopoverTriggerState } from "../popover/popover-trigger.js";
 import { useNavigationMenuItemContext } from "./navigation-menu-context.js";
 
@@ -49,7 +49,7 @@ export function NavigationMenuTrigger({
     render,
   });
 
-  return useRender<ComponentPropsWithRef<"button">, NavigationMenuTriggerState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, NavigationMenuTriggerState>({
     defaultElement: "button",
     render,
     state,

@@ -103,7 +103,7 @@ export function ButtonPage() {
             type: "boolean",
             default: "false",
             description:
-              'Never dispatches, and a click runs no `onClick`. A disabled link does not navigate. The Button gets native `disabled`, or `aria-disabled="true"` in these cases: with `focusableWhenDisabled`, inside a [Toolbar](/components/toolbar), and on a link. A component `render` also gets `aria-disabled`, except when the browser itself acts on the click, as for `type="submit"` or `commandfor`. Native `disabled` wins over the pending `aria-disabled`. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
+              'Never dispatches, and a click runs no `onClick`. A disabled link does not navigate. The Button gets native `disabled`, or `aria-disabled="true"` in these cases: with `focusableWhenDisabled`, inside a [Toolbar](/components/toolbar), and on a link. A component `render` also gets `aria-disabled`, except when the browser itself acts on the click, as for `type="submit"` or `commandfor`. Native `disabled` wins over the pending `aria-disabled`. A Button that has focus when it is disabled also gets `aria-disabled="true"`, so that it keeps the focus, and native `disabled` only after focus leaves it. A `disabled` on the `render` element works too ([unavailable parts](/concepts/render#unavailable)).',
           },
           {
             name: "focusableWhenDisabled",
@@ -141,7 +141,11 @@ export function ButtonPage() {
             "Button",
             "The Button's own `action` is running, or the form submission that its own function `formAction` started has not finished. It lasts until the result is on screen, including a Suspense wait.",
           ],
-          ["`data-disabled`", "Button", "The `disabled` prop. Not set by pending."],
+          [
+            "`data-disabled`",
+            "Button",
+            "The `disabled` prop. Not set by pending. Style this and not `:disabled`, which does not match a disabled Button that still has focus.",
+          ],
           [
             "`aria-disabled`",
             "Button",

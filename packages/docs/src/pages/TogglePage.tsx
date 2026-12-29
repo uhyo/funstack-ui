@@ -87,7 +87,7 @@ export function TogglePage() {
           [
             "`data-disabled`",
             "Toggle",
-            "The `disabled` prop (also matches `:disabled`, except inside a Toolbar, where the button is `aria-disabled`).",
+            "The `disabled` prop (also matches `:disabled`, except inside a Toolbar and while a disabled Toggle still has focus, where the button is `aria-disabled`).",
           ],
         ]}
       />
@@ -179,9 +179,9 @@ export function TogglePage() {
 </Toggle>`}</CodeBlock>
       <Callout title="Disabling while pending">
         <p>
-          The library does not disable a pending Toggle, because native <code>disabled</code> would
-          drop the keyboard focus. To block clicks yourself, use{" "}
-          <code>{".toggle[data-pending] { pointer-events: none }"}</code>.
+          The library does not disable a pending Toggle, because the user can still change it. To
+          block clicks yourself, use <code>{".toggle[data-pending] { pointer-events: none }"}</code>
+          .
         </p>
       </Callout>
     </DocPage>

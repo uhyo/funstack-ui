@@ -468,7 +468,8 @@ Button is focused (`disabled={saving}`), it renders as `focusableWhenDisabled` d
 (`aria-disabled="true"`, `data-disabled`, the click cancelled, no native `disabled`) until focus
 leaves it or `disabled` ends; after the blur it is natively disabled. Without this the browser
 drops focus to `<body>`. For that time `:disabled` does not match; `[data-disabled]` does. No
-prop: `focusableWhenDisabled` is for a Button that must be reachable while disabled.
+prop: `focusableWhenDisabled` is for a Button that must be reachable while disabled. The rule is
+that of every button-like part (conventions 3.6).
 
 Whether the `aria-disabled` *change* on the focused element is spoken is not known (research
 2.4 did not verify it); the value is that a user who presses again, or returns to the button,

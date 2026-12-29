@@ -10,7 +10,12 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { isAtBound } from "./number-field-arithmetic.js";
 import { useNumberFieldContext } from "./number-field-context.js";
@@ -266,7 +271,7 @@ export function useStepButtonElement(
         };
   const props$ = { ...rest, ...naming };
 
-  return useRender<ComponentPropsWithRef<"button">, NumberFieldButtonState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, NumberFieldButtonState>({
     defaultElement: "button",
     render,
     state: buttonState,

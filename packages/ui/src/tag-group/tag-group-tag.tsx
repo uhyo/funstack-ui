@@ -9,7 +9,13 @@ import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useRender,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import {
   TagGroupListContext,
@@ -303,7 +309,7 @@ export function TagGroupRemove({
     "data-disabled": dataAttr(disabled),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, TagGroupRemoveState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, TagGroupRemoveState>({
     defaultElement: "button",
     render,
     state,

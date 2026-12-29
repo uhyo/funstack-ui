@@ -21,7 +21,7 @@ import { optionId } from "../internal/collection/use-collection-registry.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import { useInlineStyle } from "../internal/use-inline-style.js";
-import { availability, disabledButton, useRender } from "../internal/use-render.js";
+import { availability, disabledButton, useButtonRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useMultiSelectContext } from "./multi-select-context.js";
 
@@ -279,7 +279,7 @@ export function MultiSelectTrigger({
     "data-required": dataAttr(required),
   };
 
-  const button = useRender<ComponentPropsWithRef<"button">, MultiSelectTriggerState>({
+  const button = useButtonRender<ComponentPropsWithRef<"button">, MultiSelectTriggerState>({
     defaultElement: "button",
     render,
     state,

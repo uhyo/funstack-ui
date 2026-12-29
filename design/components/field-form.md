@@ -665,7 +665,16 @@ The dialog closes after a failed submission and is opened again: the form is new
   object, or, with no `errors`, the same `action` function and the same `error`.
 - **Only a result of a submission that the unmounted Form made itself is remembered.** Errors
   given from elsewhere (a constant, a result loaded with the page) show at every mount.
-- The next result (a new object from the next submission) shows as always.
+  Such a result is what the props hold at the unmount after a submission of that Form settled, or
+  what they changed to since it mounted, if it made a submission. A submission that threw has none.
+- The next result shows as always: other props, or the settle of a submission of the new Form that did not
+  throw. The second matters for the same error twice, which can be the same string or object. It
+  is read in the commit of the result, so neither the pending time nor a result that waits for its
+  content shows the old error.
+- An `errors` without an entry counts as no `errors`, so `errors={state.errors ?? {}}` is fine.
+- A Form that replaces another in the same commit (a new `key`) is covered: it looks again in a
+  layout effect, because the old one is unmounted after the new one rendered.
+- A Form hidden by `<Activity>` is not unmounted.
 - Not affected: a form that stays mounted (a `keepMounted` popup: its values stay too, and the
   errors still belong to them); a submission without JavaScript, whose errors arrive with
   hydration; a server render, which remembers nothing.
@@ -1918,8 +1927,8 @@ and with it the errors, starts fresh at the next open. In JS-free mode (none of 
 content stays mounted in the closed `<dialog>`, as it does with `keepMounted`, and the errors
 survive the close wherever the hook is: such a dialog clears them itself (a `key` on the form
 component that changes at each open, or a reset of its own state). With the hook in the component that renders `Dialog.Root`, the state outlives
-the close, and the next open shows the last submission's errors on an empty form (errors
-present at mount are shown, 3.4). The docs write the recipe this way.
+the close, and the next open starts without its errors too (3.6.1). The docs write the recipe
+with the hook inside.
 
 ## 12. Not in v1
 

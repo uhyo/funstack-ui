@@ -320,6 +320,9 @@ function certainlyNotDisableable<Props, State>(
  * `focusableWhenDisabled` Button). In every branch the click of an unavailable part is
  * cancelled by the merge (`useRender`'s `unavailable`, conventions 3.6.2).
  *
+ * Render the result with `useButtonRender`, which delays a native `disabled` that turns on while
+ * the element has focus (button.md 5.3).
+ *
  * `state` is the part's `availability` (a boolean stands for one where both are equal). When
  * `disabled` and the part's pending `aria-disabled` meet, the native `disabled` wins:
  * `pendingAriaDisabled` below.

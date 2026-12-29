@@ -3,7 +3,12 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { TEXT_NAME, useNameWarning } from "../internal/use-name-warning.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { ToastItem } from "./toast.js";
 import { useToastRootContext } from "./toast-context.js";
@@ -88,7 +93,7 @@ export function ToastClose({
     "data-disabled": dataAttr(disabled),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, ToastCloseState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, ToastCloseState>({
     defaultElement: "button",
     render,
     state: { disabled, toast: root.toast },

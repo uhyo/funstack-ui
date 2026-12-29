@@ -16,7 +16,12 @@ import {
 } from "../internal/overlay/use-popover-trigger.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useComboboxContext } from "./combobox-context.js";
 
@@ -192,7 +197,7 @@ export function ComboboxTrigger({
     "data-readonly": dataAttr(ctx.readOnly),
   };
 
-  return useRender<ComponentPropsWithRef<"button">, ComboboxTriggerState>({
+  return useButtonRender<ComponentPropsWithRef<"button">, ComboboxTriggerState>({
     defaultElement: "button",
     render,
     state,

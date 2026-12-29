@@ -12,7 +12,12 @@ import type {
   WhilePending,
 } from "../internal/types.js";
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
-import { availability, disabledButton, rendersButton, useRender } from "../internal/use-render.js";
+import {
+  availability,
+  disabledButton,
+  rendersButton,
+  useButtonRender,
+} from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { ToastActionDetails, ToastItem } from "./toast.js";
 import { useToastRootContext } from "./toast-context.js";
@@ -159,7 +164,7 @@ export function ToastAction({
     "data-disabled": dataAttr(disabled),
   };
 
-  const element = useRender<ComponentPropsWithRef<"button">, ToastActionState>({
+  const element = useButtonRender<ComponentPropsWithRef<"button">, ToastActionState>({
     defaultElement: "button",
     render,
     state,

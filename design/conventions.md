@@ -352,6 +352,8 @@ Rules for the element passed to `render` (same as Base UI):
   - When `disabled` and a pending pure trigger's `aria-disabled` (3.6) meet on a natively
     disabled element, native `disabled` wins and no `aria-disabled` is rendered
     (`pendingAriaDisabled` in the same module).
+  - **A native `disabled` that turns on while the element has focus waits for the blur**: the
+    part renders as in the `aria-disabled` branch until then (`useButtonRender`, 3.6).
 - Library-controlled attributes (`role`, `aria-*` *state* the part computes such as
   `aria-pressed` / `aria-selected`, `id` wiring, `data-*` state) win over the element's, with one
   carve-out: ARIA id-reference lists (`aria-labelledby`, `aria-describedby`, `aria-controls`,
@@ -2424,6 +2426,17 @@ them, and that holds for whatever library part the control is: `Button`, `Toggle
 click cancelled and its invoker attributes removed. Outside a Toolbar nothing changes: a
 standalone `Toggle` or `ToggleGroup.Item` is natively disabled. A consumer's own natively
 disabled element inside a Toolbar is the consumer's choice and is not an item (3.10).
+
+**A button-like part that is disabled while it has focus keeps the focus.** Where the branch of
+1.2 is native `disabled` and the element is focused when it turns on (the part's own `disabled`,
+its owner's, NumberField's bound), the part renders `aria-disabled="true"`, `data-disabled`, no
+native `disabled` and no invoker attributes until focus leaves the element or `disabled` ends;
+the click is cancelled meanwhile (3.6.2), so Enter, Space and a submission by it do nothing.
+Then native `disabled`. A blur of the window, which leaves the element active, changes nothing. A server render
+and the hydration render are not affected. Every part that spreads `disabledButton`'s props renders with
+`useButtonRender` (`internal/use-render.tsx`), which does this. Of parts composed on one element
+the innermost does it. Consequence: `:disabled` does not match for that time; style
+`[data-disabled]`. Native form controls (Checkbox, TextField, ...) are the platform's.
 
 **Disabled is not submitted.** A disabled form control contributes nothing to `FormData`, the
 HTML rule, whatever element carries its value: a component that submits through hidden inputs
