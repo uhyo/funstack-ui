@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { isOnGrid } from "./number-field-arithmetic.js";
 import type { StepBounds } from "./number-field-arithmetic.js";
 import type { NumberFormatter } from "./number-field-format.js";
 
@@ -17,6 +18,8 @@ export interface NumberFieldDevWarningsOptions {
   readonly min: number | undefined;
   readonly max: number | undefined;
   readonly bounds: StepBounds;
+  /** The `step` prop when it is a constraint, else `"any"`. */
+  readonly stepConstraint: number | "any";
   readonly stepValid: boolean;
   readonly largeStepValid: boolean;
   readonly formatter: NumberFormatter;
@@ -41,6 +44,17 @@ export function useNumberFieldDevWarnings(options: NumberFieldDevWarningsOptions
     !options.stepValid || !options.largeStepValid,
     isDev &&
       "NumberField.Root: `step` and `largeStep` must be positive numbers; using the defaults.",
+  );
+  useDevWarning(
+    options.stepConstraint !== "any" &&
+      defaultValue !== undefined &&
+      defaultValue !== null &&
+      Number.isFinite(defaultValue) &&
+      !isOnGrid(defaultValue, bounds),
+    isDev &&
+      `NumberField.Root: \`defaultValue\` (${String(defaultValue)}) does not fit \`step\` ` +
+        `(${String(bounds.step)}, counted from ${String(bounds.min ?? 0)}), so the field is invalid and ` +
+        "blocks its form until the user changes it. Remove `step` to accept every number.",
   );
   useDevWarning(
     formatter.warning !== null,

@@ -203,7 +203,12 @@ on blur and on a submission attempt (the mirror's reads recompute the slot too),
 (`useFormReset`, when the values are the reset values), and after a commit in which the `validate`
 prop changed (by identity: keep it stable with `useCallback` or a module-level function, see the
 note under 4.1). `value` is `formData.get(name)` when it is a string, else `""`; `formData` is
-`new FormData(form)` (or an empty `FormData` for a field with no form owner). `validate` is
+`new FormData(form)`. **Outside a form** it holds the entries that the named controls inside the
+Field would add to one (`formDataWithin`, `internal/form/validity.ts`: the platform's rules for
+disabled, checked, multiple and file controls), so `value` is the same with and without a form. If a
+function `render` drops the Field's `ref`, only the registered control is read. Without a `name`
+there is no entry in either case, `value` is always `""`, and a development error says so (which
+element holds the value is known by its name only). `validate` is
 **sync in v1**; an async or debounced validator is a v2 question (section 12).
 
 **`setCustomValidity` is cleared on the control's next edit**, which is the research's finding
@@ -809,7 +814,8 @@ export interface FieldRootProps
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
    * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
-   * form's `FormData`, so a cross-field rule can read the other field. Runs at mount, on every
+   * form's `FormData`, so a cross-field rule can read the other field (outside a form: this field's
+   * entries only). Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
    * reset, on a submission attempt, and when this prop changes (by identity: keep it stable with
    * `useCallback` or a module-level function). Return a string or strings for an error,
@@ -1496,7 +1502,7 @@ valid = native(next) && custom(next)
   `onChange` runs before the `input` / `change` the Field listens to.) A control whose value
   reaches the DOM only in the commit after the dispatch computes it from its own props.
 - **`custom(next)`**: inside a Field with a `validate`, `validate(value, formData)` returns no
-  message, where `formData` is `new FormData(form)` (empty with no form owner) **as it would be
+  message, where `formData` is that of 2.1 **as it would be
   with the requested value**, and `value` is `formData.get(name)` as in 2.1. A control whose DOM
   already holds the value needs nothing; the others patch their own entries into the
   `FormData`. `true` outside a Field, without `validate`, and while read-only (`validate` is not

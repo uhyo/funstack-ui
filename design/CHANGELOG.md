@@ -26802,3 +26802,28 @@ attribute is the reset target" now asserts the reset itself, since the attribute
 one. `number-field.browser.test.tsx`: the two typed-comma rows lost the `step={0.5}` that this branch
 had added. The two server HTML sweep snapshots: `step="any"`. New: `field/late-commit.test.tsx`,
 `field/late-commit.browser.test.tsx`.
+
+## 2026-12-29, #329: refused values, second review
+
+Decided by the team lead. Changed: conventions 3.3.1 rules 4 and 6; field-form.md 2.1, 4.1, 7.5;
+number-field.md 3.1, 5.5.
+
+- **`validate` outside a form got `""` for every value.** Harmless while `valid` was information; with
+  "an invalid value is not committed" a TextField without a form was never saved. It gets the Field's own
+  entries now. Built by hand: the platform constructs an entry list for a `<form>` only, and cloning the
+  controls into one loses a `<select>`'s choice. Without a `name` nothing changed: the controls post
+  several unnamed elements (NumberField has two inputs), so the value could not be told apart.
+- **"While the user types in another field of the form" was too narrow** (corrects the entry above). A page
+  without a form saved at `100` on the way to `15`, and a parent that adopts each step of a drag or
+  a held button saved in the middle of it. The rule is about the user, not about the form.
+- **The listeners start with the draft, not with the refusal.** The press that blurs the text, and with it
+  refuses it, begins earlier: a drag that starts there would not be known.
+- **A release is checked before its `click`.** Otherwise a click on "Close" after a correction would always
+  lose the late commit, which it did not before.
+- **A default off the grid** is misuse (`console.error`): the form cannot be submitted. It is never
+  silent for the user, since the visible input reports.
+- `details.valid` of a MultiSelect that is not `required` was computed without the rest of the form's data.
+
+**Rows changed**: `details-valid.test.tsx`, RadioGroup "inside a Field: validate for the requested
+value" pinned the empty `FormData` and expects `false` now. New: `field/validate-without-form.test.tsx`,
+`internal/user-activity.test.ts`, and rows in `field/late-commit*.test.tsx`.

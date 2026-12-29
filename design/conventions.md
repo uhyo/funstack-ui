@@ -2194,8 +2194,8 @@ what the user (or the browser) entered, as a kept draft.
    there, and leaves focus where it is. In development, the first refusal that nobody can see logs one
    piece of advice per control (`console.warn`, 9.5): no Field, or a Field without a mounted
    `Field.Error`. Not where the consumer may show it: a function `children` or `render` of the
-   Field, a function `children` of the control, `aria-errormessage`, or, outside a Field,
-   `aria-describedby`. A `"platform"` commit is no attempt: right after a form
+   Field or of the control, `aria-errormessage`, or an `aria-describedby` that names more than the
+   Field's own parts. A `"platform"` commit is no attempt: right after a form
    reset the Field shows no error, as for any reset field. Outside a Field the
    marks are `data-unsaved` and the browser's pseudo-classes.
 5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
@@ -2212,10 +2212,19 @@ what the user (or the browser) entered, as a kept draft.
      Nothing is spoken for it.
    - Not while the user has edited since the attempt or a gesture is open, and not after rule 5
      ended the draft.
-   - It is checked after each commit of the control and after a `change` or `focusout` in the
-     form. While the user types in another field (an `input` with no `change` or blur since, and
-     focus still there) it waits: `1` on the way to `12` may accept this value for one keystroke.
-     The other field's own commit comes first.
+   - **It waits while the user is in the middle of something**, anywhere in the document, with or
+     without a form: `1` on the way to `12`, or a slider passing through, may accept this value for
+     one moment. In the middle means: typing in another field (an `input` with no `change` or blur
+     since, and focus still there), a pointer held down (the primary button or a finger), a key held
+     down outside the control. It is checked when that ends, and after each commit of the control. The
+     other control's own commit comes first; a release is checked before its `click`, which may
+     unmount the control.
+   - Nothing waits forever: a press also ends with `pointercancel` or a move with no button, all of
+     it with the window's blur, and typing when the field is removed or loses focus without an event.
+     `internal/user-activity.ts` has one set of listeners per document, only while a control has a
+     draft or a refused value.
+   - A control that is unmounted in the same instant as the correction may lose the late commit: there
+     is no control any more to commit it.
    - A check that finds the value invalid writes nothing, and a commit ends the kept value, so a
      `validate` that is a new function at every render causes neither a loop nor a second call.
      The check also refreshes the Field, so the message of a changed constraint is the new one.

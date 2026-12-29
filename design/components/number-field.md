@@ -396,7 +396,8 @@ Owned keys: `role`, `data-pending`, `data-disabled`,
 `useId` or, inside a Field, the Field's control id. `transition` is not a prop. A `value` that is
 not a finite number (`NaN`, `Infinity`) warns in development and is treated as `null`; a
 `defaultValue` off the step grid is rendered as given (`stepMismatch` on the hidden input, the
-platform's answer) with no warning; `min > max` warns.
+platform's answer): the visible input reports it at a submission, so the form is blocked with a
+message, and a development error names the two props. `min > max` warns.
 
 ### 3.2 `NumberField.Input`
 
@@ -812,8 +813,7 @@ react-dom put it back, and it writes it back in the `reset` event, for the reset
 Consequence: with an explicit `step` and no `min`, a default that is off the grid is itself
 invalid, as it is with a `min`. Where it cannot agree: before hydration and without JavaScript the
 attribute is there. The hidden input then holds the default, which is always on its own grid, so
-such a submission is never blocked by `step`; it is also not told when the default is off the
-library's grid.
+such a submission is never blocked by `step`.
 
 ### 5.6 Typed values: no clamp, no snap
 

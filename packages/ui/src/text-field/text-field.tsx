@@ -19,11 +19,7 @@ import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/esca
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
-import {
-  hasOwnDescription,
-  useLateCommit,
-  useRefusalAdvice,
-} from "../internal/form/use-late-commit.js";
+import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -271,8 +267,9 @@ export function TextField(props: TextFieldProps) {
     readOnly,
   });
 
-  const { reportRefusal, showCommitError, inField } = field;
+  const { reportRefusal, showCommitError } = field;
   const adviseRefusal = useRefusalAdvice("TextField");
+  const rendersState = typeof render === "function";
   /** Hands the Field the refusal message, or withdraws it; in the caller's batch (same commit). */
   const showRefusal = useCallback(
     (message: string | undefined) => {
@@ -394,20 +391,30 @@ export function TextField(props: TextFieldProps) {
       if (!nextValidity.native(elementRef.current)) {
         keepInvalid(open, "activate");
         showCommitError(byKey && (event as globalThis.KeyboardEvent));
-        adviseRefusal(hasOwnDescription(elementRef.current, inField));
+        adviseRefusal(elementRef.current, rendersState);
         return;
       }
       // Step 6.
       clearDraft();
       save(open, event, "activate");
     },
-    [adviseRefusal, clearDraft, inField, keepInvalid, latest, nextValidity, save, showCommitError],
+    [
+      adviseRefusal,
+      clearDraft,
+      keepInvalid,
+      latest,
+      nextValidity,
+      rendersState,
+      save,
+      showCommitError,
+    ],
   );
 
   // A kept invalid text that became valid with no edit (conventions 3.3.1 rule 6).
   useLateCommit({
     element: elementRef,
     owns: (node) => node === elementRef.current,
+    isOpen: () => draftRef.current !== null,
     isKept: () => keptRef.current?.kind === "invalid",
     isValid: () => nextValidity.native(elementRef.current),
     commit: () => {

@@ -480,7 +480,10 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       writeValues(registry, next);
       // Spoken when the error appears, not again at each key press from there.
       enclosingField?.showCommitError(!enclosingField.state.invalid);
-      adviseRefusal(typeof children === "function");
+      adviseRefusal(
+        formElement.current,
+        typeof children === "function" || typeof render === "function",
+      );
     },
     captured: gestureThumb !== null,
   });
@@ -620,6 +623,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   useLateCommit({
     element: formElement,
     owns: (node) => [...registry.values()].some((input) => input === node),
+    isOpen: isKept,
     isKept,
     isValid: () => nextValidity(true, thumbPatch(registry, shownRef.current)),
     commit: commitKept,

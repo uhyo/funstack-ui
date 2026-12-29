@@ -557,6 +557,31 @@ describe("the development advice for a refusal that nobody can see", () => {
       0,
     ],
     [
+      "a Field without a Field.Error, described by the consumer",
+      <Field.Root name="n">{text({ "aria-describedby": "why" })}</Field.Root>,
+      0,
+    ],
+    [
+      "a Field with only a Field.Description",
+      <Field.Root name="n">
+        {text()}
+        <Field.Description>Required</Field.Description>
+      </Field.Root>,
+      1,
+    ],
+    [
+      "a function render",
+      text({
+        render: (props: object, state: { unsaved: boolean }) => (
+          <span>
+            <input {...props} />
+            {state.unsaved && "Required"}
+          </span>
+        ),
+      }),
+      0,
+    ],
+    [
       "NumberField",
       <NumberField.Root required defaultValue={1} locale="en-US">
         <NumberField.Input data-testid="control" aria-label="N" />
