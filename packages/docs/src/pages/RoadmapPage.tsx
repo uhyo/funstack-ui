@@ -51,6 +51,28 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>A commit action is never called with an invalid value</strong> (
+          <a href={issue(329)}>#329</a>;{" "}
+          <a href="/concepts/action-props#commit-valid">A commit action gets only valid values</a>).
+          This changes the <code>valueCommitAction</code> of TextField, NumberField and Slider, and
+          the <code>completeAction</code> of OTPField.
+          <ul>
+            <li>
+              Their <code>details</code> no longer have <code>valid</code>. Delete{" "}
+              <code>if (!details.valid) return;</code>.
+            </li>
+            <li>
+              Invalid text now stays in a controlled field too. For an action that must hear it,
+              remove the constraint and check the text in the action, with{" "}
+              <code>details.keepDraft(message)</code>.
+            </li>
+            <li>
+              A NumberField with the default <code>step</code> of <code>1</code> no longer saves{" "}
+              <code>1.5</code>. Set <code>step</code>.
+            </li>
+          </ul>
+        </li>
+        <li>
           If the <code>onOpenChange</code> of a controlled overlay returns a promise, a dismissed
           popup stays closed until the promise settles (<a href={issue(329)}>#329</a>). Before, the
           popup came back during the <code>await</code>.

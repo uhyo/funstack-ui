@@ -57,18 +57,19 @@ export interface NumberFieldValueChangeDetails extends ActionDetails {
    * at its bound), the `wheel` event). `"platform"`: a form reset (the `reset` event) or text typed
    * before hydration (`undefined`). `"dismiss"` (uncontrolled; `valueChangeAction` only): the value
    * this action last heard is no longer shown and the field shows this one again. The commit action
-   * called `details.reject()` and the field reverted to the committed value, or an invalid typed
-   * value it heard (kept as a draft) ended without a step: Escape, `disabled` / `readOnly`, a form
-   * reset to the shown value, or `details.reject()` in its own commit.
+   * called `details.reject()` and the field reverted to the committed value, or a draft that the
+   * commit action refused ended without a step: Escape, `disabled` / `readOnly` or a form reset to
+   * the shown value.
    */
   readonly reason: ChangeReason;
   /** What produced the value: typed text, a button, a key, the wheel; `null` for "platform" and "dismiss". */
   readonly source: NumberFieldSource | null;
   /**
    * The field would be valid holding this value: its native constraints (`required`, `min`,
-   * `max`, `step`) and, inside a Field, `validate`. Not a server error. Information only: the
-   * action is called either way (conventions 2.2). Uncontrolled, an invalid typed value is not
-   * written: the text stays a draft and the saved value stays (conventions 3.3.1).
+   * `max`, `step`) and, inside a Field, `validate`. Not a server error. Always `true` for typed
+   * text: neither action is called for an invalid typed number, which stays in the field as a
+   * draft (conventions 3.3.1). `false` for a form reset to an invalid value, and for a step that a
+   * Field's `validate` refuses; those are not passed to `valueCommitAction`.
    */
   readonly valid: boolean;
 }
@@ -86,13 +87,6 @@ export interface NumberFieldValueCommitDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** What produced the value: typed text, a button, a key, the wheel; `null` for "platform". */
   readonly source: NumberFieldSource | null;
-  /**
-   * The field would be valid holding this value: its native constraints (`required`, `min`,
-   * `max`, `step`) and, inside a Field, `validate`. Not a server error. Information only: the
-   * action is called either way (conventions 2.2). Uncontrolled, an invalid typed value is not
-   * written: the text stays a draft and the saved value stays (conventions 3.3.1).
-   */
-  readonly valid: boolean;
 }
 
 /** The state every NumberField part's function props receive (one object, Field's precedent). */
@@ -102,7 +96,7 @@ export interface NumberFieldState {
   /** The shown text: the draft while the user is editing, else `value` formatted. */
   readonly text: string;
   /**
-   * `text` is a draft a commit left unsaved (`data-unsaved` on the Root and the Input): the typed
+   * `text` is a draft a commit left unsaved (`data-unsaved` on the Root and the Input): the
    * value was invalid, or `valueCommitAction` failed or called `details.keepDraft()`. Stays while
    * the user types on; `false` once the draft is cleared (saved, reverted, dropped, a step), while
    * a new commit is pending, and whenever the text is the shown value's.
@@ -148,17 +142,17 @@ export interface NumberFieldRootProps extends Omit<
    */
   defaultValue?: number | null;
   /**
-   * Runs inside the Root's step transition on every step: the parse of typed text at commit, each
-   * key press, each tick of a hold, each wheel event, each platform change, and `reason: "dismiss"`
-   * (uncontrolled) when a value it heard is no longer shown: the revert after a commit action
-   * called `details.reject()`, or the end of an invalid typed value kept as a draft (Escape,
-   * `disabled` / `readOnly`, a reset to the shown value, `details.reject()` in its commit). Keep it
+   * Runs inside the Root's step transition on every step: the parse of valid typed text at commit,
+   * each key press, each tick of a hold, each wheel event, each platform change, and `reason:
+   * "dismiss"` when a value it heard is no longer shown: the revert after a commit action called
+   * `details.reject()` (uncontrolled), or the end of a draft the commit action refused (Escape,
+   * `disabled` / `readOnly`, a reset to the shown value). Keep it
    * cheap: adopt the value (`setValue(next)` in the sync prefix is a transition update), start a
    * deferred render.
    */
   valueChangeAction?: ChangeAction<number | null, NumberFieldValueChangeDetails>;
   /**
-   * Runs inside the Root's commit transition once per gesture: a typed text's blur or Enter, a
+   * Runs inside the Root's commit transition once per gesture: a valid typed text's blur or Enter, a
    * hold's release, each key press, each wheel event, a form reset, text typed before hydration.
    * Where the save goes; uncontrolled state is committed when it resolves. A rejection keeps what
    * was entered as an unsaved draft (Enter tries again) and is reported to the nearest
@@ -258,7 +252,6 @@ function sanitize(value: number | null | undefined): number | null | undefined {
 interface NumberFieldDetailsFields {
   readonly reason: ChangeReason;
   readonly source: NumberFieldSource | null;
-  readonly valid: boolean;
 }
 
 function identity(value: number | null): number | null {
@@ -267,8 +260,8 @@ function identity(value: number | null): number | null {
 
 /**
  * A draft a commit left in the field (conventions 3.3.1, 2.4.2): its text and the number the
- * hidden input holds for it. `"invalid"`: a typed value invalid at its commit (uncontrolled), not
- * dispatched again while unchanged and still invalid. `"refused"`: what a commit refused with
+ * hidden input holds for it. `"invalid"`: a typed value invalid at its commit, so no action
+ * heard it. `"refused"`: what a commit refused with
  * `details.keepDraft()` asked for; Enter tries again, a blur does not. One object per commit, so
  * a settle acts only on the draft it was dispatched for.
  */
@@ -399,12 +392,13 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const draftRef = useRef<string | null>(null);
   const [kept, setKept] = useState<KeptDraft | null>(null);
   const keptRef = useRef<KeptDraft | null>(null);
-  /** A commit left the draft unsaved (conventions 3.3.1 rule 11); survives an edit. */
+  /** A commit left the draft unsaved (conventions 3.3.1 rule 9); survives an edit. */
   const [unsavedMark, setUnsavedMark] = useState(false);
   const unsavedRef = useRef(false);
   /** The refusal message handed to the Field (field-form.md 2.2), `undefined` for none. */
   const refusalRef = useRef<string | undefined>(undefined);
   const reportRefusal = fieldContext?.reportRefusal;
+  const showCommitError = fieldContext?.showCommitError;
   const [hold, setHold] = useState<StepDirection | null>(null);
   /** The value the next tick of a hold steps from. */
   const holdBase = useRef<number | null>(null);
@@ -441,7 +435,10 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     setKept(null);
   }, [showRefusal]);
 
+  /** `valueChangeAction` heard a number that a refused commit left unsaved (design 4.1). */
+  const previewed = useRef(false);
   const clearDraft = useCallback(() => {
+    previewed.current = false;
     markUnsaved(false);
     dropKept();
     if (draftRef.current === null) return;
@@ -474,7 +471,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     pendingSource,
     step,
     commit,
-    commitStateless,
     notifyDismiss,
     openGesture,
     captureGesture,
@@ -501,20 +497,36 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     toShown: identity,
     fromShown: identity,
     equals: Object.is,
-    // `details.valid` (field-form.md 7.5): every step, the typed-text commit included, writes the
-    // hidden input in `onStep` before its dispatch, and the hidden input still holds the value
-    // when the gesture's commit follows; the native half is read there (a script-set value is
-    // checked against `min`, `max`, `step` and `required`).
-    details: (reason, source) => {
-      const hidden = hiddenRef.current;
-      return { reason, source, valid: nextValidity.native(hidden) };
+    details: (reason, source) => ({ reason, source }),
+    // field-form.md 7.5: every step, the typed-text commit included, writes the hidden input in
+    // `onStep` before its dispatch, and the hidden input still holds the value when the gesture's
+    // commit follows; the native half is read there (a script-set value is checked against `min`,
+    // `max`, `step` and `required`).
+    isValid: () => nextValidity.native(hiddenRef.current),
+    keepsLive: false,
+    // Both are declared below; this runs in an event, long after the render.
+    onInvalid: (next, source, reason) => {
+      keepInvalid(formatter.format(next), next);
+      // The channel heard the number as a step.
+      previewed.current = true;
+      if (reason === "platform") return;
+      announceValue(next);
+      // Spoken when the error appears, not again at each step from there.
+      showCommitError?.(fieldInvalid !== true);
     },
     captured: hold !== null,
     // What the text can show is what the form posts (5.4): a step finer than the format's
     // digits is rounded like a typed value.
     normalize: (next) => (next === null ? next : formatter.round(next)),
     // A step clears the draft and writes the hidden input synchronously (section 6).
-    onStep: (next) => {
+    onStep: (next, reason) => {
+      if (reason === "dismiss" && draftRef.current !== null) {
+        // A refused commit's revert: the text typed meanwhile stays (design, walkthrough 5), and
+        // the hidden input keeps the number of a kept one.
+        previewed.current = false;
+        if (keptRef.current === null) syncHidden(next);
+        return;
+      }
       clearDraft();
       syncHidden(next);
     },
@@ -554,7 +566,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   useFieldValueChange(kept ?? optimistic, takeEdit);
 
   const latest = useLatest({
-    uncontrolled: value === undefined,
     formatter,
     bounds,
     largeStep,
@@ -578,9 +589,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     [latest],
   );
 
+  /** Set by `resolveBase`, read by `settleBase`. */
+  const owesDismiss = useRef(false);
   /** The value a key or a button steps from: the parsed draft if one is open, else the shown value. */
   const resolveBase = useCallback((): number | null => {
     const open = draftRef.current;
+    owesDismiss.current = previewed.current;
     if (open !== null) {
       const parsed = latest.current.formatter.parse(open);
       clearDraft();
@@ -589,15 +603,33 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     return shownRef.current;
   }, [clearDraft, latest, shownRef]);
 
+  /**
+   * A gesture from a kept draft whose first step lands on the shown value is no step: the draft
+   * ended there, and the preview channel hears it as at any other end (conventions 3.3.1 rule 8).
+   */
+  const settleBase = useCallback(
+    (stepped: boolean) => {
+      const owed = owesDismiss.current;
+      owesDismiss.current = false;
+      if (stepped || !owed) return;
+      syncHidden(shownRef.current);
+      notifyDismiss();
+    },
+    [notifyDismiss, shownRef, syncHidden],
+  );
+
   /** A one-step gesture: a key press, a wheel event, a click activation. */
   const oneStep = useCallback(
     (compute: (base: number | null) => number | null, source: NumberFieldSource, event: Event) => {
+      // At the bound already, on a number that was not saved: nothing moves.
+      const kept = keptRef.current;
+      if (kept?.kind === "invalid" && Object.is(compute(kept.value), kept.value)) return;
       const base = resolveBase();
       openGesture();
-      step(compute(base), source, "activate", event);
+      settleBase(step(compute(base), source, "activate", event));
       commit(source, "activate", event);
     },
-    [commit, openGesture, resolveBase, step],
+    [commit, openGesture, resolveBase, settleBase, step],
   );
 
   // --- Typing (design 4.1) ----------------------------------------------------------------------
@@ -606,8 +638,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     (next: string) => {
       draftRef.current = next;
       setDraft(next);
-      // An edit makes a kept draft an ordinary one again (conventions 3.3.1 rule 4); it stays
-      // unsaved (rule 11).
+      // An edit makes a kept draft an ordinary one again (conventions 3.3.1 rule 5); it stays
+      // unsaved (rule 9).
       dropKept();
     },
     [dropKept],
@@ -621,6 +653,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
    * commit and the text on screen never changes; a keystroke meanwhile is applied after it.
    */
   const keepRefused = (next: number | null, message: string | undefined): void => {
+    previewed.current = true;
     if (draftRef.current !== null) return;
     // `format(next)` for every gesture, typed text included: the text the commit showed while it
     // was pending, so nothing on screen changes (conventions 2.4.2 item 4).
@@ -638,11 +671,28 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     });
   };
 
+  /**
+   * An invalid value stays in the input as a kept draft and no commit action is called (conventions
+   * 3.3.1). The hidden input holds its number already.
+   */
+  const keepInvalid = useCallback(
+    (text: string, next: number | null) => {
+      const token: KeptDraft = { text, value: next, kind: "invalid" };
+      draftRef.current = text;
+      setDraft(text);
+      keptRef.current = token;
+      setKept(token);
+      showRefusal(undefined);
+      markUnsaved(true);
+    },
+    [markUnsaved, showRefusal],
+  );
+
   const commitDraft = useCallback(
     (event: Event, byKey: boolean) => {
       const open = draftRef.current;
       if (open === null) return;
-      const { uncontrolled, formatter: f, disabled: off, readOnly: ro } = latest.current;
+      const { formatter: f, disabled: off, readOnly: ro } = latest.current;
       if (off || ro) {
         clearDraft();
         return;
@@ -656,48 +706,14 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       // A draft refused by `keepDraft()` and unchanged since: a blur leaves it, Enter tries again
       // (conventions 2.4.2 item 7).
       if (keptRef.current?.kind === "refused" && !byKey) return;
-      // An invalid typed value stays a draft, uncontrolled (conventions 3.3.1; design 4.1). The
-      // hidden input is written first, so `details.valid` reads it (field-form.md 7.5).
+      // An invalid typed value stays a draft and neither action is called (conventions 3.3.1; design
+      // 4.1). The hidden input is written first: its validity is the field's (field-form.md 7.5).
       const next = parsed === null ? parsed : f.round(parsed);
-      if (uncontrolled && !Object.is(next, shownRef.current)) {
+      if (!Object.is(next, shownRef.current)) {
         syncHidden(next);
-        const hidden = hiddenRef.current;
-        const valid = nextValidity.native(hidden);
-        if (!valid) {
-          // Rule 5: a kept invalid draft that has not changed (an edit drops it) is not
-          // dispatched again.
-          if (keptRef.current?.kind === "invalid") return;
-          const token: KeptDraft = { text: open, value: next, kind: "invalid" };
-          keptRef.current = token;
-          setKept(token);
-          // A dispatch ends the unsaved mark and the message (rule 11); its settle sets them.
-          markUnsaved(false);
-          showRefusal(undefined);
-          // Rule 10: no commit action, nothing settles: unsaved at the commit.
-          if (valueCommitAction === undefined) markUnsaved(true);
-          commitStateless(next, "input", "activate", event, {
-            onReject: () => {
-              // Rule 6: `details.reject()` drops the draft it was dispatched for, not a newer one,
-              // and the hidden input returns to the shown value at once (the `"dismiss"` notice
-              // reads it).
-              if (keptRef.current !== token) return false;
-              clearDraft();
-              syncHidden(shownRef.current);
-              return true;
-            },
-            // `keepDraft()` here is a bare `return` (2.4.2 item 11), with its message; the mark
-            // lands with the end of the dispatch's pending state.
-            onKept: (message) => {
-              if (keptRef.current !== token) return;
-              commitWithAction(() => {
-                markUnsaved(true);
-                showRefusal(message);
-              });
-            },
-            onResolve: () => {
-              if (keptRef.current === token) commitWithAction(() => markUnsaved(true));
-            },
-          });
+        if (!nextValidity.native(hiddenRef.current)) {
+          if (keptRef.current?.kind !== "invalid") keepInvalid(open, next);
+          showCommitError?.(byKey && (event as KeyboardEvent));
           return;
         }
       }
@@ -708,36 +724,40 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     [
       clearDraft,
       commit,
-      commitStateless,
-      hiddenRef,
+      showCommitError,
+      keepInvalid,
       latest,
-      markUnsaved,
       nextValidity,
       openGesture,
-      showRefusal,
       shownRef,
       step,
       syncHidden,
-      valueCommitAction,
     ],
   );
 
   /**
    * Ends a kept draft with no step of its own (Escape, `disabled` / `readOnly`, a reset to the
    * shown value; design 4.1): the draft is cleared, the hidden input returns to the shown value,
-   * and the preview channel, which heard the draft's number, hears one `"dismiss"` of the shown
-   * value. Returns whether a kept draft ended; otherwise nothing happens.
+   * and a preview channel that is on an unsaved number hears one `"dismiss"` of the shown value.
+   * Returns whether a kept draft ended; otherwise nothing happens.
    */
   const endKept = useCallback((): boolean => {
     if (keptRef.current === null) return false;
+    const heard = previewed.current;
     clearDraft();
     syncHidden(shownRef.current);
-    notifyDismiss();
+    if (heard) notifyDismiss();
     return true;
   }, [clearDraft, notifyDismiss, shownRef, syncHidden]);
 
+  // A controlled parent adopted the kept number (it takes every step): the field follows it again.
+  const adopted = kept?.kind === "invalid" && Object.is(kept.value, shown) && hold === null;
+  useLayoutEffect(() => {
+    if (adopted) clearDraft();
+  }, [adopted, clearDraft]);
+
   // `disabled` or `readOnly` turning on ends a kept draft, and an unsaved one the user typed on
-  // (conventions 3.3.1 rule 4, 2.4.2 item 8); an open draft is dropped by its commit (4.1).
+  // (conventions 3.3.1 rule 5, 2.4.2 item 8); an open draft is dropped by its commit (4.1).
   useLayoutEffect(() => {
     if (!(disabled || readOnly)) return;
     if (!endKept() && unsavedRef.current) clearDraft();
@@ -807,7 +827,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       const n = direction === "increment" ? 1 : -1;
       const next = stepValue(holdBase.current, n, b);
       holdBase.current = next;
-      step(next, direction, "activate", event);
+      settleBase(step(next, direction, "activate", event));
       // At the bound: end the hold now, before the button re-renders disabled (a disabled
       // element may not deliver the release).
       if (stepValue(next, n, b) === next) {
@@ -816,7 +836,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       }
       return true;
     },
-    [endHold, latest, step],
+    [endHold, latest, settleBase, step],
   );
 
   const beginHold = useCallback(

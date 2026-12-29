@@ -1,7 +1,17 @@
 "use client";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { consumeEscape, isEscapeRequest } from "../internal/escape-key.js";
 import { mergeTokenLists } from "../internal/merge-props.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -13,6 +23,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { useDevAdvice } from "../internal/use-dev-warning.js";
+import { FieldContext } from "../internal/form/field-context.js";
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -63,16 +74,18 @@ export interface SliderValueChangeDetails extends ActionDetails {
    * JS-normalised key).
    * `"platform"`: a form reset (the `reset` event) or a value found in the inputs at mount
    * (`undefined`).
-   * `"dismiss"`: the commit action rejected and the slider reverted to the committed value
-   * (uncontrolled mode; `undefined`).
+   * `"dismiss"` (`undefined`): the slider shows the saved value again. The commit action rejected
+   * (uncontrolled mode), or a value left unsaved because it was invalid ended without a step:
+   * Escape, a form reset to the saved value, `disabled` or `readOnly`.
    */
   readonly reason: ChangeReason;
   /** Index of the thumb that moved; `null` on a platform path or a revert, where several may change. */
   readonly thumb: number | null;
   /**
    * The slider would be valid holding this value: inside a Field, `validate` for it (a range is
-   * never invalid natively, so `true` without one). Not a server error. Information only: the
-   * value is dispatched either way (conventions 2.2).
+   * never invalid natively, so `true` without one). Not a server error. Information only: this
+   * action hears every step (conventions 2.2); a gesture that ends on an invalid value does not
+   * call `valueCommitAction`.
    */
   readonly valid: boolean;
 }
@@ -88,12 +101,6 @@ export interface SliderValueCommitDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** Index of the thumb the gesture moved; `null` on a platform path. */
   readonly thumb: number | null;
-  /**
-   * The slider would be valid holding this value: inside a Field, `validate` for it (a range is
-   * never invalid natively, so `true` without one). Not a server error. Information only: the
-   * value is dispatched either way (conventions 2.2).
-   */
-  readonly valid: boolean;
 }
 
 /**
@@ -102,13 +109,19 @@ export interface SliderValueCommitDetails extends ActionDetails {
  */
 export interface SliderRootState<T extends SliderValue = number> {
   /**
-   * The value the thumbs show: the value a gesture has reached while a pointer is captured or a
-   * step or commit is in flight, else the optimistic value. Content rendered from it must not
-   * suspend.
+   * The value the thumbs show: the value a gesture has reached while a pointer is captured, a
+   * step or commit is in flight or that value is `unsaved`, else the optimistic value. Content
+   * rendered from it must not suspend.
    */
   readonly value: T;
   /** `value` as an array, one entry per thumb, in thumb order. */
   readonly values: readonly number[];
+  /**
+   * The thumbs show a value that was not saved, because a Field's `validate` refused it
+   * (`data-unsaved`). Ends with a gesture to a valid value, Escape on a thumb, a form reset,
+   * `disabled` or `readOnly`.
+   */
+  readonly unsaved: boolean;
   /** A step or commit dispatched through this Slider is in flight. */
   readonly pending: boolean;
   /** A pointer is captured on a thumb. */
@@ -173,7 +186,8 @@ export interface SliderRootProps<T extends SliderValue = number> extends Omit<
   valueChangeAction?: ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>;
   /**
    * Runs inside the Root's commit transition once per gesture: pointer release, each key press,
-   * a form reset, a value found at mount. Awaited; the thumb keeps the gesture's value and shows
+   * a form reset, a value found at mount. Never called with a value that a Field's `validate`
+   * refuses: the thumbs stay on it, unsaved. Awaited; the thumb keeps the gesture's value and shows
    * `data-pending` until it settles; in uncontrolled mode the value is committed when it
    * resolves and reverts to the previous value if it rejects. May be a Server Function. With
    * several thumbs `next` is a fresh `number[]`.
@@ -270,7 +284,6 @@ const COMMIT_TYPES = transitionTypes("slider", "commit");
 interface SliderDetailsFields {
   readonly reason: ChangeReason;
   readonly thumb: number | null;
-  readonly valid: boolean;
 }
 
 /**
@@ -325,6 +338,17 @@ function writeDefaults(
   }
 }
 
+/** Writes `values` into the registered inputs, where they differ. */
+function writeValues(
+  registry: ReadonlyMap<number, HTMLInputElement>,
+  values: readonly number[],
+): void {
+  for (const [index, input] of registry) {
+    const v = values[index];
+    if (v !== undefined && input.value !== String(v)) input.value = String(v);
+  }
+}
+
 /** A pointer captured on a Thumb or the Track (design 4.1). */
 interface ActiveGesture {
   readonly pointerId: number;
@@ -342,7 +366,7 @@ interface ActiveGesture {
  *
  * Owned keys (conventions 1.2): `role` (`"group"` with several thumbs), `aria-labelledby` (the
  * Label's id while a Label is mounted and there are several thumbs; token-merged with the
- * consumer's), `data-pending`, `data-dragging`, `data-orientation`, `data-disabled`,
+ * consumer's), `data-pending`, `data-unsaved`, `data-dragging`, `data-orientation`, `data-disabled`,
  * `data-readonly`. The custom
  * properties are merged into `style`, where the consumer's entries win.
  *
@@ -392,6 +416,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
 
   const [gestureThumb, setGestureThumb] = useState<number | null>(null);
   const nextValidity = useNextValidity();
+  const enclosingField = use(FieldContext);
   const activeGesture = useRef<ActiveGesture | null>(null);
   const trackRef = useRef<HTMLElement | null>(null);
 
@@ -415,6 +440,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     shown,
     shownRef,
     optimisticShown: optimisticValues,
+    unsaved,
     pending,
     pendingSource: pendingThumb,
     step: stepTo,
@@ -423,6 +449,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     captureGesture,
     markGestureStart,
     takeEdit,
+    endKept,
   } = useStepCommit<T, readonly number[], number, SliderDetailsFields>({
     controlled: stableValue,
     defaultValue,
@@ -437,13 +464,18 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     toShown: toArray,
     fromShown: fromArray,
     equals: equalValues,
-    // `details.valid`: a range is never invalid (design 9), so only `validate` can make it
-    // `false`; it sees each thumb's next value (`registry` is declared below, read in events).
-    details: (reason, thumb, next) => ({
-      reason,
-      thumb,
-      valid: nextValidity(true, thumbPatch(registry, next)),
-    }),
+    details: (reason, thumb) => ({ reason, thumb }),
+    // A range is never invalid (design 9), so only `validate` refuses a value; it sees each
+    // thumb's next value (`registry` is declared below, read in events).
+    isValid: (next) => nextValidity(true, thumbPatch(registry, next)),
+    keepsLive: true,
+    onInvalid: (next, _thumb, reason) => {
+      if (reason === "platform") return;
+      // The Field reads the inputs, which react-dom writes only at the commit.
+      writeValues(registry, next);
+      // Spoken when the error appears, not again at each key press from there.
+      enclosingField?.showCommitError(!enclosingField.state.invalid);
+    },
     captured: gestureThumb !== null,
   });
 
@@ -478,7 +510,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   // A pointer gesture and the JS-normalised keys fire no `input` / `change` the Field hears:
   // tell it at the commit, when the optimistic value changes (design 9.4.4). `"activate"`
   // dismisses a shown server error, a rollback does not.
-  useFieldValueChange(optimisticValues.join("\u0000"), takeEdit);
+  // An unsaved value is in the inputs with no optimistic value either.
+  useFieldValueChange((unsaved ? shown : optimisticValues).join("\u0000"), takeEdit);
   const {
     "aria-labelledby": fieldLabelledBy,
     "aria-describedby": fieldDescribedBy,
@@ -544,7 +577,10 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     readDefault: () => {
       // The reset algorithm wrote the values past react-dom's value tracker (rule 6).
       for (const input of registry.values()) syncValueTracker(input);
-      return resetTarget();
+      const target = resetTarget();
+      // Back to the saved value: no commit, one `"dismiss"` for the preview channel (design 2.3).
+      if (equalValues(target, optimisticValues)) endKept();
+      return target;
     },
     base: () => shownRef.current,
     // Compare as the DOM would hold the values: a consumer's off-grid value is sanitised by the
@@ -565,10 +601,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     // Read-only (internal-hooks 3.8 rule 10): a key pressed before hydration is undone.
     readOnly,
     restore: () => {
-      shownRef.current.forEach((v, index) => {
-        const input = registry.get(index);
-        if (input !== undefined && input.value !== String(v)) input.value = String(v);
-      });
+      writeValues(registry, shownRef.current);
     },
     onResetEvent: () => {
       // react-dom writes `defaultValue = value` after every update of a controlled input, so the
@@ -576,6 +609,11 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       writeDefaults(registry, resetTarget());
     },
   });
+
+  // `disabled` or `readOnly` turning on ends an unsaved value (conventions 3.3.1 rule 5).
+  useLayoutEffect(() => {
+    if (disabled || readOnly) endKept();
+  }, [disabled, readOnly, endKept]);
 
   // --- Keyboard (design 4.2) -----------------------------------------------------------------
 
@@ -621,6 +659,12 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
         if (RANGE_KEYS.has(event.key)) event.preventDefault();
         return;
       }
+      if (event.key === "Escape") {
+        // An unsaved value goes back to the saved one and the key is consumed (conventions 15).
+        if (!isEscapeRequest(event) || activeGesture.current !== null || !endKept()) return;
+        consumeEscape(event);
+        return;
+      }
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       // Vertical: Firefox decreases a vertical range on ArrowRight; the APG says increase.
@@ -653,7 +697,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       stepTo(next, index, "activate", event);
       commitGesture(index, "activate", event);
     },
-    [commitGesture, latest, openGesture, shownRef, stepTo],
+    [commitGesture, endKept, latest, openGesture, shownRef, stepTo],
   );
 
   // --- Pointer (design 4.1) ------------------------------------------------------------------
@@ -816,6 +860,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     () => ({
       value: shownValue,
       values: shown,
+      unsaved,
       pending,
       dragging,
       orientation,
@@ -829,6 +874,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     [
       shownValue,
       shown,
+      unsaved,
       pending,
       dragging,
       orientation,
@@ -915,6 +961,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     // Inside a Field only (`aria-invalid` goes on the inputs, never on the group).
     ...(inField ? { "data-invalid": fieldDataInvalid } : {}),
     "data-pending": dataAttr(pending),
+    "data-unsaved": dataAttr(unsaved),
     "data-dragging": dataAttr(dragging),
     "data-orientation": orientation,
     "data-disabled": dataAttr(disabled),

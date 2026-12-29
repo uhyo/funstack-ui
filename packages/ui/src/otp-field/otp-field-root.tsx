@@ -70,12 +70,6 @@ export interface OTPFieldCompleteDetails extends ActionDetails {
    * is the `input` event). `"platform"`: a WebOTP fill (`details.event` is `undefined`).
    */
   readonly reason: ChangeReason;
-  /**
-   * The field would be valid holding this code. A complete code always satisfies the native
-   * constraints, so only the enclosing Field's `validate` can make it `false`. Not a server
-   * error. Information only: the action runs either way (conventions 2.2).
-   */
-  readonly valid: boolean;
 }
 
 /** The state the Root's and the Input's function props receive. */
@@ -373,6 +367,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
     submitOnComplete,
     run,
     notifyField: fieldContext?.notifyChange,
+    showCommitError: fieldContext?.showCommitError,
     name,
     nextValidity,
   });
@@ -419,6 +414,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
         run: runAction,
         name: fieldName,
         nextValidity: validityOf,
+        showCommitError,
       } = propsRef.current;
       if (off || ro) return;
       // A code completed by hand makes a waiting WebOTP request moot (design 8), and no new one
@@ -427,18 +423,22 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
       webOTPAbort.current?.abort();
       webOTPAbort.current = null;
       if (action !== undefined) {
-        // `details.valid` (field-form.md 7.5): native constraints hold by construction; the
-        // patch gives `validate` the filtered code (the Field's `input` listener saw the
-        // browser's text before the filter's write-back).
-        const valid = validityOf(true, setEntries(fieldName, [code], off));
-        const details = createActionDetails(event, { reason, valid });
-        runAction(
-          () => callAction("OTPField.Root", details, (d) => action(code, d)),
-          undefined,
-          () => {
-            for (const type of COMPLETE_TYPES) addTransitionType(type);
-          },
-        );
+        // field-form.md 7.5: native constraints hold by construction; the patch gives `validate`
+        // the filtered code (the Field's `input` listener saw the browser's text before the
+        // filter's write-back). A code it refuses is not completed (conventions 3.3.1 rule 7).
+        if (validityOf(true, setEntries(fieldName, [code], off))) {
+          const details = createActionDetails(event, { reason });
+          runAction(
+            () => callAction("OTPField.Root", details, (d) => action(code, d)),
+            undefined,
+            () => {
+              for (const type of COMPLETE_TYPES) addTransitionType(type);
+            },
+          );
+        } else {
+          // Focus stays in the input. With `submitOnComplete` the submission attempt speaks.
+          showCommitError?.(!submitting);
+        }
       }
       if (!submitting) return;
       // The IME has not committed the text yet: submit at `compositionend` (design 4.1).

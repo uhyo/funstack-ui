@@ -1290,11 +1290,11 @@ The contract:
 
     A copy of `details` (`{ ...details }`) has no `reject`, as it has no `event`. The function
     does not depend on `this`: `({ reject }) => …` works.
-11. **With `details.valid`** (2.2). The two compose into the two things an inline-save action
-    can do with an invalid value: `if (!details.valid) return;` keeps what the user entered in
-    the control and saves nothing (the Field shows why); `if (!details.valid) return
-    details.reject();` puts the saved value back. Invalid typed text never reaches an action
-    (3.3.1).
+11. **With `details.valid`** (2.2; change actions only, a commit action is never called with an
+    invalid value, 3.3.1). The two compose into the two things a change action that saves can do
+    with an invalid value: `if (!details.valid) return;` keeps what the user entered in the
+    control and saves nothing (the Field shows why); `if (!details.valid) return
+    details.reject();` puts the saved value back.
 12. **No state for it.** There is no `data-rejected`, no `state.error` and no error object held
     by the library: the action that calls `reject()` is the one that shows the message.
 13. **It always means "roll back"**, on the draft controls too: `reject()` on a TextField or a
@@ -1384,7 +1384,7 @@ The contract:
    - The user changed the text: a blur or the commit key commits it, as any draft.
    - The text is unchanged and the user presses **the commit key**: the same text is
      dispatched again. This is the retry. (An unchanged *invalid* kept draft is not dispatched
-     again, 3.3.1 rule 5: invalid text stays invalid, a failed save often does not stay
+     again, 3.3.1 rule 6: invalid text stays invalid, a failed save often does not stay
      failed.)
    - The text is unchanged and the field **loses focus**: nothing is dispatched and the draft
      stays. Tabbing through a form, or clicking into the field and out, must not run a failing
@@ -1392,7 +1392,7 @@ The contract:
    - The library never tries again by itself: every dispatch is a key press or an edit of the
      user's, so there is no loop. The commit key followed by a blur is one dispatch (the
      commit cleared the draft). There is no part or method that commits from outside.
-8. **What ends it** is what ends any kept draft (3.3.1 rule 4); the `unsaved` mark stays
+8. **What ends it** is what ends any kept draft (3.3.1 rule 5); the `unsaved` mark stays
    through an edit (3.3.1 rule 9). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop
    the draft: an application that makes a field read-only while it holds unsaved text discards
@@ -2187,12 +2187,17 @@ what the user (or the browser) entered, as a kept draft.
    an invalid value is a commit attempt: the Field shows its error as after a submission
    attempt, also for the commit key, where there was no blur, and with a `Field.Error` mounted
    it speaks the message on the control (`ariaNotify`), since focus is already there. A blur
-   shows the error and speaks nothing, as before (field-form.md 4.2). Outside a Field the
+   shows the error and speaks nothing, as before (field-form.md 4.2).
+   A step or a Slider gesture speaks it when the error appears, not again at each step from
+   there, and leaves focus where it is. A `"platform"` commit is no attempt: right after a form
+   reset the Field shows no error, as for any reset field. Outside a Field the
    marks are `data-unsaved` and the browser's pseudo-classes.
 5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
    marked unsaved, rule 9); Escape (reverts to the saved value, as for any draft); a later
    commit that is dispatched; a step (NumberField: the draft is its base, as always); a form
-   reset to a valid value; `disabled` or `readOnly` turning on.
+   reset to a valid value; `disabled` or `readOnly` turning on; a controlled parent that adopts
+   the number of a step or a Slider gesture (the value is the parent's then, and nothing is
+   unsaved).
 6. **A commit of a kept draft that has not changed and is still invalid does nothing more.** If it
    has become valid meanwhile (another field changed, a prop changed) it is a normal commit.
    (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
@@ -4975,9 +4980,8 @@ fact handler, so in library mode none has a `"fact"` entry.
   press, a NumberField's edit or held step button, a TextField's edit from the first keystroke
   to the blur or the commit key. The steps (`valueChangeAction` of Slider and NumberField) have
   no entry, and neither has the `"dismiss"` step that reverts a rejected commit.
-- **A commit that writes nothing is still one entry**: the commit of an invalid typed draft
-  (3.3.1) calls the commit action and keeps the draft, so it is logged, also on a control with
-  no commit action (the action would be called).
+- **A commit of an invalid value has no entry** (3.3.1): nothing is dispatched, with or without a
+  commit action.
 - **Two states, two entries.** A pick in a Combobox that closes its popup is a `value` request
   and an `open` request; a `Menu.CheckboxItem` that closes its menu is a `checked` request and
   the menu's `open` request. A Tree row logs `open` and `value` apart.

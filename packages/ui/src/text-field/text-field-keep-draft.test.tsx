@@ -1,5 +1,5 @@
 // TextField `details.keepDraft()` (#300; design/components/text-field.md 5 and 14, the
-// `keepDraft()` and "Inside a Field, `keepDraft(message)`" rows; conventions 2.4.2, 3.3.1 rule 11).
+// `keepDraft()` and "Inside a Field, `keepDraft(message)`" rows; conventions 2.4.2, 3.3.1 rule 9).
 // The browser rows (real keys, the caret, `tooShort` after the settle, a form submitted while
 // unsaved) are in text-field.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -492,34 +492,29 @@ describe("TextField: details.keepDraft() per mode (#300)", () => {
     expect(field().value).toBe("From elsewhere");
   });
 
-  it("valid: false, uncontrolled: as a bare return (kept, unsaved); controlled: the draft is kept", async () => {
+  it("invalid text never reaches the action: kept and unsaved from the commit on, in both modes", async () => {
     for (const mode of ["uncontrolled", "controlled"] as const) {
       const action = vi.fn<Fn>(keep);
       const { unmount } = render(<Notes mode={mode} action={action} required />);
       typeText("");
       blur();
       await flushMicrotasks(2);
-      expect(action.mock.calls[0]![1].valid).toBe(false);
       expect(field().value).toBe("");
       expectUnsaved(true);
       // Invalid and unchanged: neither a blur nor the key dispatches it again (3.3.1 rule 5).
       key("Enter");
       blur();
       await flushMicrotasks(2);
-      expect(action).toHaveBeenCalledTimes(1);
+      expect(action).not.toHaveBeenCalled();
       unmount();
     }
   });
 
-  it("an invalid kept draft carries data-unsaved from the settle, through an edit, until it ends", async () => {
-    const d = deferred();
-    render(<Notes mode="uncontrolled" action={() => d.promise} minLength={3} pattern=".{3,}" />);
+  it("an invalid kept draft carries data-unsaved from its commit, through an edit, until it ends", async () => {
+    render(<Notes mode="uncontrolled" action={() => {}} minLength={3} pattern=".{3,}" />);
     typeText("ab");
     blur();
-    // Pending: not yet.
-    expectPending(field());
-    expectUnsaved(false);
-    await act(async () => d.resolve());
+    expectNotPending(field());
     expectUnsaved(true);
     typeText("abc");
     expectUnsaved(true);
@@ -574,8 +569,8 @@ describe("TextField: details.keepDraft() per mode (#300)", () => {
     await flushMicrotasks(2);
     expect(typeof seen!.keepDraft).toBe("function");
     expect("keepDraft" in seen!).toBe(true);
-    expect(Object.keys(seen!)).toEqual(["reason", "valid"]);
-    expect(JSON.stringify(seen)).toBe('{"reason":"activate","valid":true}');
+    expect(Object.keys(seen!)).toEqual(["reason"]);
+    expect(JSON.stringify(seen)).toBe('{"reason":"activate"}');
   });
 });
 
@@ -728,7 +723,6 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
     key("Enter");
     expect(screen.queryByTestId("error")).toBeNull();
     // The retry's `valid` does not see the message.
-    expect(action.mock.calls[1]![1].valid).toBe(true);
     await act(async () => d.resolve());
     await flushMicrotasks(2);
     expect(screen.getByTestId("error")).toHaveTextContent("Second");
@@ -809,7 +803,7 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
 
   it("with a :user-invalid text as well: both messages, the refusal first", async () => {
     let state: string[] = [];
-    render(
+    const ui = (pattern?: string) => (
       <form data-testid="form">
         <Field.Root
           name="title"
@@ -821,17 +815,19 @@ describe("TextField: keepDraft(message) inside a Field (#300)", () => {
           <Field.Label>Title</Field.Label>
           <TextField
             defaultValue="Plan"
-            pattern=".{3,}"
+            pattern={pattern}
             valueCommitAction={async (_n, details) => details.keepDraft("Not saved")}
           />
         </Field.Root>
-      </form>,
+      </form>
     );
-    // Controlled-like invalid text the action keeps: a submission attempt makes it
-    // `:user-invalid` (jsdom's synthetic typing and blur do not).
+    const { rerender } = render(ui());
+    // Valid text the action refused, then a constraint that it no longer meets: a submission
+    // attempt makes it `:user-invalid` (jsdom's synthetic typing and blur do not).
     typeText("ab");
     blur();
     await flushMicrotasks(2);
+    rerender(ui(".{3,}"));
     act(() => {
       (screen.getByTestId("form") as HTMLFormElement).requestSubmit();
     });
@@ -869,10 +865,7 @@ describe("TextField: keepDraft(message) after the control left its Field (#300)"
 
   const host = () => screen.getByTestId("host");
 
-  for (const [name, text, required] of [
-    ["a writing commit", "Report", false],
-    ["an invalid stateless commit", "", true],
-  ] as const) {
+  for (const [name, text, required] of [["a writing commit", "Report", false]] as const) {
     it(`${name}: unmounted before the settle, no message on the Field`, async () => {
       const gate = deferred();
       const action: Fn = async (_n, details) => {

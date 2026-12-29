@@ -313,13 +313,10 @@ renderBoth("NumberField: details.keepDraft() (#300)", (mode) => {
 });
 
 describe("NumberField: details.keepDraft() rows per mode (#300)", () => {
-  it("the invalid kept draft carries data-unsaved on Root and Input, from its settle", async () => {
-    const d = deferred();
-    render(<Line mode="uncontrolled" commit={() => d.promise} min={1} />);
+  it("the invalid kept draft carries data-unsaved on Root and Input, from its commit", async () => {
+    render(<Line mode="uncontrolled" commit={() => {}} min={1} />);
     typeText("0");
     blur();
-    expectUnsaved(false);
-    await act(async () => d.resolve());
     expectUnsaved(true);
     typeText("-1");
     expectUnsaved(true);
@@ -429,28 +426,6 @@ describe("NumberField: keepDraft() review rows (#300)", () => {
     expectUnsaved(false);
   });
 
-  it("an invalid stateless commit with keepDraft(m) in a Field: the message shows", async () => {
-    render(
-      <Field.Root name="qty">
-        <NumberField.Root
-          data-testid="root"
-          locale="en-US"
-          defaultValue={1}
-          min={1}
-          valueCommitAction={async (_n, details) => details.keepDraft("Not saved")}
-        >
-          <Parts />
-        </NumberField.Root>
-        <Field.Error data-testid="error" />
-      </Field.Root>,
-    );
-    typeText("0");
-    blur();
-    await flushMicrotasks(3);
-    expectUnsaved(true);
-    expect(screen.getByTestId("error").textContent).toContain("Not saved");
-  });
-
   function Host({
     show = true,
     hidden = false,
@@ -480,10 +455,7 @@ describe("NumberField: keepDraft() review rows (#300)", () => {
     );
   }
 
-  for (const [name, text] of [
-    ["a writing commit", "12"],
-    ["an invalid stateless commit", "0"],
-  ] as const) {
+  for (const [name, text] of [["a writing commit", "12"]] as const) {
     for (const leave of ["unmounted", "hidden"] as const) {
       it(`${name}, ${leave} before the settle: no message on the Field`, async () => {
         const gate = deferred();

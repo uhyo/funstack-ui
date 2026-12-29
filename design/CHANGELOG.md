@@ -26687,3 +26687,40 @@ It holds for every fact, also a part's close on a Root with `onOpenChange` alone
 both callbacks. Changed row: `call-urgent-handler.test.ts` asserted that nothing is returned.
 `dialog-close-kept` row 4 passes unchanged. `dismissal-answer.browser.test.tsx` now runs its rows for
 parents that return a promise with `onOpenChange` too.
+
+## 2026-12-29, #329: a commit action is never called with an invalid value, implemented
+
+`dev/329b-1`. As in the entry of that name above; it needed these decisions, now in the documents:
+
+- **Who shows the error** (`field-form.md` 2.2, 2.5, 7.1): a control calls the Field's new
+  `showCommitError`. In all three engines Enter on an edited, invalid input already makes `:user-invalid`
+  match; Ctrl+Enter in a textarea, a step, a drag and a completed code do not. The mark is kept per
+  element until a reset.
+- **What is spoken**: the commit key every time; a step or a Slider gesture only when the error appears
+  (a held arrow would repeat it); a blur never; an Enter that also submits once. Focus never moves.
+- **A `"platform"` commit is no attempt** (conventions 3.3.1 rule 4): the field is `data-unsaved`, but
+  an error right after the user pressed "Reset" would contradict what a reset does to
+  `:user-invalid`.
+- **A parent that adopts every step ends the kept value** (rule 5). Otherwise a kept Slider value, or
+  a kept NumberField number, would hide the parent's later values.
+- **NumberField**: the `"dismiss"` notice also when a step from a kept number lands on the saved one,
+  and none for typed text. Found on the way and fixed: a `details.reject()` that settled while the
+  user was typing again removed the new text (walkthrough 5 already said it stays).
+- **TextField**: a click on a reset button runs the library's reset step before the engine wrote the text,
+  so the validity was that of the old text. The target is written first. `details.valid` had this
+  error before.
+- **Removed**: `DispatchOptions.stateless` and `onResolve`, `commitStateless`.
+
+**Rows changed.** All of them pinned the old rule: the action called with `valid: false`, an entry in the
+event log, a pending invalid commit, `data-unsaved` only from the settle, the platform text or
+step written although invalid, the early return `if (!details.valid) return` in an action, and
+`"valid":true` in the JSON of a commit's details. `event-log-privacy` and `event-log-states` (1
+each); `details-valid.test.tsx` (TextField 5, NumberField 5, Slider 2, OTPField 2, types 1) and
+`.browser` (3); `use-controllable-action.test.tsx` (the `stateless` and `onResolve` rows
+removed); `number-field.test.tsx`, `number-field-keep-draft.test.tsx`, `text-field.test.tsx`,
+`text-field-keep-draft.test.tsx` (the rows of #220 and the stateless rows of #300) and their
+browser files; `otp-field.test.tsx` and the TextField driver (the details' JSON);
+`slider.test.tsx` (the state has `unsaved`); `slider-readonly.test.tsx` (types). In
+`number-field.browser.test.tsx` "1,5 under de-DE" gets `step={0.5}`: 1.5 is a step mismatch with the
+default step, which was committed before. New: `invalid-commit.test.tsx` and
+`invalid-commit.browser.test.tsx` in `field/`.

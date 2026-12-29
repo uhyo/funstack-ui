@@ -143,7 +143,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - **Every dispatch writes.** An invalid typed draft is not dispatched at all (conventions
   3.3.1): TextField and NumberField keep it and mark it unsaved themselves, in the event.
   `onReject` (any dispatch) runs when the action rejects, before the error is reported.
-- `dispatch(next, details, { keepDraft: true, onReject, onResolve })` (conventions 2.4.2, #300):
+- `dispatch(next, details, { keepDraft: true, onReject })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
   `reject`, served only with the opt-in, so every other action's `details.keepDraft` is
   `undefined`. `callAction` reads it at the settle with `reject()`: called, the action throws a
@@ -155,8 +155,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
   connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
   unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
-  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. `onResolve` runs when the action resolved, before the
-  uncontrolled write. A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored
   draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
   consumer's action through `callAction` again passes its own record (`useStepCommit`'s

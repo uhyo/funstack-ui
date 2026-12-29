@@ -244,14 +244,13 @@ describe("TextField secrets", () => {
     expect(entries.map((e) => e.value)).toEqual(["note"]);
   });
 
-  it("an invalid draft withholds and says nothing about its validity", async () => {
+  it("an invalid draft logs nothing", async () => {
     const user = setupUser();
     const entries: EventLogEntry[] = [];
     render(wrap(entries, <TextField aria-label="P" data-testid="input" pattern="[0-9]+" />));
     await user.type(input(), "hunter2");
     await leave(user);
-    expect(entries).toHaveLength(1);
-    expectWithheld(entries[0]!, "hunter2");
+    expect(entries).toEqual([]);
   });
 });
 

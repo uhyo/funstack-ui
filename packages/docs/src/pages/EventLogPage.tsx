@@ -305,8 +305,8 @@ export function EventLogPage() {
             Slider, NumberField and TextField log once per edit, where{" "}
             <code>valueCommitAction</code> is called.
           </strong>{" "}
-          A drag, a held button or a typed text is one entry. The steps on the way have none. A
-          commit of invalid text also has an entry.
+          A drag, a held button or a typed text is one entry. The steps on the way have none. An
+          invalid value is not saved, so it has no entry.
         </li>
         <li>
           <strong>Two states make two entries.</strong> For example, a pick in a Combobox logs its{" "}

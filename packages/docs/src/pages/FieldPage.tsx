@@ -175,51 +175,30 @@ import { Form } from "@funstack/ui/form";
         takes a function.
       </p>
 
-      <h4 id="details-valid">
-        Saving without a form: <code>details.valid</code>
-      </h4>
+      <h4 id="details-valid">Saving without a form</h4>
       <CodeBlock>{`<Field.Root name="title" required>
   <Field.Label>Title</Field.Label>
-  <TextField
-    defaultValue={task.title}
-    valueCommitAction={async (next, details) => {
-      if (!details.valid) return; // nothing saved; the error stays next to the text
-      await saveTitle(next);
-    }}
-  />
+  <TextField defaultValue={task.title} valueCommitAction={saveTitle} />
   <Field.Error />
 </Field.Root>`}</CodeBlock>
       <p>
-        A control can save its value by itself, with an action. This action gets{" "}
-        <code>details.valid</code>, which is <code>true</code> if the control is valid with the new
-        value. It covers the rules of the browser, such as <code>required</code> and{" "}
-        <code>min</code>, and the <code>validate</code> of the Field. It does not cover an error
-        from the server.
+        A control can save its value by itself, with an action. The Field's rules hold for it too:
+        the rules of the browser, such as <code>required</code> and <code>min</code>, and the{" "}
+        <code>validate</code> of the Field.
       </p>
-      <p>
-        <code>details.valid</code> exists in the value actions of all form controls, and in the{" "}
-        <code>completeAction</code> of an OTPField. Handlers such as <code>onInputValueChange</code>{" "}
-        do not have it, and neither do components that are not form controls, such as Toggle and
-        Tabs. A Server Function that you pass as the action receives it too.
-      </p>
-      <p>
-        <strong>It does not stop anything.</strong> The action is called for an invalid value too,
-        and the Field shows the error. An action that saves must check it, as above. The control
-        keeps what the user entered.
-      </p>
-      <p>What happens to an invalid value then depends on the control:</p>
       <ul>
         <li>
-          <strong>An uncontrolled TextField or NumberField</strong> keeps the typed text as a draft.
-          The saved value does not change, and a later save that fails returns to it.
+          <strong>TextField, NumberField, Slider and OTPField</strong> do not call their{" "}
+          <code>valueCommitAction</code> or <code>completeAction</code> with an invalid value. The
+          value stays on screen, and the Field shows its error at once, also after Enter. A screen
+          reader reads the error if the focus stays in the control.
         </li>
         <li>
-          <strong>Any other uncontrolled control</strong> takes the invalid value like any other.
-          For example, the user can clear a <code>required</code> checkbox.
-        </li>
-        <li>
-          <strong>A controlled component</strong> goes back to the old value if you do not{" "}
-          <a href="/concepts/action-props#adopt">adopt</a> the new one.
+          <strong>The other controls</strong>, such as Checkbox and Select, call their action for an
+          invalid value too. <code>details.valid</code> is then <code>false</code>, and an action
+          that saves must check it: <code>if (!details.valid) return;</code>. An uncontrolled
+          control keeps the value. For example, the user can clear a <code>required</code> checkbox.
+          See <a href="/concepts/action-props#details-valid">details.valid</a>.
         </li>
       </ul>
 

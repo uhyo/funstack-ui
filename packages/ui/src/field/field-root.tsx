@@ -21,6 +21,7 @@ import type {
 } from "../internal/form/field-context.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
+import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -146,6 +147,20 @@ function mirrorEquals(a: Mirror, b: Mirror): boolean {
     validityEquals(a.validity, b.validity) &&
     arraysEqual(a.messages, b.messages)
   );
+}
+
+/**
+ * Whether an Enter in `target` submits its form by the platform (implicit submission) and so runs
+ * constraint validation. With Ctrl or Cmd the engines differ, which `collectInvalid` allows for.
+ */
+function submitsForm(target: HTMLElement, key: KeyboardEvent): boolean {
+  if (key.ctrlKey || key.metaKey || key.defaultPrevented) return false;
+  const form = target.tagName === "INPUT" ? (target as HTMLInputElement).form : null;
+  if (form === null || form.noValidate) return false;
+  const button = [...form.elements].find((element): element is HTMLButtonElement =>
+    element.matches("button[type=submit], button:not([type]), input[type=submit]"),
+  );
+  return button !== undefined && !button.disabled && !button.formNoValidate;
 }
 
 /**
@@ -297,6 +312,12 @@ export function FieldRoot({
   const mirrorRef = useRef<Mirror>(INITIAL_MIRROR);
   /** jsdom fallback for `:user-invalid` (design 2.2): `invalid` fired, cleared by a reset. */
   const attempted = useRef(false);
+  /**
+   * The element whose invalid value the user committed (conventions 3.3.1 rule 4): shown from then
+   * on as after a submission attempt, until a reset. `:user-invalid` does not match for it
+   * everywhere: for Ctrl+Enter in a textarea, a step or a drag, for example.
+   */
+  const commitAttempted = useRef<ValidatableElement | null>(null);
   /** The element the slot was last written on (a group's first member can change). */
   const slotElement = useRef<ValidatableElement | null>(null);
 
@@ -370,10 +391,15 @@ export function FieldRoot({
       const { el, surface, formData, custom, showServer } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
-      if (options.reset === true) attempted.current = false;
-      const userInvalid = supportsUserInvalid()
-        ? (surface ?? el).matches(":user-invalid")
-        : attempted.current && !el.validity.valid;
+      if (options.reset === true) {
+        attempted.current = false;
+        commitAttempted.current = null;
+      }
+      const userInvalid =
+        (commitAttempted.current === el && !el.validity.valid) ||
+        (supportsUserInvalid()
+          ? (surface ?? el).matches(":user-invalid")
+          : attempted.current && !el.validity.valid);
       const validity = snapshotValidity(el.validity);
       const messages = validity.valid
         ? NONE
@@ -601,12 +627,30 @@ export function FieldRoot({
   const reportRefusal = useCallback((message: string | undefined) => {
     setRefusal(message === "" ? undefined : message);
   }, []);
-  const constraintMessages = serverShown
-    ? serverMessages
-    : mirror.userInvalid
-      ? mirror.messages
-      : NONE;
-  const invalid = mirror.userInvalid || serverShown || refusal !== undefined;
+  // A control that left (unmounted, hidden) takes its error with it.
+  const userInvalid = mirror.userInvalid && control !== null;
+  const showCommitError = useCallback(
+    (speak: KeyboardEvent | boolean) => {
+      const registration = controlRef.current;
+      if (registration === null) return;
+      commitAttempted.current = validityTarget(registration);
+      const messages = refresh();
+      if (speak === false || errorCount.current === 0) return;
+      const target = focusTargetOf(registration.element);
+      if (target === null) return;
+      const message = messages.join(" ");
+      // A step or a completed code: focus is left where it is, a pressed button's included.
+      if (speak === true || target.ownerDocument.activeElement !== target) {
+        announce(target, message);
+        return;
+      }
+      // The submission attempt that follows speaks for the whole form (design 2.5).
+      if (!submitsForm(target, speak)) collectInvalid(target, message, commitAttempted);
+    },
+    [refresh, errorCount],
+  );
+  const constraintMessages = serverShown ? serverMessages : userInvalid ? mirror.messages : NONE;
+  const invalid = userInvalid || serverShown || refusal !== undefined;
   const messages = useMemo(
     () => (refusal === undefined ? constraintMessages : [refusal, ...constraintMessages]),
     [refusal, constraintMessages],
@@ -657,6 +701,7 @@ export function FieldRoot({
       notifyChange,
       validateNext,
       reportRefusal,
+      showCommitError,
     }),
     [
       ids,
@@ -675,6 +720,7 @@ export function FieldRoot({
       notifyChange,
       validateNext,
       reportRefusal,
+      showCommitError,
     ],
   );
 

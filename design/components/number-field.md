@@ -158,7 +158,7 @@ is emitted for a `<button>` only); `Root` any element. Library-controlled attrib
 | State | Owner | Kind | Lane | Library-owned or browser-owned |
 | --- | --- | --- | --- | --- |
 | `value` (committed, optimistic) | Root, `useControllableAction<number \| null>` with `valueCommitAction` as its action | the number the field holds | **transition** (optimistic through `useOptimistic`) | Library-owned; residual browser paths: text typed before hydration and Firefox restoration (mount reconciliation), form reset. Uncontrolled state is written when a gesture's commit resolves (2.3). |
-| `draft` | Root, `useState<string \| null>` | the text the user is editing, `null` when the input shows the formatted value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action: it is not a number until it is parsed. Cleared by every commit of a valid typed value, every step, a reset and a rollback; an uncontrolled commit of an invalid typed value keeps it, and a commit action that throws or calls `details.keepDraft()` gets it back when it settles (4.1). While a commit has left it in the field it is a kept draft and `state.unsaved` is `true` (conventions 3.3.1 rule 11). |
+| `draft` | Root, `useState<string \| null>` | the text the user is editing, `null` when the input shows the formatted value | **urgent** (written in the `input` event) | Library-owned, internal: the text of a controlled text input, which React requires to be urgent (conventions 2.6). Not controllable, no action: it is not a number until it is parsed. Cleared by every commit of a valid typed value, every step, a reset and a rollback; a commit of an invalid value keeps it (or puts the stepped number there), and a commit action that throws or calls `details.keepDraft()` gets it back when it settles (4.1). While a commit has left it in the field it is a kept draft and `state.unsaved` is `true` (conventions 3.3.1 rule 9). |
 | `live` | Root, `useState<{ value: number \| null } \| null>` (boxed: `null` is a value) plus a ref | the value the current gesture has reached | **urgent** | Library-owned, internal (Slider 2.2): the value under a held button or the value a key press produced, before anything has committed. Shown while `held`. |
 | step transition | Root, `useActionTrigger` | `valueChangeAction` in flight | transition | One `run` per step; every run's rejection is reported (conventions 2.4). |
 | `hold` | Root, `useState<"increment" \| "decrement" \| null>` | a button is held (pointer captured, timers running) | urgent | Internal; not exposed (`:active` on the button is the platform's). |
@@ -278,13 +278,20 @@ The paths:
 - Typed text (`commitDraft(event)`): the draft is parsed (5.3). Unparsable, or equal to the
   shown value: the draft is cleared and nothing is dispatched (the input re-formats the value).
   Otherwise a gesture opens at the shown value, then `step(parsed, "input", "activate", event)`
-  and `commit("input", …)`.
+  and `commit("input", …)`. An invalid number stops before the gesture: it stays the draft (4.1).
 - A key, a wheel event, a click activation: the base is resolved first (an open draft is parsed
   and cleared), a gesture opens at the shown value, then one `step` from the base and one
   `commit`.
 - A hold: at the press the base is resolved and a gesture opens at the shown value with `live`
   set to it (a press whose first tick steps nothing shows the current value); a `step` per tick,
   `commit` at the release.
+- A commit of an invalid number (steps, a platform change) dispatches nothing: `live` is dropped,
+  the draft becomes `format(next)` and the hidden input keeps `next` (4.1). A gesture from a kept
+  draft whose first step lands on the shown value is no step: the draft ends there with the
+  `"dismiss"` notice. A step from an invalid kept number that is at the bound already does
+  nothing.
+- A `"dismiss"` revert that arrives while the user is typing again leaves their draft (walkthrough
+  5): only the hidden input and the preview channel go back.
 - The wrapped commit action is Slider's: on a `details.reject()` in uncontrolled mode, for the
   latest commit only, `await undefined` (leave the transition, conventions 2.6), then
   `step(committed, null, "dismiss", undefined)`, then rethrow. A commit that threw or was
@@ -325,8 +332,6 @@ export interface NumberFieldValueChangeDetails extends ActionDetails {
 
 /** The details of `valueCommitAction`: a type of its own, as Slider's (conventions 9.4). Never `"dismiss"`. The action's `details` also has `reject` and `keepDraft` (conventions 2.4.1, 2.4.2), which are not members of this type. */
 export interface NumberFieldValueCommitDetails extends ActionDetails {
-  /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
-  readonly valid: boolean;
   readonly reason: ChangeReason;                       // "activate" | "platform"
   readonly source: NumberFieldSource | null;
 }
@@ -528,6 +533,10 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
     browser's message, `:user-invalid`, a Field's error and a form submission all follow the
     text on screen. When the kept draft ends, the hidden input returns to the shown value.
   - a second blur or Enter on the unchanged, still invalid draft dispatches nothing;
+  - a Field shows its error and speaks it (conventions 3.3.1 rule 4, field-form.md 2.2). A key,
+    a button or the wheel announces the number first (8.3), as for a commit;
+  - a parent that adopts every step holds the number itself: the draft ends, nothing is unsaved,
+    and the field follows the parent's next value;
   - Escape reverts it (4.2); a step uses it as the base and replaces it (5.5); a valid typed
     value commits normally; a reset, `disabled` or `readOnly` drops it;
   - `valueChangeAction` never heard a typed number, so the end of its kept draft sends no
@@ -538,7 +547,7 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
     heard those numbers, so the end of such a kept draft sends it one `"dismiss"` step;
   - the Root and the Input carry `data-unsaved` from that commit, through an edit of the kept
     draft, until the draft is cleared (conventions 3.3.1 rule 9). A later commit that fails
-    therefore rolls back to the saved number, not to the invalid one. 
+    therefore rolls back to the saved number, not to the invalid one.
 - The rounding of 5.4 applies before the comparison with the shown value and before the
   dispatch.
 

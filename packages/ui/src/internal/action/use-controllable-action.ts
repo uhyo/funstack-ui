@@ -170,33 +170,19 @@ export interface DispatchOptions {
   /** Adopt `next` whole instead of applying `reducer` (see `dispatch`). Default `false`. */
   readonly whole?: boolean | undefined;
   /**
-   * Run the action and write no state (conventions 3.3.1, an invalid typed draft): no transition
-   * types, no optimistic value, no uncontrolled commit, not the in-flight intent
-   * (`latestInFlight`), no burst entry. It counts for `pending`, but it does not advance the guard
-   * of the uncontrolled write: a writing dispatch still in flight commits when it resolves. Default `false`.
-   */
-  readonly stateless?: boolean | undefined;
-  /**
    * The action's `details` gets `keepDraft` (conventions 2.4.2): the commit of a draft control
-   * (TextField, NumberField), writing or stateless. A `keepDraft()` call, a throw and a rejection
+   * (TextField, NumberField). A `keepDraft()` call, a throw and a rejection
    * all keep the text (`onReject` with `keptDraft: true`). Default `false`: every other action's `details.keepDraft`
    * is `undefined`.
    */
   readonly keepDraft?: boolean | undefined;
   /**
    * Called when the action rejects (a throw, `details.reject()` or `details.keepDraft()`),
-   * before the error is reported. The caller drops what it
-   * kept for the dispatch (a stateless dispatch's kept draft, conventions 3.3.1 rule 6), or puts
-   * the dispatched text back as a kept draft (`refusal.keptDraft`, 2.4.2). `refusal.latest`:
+   * before the error is reported. The caller puts the dispatched text
+   * back as a kept draft (`refusal.keptDraft`, conventions 2.4.2). `refusal.latest`:
    * this dispatch is still the latest one (2.5: only the latest one's `keepDraft()` acts).
    */
   readonly onReject?: ((refusal: Refusal) => void) | undefined;
-  /**
-   * Called when the action resolves (no throw, no `reject()`, no `keepDraft()`), before the
-   * uncontrolled write. The caller marks what the dispatch kept (a stateless dispatch's kept
-   * draft is `unsaved` from its settle, conventions 3.3.1 rule 11).
-   */
-  readonly onResolve?: (() => void) | undefined;
 }
 
 /** What `DispatchOptions.onReject` is told about the rejection. Internal. */
@@ -453,10 +439,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   const committedWritten = useLatest(written);
   const urgentIntent = useRef<{ readonly next: T; readonly serial: number } | null>(null);
   const urgentSerial = useRef(0);
-  /** The latest dispatch, stateless ones included: only its refusal acts (`Refusal.latest`). */
+  /** The latest dispatch: only it writes uncontrolled state, only its refusal acts. */
   const latest = useRef(0);
-  /** The latest writing dispatch, for the uncontrolled write (stateless ones excluded). */
-  const latestWrite = useRef(0);
   const inFlight = useRef<{ count: number; next: T | undefined }>({ count: 0, next: undefined });
   /** The uncontrolled reducer-mode dispatches of the current burst (overlapping), in order. */
   const burst = useRef<BurstEntry<T, Details>[]>([]);
@@ -512,9 +496,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   const dispatch = useCallback(
     (next: T, details: Details, options?: DispatchOptions): void => {
       const whole = options?.whole ?? false;
-      const stateless = options?.stateless ?? false;
       const onReject = options?.onReject;
-      const onResolve = options?.onResolve;
       const keepDraft: KeepDraftRecord | undefined = options?.keepDraft
         ? { message: undefined }
         : undefined;
@@ -534,17 +516,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       } = props.current;
 
       // Conventions 16.4: every dispatch is where the action is or would be called, so this one
-      // emit covers the urgent path, the awaited path and a stateless dispatch. Before the path
+      // emit covers every path. Before the path
       // is taken: the entry comes before the action, outside its transition.
       if (eventLog !== null && log !== undefined) emitRequest(eventLog, log, next, details);
 
-      // A stateless dispatch with no action (conventions 3.3.1 rule 10): nothing to run, nothing
-      // to write, nothing to show pending. A transition with nothing in it would only be held by
-      // any action pending elsewhere.
-      if (stateless && action === undefined) return;
-
       const id = ++latest.current;
-      const writeId = stateless ? null : ++latestWrite.current;
       const dispatchEpoch = dropEpochRef.current;
 
       /**
@@ -568,7 +544,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           return;
         }
         // Set, when the action dispatched on this owner itself: that dispatch is the newer one.
-        const superseded = writeId !== latestWrite.current;
+        const superseded = id !== latest.current;
         if (reducer && (!whole || superseded)) {
           const change = { id, next, details, whole };
           const idle =
@@ -606,14 +582,12 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         return;
       }
 
-      if (!stateless) {
-        inFlight.current.count += 1;
-        inFlight.current.next = next;
-      }
+      inFlight.current.count += 1;
+      inFlight.current.next = next;
       /** Uncontrolled with a reducer: committed from the burst once every dispatch settled. */
       let entry: BurstEntry<T, Details> | null = null;
       const joinBurst = (): void => {
-        if (stateless || isControlled || !reducer) return;
+        if (isControlled || !reducer) return;
         entry = { id, next, details, whole, resolved: false };
         burst.current.push(entry);
       };
@@ -647,18 +621,16 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
             result = call();
           } catch (error) {
             close();
-            if (!stateless) leave();
+            leave();
             rejected(error);
             return undefined;
           }
           if (result !== undefined) return result;
           // No promise: nothing to await, so nothing is pending and the value is written now.
           close();
-          onResolve?.();
-          if (stateless) return undefined;
           leave();
           // Single-valued: not over the value of a dispatch that the action made on this owner.
-          if (reducer || writeId === latestWrite.current) writeNow();
+          if (reducer || id === latest.current) writeNow();
           return undefined;
         });
         if (result === undefined) return;
@@ -669,27 +641,23 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 
       // The transition path, and the event path once the action returned a promise.
       const run = async (): Promise<void> => {
-        if (!stateless) {
-          for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
-          // Not over the newer value of a dispatch that the action made on this owner.
-          if (reducer || writeId === latestWrite.current) {
-            addPatch({ id, next, details, epoch: dispatchEpoch, whole });
-          }
+        for (const type of transitionTypes?.(next, prev, details) ?? []) addTransitionType(type);
+        // Not over the newer value of a dispatch that the action made on this owner.
+        if (reducer || id === latest.current) {
+          addPatch({ id, next, details, epoch: dispatchEpoch, whole });
         }
         try {
           await (called === null ? call() : called.result);
         } catch (error) {
-          if (!stateless) settle();
+          settle();
           // The transition itself resolves, so React rolls the optimistic value back and no
           // boundary shows.
           rejected(error);
           return;
         }
-        onResolve?.();
-        if (stateless) return;
         if (entry) entry.resolved = true;
         settle();
-        if (!isControlled && !entry && writeId === latestWrite.current) {
+        if (!isControlled && !entry && id === latest.current) {
           startTransition(() => setInternal(settled(next)));
         }
       };
@@ -720,7 +688,6 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       // Supersede: no dispatch in flight is the latest any more, so none commits.
       // Their settles still count down `inFlight`.
       latest.current += 1;
-      latestWrite.current += 1;
       if (inFlight.current.count > 0) inFlight.current.next = next;
       // An urgent write no commit contains yet stops being the intent: the fact is the intent
       // now. Same serial, so it is dropped with that write's commit.

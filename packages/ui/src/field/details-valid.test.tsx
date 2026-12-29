@@ -550,15 +550,11 @@ describe("details.valid: Combobox (computed)", () => {
   });
 });
 
-describe("details.valid: TextField", () => {
+describe("a commit action and validity: TextField", () => {
   const field = () => screen.getByRole("textbox") as HTMLInputElement;
 
-  it("the dogfood case: required, clear, Enter gives false; an early return saves nothing", async () => {
-    const save = vi.fn();
-    const action = vi.fn(async (next: string, details: TextFieldValueCommitDetails) => {
-      if (!details.valid) return;
-      save(next);
-    });
+  it("the dogfood case: required, clear, Enter saves nothing, with no check in the action", async () => {
+    const action = vi.fn(async (_next: string, _details: TextFieldValueCommitDetails) => {});
     render(
       <Field.Root name="title" required>
         <Field.Label>Title</Field.Label>
@@ -570,15 +566,14 @@ describe("details.valid: TextField", () => {
     await user.clear(field());
     await user.keyboard("{Enter}");
     await flushTasks(2);
-    expect(valids(action)).toEqual([false]);
-    expect(save).not.toHaveBeenCalled();
-    // Uncontrolled: the text stays as a draft (#220, conventions 3.3.1), invalid.
+    expect(action).not.toHaveBeenCalled();
+    // The text stays as a draft (#220, conventions 3.3.1), invalid.
     expect(field().value).toBe("");
     expect(field().validity.valid).toBe(false);
     await user.type(field(), "Chores{Enter}");
     await flushTasks(2);
-    expect(valids(action)).toEqual([false, true]);
-    expect(save).toHaveBeenCalledExactlyOnceWith("Chores");
+    expect(action).toHaveBeenCalledExactlyOnceWith("Chores", expect.anything());
+    expect(action.mock.calls[0]![1]).not.toHaveProperty("valid");
   });
 
   it("pattern, and a blur commit", async () => {
@@ -587,9 +582,13 @@ describe("details.valid: TextField", () => {
     const user = setupUser();
     await user.type(field(), "ABC");
     await user.tab();
-    expect(lastDetails<TextFieldValueCommitDetails>(action).event?.type).toBe("focusout");
-    expect(valids(action)).toEqual([false]);
+    expect(action).not.toHaveBeenCalled();
     expect(field().validity.valid).toBe(false);
+    await user.clear(field());
+    await user.type(field(), "abc");
+    await user.tab();
+    expect(lastDetails<TextFieldValueCommitDetails>(action).event?.type).toBe("focusout");
+    expect(action).toHaveBeenCalledTimes(1);
   });
 
   it("validate inside a Field", async () => {
@@ -607,7 +606,7 @@ describe("details.valid: TextField", () => {
     await user.tab();
     await user.type(field(), "x");
     await user.tab();
-    expect(valids(action)).toEqual([false, true]);
+    expect(action).toHaveBeenCalledExactlyOnceWith("takenx", expect.anything());
   });
 
   it("a textarea commit (Ctrl+Enter)", async () => {
@@ -624,10 +623,12 @@ describe("details.valid: TextField", () => {
     const user = setupUser();
     await user.clear(field());
     await user.keyboard("{Control>}{Enter}{/Control}");
-    expect(valids(action)).toEqual([false]);
+    expect(action).not.toHaveBeenCalled();
+    await user.keyboard("Two{Control>}{Enter}{/Control}");
+    expect(action).toHaveBeenCalledExactlyOnceWith("Two", expect.anything());
   });
 
-  it("a reset (platform) carries it", async () => {
+  it("a reset (platform) to an invalid text calls nothing", async () => {
     const action = vi.fn();
     render(
       <InForm>
@@ -638,13 +639,13 @@ describe("details.valid: TextField", () => {
     await user.type(field(), "abc");
     await user.tab();
     await resetForm();
-    expect(lastDetails<TextFieldValueCommitDetails>(action).reason).toBe("platform");
-    expect(valids(action)).toEqual([true, false]);
+    expect(action).toHaveBeenCalledExactlyOnceWith("abc", expect.anything());
+    expect(field().value).toBe("");
   });
 });
 
 describe("details.valid: NumberField", () => {
-  it("a typed 0 with min={1}: false on both actions (comparison row on the hidden input)", () => {
+  it("a typed 0 with min={1}: neither action is called; the hidden input is invalid", () => {
     const change = vi.fn();
     const commit = vi.fn();
     render(
@@ -663,14 +664,14 @@ describe("details.valid: NumberField", () => {
     );
     typeText("0");
     blur();
-    expect(commit.mock.calls[0]![0]).toBe(0);
-    expect(valids(commit)).toEqual([false]);
-    expect(valids(change)).toEqual([false]);
+    expect(commit).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
     expect(hidden().validity.valid).toBe(false);
     expect(hidden().validity.rangeUnderflow).toBe(true);
   });
 
-  it("a step clamps (true for range) but validate can make it false", () => {
+  it("a step clamps (true for range) but validate can make it false: the step is heard, not committed", () => {
+    const change = vi.fn();
     const commit = vi.fn();
     render(
       <InForm>
@@ -680,6 +681,7 @@ describe("details.valid: NumberField", () => {
             max={6}
             defaultValue={5}
             locale="en-US"
+            valueChangeAction={change}
             valueCommitAction={commit}
           >
             <Parts />
@@ -690,11 +692,18 @@ describe("details.valid: NumberField", () => {
     key("ArrowUp");
     key("ArrowUp");
     key("ArrowDown");
-    expect(commit.mock.calls.map((c) => c[0])).toEqual([6, 5]);
-    expect(valids(commit)).toEqual([false, true]);
+    // Back to the saved 5: nothing to commit.
+    expect(commit).not.toHaveBeenCalled();
+    expect(
+      change.mock.calls.map((c) => [c[0], (c[1] as NumberFieldValueChangeDetails).reason]),
+    ).toEqual([
+      [6, "activate"],
+      [5, "dismiss"],
+    ]);
+    expect(valids(change)).toEqual([false, true]);
   });
 
-  it("empty with required: false; unparsable text dispatches nothing", () => {
+  it("empty with required, and unparsable text, dispatch nothing", () => {
     const commit = vi.fn();
     render(
       <InForm>
@@ -714,8 +723,7 @@ describe("details.valid: NumberField", () => {
     expect(commit).not.toHaveBeenCalled();
     typeText("");
     blur();
-    expect(commit.mock.calls[0]![0]).toBeNull();
-    expect(valids(commit)).toEqual([false]);
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("a controlled parent that does not adopt: the hidden input returns to the shown value", async () => {
@@ -727,9 +735,10 @@ describe("details.valid: NumberField", () => {
         </NumberField.Root>
       </InForm>,
     );
-    typeText("0");
+    typeText("8");
     blur();
-    expect(valids(commit)).toEqual([false]);
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(hidden().value).toBe("8");
     await act(async () => {
       await flushTasks(2);
     });
@@ -757,7 +766,7 @@ describe("details.valid: NumberField", () => {
         </NumberField.Root>
       </ErrorWatch>,
     );
-    typeText("0");
+    typeText("8");
     blur();
     await act(async () => {
       await flushTasks(3);
@@ -772,7 +781,7 @@ describe("details.valid: NumberField", () => {
     commit.mockImplementation(async () => {
       throw new Error("no");
     });
-    typeText("0");
+    typeText("8");
     blur();
     await act(async () => {
       await flushTasks(3);
@@ -785,9 +794,9 @@ describe("details.valid: NumberField", () => {
 
 describe("details.valid: Slider", () => {
   it("true without validate", () => {
-    const commit = vi.fn();
+    const change = vi.fn();
     render(
-      <Slider.Root name="volume" defaultValue={40} valueCommitAction={commit}>
+      <Slider.Root name="volume" defaultValue={40} valueChangeAction={change}>
         <Slider.Label>Volume</Slider.Label>
         <Slider.Track>
           <Slider.Thumb index={0} data-testid="thumb-0" />
@@ -795,10 +804,10 @@ describe("details.valid: Slider", () => {
       </Slider.Root>,
     );
     pressThumb(thumbInput(0), 41);
-    expect(valids(commit)).toEqual([true]);
+    expect(valids(change)).toEqual([true]);
   });
 
-  it("two thumbs: the narrow-the-range rule gives false on both actions", () => {
+  it("two thumbs: the narrow-the-range rule gives false on the step, and no commit", () => {
     const change = vi.fn();
     const commit = vi.fn();
     render(
@@ -826,18 +835,19 @@ describe("details.valid: Slider", () => {
     );
     pressThumb(thumbInput(0), 40);
     expect(valids(change)).toEqual([false]);
-    expect(valids(commit)).toEqual([false]);
+    expect(commit).not.toHaveBeenCalled();
     pressThumb(thumbInput(0), 25);
-    expect(valids(commit)).toEqual([false, true]);
+    expect(valids(change)).toEqual([false, true]);
+    expect(commit).toHaveBeenCalledExactlyOnceWith([25, 80], expect.anything());
     // Comparison row: the Field's slot is on the first thumb.
     expect(thumbInput(0).validity.valid).toBe(true);
   });
 });
 
-describe("details.valid: OTPField", () => {
+describe("a commit action and validity: OTPField", () => {
   const otp = () => screen.getByRole("textbox") as HTMLInputElement;
 
-  it("completeAction: true without validate", async () => {
+  it("completeAction runs without validate; its details have no valid", async () => {
     const complete = vi.fn();
     render(
       <OTPField.Root length={4} completeAction={complete}>
@@ -847,10 +857,11 @@ describe("details.valid: OTPField", () => {
     const user = setupUser();
     await user.click(otp());
     await user.keyboard("1234");
-    expect(valids(complete)).toEqual([true]);
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete.mock.calls[0]![1]).not.toHaveProperty("valid");
   });
 
-  it("validate rejecting the code gives false, and validate received the filtered code", async () => {
+  it("validate rejecting the code: not completed, and validate received the filtered code", async () => {
     const complete = vi.fn();
     const seen: string[] = [];
     render(
@@ -872,13 +883,13 @@ describe("details.valid: OTPField", () => {
     const user = setupUser();
     await user.click(otp());
     await user.paste("12-34");
-    expect(complete.mock.calls[0]![0]).toBe("1234");
-    expect(valids(complete)).toEqual([false]);
+    expect(otp().value).toBe("1234");
+    expect(complete).not.toHaveBeenCalled();
     expect(seen).toContain("1234");
   });
 });
 
-// The limit of #220 (conventions 3.3.1, "Why not the other controls"): a control with no draft
+// The limit of #220 (conventions 3.3.1, "Why not the change actions"): a control with no draft
 // writes an invalid value that resolves, as before, and a later rejection returns to it.
 describe("details.valid: an invalid value is written where there is no draft", () => {
   it("Checkbox: required, unchecked with an early return stays unchecked; a rejected check shows unchecked", async () => {
@@ -949,7 +960,7 @@ describe("details.valid: an invalid value is written where there is no draft", (
 });
 
 describe("details.valid: types", () => {
-  it("every value action's details type has readonly valid: boolean", () => {
+  it("every change action's details type has readonly valid: boolean; no commit action's has", () => {
     expectTypeOf<CheckboxCheckedChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<SwitchCheckedChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<RadioGroupValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
@@ -958,12 +969,12 @@ describe("details.valid: types", () => {
     expectTypeOf<MultiSelectValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<ComboboxValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<ComboboxMultipleValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<TextFieldValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<NumberFieldValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<NumberFieldValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<SliderValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<SliderValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<OTPFieldCompleteDetails["valid"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<TextFieldValueCommitDetails>().not.toHaveProperty("valid");
+    expectTypeOf<NumberFieldValueCommitDetails>().not.toHaveProperty("valid");
+    expectTypeOf<SliderValueCommitDetails>().not.toHaveProperty("valid");
+    expectTypeOf<OTPFieldCompleteDetails>().not.toHaveProperty("valid");
     // Not on handlers (conventions 2.2).
     expectTypeOf<OTPFieldValueChangeDetails>().not.toHaveProperty("valid");
   });

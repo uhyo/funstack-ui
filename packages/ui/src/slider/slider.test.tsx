@@ -432,6 +432,7 @@ describe("Slider", () => {
         disabled: true,
         readOnly: false,
         invalid: false,
+        unsaved: false,
         min: 10,
         max: 90,
         step: 5,

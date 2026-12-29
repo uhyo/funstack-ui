@@ -135,8 +135,6 @@ export interface OTPFieldValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 export interface OTPFieldCompleteDetails extends ActionDetails {
-  /** The control would be valid holding this value (conventions 2.2, field-form.md 7.5). */
-  readonly valid: boolean;
   /** `"activate"`: an edit (typing, paste, keyboard autofill). `"platform"`: a WebOTP fill (`event` is `undefined`). */
   readonly reason: ChangeReason;
 }
@@ -307,7 +305,8 @@ The contract is conventions 2.3 with these particulars:
   the current one after its `await`.
 - **An invalid code is not completed** (conventions 3.3.1 rule 7): when a Field's `validate`
   refuses the complete code, `completeAction` is not called, and its details have no `valid`.
-  The code stays typed and the Field shows its error.
+  The code stays typed and the Field shows its error, spoken on the Input. With
+  `submitOnComplete` the submission still follows, and its attempt speaks instead.
 - **Errors.** A rejection is reported (conventions 2.4). A wrong code is
   not an error: the action resolves and the consumer shows the message.
 - **`submitOnComplete`** calls `requestSubmit()` on the Input's form right after dispatching

@@ -132,24 +132,21 @@ export function TextFieldPage() {
       />
       <ul>
         <li>
-          <strong>The action is also called for invalid text</strong>, which fails{" "}
+          <strong>The action is never called with invalid text</strong>, which fails{" "}
           <code>required</code>, <code>pattern</code>, <code>minLength</code> or a Field's{" "}
-          <code>validate</code>. <code>details.valid</code> is then <code>false</code>. If your
-          action must not save such a text, return early: <code>if (!details.valid) return;</code>.
-          See <a href="/components/field#details-valid">details.valid</a>.
+          <code>validate</code>. Your action needs no check for it.
         </li>
         <li>
-          <strong>Invalid text stays a draft</strong> in an uncontrolled field. The text stays on
-          screen with the Field's error and <code>data-unsaved</code>, and the saved text does not
-          change. A second blur or Enter without an edit does nothing. When the user corrects the
-          text and commits, it is saved as usual. Escape, a form reset, <code>disabled</code> and{" "}
-          <code>readOnly</code> drop the draft. If the action calls <code>details.reject()</code>{" "}
-          for the invalid text, the field shows the saved text.
+          <strong>Invalid text stays a draft.</strong> The text stays on screen with the Field's
+          error and <code>data-unsaved</code>, and the saved text does not change. A second blur or
+          Enter without an edit does nothing. When the user corrects the text and commits, it is
+          saved as usual. Escape, a form reset, <code>disabled</code> and <code>readOnly</code> drop
+          the draft. This is the same in a controlled field.
         </li>
         <li>
-          <strong>In a controlled field, invalid text does not stay by itself.</strong> If your code
-          does not adopt it, the field shows the saved text. To keep it, call{" "}
-          <code>details.keepDraft()</code>.
+          <strong>A form reset to an invalid text saves nothing.</strong> For example, a{" "}
+          <code>required</code> field without a <code>defaultValue</code> becomes empty, with{" "}
+          <code>data-unsaved</code>. Escape shows the saved text again.
         </li>
         <li>
           <strong>

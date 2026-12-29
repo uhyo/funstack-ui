@@ -312,9 +312,8 @@ describe("one entry per gesture (16.5)", () => {
     expect(onEvent).toHaveBeenCalledTimes(1);
   });
 
-  // An invalid draft writes nothing, and with no commit action nothing at all is called (3.3.1):
-  // it is still a commit (16.5). One entry per dispatch; the kept draft's second blur has none.
-  it.each(["with", "without"])("an invalid draft logs one entry %s a commit action", async (w) => {
+  // An invalid draft is not dispatched (3.3.1), so there is no request to log.
+  it.each(["with", "without"])("an invalid draft logs nothing %s a commit action", async (w) => {
     const user = setupUser();
     const entries: EventLogEntry[] = [];
     const action = w === "with" ? { valueCommitAction: vi.fn() } : {};
@@ -338,10 +337,7 @@ describe("one entry per gesture (16.5)", () => {
     await flushTasks(2);
     expect(code).toHaveAttribute("data-unsaved");
     expect(seats).toHaveAttribute("data-unsaved");
-    expect(entries.map((e) => [e.component, e.reason])).toEqual([
-      ["TextField", "activate"],
-      ["NumberField", "activate"],
-    ]);
+    expect(entries).toEqual([]);
   });
 
   it("details.keepDraft() adds no entry", async () => {

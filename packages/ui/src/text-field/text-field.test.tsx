@@ -265,7 +265,7 @@ describe("TextField", () => {
       expect(next).toBe("Report");
       expect(details.reason).toBe("activate");
       expect(details.event?.type).toBe("focusout");
-      expect(JSON.stringify(details)).toBe('{"reason":"activate","valid":true}');
+      expect(JSON.stringify(details)).toBe('{"reason":"activate"}');
       expect(field().value).toBe("Report");
       expect(committed()).toBe("Report");
     });
@@ -877,44 +877,15 @@ describe("TextField", () => {
       expect(validate).toHaveBeenLastCalledWith("ada", expect.any(FormData));
       expect(field().validity.customError).toBe(false);
       // A rollback (the parent does not adopt).
-      typeText("x y");
+      typeText("xy");
       blur();
       await flushMicrotasks();
-      expect(field().validity.customError).toBe(true);
+      expect(validate).toHaveBeenLastCalledWith("xy", expect.any(FormData));
       await act(async () => d.resolve());
       await flushMicrotasks();
       expect(field().value).toBe("ada");
       expect(validate).toHaveBeenLastCalledWith("ada", expect.any(FormData));
       expect(field().validity.customError).toBe(false);
-    });
-
-    // #207 (conventions 2.4.1 item 11): `valid` and `reject()` compose into the two inline-save
-    // choices for an invalid value.
-    it.each([
-      ["return: the empty text stays, nothing saved", false, ""],
-      ["return details.reject(): the saved text is back", true, "Groceries"],
-    ] as const)("required and cleared, %s", async (_label, rollBack, shown) => {
-      const reportError = vi.fn();
-      vi.stubGlobal("reportError", reportError);
-      const save = vi.fn();
-      render(
-        <Field.Root name="title" required>
-          <TextField
-            aria-label="Title"
-            defaultValue="Groceries"
-            valueCommitAction={async (next, details) => {
-              if (!details.valid) return rollBack ? details.reject() : undefined;
-              save(next);
-            }}
-          />
-        </Field.Root>,
-      );
-      typeText("");
-      blur();
-      await flushMicrotasks(2);
-      expect(save).not.toHaveBeenCalled();
-      expect(field().value).toBe(shown);
-      expect(reportError).not.toHaveBeenCalled();
     });
   });
 
@@ -1147,52 +1118,32 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     );
   }
 
-  it("the issue: valid: false, the draft stays with its error, a later failure rolls back to the saved text", async () => {
+  it("the issue: the draft stays, a later failure rolls back to the saved text", async () => {
     const seen: TextFieldState[] = [];
-    const action = vi.fn<Fn>(async (next, details) => {
-      if (!details.valid) return;
-      if (next === "Escalation notes") details.reject();
-    });
+    const action = vi.fn<Fn>(async (_next, details) => details.reject());
     render(<Inline seen={seen} action={action} />);
     field().focus();
     typeText("ab");
     key("Enter");
     await flushMicrotasks(2);
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(action.mock.calls[0]![0]).toBe("ab");
-    expect(JSON.stringify(action.mock.calls[0]![1])).toBe('{"reason":"activate","valid":false}');
     expect(field().value).toBe("ab");
     expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "ab", pending: false });
     blur();
     await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
     expect(field().value).toBe("ab");
-    // The element holds the draft, so it is invalid (the Field's error is the form row's and
-    // the browser row's: jsdom sets user validity only on a submission attempt).
     expect(field().validity.patternMismatch).toBe(true);
     // A later valid commit that the action rejects returns to the saved text, not to "ab".
     field().focus();
     typeText("Escalation notes");
     key("Enter");
     await flushMicrotasks(2);
-    expect(action).toHaveBeenCalledTimes(2);
+    expect(action).toHaveBeenCalledTimes(1);
     expect(field().value).toBe("Untitled draft");
     expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "Untitled draft" });
   });
 
-  it("pending: data-pending during the invalid dispatch, gone after", async () => {
-    const d = deferred();
-    render(<Inline action={() => d.promise} />);
-    typeText("ab");
-    blur();
-    expectPending(field());
-    expect(field().value).toBe("ab");
-    await act(async () => d.resolve());
-    expectNotPending(field());
-    expect(field().value).toBe("ab");
-  });
-
-  it("not twice: Enter then blur is one call; a still invalid edit is a second; a lifted constraint commits", async () => {
+  it("Enter, a blur and a still invalid edit call nothing; a lifted constraint commits", async () => {
     const action = vi.fn<Fn>();
     const { rerender } = render(<Inline action={action} />);
     field().focus();
@@ -1200,20 +1151,18 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     key("Enter");
     blur();
     await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
     field().focus();
     typeText("a");
     blur();
     await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(2);
-    expect(action.mock.calls[1]![0]).toBe("a");
+    expect(action).not.toHaveBeenCalled();
     // The same kept draft, valid once the constraint is lifted: a normal commit.
     rerender(<Inline action={action} pattern=".*" required={false} />);
     field().focus();
     key("Enter");
     await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(3);
-    expect(action.mock.calls[2]![1].valid).toBe(true);
+    expect(action.mock.calls.map(([n]) => n)).toEqual(["a"]);
     expect(field().value).toBe("a");
     // Written: Escape has no draft to revert.
     expect(key("Escape").defaultPrevented).toBe(false);
@@ -1241,67 +1190,9 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     typeText("Escalation notes");
     blur();
     await flushMicrotasks();
-    expect(action.mock.calls.map(([n, d]) => [n, d.valid])).toEqual([
-      ["ab", false],
-      ["Escalation notes", true],
-    ]);
+    expect(action.mock.calls.map(([n]) => n)).toEqual(["Escalation notes"]);
     expect(seen.at(-1)).toMatchObject({ value: "Escalation notes", text: "Escalation notes" });
     expect(key("Escape").defaultPrevented).toBe(false);
-  });
-
-  it("return details.reject() on the invalid dispatch: the draft is dropped, the saved text shows", async () => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    render(<Inline action={async (_next, details) => details.reject()} />);
-    typeText("ab");
-    blur();
-    await flushMicrotasks(2);
-    expect(field().value).toBe("Untitled draft");
-    expect(reportError).not.toHaveBeenCalled();
-  });
-
-  it("a throw from the invalid dispatch keeps the draft and is reported (rule 6)", async () => {
-    const errors = errorProbe();
-    const err = new Error("no");
-    render(
-      <ErrorWatch probe={errors}>
-        <Inline
-          action={async () => {
-            throw err;
-          }}
-        />
-      </ErrorWatch>,
-    );
-    typeText("ab");
-    blur();
-    await flushTasks(2);
-    expectReported(errors, err);
-    expect(field().value).toBe("ab");
-    expect(field()).toHaveAttribute("data-unsaved", "");
-    key("Escape");
-    expect(field().value).toBe("Untitled draft");
-  });
-
-  it("a rejection after the user typed more: the newer draft stays", async () => {
-    const reportError = vi.fn();
-    vi.stubGlobal("reportError", reportError);
-    const d = deferred();
-    render(
-      <Inline
-        action={async (_next, details) => {
-          await d.promise;
-          details.reject();
-        }}
-      />,
-    );
-    typeText("ab");
-    blur();
-    typeText("abc");
-    await act(async () => d.resolve());
-    await flushMicrotasks();
-    expect(field().value).toBe("abc");
-    key("Escape");
-    expect(field().value).toBe("Untitled draft");
   });
 
   it("overlap: valid A in flight, invalid B, A resolves: the value is A, the input shows B", async () => {
@@ -1354,7 +1245,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "ab" });
   });
 
-  it("reset: the kept draft is dropped; the reset text is the value even when invalid", async () => {
+  it("reset to a text that is invalid itself: shown, unsaved, not dispatched; Escape shows the saved text", async () => {
     const action = vi.fn<Fn>();
     render(<Inline action={action} defaultValue="" />);
     typeText("Good title");
@@ -1365,14 +1256,12 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     await flushMicrotasks();
     await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
     await flushMicrotasks();
-    expect(action.mock.calls.map(([n, d]) => [n, d.reason, d.valid])).toEqual([
-      ["Good title", "activate", true],
-      ["ab", "activate", false],
-      ["", "platform", false],
-    ]);
+    expect(action.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([["Good title", "activate"]]);
     expect(field().value).toBe("");
-    // Written: there is no draft for Escape.
-    expect(key("Escape").defaultPrevented).toBe(false);
+    expect(field()).toHaveAttribute("data-unsaved", "");
+    expect(key("Escape").defaultPrevented).toBe(true);
+    expect(field().value).toBe("Good title");
+    expect(field()).not.toHaveAttribute("data-unsaved");
   });
 
   it.each(["readOnly", "disabled"] as const)("%s turning on drops the kept draft", async (prop) => {
@@ -1405,17 +1294,6 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(field().value).toBe("ab");
   });
 
-  it("controlled: unchanged, the draft is cleared and a non-adopting parent shows the saved text", async () => {
-    const action = vi.fn<Fn>();
-    render(<Inline action={action} defaultValue={undefined} value="Untitled draft" />);
-    typeText("ab");
-    blur();
-    await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(action.mock.calls[0]![1].valid).toBe(false);
-    expect(field().value).toBe("Untitled draft");
-  });
-
   it("no action prop: the invalid draft is kept; a valid one commits", async () => {
     const seen: TextFieldState[] = [];
     render(<Inline seen={seen} />);
@@ -1430,8 +1308,6 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(seen.at(-1)).toMatchObject({ value: "Good title", text: "Good title" });
   });
 
-  // #251 rulings (conventions 3.3.1 rule 10): with no action a stateless dispatch returns at once,
-  // so nothing is pending for a save elsewhere.
   it("no action prop, a save pending elsewhere: the invalid draft is kept and nothing is pending", async () => {
     const unrelated = unrelatedAction();
     const user = setupUser();
@@ -1477,8 +1353,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     key("Enter", { ctrlKey: true });
     blur();
     await flushMicrotasks();
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(action.mock.calls[0]![1].valid).toBe(false);
+    expect(action).not.toHaveBeenCalled();
     expect(field().value).toBe("");
     expect(seen.at(-1)).toMatchObject({ value: "Saved notes", text: "" });
   });
@@ -1504,7 +1379,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     typeText("a b");
     blur();
     await flushMicrotasks();
-    expect(action.mock.calls[0]![1].valid).toBe(false);
+    expect(action).not.toHaveBeenCalled();
     expect(field().value).toBe("a b");
     expect(seen.at(-1)).toMatchObject({ value: "ada", text: "a b" });
   });
