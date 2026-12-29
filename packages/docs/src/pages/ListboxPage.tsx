@@ -498,9 +498,9 @@ export function ListboxPage() {
         </li>
         <li>
           <strong>Inside a Field</strong>, the List is the control. <code>Field.Label</code> names
-          it, and the Field's description and error describe it. <code>name</code>,{" "}
-          <code>disabled</code>, <code>readOnly</code> and <code>required</code> come from the Field
-          unless you set them.
+          it, and the Field's description and error describe it. A pick that is invalid shows the
+          error at once. <code>name</code>, <code>disabled</code>, <code>readOnly</code> and{" "}
+          <code>required</code> come from the Field unless you set them.
         </li>
         <li>
           A <code>disabled</code> Listbox is not submitted; a <code>readOnly</code> one is.

@@ -321,7 +321,7 @@ export function MultiSelectPage() {
           "`id`, `type`, `role`, `disabled`, `aria-expanded`, `aria-controls` and `aria-describedby` (both merged with yours), `aria-activedescendant`, `aria-required`, `aria-readonly`, `form`, `popoverTarget`, `popoverTargetAction`, `commandfor`, `command`, `onClick`, `onKeyDown`, `onFocus`, `onBlur`, and the data attributes below. Inside a Field also `aria-invalid`."
         }
         note={
-          "A `render` element must be a `<button>`. Otherwise, a warning is logged in development. With `required`, there is also a hidden `<select>` after the button, which blocks the submit."
+          "A `render` element must be a `<button>`. Otherwise, a warning is logged in development. With `required`, or in a Field with a `validate` or a server error, there is also a hidden `<select>` after the button, which blocks the submit."
         }
       />
 
@@ -636,8 +636,9 @@ export function MultiSelectPage() {
             Inside a <code>Field.Root</code>
           </strong>
           , <code>validate</code> receives the first value. Read the others with{" "}
-          <code>formData.getAll(name)</code>. <code>name</code>, <code>disabled</code> and{" "}
-          <code>required</code> can come from the Field.
+          <code>formData.getAll(name)</code>. A pick that is invalid shows the error at once.{" "}
+          <code>name</code>, <code>disabled</code> and <code>required</code> can come from the
+          Field.
         </li>
         <li>
           <strong>A disabled MultiSelect</strong> is not submitted, like a disabled native select.

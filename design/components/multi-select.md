@@ -203,7 +203,7 @@ Rendered HTML (closed, the value is `["ham", "olive"]`; ids come from one `useId
         aria-required="true" class="select">
   <span>Ham, Olive</span>
 </button>
-<select tabindex="-1" aria-hidden="true"><option value=""></option></select>  <!-- validity element, only with `required` (B.10) -->
+<select tabindex="-1" aria-hidden="true"><option value=""></option></select>  <!-- validity element, with `required`, or a message of the Field (B.10) -->
 <div id="_r_1_-popup" popover="auto"
      style="position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)">
   <!-- children render while open -->
@@ -629,8 +629,9 @@ No announcement is built in. Toggling changes `aria-selected` on the element
   controlled: the mount-time `value`) and dispatched whole with `reason: "platform"`
   (combobox.md 15.4, 15.8).
 - **`required`** means "at least one value". A `<button>` and a hidden input are both barred
-  from constraint validation, so there is no element to carry it. With `required`, the Trigger
-  renders a **validity element** immediately after itself:
+  from constraint validation, so there is no element to carry it. With `required`, and in a Field
+  that has a message of its own (below), the Trigger renders a **validity element** immediately after
+  itself:
 
   ```html
   <select tabindex="-1" aria-hidden="true" required><option value=""></option></select>
@@ -638,7 +639,7 @@ No announcement is built in. Toggling changes `aria-selected` on the element
 
   It is a `<select>` so that the browser's message is the one for a select ("Please select an
   item in the list"). It has one empty option, no `name` (it posts nothing) and never changes
-  its value; **`required` is rendered only while the optimistic value is empty** (a computed
+  its value; **`required` is rendered only with the prop, while the optimistic value is empty** (a computed
   native validity attribute, conventions 3.6, as CheckboxGroup's and combobox.md 15.8's). So a
   submit with nothing selected is blocked natively; removing the last value marks it required
   at once, a rollback un-marks it. It is visually hidden by inline styles (a clipped 1px box
@@ -671,7 +672,13 @@ No announcement is built in. Toggling changes `aria-selected` on the element
   (conventions 3.6, the NumberField case, without the message mirror: a button has no
   custom-validity slot). The Field hears the validity element's `invalid` there, since it is
   outside the registered element (field-form.md 7.1), and `Field.Error` shows the message in
-  the page. `Field.Label` focuses a `<button>` control without activating it, as `Label`
+  the page. **Not only with `required`**: a Field with `validate`, or with a server error for this
+  name, writes its message into a custom-validity slot, so the element is rendered then too
+  (`useNeedsValidityElement`), without `required`. Not in the server HTML and the hydration render:
+  neither blocks anything before hydration. **When the error shows**: a submission attempt, and each
+  pick by the user whose set is invalid, as a native control matches `:user-invalid` from the user's
+  first change (the user never touches the hidden element, so the Root reports it:
+  `useFieldValueChange(…, attempts)`). `Field.Label` focuses a `<button>` control without activating it, as `Label`
   does (field-form.md 4.2). `name`, `disabled` and `required` default from the Field.
 - **`disabled`** on the Root (its own prop or the Field's) disables the Trigger natively;
   nothing opens or dispatches. **A disabled MultiSelect is not submitted** (conventions 3.6):

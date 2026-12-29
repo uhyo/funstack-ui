@@ -278,11 +278,15 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const userEdit = useRef(false);
   // Inside a Field: React writes the hidden inputs with no `input` / `change` event, so the
   // Field is told after the commit (a user's pick dismisses a shown server error like typing).
-  useFieldValueChange(multi.values, () => {
-    const edit = userEdit.current;
-    userEdit.current = false;
-    return edit;
-  });
+  useFieldValueChange(
+    multi.values,
+    () => {
+      const edit = userEdit.current;
+      userEdit.current = false;
+      return edit;
+    },
+    true,
+  );
 
   // --- Labels (B.7; the label cache of combobox.md 2.3) --------------------------------------
 

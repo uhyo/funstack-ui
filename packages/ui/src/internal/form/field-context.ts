@@ -129,6 +129,11 @@ export interface FieldContextValue {
    * nothing when nothing changed.
    */
   readonly refresh: () => void;
+  /**
+   * The Field may write a message of its own (`validate`, a server error) into the control's
+   * custom-validity slot, so the control needs an element that has one.
+   */
+  readonly usesCustomValidity: boolean;
   /** The Field can show a message: a `Field.Error`, or a function `children` / `render`. */
   readonly showsError: () => boolean;
 }

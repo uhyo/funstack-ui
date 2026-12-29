@@ -26834,3 +26834,19 @@ Decided by the team lead. Conventions 3.3.1 rule 6: a held key also ends when it
 at a press, not only with its `keyup`, the next key or the window's blur. Exception, found while writing it: a held
 arrow key in a radio group or a listbox moves the focus itself, once per repeat. Ending the hold there would save a
 value the selection only passes through, so the hold follows the focus.
+
+## 2026-12-29, #334: a Field's own message on a MultiSelect or Listbox that is not `required`
+
+`dev/329b-2`. multi-select.md B.10, listbox.md 7, conventions 1.1, field-form.md 7.2. The hidden validity
+`<select>` existed only with `required`, so `validate` and a server error had no slot: `validate` showed no error
+and neither blocked a submission. It is rendered for them too, after hydration, so the server HTML is
+unchanged. It has no name, so the form data is unchanged too.
+
+- **These two are the only such controls.** Every other one registers a native input or select. Grid has a
+  `name` but is no Field control; TagGroup and Tree post nothing.
+- **An invalid pick shows its error at once.** Before, a MultiSelect showed one after a submission attempt
+  only, so outside a form never. A checkbox matches `:user-invalid` after the user's change. This also
+  holds for `required`: removing the last value shows the message.
+- When the element goes away (the rule is removed), the Field forgets the error it held.
+
+No existing row changed. New: `field/custom-validity-element.test.tsx` and `.browser.test.tsx`.

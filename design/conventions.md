@@ -151,7 +151,7 @@ documented `hiddenInputRef` to the control, and the props the control needs (`na
 `min`, `max`, `step`, `required`) are listed as forwarded to it.
 MultiSelect uses the same exception for constraint validation only: `MultiSelect.Trigger`
 renders a visually hidden one-option `<select>` immediately after its button while `required`
-is set (the **validity element**, `design/components/multi-select.md` B.10), with no `name`,
+is set or its Field has a message of its own (`validate`, a server error) (the **validity element**, `design/components/multi-select.md` B.10), with no `name`,
 no props and no `ref` of its own, because neither a button nor a hidden input can hold
 validity.
 A third exception (Combobox): a `Root` that has no element of its own renders the form

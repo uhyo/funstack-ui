@@ -398,7 +398,14 @@ export function FieldRoot({
   const refresh = useCallback(
     (options: RefreshOptions = {}): readonly string[] => {
       const read = writeSlot(options);
-      if (read === null) return NONE;
+      if (read === null) {
+        // Nothing can hold an error (any more: a MultiSelect whose Field lost its `validate`).
+        if (!mirrorEquals(mirrorRef.current, INITIAL_MIRROR)) {
+          mirrorRef.current = INITIAL_MIRROR;
+          setMirror(INITIAL_MIRROR);
+        }
+        return NONE;
+      }
       const { el, surface, formData, custom, showServer } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
@@ -704,6 +711,7 @@ export function FieldRoot({
     [labelId, descriptionId, errorId],
   );
 
+  const usesCustomValidity = validate !== undefined || serverMessages.length > 0;
   const labelable = control?.labelable ?? true;
   const controlElement = useCallback(() => controlRef.current?.element ?? null, []);
   const context = useMemo<FieldContextValue>(
@@ -726,6 +734,7 @@ export function FieldRoot({
       reportRefusal,
       showCommitError,
       refresh: refreshControl,
+      usesCustomValidity,
       showsError,
     }),
     [
@@ -747,6 +756,7 @@ export function FieldRoot({
       reportRefusal,
       showCommitError,
       refreshControl,
+      usesCustomValidity,
       showsError,
     ],
   );

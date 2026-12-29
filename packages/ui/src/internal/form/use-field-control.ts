@@ -5,6 +5,7 @@ import { dataAttr } from "../data-attr.js";
 import { mergeTokenLists } from "../merge-props.js";
 import { FieldContext } from "./field-context.js";
 import type { FieldContextValue, FieldState } from "./field-context.js";
+import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useDevAdvice, useDevWarning } from "../use-dev-warning.js";
 import type { ValidatableElement } from "./validity.js";
 
@@ -231,6 +232,18 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
 }
 
 /**
+ * Whether a control with no element that can hold validity (MultiSelect's button, Listbox's `div`)
+ * renders its hidden validity `<select>` (multi-select.md B.10): for `required`, and for a Field with
+ * a message of its own. The latter not in the server HTML: `validate` does not run there, and a
+ * server error blocks nothing before hydration.
+ */
+export function useNeedsValidityElement(required: boolean): boolean {
+  const custom = use(FieldContext)?.usesCustomValidity === true;
+  const hydrating = useHydratedMount();
+  return required || (custom && !hydrating);
+}
+
+/**
  * Tells the enclosing Field (if any) that the control's value changed, after the commit that
  * wrote it to the DOM (design/components/field-form.md 2.1: `validate` and the mirror follow the
  * value). Needed where the DOM changes without an `input` / `change` event the Field hears: a
@@ -240,15 +253,26 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
  * `takeEdit` is read when the value changed: `true` when the user made this change (a shown
  * server error is dismissed, like an `input` event would). Native controls whose own events
  * already dismiss pass nothing.
+ *
+ * `attempts`: a control whose validity element the user never touches (MultiSelect, Listbox). A
+ * native control matches `:user-invalid` from the user's first change on; for these the Field is
+ * told, so an invalid pick shows its error at once, as in a CheckboxGroup.
  */
-export function useFieldValueChange(value: unknown, takeEdit?: () => boolean): void {
-  const notifyChange = use(FieldContext)?.notifyChange;
+export function useFieldValueChange(
+  value: unknown,
+  takeEdit?: () => boolean,
+  attempts = false,
+): void {
+  const field = use(FieldContext);
+  const notifyChange = field?.notifyChange;
+  const showCommitError = field?.showCommitError;
   const previous = useRef(value);
   // No deps: compares with the last committed value after every commit of the caller.
   useLayoutEffect(() => {
     if (Object.is(previous.current, value)) return;
     previous.current = value;
     const edit = takeEdit?.() ?? false;
+    if (edit && attempts) showCommitError?.(false);
     notifyChange?.(edit);
   });
 }

@@ -289,7 +289,9 @@ As MultiSelect (multi-select.md B.10), with the List in the place of the Trigger
 - **`required`** means "a value is selected". The List renders the hidden one-option
   `<select>` validity element right after itself, with `required` only while the optimistic
   value is empty; its `invalid` is cancelled and a submission attempt focuses the List through
-  the Field's first-invalid collector. The message is `Field.Error`'s.
+  the Field's first-invalid collector. The message is `Field.Error`'s. In a Field with `validate` or
+  a server error the element is there without `required` too, and an invalid pick shows the error
+  (multi-select.md B.10).
 - **Inside a `Field.Root`** the List is the control. It is not labelable, so it registers as a
   group control does: `Field.Label` drops `for`, the List takes `aria-labelledby` → the Field
   label, `aria-describedby`, `aria-invalid`, `data-invalid`, and the label's click focuses the
