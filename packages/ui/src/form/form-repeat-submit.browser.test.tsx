@@ -61,8 +61,9 @@ describe("Form.Root: repeat submissions", () => {
     render(<App />);
     const control = screen.getByRole<HTMLInputElement>("switch");
     for (let i = 0; i < 3; i++) await user.click(control);
-    await expect.poll(() => sent).toEqual(["on", null, "on"]);
-    await act(async () => runs.forEach((run) => run.resolve()));
+    expect(sent).toEqual(["on"]);
+    for (const run of runs) await act(async () => run.resolve());
+    expect(sent).toEqual(["on", null, "on"]);
     await expect.poll(() => form().hasAttribute("data-pending")).toBe(false);
     expect(control.checked).toBe(true);
   });
@@ -82,9 +83,10 @@ describe("Form.Root: repeat submissions", () => {
     await user.clear(field("Message"));
     await user.type(field("Message"), "two{Enter}");
     await user.click(button("Send"));
-    expect(sent).toEqual(["one", "two"]);
+    expect(sent).toEqual(["one"]);
     await act(async () => runs[0]!.resolve());
     await flushTasks(3);
+    expect(sent).toEqual(["one", "two"]);
     expect(field("Message").value).toBe("two");
     await act(async () => runs[1]!.resolve());
     await expect.poll(() => field("Message").value).toBe("");
@@ -228,13 +230,20 @@ describe("Form.Root: repeat submissions", () => {
     expect(action).toHaveBeenCalledTimes(1);
     await send("one", "a.txt", "text/plain", 1);
     await send("one", "a.txt", "text/plain", 1);
-    expect(action).toHaveBeenCalledTimes(2);
     await send("one", "b.txt", "text/plain", 1);
     await send("three", "b.txt", "text/plain", 1);
     await send("three", "b.txt", "text/css", 1);
     await send("three", "b.txt", "text/css", 2);
-    expect(action).toHaveBeenCalledTimes(6);
-    await act(async () => runs.forEach((run) => run.resolve()));
+    for (const run of runs) await act(async () => run.resolve());
+    const files = action.mock.calls.map(([data]) => data.get("file") as File);
+    expect(files.map((file) => [file.name, file.size, file.type])).toEqual([
+      ["", 0, "application/octet-stream"],
+      ["a.txt", 3, "text/plain"],
+      ["b.txt", 3, "text/plain"],
+      ["b.txt", 5, "text/plain"],
+      ["b.txt", 5, "text/css"],
+      ["b.txt", 5, "text/css"],
+    ]);
   });
 
   it("Dialog.Form: an edit saved during a save closes the dialog after the newest", async () => {
@@ -257,9 +266,10 @@ describe("Form.Root: repeat submissions", () => {
     await user.click(button("Save"));
     await user.type(field("Name"), "b");
     await user.click(button("Save"));
-    expect(action).toHaveBeenCalledTimes(2);
+    expect(action).toHaveBeenCalledTimes(1);
     await act(async () => runs[0]!.resolve());
     await flushTasks(3);
+    expect(action).toHaveBeenCalledTimes(2);
     expect(popup.open).toBe(true);
     expect(field("Name").value).toBe("ab");
     await act(async () => runs[1]!.resolve());

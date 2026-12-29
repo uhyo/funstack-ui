@@ -306,11 +306,14 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
   // `details.valid` (field-form.md 7.5): the same predicate as the validity element's `required`
   // (listbox-list.tsx); the patch is what the hidden inputs will submit.
   const nextValidity = useNextValidity();
-  const validOf = (next: readonly string[]): boolean =>
-    nextValidity(
-      !(required && !readOnly && !disabled && next.length === 0),
-      setEntries(name, next, disabled),
-    );
+  const validity = (): ((next: readonly string[]) => boolean) => {
+    const check = nextValidity.now();
+    return (next) =>
+      check(
+        !(required && !readOnly && !disabled && next.length === 0),
+        setEntries(name, next, disabled),
+      );
+  };
 
   const singleValue = multiple ? undefined : (props.value as string | null | undefined);
   const singleDefault = multiple ? undefined : (props.defaultValue as string | null | undefined);
@@ -352,7 +355,10 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       : undefined,
     consumerAction: { given: props.valueChangeAction },
     resetFields: {},
-    validOf: (next) => validOf([...next]),
+    validity: () => {
+      const valid = validity();
+      return (next) => valid([...next]);
+    },
   });
 
   const singleList = useMemo(
@@ -431,7 +437,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       target,
       createActionDetails(event, {
         reason: "platform" as const,
-        valid: validOf(target === null ? [] : [target]),
+        valid: validity()(target === null ? [] : [target]),
       }),
     );
   });
@@ -461,7 +467,7 @@ export function ListboxRoot(publicProps: ListboxRootProps) {
       userEdit.current = true;
       single.dispatch(
         value,
-        createActionDetails(event, { reason: "activate" as const, valid: validOf([value]) }),
+        createActionDetails(event, { reason: "activate" as const, valid: validity()([value]) }),
       );
       return;
     }

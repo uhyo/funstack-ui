@@ -19,6 +19,7 @@ import type { EventLogOptions } from "./event-log.js";
 import { useActionErrorReport } from "./action-error.js";
 import {
   afterScope,
+  callInTransition,
   noteEventPath,
   openActionScope,
   runOnEventPath,
@@ -27,6 +28,7 @@ import {
 } from "./action-scope.js";
 import { callAction, failureOf, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
+import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { useTurns } from "./use-turns.js";
@@ -77,11 +79,11 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    */
   reducer?: (prev: T, next: T, details: Details) => T;
   /**
-   * `details.valid` for a requested value (conventions 2.2), for an owner with a `reducer` whose
-   * details have it: read again at the turn of a dispatch whose `next` was rebuilt there. An event
-   * handler or a promise reaction calls it.
+   * `details.valid` for an owner with a `reducer` whose details have it. Called at the act that has to
+   * wait; the function it returns is called at the turn, if `next` was rebuilt there (conventions
+   * 2.2): with the constraints, the Field's `validate` and the form's data of the act.
    */
-  validOf?: ((next: T) => boolean) | undefined;
+  validity?: (() => (next: T) => boolean) | undefined;
   /**
    * Names used in development warnings: `component` is the public part name the messages start
    * with (`"Select.Root"`, conventions 7.2), `prop` the controlled prop (`"value"`, `"open"`).
@@ -169,6 +171,16 @@ export interface ControllableAction<T, Details extends ActionDetails> {
    */
   readonly adoptFact: (next: T) => void;
   /**
+   * Calls the action prop for a fact that `adoptFact` has adopted (an overlay with
+   * `openChangeAction` alone, conventions 3.9.1): now, in the fact's event, or at the action's turn
+   * while a call is unsettled (2.5 rule 9); a request made meanwhile replaces it. `call` does not
+   * throw and returns what the action returned: a promise takes the turn until it has settled, and
+   * nothing is pending for it. `repeats`: the call before it has brought about the same value (a
+   * close that ran already), so the action is not to be called (`skipRepeat`). `accepted`, read
+   * when the promise has resolved: whether the parent took the fact.
+   */
+  readonly tell: (next: T, call: (repeats: boolean) => unknown, accepted: () => boolean) => void;
+  /**
    * How many facts were adopted (`adoptFact`). It changes in the fact's commit even when nothing
    * else does (a controlled parent that keeps its value), so a memoised context that includes it
    * re-renders its consumers, and their effects can re-apply the value to the DOM.
@@ -246,6 +258,12 @@ interface Change<T, Details> {
    * before an urgent update; read by the renders after it.
    */
   out?: boolean;
+  /**
+   * Of a controlled set, while it waits: the parent's value that the user acted on, and the changes
+   * that were shown on top of it. `next` is built from these, less those that have failed, and not
+   * from a later value, which can be that of another record.
+   */
+  onto?: { readonly value: T; readonly changes: readonly Change<T, Details>[] } | undefined;
   /** A controlled owner's action was called in the event and returned no promise. */
   request?: Request<T>;
 }
@@ -255,6 +273,8 @@ interface Internal<T> {
   readonly value: T;
   /** Every change up to this id is over: in `value`, failed, or superseded (a fact). */
   readonly through: number;
+  /** The `wait` of the change that wrote `value`. */
+  readonly waited?: { readonly from: T } | undefined;
 }
 
 /**
@@ -453,7 +473,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     }
   });
   const [transitionPending, startOwnTransition] = useTransition();
-  const waited = shown.at(-1)?.wait ?? null;
+  // Written, an act that waited still counts until the deferred value has it, or what it has hidden
+  // already would come back for that render.
+  const last = shown.at(-1);
+  const waited =
+    (last === undefined && !Object.is(committed, deferred) ? internal.waited : last?.wait) ?? null;
   const pending =
     transitionPending || requests?.waiting === true || !Object.is(committed, deferred);
   // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
@@ -475,10 +499,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   const latest = useRef(0);
   /** The id of the latest fact (or urgent write over a call): no older dispatch writes a value. */
   const superseded = useRef(0);
+  /** The value of that fact or write; `null` when a request replaced its telling (`tell`). */
+  const newer = useRef<{ readonly value: T } | null>(null);
   /** The dispatches whose call runs or waits, in order. */
   const inFlight = useRef<readonly Change<T, Details>[]>([]);
-  /** The value the last call brought about; `null` after a failure or a fact (`skipRepeat`). */
-  const reached = useRef<{ readonly value: T } | null>(null);
+  /**
+   * The value the last call brought about, or left as it was when it failed (`skipRepeat`). `null`: not
+   * known, after a fact of another value, or when the telling of one failed (uncontrolled). `undefined`: no call yet.
+   */
+  const reached = useRef<{ readonly value: T } | null | undefined>(undefined);
   /** The committed value before the current one, if it changed since the last call began. */
   const left = useRef<{ readonly value: T } | null>(null);
   useInsertionEffect(
@@ -489,7 +518,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   );
   const connected = useConnected();
   const reportError = useActionErrorReport(warn.component, connected);
-  const turns = useTurns(connected, warn.component, consumer.prop);
+  const turns = useTurns(warn.component, consumer.prop);
   const report = useCallback(
     (error: unknown): void => {
       if (reportError(error)) turns.lost();
@@ -510,11 +539,12 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     action,
     transitionTypes,
     reducer,
-    validOf: options.validOf,
+    validity: options.validity,
     component: warn.component,
     consumerProp: consumer.prop,
     asks: consumer.action !== undefined,
     shown,
+    optimistic,
     skipRepeat,
     eventLog,
     log,
@@ -539,15 +569,68 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [props],
   );
 
+  /** What a controlled set shows now, as the ground of a change that has to wait. */
+  const ground = useCallback((): Change<T, Details>["onto"] => {
+    const { committed, shown } = props.current;
+    // Answered: the parent's value has it, except that it is applied again over an older one.
+    let older = false;
+    const changes = live([...shown, ...inFlight.current], superseded.current).filter(
+      ({ request }) => (older ||= request?.state !== "answered"),
+    );
+    return { value: committed, changes };
+  }, [props]);
+
+  /** The `next` of a change whose turn has come (conventions 2.5 rule 6). */
+  const nextAtTurn = useCallback(
+    (change: Change<T, Details>): T => {
+      const { onto } = change;
+      if (onto === undefined) return intentOf([change]);
+      change.onto = undefined;
+      const changes = live([...onto.changes, change], superseded.current);
+      return applyChanges(onto.value, changes, props.current.reducer);
+    },
+    [props, intentOf],
+  );
+
   /** `next` is newer than the call in flight and than everything that waits. */
   const supersede = useCallback(
     (next: T): void => {
       superseded.current = ++latest.current;
       turns.drop();
+      newer.current = { value: next };
       // The call goes on; until it settles, `next` is what is intended.
       inFlight.current = inFlight.current.map((change) => ({ ...change, next, whole: true }));
     },
     [turns],
+  );
+
+  /**
+   * What the last call has left, unless a fact or the parent has taken that back since (the
+   * parent's update may still be held in a transition): then, and before any call, the committed
+   * value. `null`: not known.
+   */
+  const inEffect = useCallback((): { readonly value: T } | null => {
+    const last = reached.current;
+    if (last === null) return null;
+    const { committed } = props.current;
+    const holds =
+      last !== undefined &&
+      (Object.is(committed, last.value) || !Object.is(left.current?.value, last.value));
+    return holds ? last : { value: committed };
+  }, [props]);
+
+  /** At the turn of an act that waited: there is nothing left to ask for, `next` is so already. */
+  const repeatsLast = useCallback(
+    (next: T): boolean => {
+      const last = reached.current;
+      return (
+        props.current.skipRepeat &&
+        last != null &&
+        inEffect() === last &&
+        Object.is(last.value, next)
+      );
+    },
+    [props, inEffect],
   );
 
   const dispatch = useCallback(
@@ -580,12 +663,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         details,
         whole,
         wait: waits ? { from: prev, for: "turn" } : undefined,
+        onto: waits && isControlled && reducer !== undefined ? ground() : undefined,
       };
       const types = transitionTypes?.(next, prev, details) ?? [];
 
       const writeValue = (): void => {
         settledValue.current = applyChanges(settledValue.current, [change], reducer);
-        setInternal({ value: settledValue.current, through: change.id });
+        setInternal({ value: settledValue.current, through: change.id, waited: change.wait });
       };
       /**
        * Writes the value now, outside any transition: the urgent path, and an action that returned
@@ -626,41 +710,31 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 
       /** The call has returned a promise: the turn is passed when that has settled. */
       let holds = false;
+      /** What was so before the call, and still is when it fails. */
+      let before: { readonly value: T } | null = null;
       /** Calls the action; until the promise it returns has settled, the owner's turn is taken. */
       const call = (): Promise<void> | undefined => {
-        const now = props.current;
-        // At its turn the action of the latest commit, whose closure has what the last call set.
-        // One that is gone is still the one the user acted on.
-        const action = waits ? (now.action ?? made.action) : made.action;
-        // The value the last call brought about, unless a fact or the parent has taken it back: the
-        // parent's update may still be held in a transition.
-        const repeats =
-          waits &&
-          now.skipRepeat &&
-          Object.is(reached.current?.value, change.next) &&
-          (Object.is(now.committed, change.next) || !Object.is(left.current?.value, change.next));
+        // Also at its turn the action of the act: a later one can be about another record.
+        const { action } = made;
+        const repeats = waits && repeatsLast(change.next);
+        before = inEffect();
         left.current = null;
-        let result: Promise<void> | undefined;
-        turns.take();
-        try {
-          if (action !== undefined && !repeats) {
-            result = callAction(component, details, (d) => action(change.next, d), keepDraft);
-          }
-        } finally {
-          // A synchronous action makes nothing wait, not even in the same task.
-          holds = result !== undefined;
-          if (!holds) {
-            // An act made by the action itself waits. Its turn comes with a commit, which its own
-            // transition would hold if the update were made in the scope that is on the stack.
-            if (turns.waited()) queueMicrotask(turns.pass);
-            else turns.pass();
-          }
-        }
+        const result = turns.during(() =>
+          action === undefined || repeats
+            ? undefined
+            : callAction(component, details, (d) => action(change.next, d), keepDraft),
+        );
+        holds = result !== undefined;
         return result;
       };
       /** The call is over: the next act gets its turn, after this one's write or report. */
       const over = (outcome: { readonly value: T } | null): void => {
-        reached.current = change.id > superseded.current ? outcome : null;
+        reached.current =
+          change.id > superseded.current ||
+          newer.current === null ||
+          Object.is(outcome?.value, newer.current.value)
+            ? outcome
+            : null;
         if (holds) turns.pass();
       };
       /** One route for every failure (2.4): latest, superseded, or owner gone. */
@@ -683,7 +757,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           // Always: an async transition of the app holds the end of this one, and cannot be seen.
           afterScope(() => setTypeTick((tick) => tick + 1));
         }
-        over(null);
+        over(before);
       };
       /** The action resolved; nothing is written over a fact. */
       const accept = (write: () => void): void => {
@@ -719,24 +793,6 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           return result;
         });
       };
-      /** The transition path at a turn: what the action sets joins this dispatch's transition. */
-      const callInTransition = (): Promise<void> | undefined => {
-        let outcome!: () => Promise<void> | undefined;
-        startInScope(() =>
-          startTransition(() => {
-            try {
-              const result = call();
-              outcome = () => result;
-            } catch (error) {
-              outcome = () => {
-                throw error;
-              };
-            }
-          }),
-        );
-        return outcome();
-      };
-
       // A controlled owner whose consumer passed no action has nobody to ask and shows its
       // optimistic value on the transition path.
       let called: Promise<void> | undefined;
@@ -749,6 +805,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         }
         void called.then(close, close);
       }
+      const validAt = waits && reducer !== undefined ? made.validity?.() : undefined;
       const turn = waits
         ? turns.wait(
             reducer === undefined,
@@ -764,12 +821,11 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const act = async (begin?: () => void): Promise<void> => {
         try {
           if (begin !== undefined) {
-            const next = intentOf([change]);
-            const { validOf } = props.current;
+            const next = nextAtTurn(change);
             // `details.valid` is about the `next` it is passed with (conventions 2.2). The object
             // stays the one of the act: the library's maps are keyed by it.
-            if (validOf !== undefined && !sameValue(next, change.next)) {
-              Object.assign(details, { valid: validOf(next) });
+            if (validAt !== undefined && !sameValue(next, change.next)) {
+              Object.assign(details, { valid: validAt(next) });
             }
             change.next = next;
             change.wait = { from: prev, for: "answer" };
@@ -778,7 +834,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
               called = callInEvent();
               if (called === undefined) return;
             } else {
-              called = callInTransition();
+              called = callInTransition(call);
             }
           } else if (called === undefined) {
             called = call();
@@ -807,7 +863,18 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       };
       startInScope(() => startOwnTransition(run));
     },
-    [props, turns, supersede, intentOf, addPatch, connected, report],
+    [
+      props,
+      turns,
+      supersede,
+      ground,
+      nextAtTurn,
+      inEffect,
+      repeatsLast,
+      addPatch,
+      connected,
+      report,
+    ],
   );
 
   const latestInFlight = useCallback((): { readonly next: T } | null => {
@@ -850,6 +917,43 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [props, supersede],
   );
 
+  const tell = useCallback(
+    (next: T, call: (repeats: boolean) => unknown, accepted: () => boolean): void => {
+      const run = (repeats: boolean): void => {
+        // Uncontrolled, the committed value is the fact's already, whatever the consumer has.
+        const before = props.current.isControlled ? inEffect() : null;
+        left.current = null;
+        const result = turns.during(() => call(repeats));
+        if (!isThenable(result)) return;
+        const over = (outcome: { readonly value: T } | null): void => {
+          reached.current = outcome;
+          turns.pass();
+        };
+        result.then(
+          () => over(accepted() ? { value: next } : null),
+          () => over(before),
+        );
+      };
+      if (!turns.taken()) {
+        // Settled, but another action holds the commit: the screen still shows what was asked for.
+        // A parent that refused has its value back there, and is told.
+        run(Object.is(props.current.optimistic, next) && repeatsLast(next));
+        return;
+      }
+      const told = (begin: (() => void) | null): void => {
+        if (begin === null) return;
+        begin();
+        run(repeatsLast(next));
+      };
+      // Replaced by a request: nobody hears of the fact, so the call that runs is the last word.
+      const dropped = (): void => {
+        newer.current = null;
+      };
+      void turns.wait(true, dropped, told).then(told);
+    },
+    [props, turns, inEffect, repeatsLast],
+  );
+
   return useMemo(
     () => ({
       committed,
@@ -861,6 +965,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       latestInFlight,
       adopt,
       adoptFact,
+      tell,
       epoch,
       writes: written,
       report,
@@ -875,6 +980,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       latestInFlight,
       adopt,
       adoptFact,
+      tell,
       epoch,
       written,
       report,

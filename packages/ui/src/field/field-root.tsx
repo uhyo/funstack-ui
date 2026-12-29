@@ -175,20 +175,18 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 
 /**
  * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
- * the Field, without one), with `patch` applied, and the entry under `name` as a string (`""` when absent or a file).
+ * the Field, without one).
  */
-function validateInput(
-  el: ValidatableElement | null,
-  root: Element,
-  name: string | undefined,
-  patch: ((formData: FormData) => void) | null,
-): { readonly formData: FormData; readonly value: string } {
+function formDataOf(el: ValidatableElement | null, root: Element): FormData {
   // Without an element of its own (a MultiSelect that is not `required`), the form around it.
   const owner = el === null ? root.closest("form") : el.form;
-  const formData = owner === null ? formDataWithin(root) : new FormData(owner);
-  patch?.(formData);
+  return owner === null ? formDataWithin(root) : new FormData(owner);
+}
+
+/** The entry under `name` as a string (`""` when absent or a file). */
+function entryOf(formData: FormData, name: string | undefined): string {
   const entry = name === undefined ? null : formData.get(name);
-  return { formData, value: typeof entry === "string" ? entry : "" };
+  return typeof entry === "string" ? entry : "";
 }
 
 /** `FormData` entries as comparable strings; a `File` counts as unchanged (design 3.2 item 2). */
@@ -359,14 +357,11 @@ export function FieldRoot({
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
-      const { formData, value } = validateInput(
-        el,
-        rootRef.current ?? registration.element,
-        name,
-        null,
-      );
+      const formData = formDataOf(el, rootRef.current ?? registration.element);
       const custom =
-        validate === undefined || readOnly ? NONE : normaliseErrorValue(validate(value, formData));
+        validate === undefined || readOnly
+          ? NONE
+          : normaliseErrorValue(validate(entryOf(formData, name), formData));
 
       // The slot (design 2.1): the server message while shown, else `validate`'s. An edit whose
       // dismissal is not written yet (2.4) already counts: a submission attempt before it
@@ -617,23 +612,20 @@ export function FieldRoot({
   );
 
   // `details.valid`'s custom half (design 7.5): `validate` for the requested value, from a handler.
-  const validateNext = useCallback(
-    (patch: ((formData: FormData) => void) | null): boolean => {
-      const { name, validate, readOnly } = latest.current;
-      // Not run while read-only (4.1), as the slot is not written then.
-      if (validate === undefined || readOnly) return true;
-      const registration = controlRef.current;
-      if (registration === null) return true;
-      const { formData, value } = validateInput(
-        validityTarget(registration),
-        rootRef.current ?? registration.element,
-        name,
-        patch,
-      );
-      return normaliseErrorValue(validate(value, formData)).length === 0;
-    },
-    [latest],
-  );
+  const validator = useCallback((): ReturnType<FieldContextValue["validator"]> => {
+    const { name, validate, readOnly } = latest.current;
+    const registration = controlRef.current;
+    // Not run while read-only (4.1), as the slot is not written then.
+    if (validate === undefined || readOnly || registration === null) return () => true;
+    const formData = formDataOf(
+      validityTarget(registration),
+      rootRef.current ?? registration.element,
+    );
+    return (patch) => {
+      patch?.(formData);
+      return normaliseErrorValue(validate(entryOf(formData, name), formData)).length === 0;
+    };
+  }, [latest]);
 
   // Development: a Field around something that is not a form control (Toggle, Menu, ...).
   useEffect(() => {
@@ -730,7 +722,7 @@ export function FieldRoot({
       registerDescription,
       registerError,
       notifyChange,
-      validateNext,
+      validator,
       reportRefusal,
       showCommitError,
       refresh: refreshControl,
@@ -752,7 +744,7 @@ export function FieldRoot({
       registerDescription,
       registerError,
       notifyChange,
-      validateNext,
+      validator,
       reportRefusal,
       showCommitError,
       refreshControl,

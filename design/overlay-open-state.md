@@ -82,13 +82,27 @@ It is not a request:
 
 A fact is told at the action's turn (conventions 2.5 rule 9): while a call of
 `openChangeAction` is unsettled (an open that awaits a load), the telling waits for it, and the
-popup, which the browser has closed, is not shown again meanwhile (3.9.4). So an action that
-ends with `setOpen(open)` ends on the dismissal.
+popup, which the browser has closed, is not shown again meanwhile (3.9.4), also when the call
+that runs sets `open={true}`: that answers the request before the fact. So an action that
+ends with `setOpen(open)` ends on the dismissal. The telling is made at its turn as it would be in the
+event, outside any transition, and by the action of the event (conventions 2.5 rule 4). A promise it returns takes the
+turn until it has settled, so a re-open made meanwhile is shown at once and told after it. A re-open
+made while the telling waits replaces it: the dismissal is never told, and the re-open is not asked for
+when the open that ran has succeeded.
+
+**One call for one close.** The telling is left out when the call before it was a `false` that
+succeeded and the parent has not set `open={true}` since: a close was asked for, opened again before
+that settled, and dismissed. The same holds for a dismissal of a popup whose close has settled but is
+not on screen yet, since another pending action holds the parent's update. `navigation.back()` called
+twice would leave the page.
 
 **Requests take turns too.** A Close part pressed while `openChangeAction(true)` is unsettled
 hides the popup at once; `openChangeAction(false)` is called when the open has settled. A
 re-open made in that time replaces the waiting close, and neither is called (the re-open is, when
-the open failed or something else closed the popup since). Until the last request's own call is
+the open failed or something else closed the popup since). A call that fails leaves things as they were:
+after an open that failed, a waiting close is not called, since nothing was opened and `navigation.back()`
+would leave the page; after a close that failed, neither is a waiting re-open. An action that sets
+`open` early and then fails has changed it, so there the waiting request is called. Until the last request's own call is
 over, the popup and the Trigger follow what the user asked for, not the answer to the call before:
 a waiting close stays hidden although the parent sets `open={true}`, and a re-open during a slow
 close keeps the popup shown although it sets `false`. Calling the close
@@ -593,7 +607,7 @@ filter controlled state.
 
 | In flight when the fact arrives | What happens |
 | --- | --- |
-| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | With `onOpenChange`: `onOpenChange(false, { reason: "dismiss" })` at once. With `openChangeAction` alone: nothing is called, since it is at work on this close already, and a save must not run twice; the event log still gets the fact. The popup is hidden at once either way. Uncontrolled: committed `false` now; the request keeps running and its outcome decides nothing. Controlled with `openChangeAction` alone: the request's promise is the answer (3.9.4), so if it fails or the parent keeps `open`, the popup is shown again. "This close" is one open of the popup: a dismissal after it was opened again is told. |
+| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | With `onOpenChange`: `onOpenChange(false, { reason: "dismiss" })` at once. With `openChangeAction` alone: nothing is called, since it is at work on this close already, and a save must not run twice; the event log still gets the fact. The popup is hidden at once either way. Uncontrolled: committed `false` now; the request keeps running and its outcome decides nothing. Controlled with `openChangeAction` alone: the request's promise is the answer (3.9.4), so if it fails or the parent keeps `open`, the popup is shown again. "This close" is one open of the popup: a dismissal after the parent opened it again is told, when the close that runs has settled (3.9.1). |
 | A Close part's own `action` (the Close's transition; no Root request yet), then Escape | The fact, at once. The continuation's close request is a no-op (open-generation guard), so `openChangeAction(false)` is never called for this close. |
 | Trigger clicked twice while shown (close requested, then open requested again), then Escape | The fact wins: the pending open request does not show the popup again when it resolves. |
 

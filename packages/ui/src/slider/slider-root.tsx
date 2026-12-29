@@ -180,8 +180,8 @@ export interface SliderRootProps<T extends SliderValue = number> extends Omit<
    * uncontrolled). Awaited; `data-pending` meanwhile (without this action a step starts no
    * transition and is never pending). Adopt the value here in a controlled
    * parent (`setValue(next)` in the sync prefix is a transition update). Not the place for a
-   * save: a pending async action entangles every transition in the app, and a drag is many
-   * steps. A `setState` after your own `await` needs `startTransition`. With several thumbs
+   * save: a pending async action entangles every transition in the app, and while its promise is
+   * unsettled only the newest step waits to be told. A `setState` after your own `await` needs `startTransition`. With several thumbs
    * `next` is a fresh `number[]`.
    */
   valueChangeAction?: ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>;

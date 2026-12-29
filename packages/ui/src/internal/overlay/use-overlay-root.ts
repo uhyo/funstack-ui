@@ -304,8 +304,11 @@ function clearLater<Popup extends HTMLElement>(
 /** A fact on a controlled Root that the parent has not answered (conventions 3.9.4). */
 interface UnansweredFact {
   readonly id: number;
-  /** `waiting` for a promise, then `answered`, then the two steps that end the wait. */
-  readonly step: "waiting" | "answered" | "settled" | "released";
+  /**
+   * `untold` while the only callback is at work on a request (its turn, conventions 3.9.1), then
+   * `waiting` for a promise, then `answered`, then the two steps that end the wait.
+   */
+  readonly step: "untold" | "waiting" | "answered" | "settled" | "released";
 }
 
 /** What the popup is called in the controlled-without-a-callback warning. */
@@ -415,7 +418,7 @@ export function useOverlayRoot<
     // Conventions 3.9.1: opened, closed and opened again during one load loads once.
     skipRepeat: true,
   });
-  const { pending, dispatch, adoptFact, report } = state;
+  const { pending, dispatch, adoptFact, tell, report } = state;
   // A request that waits for the call before it (conventions 2.5, 3.9.1) does not wait on screen,
   // nor does the answer to that call show. A close hides the popup until its own call is over, also
   // when the parent's value becomes `true` meanwhile; an open keeps a popup that is shown, also
@@ -427,9 +430,9 @@ export function useOverlayRoot<
       : state.optimistic && (state.deferred || state.waited.from);
 
   // A fact the parent has not answered (conventions 3.9.4), `null` for none. Over once the parent
-  // has changed `open`.
+  // has changed `open`; not while it is untold: that change is the answer to the request before.
   const [unanswered, setUnanswered] = useState<UnansweredFact | null>(null);
-  if (unanswered !== null && open !== true) setUnanswered(null);
+  if (unanswered !== null && open !== true && unanswered.step !== "untold") setUnanswered(null);
   // The answer may be in a transition of the parent's (a router), which must commit first, or the
   // popup flashes. So the wait ends in steps, taken after the fact's own commit (a parent that
   // adopted the fact there is done, and no transition starts). "settled" is set in a transition,
@@ -516,12 +519,14 @@ export function useOverlayRoot<
   // urgent values). Recorded in an insertion effect, which runs before every layout effect of
   // the commit, so the Popup's apply effect sees it. Not at mount: at hydration the mount
   // reconciliation's open request is the intent, and `false` written here would hide the popup
-  // it is about.
+  // it is about. Nor while a fact is untold: `open` answers the request before it then.
+  const untold = unanswered?.step === "untold";
   const renderedOpen = isLibrary && deferred;
   const previousRendered = useRef(renderedOpen);
   useInsertionEffect(() => {
     if (previousRendered.current === renderedOpen) return;
     previousRendered.current = renderedOpen;
+    if (untold) return;
     latestIntentRef.current = renderedOpen;
   });
   const openGeneration = useCallback(() => generation.current, []);
@@ -590,8 +595,7 @@ export function useOverlayRoot<
   const notifyClosed = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
       if (!isLibrary) return;
-      const { details, onDispatch, onOpenChange, openChangeAction, open, eventLog } =
-        callbacks.current;
+      const { details, onDispatch, onOpenChange, openChangeAction, eventLog } = callbacks.current;
       const built = details(event, reason, ...args);
       onDispatch?.(false, built);
       latestIntentRef.current = false;
@@ -606,7 +610,7 @@ export function useOverlayRoot<
       const id = ++facts.current;
       let refused = false;
       const wait = (step: UnansweredFact["step"]): void => {
-        if (open === true && !refused) setUnanswered({ id, step });
+        if (!refused) setUnanswered({ id, step });
       };
       const waitFor = (answer: PromiseLike<unknown>, failed: (error: unknown) => void): void => {
         wait("waiting");
@@ -638,16 +642,23 @@ export function useOverlayRoot<
         refused = true;
         setUnanswered((latest) => (latest?.id === id ? null : latest));
       };
-      let answer: unknown;
-      try {
-        answer = tellAction(built, reject, (d) => openChangeAction(false, d));
-      } catch (error) {
-        report(error);
-      }
-      if (isThenable(answer)) waitFor(answer, report);
-      else wait("answered");
+      // Until the turn, `open` may become `true` by the answer to the request before the fact.
+      if (callbacks.current.open !== undefined) setUnanswered({ id, step: "untold" });
+      const call = (repeats: boolean): unknown => {
+        let answer: unknown;
+        try {
+          // Not again for a close that ran already.
+          if (!repeats) answer = tellAction(built, reject, (d) => openChangeAction(false, d));
+        } catch (error) {
+          report(error);
+        }
+        if (isThenable(answer)) waitFor(answer, report);
+        else wait("answered");
+        return answer;
+      };
+      tell(false, call, () => !refused);
     },
-    [isLibrary, callbacks, adoptFact, logName, report],
+    [isLibrary, callbacks, adoptFact, tell, logName, report],
   );
 
   const requestClose = useCallback(

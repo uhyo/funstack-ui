@@ -12,6 +12,8 @@ import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction } from "../internal/action/call-action.js";
 import { useActionTrigger } from "../internal/action/use-action-trigger.js";
+import { useConnected } from "../internal/action/use-connected.js";
+import { useTurns } from "../internal/action/use-turns.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import {
   useCollectionRegistry,
@@ -66,7 +68,9 @@ export interface TagGroupRootProps<V extends string = string> {
   /**
    * Runs inside the Root's transition when the user removes a tag. `value` is the Tag's `value`.
    * The tag is hidden at once and stays hidden while the action runs; update your data inside
-   * the action. Awaited; a rejection shows the tag again. May be a Server Function.
+   * the action, with the updater form (`setTags((tags) => …)`): the call for a tag removed
+   * meanwhile was made for the older list. Awaited; a rejection shows the tag again. May be a
+   * Server Function.
    */
   removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails & Rejectable]>;
   /**
@@ -127,8 +131,10 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   const [removing, addRemoving] = useOptimistic(NO_VALUES, (prev, value: string) =>
     prev.includes(value) ? prev : [...prev, value],
   );
+  const turns = useTurns("TagGroup.Root", "removeAction");
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
+    turns: { of: turns, keep: "all" },
     consumer: { prop: "removeAction", action: props.removeAction },
   });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).

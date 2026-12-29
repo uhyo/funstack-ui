@@ -213,6 +213,58 @@ describe("a dismissal whose answer is on its way (3.9.4)", () => {
         expect(heard).toHaveBeenCalledTimes(1);
       });
 
+  // Turns (2.5): the open is still at work when its popup is dismissed.
+  for (const overlay of ["Popover", "Menu"])
+    it(`${overlay}: Escape during a slow open hides it at once, goes back once, and nothing shows it again`, async () => {
+      const address = location.href;
+      let loaded = () => {};
+      onCleanup(() => {
+        loaded();
+        endSave();
+        history.replaceState(null, "", address);
+      });
+      function Page() {
+        const [open, setOpen] = useState(false);
+        const change: Change = async (next, details) => {
+          heard(next, details);
+          if (next) {
+            history.pushState(null, "", `${location.pathname}?dialog=1`);
+            setOpen(true);
+            await new Promise<void>((resolve) => (loaded = resolve));
+          } else {
+            await navigation.back().finished;
+            setOpen(false);
+          }
+        };
+        return (
+          <>
+            <Save />
+            {overlays[overlay]!({ open, openChangeAction: change })}
+          </>
+        );
+      }
+      history.pushState(null, "", location.pathname);
+      render(<Page />);
+      // With a save pending the open's `setOpen(true)` shows the popup while the open runs.
+      screen.getByTestId("save").click();
+      await expect.poll(() => screen.getByTestId("save").hasAttribute("data-pending")).toBe(true);
+      screen.getByTestId("trigger").click();
+      await expect.poll(isOpen).toBe(true);
+      const spies = shows();
+      await userEvent.keyboard("{Escape}");
+      expect(isOpen()).toBe(false);
+      await quietPeriod(80, "the action is not called while the open runs");
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+      loaded();
+      await expect.poll(() => location.search).not.toContain("dialog=1");
+      await expect.poll(() => popup()?.querySelector("input, [role=menuitem]") ?? null).toBeNull();
+      await quietPeriod(80, "the popup must not come back");
+      expect(isOpen()).toBe(false);
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+      expect(heard.mock.calls.map(([next]) => next)).toEqual([true, false]);
+    });
+
   it("Popover: a navigation that is replaced (its promise rejects) is not reported and closes it", async () => {
     const errors = vi.fn();
     const unhandled = vi.fn((event: PromiseRejectionEvent) => event.preventDefault());

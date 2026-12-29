@@ -1320,7 +1320,6 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         action: Mock<Action>,
         older: Deferred<void>,
         newer: Deferred<void>,
-        newerOpen: boolean,
       ) {
         const before = action.mock.calls.length;
         const err = new Error("older");
@@ -1328,11 +1327,11 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         await flushTasks(2);
         expectReported(errors, err);
         expect(action).toHaveBeenCalledTimes(before + 1);
-        expect(action.mock.lastCall![0]).toBe(newerOpen);
+        expect(action.mock.lastCall![0]).toBe(true);
         await act(async () => newer.resolve());
         await flushTasks(2);
         expectReported(errors, err);
-        expect(isOpen()).toBe(newerOpen);
+        expect(isOpen()).toBe(true);
         expectNotPending(trigger());
       }
 
@@ -1351,24 +1350,28 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           await act(async () => dismiss());
           await flushTasks(2);
           await user.click(trigger());
-          await settle(errors, action, older, newer, true);
+          await settle(errors, action, older, newer);
         });
       });
 
       if (config.triggerToggles) {
         renderBoth("an open, then a close click", (mode) => {
-          it("the failure is reported and the close is called", async () => {
+          it("the failure is reported; the close has nothing to close and is not called", async () => {
             const user = setupUser();
             const errors = errorProbe();
-            const older = deferred();
-            const newer = deferred();
-            const action = vi.fn<Action>();
-            action.mockImplementationOnce(() => older.promise);
-            action.mockImplementationOnce(() => newer.promise);
+            const opening = deferred();
+            const action = vi.fn<Action>(() => opening.promise);
             render(<Harness mode={mode} action={action} errors={errors} />);
             await user.click(trigger());
             await user.click(trigger());
-            await settle(errors, action, older, newer, false);
+            const err = new Error("not opened");
+            await act(async () => opening.reject(err));
+            await flushTasks(2);
+            expectReported(errors, err);
+            expect(action).toHaveBeenCalledOnce();
+            expect(isOpen()).toBe(false);
+            expectNotPending(trigger());
+            expect(trigger()).not.toHaveAttribute("data-open");
           });
         });
       }

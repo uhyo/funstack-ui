@@ -679,11 +679,11 @@ feature and is not designed. Product-owner item 9.
 - Typing while a commit is pending is urgent and unaffected; the next commit waits for the
   pending one (conventions 2.5). A step while a commit is pending shows `live`
   at once and its commit waits too.
-- A hold while a step transition from a slow `valueChangeAction` is pending: ticks keep
-  dispatching steps (each its own run); the input follows `live`; `data-pending` stays on.
-- Two commits resolved out of order: the latest dispatched wins the uncontrolled write; the
-  older one's rejection is reported and causes no rollback
-  (conventions 2.4).
+- A hold while a step transition from a slow `valueChangeAction` is pending: the input
+  follows `live` and the newest tick waits for the call that runs (conventions 2.5);
+  `data-pending` stays on. Steps do not wait for commits, nor commits for steps.
+- A commit that fails while a newer one waits is reported and causes no rollback (conventions
+  2.4).
 
 ---
 

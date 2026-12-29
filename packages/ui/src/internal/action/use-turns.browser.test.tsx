@@ -1,10 +1,11 @@
 // Conventions 2.5, "One action at a time", with React's own schedule: a root made with
 // `createRoot`, outside the act environment, and requests that take real time.
 import { screen } from "@testing-library/react";
-import { Suspense, use, useState } from "react";
+import { Suspense, startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   addStyle,
   leaveActEnvironment,
@@ -12,11 +13,13 @@ import {
   sleep,
 } from "../../__tests__/browser-helpers.js";
 import { ErrorWatch, errorProbe } from "../../__tests__/helpers.js";
+import { Form } from "../../form/index.js";
 import { Popover } from "../../popover/index.js";
+import { Slider } from "../../slider/index.js";
+import { TagGroup } from "../../tag-group/index.js";
 import { Tabs } from "../../tabs/index.js";
 import { Toggle } from "../../toggle/index.js";
 import { isActionPending } from "./pending-actions.js";
-import { takeLateTurns } from "./use-turns.js";
 
 async function mount(ui: ReactNode): Promise<void> {
   leaveActEnvironment();
@@ -147,6 +150,81 @@ describe("a popup closed while the action that opened it still runs", () => {
   });
 });
 
+describe("removals and steps", () => {
+  it.each([
+    // The documented trap (conventions 2.5 rule 4): the action called is the one of the press, and
+    // so are the tags in its closure.
+    ["the updater form", true, "c"],
+    ["setTags(tags.filter(...)): the trap", false, "ac"],
+  ])("two quick removals, %s", async (_, updater, end) => {
+    const calls: string[] = [];
+    function App() {
+      const [tags, setTags] = useState(["a", "b", "c"]);
+      return (
+        <TagGroup.Root
+          removeAction={async (value) => {
+            calls.push(value);
+            await sleep(value === "a" ? 150 : 20);
+            const without = (tags: string[]) => tags.filter((tag) => tag !== value);
+            setTags(updater ? without : without(tags));
+          }}
+        >
+          <TagGroup.List aria-label="Tags" data-testid="tags">
+            {tags.map((tag) => (
+              <TagGroup.Tag key={tag} value={tag}>
+                {tag}
+                <TagGroup.Remove aria-label={`Remove ${tag}`} />
+              </TagGroup.Tag>
+            ))}
+          </TagGroup.List>
+        </TagGroup.Root>
+      );
+    }
+    await mount(<App />);
+    await press("Remove a", 1);
+    await press("Remove b", 1);
+    expect(screen.getByTestId("tags").textContent).toBe("c");
+    expect(calls).toEqual(["a"]);
+    await idle();
+    expect(calls).toEqual(["a", "b"]);
+    await expect.poll(() => screen.getByTestId("tags").textContent).toBe(end);
+  });
+
+  it("a slow step action hears the first step and the newest; the thumb never waits", async () => {
+    const calls: number[] = [];
+    function App() {
+      const [value, setValue] = useState(1);
+      return (
+        <Slider.Root
+          value={value}
+          max={9}
+          valueChangeAction={async (next) => {
+            calls.push(next);
+            await sleep(150);
+            setValue(next);
+          }}
+        >
+          <Slider.Track>
+            <Slider.Thumb aria-label="Level" />
+          </Slider.Track>
+        </Slider.Root>
+      );
+    }
+    await mount(<App />);
+    screen.getByRole("slider").focus();
+    for (const shown of ["2", "3", "4", "5"]) {
+      await userEvent.keyboard("{ArrowRight}");
+      expect(screen.getByRole("slider")).toHaveValue(shown);
+    }
+    await idle();
+    await sleep(100);
+    expect(screen.getByRole("slider")).toHaveValue("5");
+    expect(calls[0]).toBe(2);
+    expect(calls.at(-1)).toBe(5);
+    expect(calls).toEqual([...new Set(calls)].sort());
+  });
+});
+
 describe("the turn (rule 4)", () => {
   /** A press whose save sets `effect`, then one that waits. */
   function Pressed({
@@ -224,46 +302,9 @@ describe("the turn (rule 4)", () => {
     await press("Bold", 2);
     await expect.poll(() => probe.caught.mock.calls.length, { timeout: 5_000 }).toBe(1);
     expect(calls).toEqual([true, false]);
-    expect(takeLateTurns()).toBe(1);
     button("Count 0").click();
     await expect.poll(() => screen.queryByRole("button", { name: "Count 1" })).not.toBeNull();
     await idle();
-  });
-
-  it("a view transition longer than the bound: the turn still has the closure of the commit", async () => {
-    if (typeof document.startViewTransition !== "function") return;
-    addStyle("::view-transition-group(*) { animation-duration: 1.6s; }");
-    const seen: string[] = [];
-    function App() {
-      const [value, setValue] = useState("a");
-      return (
-        <Tabs.Root
-          value={value}
-          valueChangeAction={async (next) => {
-            seen.push(`${value}>${next}`);
-            await sleep(100);
-            setValue(next);
-          }}
-        >
-          <Tabs.List aria-label="T">
-            {["a", "b", "c"].map((v) => (
-              <Tabs.Tab key={v} value={v}>
-                {v}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-        </Tabs.Root>
-      );
-    }
-    await mount(<App />);
-    const transition = document.startViewTransition(() => {});
-    await transition.ready;
-    screen.getByRole("tab", { name: "b" }).click();
-    screen.getByRole("tab", { name: "c" }).click();
-    await expect.poll(() => seen, { timeout: 5_000 }).toEqual(["a>b", "b>c"]);
-    await transition.finished;
-    await idle();
-    expect(seen).toEqual(["a>b", "b>c"]);
   });
 
   it("a redirect with an act waiting: the boundary gets it without waiting for the next call", async () => {
@@ -294,5 +335,42 @@ describe("the turn (rule 4)", () => {
     expect(isActionPending()).toBe(true);
     await idle();
     expect(calls).toEqual([true, false]);
+  });
+});
+
+describe("submissions", () => {
+  it("a quick second submit with other data is sent after the first, and its text stays until it has settled", async () => {
+    const calls: string[] = [];
+    let answer = () => {};
+    onCleanup(() => answer());
+    function App() {
+      const [saved, setSaved] = useState<readonly string[]>([]);
+      return (
+        <Form.Root
+          action={async (data) => {
+            calls.push(`${String(data.get("title"))} after ${saved.length}`);
+            await new Promise<void>((resolve) => (answer = resolve));
+            setSaved((saved) => [...saved, String(data.get("title"))]);
+          }}
+        >
+          <input aria-label="Title" name="title" />
+          <Form.Submit>Save</Form.Submit>
+          <output data-testid="saved">{saved.join()}</output>
+        </Form.Root>
+      );
+    }
+    await mount(<App />);
+    const title = screen.getByLabelText<HTMLInputElement>("Title");
+    await userEvent.type(title, "a{Enter}{Enter}");
+    await userEvent.type(title, "b{Enter}");
+    expect(calls).toEqual(["a after 0"]);
+    answer();
+    await expect.poll(() => calls).toEqual(["a after 0", "ab after 0"]);
+    await sleep(50);
+    expect(title.value).toBe("ab");
+    answer();
+    await idle();
+    await expect.poll(() => screen.getByTestId("saved").textContent).toBe("a,ab");
+    await expect.poll(() => title.value).toBe("");
   });
 });

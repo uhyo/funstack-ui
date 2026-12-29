@@ -248,11 +248,15 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // has text (an Option's label, or the free text itself) and a cleared one has none, so the
   // selection decides. Read-only bars the Input from validation.
   const nextValidity = useNextValidity();
-  const validOf = (next: readonly string[]): boolean =>
-    nextValidity(
-      !(requiredRef.current && !readOnly && !disabled && next.length === 0),
-      setEntries(name, multiple ? next : [next[0] ?? ""], disabled),
-    );
+  const validity = (): ((next: readonly string[]) => boolean) => {
+    const required = requiredRef.current && !readOnly && !disabled;
+    const check = nextValidity.now();
+    return (next) =>
+      check(
+        !(required && next.length === 0),
+        setEntries(name, multiple ? next : [next[0] ?? ""], disabled),
+      );
+  };
 
   // --- Text: the urgent lane (design 4) ------------------------------------------------------
 
@@ -384,7 +388,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   ): void => {
     const details = createActionDetails(event, {
       ...fields,
-      valid: validOf(next === null ? [] : [next]),
+      valid: validity()(next === null ? [] : [next]),
     });
     const dispatchId = ++dispatchSeq.current;
     dispatchMeta.set(details, { id: dispatchId });
@@ -412,7 +416,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
           | ChangeAction<string[], ComboboxMultipleValueChangeDetails>
           | undefined)
       : undefined,
-    validOf: (next) => validOf([...next]),
+    validity: () => {
+      const valid = validity();
+      return (next) => valid([...next]);
+    },
   });
   /** One user change of the multiple selection (design 15.3). */
   const changeValues = (

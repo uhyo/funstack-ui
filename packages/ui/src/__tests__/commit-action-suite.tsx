@@ -275,23 +275,85 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
     });
 
     describe("steps run in transitions", () => {
-      // #81 H2
-      it("a second step while the first step's action pends is called (no re-entry guard)", async () => {
-        const first = deferred();
-        const second = deferred();
-        const onChange = vi
-          .fn<ChangeFn>()
-          .mockImplementationOnce(() => first.promise)
-          .mockImplementationOnce(() => second.promise);
+      // Conventions 2.5: one call at a time, the newest step waits; the screen never does.
+      it("while the first step's action pends the newest step waits, a replaced one is never called", async () => {
+        const runs = [deferred(), deferred()];
+        const nexts: V[] = [];
+        const onChange: ChangeFn = (next) => runs[nexts.push(next) - 1]!.promise;
         render(<Fixture mode="uncontrolled" initial={values[1]} onChange={onChange} />);
-        await gesture(1);
+        for (const i of [1, 2, 3]) {
+          await gesture(i);
+          driver.expectShown(values[i + 1]!);
+        }
+        expect(nexts).toEqual([values[2]]);
+        await act(async () => runs[0]!.resolve());
+        expect(nexts).toEqual([values[2], values[4]]);
         expectPending(root());
-        await gesture(2);
-        // A step is not a re-entry: both steps ran.
-        expect(onChange.mock.calls.map(([next]) => next)).toEqual([values[2], values[3]]);
-        await act(async () => first.resolve());
-        await act(async () => second.resolve());
+        await act(async () => runs[1]!.resolve());
+        expect(nexts).toHaveLength(2);
         expectNotPending(root());
+        driver.expectShown(values[4]);
+      });
+
+      it("a step that waited is told to the action of the step, also when that is another or gone at the turn", async () => {
+        const runs = [deferred(), deferred()];
+        const log: string[] = [];
+        const by = (name: string) => (next: V) => {
+          log.push(`${name}: ${String(next)}`);
+          return runs[log.length - 1]?.promise;
+        };
+        const ui = (onChange: ChangeFn | undefined) => (
+          <Fixture mode="uncontrolled" initial={values[1]} onChange={onChange} />
+        );
+        const { rerender } = render(ui(by("a")));
+        await gesture(1);
+        await gesture(2);
+        rerender(ui(by("b")));
+        await act(async () => runs[0]!.resolve());
+        await gesture(3);
+        rerender(ui(undefined));
+        await act(async () => runs[1]!.resolve());
+        expect(log).toEqual([
+          `a: ${String(values[2])}`,
+          `a: ${String(values[3])}`,
+          `b: ${String(values[4])}`,
+        ]);
+      });
+
+      it("a synchronous step action hears every step", async () => {
+        const onChange = vi.fn<ChangeFn>();
+        render(<Fixture mode="uncontrolled" initial={values[1]} onChange={onChange} />);
+        for (const i of [1, 2, 3]) await gesture(i);
+        expect(onChange.mock.calls.map(([next]) => next)).toEqual(values.slice(2));
+      });
+
+      it("steps and commits are two props: a commit does not wait for a step, nor a step for a commit", async () => {
+        const step = deferred();
+        const save = deferred();
+        const log: string[] = [];
+        render(
+          <Fixture
+            mode="uncontrolled"
+            initial={values[1]}
+            onChange={() => {
+              log.push("step");
+              return log.length < 3 ? step.promise : undefined;
+            }}
+            onCommit={() => {
+              log.push("commit");
+              return save.promise;
+            }}
+          />,
+        );
+        await gesture(1);
+        expect(log).toEqual(["step", "commit"]);
+        await gesture(2);
+        await act(async () => step.resolve());
+        expect(log).toEqual(["step", "commit", "step"]);
+        await act(async () => save.resolve());
+        expect(log).toEqual(["step", "commit", "step", "commit"]);
+        expectNotPending(root());
+        driver.expectShown(values[3]);
       });
     });
 
@@ -687,10 +749,12 @@ function describeCommitActionRows<V, C extends ChannelDetails, M extends Channel
         const { steps, errors, onChange, onCommit, settleRest } = setup();
         await gesture(1);
         await gesture(2);
-        expect(onChange).toHaveBeenCalledTimes(2);
+        expect(onChange).toHaveBeenCalledOnce();
         expect(onCommit).toHaveBeenCalledOnce();
         const err = new Error("older step");
         await act(async () => steps[0]!.reject(err));
+        // The step that waited is called all the same.
+        expect(onChange).toHaveBeenCalledTimes(2);
         expectReported(errors, err);
         await settleRest();
       });

@@ -150,7 +150,7 @@ export interface NumberFieldRootProps extends Omit<
    * `details.reject()` (uncontrolled), or the end of a draft the commit action refused (Escape,
    * `disabled` / `readOnly`, a reset to the shown value). Keep it
    * cheap: adopt the value (`setValue(next)` in the sync prefix is a transition update), start a
-   * deferred render.
+   * deferred render. While a promise it returned is unsettled, only the newest step waits to be told.
    */
   valueChangeAction?: ChangeAction<number | null, NumberFieldValueChangeDetails>;
   /**

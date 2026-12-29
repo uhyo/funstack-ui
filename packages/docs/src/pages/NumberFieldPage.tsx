@@ -308,7 +308,7 @@ export function NumberFieldPage() {
             name: "valueChangeAction",
             type: "ChangeAction<number | null, NumberFieldValueChangeDetails>",
             description:
-              "Called on every step. Runs in a transition of its own, with `data-pending`. In controlled mode, set your state here. Do not save here, but in `valueCommitAction`. " +
+              "Called on every step. Runs in a transition of its own, with `data-pending`. In controlled mode, set your state here. Do not save here, but in `valueCommitAction`. If it returns a promise, it is not called again until that settles, and then with the newest step only. " +
               ACTION_WAITS,
           },
           {

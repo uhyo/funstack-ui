@@ -597,8 +597,14 @@ is announced instead (3.7).
     with, also when it is the only one still pending.
   - *A submit with other data waits its turn.* What the user changed is never dropped, and the
     server gets the submissions in the user's order. The `FormData` is taken at the submit; a
-    plain function is called with it when the submissions before it have settled. A
-    `useActionState` dispatch returns no promise and is queued by React itself (its action
+    plain function is called with it when the submissions before it have settled, also when they
+    failed, and also when the form is unmounted by then. It is the function of the submit
+    (conventions 2.5 rule 4). Every submission is sent, so a form that submits itself on every key
+    builds a backlog, which also delays the page's transitions: debounce it.
+  - *A form that switches to another record needs a `key`* (conventions 2.5 rule 4), or the id in its
+    data (a hidden input): with `action={approve.bind(null, id)}` alone, the same data for B is a duplicate
+    of A's pending submission and is ignored.
+  - *A `useActionState` dispatch.* It returns no promise and is queued by React itself (its action
     queue). The Form's `pending` stays true until the last settles; one settle per
     status edge, which is one edge for the whole overlap. **The newest submission decides** it:
     an older one's result neither resets the form nor closes a dialog nor clears newer text. The
@@ -628,15 +634,18 @@ is announced instead (3.7).
     everything. Nothing shows on the submit button for the hold: the Root's `data-pending` does.
   - *Before hydration* the browser submits, and nothing is ignored. A submission that React replays
     after hydration has no submit event for the Form to see: the Form takes its data from the
-    form's status, and it is pending until that status ends.
+    form's status, and it is pending until that status ends. Its promise is React's: the Form does not see
+    it settle before the status ends, and the status would wait for a submission that waits. So a
+    submission after it does not wait: the two overlap.
   - *Cancelled early.* The Form's native capture listener `preventDefault()`s the event. While the
     form is hidden (`<Activity>`, a Suspense fallback) the listener is detached and the Form's
     `onSubmit` does the same check. A duplicate, and a submit that a consumer's `onSubmit` vetoes,
     are no submissions: the one in flight stays the newest, for the Form and for a `Dialog.Form`
     (`FormContextValue.newestSubmission`).
   - *Not covered*: a submitter with its own `formaction`. It is React's path (3.1): it is never
-    ignored and nothing is compared with it. `Button formAction` has its own guard (button.md 5.2).
-- **With `whilePending="run"`** a duplicate runs as a submit with other data does.
+    ignored, nothing is compared with it, and it neither waits nor makes wait. `Button formAction` has its own guard (button.md 5.2).
+- **With `whilePending="run"`** every submit calls the action at once, a duplicate and one with other
+  data alike.
 - **A form inside the form.** React bubbles the `submit` of a form that is portalled out of this
   one (a dialog among the children). The Form's `onSubmit` ignores an event whose target is not
   its own element.
@@ -1519,6 +1528,8 @@ interface NextValidity {
    * Field's own refresh does that after the dispatch, 2.4).
    */
   (native: boolean, patch: ((formData: FormData) => void) | null): boolean;
+  /** The same check for one later call, with the `validate` and the form data of now. */
+  now(): (native: boolean, patch: ((formData: FormData) => void) | null) => boolean;
   /** The "read" controls of the table below: `nativeValid(element)` (`true` without one), no patch. */
   native(element: ValidatableElement | null): boolean;
 }
@@ -1526,9 +1537,9 @@ export function useNextValidity(): NextValidity;
 ```
 
 A change of a set that waited for its turn is checked again there if its `next` was rebuilt
-(conventions 2.2, 2.5 rule 6): the owner passes the same function to `useControllableAction` as
-`validOf`. An unmounted or hidden control is not registered with the Field any more, so `custom`
-is `true` then.
+(conventions 2.2, 2.5 rule 6): the owner passes `validity` to `useControllableAction`,
+which calls `now()` at the act: it takes the `validate` and the form data of that moment, so a Field that
+is gone or shows another record at the turn does not matter.
 
 `validate` is therefore called once more per dispatch. It is already required to be a sync,
 pure function of its arguments (2.1).

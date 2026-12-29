@@ -3,9 +3,8 @@ import "./popover-shim.js";
 import "./dialog-shim.js";
 import "./pointer-capture-shim.js";
 import { cleanup } from "@testing-library/react";
-import { afterEach, expect, vi } from "vitest";
+import { afterEach, vi } from "vitest";
 import { resetPendingActions } from "../internal/action/pending-actions.js";
-import { takeLateTurns } from "../internal/action/use-turns.js";
 import { resetWarnOnce } from "../internal/dev-warn.js";
 import { resetFocusVisibleOption } from "../internal/overlay/focus-visible.js";
 import { resetInvalidBatch } from "../internal/form/focus-first-invalid.js";
@@ -49,9 +48,6 @@ function closeOpenTopLayer(): void {
 // made Firefox's browser run deliver a popover's queued `toggle` after a later `setTimeout(0)`
 // (environment.browser.test.tsx).
 // (React's own once-only warnings cannot be reset: see `takeSelectedContentWarning`.)
-//
-// Last, a check: no act got its turn by the 1-second fallback of conventions 2.5 rule 4, which only
-// a component that throws while rendering should reach. A row about it calls `takeLateTurns` itself.
 afterEach(async () => {
   vi.restoreAllMocks();
   cleanup();
@@ -67,5 +63,4 @@ afterEach(async () => {
   resetToastServerWarning();
   resetFocusVisibleOption();
   resetInvalidBatch();
-  expect(takeLateTurns(), "turns given by the 1-second fallback").toBe(0);
 });

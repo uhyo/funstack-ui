@@ -1302,15 +1302,16 @@ useEffect(() => {
       </p>
       <ul>
         <li>
-          <strong>A single value</strong>, such as a Toggle, Tabs or the open state of a Dialog: the
-          newest value waits, and the action gets it when the running call settles. A value that was
-          replaced while it waited is never passed to the action.
+          <strong>A single value</strong>, such as a Toggle, Tabs, the open state of a Dialog or the
+          steps of a Slider: the newest value waits, and the action gets it when the running call
+          settles. A value that was replaced while it waited is never passed to the action.
         </li>
         <li>
-          <strong>A set of items</strong>: every change waits for its turn, in the user's order.
+          <strong>A set of items</strong>: every change waits for its turn, in the user's order. The
+          removals of a TagGroup are such a set.
         </li>
       </ul>
-      <p>These components have a set of items:</p>
+      <p>These components have a set of items as their value:</p>
       <ul>
         <li>CheckboxGroup and MultiSelect.</li>
         <li>
@@ -1328,16 +1329,32 @@ useEffect(() => {
         <code>details.added</code> and <code>details.removed</code>.
       </p>
       <p>
-        If you change a controlled set yourself while changes are pending, for example with a "Clear
-        all" button, those changes are applied to your new value again. Disable such a button until
-        the last call has settled.
+        The action called is always the one from the moment of the user's change, also when your
+        component has rendered again since. The state that the action reads is from that moment too.
+        To compute new state from the current one, pass a function to your state setter:
+      </p>
+      <CodeBlock>{`removeAction={async (id) => {
+  await api.removeTag(id);
+  setTags((tags) => tags.filter((tag) => tag !== id)); // not setTags(tags.filter(…))
+}}`}</CodeBlock>
+      <p>
+        <strong>
+          A control or form that switches to another record needs <code>{"key={record.id}"}</code>.
+        </strong>{" "}
+        Without it, changes of the old record that wait can be lost or mixed with those of the new
+        one, because the component cannot know that it shows another record.
       </p>
       <p>
-        A synchronous action never makes a change wait. Three kinds of actions still run at the same
-        time when the user is fast: the steps of a Slider or a NumberField (
-        <code>valueChangeAction</code>), the removals of a TagGroup, and two submissions of a Form
-        with different data.
+        If you change a controlled set yourself while changes are pending, for example with a "Clear
+        all" button, those changes are applied to your new value again, and the next call does not
+        know about the clearing. Disable such a button until the last call has settled.
       </p>
+      <p>
+        The submissions of a <a href="/components/field">Form</a> with different data wait in the
+        same way: each one is sent, in order, with the data that the form had when the user
+        submitted it.
+      </p>
+      <p>A synchronous action never makes a change wait.</p>
       <p>
         An action that waited is not called inside the user's event. <code>details.event</code> is
         still that event, but <code>preventDefault()</code> has no effect any more, and the browser

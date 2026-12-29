@@ -435,6 +435,41 @@ describe.each(["TextField", "NumberField"])("%s: a late commit while another run
     expect(document.querySelector("[data-pending]")).toBeNull();
   });
 
+  it("is called by the action of the moment it is committed", async () => {
+    const calls: string[] = [];
+    const first = deferred();
+    const ui = (id: string, max: number) => {
+      const commit = (next: unknown) => {
+        calls.push(`${id}: ${Number(next)}`);
+        return calls.length === 1 ? first.promise : undefined;
+      };
+      return (
+        <Field.Root name="n" validate={(value) => (Number(value) > max ? "Too much." : null)}>
+          {name === "TextField" ? (
+            <TextField data-testid="control" defaultValue="3" valueCommitAction={commit} />
+          ) : (
+            <NumberField.Root locale="en-US" defaultValue={3} valueCommitAction={commit}>
+              <NumberField.Input data-testid="control" />
+            </NumberField.Root>
+          )}
+        </Field.Root>
+      );
+    };
+    const { rerender } = render(ui("a", 5));
+    for (const text of ["4", "9"]) {
+      type(control(), text);
+      await enter();
+    }
+    for (const next of [ui("b", 10), ui("c", 10)]) {
+      await act(async () => rerender(next));
+      await settle();
+    }
+    expect(calls).toEqual(["a: 4"]);
+    await act(async () => first.resolve());
+    await settle();
+    expect(calls).toEqual(["a: 4", "b: 9"]);
+  });
+
   it("the one before it keeps its draft: that text does not replace the newer value", async () => {
     const { runs, drafts, late, values } = setup();
     await late();

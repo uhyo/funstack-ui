@@ -350,7 +350,7 @@ export function TreeRoot(publicProps: TreeRootProps) {
     consumerAction: { given: props.valueChangeAction },
     resetFields: {},
     // Not a form control (tree.md 8): no `details.valid`.
-    validOf: undefined,
+    validity: undefined,
   });
 
   // The selection as sets for the store (collection.md 17.11): Rows select their own answer.

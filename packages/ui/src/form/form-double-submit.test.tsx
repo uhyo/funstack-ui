@@ -1,5 +1,5 @@
-// A form ignores a duplicate of its pending submission by default, and runs a submit with other
-// data (#329 step 2; conventions 2.5.1 and 2.7, design/components/field-form.md 3.6): every way to
+// A form ignores a duplicate of its pending submission by default; a submit with other data waits
+// its turn, see form-turns.test.tsx (#329 step 2; conventions 2.5.1 and 2.7, design/components/field-form.md 3.6): every way to
 // submit, every kind of action, every way a submission ends, and the dialog forms. `whilePending="run"` is in form.test.tsx (overlap).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Activity, Component, Suspense, use, useActionState } from "react";
@@ -225,7 +225,13 @@ describe("Form.Root: a submit with other data than the pending one", () => {
   const sent = (action: { mock: { calls: [FormData][] } }) =>
     action.mock.calls.map(([data]) => [...data].map(([name, value]) => [name, value]));
 
-  it("runs at once; going back to the first data is no duplicate of the newest", async () => {
+  /** Lets every call settle in turn, those that waited included. */
+  const settleAll = async (runs: readonly { resolve: () => void }[]) => {
+    for (const run of runs) await act(async () => run.resolve());
+    expectNotPending(form());
+  };
+
+  it("is sent in its turn; going back to the first data is no duplicate of the newest", async () => {
     const runs = sequencedDeferreds(3);
     const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
     render(<SaveForm action={action} autoReset={false} />);
@@ -234,22 +240,22 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     await user.type(title(), "b{Enter}");
     await user.type(title(), "{Enter}"); // a duplicate of "ab"
     await user.type(title(), "{Backspace}{Enter}");
+    expect(sent(action)).toEqual([[["title", "a"]]]);
+    await settleAll(runs);
     expect(sent(action)).toEqual([[["title", "a"]], [["title", "ab"]], [["title", "a"]]]);
-    await act(async () => runs.forEach((run) => run.resolve()));
-    expectNotPending(form());
   });
 
-  it("is judged against the newest submission alone: one that has settled is not a duplicate", async () => {
+  it('whilePending="run": judged against no submission, every one runs at once', async () => {
     const runs = sequencedDeferreds(3);
     const action = vi.fn<(formData: FormData) => Promise<void>>(() => runs.next());
-    render(<SaveForm action={action} autoReset={false} />);
+    render(<SaveForm action={action} autoReset={false} whilePending="run" />);
     const user = setupUser();
-    await user.type(title(), "a{Enter}");
+    await user.type(title(), "a{Enter}{Enter}");
     await user.type(title(), "b{Enter}");
-    await act(async () => runs[1]!.resolve());
-    await user.type(title(), "{Backspace}{Enter}"); // "a" is still pending, but older
-    expect(action).toHaveBeenCalledTimes(3);
+    expect(sent(action)).toEqual([[["title", "a"]], [["title", "a"]], [["title", "ab"]]]);
+    await act(async () => runs[2]!.resolve());
     await act(async () => runs.forEach((run) => run.resolve()));
+    expectNotPending(form());
   });
 
   it("another submitter's name and value are other data", async () => {
@@ -269,8 +275,8 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     await user.click(save());
     await user.click(button("Save and close"));
     await user.click(button("Save and close"));
+    for (const run of runs) await act(async () => run.resolve());
     expect(sent(action)).toEqual([[["then", "stay"]], [["then", "close"]]]);
-    await act(async () => runs.forEach((run) => run.resolve()));
   });
 
   it("an entry more or less, its name and the order are other data", async () => {
@@ -286,14 +292,14 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     );
     const { rerender } = render(ui([]));
     const user = setupUser();
-    let calls = 0;
-    for (const names of [["a", "b"], ["a"], ["b"], ["b", "a"], ["a", "b"]]) {
+    const all = [["a", "b"], ["a"], ["b"], ["b", "a"], ["a", "b"]];
+    for (const names of all) {
       rerender(ui(names));
       await user.click(save());
       await user.click(save());
-      expect(action).toHaveBeenCalledTimes(++calls);
     }
-    await act(async () => runs.forEach((run) => run.resolve()));
+    for (const run of runs) await act(async () => run.resolve());
+    expect(action.mock.calls.map(([data]) => [...data.keys()])).toEqual(all);
   });
 
   it("an empty file input is the same each time, though its data has a new date", async () => {
@@ -314,6 +320,7 @@ describe("Form.Root: a submit with other data than the pending one", () => {
   it("an edit of a control without a name is a change that the data does not show", async () => {
     const runs = sequencedDeferreds(3);
     const saved: string[] = [];
+    // The action of the submit is called, and it reads the state that the user submitted.
     function App() {
       const [text, setText] = useState("");
       return (
@@ -335,8 +342,9 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     await user.click(save()); // the field loses focus: no edit
     expect(saved).toEqual(["one"]);
     await user.type(note, " two{Enter}{Enter}");
+    expect(saved).toEqual(["one"]);
+    for (const run of runs) await act(async () => run.resolve());
     expect(saved).toEqual(["one", "one two"]);
-    await act(async () => runs.forEach((run) => run.resolve()));
   });
 
   it("an edit of a named control that was undone is none", async () => {
@@ -386,6 +394,7 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     await flushTasks(2);
     expect(title()).toHaveValue("two");
     expectPending(form());
+    expect(action).toHaveBeenCalledTimes(2);
     await user.click(save()); // still a duplicate of the newest
     expect(action).toHaveBeenCalledTimes(2);
     await act(async () => runs[1]!.resolve());
@@ -398,7 +407,7 @@ describe("Form.Root: a submit with other data than the pending one", () => {
     const runs = sequencedDeferreds(2);
     render(
       <ErrorWatch probe={errors}>
-        <SaveForm action={() => runs.next()} />
+        <SaveForm action={() => runs.next()} whilePending="run" />
       </ErrorWatch>,
     );
     const user = setupUser();
@@ -744,9 +753,10 @@ describe.each([
     await user.click(save());
     await user.type(title(), " two");
     await user.click(button("Publish"));
-    expect(action).toHaveBeenCalledTimes(2);
+    expect(action).toHaveBeenCalledTimes(1);
     await act(async () => runs[0]!.resolve());
     await flushTasks(3);
+    expect(action).toHaveBeenCalledTimes(2);
     expect(popup().open).toBe(true);
     expect(title()).toHaveValue("one two");
     await act(async () => runs[1]!.resolve());

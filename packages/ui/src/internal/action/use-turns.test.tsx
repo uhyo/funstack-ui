@@ -19,7 +19,6 @@ import { Button } from "../../button/index.js";
 import type { ActionDetails, ChangeAction } from "../types.js";
 import { createActionDetails } from "./action-details.js";
 import { isActionPending } from "./pending-actions.js";
-import { takeLateTurns } from "./use-turns.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import type {
   ControllableAction,
@@ -68,6 +67,7 @@ const Save = ({ work }: { work: Deferred<void> }) => (
     Save
   </Button>
 );
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const save = () => act(() => screen.getByTestId("save").click());
 
 beforeEach(() => {
@@ -102,47 +102,36 @@ describe("an owner that is idle", () => {
 });
 
 describe("an idle owner whose synchronous action changes the owner itself", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   describe.each([
     ["StrictMode", StrictMode],
     ["no StrictMode", Fragment],
   ])("%s", (_name, Wrapper) => {
-    it.each(["uncontrolled", "controlled"])(
-      "%s: the inner change is called next, without the 1-second fallback",
-      async (mode) => {
-        const nexts: string[] = [];
-        function Parent() {
-          const [value, setValue] = useState("a");
-          return (
-            <Owner
-              value={mode === "controlled" ? value : undefined}
-              action={(next) => {
-                nexts.push(next);
-                setValue(next);
-                if (next !== "b") return;
-                dispatch("c");
-                expect(nexts).toEqual(["b"]); // after the outer one
-              }}
-            />
-          );
-        }
-        render(
-          <Wrapper>
-            <Parent />
-          </Wrapper>,
+    it.each(["uncontrolled", "controlled"])("%s: the inner change is called next", async (mode) => {
+      const nexts: string[] = [];
+      function Parent() {
+        const [value, setValue] = useState("a");
+        return (
+          <Owner
+            value={mode === "controlled" ? value : undefined}
+            action={(next) => {
+              nexts.push(next);
+              setValue(next);
+              if (next !== "b") return;
+              dispatch("c");
+              expect(nexts).toEqual(["b"]); // after the outer one
+            }}
+          />
         );
-        await act(async () => dispatch("b"));
-        expect(nexts).toEqual(["b", "c"]);
-        expect(vi.getTimerCount()).toBe(0);
-        expect(shown()).toBe("c|c|false");
-      },
-    );
+      }
+      render(
+        <Wrapper>
+          <Parent />
+        </Wrapper>,
+      );
+      await act(async () => dispatch("b"));
+      expect(nexts).toEqual(["b", "c"]);
+      expect(shown()).toBe("c|c|false");
+    });
 
     it.each(["event", "startTransition of the app"])(
       "the outer one throws, dispatched in an %s",
@@ -166,7 +155,6 @@ describe("an idle owner whose synchronous action changes the owner itself", () =
         });
         expect(action.mock.calls.map(([next]) => next)).toEqual(["b", "c"]);
         expect(report).toHaveBeenCalledExactlyOnceWith(error);
-        expect(vi.getTimerCount()).toBe(0);
         expect(shown()).toBe("c|c|false");
       },
     );
@@ -174,7 +162,26 @@ describe("an idle owner whose synchronous action changes the owner itself", () =
 });
 
 describe("the action of a turn", () => {
-  it("is the one of the latest commit: its closure has what the call before it set", async () => {
+  // `save(item.id, next)`: the one of a later commit would write to another record.
+  it.each(["another", "no", "the owner gone, no"])(
+    "is the one of the act: %s action at the turn",
+    async (later) => {
+      const { runs, action, nexts } = sequence();
+      const other = vi.fn<Action>();
+      const view = render(<Owner action={action} />);
+      act(() => dispatch("b"));
+      act(() => dispatch("c"));
+      if (later === "the owner gone, no") view.rerender(<i />);
+      else view.rerender(<Owner action={later === "another" ? other : undefined} />);
+      await act(async () => runs[0]!.resolve());
+      expect(nexts()).toEqual(["b", "c"]);
+      await act(async () => runs[1]!.resolve());
+      expect(other).not.toHaveBeenCalled();
+      if (later !== "the owner gone, no") expect(shown()).toBe("c|c|false");
+    },
+  );
+
+  it("is called at the settle itself, before React commits what the call before set", async () => {
     const seen: string[] = [];
     const runs = [deferred(), deferred()];
     function Parent() {
@@ -183,8 +190,7 @@ describe("the action of a turn", () => {
         <Owner
           value={value}
           action={async (next) => {
-            const run = runs[seen.push(value) - 1]!;
-            await run.promise;
+            await runs[seen.push(`${next} at ${shown()}`) - 1]!.promise;
             setValue(next);
           }}
         />
@@ -193,20 +199,11 @@ describe("the action of a turn", () => {
     render(<Parent />);
     act(() => dispatch("b"));
     act(() => dispatch("c"));
-    await act(async () => runs[0]!.resolve());
-    expect(seen).toEqual(["a", "b"]);
-    await act(async () => runs[1]!.resolve());
-    expect(shown()).toBe("c|c|false");
-  });
-
-  it("is the one of the act when the prop is gone at the turn", async () => {
-    const { runs, action, nexts } = sequence();
-    const view = render(<Owner action={action} />);
-    act(() => dispatch("b"));
-    act(() => dispatch("c"));
-    view.rerender(<Owner action={undefined} />);
-    await act(async () => runs[0]!.resolve());
-    expect(nexts()).toEqual(["b", "c"]);
+    await act(async () => {
+      runs[0]!.resolve();
+      for (let i = 0; i < 5; i++) await flushMicrotasks();
+      expect(seen).toEqual(["b at a|a|false", "c at a|c|true"]);
+    });
     await act(async () => runs[1]!.resolve());
     expect(shown()).toBe("c|c|false");
   });
@@ -220,6 +217,36 @@ describe("the action of a turn", () => {
     await act(async () => runs[0]!.resolve());
     expect(action.mock.calls[1]![1].event).toBe(event);
   });
+});
+
+describe("an act made at the moment of the settle", () => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 8, 10])(
+    "%i microtasks after it: the calls never overlap, and the newest is the last",
+    async (ticks) => {
+      let running = 0;
+      const nexts: string[] = [];
+      const overlaps: string[] = [];
+      const first = deferred();
+      const action = async (next: string) => {
+        nexts.push(next);
+        if (++running > 1) overlaps.push(next);
+        await (next === "b" ? first.promise : sleep(5));
+        running--;
+      };
+      render(<Owner action={action} />);
+      act(() => dispatch("b"));
+      act(() => dispatch("c"));
+      await act(async () => {
+        first.resolve();
+        for (let i = 0; i < ticks; i++) await Promise.resolve();
+        dispatch("d");
+        await sleep(40);
+      });
+      expect(overlaps).toEqual([]);
+      expect(nexts.filter((next) => next !== "c")).toEqual(["b", "d"]);
+      expect(shown()).toBe("d|d|false");
+    },
+  );
 });
 
 describe("an owner that leaves gets its call all the same, once", () => {
@@ -251,16 +278,13 @@ describe("an owner that leaves gets its call all the same, once", () => {
         expect(isActionPending()).toBe(false);
       });
 
-      it.each(cases)("%s between the settle and the turn", async (_name, scene) => {
+      it.each(cases)("%s in the task of the settle", async (_name, scene) => {
         const { runs, action, nexts } = sequence();
         const view = render(wrap(scene(false, <Owner action={action} />)));
         act(() => dispatch("b"));
         act(() => dispatch("c"));
         await act(async () => {
           runs[0]!.resolve();
-          await flushMicrotasks();
-          // Settled; the commit that gives the turn has not been rendered yet.
-          expect(nexts()).toEqual(["b"]);
           view.rerender(wrap(scene(true, <Owner action={action} />)));
         });
         expect(nexts()).toEqual(["b", "c"]);
@@ -273,8 +297,6 @@ describe("an owner that leaves gets its call all the same, once", () => {
   }
 });
 
-// React shows a render error only when no async action is pending: an act that waited for the
-// commit of that render would wait forever, and the page with it.
 describe("the next call is made whatever became of the one before", () => {
   const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
     digest: "NEXT_REDIRECT;push;/login;307;",
@@ -366,142 +388,48 @@ describe("the next call is made whatever became of the one before", () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(second);
   });
 
-  describe("no commit comes after the settle (rule 4)", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-      Reflect.deleteProperty(document, "activeViewTransition");
-    });
-    const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
-
-    /** The call for "b" sets a state that makes a sibling throw while rendering. */
-    function renderBroken() {
-      silenceErrors();
-      const { runs, nexts, action } = sequence();
-      const probe = errorProbe();
-      const Broken = ({ on }: { on: boolean }) => {
-        if (on) throw new Error("render");
-        return null;
-      };
-      function Parent() {
-        const [broken, setBroken] = useState(false);
-        const [count, setCount] = useState(0);
-        return (
-          <>
-            <Owner
-              action={async (next, details) => {
-                await action(next, details);
-                if (next === "b") setBroken(true);
-              }}
-            />
-            <ErrorWatch probe={probe}>
-              <Broken on={broken} />
-            </ErrorWatch>
-            <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>
-          </>
-        );
-      }
-      render(<Parent />);
-      act(() => dispatch("b"));
-      act(() => dispatch("c"));
-      return { runs, nexts, probe };
-    }
-
-    it("a component that throws in that update: the act is called a second later, once", async () => {
-      const { runs, nexts, probe } = renderBroken();
-      await act(async () => runs[0]!.resolve());
-      await pass(999);
-      expect(nexts()).toEqual(["b"]);
-      await pass(1);
-      expect(nexts()).toEqual(["b", "c"]);
-      expect(takeLateTurns()).toBe(1);
-      await act(async () => runs[1]!.resolve());
-      expect(probe.caught).toHaveBeenCalledOnce();
-      expect(shown()).toBe("c|c|false");
-      act(() => screen.getByRole("button").click());
-      expect(screen.getByRole("button")).toHaveTextContent("Count 1");
-      await pass(5_000);
-      expect(nexts()).toEqual(["b", "c"]);
-      expect(isActionPending()).toBe(false);
-    });
-
-    it("a view transition holds commits back: its time does not count", async () => {
-      const { runs, nexts } = renderBroken();
-      await act(async () => runs[0]!.resolve());
-      Object.defineProperty(document, "activeViewTransition", { value: {}, configurable: true });
-      await pass(3_500);
-      expect(nexts()).toEqual(["b"]);
-      Reflect.deleteProperty(document, "activeViewTransition");
-      await pass(1_000);
-      expect(nexts()).toEqual(["b", "c"]);
-      expect(takeLateTurns()).toBe(1);
-      await act(async () => runs[1]!.resolve());
-    });
-
-    it("a commit that comes later than that: one call, with the action of the commit before", async () => {
-      const seen: string[] = [];
-      const runs = [deferred(), deferred(), deferred()];
-      function Parent() {
-        const [value, setValue] = useState("a");
-        return (
+  // React shows a render error only when no async action is pending, so the calls that wait delay
+  // it by their own time. Nothing waits for that render, so it comes.
+  it("a component that throws in the update that the call before made: called at once, then the boundary", async () => {
+    silenceErrors();
+    const { runs, nexts, action } = sequence();
+    const probe = errorProbe();
+    const Broken = ({ on }: { on: boolean }) => {
+      if (on) throw new Error("render");
+      return null;
+    };
+    function Parent() {
+      const [broken, setBroken] = useState(false);
+      const [count, setCount] = useState(0);
+      return (
+        <>
           <Owner
-            value={value}
-            action={async (next) => {
-              await runs[seen.push(`${value}>${next}`) - 1]!.promise;
-              setValue(next);
+            action={async (next, details) => {
+              await action(next, details);
+              if (next === "b") setBroken(true);
             }}
           />
-        );
-      }
-      render(<Parent />);
-      act(() => dispatch("b"));
-      act(() => dispatch("c"));
-      await act(async () => {
-        runs[0]!.resolve();
-        await flushMicrotasks();
-        vi.advanceTimersByTime(1_000);
-        await flushMicrotasks();
-        expect(seen).toEqual(["a>b", "a>c"]);
-        expect(takeLateTurns()).toBe(1);
-      });
-      act(() => dispatch("d"));
-      await pass(5_000);
-      expect(seen).toEqual(["a>b", "a>c"]);
-      await act(async () => runs[1]!.resolve());
-      expect(seen).toEqual(["a>b", "a>c", "c>d"]);
-      await act(async () => runs[2]!.resolve());
-      expect(shown()).toBe("d|d|false");
-    });
-
-    it("the timer ends with the commit, a fact or the owner", async () => {
-      const { runs, action } = sequence();
-      const view = render(<Owner action={action} />);
-      act(() => dispatch("b"));
-      act(() => dispatch("c"));
-      await act(async () => runs[0]!.resolve());
-      expect(vi.getTimerCount()).toBe(0);
-      act(() => dispatch("d"));
-      await act(async () => {
-        runs[1]!.resolve();
-        await flushMicrotasks();
-        hook.current!.adoptFact("f");
-        expect(vi.getTimerCount()).toBe(0);
-      });
-      const next = sequence();
-      view.rerender(<Owner action={next.action} />);
-      act(() => dispatch("b"));
-      act(() => dispatch("c"));
-      await act(async () => {
-        next.runs[0]!.resolve();
-        await flushMicrotasks();
-        view.unmount();
-      });
-      expect(vi.getTimerCount()).toBe(0);
-      expect(next.nexts()).toEqual(["b", "c"]);
-      await act(async () => next.runs[1]!.resolve());
-    });
+          <ErrorWatch probe={probe}>
+            <Broken on={broken} />
+          </ErrorWatch>
+          <button onClick={() => setCount(count + 1)}>{`Count ${count}`}</button>
+        </>
+      );
+    }
+    render(<Parent />);
+    act(() => dispatch("b"));
+    act(() => dispatch("c"));
+    await act(async () => runs[0]!.resolve());
+    expect(nexts()).toEqual(["b", "c"]);
+    // Frozen up to here: the update that throws is held, and with it every later one.
+    act(() => screen.getByRole("button").click());
+    expect(screen.getByRole("button")).toHaveTextContent("Count 0");
+    expect(probe.caught).not.toHaveBeenCalled();
+    await act(async () => runs[1]!.resolve());
+    expect(probe.caught).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button")).toHaveTextContent("Count 1");
+    expect(shown()).toBe("c|c|false");
+    expect(isActionPending()).toBe(false);
   });
 });
 
@@ -633,26 +561,6 @@ describe("a fact ends the wait (rule 9)", () => {
     },
   );
 
-  it("between the settle and the turn too; the owner is idle again", async () => {
-    const { runs, action, nexts } = sequence();
-    render(<Owner action={action} />);
-    act(() => dispatch("b"));
-    act(() => dispatch("c"));
-    await act(async () => {
-      runs[0]!.resolve();
-      await flushMicrotasks();
-      hook.current!.adoptFact("f");
-    });
-    expect(nexts()).toEqual(["b"]);
-    expect(shown()).toBe("f|f|false");
-    act(() => {
-      dispatch("d");
-      expect(nexts()).toEqual(["b", "d"]);
-    });
-    await act(async () => runs[1]!.resolve());
-    expect(shown()).toBe("d|d|false");
-  });
-
   it("an act after the fact waits for the call that still runs", async () => {
     const { runs, action, nexts } = sequence();
     render(<Owner action={action} />);
@@ -741,6 +649,30 @@ describe("skipRepeat (an overlay's `open`)", () => {
     expect(shown()).toBe("b|b|false");
   });
 
+  it.each(["uncontrolled", "controlled", "controlled, and the parent took it early"])(
+    "a call that fails leaves the value as it was, so a wish to go back is not passed: %s",
+    async (mode) => {
+      vi.stubGlobal("reportError", vi.fn());
+      const { runs, action, nexts } = sequence();
+      const early = mode.endsWith("early");
+      const ui = (value: string) => (
+        <Owner action={action} skipRepeat {...(mode !== "uncontrolled" && { value })} />
+      );
+      const view = render(ui("a"));
+      act(() => dispatch("b"));
+      if (early) view.rerender(ui("b"));
+      act(() => dispatch("a"));
+      await act(async () => runs[0]!.reject(new Error("no")));
+      // What the parent took early has to be taken back.
+      expect(nexts()).toEqual(early ? ["b", "a"] : ["b"]);
+      if (early) await act(async () => runs[1]!.resolve());
+      expect(shown()).toBe(early ? "b|b|false" : "a|a|false");
+      expect(isActionPending()).toBe(false);
+      act(() => dispatch("b"));
+      expect(nexts().at(-1)).toBe("b");
+    },
+  );
+
   it("it is, when a fact came after that call was made", async () => {
     const { runs, action, nexts } = sequence();
     render(<Owner action={action} skipRepeat />);
@@ -816,10 +748,10 @@ describe("the development warning after 10 seconds (rule 11)", () => {
     expect(warned).toHaveBeenCalledOnce();
   });
 
-  it("not for an act that had its turn, was replaced or dropped, nor after the unmount", async () => {
+  it("not for an act that had its turn, was replaced or dropped", async () => {
     const warned = warn();
     const { runs, action } = sequence();
-    const view = render(<Owner action={action} />);
+    render(<Owner action={action} />);
     act(() => dispatch("b"));
     act(() => dispatch("c"));
     await pass(9_000);
@@ -830,9 +762,6 @@ describe("the development warning after 10 seconds (rule 11)", () => {
     act(() => dispatch("e"));
     act(() => hook.current!.adoptFact("f"));
     await pass(20_000);
-    act(() => dispatch("g"));
-    view.unmount();
-    expect(vi.getTimerCount()).toBe(0);
     await pass(20_000);
     expect(warned).not.toHaveBeenCalled();
     await act(async () => runs[1]!.resolve());

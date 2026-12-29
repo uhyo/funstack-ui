@@ -21,10 +21,11 @@ import type {
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
-import { afterScope, startInScope } from "../internal/action/action-scope.js";
+import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
 import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
+import { useTurns } from "../internal/action/use-turns.js";
 import type { RenderProp, StateValue, WhilePending } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -94,8 +95,10 @@ export interface FormRootProps extends Omit<
   /**
    * What a submit (a click, Enter in a field, `requestSubmit()`) does when it repeats the newest
    * submission while that one is pending: the same form data, the submitter's `name` and `value`
-   * included. `"ignore"`: nothing, the event is cancelled. `"run"`: it is submitted again. A submit
-   * with other data always runs, next to the pending one; a `useActionState` dispatch queues it.
+   * included. `"ignore"`: nothing, the event is cancelled. A submit with other data waits: the
+   * action is called with its data once the promise of the call before it has settled, in the user's
+   * order, none left out. `"run"`: every submit calls the action at once, next to the pending ones.
+   * A `useActionState` dispatch returns no promise: React queues it in both cases.
    *
    * An edit of a control without a `name` counts as other data if the control fires `input`
    * events. A submitter with its own `formAction` is React's and is never ignored here (`Button`
@@ -212,7 +215,7 @@ function leftBehind(result: FormResult, action: unknown): FormResult | null {
  * this: it is reported and the form stays as it is (design 3.6).
  *
  * A duplicate of the newest submission is cancelled while that one is pending, unless
- * `whilePending` is `"run"` (conventions 2.5.1); a submit with other data overlaps it.
+ * `whilePending` is `"run"` (conventions 2.5.1); a submit with other data waits its turn (2.5).
  *
  * Owned keys (conventions 1.2): `action`, `method` (except with a string `action`), `onSubmit`,
  * `data-pending`.
@@ -240,7 +243,9 @@ export function FormRoot({
   // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
   // that sees the status settle. Written urgently, so it commits no later than that edge.
   const [failed, setFailed] = useState(false);
-  const report = useActionErrorReport("Form.Root", useConnected());
+  const connected = useConnected();
+  const report = useActionErrorReport("Form.Root", connected);
+  const turns = useTurns("Form.Root", "action");
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
@@ -314,6 +319,7 @@ export function FormRoot({
   // only end that React shows of a `useActionState` dispatch. Insertion effects, because they also
   // run in a form that `<Activity>` hides, and their cleanup only at the unmount.
   const [counts] = useState(() => new Map<number, () => void>());
+  const gone = useRef(false);
   const uncount = useCallback(
     (upTo: number): void => {
       for (const [id, release] of counts) {
@@ -325,7 +331,13 @@ export function FormRoot({
     [counts],
   );
   useInsertionEffect(() => uncount(committedRun), [uncount, committedRun]);
-  useInsertionEffect(() => () => uncount(Infinity), [uncount]);
+  useInsertionEffect(
+    () => () => {
+      gone.current = true;
+      uncount(Infinity);
+    },
+    [uncount],
+  );
   // `Form.Error` parts mounted (design 3.7 rule 3): the form-level announcement is theirs.
   const formErrorCount = useRef(0);
 
@@ -400,35 +412,62 @@ export function FormRoot({
     current.formData = formData;
     const id = ++latestRun.current;
     begin(id, formData);
-    // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
-    // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
-    const run = async (): Promise<void> => {
+    // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
+    const takesTurns = whilePending === "ignore";
+    const waits = takesTurns && turns.taken();
+    const call = (): unknown => {
+      const send = (): unknown => action(formData);
+      const result = takesTurns ? turns.during(send) : send();
+      if (!isThenable(result)) {
+        // A `useActionState` dispatch returns nothing: its work is this transition's. No commit ends
+        // the count of a form that is gone.
+        if (!gone.current) counts.set(id, countPending());
+        setCommittedRun(id);
+        setSettled(true);
+      }
+      return result;
+    };
+    /** `begin`: it is the turn of a submission that waited. */
+    const act = async (begin?: () => void): Promise<void> => {
+      let holds = false;
       try {
-        const result = action(formData);
-        if (isThenable(result)) {
-          const uncountRun = countPending();
-          try {
-            await result;
-          } finally {
-            uncountRun();
-          }
-          release(id);
-          // Commits with the result, which this action still holds back.
-          startSeparateTransition(() => setSettled(true));
-        } else {
-          // A `useActionState` dispatch returns nothing: its work is this transition's.
-          counts.set(id, countPending());
-          setCommittedRun(id);
-          setSettled(true);
+        begin?.();
+        const result = begin === undefined ? call() : callInTransition(call);
+        if (!isThenable(result)) return;
+        holds = takesTurns;
+        const uncountRun = countPending();
+        try {
+          await result;
+        } finally {
+          uncountRun();
         }
+        release(id);
+        // Commits with the result, which this action still holds back.
+        startSeparateTransition(() => setSettled(true));
       } catch (error) {
         // Reported, whichever submission it was, and not rethrown (conventions 2.4, 2.7).
         afterScope(() => {
           release(id);
           if (id === latestRun.current) setFailed(true);
-          report(error);
+          if (report(error)) turns.lost();
         });
       }
+      if (holds) turns.pass();
+    };
+    const turn = waits
+      ? turns.wait(
+          false,
+          () => {},
+          (begin) => void act(begin),
+        )
+      : undefined;
+    // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
+    // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
+    const run = async (): Promise<void> => {
+      if (turn === undefined) return act();
+      const begin = await turn;
+      // `null`: called without this transition, which has to end (`Turns.lost`).
+      if (begin !== null) await act(begin);
     };
     startInScope(() => startTransition(run));
   };

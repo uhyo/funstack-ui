@@ -323,10 +323,20 @@ import { Form } from "@funstack/ui/form";
           <code>{'whilePending="run"'}</code>.
         </li>
         <li>
-          <strong>A submit with changed data always runs</strong>, also during the first one, so
-          nothing that the user changed is lost. <code>useActionState</code> runs the two one after
-          the other, and a plain function runs them at the same time. The newest submission decides
-          whether the form is reset and whether a <code>Dialog.Form</code> closes.
+          <strong>A submit with changed data waits for the one before it.</strong> When that one has
+          settled, also if it failed, the action is called with the data that the form had at the
+          submit. The Form sends every submission, in the order the user made them, and only the
+          newest one decides whether the form is reset and whether a <code>Dialog.Form</code>{" "}
+          closes. With <code>{'whilePending="run"'}</code>, nothing waits. If your form submits
+          itself while the user types, debounce it, because every submission is sent in turn.
+        </li>
+        <li>
+          <strong>
+            Give a form that switches to another record a <code>key</code>
+          </strong>
+          , such as <code>{"key={record.id}"}</code>. Without it, a submit for the new record with
+          the same data as the pending one is ignored as a double click. The id in the form data,
+          for example in a hidden input, prevents that too.
         </li>
         <li>
           <strong>
@@ -340,9 +350,11 @@ import { Form } from "@funstack/ui/form";
           <strong>
             A submit button with its own <code>formAction</code>
           </strong>{" "}
-          is not part of this, because React runs its submission. Use a{" "}
-          <a href="/components/button#forms">Button</a>, which ignores a second click itself. Before
-          hydration, a second click is not ignored either.
+          is not part of this, because React runs its submission. It does not wait, so it can reach
+          the server before a submission that waits. If the order matters, use one{" "}
+          <code>action</code> and submit buttons with a <code>name</code> and a <code>value</code>.
+          For the double click, use a <a href="/components/button#forms">Button</a>, which ignores a
+          second click itself. Before hydration, a second click is not ignored either.
         </li>
       </ul>
       <h5 id="form-level-errors">
@@ -706,7 +718,7 @@ function NewTaskForm() {
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data always runs. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
+              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data is never ignored: with `"ignore"` it waits until the promise of the submission before it has settled, and with `"run"` it runs at once. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
           },
           {
             name: "method",

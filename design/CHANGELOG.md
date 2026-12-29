@@ -26918,3 +26918,109 @@ unchanged. It has no name, so the form data is unchanged too.
 - When the element goes away (the rule is removed), the Field forgets the error it held.
 
 No existing row changed. New: `field/custom-validity-element.test.tsx` and `.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 2 (turns for steps and removals), implemented
+
+`dev/queue-2`. `useActionTrigger` has the option `turns` (`"newest"`: the steps of `useStepCommit`;
+`"all"`: TagGroup's removals). Changed: button.md 16.1, slider.md 2.1 and 4.4, number-field.md 4.6,
+tag-group.md 11, internal-hooks.md 3.4.
+
+- The owner calls `useTurns` and passes it in, so a Button, which never waits, does not contain the
+  module.
+- `useTurns.during` replaces `take`: the rule "a synchronous call passes the turn at once" is in one place
+  for every user. `callInTransition` (`action-scope.ts`) is shared in the same way.
+- A tag whose removal failed still comes back with the end of the last removal, as tag-group.md 3 says,
+  unlike a failed change of a set (conventions 2.5 rule 7), whose patch the library owns.
+
+**Rows changed**: `commit-action-suite.tsx`: "a second step while the first step's action pends is called"
+is replaced by the rows of the turn; "a superseded step's rejection" asserts that the waiting step is called
+after it. `tag-group.test.tsx`: three rows about overlapping removals. New: `tag-group-turns.test.tsx` (cases
+and a model), "removals and steps" in `use-turns.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 3 (facts told to `openChangeAction` alone), implemented
+
+`dev/queue-2`. `useControllableAction` returns `tell(next, call, accepted)`, which waits in the queue of
+the requests. Changed: overlay-open-state.md 3.9.1 and 3.9.5, internal-hooks.md 3.4.
+
+- **A fact is unanswered from its event on**, not from the call: a new first step `untold`, which a change
+  of `open` does not end. Without it the open that still runs shows the popup again with its
+  `setOpen(true)`. While it lasts, that change is not the latest intent either (3.9.15).
+- **One call for one close** (found by the model test): Close, opened again, Escape, all while the close
+  runs, called `openChangeAction(false)` twice, so a `navigation.back()` went back two pages. The rule
+  that leaves out a repeated request covers the telling now. The same rule fixes an older case: a close
+  that has settled while another action holds its commit, then Escape. A parent that kept `open` is
+  still told of the next dismissal.
+- **A close that waited no longer flashes** (found by the model test, a defect of step 1): in the render
+  between the write of an uncontrolled close and its deferred commit the popup, hidden already, was shown
+  again. The written value keeps the `waited` of its change until the deferred value has it.
+
+**Rows changed** in `overlay-one-callback-suite.tsx` (every overlay): "an open asked for while the parent
+has not answered a dismissal" is told after the answer, and "a dismissal after the parent opened it
+again itself" when the first close has settled. New: "a dismissal while the callback is at work on an
+open that shows the popup early" in the same suite, `popover/popover-turns.test.tsx` (cases and a model), "Escape during a
+slow open" in `dismissal-answer.browser.test.tsx`.
+
+## 2026-12-29, #329: one action at a time, step 4 (turns for submissions), implemented
+
+`dev/queue-2`. `Form.Root` uses `useTurns`, unless `whilePending` is `"run"`. Changed: field-form.md 3.6,
+dialog.md 8 (`Dialog.Form`); conventions 2.7 already described it.
+
+- **The first fails while the second waits**: the second is sent, and decides alone whether the form is
+  reset and the dialog closes.
+- **A `useActionState` dispatch** returns no promise, so it never holds the turn: each one is called at
+  its submit and React queues them. One that waited for a plain function is called in a transition of its own.
+- **A submission replayed at hydration** makes nothing wait: the Form cannot see its promise settle.
+- **Unmounted**: what waits is sent. An action that returns no promise then is not counted as pending,
+  since no commit would end the count.
+- **The action of the latest commit is called** (rule 4), with the data of the submit. An id that is bound to
+  the action of a form that stays mounted for another record is therefore a trap; 3.6 says so.
+
+**Rows changed**: `form-double-submit.test.tsx`, "a submit with other data than the pending one" (the calls
+come one by one; the two rows about a newer submission that settles before an older one are about
+`whilePending="run"` now) and "an edit saved again" of the three dialogs; four rows of `form-repeat-submit.browser.test.tsx`. New:
+`form/form-turns.test.tsx`
+(cases and a model), "submissions" in `use-turns.browser.test.tsx`.
+
+## 2026-12-29, #329: a waiting call uses the action of the act
+
+User decision, on `dev/queue-2`. Conventions 2.5 rule 4 is replaced: a call that waited uses the action from when
+the user acted, everywhere, not the action of the latest commit. With that one, a component that
+stays mounted for another record wrote the change of A to B (`save(item.id, next)`), and a form with
+`save.bind(null, id)` sent A's data to B. `useActionState` keeps the action of the dispatch as well.
+Changed: conventions 2.2 and 2.5 rules 4, 6 and 8, internal-hooks.md 3.4, overlay-open-state.md 3.9.1,
+tag-group.md 11, field-form.md 3.6 and 7.5, testing.md.
+
+- **The turn comes at the settle.** Removed: the wait for the commit after it, the 1-second fallback, its
+  exception for view transitions, and the check of the fallback in every test's teardown.
+- **A component that throws in the update after a settle** no longer stops the turn. React still shows the
+  error, and every later update, only when the waiting calls have settled. For the owner's own rethrown
+  failure the waiting acts still leave their transitions (`lost`); without it a `redirect()` would wait for them.
+- **A controlled set's `next`** is built from the value and the changes of the act, without those that failed,
+  and `valid` with the constraints and the `validate` of the act. The parent's value at the turn can be another record's.
+  Consequence: what the parent does to the value meanwhile ("Clear all") is not in `next`.
+- **`setTags(tags.filter(...))` in an async action is wrong for two quick removals**; the updater form is needed.
+- The hidden-input advice for the id of a record (field-form.md 3.6) is withdrawn.
+
+**Rows changed**: every row that asserted the action of the latest commit asserts the action of the act;
+the rows about the fallback and the commit are gone; the models of `turns-model.test.tsx`,
+`tag-group-turns.test.tsx` and `form-turns.test.tsx` have "records" (another record is shown while acts
+wait) instead of "closure". New: `src/__tests__/action-of-the-act.test.tsx`; "is called by the action of
+the moment it is committed" in `field/late-commit.test.tsx`.
+
+## 2026-12-29, #329: review of the turns
+
+`dev/queue-2`. Conventions 2.5 rules 4, 7 and 8, overlay-open-state.md 3.9.1, field-form.md 3.6.
+
+- **A control or form that switches to another record needs `key={record.id}`** (team lead). The entry above
+  promised too much: the action of the act saves to the right record, but an act on B replaces or mixes with
+  A's waiting change, and the same form data for B is a duplicate. No code change: another record cannot be told from a
+  render. For a form, the id in the data works too, so that advice of 3.6 is back.
+- **An open is asked for once**: opened, dismissed and opened again while the open runs called
+  `openChangeAction(true)` twice.
+- **A call that failed leaves things as they were**: a waiting close after a failed open is not called, nor a
+  waiting re-open after a failed close. Before, `navigation.back()` left the page.
+
+**Rows changed**: "opened again meanwhile" of `overlay-one-callback-suite.tsx` and "an open, then a close click" of
+`overlay-open-state-suite.tsx` assert one call. New: the user acts on both records, with and without a `key`, in
+`action-of-the-act.test.tsx`; "a call that fails leaves the value as it was" in `use-turns.test.tsx`; a failed
+dismissal in `popover-turns.test.tsx`.

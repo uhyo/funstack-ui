@@ -103,12 +103,13 @@ export interface FieldContextValue {
    */
   readonly notifyChange: (edit: boolean) => void;
   /**
-   * The custom half of `details.valid` (design 7.5): `validate` returns no message for the
-   * form's data with `patch` applied (`null`: the DOM already holds the requested value).
+   * The custom half of `details.valid` (design 7.5): takes `validate` and the form's data as they
+   * are now, and returns the check: whether `validate` returns no message for that data with
+   * `patch` applied (`null`: the DOM already holds the requested value). To be called once.
    * `true` without `validate`, while read-only, and before a control registered. Writes no state
    * and no slot. Handlers only.
    */
-  readonly validateNext: (patch: ((formData: FormData) => void) | null) => boolean;
+  readonly validator: () => (patch: ((formData: FormData) => void) | null) => boolean;
   /**
    * The control's refusal message (field-form.md 2.1, 2.2: the `message` of
    * `details.keepDraft(message)`), or `undefined` to withdraw it. Urgent state of the Field, set

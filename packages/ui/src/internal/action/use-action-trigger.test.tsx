@@ -2,10 +2,11 @@
 // (Button, Dialog.Close, Popover.Close, Menu.Item, Toast.Action, the Slider and NumberField steps)
 // cover it through their own suites; these rows pin the default (runs overlap, #146) and the
 // guard (`ignoreWhilePending: true`, a part whose `whilePending` is "ignore").
-import { act, render } from "@testing-library/react";
-import { Activity } from "react";
+import { act, render, screen } from "@testing-library/react";
+import { Activity, Suspense, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  createSuspender,
   deferred,
   errorProbe,
   ErrorWatch,
@@ -17,6 +18,8 @@ import type { ErrorProbe } from "../../__tests__/helpers.js";
 import { createActionDetails } from "./action-details.js";
 import { callAction } from "./call-action.js";
 import { useActionTrigger } from "./use-action-trigger.js";
+import { useConnected } from "./use-connected.js";
+import { useTurns } from "./use-turns.js";
 import type { ActionTrigger, ActionTriggerOptions } from "./use-action-trigger.js";
 
 function Probe({
@@ -537,5 +540,59 @@ describe("useActionTrigger: details.reject()", () => {
     view.unmount();
     await act(async () => run.resolve());
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+// The queue itself is in use-turns.test.tsx, what it does for a component in the suites of Slider,
+// NumberField and TagGroup.
+describe("useActionTrigger: turns (conventions 2.5)", () => {
+  function setupTurns(keep: "newest" | "all") {
+    let hook!: ActionTrigger;
+    let setPage!: (page: string) => void;
+    const suspender = createSuspender();
+    suspender.resolve("one");
+    function Owner() {
+      const connected = useConnected();
+      const turns = useTurns("Owner", "action");
+      hook = useActionTrigger({ part: "Owner", turns: { of: turns, keep } });
+      const [page, set] = useState("one");
+      setPage = set;
+      return (
+        <Suspense fallback={<i data-testid="fallback" />}>
+          <suspender.Suspender value={page} />
+          <output data-testid="pending">{String(hook.pending)}</output>
+        </Suspense>
+      );
+    }
+    render(<Owner />);
+    return { hook: () => hook, setPage: (page: string) => setPage(page), suspender };
+  }
+
+  it("`then` of the latest run, once, after a run that was replaced", async () => {
+    const { hook } = setupTurns("newest");
+    const runs = [deferred(), deferred()];
+    const log: string[] = [];
+    const run = (name: string, work: () => unknown) =>
+      act(async () => void hook().run(work, () => log.push(name)));
+    await run("a", () => runs[0]!.promise);
+    await run("b", () => log.push("never"));
+    await run("c", () => runs[1]!.promise);
+    await act(async () => runs[0]!.resolve());
+    expect(log).toEqual([]);
+    await act(async () => runs[1]!.resolve());
+    expect(log).toEqual(["c"]);
+    expect(screen.getByTestId("pending")).toHaveTextContent("false");
+  });
+
+  it("with nothing else pending the turn is in a transition: old content stays while new content suspends", async () => {
+    const { hook, setPage, suspender } = setupTurns("all");
+    const first = deferred();
+    await act(async () => void hook().run(() => first.promise));
+    await act(async () => void hook().run(() => setPage("two")));
+    await act(async () => first.resolve());
+    expect(screen.queryByTestId("fallback")).toBeNull();
+    expect(screen.getByTestId("pending")).toHaveTextContent("true");
+    await act(async () => suspender.resolve("two"));
+    expect(screen.getByTestId("pending")).toHaveTextContent("false");
   });
 });
