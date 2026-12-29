@@ -98,10 +98,8 @@ export function NumberFieldPage() {
       />
       <Callout title="The save goes in valueCommitAction">
         <p>
-          A held button steps every 60 ms, and an awaited action holds every transition in the app (
-          <a href="/concepts/action-props#pending-actions-hold-transitions">Action props</a>). Put
-          the request in <code>valueCommitAction</code>, and keep <code>valueChangeAction</code>{" "}
-          cheap.
+          Put the request in <code>valueCommitAction</code>, and keep <code>valueChangeAction</code>{" "}
+          cheap, because a held button steps every 60 ms.
         </p>
         <p>
           A typed number and a key press call both actions with the same number. Only a held button
@@ -307,7 +305,7 @@ export function NumberFieldPage() {
             name: "valueCommitAction",
             type: "ChangeAction<number | null, NumberFieldValueCommitDetails>",
             description:
-              "Called once at the end of a change, for example at the release of a held button. Saves the number. Runs in the Root's transition, and the field shows the new number with `data-pending` until the action has settled. If it throws, the error goes to the [ActionErrorProvider](/concepts/action-errors), and the new number stays on screen, not saved. `details.keepDraft(message?)` does the same without a report. `details.reject()` puts the old number back ([Keep the number after a failed save](#a-refused-commit-that-keeps-the-draft)). May be a Server Function. " +
+              "Called once at the end of a change, for example at the release of a held button. Saves the number. Runs in the Root's transition, and the field shows the new number with `data-pending` until the action has settled. If it throws, the error goes to the `ActionErrorProvider`, and the new number stays on screen, not saved. `details.keepDraft(message?)` does the same without a report. `details.reject()` puts the old number back ([Keep the number after a failed save](#a-refused-commit-that-keeps-the-draft)). May be a Server Function. " +
               ACTION_WAITS +
               " The event log has an entry for each commit, [without the number](/concepts/event-log#privacy).",
           },

@@ -268,25 +268,13 @@ export function CollapsiblePage() {
           "In library mode, the Root and the Trigger show the optimistic state in `data-open`, and carry `data-pending` while an action runs. The `<details>` element itself, and with it `:open`, follows the committed state. A second click while pending reverses the first.\n\nJS-free mode has no optimistic or pending state."
         }
       >
-        <h4 id="async-walkthrough">What happens on a click in library mode</h4>
         <Example file="CollapsibleFilters.tsx" css="collapsible.css">
           <CollapsibleFilters />
         </Example>
-        <ol>
-          <li>
-            The user clicks the Trigger. The chevron turns, because <code>data-open</code> changes
-            at once. The Root and the Trigger get <code>data-pending</code>, and{" "}
-            <code>{'openChangeAction(true, { reason: "activate" })'}</code> runs.
-          </li>
-          <li>
-            If the save resolves, the <code>{"<details>"}</code> opens, and{" "}
-            <code>data-pending</code> goes away.
-          </li>
-          <li>
-            If it rejects, <code>data-open</code> goes back, the content never opens, and the error
-            goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-        </ol>
+        <p>
+          The chevron turns at once, and the content opens when the save has resolved. If it
+          rejects, the chevron turns back.
+        </p>
         <Callout title="Find-in-page in library mode">
           <p>
             The browser opens a closed Collapsible when find-in-page or a text fragment finds its
@@ -350,11 +338,6 @@ const [open, setOpen] = useState(false);
         Pass the same setter to the button and to the Collapsible. The Trigger's click and
         find-in-page go through <code>openChangeAction</code>. The other control is your own button,
         so give it <code>aria-expanded</code> and <code>aria-controls</code> if it needs them.
-      </p>
-      <p>
-        Set the state in the button's <code>onClick</code>, which is an{" "}
-        <a href="/concepts/action-props#urgent-update">urgent update</a>. The panel then opens at
-        once, also while a save is pending elsewhere in the app.
       </p>
       <h4>Animate the box with ViewTransition</h4>
       <CodeBlock>{`<Collapsible.Root defaultOpen={false} transition="grow">...</Collapsible.Root>`}</CodeBlock>

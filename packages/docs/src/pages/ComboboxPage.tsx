@@ -6,7 +6,6 @@ import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { ComboboxCountry } from "../examples/ComboboxCountry.js";
 import { ComboboxDrink } from "../examples/ComboboxDrink.js";
-import { ComboboxSlowOpen } from "../examples/ComboboxSlowOpen.js";
 import { ComboboxTags } from "../examples/ComboboxTags.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
@@ -106,10 +105,9 @@ export function ComboboxPage() {
           replaces the results for "jap".
         </li>
         <li>
-          <strong>Opening</strong> is a request (<code>openChangeAction</code>). It is a transition
-          if the Root is controlled or has an <code>openChangeAction</code>. Otherwise the listbox
-          opens at once (<a href="/concepts/action-props#no-action">no action prop</a>). Escape, a
-          click outside and leaving the field are facts, which <code>onOpenChange</code> reports.
+          <strong>Opening</strong> is a request (<code>openChangeAction</code>). The listbox opens
+          at once, unless this action returns a promise. Escape, a click outside and leaving the
+          field close it at once.
         </li>
         <li>
           <strong>Choosing</strong> an option closes the listbox and dispatches the value, in a
@@ -130,28 +128,6 @@ export function ComboboxPage() {
           If it rejects, the error goes to <code>reportError</code>.
         </p>
       </Callout>
-      <p>
-        While an async action is pending in the app, React holds every transition (
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        ). In a Combobox, this affects only the parts that have an action or are controlled:
-      </p>
-      <ul>
-        <li>
-          <strong>Typing and the results</strong> never wait.
-        </li>
-        <li>
-          <strong>Opening</strong> waits only for a promise that your <code>openChangeAction</code>{" "}
-          returns. The Input has <code>data-open</code> and <code>data-pending</code> meanwhile.
-        </li>
-        <li>
-          <strong>The value</strong> waits only for a promise that your{" "}
-          <code>valueChangeAction</code> returns. The Input has <code>data-pending</code> meanwhile.
-          The text in the Input changes at once in either case.
-        </li>
-      </ul>
-
       <h4 id="accepting">Accepting an option</h4>
       <p>
         When the user presses Enter on an option or clicks it, three things happen at once. The text
@@ -169,10 +145,7 @@ export function ComboboxPage() {
 <Combobox.Root
   defaultValue={article.authorId}
   defaultInputValue={article.authorName}
-  valueChangeAction={async (id, details) => {
-    try { await saveAuthor(article.id, id); }
-    catch { toast({ title: "Could not change the author" }); details.reject(); }
-  }}
+  valueChangeAction={(id) => saveAuthor(article.id, id)}
 >`}</CodeBlock>
       <CodeBlock language="css">{`.author-input[data-pending] { background-image: var(--spinner); }`}</CodeBlock>
       <p>
@@ -188,16 +161,13 @@ export function ComboboxPage() {
         at once.
       </p>
       <p>
-        Use this only if you want the listbox to stay open. To load the options, do not use an{" "}
-        <code>openChangeAction</code>, but put them under a <code>{"<Suspense>"}</code> in the List.
-        A controlled <code>open</code> with only an <code>onOpenChange</code> closes at once (
-        <a href="/concepts/action-props#urgent-open">nothing waits</a>).
+        To load the options, do not use an <code>openChangeAction</code>, but put them under a{" "}
+        <code>{"<Suspense>"}</code> in the List.
       </p>
       <p>In controlled mode, you can answer a pick in three ways:</p>
       <ul>
         <li>
-          <strong>Adopt the value</strong>, also after the <code>await</code> with{" "}
-          <code>{"startTransition(() => setValue(next))"}</code>.
+          <strong>Adopt the value</strong>, before or after the <code>await</code>.
         </li>
         <li>
           <strong>Keep the old value.</strong> The text and the selection go back, as after a
@@ -406,15 +376,8 @@ if (shownLocale !== locale) {
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        An open listbox closes when something around it hides, because the focus in the field holds
-        it open. Examples are a Dialog that closes, an Accordion panel, a tab, and a{" "}
-        <code>{"<Suspense>"}</code> that shows its fallback again.
-      </p>
-      <p>
-        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, and the
-        listbox is still closed when its surroundings come back. The typed text does not change. If
-        you keep the <code>open</code> of a controlled Root, it is shown again with them, without
-        moving the focus. See{" "}
+        An open listbox closes when something around it hides, such as a Dialog that closes, and
+        does not come back with it. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -493,7 +456,7 @@ if (shownLocale !== locale) {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. If you keep `open`, the listbox is shown again. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears each open, and the closes by a pick or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. If you keep `open`, the listbox is shown again. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it also hears each open, and the closes by a pick or the Trigger, with `"activate"` ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "allowCustomValue",
@@ -1086,30 +1049,10 @@ if (shownLocale !== locale) {
           A slow <code>openChangeAction</code>
         </h4>
         <p>
-          Here every <code>openChangeAction</code> call takes 2 seconds, like a call to a server,
-          and <code>onOpenChange</code> logs the dismissals:
-        </p>
-        <Example file="ComboboxSlowOpen.tsx" css="combobox.css">
-          <ComboboxSlowOpen />
-        </Example>
-        <ul>
-          <li>
-            <strong>Open</strong>, by typing, with ArrowDown or with the Trigger. The Input and the
-            Trigger get <code>data-open</code> and <code>data-pending</code> at once. When the
-            action has settled, the listbox is shown, and assistive technology hears "expanded".
-          </li>
-          <li>
-            <strong>Pick an option, or press the Trigger again.</strong> The listbox stays until the
-            action has settled.
-          </li>
-          <li>
-            <strong>Press Escape or click outside.</strong> The listbox hides at once. Nothing is
-            pending. <code>onOpenChange</code> is called, and the slow action is not.
-          </li>
-        </ul>
-        <p>
-          The readout under the example is plain text, not a live region, so it does not interrupt a
-          screen reader.
+          If the <code>openChangeAction</code> returns a promise, the listbox opens when it has
+          settled, and a close by an option or the Trigger waits for it too. Escape and a click
+          outside close the listbox at once. The{" "}
+          <a href="/components/popover#slow-open-change-action">Popover page</a> has a live example.
         </p>
       </BehaviourSection>
 
@@ -1214,52 +1157,17 @@ if (shownLocale !== locale) {
       <h4 id="command-palette">A command palette</h4>
       <p>
         A command palette is a Combobox inside a modal <a href="/components/dialog">Dialog</a>. Open
-        the Dialog from your keyboard shortcut with a plain <code>setOpen(true)</code> (
-        <a href="/concepts/action-props#urgent-open">Open your own controlled overlay urgently</a>),
-        and run the command in <code>valueChangeAction</code>.
+        the Dialog from your keyboard shortcut with <code>setOpen(true)</code>. In{" "}
+        <code>valueChangeAction</code>, close it with <code>setOpen(false)</code> and start the
+        command without returning its promise. The palette then closes at once.
       </p>
       <p>
-        Do not control the <code>open</code> of the Combobox, and give it no{" "}
-        <code>openChangeAction</code>. The listbox then opens with the first key, even while a save
-        is pending elsewhere in the app (
-        <a href="/concepts/action-props#pending-actions-hold-transitions">
-          Pending actions hold other transitions
-        </a>
-        ).
+        Nothing awaits the command, so catch its error yourself. If the palette must show the
+        result, await the command in the action and close the palette after it.
       </p>
       <p>
-        A <code>setOpen(false)</code> in a <code>valueChangeAction</code> that also awaits the
-        command is a transition update. The palette would therefore stay open until the command has
-        finished.
-      </p>
-      <p>
-        To close it at once, call <code>setOpen(false)</code> and run the command in a{" "}
-        <code>queueMicrotask</code>. The callback runs outside the transition of the action, so the
-        update there is an <a href="/concepts/action-props#urgent-update">urgent update</a>. Two
-        things can still wait for a pending save:
-      </p>
-      <ul>
-        <li>
-          <strong>The value of the Combobox itself.</strong> Nobody sees this, because the closed
-          Dialog removes its content.
-        </li>
-        <li>
-          <strong>A transition that the command starts</strong>, such as a navigation in most
-          routers. The palette closes at once, but the new page appears only when the save has
-          settled. In React Router 8, only <code>{"useTransitions={false}"}</code> on the router
-          avoids this. It applies to every navigation in the app, and a page that suspends then
-          shows its fallback (<a href="/concepts/react-router#use-transitions">React Router</a>).
-        </li>
-      </ul>
-      <p>
-        Nothing awaits the command. It shows no pending state, and an error is not reported, so
-        catch it yourself. If the palette must show the result, await the command in the action and
-        close with <code>{"startTransition(() => setOpen(false))"}</code> after it. The palette then
-        waits for every other pending action too.
-      </p>
-      <p>
-        Do not use a click handler on the option instead. Enter picks an option without a click, but{" "}
-        <code>valueChangeAction</code> is called for every pick.
+        If the command navigates, most routers wait for a pending save before they show the new page
+        (<a href="/concepts/react-router#use-transitions">React Router</a>).
       </p>
       <p>
         By default, a user may need three Escapes to leave the palette, because{" "}
@@ -1274,8 +1182,7 @@ if (shownLocale !== locale) {
         To close the palette on the first Escape, handle the key yourself. Put an{" "}
         <code>onKeyDown</code> on the <code>render</code> element of the <code>Combobox.Input</code>
         , because the Input does not accept one. In it, call <code>preventDefault()</code>, and then
-        close the Dialog with an <a href="/concepts/action-props#urgent-update">urgent</a>{" "}
-        <code>setOpen(false)</code>.
+        close the Dialog with <code>setOpen(false)</code>.
       </p>
       <p>
         Do this only in a Dialog that has no content besides the palette. Elsewhere, users expect
@@ -1289,12 +1196,8 @@ if (shownLocale !== locale) {
       autoHighlight
       valueChangeAction={(command) => {
         if (command === null) return;
-        // Out of the action's transition: urgent, not held by a save pending elsewhere.
-        queueMicrotask(() => {
-          setOpen(false);
-          // A synchronous command's throw becomes a rejection too.
-          Promise.resolve().then(() => runCommand(command)).catch(showError);
-        });
+        setOpen(false);
+        void runCommand(command).catch(showError); // an async function, not awaited
       }}
     >
       <Combobox.Label>Command</Combobox.Label>

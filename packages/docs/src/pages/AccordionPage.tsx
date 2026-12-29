@@ -324,32 +324,13 @@ export function AccordionPage() {
           "In library mode, the Item and the Trigger show the optimistic state in `data-open`, and carry `data-pending` while it is changing. The Root carries `data-pending` while an action runs. The `<details>` element itself, and with it `:open`, follows the committed state.\n\nJS-free mode has no optimistic or pending state."
         }
       >
-        <h4 id="async-walkthrough">What happens on a click in library mode</h4>
         <Example file="AccordionThreads.tsx" css="accordion.css">
           <AccordionThreads />
         </Example>
-        <ol>
-          <li>
-            The user clicks a Trigger. The chevron turns, because <code>data-open</code> changes at
-            once. The Item and the Trigger get <code>data-pending</code>, and{" "}
-            <code>
-              {'valueChangeAction(next, { reason: "activate", added: [item], removed: [] })'}
-            </code>{" "}
-            runs.
-          </li>
-          <li>
-            The Panel's function child renders with <code>open: true</code>. In this example its
-            content suspends, so the item stays closed.
-          </li>
-          <li>
-            When the data arrives, the item opens with its content, and <code>data-pending</code>{" "}
-            goes away.
-          </li>
-          <li>
-            If the action rejects, <code>data-open</code> goes back, the item never opens, and the
-            error goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
-          </li>
-        </ol>
+        <p>
+          The chevron turns at once. The content of this example suspends, so the item opens when
+          its data arrives.
+        </p>
         <Callout title="Find-in-page in library mode">
           <p>
             The browser opens a closed item when find-in-page or a text fragment finds its content.

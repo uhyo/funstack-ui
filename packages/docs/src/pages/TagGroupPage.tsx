@@ -84,10 +84,8 @@ export function TagGroupPage() {
       <h4>Removing</h4>
       <p>
         When the user presses a Remove, the tag disappears and{" "}
-        <code>removeAction(value, details)</code> runs. Update your data inside this action: call
-        your state setter in <code>startTransition</code> after the <code>await</code>, or use a
-        Server Function that revalidates. What happens when the action settles depends on the
-        result:
+        <code>removeAction(value, details)</code> runs. Update your data inside this action. What
+        happens when it settles depends on the result:
       </p>
       <ul>
         <li>
@@ -340,29 +338,7 @@ export function TagGroupPage() {
         summary={
           "The removed tag is hidden at once. The List and the Label have `data-pending` until the action settles. The user can remove other tags in the meantime."
         }
-      >
-        <h4>What happens on a removal</h4>
-        <ol>
-          <li>
-            The user presses Enter on "Remove bug". A screen reader hears "bug removed", the tag
-            disappears, and the focus moves to "Remove docs". The List shows{" "}
-            <code>data-pending</code>.
-          </li>
-          <li>
-            If the action resolves and has removed "bug" from your state, nothing visible changes
-            any more.
-          </li>
-          <li>
-            If it fails, "bug" shows again in its place. The focus stays on "Remove docs". The error
-            goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, or your code
-            shows a message after <code>details.reject()</code>.
-          </li>
-          <li>
-            If the action loads the tags again and they suspend, the old tags stay, without "bug",
-            until the new list is ready. No fallback shows.
-          </li>
-        </ol>
-      </BehaviourSection>
+      />
 
       <BehaviourSection
         id="suspense"

@@ -142,9 +142,8 @@ export function HoverCardPage() {
           it and leaves.
         </li>
         <li>
-          <strong>Every close by the user is a fact.</strong> It happens at once, even while an
-          action is pending elsewhere in the app. You cannot refuse it: if you keep{" "}
-          <code>{"open={true}"}</code>, the card is shown again, without moving the focus.
+          <strong>Every close by the user happens at once.</strong> You cannot refuse it: if you
+          keep <code>{"open={true}"}</code>, the card is shown again, without moving the focus.
         </li>
         <li>
           <strong>A closed card needs fresh interest.</strong> After Escape or a press on the link,
@@ -160,16 +159,8 @@ export function HoverCardPage() {
 
       <h4 id="surroundings-hide">When what is around it hides</h4>
       <p>
-        An open card closes when something around it hides, because only the pointer or the focus on
-        the Trigger holds it open. Examples are a Dialog, Drawer or Popover that closes, an
-        Accordion or Collapsible panel, a tab, a <code>{"<Suspense>"}</code> that shows its fallback
-        again, and an <code>{"<Activity>"}</code>.
-      </p>
-      <p>
-        The Root calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once, without
-        waiting for <code>closeDelay</code>. The card is still closed when its surroundings come
-        back. If you keep the <code>open</code> of a controlled Root, it is shown again with them,
-        without moving the focus. See{" "}
+        An open card closes when something around it hides, such as a Dialog that closes, and does
+        not come back with it. See{" "}
         <a href="/components/popover#which-come-back">Which popups come back</a>.
       </p>
 
@@ -202,7 +193,7 @@ export function HoverCardPage() {
             name: "onOpenChange",
             type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
             description:
-              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously, outside any transition, and not awaited. In controlled mode, set your state in it (`onOpenChange={setOpen}`), without `await` or `flushSync`. It may return a promise. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/action-props#urgent-open)).',
+              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously and not awaited. In controlled mode, set your state in it, without `await` or `flushSync`. A rejection goes to `reportError`. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/action-props#urgent-open)).',
           },
           {
             name: "delay",
@@ -432,22 +423,15 @@ export function HoverCardPage() {
         </Example>
         <ol>
           <li>
-            The user hovers a repository. After 600 ms, <code>openChangeAction(true)</code> runs
-            with <code>{'reason: "activate"'}</code>, and the link is pending. Here the action takes
-            400 ms.
+            The user hovers a repository. After 600 ms, the action runs, and the link is pending.
           </li>
           <li>
-            When it resolves, the card appears with a skeleton, because the Popup contains a{" "}
-            <code>{"<Suspense>"}</code>. The summary replaces the skeleton when it has loaded.
+            When the action resolves, the card appears with a skeleton, because the Popup contains a{" "}
+            <code>{"<Suspense>"}</code>.
           </li>
           <li>
-            If the user leaves before that, <code>openChangeAction(false)</code> runs with{" "}
-            <code>{'reason: "dismiss"'}</code>, and no card appears.
-          </li>
-          <li>
-            If the user leaves an open card, presses Escape or clicks elsewhere,{" "}
-            <code>onOpenChange</code> is called at once. The action is not called, because the Root
-            has an <code>onOpenChange</code>.
+            If the user leaves before that, no card appears. If the user leaves later, the card
+            closes at once. The action is told in both cases.
           </li>
         </ol>
         <p>
@@ -538,8 +522,7 @@ export function HoverCardPage() {
   …
 </HoverCard.Root>`}</CodeBlock>
       <p>
-        <code>setOpen</code> hears the open and the close. Do not wrap it in{" "}
-        <code>startTransition</code>, or the card may come back for a moment when it closes.
+        <code>setOpen</code> hears the open and the close.
       </p>
       <h4>A bridge over the gap</h4>
       <CodeBlock language="css">{`.card { margin: 6px; }

@@ -1,11 +1,9 @@
 import { CodeBlock } from "../components/CodeBlock.js";
-import { Callout } from "../components/Callout.js";
 import { Example, ExampleSource } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { ToastArchive } from "../examples/ToastArchive.js";
-import { ToastNotifications } from "../examples/ToastNotifications.js";
 import { ToastUndoWindow } from "../examples/ToastUndoWindow.js";
 import { ToastUrgent } from "../examples/ToastUrgent.js";
 import { functionProps, renderProp } from "./shared-props.js";
@@ -25,9 +23,6 @@ export function ToastPage() {
         A toast can follow a promise, and can have an action such as Undo. It shows at once, even
         while an async action is pending in your app.
       </p>
-
-      {/* The one Viewport of this page; every example below feeds it. */}
-      <ToastNotifications />
 
       <Example file="ToastArchive.tsx" css="toast.css">
         <ToastArchive />
@@ -54,8 +49,11 @@ export function ToastPage() {
 
 // Anywhere on the client:
 toast({ title: "Link copied" });`}</CodeBlock>
-      <p>This is the Viewport of this page, which shows the toasts of every example:</p>
-      <ExampleSource file="ToastNotifications.tsx" />
+      <p>
+        This is the Viewport of this site. It shows the toasts of every example, and the{" "}
+        <a href="/concepts/action-errors">ActionErrorProvider</a> around it reports failed actions:
+      </p>
+      <ExampleSource file="AppRoot.tsx" />
       <ul>
         <li>
           <strong>There is no Provider.</strong> <code>toast()</code> uses a default queue, and a
@@ -127,7 +125,7 @@ toast({ title: "Link copied" });`}</CodeBlock>
           [
             "rejects, no `error`",
             "dismissed",
-            "rejects with the reason. In an action, it goes to the [ActionErrorProvider](/concepts/action-errors)",
+            "rejects with the reason. In an action, it goes to the `ActionErrorProvider`",
           ],
           [
             "a `success` / `error` function throws",
@@ -149,15 +147,15 @@ toast({ title: "Link copied" });`}</CodeBlock>
       </p>
       <p>
         If the action rejects, the toast stays with its button, so the user can try again. The error
-        goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, also if the toast has
-        been closed in the meantime.
+        goes to the <code>ActionErrorProvider</code>, also if the toast has been closed in the
+        meantime.
       </p>
       <p>
-        To show the failure in the toast, catch the error in the action, update the toast, and call{" "}
+        To show the failure in the toast itself, catch the error and update the toast. Then call{" "}
         <a href="/concepts/action-props#reject">
           <code>details.reject()</code>
         </a>
-        . The toast then stays, and the user can press the button again:
+        , because an action that resolves closes the toast:
       </p>
       <CodeBlock>{`toast({
   title: "Archived",
@@ -173,13 +171,6 @@ toast({ title: "Link copied" });`}</CodeBlock>
     },
   },
 });`}</CodeBlock>
-      <Callout kind="warning" title="A caught error closes the toast">
-        <p>
-          An action that catches its error resolves, and the toast then closes. A message that you
-          set with <code>toast.update</code> in the <code>catch</code> is therefore never seen,
-          unless you also call <code>details.reject()</code>.
-        </p>
-      </Callout>
       <p>
         <code>onClose</code> is called once, when the toast closes. Its <code>reason</code> is{" "}
         <code>{'"activate"'}</code> if the Action has run, <code>{'"timeout"'}</code> if the time is
@@ -193,9 +184,8 @@ toast({ title: "Link copied" });`}</CodeBlock>
       <p>
         <code>onClose</code> is a{" "}
         <a href="/concepts/action-props#on-handler">handler, not an action</a>. It is not awaited,
-        so a slow <code>deleteForReal</code> does not hold any transition in the app. It may be a
-        Server Function. If it rejects, the error goes to <code>reportError</code>. To show a
-        failure to the user, catch it yourself:
+        and may be a Server Function. If it rejects, the error goes to <code>reportError</code>. To
+        show a failure to the user, catch it yourself:
       </p>
       <CodeBlock>{`toast({
   title: "Message deleted",

@@ -447,22 +447,7 @@ export function ListboxPage() {
         summary={
           "The options show the optimistic selection, in `aria-selected` and `data-selected`. An option has `data-pending` until its change is committed. If the action rejects, only that change is undone, and the focus does not move."
         }
-      >
-        <h4>What happens on two clicks</h4>
-        <ol>
-          <li>
-            The user clicks Bo. The option is selected at once, and Bo and the List get{" "}
-            <code>data-pending</code>. <code>valueChangeAction</code> runs with{" "}
-            <code>{'{ reason: "activate", added: ["bo"], removed: [] }'}</code>.
-          </li>
-          <li>The user clicks Cy before the action resolves. Now both are pending.</li>
-          <li>
-            If the save of Bo rejects, Bo is deselected again and Cy stays. The error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>, unless the action called{" "}
-            <code>details.reject()</code>.
-          </li>
-        </ol>
-      </BehaviourSection>
+      />
 
       <BehaviourSection
         id="suspense"

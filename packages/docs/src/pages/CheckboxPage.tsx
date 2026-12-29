@@ -264,7 +264,7 @@ export function CheckboxPage() {
         <ul>
           <li>
             If the action rejects, the box shows the old value again, and the error goes to the{" "}
-            <a href="/concepts/action-errors">ActionErrorProvider</a>.
+            <code>ActionErrorProvider</code>.
           </li>
           <li>If clicks overlap, the latest one wins. The box is never disabled while pending.</li>
           <li>

@@ -227,7 +227,7 @@ export function GridPage() {
             name: "valueChangeAction",
             type: 'ChangeAction<V | null, GridValueChangeDetails> ("single"), or ChangeAction<V[], GridMultipleValueChangeDetails<V>> ("multiple")',
             description:
-              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. ' +
+              'Runs in the Root\'s transition when the selection changes. If it rejects, that change is undone, and the error goes to the `ActionErrorProvider`. `details` is `{ reason, event }`, with `added` and `removed` in multiple mode. `reason` is `"activate"` for the user and `"platform"` for a form reset. ' +
               ACTION_WAITS,
           },
           {
