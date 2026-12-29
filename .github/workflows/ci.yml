@@ -50,7 +50,7 @@ jobs:
   # The vitest browser project, one job per engine (docs/vision.md: latest stable Blink, Gecko
   # and WebKit), so the jsdom job above stays fast and a failure names its engine.
   browser:
-    name: browser (${{ matrix.browser }})
+    name: browser (${{ matrix.browser }}${{ matrix.shard && format(' {0}', matrix.shard) }})
     runs-on: ubuntu-latest
     # Backstop for any step without its own bound; a normal cold run takes about 3 minutes.
     timeout-minutes: 30
@@ -58,7 +58,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        # Firefox runs its files one at a time (packages/ui/vitest.config.ts), so it gets two jobs.
+        include:
+          - browser: chromium
+          - browser: firefox
+            shard: 1/2
+          - browser: firefox
+            shard: 2/2
+          - browser: webkit
 
     steps:
       - uses: actions/checkout@v7
@@ -136,9 +143,9 @@ jobs:
           key: ${{ steps.playwright.outputs.key }}-${{ steps.playwright-deps.outputs.debs }}
 
       # Bounded: a hang of the engine (WebKit 302008, the submenu placement row) must fail the
-      # job rather than stall it. A normal run takes about a minute.
+      # job rather than stall it. A normal run takes 3 to 6 minutes.
       - name: Run tests (browser)
         timeout-minutes: 10
-        run: pnpm run test:browser
+        run: pnpm exec turbo run test:browser ${{ matrix.shard && format('-- --shard={0}', matrix.shard) }}
         env:
           FUNSTACK_BROWSERS: ${{ matrix.browser }}
