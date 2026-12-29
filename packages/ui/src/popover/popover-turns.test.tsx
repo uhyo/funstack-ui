@@ -194,6 +194,35 @@ describe("Popover, openChangeAction alone: one call for one close", () => {
     expect(isActionPending()).toBe(false);
   });
 
+  it("uncontrolled: the dismissal failed and the re-open too, so what the app has is not known: the close is asked for", async () => {
+    const reports = errorProbe();
+    const runs = [deferred(), deferred()];
+    const called: boolean[] = [];
+    render(
+      <ErrorWatch probe={reports}>
+        <Popover.Root defaultOpen openChangeAction={(open) => runs[called.push(open) - 1]?.promise}>
+          <Popover.Trigger>Filters</Popover.Trigger>
+          <Popover.Popup aria-label="Filters" data-testid="popup">
+            Name
+          </Popover.Popup>
+        </Popover.Root>
+      </ErrorWatch>,
+    );
+    await flushTasks(2);
+    await act(async () => popup().hidePopover());
+    await flushTasks(2);
+    const errors = [new Error("not closed"), new Error("not opened")];
+    for (const [i, error] of errors.entries()) {
+      await act(async () => void fireEvent.click(screen.getByText("Filters")));
+      await flushTasks(2);
+      await act(async () => runs[i]!.reject(error));
+      await flushTasks(3);
+    }
+    expect(called).toEqual([false, true, false]);
+    expectReported(reports, ...errors);
+    expect(isOpen()).toBe(false);
+  });
+
   it.each(["another function", undefined])(
     "a dismissal that waited is told to the action of the dismissal, not to %s",
     async (later) => {
