@@ -46,7 +46,7 @@ and a hidden input that follows the optimistic value.
 | 2 | Anatomy | `Combobox.Root` (no DOM, except one `<input type="hidden">` when `name` is given), `Combobox.Label` (`label[for]`), `Combobox.Input` (`input[role=combobox]`), `Combobox.Trigger` (`button`, optional), `Combobox.Clear` (`button`, optional), `Combobox.Popup` (`div[popover=auto]`), `Combobox.List` (`div[role=listbox]`), `Combobox.Option` (`div[role=option]`), `Combobox.Group` / `Combobox.GroupLabel`, `Combobox.Empty`, `Combobox.Status` (`div`: `role="status"` in the Popup; inside the List it is the loading fallback and has no role, 6.3). In multiple mode: `Combobox.Chips` (`div[role=list]`), `Combobox.Chip` (`div[role=listitem]`), `Combobox.ChipRemove` (`button`), and one hidden input per value (section 15). No Portal, Positioner, Arrow. |
 | 3 | Two library-owned states, two lanes | `value` (`string \| null`): `value` / `defaultValue` / `valueChangeAction`, a transition with `useOptimistic`, as every other value. `inputValue` (`string`): `inputValue` / `defaultInputValue` / `onInputValueChange`, the **urgent** state the vision reserved for this component (section 4). Same `x` / `defaultX` pair, different lane, and a **handler** instead of an action: `onInputValueChange` is the library's one `on*` prop, named as a handler because it is called synchronously in the event and never wrapped in a transition (conventions 2.1, 2.6). `fooAction` keeps meaning "a transition" everywhere. |
 | 4 | Results | The library filters nothing. `query` is the deferred text the results are for: `useDeferredValue` of the input's text, and `""` while that text is the selection's own label, which is not a search (6.2). `Combobox.List`'s function `children` (and Root's) receive `{ query }` and render the `Option`s for it, under a consumer-owned `<Suspense>` for async search. While the results shown are for an older text the Popup and List carry `data-stale`; the List is `aria-busy="true"` while stale **or loading** (a `Status` mounted inside it, 6.3); the previous results stay visible. No out-of-order results: React renders only the latest deferred value (section 6). |
-| 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (default `false`) activates the first option only once results settle (not stale, not loading; 6.5). |
+| 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (default `true`) activates the first option for a typed text only once results settle (not stale, not loading; 6.5). |
 | 6 | Open | Always library mode (`usePopoverRoot({ mode: "library" })`, Menu's configuration): no JS-free mode. Open by typing, ArrowDown / ArrowUp, Alt+ArrowDown, the Trigger, optionally a click on the input (`openOnClick`); opened with `showPopover({ source: input })` in the apply effect. Closes: an accepted option (requested in the pick's own event, not after its action, 5.2) and a Trigger click while open (library-owned requests; the Trigger is an invoker of the popup after hydration, so its press is not a light dismiss), Escape, light dismiss and a Clear click while open (browser-owned, notified `"dismiss"`), focus leaving the input and popup (immediate `hidePopover()`, Menu's Tab rule, `"dismiss"`). Keys are judged against `:popover-open`, what the user sees (section 8). A press on the input while open is **not** a close: `source` is no light-dismiss exemption, so the Input captures the pointer to the Popup at `pointerdown` while the listbox is shown. A press on a **foreign invoker** of the popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it) is not focus leaving either: the Popup prevents its primary `mousedown` while shown, the input keeps focus and the click's native toggle closes the listbox as `"activate"`. |
 | 7 | Accepting an option | Enter or click on an option: the input text becomes the option's label **at once** (urgent), the value is dispatched, and **the listbox is asked to close in the same event** (a request on `open`, on its own path: at once when `open` is uncontrolled with no `openChangeAction`). `valueChangeAction` is awaited inside the Root's transition with `data-pending` on the Input, which shows the optimistic text, and on the picked option if the listbox is opened again meanwhile. A rejection, or a controlled parent that does not adopt the value, rolls the text and `data-selected` back; the listbox is already closed (5.2, 5.5). With no `valueChangeAction` on an uncontrolled Root the value is written urgently (conventions 2.3). Tab does **not** accept (manual selection; question 5). |
 | 8 | Free text | `allowCustomValue`: Enter with no active option, or focus leaving, commits the text as the value (`details.custom: true`). Without it the text reverts on focus loss to the committed value's label (React Aria's rule). |
@@ -176,7 +176,7 @@ renders (owned keys, conventions 1.2).
 | `value` | Root (`useControllableAction<string \| null>`) | the selection | **transition** (optimistic through `useOptimistic`) with a `valueChangeAction` or a controlled `value`; an urgent write when uncontrolled with no `valueChangeAction` (conventions 2.3: the Root's wrapper is not an action) | Library-owned; residual browser path: form reset (`"platform"`). `null` is a real empty state (conventions 3.1), unlike Select's `""`. |
 | `inputValue` | Root (`useState`, plus an optional controlled prop) | the text in the input | **urgent** (section 4) | Library-owned through a controlled `<input value>`; residual browser paths: typing before hydration (mount reconciliation), form reset, Firefox form-state restoration, all `"platform"`. |
 | `query` | Root, derived: `useDeferredValue(search)`, where `search` is `inputValue`, or `""` while the text is the selection's label (6.2) | what the results are for | deferred | Derived; never set. `stale = search !== query`. |
-| `activeValue` | Root (`useState`) | the option `aria-activedescendant` points at, `null` for none | **urgent** | Library-owned virtual focus. Not controllable in v1. Cleared (`null`) when the active option unmounts and by typing, Home, End, Left and Right (6.5); with `autoHighlight`, set to the first option when results settle. |
+| `activeValue` | Root (`useState`) | the option `aria-activedescendant` points at, `null` for none | **urgent** | Library-owned virtual focus. Not controllable in v1. Cleared (`null`) when the active option unmounts and by typing, Home, End, Left and Right (6.5); with `autoHighlight`, set to the first option for a typed text when its results settle. |
 | `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | Library-owned for opens and for the close after an accepted option; browser-owned for Escape and light dismiss (facts, `onOpenChange`); library-performed immediate close on focus loss (Menu's Tab rule; a fact too). 5.6. |
 | `pending` | Root | `value` transition or `open` transition in flight | | On the Input (owner surface), the Trigger (open only), the target Option (value only). |
 | `loading` | Root, derived from the Status registry | a `Status` is mounted inside the List (the Suspense fallback) | n/a | Internal, not in `state` in v1: drives `aria-busy` on the List, hides `Empty`, gates the announcement (6.3, 6.4). Read through a ref in effects, never through render state (6.4). |
@@ -1163,9 +1163,15 @@ the results are settled (not stale, not loading) and nothing is active:
 
 | The text | Active |
 | --- | --- |
-| not empty, and the last write to it was the user's edit | the first enabled option |
+| not blank (more than white space), and the last write to it was the user's edit | the first enabled option |
 | the selection's own unedited label (6.2 rule 1; single mode) | the selected option, if it is mounted and enabled, scrolled into view. ArrowDown and ArrowUp from closed go to it too |
-| anything else: empty (also after deleting everything, or a pick in multiple mode), or put there by the app (`defaultInputValue`, a write of the library) | none |
+| anything else: blank (also after deleting everything, or a pick in multiple mode), or put there by the app (`defaultInputValue`, a controlled text that answers no write of the library, a write of the library) | none |
+
+"Loading" is a `Status` mounted in the List (6.3). A List that keeps the options of an earlier text on screen
+without one cannot be told from a settled one, and Enter would pick from the old options: such an app uses
+`use(search(query))`, renders a `Status`, or sets `autoHighlight={false}`. When the app replaces a typed text,
+the option highlighted for the typed one is no longer active. An option made active by ArrowDown or ArrowUp from
+closed does not wait: the user asked for it.
 
 The principle: Enter picks only what the user searched for, or what is selected already. Opening
 the listbox (a click, the Trigger, Alt+ArrowDown) with no value and no typed text makes nothing active, so Enter
@@ -1342,6 +1348,7 @@ and is accepted: Enter during an open that has not committed yet submits a form 
 | Alt+ArrowUp | open | accept the active option if any (5.2), else close | yes |
 | Home / End / ArrowLeft / ArrowRight | any | the input's caret (APG); the active option is cleared (6.5); **not** first / last option | no |
 | PageUp / PageDown | open | not handled in v1 (no virtualization) | no |
+| Enter, a key repeat | any | nothing, in both modes: a key held down picks or commits once, and does not submit the form after that | yes |
 | Enter | open, active option | accept (5.2) | yes |
 | Enter | open, no active option | `allowCustomValue`: commit the text (5.3) and close; else nothing | yes |
 | Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6) | yes |
@@ -1945,7 +1952,11 @@ function accept(option: { value: string; label: string }, event: Event): void {
 | The text | becomes the option's label | **cleared** (`""`, `reason: "activate"`): it was a search, and the next pick starts a new one |
 | The listbox | is asked to close in the pick's event (5.2) | **stays open**; it closes as it does otherwise (Escape, focus leaving, light dismiss, the Trigger, Alt+ArrowUp) |
 | A rejection | text and `data-selected` roll back; the listbox is already closed | the chip and `data-selected` roll back; the text is **not** restored (the user may be typing the next search) |
-| The active option | the accepted option | stays on the accepted option while it is mounted in the new results (6.5), so ArrowDown continues from it; else nothing is active, because the text is empty (6.5) |
+| The active option | the accepted option | reached with the arrow keys or the pointer: stays on it while it is mounted in the new results (6.5), so ArrowDown continues from it. Made active by typing: nothing is active |
+| Enter on an option made active by typing (6.5), also an Enter that waited (6.6) | as any pick | **only adds**: a selected option stays selected, and the text is cleared, as for a custom tag typed again (15.9) |
+
+Typing a tag and Enter says "I want this tag", so neither a second Enter nor a tag that is already there may remove
+one. Removing takes an option the user went to (the arrow keys, also when they stay on the only match; a click), or a chip.
 
 Consequences:
 
@@ -2028,7 +2039,7 @@ In the Input, in addition to section 8 (and with its two changed rows):
 
 | Key | Condition | Behaviour | `preventDefault` |
 | --- | --- | --- | --- |
-| Enter | open, active option | toggle it (15.3); the listbox stays open. A key repeat does nothing, so a held Enter toggles once | yes |
+| Enter | open, active option | toggle it, or only add it when typing made it active (15.3); the listbox stays open | yes |
 | Alt+ArrowUp | open | close; the active option is **not** accepted | yes |
 | Backspace | the text is `""`, at least one chip, not a key repeat | remove the **last** chip (`removed: [last]`, the `keydown` as `details.event`); the removal is announced (15.7) | no |
 | Inline-start arrow (ArrowLeft; ArrowRight when the input's computed `direction` is `rtl`) | caret at 0, no selection, at least one chip | DOM focus moves to the last chip | yes |
@@ -2162,7 +2173,7 @@ Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={
 1. **Pick two, slow saves.** Type "ja", Enter: `T=""` (urgent),
    dispatch `added: ["jp"]`: `O=["jp"]`, a Japan chip with `data-pending`, the option
    `data-selected data-pending`, a hidden input `value="jp"`; the listbox stays open and shows
-   the results for `""` once they render. ArrowDown to France, Enter: `O=["jp","fr"]`, two
+   the results for `""` once they render. Nothing is active; ArrowDown from the first option to France, Enter: `O=["jp","fr"]`, two
    pending chips. Japan's save resolves: France's action is called, with
    `["jp","fr"]`. It resolves: `V=["jp","fr"]`, `P=false`.
 2. **The first save rejects.** As 1, but Japan's save rejects: the Japan chip and its hidden

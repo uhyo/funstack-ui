@@ -29,10 +29,10 @@ export interface ComboboxKeyboardOptions {
   readonly registry: VirtualFocusRegistry;
   readonly active: Pick<
     VirtualFocus,
-    "activeRef" | "setActive" | "pendingEdgeRef" | "autoArmedRef"
+    "activeRef" | "autoActiveRef" | "setActive" | "pendingEdgeRef" | "autoArmedRef"
   >;
-  /** Accepts an option (design 5.2). */
-  readonly accept: (optionValue: string, event: Event) => void;
+  /** Accepts an option (design 5.2). `searched`: typing made it active, not the user (15.3). */
+  readonly accept: (optionValue: string, event: Event, searched: boolean) => void;
   /** Free text as the value (design 5.3). Returns whether it dispatched. */
   readonly commitText: (event: Event, close: boolean) => boolean;
   /**
@@ -118,7 +118,7 @@ export function createComboboxKeyDown({
   openEdge,
   early,
 }: ComboboxKeyboardOptions): (event: KeyboardEvent) => boolean {
-  const { activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
+  const { activeRef, autoActiveRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
   // The arrow keys over the enabled options (17.3 rule 5); Home / End belong to the caret here.
   const move = (direction: "next" | "prev"): void => {
@@ -198,7 +198,7 @@ export function createComboboxKeyDown({
             popover.requestClose(event, "activate");
           } else if (isOpen) {
             const current = activeEnabled();
-            if (current !== null) accept(current, event);
+            if (current !== null) accept(current, event, autoActiveRef.current);
             else popover.requestClose(event, "activate");
           }
         } else if (!isOpen) {
@@ -209,13 +209,17 @@ export function createComboboxKeyDown({
         }
         return true;
       case "Enter": {
+        // A held key acts once: its repeats do not toggle again, nor submit the form after the
+        // pick or the commit that closed the listbox or emptied the text.
+        if (event.repeat) {
+          event.preventDefault();
+          return true;
+        }
         if (multiple !== undefined) {
           if (isOpen) {
             event.preventDefault();
-            // A held key toggles once.
-            if (event.repeat) return true;
             const current = activeEnabled();
-            if (current !== null) accept(current, event);
+            if (current !== null) accept(current, event, autoActiveRef.current);
             else if (!early.hold(event)) early.settleWithText(event);
             return true;
           }
@@ -247,7 +251,7 @@ export function createComboboxKeyDown({
           // An open listbox means the user is choosing: never submit from here.
           event.preventDefault();
           const current = activeEnabled();
-          if (current !== null) accept(current, event);
+          if (current !== null) accept(current, event, autoActiveRef.current);
           else if (!early.hold(event)) early.settleWithText(event);
           return true;
         }

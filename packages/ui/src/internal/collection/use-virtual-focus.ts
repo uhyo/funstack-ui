@@ -32,8 +32,11 @@ export interface VirtualFocusOptions {
    * it are there. `null`: the feature is off.
    */
   readonly autoTarget: ((enabled: readonly CollectionItem[]) => string | null) | null;
-  /** The results shown are for an older text: never auto-highlighted. */
-  readonly stale: boolean;
+  /**
+   * The options shown are not (all) the ones for the text: older results, or a `Status` in the
+   * List. Nothing is auto-highlighted until they are. Read in the layout effect, as `loading`.
+   */
+  readonly unsettled?: () => boolean;
   /**
    * Whether the List is loading (a `Status` is mounted inside it): the pending edge waits until
    * it settles (MultiSelect, multi-select.md B.8). Read in the layout effect, so it must see a
@@ -49,6 +52,11 @@ export interface VirtualFocus {
   /** The same, for handlers: written together with the state. */
   readonly activeRef: RefObject<string | null>;
   readonly setActive: (next: string | null) => void;
+  /**
+   * The active option is the one `autoTarget` chose. Any `setActive`, also with the same option,
+   * ends that: the user has reached it.
+   */
+  readonly autoActiveRef: RefObject<boolean>;
   /** The edge to activate once the open has options (ArrowDown / ArrowUp while closed). */
   readonly pendingEdgeRef: RefObject<PendingEdge | null>;
   /**
@@ -104,13 +112,15 @@ export function useVirtualFocus({
   popover,
   registry,
   autoTarget,
-  stale,
+  unsettled,
   loading,
 }: VirtualFocusOptions): VirtualFocus {
   const [activeValue, setActiveValue] = useState<string | null>(null);
   const activeRef = useRef<string | null>(null);
+  const autoActiveRef = useRef(false);
   const setActive = useCallback((next: string | null) => {
     activeRef.current = next;
+    autoActiveRef.current = false;
     setActiveValue(next);
   }, []);
   const pendingEdgeRef = useRef<PendingEdge | null>(null);
@@ -133,6 +143,7 @@ export function useVirtualFocus({
     let enabled: CollectionItem[] | null = null;
     const sequence = (): CollectionItem[] => (enabled ??= enabledSequence(registry));
     let next = current;
+    let auto = false;
     const edge = pendingEdgeRef.current;
     if (edge !== null && sequence().length > 0 && loading?.() !== true) {
       const items = sequence();
@@ -147,14 +158,21 @@ export function useVirtualFocus({
     if (next !== null) {
       // Something is active (keys, hover): nothing to highlight for these results.
       autoArmedRef.current = false;
-    } else if (autoTarget !== null && autoArmedRef.current && !stale && sequence().length > 0) {
+    } else if (
+      autoTarget !== null &&
+      autoArmedRef.current &&
+      unsettled?.() !== true &&
+      sequence().length > 0
+    ) {
       // Only settled results: a stale list's first option is never auto-highlighted, so a fast
       // Enter waits for the results or picks nothing (combobox.md 6.5).
       next = autoTarget(sequence());
+      auto = next !== null;
       autoArmedRef.current = false;
     }
     if (next !== current) setActive(next);
+    if (auto) autoActiveRef.current = true;
   });
 
-  return { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef };
+  return { activeValue, activeRef, autoActiveRef, setActive, pendingEdgeRef, autoArmedRef };
 }

@@ -27,10 +27,17 @@ export function ComboboxPage() {
       </p>
       <p>
         The first match is active when the results are ready, so Enter picks it. If the user presses
-        Enter earlier, it waits for the results. Opening the listbox without typing makes only the
-        selected option active, so Enter never picks a value that the user did not search for. With{" "}
+        Enter earlier, it waits for the results. When the user opens the listbox with a click, no
+        option is active, or only the selected one. Enter then changes nothing. With{" "}
         <code>{"autoHighlight={false}"}</code>, the user first moves to an option with the arrow
         keys.
+      </p>
+      <p>
+        <strong>Do not keep old options on screen without a sign.</strong> If your list still shows
+        the options for an earlier text while it loads, Enter can pick one of those. Read the
+        results with <code>use(search(query))</code>, or render a <code>Combobox.Status</code> in
+        the List while it loads: the Combobox then waits. If you can do neither, set{" "}
+        <code>{"autoHighlight={false}"}</code>.
       </p>
       <Callout title="Changed in this beta">
         <p>
@@ -262,6 +269,12 @@ export function ComboboxPage() {
           not come back.
         </li>
         <li>
+          <strong>Typing and Enter only adds.</strong> If the first match is already selected, it
+          stays selected, and a second Enter does not remove it. To remove a value, the user moves
+          to its option with the arrow keys and presses Enter, clicks the option, or removes the
+          chip.
+        </li>
+        <li>
           <strong>With an async search, a pick loads the results for an empty text</strong>, because
           the text is cleared. Until they are ready, the Input keeps <code>data-pending</code>, and
           a controlled <code>value</code> does not change yet. The chip shows at once. To avoid the
@@ -486,7 +499,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "true",
             description:
-              "After typing, makes the first enabled option active when the results are ready, so that Enter picks it. Enter pressed earlier waits for them. When the listbox opens on a selected value, that option is active (not in multiple mode). Nothing is active for an empty text, or for a text that your app put there. With `false`, only the arrow keys and the pointer make an option active.",
+              "After typing, makes the first enabled option active when the results are ready, so that Enter picks it. Enter pressed earlier waits for them. When the listbox opens on a selected value, that option is active (not in multiple mode). Nothing is active for a blank text, or for a text that your app put there. If your list keeps old options while it loads, render a `Status` in the List, or set `false`. With `false`, only the arrow keys and the pointer make an option active.",
           },
           {
             name: "openOnClick",
@@ -987,7 +1000,7 @@ if (shownLocale !== locale) {
       />
       <p>
         The arrow keys skip disabled options. Keys that an input method (IME) uses are left alone,
-        and so are combinations with Ctrl or Meta.
+        and so are combinations with Ctrl or Meta. An Enter key that is held down acts once.
       </p>
       <p>
         With <code>{'selectionMode="multiple"'}</code>, these keys differ in the Input. The keys on
@@ -996,7 +1009,11 @@ if (shownLocale !== locale) {
       <Table
         head={["Key", "Where", "Behaviour"]}
         rows={[
-          ["Enter", "listbox open, an option active", "Toggles it; the listbox stays open."],
+          [
+            "Enter",
+            "listbox open, an option active",
+            "Toggles it; the listbox stays open. If typing made the option active, Enter only adds it.",
+          ],
           [
             "Enter",
             "listbox open, no option active",

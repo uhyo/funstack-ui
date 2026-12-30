@@ -27105,8 +27105,14 @@ User decision. combobox.md 5.1, 5.3, 6.5, 6.6 (new), 8, 15.6, 15.9.
 > listbox opens on a selected value, that option is active, and ArrowDown opens on it.
 > With `allowCustomValue`, Enter picks the first match and uses the typed text only when nothing matches; End
 > and then Enter uses the text. Enter also waits for results that are still loading.
+> With `selectionMode="multiple"`, Enter after typing only adds: a tag that is already selected stays, and nothing
+> is active after the pick, so a second Enter does not remove the tag. To remove one, use the arrow keys and Enter,
+> a click, or Backspace.
 > For the old behaviour, set `autoHighlight={false}`. Do so for a search field with suggestions, and for a
 > list that does not filter by the query.
+> If your list keeps the old options while it loads new ones, read the results with `use(search(query))` or render a
+> `Combobox.Status` in the List. Otherwise Enter can pick from the old options; `autoHighlight={false}` prevents that too.
+> A held Enter key no longer submits the form after a pick.
 > If you already used `autoHighlight`: opening without a typed text no longer makes the first option active.
 
 - **What is active** (6.5): the first enabled option for a text the user typed; the selected option while the text is its
@@ -27133,3 +27139,16 @@ before Enter; `combobox.browser.test.tsx` "composition updates the text ..." exp
 composition; `combobox-keyboard.test.tsx` "autoHighlight never highlights stale results" expects the Enter to wait (it
 committed the text or did nothing). New: `combobox-auto-highlight.test.tsx`, single mode, a slow open and failing results in
 `combobox-held-enter.test.tsx`, "opening on a selected option far down ..." in `combobox.browser.test.tsx`.
+
+**After the review of this change** (combobox.md 3, 6.5, 8, 15.3, 15.6):
+
+- The highlight, and a waiting Enter, also wait for a `Status` in the List: only stale results were left out, so Enter
+  picked from the options of an earlier text. `useVirtualFocus` takes `unsettled` in place of `stale`.
+- Multiple mode: Enter on an option that typing made active only adds and leaves nothing active ("java", Enter, Enter
+  removed the tag again; so did typing a tag that was there). `autoActiveRef` tells it from an option the user went to.
+- Key repeats of Enter do nothing in both modes. Single mode submitted the form on each repeat after the pick.
+- "Typed" ends when a controlled parent changes the text on its own, and a blank text is no search.
+
+Rows changed: `combobox-multiple.test.tsx` "toggles, clears the text and leaves the listbox open; the active option stays"
+and `combobox-auto-highlight.test.tsx` "Enter toggles the first match once, ..." expected the option to stay active, and the
+first that a second Enter removes it. New: `combobox-auto-highlight.browser.test.tsx` (the engine's keys, no `act`).

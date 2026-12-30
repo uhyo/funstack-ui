@@ -325,7 +325,6 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     popover,
     registry,
     autoTarget: null,
-    stale: false,
     loading: () => statusCountRef.current > 0,
   });
   const { activeValue, activeRef, setActive, pendingEdgeRef } = active;

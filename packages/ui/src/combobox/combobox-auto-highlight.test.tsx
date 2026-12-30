@@ -55,6 +55,29 @@ describe("typing", () => {
     expect(isOpen()).toBe(false);
   });
 
+  it("ArrowDown after typing goes to the second match", async () => {
+    const { action, keys } = setup();
+    await keys("ja");
+    await keys("{ArrowDown}");
+    expect(active()).toBe("Jamaica");
+    await keys("{Enter}");
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["jm"]);
+  });
+
+  it.each([
+    [false, "Japan", "Jamaica"],
+    [true, "Jamaica", "Japan"],
+  ])("the arrow keys at the ends of the matches, loop=%s", async (loop, up, down) => {
+    const { keys } = setup({ root: { loop } });
+    await keys("ja");
+    await keys("{ArrowUp}");
+    expect(active()).toBe(up);
+    await keys("m{Backspace}");
+    expect(active()).toBe("Japan");
+    await keys("{ArrowDown}{ArrowDown}");
+    expect(active()).toBe(down);
+  });
+
   it("autoHighlight={false}: nothing is active, Enter picks nothing", async () => {
     const { action, keys } = setup({ root: { autoHighlight: false } });
     await keys("ja{Enter}");
@@ -342,18 +365,65 @@ describe("multiple", () => {
     expect(pick).not.toHaveBeenCalled();
   });
 
-  it("Enter toggles the first match once, also when the key repeats", async () => {
-    const pick = vi.fn();
+  async function tags(text: string) {
+    const pick = vi.fn<(next: string[]) => void>();
     const user = setupUser();
     render(<Tags onPick={pick} />);
-    await user.type(input(), "ja");
+    await user.type(input(), text);
     await flushTasks(2);
-    await user.keyboard("{Enter}");
+    const press = async (keys: string) => {
+      await user.keyboard(keys);
+      await flushTasks(2);
+    };
+    return { press, user, picks: () => pick.mock.calls.map(([next]) => next) };
+  }
+
+  it("Enter picks the first match once, also when the key repeats; then nothing is active", async () => {
+    const { press, picks } = await tags("ja");
+    await press("{Enter}");
     for (let i = 0; i < 3; i++) fireEvent.keyDown(input(), { key: "Enter", repeat: true });
     await flushTasks(2);
-    expect(pick.mock.calls.map(([next]) => next)).toEqual([["fr", "jp"]]);
-    // As after any pick (15.3): the option stays active for the arrow keys.
-    expect(active()).toBe("Japan");
+    expect(picks()).toEqual([["fr", "jp"]]);
+    expect(active()).toBeNull();
     expect(option("jp")).toHaveAttribute("aria-selected", "true");
+    // The next pick starts at the top.
+    await press("{ArrowDown}");
+    expect(active()).toBe("Japan");
+  });
+
+  it("a pick of an option reached with the arrow keys leaves it active, and Enter toggles it", async () => {
+    const { press, picks } = await tags("ja");
+    await press("{ArrowDown}{Enter}");
+    expect(active()).toBe("Jamaica");
+    await press("{Enter}");
+    expect(picks()).toEqual([["fr", "jm"], ["fr"]]);
+    expect(active()).toBe("Jamaica");
+  });
+
+  it("a selected match: Enter keeps it and clears the text, an arrow key first or a click removes it", async () => {
+    const { press, user, picks } = await tags("fr");
+    expect(active()).toBe("France");
+    await press("{Enter}");
+    expect(picks()).toEqual([]);
+    expect(input().value).toBe("");
+    expect(active()).toBeNull();
+    // The only match: the arrow key stays on it, and the user has now chosen it.
+    await press("fr");
+    await press("{ArrowDown}{Enter}");
+    expect(picks()).toEqual([[]]);
+    // Clicks toggle, also on the option that typing made active.
+    await press("fr");
+    await user.click(option("fr"));
+    await flushTasks(2);
+    await press("fr");
+    await user.click(option("fr"));
+    await flushTasks(2);
+    expect(picks()).toEqual([[], ["fr"], []]);
+    // The user has now chosen it: Enter toggles too.
+    expect(active()).toBe("France");
+    await press("{Enter}");
+    expect(picks().at(-1)).toEqual(["fr"]);
+    await press("{Enter}");
+    expect(picks().at(-1)).toEqual([]);
   });
 });

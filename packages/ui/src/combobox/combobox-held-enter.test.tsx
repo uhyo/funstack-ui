@@ -89,6 +89,15 @@ describe("Enter while the results are loading", () => {
     expect(isOpen()).toBe(true);
   });
 
+  it("waits, and keeps a first match that is already selected", async () => {
+    const { search, action, user } = await setup({ defaultValue: ["jm"] });
+    await user.keyboard("{Enter}");
+    await settle(search, "jam");
+    expect(input().value).toBe("");
+    expect(action).not.toHaveBeenCalled();
+    expect(input()).not.toHaveAttribute("aria-activedescendant");
+  });
+
   it("waits, and adds the text when nothing matches it", async () => {
     const { search, action, user } = await setup();
     await type(user, "x{Enter}");

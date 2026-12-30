@@ -245,7 +245,7 @@ describe("Combobox multiple (jsdom)", () => {
   });
 
   describe("a pick (15.3)", () => {
-    it("toggles, clears the text and leaves the listbox open; the active option stays", async () => {
+    it("toggles, clears the text and leaves the listbox open; nothing stays active", async () => {
       const action = vi.fn<Action>();
       const text = vi.fn();
       const user = setupUser();
@@ -266,10 +266,10 @@ describe("Combobox multiple (jsdom)", () => {
       expect(input().value).toBe("");
       expect(text).toHaveBeenLastCalledWith("", expect.objectContaining({ reason: "activate" }));
       expect(isOpen()).toBe(true);
-      expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
+      expect(input()).not.toHaveAttribute("aria-activedescendant");
       expect(chipTexts()).toEqual(["Japan"]);
-      // Enter again on the same option toggles it off.
-      await user.keyboard("{Enter}");
+      // Enter on the same option, reached with the arrow keys, toggles it off.
+      await user.keyboard("{ArrowDown}{Enter}");
       expect(action).toHaveBeenCalledTimes(2);
       expect(action.mock.calls[1]![1]).toMatchObject({ added: [], removed: ["jp"] });
       expect(chipTexts()).toEqual([]);

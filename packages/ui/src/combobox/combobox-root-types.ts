@@ -192,7 +192,9 @@ export interface ComboboxRootBaseProps {
    * Make an option active by itself, so that Enter picks it (APG "automatic selection"). After an
    * edit, the first enabled option, when the results for the text are there; an Enter pressed
    * earlier waits for them. In single mode, the selected option when the listbox opens on the
-   * selection's own text. Nothing while the text is empty or was put there by the app. `false`:
+   * selection's own text. Nothing while the text is blank or was put there by the app. With
+   * `selectionMode="multiple"`, Enter on the option that typing made active only adds it. If the
+   * List keeps older options while it loads, render a `Status` in it, or set `false`. `false`:
    * only the arrow keys and the pointer make an option active.
    *
    * @defaultValue `true`
