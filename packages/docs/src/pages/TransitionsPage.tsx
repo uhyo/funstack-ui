@@ -71,8 +71,7 @@ export function TransitionsPage() {
         During a view transition, the browser also cross-fades the rest of the page for 250 ms. To
         switch this off for every view transition of the page:
       </p>
-      <CodeBlock language="css">{`::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition { pointer-events: none; }`}</CodeBlock>
+      <CodeBlock language="css">{`::view-transition-old(root), ::view-transition-new(root) { animation: none; }`}</CodeBlock>
       <p>
         Decide once whether a part has a <code>transition</code>. Changing the prop between{" "}
         <code>undefined</code> and a value mounts the part again. Switching between{" "}
@@ -230,11 +229,28 @@ useEffect(() => {
         <li>
           <strong>An element that is animating takes no clicks.</strong> Do not put a{" "}
           <code>view-transition-name</code> on a region with controls: the browser captures the
-          region in every view transition.
+          region in every view transition. An open popup is different: a press on it ends the
+          running view transition, also one that you started, and the popup stays open. A tap then
+          works at once. With a mouse, the first click or drag does nothing, and the next one works.
+          Two cases to know:
+          <ul>
+            <li>
+              A tap still closes the popup if it ends while the callback of your own{" "}
+              <code>document.startViewTransition()</code> runs. So do not wait for a fetch in that
+              callback: load the data first.
+            </li>
+            <li>
+              That first mouse click goes to the Popup element itself. An <code>onClick</code> on
+              the Popup that closes it for <code>event.target === event.currentTarget</code> closes
+              it then too.
+            </li>
+          </ul>
         </li>
         <li>
-          <strong>In Firefox, the rest of the page takes no clicks either</strong>, unless you add
-          the <code>pointer-events</code> rule <a href="#transition-prop">above</a>.
+          <strong>Sometimes the whole page takes no clicks</strong>: when an animated part moves the
+          content around it, such as an accordion panel, and in every view transition that you start
+          yourself with <code>document.startViewTransition()</code>. In Firefox, the CSS{" "}
+          <a href="#clicks-in-firefox">below</a> prevents this.
         </li>
         <li>
           <strong>In the frame in which it starts, every event is lost.</strong> A character that
@@ -244,8 +260,23 @@ useEffect(() => {
           <strong>The next transition waits</strong> until it has finished.
         </li>
       </ul>
+      <h4 id="clicks-in-firefox">Clicks on the rest of the page in Firefox</h4>
       <p>
-        So keep animations short, and start as few view transitions as possible. A part with a{" "}
+        You need this CSS only for Firefox, and only for the view transitions in the second point
+        above, during which the whole page takes no clicks:
+      </p>
+      <CodeBlock language="css">{`::view-transition { pointer-events: none; }
+::view-transition-group(*) { pointer-events: auto; }
+::view-transition-group(root) { pointer-events: none; }`}</CodeBlock>
+      <p>
+        Always use the three rules together. Earlier versions of this page showed only the first
+        one. Alone, it lets a press on an animating element through, in every browser: a click
+        activates the button or link behind it. The components prevent this for their open popups,
+        but a finger can still move an <code>{'<input type="range">'}</code> behind the popup.
+      </p>
+      <h4 id="fewer">Start fewer view transitions</h4>
+      <p>
+        Keep animations short, and start as few view transitions as possible. A part with a{" "}
         <code>transition</code> starts one also when it mounts or is revealed at the top of new
         content, even with <code>{'"none"'}</code>.
       </p>

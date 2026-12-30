@@ -1,5 +1,5 @@
 // No directive: a DOM helper (conventions 7.1).
-import { flatTreeParent } from "./outside-press.js";
+import { flatTreeParent } from "./flat-tree.js";
 import { isPopoverOpen } from "./popover-open.js";
 
 // The library popover parts (the shared popup hook's elements, both modes), each with the

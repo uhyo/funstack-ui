@@ -27391,3 +27391,87 @@ Row changed: `listbox-hydration.test.tsx` "a rejected pick rolls back once the b
 `turns-model.test.tsx` now checks a single value after a failure too. New: `failed-change.test.tsx`
 (21 rows of controls, directed rows and a random model), `press-after-failure.browser.test.tsx`
 (14 controls, a press in the first task after the failure) and `slider-failed-commit.test.tsx`.
+
+## 2026-12-31: the page-policy `pointer-events` rule, corrected (#333)
+
+Decided by the product owner after the measurement in `memo/developer/issue-333.md`. Changed: conventions 5.1 (the
+page-policy CSS; "Input during a view transition" items 1 and 2), popover.md (mount cost). Corrects the entry
+"2026-11-30, #242", which called `::view-transition { pointer-events: none }` needed in Firefox and harmless elsewhere.
+
+- **Harmful alone.** In every engine it sends a click on an animating popup to the page's button behind it. The advice is
+  now three rules, which let presses through the root's snapshot only:
+  `::view-transition` none, `::view-transition-group(*)` auto, `::view-transition-group(root)` none.
+- **Needed less often.** Firefox 157 ignored React's 0 by 0 `::view-transition`; Firefox 162 does not. Clicks on resting
+  content are lost there only while the root is captured (0 of 24 land without the rules, 24 of 24 with them).
+  Chromium and WebKit lose those clicks with and without them.
+
+## 2026-12-31: a press on a popup ends the view transition (#333)
+
+Decided by the user, for transitions the app started too. New: `overlay-open-state.md` 3.9.19. Changed: conventions 5.1
+("Input during a view transition" item 1), dialog.md 7, hover-card.md 2.4, `internal-hooks.md` (`flat-tree.ts`,
+`press-during-transition.ts`).
+
+- **Why.** A press on a popup during its opening transition landed on `<html>` and closed the popup, in every engine
+  (Popover, Menu, MultiSelect, Combobox, a non-modal Dialog with `lightDismiss`), and in every transition the app
+  started. Modal dialogs stayed open and lost the click.
+- **Rejected.** CSS cannot prevent it (the entry above). Showing the popup again after the dismissal: the closing
+  `beforetoggle` cannot be cancelled, so the report, focus and nested popups would have to be undone. Leaving the
+  app's transitions alone: the popup would still close there. A synthesized click for the lost first one.
+- **All mouse buttons.** The right and middle buttons closed the popup by the same mistake (3.9.17).
+- Rows: `press-during-transition.browser.test.tsx` (its rows of the investigation turned round),
+  `press-during-transition.test.ts`. Measurements: `memo/developer/issue-333.md`.
+
+## 2026-12-31: a press that falls through an animating popup (#333)
+
+Asked for by the product owner. Changed: `overlay-open-state.md` 3.9.19 items 2 and 7. Extends the entry "a press on a popup
+ends the view transition".
+
+- **Why.** Apps that copied the page-policy rule `::view-transition { pointer-events: none }` from the docs keep it. There
+  the press on an animating popup targets what is behind it, not `<html>`, and the popup would still have closed.
+- **By the point, but only where the popup is missing from `elementsFromPoint`.** The box alone would take presses from a
+  toast or a later popup above. Rejected for that reason.
+- **For the release notes**: such apps need no change for their popups. The three rules on the Transitions page are still
+  better, since other animating elements still let clicks through.
+- Rows: "with only `::view-transition { pointer-events: none }`" in `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: the release of a press that ended a view transition (#333)
+
+Found in review. Changed: `overlay-open-state.md` 3.9.19 items 5, 7 and 9. Extends the entry "a press on a popup ends the view
+transition".
+
+- **Why.** Only the running transition was skipped. A queued one started before the release (a Suspense reveal in the
+  popup, a size change in the page's flow), press and release both landed on `<html>`, and the popup closed. The same for a
+  click inside the update callback of an app's transition in Chromium.
+- **Pointer capture** on the popup, as Combobox's Input has it (combobox.md 5.4). The browser ends it.
+- **Rejected**: skipping every new transition until the release. It needs a time limit of the library's own, since a
+  script's press has no release, it cuts transitions nobody pressed on, and it does not cover the update callback.
+- **Two copies of the library** stay apart: they would have to share the shown popups and the presses, a contract between
+  versions, for a case development already warns about.
+- Rows: "a click while the app's update callback runs ...", "a queued transition commit ...", "content that a Suspense
+  boundary reveals ...", "a press outside after it, and a press with no release ..." in
+  `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: a press on a covered popup, second part of the review (#333)
+
+Changed: `overlay-open-state.md` 3.9.19 items 2 and 5. No change of behaviour after the entry above, whose pointer capture covers
+two more findings: a drag from an animating Popover in a modal Drawer swiped the Drawer shut, and a press released
+outside the popup closed it.
+
+- **Documented limit**: with only `::view-transition { pointer-events: none }`, what is behind the popup still gets the touch
+  events of a finger. One more reason to replace that rule with the three.
+- **Accepted**: a popup hidden on purpose from the hit test (`pointer-events: none`, `visibility: hidden`, `clip-path`)
+  counts as covered. A press in its box then ends a running transition early and goes where it landed.
+- Rows: "a Popover in a modal Drawer ..." and "released outside, it stays open too" in
+  `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: a tap on a popup with a transition queued (#333)
+
+Found in review. Changed: `overlay-open-state.md` 3.9.19 items 5 and 7. Corrects the entry "the release of a press that ended a
+view transition": the pointer capture does not cover touch in Chromium, which dismisses by the point of the release.
+
+- **For touch the next transitions are skipped too**, until the release and for 1 second at most. This is what that entry
+  rejected for every pointer; it stays rejected for the mouse, where the capture is enough.
+- **Not fixed**: a tap that ends inside the update callback of the app's own transition closes the popup.
+- **The right button is no longer captured**, so its `contextmenu` goes to the element pressed again.
+- Rows: "a tap, with a transition commit queued", "content that a Suspense boundary reveals during the press (touch)",
+  "a finger whose release is never heard ..." in `press-during-transition.browser.test.tsx`.

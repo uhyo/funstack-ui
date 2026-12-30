@@ -79,8 +79,15 @@
     scale: 0.96;
   }
 }
-/* Keep clicks working during a view transition (the page gets no pointer events otherwise). */
+/* Firefox: keep clicks on the rest of the page working while the whole page is captured. Keep the
+   three together: with the first one alone, a click on an animating popup goes through it. */
 ::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  pointer-events: auto;
+}
+::view-transition-group(root) {
   pointer-events: none;
 }
 

@@ -2,8 +2,10 @@
 // non-modal dialog and light dismiss (design/components/dialog.md 2.6). No "use client"
 // directive: DOM listeners only (conventions 7.1).
 import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/escape-key.js";
+import { flatTreeContains } from "../internal/overlay/flat-tree.js";
 import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { uncoveredTarget } from "../internal/overlay/press-during-transition.js";
 
 /**
  * An open popover that takes Escape before the dialog: `auto` or `hint` (they have a close
@@ -41,9 +43,14 @@ function escapeBelongsToInnerLayer(dialog: HTMLDialogElement, event: Event): boo
   return false;
 }
 
-/** Whether a pointer event on the dialog itself lies outside its border box (the `::backdrop`). */
+/**
+ * Whether a pointer event on the dialog itself lies outside its border box (the `::backdrop`). Not
+ * a press on a popup over the backdrop that a view transition covers (conventions 3.9.19).
+ */
 function onBackdrop(dialog: HTMLDialogElement, event: Event): boolean {
-  return event.target === dialog && outsideBox(dialog, event);
+  return (
+    event.target === dialog && outsideBox(dialog, event) && uncoveredTarget(event) === undefined
+  );
 }
 
 /** Whether a pointer event's point lies outside the dialog's border box. */
@@ -110,7 +117,10 @@ export function listenDialogDismiss(
   };
   let outsideAttached = false;
   const onOutsidePointerDown = (event: Event) => {
-    pressedOutside = dialog.open && isOutside(event.target);
+    const under = uncoveredTarget(event);
+    pressedOutside =
+      dialog.open &&
+      (under === undefined ? isOutside(event.target) : !flatTreeContains(dialog, under));
   };
   const onOutsideClick = (event: Event) => {
     const pressed = pressedOutside;
@@ -212,9 +222,18 @@ export function listenDialogOutsidePress(
         outside: modal
           ? (event) => {
               const target = event.composedPath()[0] ?? event.target;
-              return target === dialog && outsideBox(dialog, event);
+              return (
+                target === dialog &&
+                outsideBox(dialog, event) &&
+                uncoveredTarget(event) === undefined
+              );
             }
-          : (event) => !event.composedPath().includes(dialog),
+          : (event) => {
+              const under = uncoveredTarget(event);
+              return under === undefined
+                ? !event.composedPath().includes(dialog)
+                : !flatTreeContains(dialog, under);
+            },
         dismiss: (event) => {
           if (dialog.open) dismiss(event);
         },

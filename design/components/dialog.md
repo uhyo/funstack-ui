@@ -1427,6 +1427,8 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
   the `::backdrop`). This is not a 3.5 "single source of the close" case: the Dialog Trigger
   has no library-owned close to protect (it only opens), and dismissals are browser-owned by
   design (decision 2).
+- **A press on the dialog while a view transition runs** is not a press outside: it ends the
+  transition (conventions 3.9.19).
 - **A right- or middle-click outside** closes a `lightDismiss` dialog in every engine, with or
   without the flag (#292, conventions 3.9.17). Natively the engines disagree, as for popovers:
   Chromium's `closedby="any"` is click-based and ignores those buttons, Firefox's closes on them

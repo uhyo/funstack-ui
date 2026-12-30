@@ -1384,3 +1384,73 @@ attribute written by a handler that ran while the show hid the popovers around i
 2.5) is undone, and the show follows once that close's event has come. An engine that closes the
 dialog when the attribute is removed (Chromium has a flag for it) fires the closing events, and
 the second row is then an ordinary `"dismiss"` fact.
+
+### 3.9.19 A press on a popup during a view transition
+
+The browser does not hit-test an element it paints as a snapshot (conventions 5.1, "Input during
+a view transition"). A press on an animating popup lands on `<html>`, or on the modal dialog
+around it, and light dismiss would close the popup the user pressed. So **a press inside an open
+popup ends the document's running view transition** (`document.activeViewTransition`,
+`skipTransition()`), and the popup stays open. `internal/overlay/press-during-transition.ts`
+(`endTransitionOnPress`) is the one implementation: one document `pointerdown` listener in the
+capture phase, only while a popup is shown.
+
+1. **Which popups.** Every Popup of Popover, Menu (submenus included), Combobox, MultiSelect,
+   HoverCard, NavigationMenu, Dialog, AlertDialog and Drawer, both modes. Not Tooltip, which any
+   press closes, and not Select: the browser draws its picker, there is no element to
+   compare with, so a press on it during the app's transition closes it without a pick.
+2. **Which presses.** The primary pointer (mouse, touch, pen), any button, with the point inside
+   the border box of a shown popup, when the target is
+   - `<html>`, or an open modal dialog: everything outside it is inert, `<html>` included. A press
+     on the dialog's own empty area therefore ends a transition too;
+   - anything else outside such a popup that `elementsFromPoint` leaves out at that point: it is
+     painted as a snapshot, and the press fell through it. This happens on a page with only
+     `::view-transition { pointer-events: none }`. What is behind gets neither the `pointerdown`
+     nor the `mousedown` (stopped at the document) nor the click. It does get the touch events of
+     a finger (`touchstart`, `touchmove`, `touchend`), so a native range there still moves. A popup at rest under something
+     of the page (a toast) is in the list, so that press goes where it landed and the transition
+     goes on. If the popup below the toast is animating, the transition ends (it cannot be told
+     before), and the toast still gets its press.
+
+   Every other press is left alone.
+3. **Which transition.** Any that runs, one the app started itself included (user decision). Its
+   `finished` settles as usual. Before the snapshots are painted the skip waits for `ready`: React
+   reports a transition skipped earlier as an error.
+4. **What the press is on** is read again after the skip, with `elementFromPoint` in the popup's
+   own tree (a shadow root). So the topmost popup counts, painted boxes count (a scaled one), and
+   the cut-off corner of a rounded popup is outside: that press closes it, as at rest.
+5. **The release is on the popup.** The press captures its pointer to the popup (`capturePointer`),
+   so the platform's light dismiss, which compares the popover under the press with the one under
+   the release, finds two different ones and closes nothing. The skip alone is not enough: React
+   starts a queued transition commit (a Suspense reveal in the popup) as soon as the skipped one
+   has ended, before the release, and in Chromium a whole click can fall into the update callback
+   of an app's transition, which waits for a fetch. The browser ends the capture at the release
+   or `pointercancel`; a script's press has no pointer to capture. The queued transition plays.
+   A release outside the popup closes nothing either, as at rest, and a Drawer around the popup
+   does not start a swipe (`internal/swipe.ts` gives up a pointer that another element captured).
+   - **Touch.** Chromium decides a tap's light dismiss by what is painted at the release, whatever
+     captured the pointer. So a finger's press also ends every transition that starts before
+     `pointerup` or `pointercancel`, for 1 second at most (a release may never be heard).
+     **Limit:** a tap that ends while the update callback of the app's own transition still runs
+     closes the popup, since a transition cannot be skipped before `ready` without an error (item
+     3). React's own callback takes a few milliseconds; an app's that awaits a fetch is a real
+     window. Measured in Chromium only: no other engine can be driven by touch here.
+   - **The right button** is not captured: Chromium would send its `contextmenu` to the popup
+     instead of the element pressed. A transition that starts between its press and release can
+     still close the popup in Firefox and WebKit, whose light dismiss takes that button.
+   - The library's own closes ask `uncoveredTarget(event)` for the element of item 4:
+     `outside-press.ts` (3.9.17), a Dialog's JS light dismiss, HoverCard's outside press.
+6. **Focus stays where it is.** The press's `mousedown` is prevented when it has the wrong target
+   too, or focus would move to the page and close a Combobox or MultiSelect. After a tap the
+   `mousedown` goes to the real element and is not touched.
+7. **The press does nothing else.** With a mouse its `click` goes to the popup element, as a click
+   on its empty area, so nothing in the popup is activated, and the next click works. An
+   `onClick` on the Popup runs, with `target === currentTarget`. A drag that
+   starts with it (a Slider's thumb, a text selection) is lost once in the same way. After a tap
+   the browser hit-tests the click anew and it reaches the item. The library does not synthesize
+   a click.
+8. **An engine without `document.activeViewTransition`** (before Chrome 142, Firefox 147, Safari
+   26.2) closes the popup.
+9. **Two copies of the library on one page** do not know each other's popups: a popup of one that
+   sticks out of a `lightDismiss` Dialog of the other closes that Dialog when it is pressed there.
+   Accepted: development warns about two copies.

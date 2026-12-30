@@ -2869,7 +2869,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.18). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.19). In one line: an
 overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
 awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight).
@@ -3334,24 +3334,32 @@ Rules:
   /* or */ :root { view-transition-name: none; }
   /* Firefox: keep clicks on content that is not animating (see "Input during a view transition"). */
   ::view-transition { pointer-events: none; }
+  ::view-transition-group(*) { pointer-events: auto; }
+  ::view-transition-group(root) { pointer-events: none; }
   ```
 
-**Input during a view transition.** Measured in Chromium and Firefox with react-dom 19.3.1
-(`memo/architect/242-notes.md`); the consumer docs state all four:
+**Input during a view transition.** Measured with react-dom 19.3.1 in Chromium 160, Firefox 162
+and WebKit 27.2 (`memo/architect/242-notes.md`, `memo/developer/issue-333.md`); the consumer docs
+state all four:
 
 1. **An element that is animating takes no pointer input, in every engine, whatever the CSS.**
    An element with a `view-transition-name` is painted as a snapshot for the length of the
    transition and is not hit-tested, nor is anything inside it. A click there lands on the
-   pseudo-element (target `<html>`), or with `::view-transition { pointer-events: none }` on
-   whatever lies behind the element. This holds for a boundary React animates and for **any
+   pseudo-element (target `<html>`). With a bare `::view-transition { pointer-events: none }` it
+   lands on **whatever lies behind the element**, in every engine: a click on an animating popup
+   activates a button under it. So that rule never goes without the two
+   `::view-transition-group()` rules above, which keep the snapshot of a named element in the way.
+   A press on an animating **popup** ends the transition and leaves the popup open (3.9.19). This holds for a boundary React animates and for **any
    element the consumer named in CSS** (`.main { view-transition-name: main }`): the browser
    captures a CSS-named element in every view transition on the page, React's included, so the
    whole region cross-fades and ignores clicks and drags each time.
-2. **Content that is not animating**: Chromium delivers clicks (React shrinks `::view-transition`
-   to 0 by 0 when nothing but named boundaries animates). In Firefox that override has no effect,
-   the overlay covers the viewport and a click is **lost, not delayed**;
-   `::view-transition { pointer-events: none }` restores it. The rule is therefore correct and
-   needed in Firefox, and does nothing for case 1.
+2. **Content that is not animating** is clickable while the root is not captured: React shrinks
+   `::view-transition` to 0 by 0 when nothing but named boundaries animates. The root is captured,
+   and the overlay covers the viewport, when a boundary changes the layout around it (an
+   accordion panel that grows in the page's flow) and in every transition that the app starts
+   itself. Then a click anywhere is **lost, not delayed**. In Firefox the three `pointer-events`
+   rules above restore it; Chromium and WebKit do not hit-test a captured root, so there they
+   change nothing.
 3. **Every event that arrives while a view transition is being prepared is dropped, clicks
    included.** react-dom switches its event system off in the before-mutation phase of the
    commit and switches it back on in the view transition's update callback (`_enabled` in
