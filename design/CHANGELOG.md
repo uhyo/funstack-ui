@@ -27325,6 +27325,73 @@ The same cause as #338 in the three components that close when focus leaves them
 New rows in `__tests__/tab-out.browser.test.tsx`: the three menus in the four places, window switches, plain text of a panel, a shadow root,
 and a click from the page around a frame back into the app, which loses nothing typed.
 
+## 2026-12-31: a failed request of an overlay is undone at once (#335)
+
+Conventions 2.5 rule 7, overlay-open-state.md 3.9.1, internal-hooks.md 3.4 (`undoAtOnce`).
+
+An `openChangeAction(true)` that failed while another action was pending left the Trigger looking open until that
+action had settled: React keeps an optimistic update for as long. A click in that time called `openChangeAction(false)`
+for a popup that never opened. A failed close was the mirror image: the next Close asked nothing or for an open. Both now
+leave the screen when they fail, as a failed change of a set does.
+
+- For the open state of every overlay (`useOverlayRoot`), submenus and `NavigationMenu.Item` included. Not for the other
+  single values (Toggle, Switch, Select, Collapsible): they still go back when the transition ends.
+- Unchanged: a fact that a controlled parent does not adopt, also because its action failed, brings the popup back only
+  when the other action has settled (3.9.4, "The cost").
+
+New rows: `overlay-failed-change.test.tsx` (ten overlays, both modes, a rejection and `details.reject()`).
+
+## 2026-12-31: a press that a pure trigger ignores while pending moves no focus (#339)
+
+Conventions 2.5.1 and 3.6.2 rule 7, button.md 5.2.
+
+"Send again" of a message box moves the focus to the message field and sends. The second press of a double click took the
+focus back to the pending Button, and when the message was sent the Button went away and the focus fell to `<body>`. The
+`mousedown` of an ignored press (primary button) is now cancelled, by the same guard that cancels its click
+(`renderElement`'s `ignoresNow`).
+
+- For every part with that guard: `Button`, the Close parts with an `action`, `AlertDialog.Action`, `Menu.Item` and
+  `Toast.Action`. Not for `Form.Submit`, where only the submission can tell a duplicate from changed data, nor for a
+  plain disabled part.
+- **For app developers**: an ignored press no longer blurs the field in use. Text typed in a TextField or
+  NumberField is then committed later, when the user really leaves the field, and not by that press.
+- Not decided here: what gets the focus when a Button that has it is removed.
+
+New rows: `pending-press-focus.browser.test.tsx`, "ignoresNow: the press" in `render-element.test.tsx`.
+
+## 2026-12-31: every failed change is undone at once, not only one of a set or an overlay
+
+Decided by the product owner after #335; changes the first entry of the day, which is not released. Conventions 2.5 rule 7,
+internal-hooks.md 3.4, collection.md 17.11, combobox.md 2.2, slider.md 2.4.
+
+"A failed action goes back" must not depend on what another component is doing. While another action was pending, a
+failed Toggle, Switch, Checkbox, Collapsible, exclusive Accordion or ToggleGroup, Tabs, RadioGroup, Select, single
+Listbox, Combobox, Tree or Grid, Grid sort, menu radio or checkbox item kept the refused value on screen, and the next press of a Toggle
+asked for the opposite. The option `undoAtOnce` is gone: it is the rule. The exception is a text that is kept (2.4.2).
+
+- **The undo is made before the report** (it was after it), so a message that `onError` renders is not on screen before it. It is
+  rendered when `onError` has returned: an `alert()` or `confirm()` there still opens over the refused value. The library does not
+  flush for it; the docs say to show a toast.
+- **No press between a failure and its undo.** The undo was rendered in a task of React's, some
+  milliseconds after the failure, and a press before it was built on the refused value: the `next` of a CheckboxGroup had the
+  item that had just failed, and was saved with it, while the screen did not show it. Every set and every value that depends on the
+  current one had it (Toggle, Checkbox, overlays), controlled and uncontrolled. The undo is
+  now rendered in a microtask of the failure (internal-hooks.md 3.4, `useUndoRender`), so no event comes between.
+- **Slider and NumberField**, controlled: the value that the gesture reached covered the parent's until nothing was
+  pending. It is given up when the commit fails. The same with `valueChangeAction` alone, when the last step fails.
+- **A Slider commit that fails while the next gesture is open** (both modes): that gesture, ended on the failed value, sent nothing and left
+  the value on screen. Its end is now compared with the saved value (slider.md 2.4). Uncontrolled, the failure also took the thumb
+  from a drag that had moved it; the drag keeps it.
+- **Two wrong results, older than this change**, found by the extended model. An act that succeeded and is held by a
+  pending action, then one that fails: Combobox wrote the text of the value before both, and kept it (the value was C, the text
+  B); Slider went back to the value before both, and told it to `valueChangeAction`.
+- Collections: a failed pick no longer waits for a boundary that has not hydrated.
+
+Row changed: `listbox-hydration.test.tsx` "a rejected pick rolls back once the boundary hydrated" (now "at once", as the Tree's).
+`turns-model.test.tsx` now checks a single value after a failure too. New: `failed-change.test.tsx`
+(21 rows of controls, directed rows and a random model), `press-after-failure.browser.test.tsx`
+(14 controls, a press in the first task after the failure) and `slider-failed-commit.test.tsx`.
+
 ## 2026-12-31: the page-policy `pointer-events` rule, corrected (#333)
 
 Decided by the product owner after the measurement in `memo/developer/issue-333.md`. Changed: conventions 5.1 (the

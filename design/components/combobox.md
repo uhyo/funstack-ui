@@ -215,12 +215,10 @@ reason given) in exactly these cases, and nowhere else:
 | Form reset | the Input's `defaultValue` (the mirror of `defaultInputValue` / the mount-time `inputValue`, written into the attribute in the `reset` event itself, 11.1) | `"platform"` | the `reset` event |
 | Mount reconciliation (typed before hydration; Firefox restoration) | the DOM value | `"platform"` | `undefined` |
 
-The rollback write (third row) runs **after `await undefined`** in the wrapped action's `catch`:
-a `valueChangeAction` that throws synchronously (a plain function, a sync validation) otherwise
-makes the `catch` run inside `useControllableAction`'s `startTransition` callback, and the
-urgent write, a controlled parent's `setText` included, becomes a transition update (conventions
-2.6). The yield is then followed by the rethrow, to the hook, which reports the error
-(conventions 2.4).
+The rollback write (third row) runs in the layout effect of the commit that undoes the failed pick
+(conventions 2.5 rule 7), before paint, and is urgent (conventions 2.6). The text is that of the value shown then,
+which is not always the committed one: a pick before it may have succeeded while its commit is
+still held by another pending action.
 
 The library never writes the text because the **`value` prop changed** (a controlled parent
 set a new value, `defaultValue` at mount). Then the text is what the consumer passes as

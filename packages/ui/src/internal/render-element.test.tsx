@@ -179,6 +179,33 @@ describe("renderElement's `unavailable` (conventions 3.6.2 rule 6)", () => {
   });
 });
 
+describe("ignoresNow: the press", () => {
+  it("is cancelled only while ignoring and for the primary button, after every onMouseDown", () => {
+    let ignoring = true;
+    const calls: string[] = [];
+    const { props } = renderElement<ComponentPropsWithRef<"button">, object>({
+      defaultElement: "button",
+      render: <button onMouseDown={() => calls.push("element")} />,
+      state: {},
+      className: undefined,
+      style: undefined,
+      children: undefined,
+      props: { onMouseDown: () => calls.push("pass") },
+      libraryProps: {},
+      ref: undefined,
+      ignoresNow: () => ignoring,
+    }) as ReactElement<ComponentPropsWithRef<"button">>;
+    const press = (button: number) =>
+      props.onMouseDown?.({ button, preventDefault: () => calls.push("cancelled") } as never);
+    press(0);
+    expect(calls).toEqual(["element", "pass", "cancelled"]);
+    press(2);
+    ignoring = false;
+    press(0);
+    expect(calls.slice(3)).toEqual(["element", "pass", "element", "pass"]);
+  });
+});
+
 describe("pendingAriaDisabled", () => {
   it("native disabled wins over pending; the aria branch is true; else the pending rule", () => {
     expect(pendingAriaDisabled({ disabled: true }, true)).toBeUndefined();

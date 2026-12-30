@@ -423,7 +423,12 @@ programmatic `.click()`, the click an implicit form submission sends to the defa
 - is **not** `stopPropagation()`ed: an outer part's handler already ran (merge order), and
   ancestors see the click as usual;
 - leaves every other listener alone: focus, blur, hover, pointer enter / leave, keydown all fire,
-  which is what keeps a `Tooltip.Trigger` and the consumer's own pass-through handlers working.
+  which is what keeps a `Tooltip.Trigger` and the consumer's own pass-through handlers working;
+- moves no focus: the default action of its primary-button `mousedown` is cancelled (conventions
+  2.5.1), so the focus stays in the field that the action moved it to. That also starts no text
+  selection and no drag from the pending Button; a selection elsewhere stays. A tap does the same.
+  Enter and Space need nothing: they reach the Button only while it has the focus. The field that is in
+  use is not left either, so a TextField or NumberField saves what was typed when the user does leave it.
 
 The guard reads **one** thing: the **counter of unsettled promises in a ref** inside
 `useActionTrigger`, incremented synchronously when the action returns a promise and decremented

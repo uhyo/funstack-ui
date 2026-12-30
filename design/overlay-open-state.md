@@ -102,7 +102,9 @@ re-open made in that time replaces the waiting close, and neither is called (the
 the open failed or something else closed the popup since). A call that fails leaves things as they were:
 after an open that failed, a waiting close is not called, since nothing was opened and `navigation.back()`
 would leave the page; after a close that failed, neither is a waiting re-open. An action that sets
-`open` early and then fails has changed it, so there the waiting request is called. Until the last request's own call is
+`open` early and then fails has changed it, so there the waiting request is called. A request that
+fails is undone on the Trigger at once, also while another action is pending (conventions 2.5 rule 7), so the
+next click asks for the same again and never for the close of a popup that did not open. Until the last request's own call is
 over, the popup and the Trigger follow what the user asked for, not the answer to the call before:
 a waiting close stays hidden although the parent sets `open={true}`, and a re-open during a slow
 close keeps the popup shown although it sets `false`. Calling the close

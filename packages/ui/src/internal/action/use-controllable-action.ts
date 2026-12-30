@@ -31,6 +31,7 @@ import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { usePatches } from "./use-patches.js";
+import { useUndoRender } from "./use-undo-render.js";
 import { useTurns } from "./use-turns.js";
 import { useModeWarnings } from "../use-dev-warning.js";
 import { arraysEqual, setsEqual } from "../value-set.js";
@@ -146,6 +147,17 @@ export interface ControllableAction<T, Details extends ActionDetails> {
    */
   readonly dispatch: (next: T, details: Details, options?: DispatchOptions) => void;
   /**
+   * The uncontrolled value with every change that resolved, also one that no commit has yet, since
+   * another pending action holds it; controlled, the committed value. Handlers only. Stable.
+   */
+  readonly resolvedValue: () => T;
+  /**
+   * A function that takes the latest dispatch off the screen, as its failure would: for an owner
+   * whose value can be refused by another call than the dispatch's own (a step of a continuous
+   * control). Stable.
+   */
+  readonly undoLatest: () => () => void;
+  /**
    * The value of the most recent dispatch while any dispatch's action is unsettled or waits for its
    * turn, else `null`; with a `reducer`, without the changes that failed meanwhile. Lets a
    * component with a browser-owned path (Accordion's find-in-page reveal) build on what the user
@@ -253,8 +265,8 @@ interface Change<T, Details> {
    */
   wait?: { readonly from: T; readonly for: "turn" | "answer" } | undefined;
   /**
-   * Its action failed while later dispatches of the owner wait, or it was replaced or dropped
-   * before its turn: the patch is out now, not when React drops it with theirs. Written once,
+   * Its action failed (unless the text is kept, conventions 2.4.2), or it was replaced or dropped
+   * before its turn: the patch is out now, not when React drops it. Written once,
    * before an urgent update; read by the renders after it.
    */
   out?: boolean;
@@ -488,6 +500,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     readonly serial: number;
   } | null>(null);
   const urgentSerial = useRef(0);
+  /** The latest dispatch, for `undoLatest`. */
+  const lastChange = useRef<Change<T, Details> | null>(null);
   /** The id of the latest dispatch or fact: only the latest one's refusal acts (`Refusal`). */
   const latest = useRef(0);
   /** The id of the latest fact (or urgent write over a call): no older dispatch writes a value. */
@@ -626,6 +640,29 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [props, inEffect],
   );
 
+  const renderUndo = useUndoRender();
+  /**
+   * The change leaves the screen before the next task, so no press can be built on it. Rendered
+   * always: an async transition of the app holds the end of the owner's, and cannot be seen.
+   */
+  const takeOut = useCallback(
+    (change: Change<T, Details>): void => {
+      change.out = true;
+      afterScope(renderUndo);
+    },
+    [renderUndo],
+  );
+  const resolvedValue = useCallback(
+    (): T => (props.current.isControlled ? props.current.committed : settledValue.current),
+    [props],
+  );
+  const undoLatest = useCallback(() => {
+    const change = lastChange.current;
+    return (): void => {
+      if (change !== null) takeOut(change);
+    };
+  }, [takeOut]);
+
   const dispatch = useCallback(
     (next: T, details: Details, options?: DispatchOptions): void => {
       const { whole = false, onReject } = options ?? {};
@@ -658,6 +695,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         wait: waits ? { from: prev, for: "turn" } : undefined,
         onto: waits && isControlled && reducer !== undefined ? ground() : undefined,
       };
+      lastChange.current = change;
       const types = transitionTypes?.(next, prev, details) ?? [];
 
       const writeValue = (): void => {
@@ -742,16 +780,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           latest: change.id === latest.current,
           connected: connected.current,
         });
+        // A failed change leaves the screen now (conventions 2.5 rule 7), not when React ends the
+        // transition, which any other pending action holds: the next change is made on top of what
+        // is shown. One that waits stays. The exception is a text that is kept: the field puts it
+        // back as its draft when the transition ends, and the characters must not change between
+        // (2.4.2 item 4).
+        if (!keptDraft) takeOut(change);
+        // After the undo: a message that `onError` renders is not on screen before it.
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
-        // A failed change of a set leaves the screen now, or the next change would be made on top
-        // of it. A single value is covered by the act that waits; without one it goes back when the
-        // transition ends, together with the draft that a text field puts back (2.4.2).
-        if (reducer !== undefined) {
-          change.out = true;
-          // Always: an async transition of the app holds the end of this one, and cannot be seen.
-          afterScope(() => setTypeTick((tick) => tick + 1));
-        }
         over(before);
       };
       /** The action resolved; nothing is written over a fact. */
@@ -863,6 +900,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       props,
       turns,
       supersede,
+      takeOut,
       ground,
       nextAtTurn,
       inEffect,
@@ -960,6 +998,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       pending,
       waited,
       dispatch,
+      undoLatest,
+      resolvedValue,
       latestInFlight,
       adopt,
       adoptFact,
@@ -975,6 +1015,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       pending,
       waited,
       dispatch,
+      undoLatest,
+      resolvedValue,
       latestInFlight,
       adopt,
       adoptFact,

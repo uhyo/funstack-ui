@@ -1600,8 +1600,14 @@ prop again.** What happens to an act of the user in that time depends on what th
    `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
    own change alone and is reported as 2.4 says. The user made the later change; it is theirs. (An
    overlay is not asked for what it is already: 3.9.1.)
-   A failed change of a set leaves the screen at that moment, also while an unrelated action, or
-   an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
+   **A failed change leaves the screen at that moment**, for every value, also while an unrelated action, or
+   an async transition of the app that the library cannot see, is pending: the next change is built on what
+   is shown, and a Toggle's next press asks for the opposite of it. Then shows what is left: a newer change that waits, else the
+   last one that did not fail, else the value. The undo is rendered before the browser handles the next
+   event, so no press is built on a refused value. It is made before the report but rendered after `onError` returns:
+   what `onError` renders never shows before it, but an `alert()` opens over the refused value. **The exception is a text that is kept** (2.4.2: TextField and NumberField, a commit that threw,
+   rejected or called `keepDraft()`): the field puts it back as its draft in the commit that ends the transition,
+   and shows the same text until then.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
    arrive.
@@ -1701,6 +1707,10 @@ Close part or a closing `Menu.Item` requested after its action is pending, a cli
   implicit-submission click on the default button included), a `command` / `popoverTarget`
   does not run again. It is not `stopPropagation()`ed, and other listeners (focus, hover, the
   consumer's pass-through handlers) are untouched;
+- **leaves the focus where it is.** An action may move the focus ("Send again" moves it to the message
+  field), and the second press of a double click would bring it back to a part that goes away when the
+  action ends. So the `mousedown` of the primary button is `preventDefault()`ed too, after every
+  `onMouseDown` ran. A part that has the focus keeps it. A press that runs moves the focus as the browser does;
 - finds the part rendering **`aria-disabled="true"`** (3.6).
 
 **Only an unsettled promise ignores.** A synchronous action is over when it returns, whatever
@@ -2808,6 +2818,7 @@ and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold 
    unrelated action is pending), the element still shows `data-pending` and
    `aria-disabled="true"`, and 2.5.1 says the trigger **runs again** in that window ("+1
    clicked three times counts 3"). The guard is the counter, so the swallowing is too.
+   It is called at a `mousedown` of the primary button as well, to leave the focus alone (2.5.1).
 
    One consequence in a composition. The inner part of rule 4 reads the outer part's rendered
    `aria-disabled`, which is static. So `<Button whilePending="ignore" render={<Dialog.Trigger

@@ -294,7 +294,7 @@ The paths:
   5): only the hidden input and the preview channel go back.
 - The wrapped commit action is Slider's: on a `details.reject()` in uncontrolled mode, for the
   latest commit only, `await undefined` (leave the transition, conventions 2.6), then
-  `step(committed, null, "dismiss", undefined)`, then rethrow. A commit that threw or was
+  `step(resolved, null, "dismiss", undefined)`, then rethrow (`resolved`, and the controlled mode: slider.md 2.4). A commit that threw or was
   refused with `details.keepDraft()` (the latest one, with no draft open) takes the other
   branch, in both modes: no `"dismiss"` step; the draft is set to the gesture's text and the
   hidden input to its number (4.1).

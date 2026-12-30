@@ -207,8 +207,12 @@ export function ButtonPage() {
           run, so a double click on Save saves once. The Button also cancels the click, so a link
           does not navigate, a form does not submit and a <code>command</code> does not run. No{" "}
           <code>onClick</code> runs for it either (
-          <a href="/concepts/render#unavailable">unavailable parts</a>). Focus, hover and your other
-          event handlers work as usual.
+          <a href="/concepts/render#unavailable">unavailable parts</a>). Hover and your other event
+          handlers work as usual.
+        </p>
+        <p>
+          An ignored press does not move the focus. If your action moves the focus to a field, a
+          double click leaves it there.
         </p>
         <p>
           Only a promise makes the Button wait. A synchronous action runs on every click, also while
