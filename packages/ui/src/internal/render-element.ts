@@ -71,8 +71,9 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
   /**
    * A pure trigger ignoring while pending (`whilePending="ignore"`, conventions 2.5.1 and 3.6.2):
    * read at the click, and while it returns `true` the click runs no `onClick` at all (the
-   * element's, the pass-through one, the library's) and is cancelled, as with `unavailable`. Read
-   * at the click rather than from the render because the guard is the synchronous in-flight
+   * element's, the pass-through one, the library's) and is cancelled, as with `unavailable`. A
+   * press of the primary mouse button then moves no focus: its `mousedown` is cancelled after every
+   * `onMouseDown` ran. Read at the event rather than from the render because the guard is the synchronous in-flight
    * counter: in a held-commit window the part still shows `aria-disabled` but accepts the click
    * (design/components/button.md 5.2).
    */
@@ -444,9 +445,18 @@ export function renderElement<Props extends ElementLikeProps, State>(
     }
     if (ignoresNow === undefined) return merged;
     // A pure trigger ignoring a pending run: decided at the click (the counter of unsettled promises).
-    const onClick = merged.onClick as ((event: MouseEvent<HTMLElement>) => void) | undefined;
+    type Handler = ((event: MouseEvent<HTMLElement>) => void) | undefined;
+    const onClick = merged.onClick as Handler;
+    const onMouseDown = merged.onMouseDown as Handler;
     return {
       ...merged,
+      // The press of an ignored click leaves the focus where it is, which can be where the action
+      // has put it; the part may go away when the action ends (button.md 5.2). Not the other mouse
+      // buttons: they are no activation.
+      onMouseDown: (event: MouseEvent<HTMLElement>) => {
+        onMouseDown?.(event);
+        if (event.button === 0 && ignoresNow()) event.preventDefault();
+      },
       onClick: (event: MouseEvent<HTMLElement>) => {
         if (ignoresNow()) cancelClick(event);
         else onClick?.(event);

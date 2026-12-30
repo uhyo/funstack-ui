@@ -1703,6 +1703,10 @@ Close part or a closing `Menu.Item` requested after its action is pending, a cli
   implicit-submission click on the default button included), a `command` / `popoverTarget`
   does not run again. It is not `stopPropagation()`ed, and other listeners (focus, hover, the
   consumer's pass-through handlers) are untouched;
+- **leaves the focus where it is.** An action may move the focus ("Send again" moves it to the message
+  field), and the second press of a double click would bring it back to a part that goes away when the
+  action ends. So the `mousedown` of the primary button is `preventDefault()`ed too, after every
+  `onMouseDown` ran. A part that has the focus keeps it. A press that runs moves the focus as the browser does;
 - finds the part rendering **`aria-disabled="true"`** (3.6).
 
 **Only an unsettled promise ignores.** A synchronous action is over when it returns, whatever
@@ -2810,6 +2814,7 @@ and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold 
    unrelated action is pending), the element still shows `data-pending` and
    `aria-disabled="true"`, and 2.5.1 says the trigger **runs again** in that window ("+1
    clicked three times counts 3"). The guard is the counter, so the swallowing is too.
+   It is called at a `mousedown` of the primary button as well, to leave the focus alone (2.5.1).
 
    One consequence in a composition. The inner part of rule 4 reads the outer part's rendered
    `aria-disabled`, which is static. So `<Button whilePending="ignore" render={<Dialog.Trigger

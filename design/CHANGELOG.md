@@ -27291,3 +27291,19 @@ leave the screen when they fail, as a failed change of a set does.
   when the other action has settled (3.9.4, "The cost").
 
 New rows: `overlay-failed-change.test.tsx` (ten overlays, both modes, a rejection and `details.reject()`).
+
+## 2026-12-31: a press that a pure trigger ignores while pending moves no focus (#339)
+
+Conventions 2.5.1 and 3.6.2 rule 7, button.md 5.2.
+
+"Send again" of a message box moves the focus to the message field and sends. The second press of a double click took the
+focus back to the pending Button, and when the message was sent the Button went away and the focus fell to `<body>`. The
+`mousedown` of an ignored press (primary button) is now cancelled, by the same guard that cancels its click
+(`renderElement`'s `ignoresNow`).
+
+- For every part with that guard: `Button`, the Close parts with an `action`, `AlertDialog.Action`, `Menu.Item` and
+  `Toast.Action`. Not for `Form.Submit`, where only the submission can tell a duplicate from changed data, nor for a
+  plain disabled part.
+- Not decided here: what gets the focus when a Button that has it is removed.
+
+New rows: `pending-press-focus.browser.test.tsx`, "ignoresNow: the press" in `render-element.test.tsx`.
