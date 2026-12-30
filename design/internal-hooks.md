@@ -118,8 +118,10 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   a fact (3.9.1) does not go through the counting branch.
 - **Which patches still show.** The internal state is `{ value, through }`: every change up to the
   id `through` is in the value or superseded, and its patch is ignored although React still holds
-  it. A failed change of a set, and one that was replaced or dropped, is marked `out` on the patch
-  itself. The fact count (`epoch`) is apart from both: only a fact makes `deferred` jump to
+  it. A failed change (not a kept text, conventions 2.5 rule 7), and one that was replaced or dropped, is marked `out` on the patch
+  itself. A failed one is taken off by an update of an external store (`useUndoRender`), which React renders in a microtask, with
+  every urgent update made by then. A `setState` after an `await` is rendered in a later task, and a press before it
+  would read the refused value from the last render: a set's `next` with the refused item, the wrong opposite for a Toggle. The fact count (`epoch`) is apart from both: only a fact makes `deferred` jump to
   `committed` (below), and an urgent write that did would skip its own deferred render.
 - `latestInFlight()` also reports an urgent-path write until a commit contains it (a counter
   set with the write and read back through `useLatest`): a second dispatch in the same task,

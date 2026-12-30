@@ -192,7 +192,7 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
     expect(errors).toEqual([]);
   });
 
-  it("a rejected pick rolls back once the boundary hydrated, without the fallback", async () => {
+  it("a rejected pick rolls back at once, without the fallback", async () => {
     const d = deferred();
     const { sawFallback, errors, gate } = await hydrateFruits({
       defaultValue: "c",
@@ -205,9 +205,9 @@ describe("Listbox: a dehydrated boundary in the List keeps its server HTML (coll
       nativeClick(byValue("a"));
       await eventually(() => expect(byValue("a")).toHaveAttribute("aria-selected", "true"));
       d.resolve();
+      // Not held by the boundary, as the action's transition is.
+      await eventually(() => expect(byValue("a")).toHaveAttribute("aria-selected", "false"));
       await realTime();
-      // The rollback is the action's transition commit: it waits for the boundary.
-      expect(byValue("a")).toHaveAttribute("aria-selected", "true");
       expect(sawFallback()).toBe(false);
       gate.open();
       await eventually(() => {

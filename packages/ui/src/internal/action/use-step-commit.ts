@@ -3,10 +3,10 @@ import { addTransitionType, useCallback, useLayoutEffect, useMemo, useRef, useSt
 import type { RefObject } from "react";
 import { createActionDetails } from "./action-details.js";
 import type { EventLogOptions } from "./event-log.js";
-import { commitWithAction, endedInEvent } from "./action-scope.js";
+import { afterScope, commitWithAction, endedInEvent } from "./action-scope.js";
 import { callAction, chainAction, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
-import type { ActionDetails, ChangeAction, ChangeReason } from "../types.js";
+import type { ActionDetails, ChangeAction, ChangeReason, Rejectable } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
 import { useConnected } from "./use-connected.js";
 import { useTurns } from "./use-turns.js";
@@ -20,6 +20,14 @@ const addTypes = (types: readonly string[]): void => {
 /** A value in a box: `null` is a value for some controls, so "none" is the box's absence. */
 interface Boxed<V> {
   readonly value: V;
+}
+
+/** A step that was told to the step action, for a parent that takes the steps and no commit. */
+interface ToldStep {
+  /** `"open"` until its call has settled; one that a newer step replaced stays so. */
+  state: "open" | "failed" | "done";
+  /** Takes the commit of its gesture, whose value it is, off the screen. */
+  undo?: () => void;
 }
 
 /** A step says whether its value is valid (conventions 2.2); a commit is only made of a valid one. */
@@ -198,6 +206,8 @@ export function useStepCommit<T, V, S, F extends object>(
   const liveRef = useRef<Boxed<V> | null>(null);
   /** The shown value when the open gesture began; `null` when no gesture is open. */
   const gestureStart = useRef<Boxed<V> | null>(null);
+  /** The value the open gesture began at has been undone since: its end is compared with what is saved. */
+  const startUndone = useRef(false);
   /** Counts the commits when they are made: only the latest one's failure acts. */
   const commitSeq = useRef(0);
   /**
@@ -205,6 +215,9 @@ export function useStepCommit<T, V, S, F extends object>(
    * `"activate"` dismisses a shown server error, a rollback does not.
    */
   const lastReason = useRef<ChangeReason | null>(null);
+  /** The latest step told, and with it those before it that are open. */
+  const lastTold = useRef<ToldStep | null>(null);
+  const openSteps = useRef<readonly ToldStep[]>([]);
   /** The source of the latest commit, read by `runCommit` when it starts. */
   const dispatchSource = useRef<S | null>(null);
   /** Whether the owner is mounted and shown: a kept draft settling later has no effect. */
@@ -212,6 +225,12 @@ export function useStepCommit<T, V, S, F extends object>(
 
   /** The library's wrapper around the consumer's `commitAction`; synchronous when that is. */
   const runCommit = (next: T, details: F & ActionDetails): Promise<void> | undefined => {
+    // Nobody to ask about the commit: the step was the request, and it has failed already.
+    if (asksSteps && lastTold.current?.state === "failed") {
+      (details as Partial<Rejectable>).reject?.();
+      afterScope(dropFailed);
+      return undefined;
+    }
     // `keepDraft` (conventions 2.4.2) is offered by this wrapper's own call: the consumer's
     // details are the ones it attaches last.
     const keep: KeepDraftRecord | undefined =
@@ -246,18 +265,28 @@ export function useStepCommit<T, V, S, F extends object>(
         // In uncontrolled mode, tell the preview channel about the rollback, for the latest commit
         // only, after the event that committed; when the commit ended in that event itself (2.3),
         // before React shows the saved value again, or the step would find nothing to change.
-        // `step` and `committedRef` are declared below; this runs long after the render.
+        // `step` and `resolvedValue` are declared below; this runs long after the render.
         if (controlled === undefined && seq === commitSeq.current) {
-          // A kept value stays on screen, and the preview channel on its number.
-          const revert = (): boolean =>
-            keptRef.current === null &&
-            step(toShown(committedRef.current), null, "dismiss", undefined);
+          // A kept value stays on screen, and the preview channel on its number. So does what a
+          // newer gesture holds, until it ends (`commit`).
+          const revert = (): void => {
+            if (gestureStart.current !== null) startUndone.current = true;
+            else if (keptRef.current === null) {
+              step(toShown(resolvedValue()), null, "dismiss", undefined);
+            }
+          };
           if (endedInEvent()) revert();
           else queueMicrotask(revert);
         }
+        // Controlled, there is no step: the parent's value shows again now, as every failed change
+        // (conventions 2.5 rule 7), and not when nothing is pending any more.
+        if (controlled !== undefined && seq === commitSeq.current) dropFailed();
       },
     );
   };
+
+  /** The parent takes the steps and no commit: a failed step undoes what its gesture ended on. */
+  const asksSteps = controlled !== undefined && commitAction === undefined;
 
   // Conventions 2.3, "Action prop means the consumer's": `runCommit` is the library's wrapper (the
   // `"dismiss"` step of a rollback). Uncontrolled with no `commitAction` the hook gets none and
@@ -278,7 +307,7 @@ export function useStepCommit<T, V, S, F extends object>(
     warn,
     log: options.log,
   });
-  const { optimistic, committed, dispatch } = commitState;
+  const { optimistic, committed, dispatch, undoLatest, resolvedValue } = commitState;
   const committedRef = useLatest(committed);
 
   // Steps take turns apart from the commits (conventions 2.5 rule 2): while the promise of one is
@@ -304,6 +333,9 @@ export function useStepCommit<T, V, S, F extends object>(
 
   const latest = useLatest({
     stepAction: options.stepAction,
+    asksSteps,
+    /** Uncontrolled: the preview channel hears of a rollback. */
+    reverts: controlled === undefined,
     stepTypes: options.stepTypes,
     fromShown: options.fromShown,
     equals: options.equals,
@@ -315,9 +347,24 @@ export function useStepCommit<T, V, S, F extends object>(
     onStep: options.onStep,
     onCommit: options.onCommit,
     optimisticShown,
+    toShown,
     runStep,
     warnName: warn.component,
   });
+
+  /**
+   * A failed value gives way to the parent's (`live` covers the optimistic value while anything is
+   * pending). Not while a newer gesture moves it: that one may end on the failed value again, which
+   * is a change then. Nor when it is kept.
+   */
+  const dropFailed = useCallback((): void => {
+    if (gestureStart.current !== null) startUndone.current = true;
+    if (gestureStart.current !== null || keptRef.current !== null) return;
+    liveRef.current = null;
+    setLive(null);
+    setStepHeld(false);
+    shownRef.current = latest.current.toShown(committedRef.current);
+  }, [latest, shownRef, committedRef]);
 
   /** Calls the step action, or lets the step wait for its turn. Built in the event. */
   const tellStep = useCallback(
@@ -329,16 +376,39 @@ export function useStepCommit<T, V, S, F extends object>(
       // In the event, not in the transition callback: `details.valid` reads the DOM.
       const fields = { ...details(reason, source), valid: isValid(next) };
       const { runStep, warnName } = latest.current;
+      const told: ToldStep = { state: "open" };
+      lastTold.current = told;
+      openSteps.current = [...openSteps.current, told];
+      const settled = (state: "done" | "failed"): void => {
+        told.state = state;
+        openSteps.current = openSteps.current.filter((step) => step !== told);
+        if (state === "done") return;
+        // Its gesture has ended: the parent has refused what its commit shows.
+        if (told.undo === undefined) return;
+        told.undo();
+        if (told === lastTold.current || gestureStart.current !== null) dropFailed();
+      };
       runStep(
-        () =>
-          callAction(warnName, createActionDetails(event, fields), (d) =>
-            stepAction(fromShown(next), d),
-          ),
+        () => {
+          // One call at a time: a step before this one that is still open was replaced by it, and
+          // must not come back when this one fails.
+          const replaced = openSteps.current.slice(0, openSteps.current.indexOf(told));
+          for (const step of replaced) step.undo?.();
+          openSteps.current = openSteps.current.slice(replaced.length);
+          return chainAction(
+            () =>
+              callAction(warnName, createActionDetails(event, fields), (d) =>
+                stepAction(fromShown(next), d),
+              ),
+            () => settled("done"),
+            () => settled("failed"),
+          );
+        },
         undefined,
         () => addTypes(stepTypes),
       );
     },
-    [latest],
+    [latest, dropFailed],
   );
 
   const step = useCallback(
@@ -378,15 +448,26 @@ export function useStepCommit<T, V, S, F extends object>(
   const commit = useCallback(
     (source: S | null, reason: ChangeReason, event: Event | undefined): boolean => {
       const start = gestureStart.current;
+      const undone = startUndone.current;
       gestureStart.current = null;
+      startUndone.current = false;
       // The commit's own pending state holds `live` from here (set in this same batch).
       setStepHeld(false);
       const reached = liveRef.current;
       const { equals, fromShown, details, isValid, onInvalid, onCommit } = latest.current;
       if (start === null || reached === null) return false;
+      // A press that moved nothing asks for nothing: the failed value it held goes back now.
+      if (undone && reached === start && keptRef.current === null) {
+        if (latest.current.reverts) {
+          step(latest.current.optimisticShown, null, "dismiss", undefined);
+        } else dropLive();
+        return false;
+      }
       // Nothing changed since the gesture began (a drag out and back, a trailing `change`). A kept
-      // value is not saved, so a gesture from it is compared with the saved one.
-      const saved = keptRef.current !== null ? latest.current.optimisticShown : start.value;
+      // value, or one whose save failed since, is not saved: a gesture from it is compared with the
+      // saved one.
+      const saved =
+        undone || keptRef.current !== null ? latest.current.optimisticShown : start.value;
       if (equals(reached.value, saved)) {
         markKept(null);
         return false;
@@ -406,10 +487,13 @@ export function useStepCommit<T, V, S, F extends object>(
       dispatchSource.current = source;
       commitSeq.current += 1;
       dispatch(fromShown(next), createActionDetails(event, details(reason, source)));
+      if (latest.current.asksSteps && lastTold.current?.state === "open") {
+        lastTold.current.undo = undoLatest();
+      }
       onCommit?.(next, source, reason);
       return true;
     },
-    [dispatch, dropLive, latest, markKept],
+    [dispatch, undoLatest, dropLive, latest, markKept, step],
   );
 
   /** The `"dismiss"` notice of a kept draft's end: the shown value, no `live` step. */
@@ -458,6 +542,7 @@ export function useStepCommit<T, V, S, F extends object>(
   const openGesture = useCallback(() => {
     const start = { value: shownRef.current };
     gestureStart.current = start;
+    startUndone.current = false;
     liveRef.current = start;
   }, [shownRef]);
 
@@ -469,7 +554,9 @@ export function useStepCommit<T, V, S, F extends object>(
   }, [openGesture, shownRef]);
 
   const markGestureStart = useCallback((start: V) => {
-    if (gestureStart.current === null) gestureStart.current = { value: start };
+    if (gestureStart.current !== null) return;
+    gestureStart.current = { value: start };
+    startUndone.current = false;
   }, []);
 
   const takeEdit = useCallback(() => {

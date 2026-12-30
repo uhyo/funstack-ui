@@ -372,9 +372,9 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
    task, before paint. A change in a transition shows in the transition's own commit (rule
    4). While a boundary is still dehydrated, that transition's context change reaches it, and
    React holds the whole transition until the boundary has hydrated: the commit that ends an
-   action (`data-pending` clearing, the rollback of a single value, the committed value) waits
+   action (`data-pending` clearing, the committed value) waits
    for the late content, with no fallback. The optimistic step does not wait, nor does a failed
-   change of a set, which leaves the screen in an urgent render (conventions 2.5 rule 7). React also holds the
+   change, which leaves the screen in an urgent render (conventions 2.5 rule 7). React also holds the
    boundary's hydration while an async action of the Root is in flight.
 6. **A part that the store renders again does not call a function `children` again unless its
    state object changed**, so elements the consumer created there (a `<Suspense>` among them)
