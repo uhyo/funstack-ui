@@ -245,5 +245,6 @@ describe("TagGroup: random removals against a model", () => {
         throw new Error(`seed ${seed}: ${(error as Error).message}`, { cause: error });
       }
     }
-  });
+    // 150 runs: about 9 s alone, over a minute on a busy machine.
+  }, 240_000);
 });
