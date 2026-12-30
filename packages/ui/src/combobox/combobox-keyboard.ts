@@ -11,6 +11,7 @@ import {
   scrollActiveIntoView,
 } from "../internal/collection/use-virtual-focus.js";
 import type {
+  PendingEdge,
   VirtualFocus,
   VirtualFocusRegistry,
 } from "../internal/collection/use-virtual-focus.js";
@@ -28,10 +29,10 @@ export interface ComboboxKeyboardOptions {
   readonly registry: VirtualFocusRegistry;
   readonly active: Pick<
     VirtualFocus,
-    "activeRef" | "setActive" | "pendingEdgeRef" | "autoArmedRef"
+    "activeRef" | "autoActiveRef" | "setActive" | "pendingEdgeRef" | "autoArmedRef"
   >;
-  /** Accepts an option (design 5.2). */
-  readonly accept: (optionValue: string, event: Event) => void;
+  /** Accepts an option (design 5.2). `searched`: typing made it active, not the user (15.3). */
+  readonly accept: (optionValue: string, event: Event, searched: boolean) => void;
   /** Free text as the value (design 5.3). Returns whether it dispatched. */
   readonly commitText: (event: Event, close: boolean) => boolean;
   /**
@@ -41,6 +42,23 @@ export interface ComboboxKeyboardOptions {
   readonly revertText: (event: Event) => boolean;
   /** In multiple mode (design 15.6): the keys that differ, and the chips. */
   readonly multiple: ComboboxMultipleKeys | undefined;
+  /** The option an open by ArrowDown or ArrowUp goes to (design 5.1). */
+  readonly openEdge: (edge: "first" | "last") => PendingEdge;
+  /** Enter before the results for the text are there (design 6.6). */
+  readonly early: ComboboxEarlyEnter;
+}
+
+/** An Enter kept until the results for the text decide it (design 6.6). */
+export interface ComboboxEarlyEnter {
+  /**
+   * Keeps an Enter pressed while `autoHighlight` still waits for the results of the typed text.
+   * `false`: nothing to wait for.
+   */
+  readonly hold: (event: KeyboardEvent) => boolean;
+  /** The Enter kept, if any, and no longer kept. */
+  readonly take: () => KeyboardEvent | null;
+  /** What an Enter does when no option matches: the text, with `allowCustomValue`, or nothing. */
+  readonly settleWithText: (event: KeyboardEvent) => void;
 }
 
 /** What the Input's keys need from a `multiple` Root (design 15.6, 15.9). */
@@ -55,14 +73,6 @@ export interface ComboboxMultipleKeys {
   readonly focusLastChip: () => boolean;
   /** `allowCustomValue`: add the text as a value (or nothing if it is one) and clear it. */
   readonly addText: (event: Event) => void;
-  /**
-   * Enter with no active option while `autoHighlight` still waits for the results of the text:
-   * keeps the key until they are there, or the wait ends (design 15.9). `false`: nothing to wait
-   * for.
-   */
-  readonly holdEnter: (event: KeyboardEvent) => boolean;
-  /** The Enter kept, if any, and no longer kept. */
-  readonly takeHeldEnter: () => KeyboardEvent | null;
   /** Clear unmatched text (`"dismiss"`). */
   readonly clearText: (event: Event) => void;
 }
@@ -105,8 +115,10 @@ export function createComboboxKeyDown({
   commitText,
   revertText,
   multiple,
+  openEdge,
+  early,
 }: ComboboxKeyboardOptions): (event: KeyboardEvent) => boolean {
-  const { activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
+  const { activeRef, autoActiveRef, setActive, pendingEdgeRef, autoArmedRef } = active;
 
   // The arrow keys over the enabled options (17.3 rule 5); Home / End belong to the caret here.
   const move = (direction: "next" | "prev"): void => {
@@ -119,22 +131,22 @@ export function createComboboxKeyDown({
   // APG: the caret keys move visual focus to the input. Results still on their way do not take it
   // back (design 6.5): the user is editing the text, or means it.
   const toCaret = (): void => {
-    autoArmedRef.current = false;
+    if (popover.intended()) autoArmedRef.current = false;
     if (activeRef.current !== null) setActive(null);
   };
 
   /**
-   * A held Enter ends with the next key (design 15.9): the text is added before the key does
-   * anything, IME keys and shortcuts included; Escape takes the Enter back. Returns whether `event`
-   * is the Enter's own repeat.
+   * A held Enter ends with the next key (design 6.6): the text is committed or added before the key
+   * does anything, IME keys and shortcuts included; Escape takes the Enter back. A further Enter
+   * waits with it: how fast it comes must not decide. Returns whether `event` is used up.
    */
   const endHeldEnter = (event: KeyboardEvent): boolean => {
-    if (multiple === undefined || MODIFIER_KEYS.has(event.key)) return false;
-    const held = multiple.takeHeldEnter();
+    if (MODIFIER_KEYS.has(event.key)) return false;
+    const held = early.take();
     if (held === null) return false;
-    if (event.key === "Enter" && event.repeat) return multiple.holdEnter(held);
+    if (event.key === "Enter" && !isComposingKey(event)) return early.hold(held);
     // Flushed: the key's own character goes into the emptied field.
-    if (event.key !== "Escape") flushSync(() => multiple.addText(held));
+    if (event.key !== "Escape") flushSync(() => early.settleWithText(held));
     return false;
   };
 
@@ -170,7 +182,7 @@ export function createComboboxKeyDown({
         if (event.altKey) {
           if (!isOpen) popover.requestOpen(event, "activate");
         } else if (!isOpen) {
-          pendingEdgeRef.current = "first";
+          pendingEdgeRef.current = openEdge("first");
           popover.requestOpen(event, "activate");
         } else {
           move("next");
@@ -184,39 +196,41 @@ export function createComboboxKeyDown({
             popover.requestClose(event, "activate");
           } else if (isOpen) {
             const current = activeEnabled();
-            if (current !== null) accept(current, event);
+            if (current !== null) accept(current, event, autoActiveRef.current);
             else popover.requestClose(event, "activate");
           }
         } else if (!isOpen) {
-          pendingEdgeRef.current = "last";
+          pendingEdgeRef.current = openEdge("last");
           popover.requestOpen(event, "activate");
         } else {
           move("prev");
         }
         return true;
       case "Enter": {
+        // A held key acts once: its repeats do not toggle again, nor submit the form after the
+        // pick or the commit that closed the listbox or emptied the text.
+        if (event.repeat) {
+          event.preventDefault();
+          return true;
+        }
         if (multiple !== undefined) {
           if (isOpen) {
             event.preventDefault();
             const current = activeEnabled();
-            if (current !== null) accept(current, event);
-            else if (
-              allowCustomValue &&
-              multiple.textRef.current !== "" &&
-              !multiple.holdEnter(event)
-            ) {
-              multiple.addText(event);
-            }
+            if (current !== null) accept(current, event, autoActiveRef.current);
+            else if (!early.hold(event)) early.settleWithText(event);
             return true;
           }
           if (multiple.textRef.current === "") return false;
           // An open on its way (requested, not committed yet: a slow `openChangeAction`, or the
           // keystroke's own open still rendering): the user typed a search and is about to
-          // pick, so Enter is prevented and the text is kept (design 15.6). Not after Escape:
+          // pick, so Enter is prevented and waits for the results (design 6.6; without
+          // `autoHighlight` it does nothing and the text is kept, 15.6). Not after Escape:
           // there the committed state is still open until the `toggle` fact runs, and Enter
           // keeps the closed rules below (design 8).
           if (popover.intended() && !popover.deferred) {
             event.preventDefault();
+            early.hold(event);
             return true;
           }
           if (allowCustomValue) {
@@ -235,10 +249,13 @@ export function createComboboxKeyDown({
           // An open listbox means the user is choosing: never submit from here.
           event.preventDefault();
           const current = activeEnabled();
-          if (current !== null) accept(current, event);
-          else if (allowCustomValue && !commitText(event, true)) {
-            popover.requestClose(event, "activate");
-          }
+          if (current !== null) accept(current, event, autoActiveRef.current);
+          else if (!early.hold(event)) early.settleWithText(event);
+          return true;
+        }
+        // The keystroke's own open is still on its way: as with the listbox shown (design 6.6).
+        if (early.hold(event)) {
+          event.preventDefault();
           return true;
         }
         // Closed: not prevented, so a form still submits. The key's default action (implicit

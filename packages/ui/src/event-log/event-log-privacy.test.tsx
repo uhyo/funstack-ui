@@ -325,8 +325,15 @@ describe("typedValues on nested providers", () => {
 });
 
 describe("Combobox with allowCustomValue", () => {
+  // The list is not filtered: Enter would pick its first option.
   const single = (props: object = {}) =>
-    combobox({ allowCustomValue: true, defaultValue: "a", defaultInputValue: "A", ...props });
+    combobox({
+      allowCustomValue: true,
+      autoHighlight: false,
+      defaultValue: "a",
+      defaultInputValue: "A",
+      ...props,
+    });
   const chips = (
     <Combobox.Chips>
       {({ value }) =>
@@ -343,6 +350,7 @@ describe("Combobox with allowCustomValue", () => {
     <Combobox.Root
       selectionMode="multiple"
       allowCustomValue
+      autoHighlight={false}
       defaultValue={["seed"]}
       name="tags"
       {...props}

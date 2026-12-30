@@ -2,7 +2,7 @@
 // the visible / queued split, without React.
 import { describe, expect, it } from "vitest";
 import type { ToastCommand } from "./toast.js";
-import { applyCommands, makeEntry, partition, plainText, withFlags } from "./toast-queue.js";
+import { admit, applyCommands, makeEntry, partition, plainText, withFlags } from "./toast-queue.js";
 import type { Entry } from "./toast-queue.js";
 
 const entry = (id: string, flags: Partial<Parameters<typeof makeEntry>[1]> = {}): Entry =>
@@ -36,6 +36,47 @@ describe("partition", () => {
     const { visible, queued } = partition(entries, 2);
     expect(ids(visible)).toEqual(["a", "b", "c"]);
     expect(ids(queued)).toEqual(["d"]);
+  });
+});
+
+describe("admit", () => {
+  const typed = (id: string, type?: string, priority?: "high"): Entry =>
+    makeEntry(
+      { id, title: id, type, priority },
+      { promisePending: false, actionPending: false, ending: false },
+    );
+  const shown = (entries: readonly Entry[]) => ids(entries.filter((e) => e.shown));
+
+  it("errors and high-priority toasts have `limit` places of their own", () => {
+    const entries = [typed("a"), typed("b"), typed("e1", "error"), typed("h", undefined, "high")];
+    expect(shown(admit([...entries, typed("e2", "error"), typed("c")], 2))).toEqual([
+      "a",
+      "b",
+      "e1",
+      "h",
+    ]);
+  });
+
+  it("a shown toast keeps its place when an update changes its kind; nothing takes a second one", () => {
+    const start = admit([typed("a"), typed("e", "error"), typed("b"), typed("f", "error")], 1);
+    expect(shown(start)).toEqual(["a", "e"]);
+    const update = (id: string, type: string): ToastCommand => ({
+      kind: "update",
+      id,
+      options: { type },
+      settle: false,
+    });
+    const { next } = applyCommands(start, [update("e", "success")], allRendered);
+    // Two others now, and a free place for an urgent one.
+    expect(shown(admit(next, 1))).toEqual(["a", "e", "f"]);
+    const swapped = applyCommands(start, [update("a", "error")], allRendered);
+    expect(shown(admit(swapped.next, 1))).toEqual(["a", "e", "b"]);
+  });
+
+  it("a smaller limit hides nothing; without a change the array is the same", () => {
+    const start = admit([typed("a"), typed("b"), typed("c")], 2);
+    expect(admit(start, 1)).toBe(start);
+    expect(shown(admit(start, 3))).toEqual(["a", "b", "c"]);
   });
 });
 

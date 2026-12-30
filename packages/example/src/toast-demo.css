@@ -4,12 +4,18 @@
 
 .toasts {
   position: fixed;
-  inset: auto 1rem 1rem auto;
+  inset: auto 0 0 auto;
+  box-sizing: border-box;
   margin: 0;
-  padding: 0;
+  /* Inside the scrolling box, so that it does not cut off the shadows and the focus ring. */
+  padding: 0.5rem 1rem 1rem;
   border: 0;
-  inline-size: min(22rem, calc(100vw - 2rem));
-  overflow: visible;
+  inline-size: 24rem;
+  max-inline-size: 100%;
+  /* Many toasts scroll instead of covering the page. */
+  max-block-size: 50dvh;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
   background: transparent;
   /* The region's box never blocks the page. */
   pointer-events: none;
@@ -17,8 +23,16 @@
 /* Only while shown: a \`display\` on \`.toasts\` itself would show the empty region. */
 .toasts:popover-open {
   display: flex;
-  flex-direction: column;
-  gap: 0;
+  /* Starts scrolled to the end of the list, where the newest toast is. */
+  flex-direction: column-reverse;
+}
+.toast-stack {
+  flex: none;
+}
+@media (width < 40rem) or (height < 30rem) {
+  .toasts {
+    max-block-size: max(33dvh, 11.5rem);
+  }
 }
 .toast-slot {
   display: grid;
@@ -33,6 +47,7 @@
   overflow: hidden;
   position: relative;
   margin-block-start: 0.5rem;
+  scroll-margin-block: 0.5rem;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   color: #111827;

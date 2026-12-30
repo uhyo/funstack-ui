@@ -99,6 +99,18 @@ toast({ title: "Link copied" });`}</CodeBlock>
         and <code>state.queued</code> counts them. No toast is dropped. To replace a toast instead
         of adding one, call <code>toast()</code> with the same <code>id</code>.
       </p>
+      <p>
+        Errors do not wait behind other toasts. A toast with <code>{'type: "error"'}</code> or{" "}
+        <code>{'priority: "high"'}</code> shows at once, next to the visible ones. This is also true
+        for a waiting toast that becomes one, for example when the promise of{" "}
+        <code>toast.promise</code> rejects. The Viewport shows up to <code>limit</code> of these
+        toasts in addition to the others.
+      </p>
+      <p>
+        So leave room for twice the <code>limit</code>. On a phone, give the Viewport a maximum
+        height and let it scroll, as in <code>toast.css</code> above. The newest toast stays in
+        view, and a toast that gets the focus scrolls into view.
+      </p>
 
       <h4>Promise toasts</h4>
       <p>
@@ -307,14 +319,14 @@ toast({ title: "Link copied" });`}</CodeBlock>
             name: "type",
             type: "string",
             description:
-              'Any string, such as `"success"` or `"error"`. Rendered as `data-type` on the Root.',
+              'Any string, such as `"success"` or `"error"`. Rendered as `data-type` on the Root. An `"error"` does not wait behind other toasts.',
           },
           {
             name: "priority",
             type: '"normal" | "high"',
             default: '"normal"',
             description:
-              'With `"high"`, a screen reader announces the toast with high priority, and its role is `alertdialog`.',
+              'With `"high"`, a screen reader announces the toast with high priority, and its role is `alertdialog`. The toast does not wait behind other toasts.',
           },
           {
             name: "duration",
@@ -369,7 +381,8 @@ toast({ title: "Link copied" });`}</CodeBlock>
             name: "limit",
             type: "number",
             default: "3",
-            description: "The number of toasts that show at once. The others wait in order.",
+            description:
+              'The number of toasts that show at once. The others wait in order. Toasts with `type: "error"` or `priority: "high"` are counted separately, with the same limit.',
           },
           {
             name: "duration",

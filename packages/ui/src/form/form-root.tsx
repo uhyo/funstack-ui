@@ -2,6 +2,7 @@
 import {
   startTransition,
   useCallback,
+  useEffect,
   useInsertionEffect,
   useLayoutEffect,
   useMemo,
@@ -71,8 +72,10 @@ export interface FormRootProps extends Omit<
   action?: string | ((formData: FormData) => unknown);
   /**
    * Field errors keyed by field `name` (usually `state.errors` from `useActionState`). Each
-   * `Field.Root` with that name shows its entry, writes it into the control's custom validity,
-   * and clears it on the user's next edit; the next settled submission shows the new entries.
+   * `Field.Root` with that name shows its entry until the user edits that field; the next settled
+   * submission shows the new entries. While the form holds the values it was submitted with, the
+   * entry is also the control's custom validity, so the browser blocks the same submission. After
+   * any edit in the form the next submission goes through, with the messages still shown.
    * Errors present at mount are shown without moving focus.
    */
   errors?: FormErrors;
@@ -125,12 +128,18 @@ interface Submission extends FormSubmission {
   /** The Form ran the action itself (`onSubmit` + its own transition). */
   intercepted: boolean;
   formData: FormData | null;
+  /** What the form held, without the submitter's entry. */
+  readonly sent: FormData;
 }
 
-function newSubmission(event: SubmitEvent, previous: Submission | null): Submission {
+function newSubmission(
+  event: SubmitEvent,
+  form: HTMLFormElement,
+  previous: Submission | null,
+): Submission {
   const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
   const value = submitter?.value ?? "";
-  return { event, value, previous, intercepted: false, formData: null };
+  return { event, value, previous, intercepted: false, formData: null, sent: new FormData(form) };
 }
 
 /** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
@@ -351,6 +360,20 @@ export function FormRoot({
           ? `Form.Root: expected to render a <form> element but got <${form.tagName.toLowerCase()}>.`
           : null),
   );
+  const refreshFields = useCallback((source: FormFieldRegistration | null, edit: boolean) => {
+    for (const field of fields.current) if (field !== source) field.refresh(edit);
+  }, []);
+  // The values that errors present at mount are about.
+  const mountData = useRef<FormData | null>(null);
+  useEffect(() => {
+    if (formRef.current !== null && hasFieldErrors(latest.current.errors)) {
+      mountData.current ??= new FormData(formRef.current);
+    }
+  }, [latest]);
+  const changedSinceSent = useCallback((data: FormData): boolean => {
+    const sent = submission.current?.sent ?? mountData.current;
+    return sent !== null && !sameData(sent, data);
+  }, []);
   const libraryRef = useCallback(
     (form: HTMLFormElement) => {
       formRef.current = form;
@@ -361,7 +384,7 @@ export function FormRoot({
           event.preventDefault();
           return;
         }
-        submission.current = newSubmission(event as SubmitEvent, submission.current);
+        submission.current = newSubmission(event as SubmitEvent, form, submission.current);
       };
       // `input` alone: a `change` can also come with the blur that a click on the submit button
       // causes, for text that Enter has already submitted.
@@ -369,15 +392,40 @@ export function FormRoot({
         const { name, form: owner } = target as HTMLInputElement;
         if (!name || owner !== form) editedUnnamed.current = true;
       };
+      // Before the browser validates: a value may have changed with no event, and then no server
+      // error blocks (design 3.4). A click on a submit button, or Enter, which clicks one if there
+      // is one. Not a click on a checkbox or radio: it is toggled already, and React has not seen
+      // it yet.
+      const onAttempt = (event: Event) => {
+        const target = event.composedPath()[0];
+        if (!(target instanceof Element)) return;
+        let from: Element | null;
+        if (event.type === "click") {
+          from = target.closest("button, input");
+          if (!/^(submit|image)$/.test((from as HTMLButtonElement | null)?.type ?? "")) return;
+        } else {
+          const { key, isComposing } = event as KeyboardEvent;
+          if (key !== "Enter" || isComposing) return;
+          from = target.closest("input");
+        }
+        if ((from as HTMLInputElement | null)?.form !== form) return;
+        if (!hasFieldErrors(latest.current.errors)) return;
+        for (const field of fields.current) field.refreshAt(event);
+      };
+      const document = form.ownerDocument;
+      document.addEventListener("click", onAttempt, true);
+      document.addEventListener("keydown", onAttempt, true);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
       return () => {
+        document.removeEventListener("click", onAttempt, true);
+        document.removeEventListener("keydown", onAttempt, true);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
         if (formRef.current === form) formRef.current = null;
       };
     },
-    [checkElement, ignored],
+    [checkElement, ignored, latest],
   );
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -401,7 +449,8 @@ export function FormRoot({
     }
     setFailed(false);
     let current = submission.current;
-    if (current?.event !== native) submission.current = current = newSubmission(native, null);
+    if (current?.event !== native)
+      submission.current = current = newSubmission(native, event.currentTarget, null);
     current.previous = null; // no veto can come any more
     // A per-button action: React's own path (and its automatic reset).
     if (submitter?.hasAttribute("formaction") === true) return;
@@ -549,10 +598,6 @@ export function FormRoot({
 
   const newestSubmission = useCallback(() => submission.current, []);
 
-  const refreshFields = useCallback((source: FormFieldRegistration | null) => {
-    for (const field of fields.current) if (field !== source) field.refresh();
-  }, []);
-
   const registerFormError = useCallback(() => {
     formErrorCount.current += 1;
     return () => {
@@ -570,6 +615,7 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      changedSinceSent,
       failed,
       newestSubmission,
       holdRepeats,
@@ -581,6 +627,7 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      changedSinceSent,
       failed,
       newestSubmission,
       holdRepeats,

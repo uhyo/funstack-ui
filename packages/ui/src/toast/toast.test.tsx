@@ -426,6 +426,153 @@ describe("Toast", () => {
       expect(last?.toasts.map((t) => t.id)).toEqual([ids[1], ids[2]]);
     });
 
+    describe("errors do not wait behind other toasts", () => {
+      const shown = () => roots().map((r) => r.querySelector("div")?.textContent);
+      let state: ToastViewportState;
+      const list = (s: ToastViewportState) => {
+        state = s;
+        return s.toasts.map((t) => renderToast(t));
+      };
+      const undo = { label: "Undo", action: () => {} };
+      const texts = () => ariaNotify.mock.calls.map(([text]) => text as string);
+
+      it.each([{ type: "error" }, { priority: "high" }] as const)(
+        "%o is shown over the limit, after the visible ones, and announced once",
+        async (kind) => {
+          render(<Harness manager={manager} limit={2} list={list} />);
+          await call(() => ["A", "B", "C"].forEach((title) => manager({ title, action: undo })));
+          await flushMicrotasks(2);
+          const before = roots();
+          const id = await call(() => manager({ title: "Failed", ...kind }));
+          await flushMicrotasks(2);
+          expect(shown()).toEqual(["A", "B", "Failed"]);
+          expect(roots().slice(0, 2)).toEqual(before);
+          expect(state.queued).toBe(1);
+          expect(texts()).toEqual(["A B C", "Failed"]);
+
+          // F8 goes to it; when it leaves, focus goes to its neighbour, and no place gets free.
+          fireEvent.keyDown(document, { key: "F8", code: "F8" });
+          expect(document.activeElement).toBe(root(id));
+          fireEvent.keyDown(root(id), { key: "Escape" });
+          await flushMicrotasks(2);
+          expect(shown()).toEqual(["A", "B"]);
+          expect(document.activeElement).toBe(before[1]);
+          // C comes with a free place, and is not announced again.
+          await call(() => manager.dismiss(state.toasts[0]!.id));
+          await flushMicrotasks(2);
+          expect(shown()).toEqual(["B", "C"]);
+          expect(texts()).toEqual(["A B C", "Failed"]);
+        },
+      );
+
+      it("a waiting toast that gets its place later is placed before a newer error", async () => {
+        render(<Harness manager={manager} limit={1} list={list} />);
+        const first = await call(() => manager({ title: "A" }));
+        await call(() => {
+          manager({ title: "B" });
+          manager({ title: "Failed", type: "error" });
+        });
+        const error = roots()[1];
+        await call(() => manager.dismiss(first));
+        expect(shown()).toEqual(["B", "Failed"]);
+        expect(roots()[1]).toBe(error);
+      });
+
+      it("many errors: `limit` of them show, the others wait in order", async () => {
+        render(<Harness manager={manager} limit={2} list={list} />);
+        await call(() => {
+          manager({ title: "A" });
+          for (const n of [1, 2, 3, 4]) manager({ title: `E${n}`, type: "error" });
+        });
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "E1", "E2"]);
+        expect(state.queued).toBe(2);
+        await call(() => manager.dismiss(state.toasts[1]!.id));
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "E2", "E3"]);
+        const spoken = texts().join(" ").split(" ");
+        expect(spoken.toSorted()).toEqual(["A", "E1", "E2", "E3", "E4"]);
+      });
+
+      it("a waiting `toast.promise` that fails shows at once and is announced once", async () => {
+        render(<Harness manager={manager} limit={1} list={list} />);
+        const save = deferred();
+        await call(() => {
+          manager({ title: "A", action: undo });
+          void manager.promise(save.promise, {
+            pending: { title: "Saving" },
+            error: { title: "Could not save", type: "error" },
+          });
+        });
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A"]);
+        await act(async () => save.reject(new Error("offline")));
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "Could not save"]);
+        expect(state.queued).toBe(0);
+        expect(texts()).toEqual(["A Saving", "Could not save"]);
+      });
+
+      it("`toast.update` to an error shows a waiting toast; the same text is not repeated", async () => {
+        render(<Harness manager={manager} limit={1} list={list} />);
+        await call(() => manager({ title: "A" }));
+        const id = await call(() => manager({ title: "Sync" }));
+        await flushMicrotasks(2);
+        await call(() => manager.update(id, { type: "error" }));
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "Sync"]);
+        expect(texts()).toEqual(["A", "Sync"]);
+        // The other way: it stays, and so does everything else.
+        await call(() => manager.update(id, { type: "success", title: "Synced" }));
+        expect(shown()).toEqual(["A", "Synced"]);
+      });
+
+      it("its timer starts at once, that of a waiting toast with its place", async () => {
+        vi.useFakeTimers();
+        render(<Harness manager={manager} limit={1} duration={1000} list={list} />);
+        await call(() => {
+          manager({ title: "A", duration: 1500 });
+          manager({ title: "B" });
+          manager({ title: "Failed", type: "error" });
+        });
+        await act(async () => vi.advanceTimersByTime(1000));
+        expect(shown()).toEqual(["A"]);
+        await act(async () => vi.advanceTimersByTime(500));
+        expect(shown()).toEqual(["B"]);
+        await act(async () => vi.advanceTimersByTime(999));
+        expect(shown()).toEqual(["B"]);
+        await act(async () => vi.advanceTimersByTime(1));
+        expect(shown()).toEqual([]);
+      });
+
+      it("a new Viewport shows the toasts that were visible", async () => {
+        const ui = (key: string) => <Harness key={key} manager={manager} list={list} />;
+        const { rerender } = render(ui("one"));
+        const ids = await call(() =>
+          ["A", "B", "C", "Waiting", "Failed"].map((title) =>
+            manager({ title, type: title === "Failed" ? "error" : undefined }),
+          ),
+        );
+        await call(() => manager.update(ids[4]!, { type: "success", title: "Synced" }));
+        expect(shown()).toEqual(["A", "B", "C", "Synced"]);
+        rerender(ui("two"));
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "B", "C", "Synced"]);
+        expect(state.queued).toBe(1);
+      });
+
+      it("a changed `limit` hides no toast; a larger one shows more", async () => {
+        const { rerender } = render(<Harness manager={manager} limit={2} list={list} />);
+        await call(() => ["A", "B", "C", "D"].forEach((title) => manager({ title })));
+        rerender(<Harness manager={manager} limit={1} list={list} />);
+        expect(shown()).toEqual(["A", "B"]);
+        rerender(<Harness manager={manager} limit={3} list={list} />);
+        expect(shown()).toEqual(["A", "B", "C"]);
+        rerender(<Harness manager={manager} limit={1} list={list} />);
+        expect(shown()).toEqual(["A", "B", "C"]);
+      });
+    });
+
     it("warns on an update of an unknown id and ignores it", async () => {
       const warn = silenceWarnings();
       render(<Harness manager={manager} />);
@@ -2919,7 +3066,7 @@ describe("Toast", () => {
           priority: "high",
           action: { label: "Undo", action: () => d.promise },
         });
-        manager({ title: "B" });
+        manager({ title: "B", priority: "high" });
       });
       expect(region()).toHaveClass("viewport", "q1", "n1");
       expect(region().style.opacity).toBe("1");

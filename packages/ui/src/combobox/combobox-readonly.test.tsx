@@ -237,7 +237,7 @@ describe("Combobox readOnly (conventions 3.6.1)", () => {
     );
     const user = setupUser();
     await user.click(input());
-    await user.keyboard("Atlantis{Enter}");
+    await user.keyboard("Atlantis{End}{Enter}");
     await flushTasks(2);
     await user.keyboard("{Backspace}{Backspace}");
     await flushTasks(2);

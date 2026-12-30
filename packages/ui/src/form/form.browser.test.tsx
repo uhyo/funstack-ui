@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { getAXNodes } from "../__tests__/ax-tree.js";
-import { onCleanup } from "../__tests__/browser-helpers.js";
+import { userEvent } from "vitest/browser";
+import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import {
@@ -20,7 +21,11 @@ import {
   hydrateFromServer,
 } from "../__tests__/helpers.js";
 import type { Deferred } from "../__tests__/helpers.js";
+import { Checkbox } from "../checkbox/index.js";
+import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Field } from "../field/index.js";
+import { RadioGroup } from "../radio-group/index.js";
+import { Switch } from "../switch/index.js";
 import { Form } from "./index.js";
 import type { FormErrors } from "./index.js";
 
@@ -311,5 +316,224 @@ describe("Form: invalid submission", () => {
     expectNotPending(screen.getByTestId("form"));
     expect(screen.getByTestId("error")).toHaveTextContent(email().validationMessage);
     expect(document.activeElement).toBe(email());
+  });
+});
+
+describe("Form: a server error blocks only the values it is about (field-form.md 3.4)", () => {
+  it("an error blocks the values just sent, until a real edit", async () => {
+    const run = vi.fn(async (_data: FormData): Promise<Result> => ({
+      errors: { service: "Only Dr. Tanaka" },
+    }));
+    function App() {
+      const [state, action] = useActionState((_: Result, data: FormData) => run(data), {});
+      return (
+        <Form.Root action={action} errors={state.errors}>
+          {["doctor", "service"].map((name) => (
+            <Field.Root key={name} name={name}>
+              <Field.Label>{name}</Field.Label>
+              <Field.Control data-testid={name} />
+              <Field.Error data-testid={`${name}-error`} />
+            </Field.Root>
+          ))}
+          <Form.Submit>Save</Form.Submit>
+        </Form.Root>
+      );
+    }
+    render(<App />);
+    const service = () => screen.getByTestId<HTMLInputElement>("service");
+    await user.click(screen.getByTestId("doctor"));
+    for (const calls of [1, 2]) {
+      // The focus on the error blurs the edited field, whose `change` comes only then.
+      await user.keyboard("x{Enter}");
+      await expect.poll(() => document.activeElement).toBe(service());
+      expect(run).toHaveBeenCalledTimes(calls);
+      expect(service().matches(":user-invalid")).toBe(true);
+      await user.click(submit());
+      await flushTasks();
+      expect(run).toHaveBeenCalledTimes(calls);
+      expect(document.activeElement).toBe(service());
+      await user.click(screen.getByTestId("doctor"));
+    }
+    await user.keyboard("y");
+    expect(service().validity.valid).toBe(true);
+    expect(service()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("service-error")).toHaveTextContent("Only Dr. Tanaka");
+    await user.click(submit());
+    await expect.poll(() => run.mock.calls.length).toBe(3);
+  });
+});
+
+/** Each with a `<label>` "pick"; the box is unchecked. */
+const TOGGLES: Record<string, (seen: (value: unknown) => void) => ReactNode> = {
+  Checkbox: (seen) => (
+    <>
+      <Field.Label>pick</Field.Label>
+      <Checkbox data-testid="box" checkedChangeAction={seen} />
+    </>
+  ),
+  "Checkbox, controlled": (seen) => (
+    <Controlled seen={seen}>
+      {(checked, set) => (
+        <>
+          <Field.Label>pick</Field.Label>
+          <Checkbox data-testid="box" checked={checked} checkedChangeAction={set} />
+        </>
+      )}
+    </Controlled>
+  ),
+  Switch: (seen) => (
+    <>
+      <Field.Label>pick</Field.Label>
+      <Switch data-testid="box" checkedChangeAction={seen} />
+    </>
+  ),
+  CheckboxGroup: (seen) => (
+    <CheckboxGroup.Root aria-label="group" valueChangeAction={seen}>
+      <label>
+        <CheckboxGroup.Item value="a" data-testid="box" /> pick
+      </label>
+      <CheckboxGroup.Item value="b" aria-label="b" />
+    </CheckboxGroup.Root>
+  ),
+  RadioGroup: (seen) => (
+    <RadioGroup.Root aria-label="group" defaultValue="b" valueChangeAction={seen}>
+      <label>
+        <RadioGroup.Item value="a" data-testid="box" /> pick
+      </label>
+      <RadioGroup.Item value="b" aria-label="b" />
+    </RadioGroup.Root>
+  ),
+  "native checkbox, controlled": (seen) => (
+    <Controlled seen={seen}>
+      {(checked, set) => (
+        <>
+          <Field.Label>pick</Field.Label>
+          <Field.Control
+            type="checkbox"
+            data-testid="box"
+            checked={checked}
+            onChange={(event) => set((event.currentTarget as HTMLInputElement).checked)}
+          />
+        </>
+      )}
+    </Controlled>
+  ),
+  "native radio, controlled": (seen) => (
+    <Controlled seen={seen}>
+      {(checked, set) => (
+        <>
+          <Field.Label>pick</Field.Label>
+          <Field.Control
+            type="radio"
+            data-testid="box"
+            checked={checked}
+            onChange={(event) => set((event.currentTarget as HTMLInputElement).checked)}
+          />
+        </>
+      )}
+    </Controlled>
+  ),
+};
+
+function Controlled({
+  seen,
+  children,
+}: {
+  seen: (value: unknown) => void;
+  children: (checked: boolean, set: (next: boolean) => void) => ReactNode;
+}) {
+  const [checked, setChecked] = useState(false);
+  return children(checked, (next) => {
+    seen(next);
+    setChecked(next);
+  });
+}
+
+// Raw `userEvent`: the shared `user` runs in `act`, which holds back the render that would come
+// between the native toggle and React's listener.
+describe("Form: a click on a control with a server error", () => {
+  const box = () => screen.getByTestId<HTMLInputElement>("box");
+  const ways: Record<string, () => Promise<void>> = {
+    "a click on it": () => userEvent.click(box()),
+    "a click on its label": () => userEvent.click(screen.getByText("pick")),
+    Space: async () => {
+      box().focus();
+      await userEvent.keyboard(" ");
+    },
+  };
+  const rows = Object.keys(TOGGLES).flatMap((control) =>
+    Object.keys(ways).flatMap((way) =>
+      (["its own server error", "a `validate` that reads it"] as const).map(
+        (error) => [control, way, error] as const,
+      ),
+    ),
+  );
+
+  it.each(rows)("%s, %s, %s: the first one counts", async (control, way, error) => {
+    leaveActEnvironment();
+    const seen = vi.fn();
+    const own = error === "its own server error";
+    render(
+      <Form.Root action={() => {}} errors={own ? { box: "Refused" } : { other: "Refused" }}>
+        <Field.Root name="box" validate={own ? undefined : (value) => `Not "${value}"`}>
+          {TOGGLES[control]!(seen)}
+          <Field.Error data-testid="box-error" />
+        </Field.Root>
+        <Field.Root name="other">
+          <Field.Control aria-label="other" />
+          <Field.Error />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await sleep(30);
+    await ways[way]!();
+    await sleep(80);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(box().checked).toBe(true);
+    if (own) expect(screen.queryByTestId("box-error")).toBeNull();
+  });
+});
+
+describe("Form: Enter without a submit button", () => {
+  it("submits after a change with no event, and keeps the text just typed", async () => {
+    leaveActEnvironment();
+    const run = vi.fn((_data: FormData) => {});
+    function App() {
+      const [doctor, setDoctor] = useState("Sato");
+      const [note, setNote] = useState("");
+      const [errors] = useState({ note: "Only Dr. Tanaka" });
+      return (
+        <>
+          <button type="button" onClick={() => setDoctor("Tanaka")}>
+            Any doctor
+          </button>
+          <Form.Root action={run} errors={errors} autoReset={false}>
+            <input type="hidden" name="doctor" value={doctor} />
+            <Field.Root name="note">
+              <Field.Control
+                data-testid="note"
+                value={note}
+                onChange={(event) => setNote((event.currentTarget as HTMLInputElement).value)}
+              />
+              <Field.Error />
+            </Field.Root>
+          </Form.Root>
+        </>
+      );
+    }
+    render(<App />);
+    await sleep(30);
+    const note = screen.getByTestId<HTMLInputElement>("note");
+    await userEvent.click(note);
+    await userEvent.keyboard("{Enter}");
+    await sleep(50);
+    expect(run).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Any doctor" }));
+    await userEvent.click(note);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => run.mock.calls.length).toBe(1);
+    await userEvent.keyboard("abc{Enter}d{Enter}");
+    await expect.poll(() => run.mock.lastCall![0].get("note")).toBe("abcd");
+    expect(note.value).toBe("abcd");
   });
 });

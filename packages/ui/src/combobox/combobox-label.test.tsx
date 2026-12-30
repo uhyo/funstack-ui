@@ -1363,7 +1363,7 @@ describe('Combobox: the closing listbox does not hold the pick on the search for
       await act(async () => search.resolve("ja"));
       await flushTasks(3);
       expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(5);
       // The search for "" has not loaded: nothing waits for it.
       expect(input().value).toBe("Japan");
@@ -1423,7 +1423,7 @@ describe('Combobox: the closing listbox does not hold the pick on the search for
     await flushTasks(3);
     expect(optionTexts()).toEqual(["Japan", "Jamaica"]);
     seen.length = 0;
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.keyboard("{Enter}");
     await flushTasks(5);
     expect(isOpen()).toBe(false);
     expect(input()).toHaveAttribute("aria-expanded", "false");

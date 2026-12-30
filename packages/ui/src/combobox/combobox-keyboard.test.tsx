@@ -43,7 +43,7 @@ describe("Combobox", () => {
   describe("keyboard", () => {
     it("ArrowDown / ArrowUp move the active option, skip disabled, and stop at the ends", async () => {
       const user = setupUser();
-      render(<Harness />);
+      render(<Harness root={{ autoHighlight: false }} />);
       await typeText(user, "j");
       const active = () => input().getAttribute("aria-activedescendant");
       await user.keyboard("{ArrowDown}");
@@ -61,7 +61,7 @@ describe("Combobox", () => {
 
     it("ArrowUp with none active goes to the last enabled option", async () => {
       const user = setupUser();
-      render(<Harness />);
+      render(<Harness root={{ autoHighlight: false }} />);
       await typeText(user, "j");
       await user.keyboard("{ArrowUp}");
       expect(input()).toHaveAttribute("aria-activedescendant", option("jm").id);
@@ -69,7 +69,7 @@ describe("Combobox", () => {
 
     it("wraps with loop", async () => {
       const user = setupUser();
-      render(<Harness root={{ loop: true }} />);
+      render(<Harness root={{ loop: true, autoHighlight: false }} />);
       await typeText(user, "j");
       await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
       expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
@@ -93,7 +93,7 @@ describe("Combobox", () => {
     it("Enter with no active option does nothing while open (prevented), is not handled while closed", async () => {
       const action = vi.fn<ValueAction>();
       const user = setupUser();
-      render(<Harness root={{ valueChangeAction: action }} />);
+      render(<Harness root={{ autoHighlight: false, valueChangeAction: action }} />);
       await typeText(user, "j");
       expect(fireEvent.keyDown(input(), { key: "Enter" })).toBe(false);
       act(() => popup().hidePopover());
@@ -105,7 +105,7 @@ describe("Combobox", () => {
     it("Alt+ArrowUp accepts the active option, or closes when there is none", async () => {
       const action = vi.fn<ValueAction>();
       const user = setupUser();
-      render(<Harness root={{ valueChangeAction: action }} />);
+      render(<Harness root={{ autoHighlight: false, valueChangeAction: action }} />);
       await typeText(user, "j");
       await user.keyboard("{Alt>}{ArrowUp}{/Alt}");
       await flushTasks(2);
@@ -315,7 +315,7 @@ describe("Combobox", () => {
       await user.clear(input());
       await user.keyboard("ja");
       await flushTasks(2);
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       expect(input().value).toBe("Japan");
       await act(async () => save.reject(new Error("nope")));
       await flushTasks(2);
@@ -384,7 +384,7 @@ describe("Combobox", () => {
       await user.clear(input());
       await user.keyboard("ja");
       await flushTasks(2);
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(2);
       expectReported(errors);
       // Controlled parents in this suite always adopt after the action, so both commit.
@@ -422,7 +422,7 @@ describe("Combobox", () => {
     await user.clear(input());
     await user.keyboard("ja");
     await flushTasks(2);
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.keyboard("{Enter}");
     expect(input().value).toBe("Japan");
     await flushTasks(2);
     expect(isOpen()).toBe(false);
@@ -565,7 +565,7 @@ describe("Combobox", () => {
   describe("active option revalidation", () => {
     it("removes aria-activedescendant when the active option unmounts", async () => {
       const user = setupUser();
-      render(<Harness />);
+      render(<Harness root={{ autoHighlight: false }} />);
       await typeText(user, "j");
       await user.keyboard("{ArrowDown}");
       expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
@@ -577,7 +577,7 @@ describe("Combobox", () => {
 
     it("typing clears the active option even when it stays mounted (APG)", async () => {
       const user = setupUser();
-      render(<Harness />);
+      render(<Harness root={{ autoHighlight: false }} />);
       await typeText(user, "j");
       await user.keyboard("{ArrowDown}{ArrowDown}");
       expect(input()).toHaveAttribute("aria-activedescendant", option("jm").id);
@@ -594,7 +594,7 @@ describe("Combobox", () => {
 
     it("Home, End, Left and Right clear the active option without being prevented", async () => {
       const user = setupUser();
-      render(<Harness root={{ autoHighlight: true }} />);
+      render(<Harness />);
       await typeText(user, "j");
       for (const key of ["Home", "End", "ArrowLeft", "ArrowRight"]) {
         await user.keyboard("{ArrowDown}");
@@ -610,7 +610,11 @@ describe("Combobox", () => {
     it("Enter after typing past the highlight commits the typed text, not the old option", async () => {
       const action = vi.fn<ValueAction>();
       const user = setupUser();
-      render(<Harness root={{ allowCustomValue: true, valueChangeAction: action }} />);
+      render(
+        <Harness
+          root={{ autoHighlight: false, allowCustomValue: true, valueChangeAction: action }}
+        />,
+      );
       await typeText(user, "ja");
       await user.keyboard("{ArrowDown}");
       await user.keyboard("p{Enter}");
@@ -624,12 +628,7 @@ describe("Combobox", () => {
       const search = createSearch();
       search.resolve("j");
       const user = setupUser();
-      render(
-        <Harness
-          root={{ autoHighlight: true }}
-          results={(query) => <search.Results query={query} />}
-        />,
-      );
+      render(<Harness results={(query) => <search.Results query={query} />} />);
       await typeText(user, "j");
       expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
       await user.keyboard("{ArrowDown}");
@@ -646,7 +645,7 @@ describe("Combobox", () => {
       expect(input().value).toBe("France");
     });
 
-    it("autoHighlight never highlights stale results: a fast Enter commits the text or does nothing", async () => {
+    it("autoHighlight never highlights stale results: a fast Enter waits for the new ones", async () => {
       for (const allowCustomValue of [true, false]) {
         const search = createSearch();
         search.resolve("ja");
@@ -654,7 +653,7 @@ describe("Combobox", () => {
         const user = setupUser();
         const { unmount } = render(
           <Harness
-            root={{ autoHighlight: true, allowCustomValue, valueChangeAction: action }}
+            root={{ allowCustomValue, valueChangeAction: action }}
             results={(query) => <search.Results query={query} />}
           />,
         );
@@ -666,14 +665,13 @@ describe("Combobox", () => {
         expect(input()).not.toHaveAttribute("aria-activedescendant");
         await user.keyboard("{Enter}");
         await flushTasks(2);
-        if (allowCustomValue) {
-          expect(action).toHaveBeenCalledTimes(1);
-          expect(action.mock.lastCall![0]).toBe("jam");
-        } else {
-          expect(action).not.toHaveBeenCalled();
-          expect(input().value).toBe("jam");
-          expect(isOpen()).toBe(true);
-        }
+        expect(action).not.toHaveBeenCalled();
+        expect(input().value).toBe("jam");
+        expect(isOpen()).toBe(true);
+        await act(async () => search.resolve("jam"));
+        await flushTasks(2);
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["jm"]);
+        expect(input().value).toBe("Jamaica");
         unmount();
       }
     });

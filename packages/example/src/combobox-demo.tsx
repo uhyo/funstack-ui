@@ -262,17 +262,16 @@ function CountryChips() {
 function InDialog() {
   return (
     <section>
-      <h3>Inside a Dialog, autoHighlight and loop</h3>
+      <h3>Inside a Dialog, with loop</h3>
       <p>
         The listbox is an <code>auto</code> popover nested under the dialog: the first Escape closes
-        the list, the second the dialog. <code>autoHighlight</code> makes the first result active,
-        so typing then Enter picks it.
+        the list, the second the dialog. The first result is active, so typing then Enter picks it.
       </p>
       <Dialog.Root>
         <Dialog.Trigger>Edit address</Dialog.Trigger>
         <Dialog.Popup className="cb-dialog">
           <Dialog.Title>Edit address</Dialog.Title>
-          <Combobox.Root autoHighlight loop>
+          <Combobox.Root loop>
             <Combobox.Label className="cb-label">Country</Combobox.Label>
             <div className="cb-field">
               <Combobox.Input className="cb-input" />

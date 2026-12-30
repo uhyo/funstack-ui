@@ -1713,7 +1713,8 @@ describe("Slider", () => {
       expect(validate).toHaveBeenCalled();
       expect(validate.mock.lastCall![0]).toBe("40");
       expect(screen.getByTestId("error")).toHaveTextContent("Too loud");
-      expect(thumbInput().validationMessage).toBe("Too loud");
+      // It blocks no more: it is about 70, the value sent (field-form.md 3.4).
+      expect(thumbInput().validationMessage).toBe("");
     });
 
     it.each([1, 2])(

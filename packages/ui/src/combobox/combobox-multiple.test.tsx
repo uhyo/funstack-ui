@@ -245,13 +245,13 @@ describe("Combobox multiple (jsdom)", () => {
   });
 
   describe("a pick (15.3)", () => {
-    it("toggles, clears the text and leaves the listbox open; the active option stays", async () => {
+    it("toggles, clears the text and leaves the listbox open; nothing stays active", async () => {
       const action = vi.fn<Action>();
       const text = vi.fn();
       const user = setupUser();
       render(<Harness root={{ valueChangeAction: action, onInputValueChange: text }} />);
       await typeText(user, "ja");
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(2);
       expect(action).toHaveBeenCalledTimes(1);
       const [next, details] = action.mock.calls[0]!;
@@ -266,10 +266,10 @@ describe("Combobox multiple (jsdom)", () => {
       expect(input().value).toBe("");
       expect(text).toHaveBeenLastCalledWith("", expect.objectContaining({ reason: "activate" }));
       expect(isOpen()).toBe(true);
-      expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
+      expect(input()).not.toHaveAttribute("aria-activedescendant");
       expect(chipTexts()).toEqual(["Japan"]);
-      // Enter again on the same option toggles it off.
-      await user.keyboard("{Enter}");
+      // Enter on the same option, reached with the arrow keys, toggles it off.
+      await user.keyboard("{ArrowDown}{Enter}");
       expect(action).toHaveBeenCalledTimes(2);
       expect(action.mock.calls[1]![1]).toMatchObject({ added: [], removed: ["jp"] });
       expect(chipTexts()).toEqual([]);
@@ -1062,12 +1062,18 @@ describe("Combobox multiple (jsdom)", () => {
       expect(document.activeElement).toBe(chip("jp"));
     });
 
-    it("m1: Enter with text while an open is on its way is prevented and keeps the text; after Escape the closed rule holds", async () => {
+    it("m1 (autoHighlight={false}): Enter with text while an open is on its way is prevented and keeps the text; after Escape the closed rule holds", async () => {
       const open = deferred();
       const action = vi.fn<Action>();
       const user = setupUser();
       render(
-        <Harness root={{ openChangeAction: () => open.promise, valueChangeAction: action }} />,
+        <Harness
+          root={{
+            autoHighlight: false,
+            openChangeAction: () => open.promise,
+            valueChangeAction: action,
+          }}
+        />,
       );
       await typeText(user, "ja");
       expect(isOpen()).toBe(false);

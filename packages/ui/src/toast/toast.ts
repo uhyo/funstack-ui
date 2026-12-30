@@ -44,11 +44,15 @@ export interface ToastOptions {
   readonly title?: ReactNode;
   /** Rendered by `Toast.Description`, which describes the Root (`aria-describedby`). */
   readonly description?: ReactNode;
-  /** Free-form, rendered as `data-type` on the Root (`"success"`, `"error"`, ...). */
+  /**
+   * Free-form, rendered as `data-type` on the Root (`"success"`, `"error"`, ...). An `"error"` does
+   * not wait behind other toasts (the Viewport's `limit`).
+   */
   readonly type?: string | undefined;
   /**
    * Announcement priority and role: `"high"` announces with `ariaNotify` priority `"high"` and
-   * renders the Root as an `alertdialog`.
+   * renders the Root as an `alertdialog`. Such a toast does not wait behind others (the Viewport's
+   * `limit`).
    *
    * @defaultValue `"normal"`
    */
@@ -201,6 +205,8 @@ export interface ToastListener {
 export interface RetainedToast {
   readonly options: ToastOptions & { readonly id: string };
   readonly pending: boolean;
+  /** It was visible: the next Viewport shows it too (design 8). */
+  readonly shown: boolean;
   /**
    * The text last announced for it (`null`: silenced), so the next Viewport does not announce
    * it again; `undefined` when nothing was announced yet.

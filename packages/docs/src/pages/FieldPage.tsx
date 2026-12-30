@@ -274,15 +274,23 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
           <code>name</code>. It usually comes from the state of <code>useActionState</code>. Such an
-          error shows at once, and goes away when the user edits the field. Until then, the form
-          cannot be submitted again. If the next submission returns the same error, it shows again.
+          error shows at once, and goes away when the user edits the field. If the next submission
+          returns the same error, it shows again.
+        </li>
+        <li>
+          <strong>The same values are not submitted twice.</strong> While the form has an error of a
+          field, the browser blocks a submit of the values that the error is about. After the user
+          edits any control of the form, the next submit runs the action, because the edit can be
+          the correction: another doctor can solve an error of the service. The errors of the other
+          fields stay visible until then. <code>required</code>, <code>validate</code> and the other
+          constraints block as always.
         </li>
         <li>
           <strong>
-            Use <code>errors</code> only for what the user can correct in that field
+            Use <code>errors</code> only for what the user can correct in the form
           </strong>
-          , such as "this title is taken". Because it blocks the submit, it is wrong for "the
-          request failed", which the user can only try again. Put such a failure in{" "}
+          , such as "this title is taken". It is wrong for "the request failed", because it blocks a
+          submit of the same values, and the user can only try again. Put such a failure in{" "}
           <code>error</code> (<a href="#form-level-errors">Form-level errors</a>).
         </li>
         <li>
@@ -374,10 +382,10 @@ import { Form } from "@funstack/ui/form";
         rows={[
           ["Says", "this field's value is wrong", "the submission failed"],
           ["Shown by", "the `Field.Error` of the Field with that name", "`Form.Error`"],
-          ["Makes the control invalid", "yes, while it is shown", "no"],
+          ["Shows the control as invalid", "yes, while it is shown", "no"],
           [
             "Submitting the same values again",
-            "blocked until the field is edited",
+            "blocked until a control of the form is edited",
             "allowed: that is the retry",
           ],
           ["Dismissed by", "the field's next edit", "the next result"],
@@ -694,7 +702,7 @@ function NewTaskForm() {
             name: "errors",
             type: "FormErrors",
             description:
-              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it, and the form cannot be submitted until then. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
+              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it. The form cannot be submitted until the user edits any control in it. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
           },
           {
             name: "error",

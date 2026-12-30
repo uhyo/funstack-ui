@@ -324,8 +324,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
   const active = useVirtualFocus({
     popover,
     registry,
-    autoHighlight: false,
-    stale: false,
+    autoTarget: null,
     loading: () => statusCountRef.current > 0,
   });
   const { activeValue, activeRef, setActive, pendingEdgeRef } = active;
