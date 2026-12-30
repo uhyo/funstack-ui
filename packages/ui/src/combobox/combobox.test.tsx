@@ -130,7 +130,6 @@ describe("Combobox", () => {
       expect(jp).not.toHaveAttribute("tabindex");
       expect(option("je")).toHaveAttribute("aria-disabled", "true");
       expect(option("je")).toHaveAttribute("data-disabled", "");
-      await user.keyboard("{ArrowDown}");
       expect(input()).toHaveAttribute("aria-activedescendant", jp.id);
       expect(jp).toHaveAttribute("data-active", "");
     });
@@ -380,7 +379,7 @@ describe("Combobox", () => {
         </>,
       );
       await typeText(user, "j");
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(2);
       // #253: the listbox closed with the pick; the Input shows the pending save.
       expect(isOpen()).toBe(false);
@@ -1099,7 +1098,7 @@ describe("Combobox", () => {
         </Combobox.Root>,
       );
       await typeText(user, "a");
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(2);
       // #253: the pick closed the listbox; the save is pending on the Input. The text is the
       // selection's label, so the search is "" (design 6.2).
@@ -1148,7 +1147,7 @@ describe("Combobox", () => {
       expect(seen.option).toEqual({
         value: "a",
         selected: true,
-        active: false,
+        active: true,
         pending: true,
         disabled: false,
       });

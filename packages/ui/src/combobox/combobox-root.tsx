@@ -35,7 +35,7 @@ import type { SetPatch } from "../internal/value-set.js";
 import { ComboboxContext } from "./combobox-context.js";
 import { useComboboxForm } from "./use-combobox-form.js";
 import { createComboboxKeyDown } from "./combobox-keyboard.js";
-import type { ComboboxMultipleKeys } from "./combobox-keyboard.js";
+import type { ComboboxEarlyEnter, ComboboxMultipleKeys } from "./combobox-keyboard.js";
 import { useComboboxText } from "./use-combobox-text.js";
 import {
   useLabelCache,
@@ -43,7 +43,12 @@ import {
   useLearningRegistration,
 } from "../internal/collection/use-label-cache.js";
 import { itemText, useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
-import { enabledValue, useVirtualFocus } from "../internal/collection/use-virtual-focus.js";
+import type { CollectionItem } from "../internal/collection/use-collection-registry.js";
+import {
+  enabledValue,
+  scrollActiveIntoView,
+  useVirtualFocus,
+} from "../internal/collection/use-virtual-focus.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useListboxPopup } from "../internal/use-listbox-popup.js";
 import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
@@ -170,7 +175,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     openChangeAction,
     onOpenChange,
     allowCustomValue = false,
-    autoHighlight = false,
+    autoHighlight = true,
     openOnClick = false,
     loop = false,
     form,
@@ -260,13 +265,14 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Text: the urgent lane (design 4) ------------------------------------------------------
 
-  const { text, query, stale, textRef, writeText, markLabel, writeCountRef } = useComboboxText({
-    inputValue: inputValueProp,
-    defaultInputValue,
-    onInputValueChange: props.onInputValueChange,
-    // Design 6.2 rule 1: the text given with a non-null value at mount is its label.
-    initialLabel: !multiple && (value !== undefined ? value : (defaultValue ?? null)) !== null,
-  });
+  const { text, query, isLabel, stale, textRef, writeText, markLabel, writeCountRef } =
+    useComboboxText({
+      inputValue: inputValueProp,
+      defaultInputValue,
+      onInputValueChange: props.onInputValueChange,
+      // Design 6.2 rule 1: the text given with a non-null value at mount is its label.
+      initialLabel: !multiple && (value !== undefined ? value : (defaultValue ?? null)) !== null,
+    });
   // Design 6.2 rule 1: a controlled parent that changes `value` and `inputValue` together gives
   // the selection's label; one that changes the text alone ends the rule (`search` compares).
   // Adjusted during render (React's "storing information from previous renders").
@@ -490,8 +496,51 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // `multiple`: a value that joined the selection from outside (a controlled parent, a reset).
   useLearnJoinedLabels(labelCache, multi.values, multiple);
 
-  const active = useVirtualFocus({ popover, registry, autoHighlight, stale });
-  const { activeValue, activeRef, setActive, pendingEdgeRef, autoArmedRef } = active;
+  /** `writeCountRef` right after the user's last edit: any other write ends "typed". */
+  const typedWrite = useRef(-1);
+  /** The text is a search the user typed: not blank, a label or a text the app put there. */
+  const isTyped = (): boolean =>
+    typedWrite.current === writeCountRef.current && textRef.current.trim() !== "" && !isLabel;
+  /**
+   * The selection's option while the text is its unedited label (single mode), brought into view:
+   * the option that is active when the listbox opens (design 6.5).
+   */
+  const selectedOption = (enabled: readonly CollectionItem[]): string | null => {
+    if (!isLabel) return null;
+    const item = enabled.find((option) => option.value === optimisticRef.current);
+    if (item === undefined) return null;
+    scrollActiveIntoView(item);
+    return item.value;
+  };
+  /** The results for the text are on their way: older ones are shown, or a Status in the List. */
+  const unsettled = (): boolean => stale || statusCountRef.current > 0;
+  const prevInputValue = useRef(inputValueProp);
+  /** `writeCountRef` at the previous commit (no write happens before the first one). */
+  const writesAtCommit = useRef(0);
+  // A controlled text that answers no write is the app's (as in the effect on the labels below,
+  // which updates both refs): "typed" ends before the effect of `useVirtualFocus` asks for it, and
+  // the option highlighted for the typed text goes after it.
+  const typedReplaced = useRef(false);
+  useLayoutEffect(() => {
+    if (inputValueProp === prevInputValue.current) return;
+    if (writeCountRef.current !== writesAtCommit.current) return;
+    if (typedWrite.current !== writeCountRef.current) return;
+    typedWrite.current = -1;
+    typedReplaced.current = true;
+  });
+  const active = useVirtualFocus({
+    popover,
+    registry,
+    autoTarget: autoHighlight
+      ? (enabled) => (isTyped() ? enabled[0]!.value : selectedOption(enabled))
+      : null,
+    unsettled,
+  });
+  const { activeValue, activeRef, autoActiveRef, setActive, pendingEdgeRef, autoArmedRef } = active;
+  useLayoutEffect(() => {
+    if (typedReplaced.current && autoActiveRef.current) setActive(null);
+    typedReplaced.current = false;
+  });
 
   // The content renders the results it last showed while the listbox is closed (design 6.2,
   // #287): a pick sets the search to "" (the label rule) in the same event that closes the
@@ -515,9 +564,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Labels for values set from outside are learnt from the text the consumer passed with them,
   // and a controlled text the consumer changed on its own names the selection (design 2.3).
   const prevCommitted = useRef(selection.committed);
-  const prevInputValue = useRef(inputValueProp);
-  /** `writeCountRef` at the previous commit (no write happens before the first one). */
-  const writesAtCommit = useRef(0);
   useLayoutEffect(() => {
     // A library write since the previous commit: this commit's text answers it (typed text, a
     // handler's transform of it). Writes later in this effect count for the next commit. The
@@ -604,7 +650,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       lastAnnounced.current = null;
       return;
     }
-    if (stale || statusCountRef.current > 0) return;
+    if (unsettled()) return;
     // The registry, not `optionCount`: a commit's passive effects can run before the re-render
     // that the Options' registration scheduled.
     const count = registry.items.size;
@@ -721,8 +767,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     popover.requestClose(event, "activate");
   };
 
-  /** A pick in multiple mode (design 15.3): toggle, clear the text, leave the listbox open. */
-  const acceptMultiple = (optionValue: string, event: Event): void => {
+  /**
+   * A pick in multiple mode (design 15.3): toggle, clear the text, leave the listbox open.
+   * `searched`: Enter for a typed text, on the option the text made active. It only adds, and
+   * leaves nothing active: a second Enter must not take the value away again.
+   */
+  const acceptMultiple = (optionValue: string, event: Event, searched = false): void => {
     if (disabled || readOnly) return;
     const entry = registry.items.get(optionValue);
     if (entry === undefined || entry.disabled) return;
@@ -731,15 +781,15 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // Before the dispatch: the chip's first render already has its label.
     learnChipLabels([[optionValue, label]]);
     pendingEdgeRef.current = null;
-    if (activeRef.current !== optionValue) setActive(optionValue);
+    setActive(searched ? null : optionValue);
     if (textRef.current !== "") {
-      // The search is used up; `autoHighlight` is re-armed by the text change.
+      // The search is used up: nothing is highlighted until the user types the next one.
       writeText("", "activate", event);
-      autoArmedRef.current = true;
     }
-    const patch = multi.optimistic.has(optionValue)
-      ? { added: [], removed: [optionValue] }
-      : { added: [optionValue], removed: [] };
+    const patch =
+      !searched && multi.optimistic.has(optionValue)
+        ? { added: [], removed: [optionValue] }
+        : { added: [optionValue], removed: [] };
     changeValues(patch, { reason: "activate", custom: false }, event);
   };
 
@@ -799,9 +849,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // not adopted, and react-dom writes the shown text back.
     if (disabled || readOnly) return;
     writeText(next, "activate", event);
+    typedWrite.current = writeCountRef.current;
     pendingEdgeRef.current = null;
-    // APG: editing moves visual focus back to the input; `autoHighlight` picks the first option
-    // again once the results for the new text settle.
+    // APG: editing moves visual focus back to the input; `autoHighlight` makes the first option
+    // active again once the results for the new text settle.
     if (activeRef.current !== null) setActive(null);
     autoArmedRef.current = true;
     popover.requestOpen(event, "activate");
@@ -821,39 +872,54 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   const clearSearch = (event: Event): void => {
     if (textRef.current !== "") writeText("", "dismiss", event);
   };
-  // An Enter pressed before the results for the text were there (design 15.9): `autoHighlight`
+  // An Enter pressed before the results for the text were there (design 6.6): `autoHighlight`
   // would have made the first match active. With the text it was pressed for.
   const heldEnter = useRef<{ readonly event: KeyboardEvent; readonly text: string } | null>(null);
-  const resultsPending = (): boolean => stale || statusCountRef.current > 0;
-  const holdEnter = (event: KeyboardEvent): boolean => {
-    if (!autoHighlight || !autoArmedRef.current || !resultsPending()) return false;
-    heldEnter.current = { event, text: textRef.current };
-    return true;
-  };
-  const takeHeldEnter = (): KeyboardEvent | null => {
-    const held = heldEnter.current;
-    heldEnter.current = null;
-    // A pick, Clear, a reset or a controlled parent changed the text: the Enter is void.
-    return held !== null && held.text === textRef.current ? held.event : null;
+  /** The listbox is to be shown, and it or the results for the text are still on their way. */
+  const waiting = (): boolean => popover.intended() && (!popover.deferred || unsettled());
+  const early: ComboboxEarlyEnter = {
+    hold: (event) => {
+      if (!autoHighlight || !autoArmedRef.current || !isTyped() || !waiting()) return false;
+      heldEnter.current = { event, text: textRef.current };
+      return true;
+    },
+    take: () => {
+      const held = heldEnter.current;
+      heldEnter.current = null;
+      // A pick, Clear, a reset or a controlled parent changed the text: the Enter is void.
+      return held !== null && held.text === textRef.current ? held.event : null;
+    },
+    settleWithText: (event) => {
+      if (!allowCustomValue) return;
+      if (multiple) {
+        addTypedText(event);
+        return;
+      }
+      const open = popover.intended();
+      if (!commitText(event, open) && open) popover.requestClose(event, "activate");
+    },
   };
   // Decided in the commit that has the results, after `useVirtualFocus`'s effect made the first
   // match active, or when the listbox closed (then there is nothing to pick from).
   useLayoutEffect(() => {
-    if (heldEnter.current === null || (popover.deferred && resultsPending())) return;
-    const event = takeHeldEnter();
+    if (heldEnter.current === null || waiting()) return;
+    const event = early.take();
     if (event === null || disabled) return;
-    const match = popover.deferred ? enabledValue(registry, activeRef.current) : null;
-    if (match !== null) accept(match, event);
-    else addTypedText(event);
+    const match = popover.intended() ? enabledValue(registry, activeRef.current) : null;
+    if (match !== null) accept(match, event, true);
+    else early.settleWithText(event);
   });
+  // The pointer over an Option. Not while an Enter waits (design 6.6): it was pressed for the first
+  // match, and a pointer that happens to be over an older option must not change that.
+  const hover = (optionValue: string): void => {
+    if (heldEnter.current?.text !== textRef.current) setActive(optionValue);
+  };
   const multipleKeys: ComboboxMultipleKeys = {
     textRef,
     hasChips: () => multi.optimistic.size > 0,
     removeLast,
     focusLastChip,
     addText: addTypedText,
-    holdEnter,
-    takeHeldEnter,
     clearText: clearSearch,
   };
 
@@ -885,6 +951,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     commitText,
     revertText,
     multiple: multiple ? multipleKeys : undefined,
+    openEdge: (edge) =>
+      autoHighlight
+        ? (enabled) =>
+            selectedOption(enabled) ?? (edge === "first" ? enabled[0] : enabled.at(-1))!.value
+        : edge,
+    early,
   });
 
   /**
@@ -1029,7 +1101,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     registerStatus,
     registerLabel,
     registerList,
-    setActive,
+    setActive: hover,
     accept,
     clear,
     typed,

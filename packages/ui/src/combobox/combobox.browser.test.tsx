@@ -666,7 +666,7 @@ describe("Combobox (browser)", () => {
       );
       await typeInto("j");
       await settle(() => expect(optionTexts()).toEqual(["Japan", "Jamaica", "Jersey"]));
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       expect(action).toHaveBeenCalledWith("jp", expect.anything());
       await settle(() => expect(isOpen()).toBe(false));
       await settle(() => expect(input()).not.toHaveAttribute("data-pending"));
@@ -878,6 +878,31 @@ describe("Combobox (browser)", () => {
     }
   });
 
+  it("opening on a selected option far down brings it into view, and does not scroll the page", async () => {
+    render(
+      <Harness
+        root={{ defaultValue: "o80", defaultInputValue: "Option 80", openOnClick: true }}
+        popup={{ style: { maxHeight: 100, overflow: "auto" } }}
+        results={() =>
+          Array.from({ length: 100 }, (_, i) => (
+            <Combobox.Option key={i} value={`o${i}`} data-testid={`opt-o${i}`}>
+              {`Option ${i}`}
+            </Combobox.Option>
+          ))
+        }
+      />,
+    );
+    await user.click(input());
+    await settle(() => expect(input()).toHaveAttribute("aria-activedescendant", option("o80").id));
+    const box = popup().getBoundingClientRect();
+    const row = option("o80").getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(box.top - 1);
+    expect(row.bottom).toBeLessThanOrEqual(box.bottom + 1);
+    expect(window.scrollY).toBe(0);
+    await user.keyboard("{ArrowDown}");
+    expect(input()).toHaveAttribute("aria-activedescendant", option("o81").id);
+  });
+
   describe("IME", () => {
     it("composition updates the text and opens; Enter during composition does not accept", async () => {
       const action = vi.fn<ValueAction>();
@@ -908,9 +933,8 @@ describe("Combobox (browser)", () => {
         });
         await settle(() => expect(action).not.toHaveBeenCalled());
         expect(input().value).toBe("に");
-        // The composed text is an edit: visual focus went back to the input (APG).
-        expect(input()).not.toHaveAttribute("aria-activedescendant");
-        await user.keyboard("{ArrowDown}");
+        // The composed text is an edit: its first match is active again.
+        expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
       } else {
         // The composing keydown is ignored by the library in every engine.
         const composing = new KeyboardEvent("keydown", {

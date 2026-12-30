@@ -35,9 +35,6 @@ export function ComboboxTags() {
         name="languages"
         defaultValue={["ts"]}
         allowCustomValue
-        // With free text, Enter on no active option adds the typed text as a tag: make the first
-        // match active, so "ja" then Enter picks Java rather than adding "ja".
-        autoHighlight
         valueChangeAction={async (next) => {
           await fakeSave(next.join(", "), { fail });
           setSaved(next);
