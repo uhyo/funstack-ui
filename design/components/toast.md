@@ -44,7 +44,7 @@ hiding the stack.
 | 8 | Announcements | `document.ariaNotify(text, { priority })` after the toast's content has committed un-suspended, coalesced per microtask, `priority: "high"` for `priority: "high"` toasts. No live region anywhere. The text defaults to the Title and Description text (`textContent` of the parts), overridable per toast or per Viewport through `announce(toast)` (built-in strings rule, conventions 11). |
 | 9 | Timers | `duration` default 5000 ms; `null` for persistent. A toast with an `action` defaults to persistent (WCAG 2.2.1; product-owner question 3). Paused while the pointer is over the region, focus is inside it, the document is hidden, the window is blurred, the toast is `pending`, or it is queued beyond `limit`; resumed with the remaining time. |
 | 10 | Keyboard | `hotkey` (default `["F8"]`, `event.code` / modifier names, Radix's shape, but an unlisted modifier held rejects the match: Ctrl+F8 is not F8; `null` disables) focuses the newest toast; Tab moves through toasts and their buttons in DOM order; ArrowDown / ArrowUp move between toasts; Escape dismisses the toast that contains focus. Focus leaving a dismissed toast goes to the next toast, else back to the element focused before the region was entered. The region's name is `"Notifications (F8)"` by default (`aria-label` overrides). |
-| 11 | Stacking | `limit` (default 3) visible toasts; further toasts queue in order and show as earlier ones leave (never dropped). The DOM order is chronological; visual order is CSS. |
+| 11 | Stacking | `limit` (default 3) visible toasts; further toasts queue in order and show as earlier ones leave (never dropped). Urgent toasts (`type: "error"` or `priority: "high"`) do not wait behind the others: they have `limit` places of their own (section 8). The DOM order is chronological; visual order is CSS. |
 | 12 | Animation | Enter with `@starting-style` (CSS), exit with `data-ending` on the Root held until the animations **the ending state started** finish (animations already running before the close, a paused progress bar, are snapshotted and not waited for; a plain layout effect, not `useExitAnimation`), no `<ViewTransition>` and **no `transition` prop on any part**: every Toast commit is on the urgent lane, where react-dom never starts a view transition (conventions 5.1, third no-`transition` category). |
 | 13 | Suspense guard | `Toast.Root` wraps its children in a `<Suspense>` whose fallback renders nothing visible: a toast whose content suspends shows an empty toast (consumers add their own skeleton boundary) instead of pulling the whole Viewport, which lives in an urgent commit, into the nearest consumer boundary. The toast's timer and announcement wait for the reveal, which commits while unrelated actions are pending (retry lane; probe). A consumer's own `<Suspense>` inside the Root catches first and is invisible to the guard: its reveal is announced (Title and Description report their commit) but the timer starts at mount; section 21's `fallback` prop on the Root closes that gap. The one deliberate exception to "the library never wraps children in `<Suspense>`" (conventions 6, feedback 6). |
 | 14 | SSR and directives | Client-only behaviour: the Viewport server-renders the empty region (`popover` serialises; no hydration issue), on the client, `toast()` calls before the Viewport mounts are buffered; on the server (`typeof document === "undefined"`) a call is a **no-op with a dev warning, never buffered** (the module-level manager would otherwise hold a queue shared between requests). No JS-free mode (a toast cannot exist without JS). Every part file is `"use client"`; `toast.ts` (the manager) has no directive and no React import. |
@@ -536,6 +536,22 @@ choice, is a menu accelerator on Windows.
   lost to a burst). A dismissed toast that has no Root yet (queued, or added in the same tick)
   leaves at once, without rendering as an ending Root; its `onClose` still runs.
   `limit: Infinity` renders everything.
+- **Urgent toasts have places of their own.** A toast with `type: "error"` or `priority: "high"` is
+  visible at once, also when `limit` others are showing: errors reach users as toasts
+  (`ActionErrorProvider`), and persistent Undo toasts would hide one for as long as they stay. No
+  visible toast is removed or hidden for it. `limit` bounds the urgent ones too, counted apart, so at
+  most `2 × limit` open toasts show; an urgent toast beyond that waits, in order. `priority: "high"`
+  belongs to the rule because such a toast interrupts a screen reader the moment it is added: what
+  was just spoken must be there to see and to reach with the hotkey. `type` stays free-form otherwise.
+- **A place is kept until the toast closes** (`admit`, `toast-queue.ts`). An update that makes a
+  waiting toast urgent (`toast.update`, the `error` of `toast.promise`) shows it at once, and the
+  region re-raises as for an added toast (4.2). An update that changes the kind of a visible
+  toast hides nothing: it counts as its new kind from then on, so one kind can be over its `limit`,
+  and nothing of that kind is let in until it is below. Nor does a smaller `limit` hide a toast.
+- Everything else follows from being visible: the timer starts then (section 6), the hotkey goes to
+  the newest visible toast, the text is announced once (section 5: from the Root for a toast that
+  shows on add, as an update for one that waited, and not again when only its `type` changed). The DOM
+  order stays chronological: a toast that gets its place later is put before a newer error.
 - Order: `state.toasts` and the DOM are chronological (oldest first). Visual stacking is CSS:
   `flex-direction: column-reverse` for a bottom-anchored stack, `:nth-last-child(1)` for the
   newest, `:nth-last-child(n+4)` to collapse older ones. No `data-index`: `:nth-last-child` is
@@ -804,7 +820,7 @@ export interface ToastViewportState {
 }
 export interface ToastViewportProps extends Omit<HTMLAttributes<HTMLElement>, "children" | "className" | "style" | "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur" | "onKeyDown"> {
   readonly manager?: ToastManager;          // default: the module-level one
-  readonly limit?: number;                  // default 3
+  readonly limit?: number;                  // default 3; urgent toasts are counted apart (section 8)
   readonly duration?: number | null;        // default 5000
   readonly hotkey?: readonly string[] | null; // default ["F8"]; event.code values and modifier names ("altKey"); unlisted modifiers must be up
   readonly announce?: (toast: ToastItem) => string | null;

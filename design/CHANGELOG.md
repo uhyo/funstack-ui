@@ -27120,3 +27120,27 @@ Existing row changed (it asserted the old rule): slider.test.tsx "a rolled-back 
 the server error stays shown, but does not block any more, since the value is not the one that was sent. New:
 `form/form-server-errors.test.tsx`; "an error blocks the values just sent, until a real edit" in
 `form/form.browser.test.tsx`.
+
+## 2026-12-30, #329: an error toast does not wait behind other toasts
+
+`dev/329d-1`. Errors of actions reach users as toasts, and in a trial one stayed hidden for 14 s behind persistent
+Undo toasts. toast.md decision 11 and section 8.
+
+- **Rule**: urgent toasts have `limit` places of their own, so an error is visible at once and no visible toast is
+  removed or hidden for it. More than `limit` urgent toasts wait in order.
+- **`priority: "high"` is urgent too**, not only `type: "error"`: it already interrupts a screen reader when it is
+  added, and the examples use it for failures without a `type`. A toast that is spoken and cannot be seen or
+  reached is the same defect.
+- **A toast keeps its place until it closes.** Before, the first `limit` open toasts were visible, so with two
+  kinds an update of one toast could have hidden another. With this, a smaller `limit` prop does not hide visible
+  toasts any more.
+- An update that makes a waiting toast urgent re-raises the region, as an added toast does.
+
+**Breaking (release note):** A toast with `type: "error"` or `priority: "high"` shows at once, also when `limit`
+other toasts are visible. Up to `limit` of them show in addition to the others, so the Viewport can hold twice as
+many toasts as before: check that your layout has room.
+
+Existing row changed (it used a high-priority toast to make another one wait): toast.test.tsx "passes the
+documented state to Viewport, Root, Action and Close": the second toast has high priority too. New: "errors do not
+wait behind other toasts" in `toast/toast.test.tsx`; "admit" in `toast/toast-queue.test.ts`; "an error over the
+limit …" in `toast/toast.browser.test.tsx`.

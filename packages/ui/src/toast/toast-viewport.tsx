@@ -41,7 +41,7 @@ import type { ToastViewportContextValue } from "./toast-context.js";
 import { DEFAULT_HOTKEY, regionLabel } from "./toast-hotkey.js";
 import { clearToastTimers, syncToastTimers } from "./toast-timers.js";
 import type { ToastTimer } from "./toast-timers.js";
-import { applyCommands, makeEntry, partition, withFlags } from "./toast-queue.js";
+import { admit, applyCommands, isUrgent, makeEntry, partition, withFlags } from "./toast-queue.js";
 import type { Entry } from "./toast-queue.js";
 import { useModalPortalHost } from "./use-modal-portal-host.js";
 import { useToastAnnouncements } from "./use-toast-announcements.js";
@@ -87,7 +87,9 @@ export interface ToastViewportProps extends Omit<
    */
   manager?: ToastManager;
   /**
-   * Toasts rendered at once; further ones wait in order (never dropped).
+   * Toasts rendered at once; further ones wait in order (never dropped). Toasts with
+   * `type: "error"` or `priority: "high"` do not wait behind the others: as many of them again
+   * are rendered next to those.
    *
    * @defaultValue `3`
    */
@@ -195,8 +197,8 @@ export function ToastViewport({
   const latest = useLatest({ limit, duration, hotkey, announce });
 
   const write = (next: readonly Entry[]): void => {
-    entriesRef.current = next;
-    setEntries(next);
+    entriesRef.current = admit(next, latest.current.limit);
+    setEntries(entriesRef.current);
   };
 
   // --- Timers (design 6) ----------------------------------------------------------------------
@@ -273,7 +275,13 @@ export function ToastViewport({
       lastAnnouncedRef.current.delete(id);
       exitBaselines.current.delete(id);
     }
-    if (result.added) addedSinceEffect.current = true;
+    // An urgent toast that an update brings out of the queue is as new as an added one.
+    const waited = (e: Entry): boolean => !e.shown && !e.ending;
+    const waiting = new Set(entriesRef.current.filter(waited).map((e) => e.options.id));
+    const appears = (e: Entry): boolean => isUrgent(e) && e.shown && waiting.has(e.options.id);
+    if (result.added || admit(result.next, latest.current.limit).some(appears)) {
+      addedSinceEffect.current = true;
+    }
     if (isDev) {
       for (const id of result.missing) {
         console.warn(`toast.update: no toast with id "${id}"; the update is ignored.`);
@@ -470,6 +478,8 @@ export function ToastViewport({
     if (current.length === 0 && pauses.holding("hover")) setPause("hover", false);
     addedSinceEffect.current = false;
 
+    // A larger `limit` gave out places in the render: written down, so that they are kept.
+    if (admit(current, latest.current.limit) !== current) write(current);
     const { visible, queued } = partition(current, latest.current.limit);
     // Queued toasts are announced on add (design 5); visible ones announce from their Root
     // once their content committed.
