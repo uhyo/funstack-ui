@@ -400,6 +400,40 @@ import { archive } from "./actions"; // "use server"
       </p>
 
       <h3 id="recipes">Recipes</h3>
+      <h4 id="exclusive">Buttons that exclude each other</h4>
+      <p>
+        A Button ignores only its own second click. If two buttons change the same thing, disable
+        the others while one runs. Keep the name of the running button in{" "}
+        <a href="/concepts/action-props#held-local-state">
+          <code>useOptimistic</code>
+        </a>
+        , so that the others are disabled at once, and enabled again when the action has ended or
+        failed:
+      </p>
+      <CodeBlock>{`const [running, setRunning] = useOptimistic<"arrive" | "done" | null>(null);
+
+<Button
+  disabled={running === "done"}
+  action={async () => {
+    setRunning("arrive");
+    await markArrived(ids);
+  }}
+>
+  Mark arrived
+</Button>
+<Button
+  disabled={running === "arrive"}
+  action={async () => {
+    setRunning("done");
+    await markDone(ids);
+  }}
+>
+  Mark done
+</Button>`}</CodeBlock>
+      <p>
+        If an action of another component is pending, the others stay disabled until that one has
+        ended too.
+      </p>
       <h4>Composition</h4>
       <Example file="ButtonCompose.tsx">
         <ButtonCompose />

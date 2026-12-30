@@ -144,6 +144,37 @@ export function ComboboxPage() {
           If it rejects, the error goes to <code>reportError</code>.
         </p>
       </Callout>
+      <h4 id="debounce">Fewer requests while the user types</h4>
+      <p>
+        The library makes the <code>query</code>, so do not delay it with a second state. Enter
+        could then pick from old results. Delay the request, in the function that fills your cache.
+        A newer search replaces the one that still waits:
+      </p>
+      <CodeBlock>{`const cache = new Map<string, Promise<Country[]>>();
+let waiting: { query: string; timer: ReturnType<typeof setTimeout> } | undefined;
+
+function searchCountries(query: string) {
+  let promise = cache.get(query);
+  if (promise === undefined) {
+    if (waiting !== undefined) {
+      clearTimeout(waiting.timer);
+      cache.delete(waiting.query);
+    }
+    promise = new Promise<Country[]>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiting = undefined;
+        fetchCountries(query).then(resolve, reject);
+      }, 250);
+      waiting = { query, timer };
+    });
+    cache.set(query, promise);
+  }
+  return promise;
+}`}</CodeBlock>
+      <p>
+        Two Comboboxes on one page each need their own <code>waiting</code>. For a search field of
+        your own, see <a href="/concepts/pending-and-optimistic#search">Debounce</a>.
+      </p>
       <h4 id="accepting">Accepting an option</h4>
       <p>
         When the user presses Enter on an option or clicks it, three things happen at once. The text
@@ -441,7 +472,7 @@ if (shownLocale !== locale) {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ComboboxValueChangeDetails>; in multiple mode ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              'Called when the user picks an option, enters a custom value or presses Clear, and for a form reset. Runs in the Root\'s transition, with `data-pending` on the Input. If it rejects, or if you do not [adopt](/concepts/action-props#adopt) the value in controlled mode, the text and the selection go back. The listbox closes at once, unless there is an `openChangeAction` ([Accepting an option](#accepting)). After an `await`, set your state inside `startTransition`. With `selectionMode="multiple"`, it is called for every change, and a rejection undoes only that change. Its type is then `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`. May be a Server Function. ' +
+              'Called when the user picks an option, enters a custom value or presses Clear, and for a form reset. Runs in the Root\'s transition, with `data-pending` on the Input. If it rejects, or if you do not [adopt](/concepts/action-props#adopt) the value in controlled mode, the text and the selection go back. The listbox closes at once, unless there is an `openChangeAction` ([Accepting an option](#accepting)). With `selectionMode="multiple"`, it is called for every change, and a rejection undoes only that change. Its type is then `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {
@@ -1270,6 +1301,10 @@ if (shownLocale !== locale) {
         You can offer a last option that creates a record from the text. Give the option a value of
         its own, such as <code>new:Zed</code>, and a text that differs from the name, such as{" "}
         <code>Create “Zed”</code>.
+      </p>
+      <p>
+        <strong>Render it last.</strong> Rendered first, it wins over the matches, and Enter creates
+        a record instead of picking the first match.
       </p>
       <p>
         In <code>valueChangeAction</code>, create the record. Then set <code>value</code> to its id

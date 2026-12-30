@@ -15,12 +15,12 @@ Requirements: `react` and `react-dom` `>=19.3.0`, ESM, the latest stable Chrome/
 
 1. A prop named `action` or `fooAction` is called when the user acts. Set state in it, or `await` a save.
 2. While it runs, the component shows the new value and `data-pending`. Its content stays until the new content has loaded.
-3. If it throws, the component goes back, typed text stays, and the error goes to `ActionErrorProvider`. Render one at the root of your app, and show a toast there. A caught error counts as success: to show your own message, catch the error and call `details.reject()`.
-4. One control makes one call at a time. A button or form ignores a repeat. Elsewhere a newer value waits, so `await save(next); setValue(next);` is right as written.
-5. Compute new state from the current state with a function: `setTags((tags) => tags.filter(…))`. Give a control or form that switches to another record `key={item.id}`.
+3. If it throws, the component goes back, typed text stays, and the error goes to `ActionErrorProvider`. Render one at the root, and show a toast there. A caught error counts as success: to show your own message, catch the error and call `details.reject()`.
+4. One control makes one call at a time. A button or form ignores a repeat. Elsewhere a newer value waits, so `await save(next); setValue(next);` is right.
+5. Compute new state with a function: `setTags((tags) => tags.filter(…))`. Give a control or form that switches to another record `key={item.id}`.
 6. Control an overlay with `open` and `openChangeAction={setOpen}`.
-7. State that you set before an `await` may show only when the action ends. If it must show at once, do not await the work, or use `useOptimistic`.
-8. After an `await`, wrap state that makes your own content load in `startTransition`.
+7. Only the control itself changes at once. Other UI that reads your state waits for the action, and for content that loads. If that is too late, first set the value in `useOptimistic` too.
+8. Load your own content from `useDeferredValue(query)`, not from `query`: the old content stays meanwhile. To refresh, change a number in the query; do not clear the cache.
 
 `concepts/action-props.md` explains each rule.
 
@@ -62,9 +62,9 @@ import { Toast, toast } from "@funstack/ui/toast";
 6. **Style `[data-disabled]`, not `:disabled`.** A button that is disabled while focused keeps the focus with `aria-disabled`. Select an open Trigger with `[data-open]`, not `[aria-expanded]`.
 7. **Call `details.reject()` before the action settles.** `void save().catch(() => details.reject())` is too late. In a TextField or NumberField, `details.keepDraft(message)` keeps the text and shows the message in the Field. A Server Function passed directly has neither: let it throw.
 8. **`useActionState`**: pass its dispatch only to `Form.Root action` or `Button formAction`. In another action, call it in `startTransition`.
-9. **`errors` of `Form.Root` is for wrong values.** It blocks the submit until the user edits that field. Put a failed request in `error`, shown by `<Form.Error />`. Pass `state.errors` as it is, not a copy. Give every control a `name`. `components/field.md`
+9. **`errors` of `Form.Root` is for what the user can correct.** It blocks a submit of the same values, until the user edits anything in the form. Put a failed request in `error`, shown by `<Form.Error />`. Pass `state.errors` as it is, not a copy. Give every control a `name`. `components/field.md`
 10. **No Error Boundary for failed actions.** It gets rendering errors only.
-11. **Combobox: Enter picks nothing** until an option is active. Pass `autoHighlight`, always for a tag picker with `allowCustomValue`.
+11. **Combobox: Enter picks the first match**, because `autoHighlight` is on by default. In single mode with `allowCustomValue` it is off, and Enter uses the typed text. A tag picker adds the typed text only when no option matches. Pass `autoHighlight={false}` for a list that does not filter by the text. While options load, suspend or render a `Combobox.Status`, or Enter can pick an old one.
 12. **Do not add an action to log.** Wrap the app in `<EventLogProvider onEvent={track}>`. Never put `typedValues` around a Combobox that takes a secret. `concepts/event-log.md`
 13. **Load no data in `openChangeAction`.** Read it with `use()` in the popup's content.
 14. **A Close part with an `action` does nothing before hydration.** For work without JavaScript, use `Dialog.Form` with a Server Function.

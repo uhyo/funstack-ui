@@ -5,6 +5,10 @@ import { sleep } from "./fake-api.js";
 
 const SLOTS = [0, 1, 2, 3, 4, 5];
 
+// The focus would be lost with the field, so the text that replaces it takes the focus. Defined
+// here, because a new function at each render would take the focus again.
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 // A pretend server check. A wrong code is not an error: it resolves with a message.
 async function checkCode(code: string): Promise<{ ok: true } | { ok: false; message: string }> {
   await sleep(900);
@@ -25,20 +29,9 @@ export function OTPFieldVerify() {
 
   if (verified) {
     return (
-      <div className="demo-otp-done">
-        <p className="demo-readout">Verified. Welcome back.</p>
-        <button
-          type="button"
-          className="demo-button"
-          onClick={() => {
-            setVerified(false);
-            current.current = "";
-            setCode("");
-          }}
-        >
-          Start over
-        </button>
-      </div>
+      <p className="demo-readout" tabIndex={-1} ref={focusOnMount}>
+        Verified. Welcome back.
+      </p>
     );
   }
 

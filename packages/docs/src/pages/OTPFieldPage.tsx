@@ -113,6 +113,10 @@ import { Separator } from "@funstack/ui/separator";
           <strong>To clear the field after a wrong code</strong>, control the text, and call{" "}
           <code>{'setCode("")'}</code> in the action after its <code>await</code>.
         </li>
+        <li>
+          <strong>If the check itself fails</strong>, the complete code stays. See{" "}
+          <a href="#retry">Trying again after a failed check</a>.
+        </li>
       </ul>
 
       <h4>Which characters are kept</h4>
@@ -484,6 +488,41 @@ import { Separator } from "@funstack/ui/separator";
       </ul>
 
       <h3 id="recipes">Recipes</h3>
+      <h4 id="retry">Trying again after a failed check</h4>
+      <p>
+        If <code>completeAction</code> throws, for example because the network is down, the user
+        sees your error toast, and the complete code stays. It is sent again only after an edit.
+        Show a button that sends the same code:
+      </p>
+      <CodeBlock>{`const [failed, setFailed] = useState<string | null>(null);
+
+<OTPField.Root
+  length={6}
+  value={code}
+  onValueChange={setCode}
+  completeAction={async (entered) => {
+    try {
+      await check(entered);
+    } catch (error) {
+      setFailed(entered);
+      throw error; // the ActionErrorProvider tells the user
+    }
+  }}
+>
+  …
+</OTPField.Root>
+{failed !== null && failed === code && (
+  <Button action={() => check(code)}>Try again</Button>
+)}`}</CodeBlock>
+      <h4 id="focus-after">Focus when the field goes away</h4>
+      <p>
+        If other content replaces the field after a correct code, the focus is lost with the field.
+        Move it to the new content, as in the first example on this page:
+      </p>
+      <CodeBlock>{`// Outside the component: a new function at each render would take the focus again.
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
+if (verified) return <p tabIndex={-1} ref={focusOnMount}>Verified. Welcome back.</p>;`}</CodeBlock>
       <h4 id="auto-submit">Auto-submit inside a Form</h4>
       <Example file="OTPFieldAutoSubmit.tsx" css="otp-field.css">
         <OTPFieldAutoSubmit />

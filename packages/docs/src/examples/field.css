@@ -132,3 +132,15 @@
     transition: none;
   }
 }
+
+/* A message box: the status of each message is next to its text. */
+.demo-chat {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-chat [data-status="sending"] {
+  opacity: 0.6;
+}

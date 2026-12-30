@@ -5,6 +5,7 @@ import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { FieldAddress } from "../examples/FieldAddress.js";
+import { FieldChat } from "../examples/FieldChat.js";
 import { FieldControls } from "../examples/FieldControls.js";
 import { FieldNewTask } from "../examples/FieldNewTask.js";
 import { FieldSignUp } from "../examples/FieldSignUp.js";
@@ -942,6 +943,36 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
       </p>
 
       <h3 id="recipes">Recipes</h3>
+      <h4 id="message-box">A message box that sends several messages quickly</h4>
+      <Example file="FieldChat.tsx" css="field.css">
+        <FieldChat />
+      </Example>
+      <p>
+        A form keeps its text until the submission has ended, so in a chat the next message would be
+        typed behind the last one. The Form already sends the messages in order. Add this:
+      </p>
+      <ul>
+        <li>
+          <strong>Clear the field when the user submits</strong>, in an <code>onSubmit</code> on the{" "}
+          <code>render</code> element, and add the message to your list there. The Form has its own
+          copy of the data.
+        </li>
+        <li>
+          <strong>
+            Pass <code>{"autoReset={false}"}</code>.
+          </strong>{" "}
+          Otherwise the end of a submission would erase what the user types meanwhile.
+        </li>
+        <li>
+          <strong>Give each message an id in a hidden input.</strong> Otherwise the same text sent
+          twice counts as a double click. A real double click sends nothing, because the field is{" "}
+          <code>required</code> and empty.
+        </li>
+        <li>
+          <strong>Show a failure at its message</strong>, because the field already has the next
+          text.
+        </li>
+      </ul>
       <h4>FUNSTACK controls in a Field</h4>
       <Example file="FieldControls.tsx" css="field.css">
         <FieldControls />

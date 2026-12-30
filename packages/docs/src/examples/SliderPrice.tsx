@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useDeferredValue, useState } from "react";
 import { Slider } from "@funstack/ui/slider";
 import { sleep } from "./fake-api.js";
 
@@ -30,12 +30,13 @@ function Results({ range: [lo = 0, hi = 0] }: { range: readonly number[] }) {
   );
 }
 
-// Controlled, two thumbs, a live filter. valueChangeAction calls setPrice for every step,
-// before any `await`, so it is a transition update. The results suspend for each range while the old
-// ones stay on screen (dimmed through `pending`), and the thumbs never wait for them. Thumbs
+// Controlled, two thumbs, a live filter. valueChangeAction calls setPrice for every step. The
+// results load from the deferred range: the old ones stay on screen, dimmed, until the new ones are
+// ready, and the thumbs never wait for them. Thumbs
 // cannot cross: each input's native min / max are its neighbour's value plus one step.
 export function SliderPrice() {
   const [price, setPrice] = useState<readonly number[]>([100, 300]);
+  const shown = useDeferredValue(price);
   return (
     <Slider.Root
       className="demo-slider"
@@ -60,9 +61,12 @@ export function SliderPrice() {
             <Slider.Thumb index={0} aria-label="Minimum price" className="demo-slider-thumb" />
             <Slider.Thumb index={1} aria-label="Maximum price" className="demo-slider-thumb" />
           </Slider.Track>
-          <p className="demo-slider-results" data-stale={pending ? "" : undefined}>
+          <p
+            className="demo-slider-results"
+            data-stale={pending || shown !== price ? "" : undefined}
+          >
             <Suspense fallback="Searching…">
-              <Results range={price} />
+              <Results range={shown} />
             </Suspense>
           </p>
         </>

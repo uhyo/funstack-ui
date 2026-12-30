@@ -105,6 +105,75 @@ export function PendingOptimisticPage() {
         For a boundary that is still loading its server HTML, see{" "}
         <a href="/concepts/server-components#late-hydration">Boundaries that hydrate late</a>.
       </p>
+      <h4 id="stale-content">Your own content: keep the old and mark it stale</h4>
+      <p>
+        Content of your own can load from your state too, such as a table below a filter. To keep
+        the old rows until the new ones are ready, read the state through{" "}
+        <a href="https://react.dev/reference/react/useDeferredValue">
+          <code>useDeferredValue</code>
+        </a>
+        , above the <code>{"<Suspense>"}</code>. The rows are stale while the two values differ:
+      </p>
+      <CodeBlock>{`const shown = useDeferredValue(query);
+
+<div className="results" data-stale={shown !== query ? "" : undefined}>
+  <Suspense fallback={<RowsSkeleton />}>
+    <Rows query={shown} />
+  </Suspense>
+</div>`}</CodeBlock>
+      <CodeBlock language="css">{`.results[data-stale] { opacity: 0.6; transition: opacity 150ms 150ms; }`}</CodeBlock>
+      <ul>
+        <li>
+          <strong>
+            Call the hook above the <code>{"<Suspense>"}</code>
+          </strong>
+          , in a component that stays on screen while the content loads.
+        </li>
+        <li>
+          <strong>
+            A <code>key</code> must use the deferred value too
+          </strong>
+          , as in <code>{"key={shown}"}</code>. With <code>{"key={query}"}</code>, the fallback
+          shows.
+        </li>
+        <li>
+          <strong>To load the same content again, change a number in the query.</strong> The number
+          must also be part of the key of your cache, so that the old entry stays:
+        </li>
+      </ul>
+      <CodeBlock>{`const [query, setQuery] = useState({ status: "open", version: 0 });
+const shown = useDeferredValue(query);
+
+<Button action={() => setQuery((q) => ({ ...q, version: q.version + 1 }))}>Refresh</Button>`}</CodeBlock>
+      <p>
+        <strong>Do not clear the cache to refresh.</strong> The old content needs its entry until
+        the new content is ready. If your cache can only be cleared, the fallback may appear.{" "}
+        <code>startTransition</code> around the clearing and the state change avoids it only if
+        nothing else renders the content in the meantime.
+      </p>
+      <h4 id="search">A search field that asks the server: debounce</h4>
+      <p>
+        Wait until the user stops typing, and then change the query. The text itself changes at
+        once. Compare with the text, so that the old rows are stale from the first key. In a
+        Combobox, <a href="/components/combobox#debounce">delay the request</a> instead.
+      </p>
+      <CodeBlock>{`const [text, setText] = useState("");
+const [query, setQuery] = useState("");
+const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+const shown = useDeferredValue(query);
+const stale = shown !== text;
+
+<input
+  type="search"
+  aria-label="Search"
+  value={text}
+  onChange={(event) => {
+    const next = event.target.value;
+    setText(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setQuery(next), 250);
+  }}
+/>`}</CodeBlock>
       <h4 id="fallback">Showing a fallback instead</h4>
       <p>
         To open at once and show a skeleton, put a <code>{"<Suspense>"}</code> inside the content

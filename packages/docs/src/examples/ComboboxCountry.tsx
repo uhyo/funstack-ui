@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, startTransition, use, useState } from "react";
+import { Suspense, use, useState } from "react";
 import { Combobox } from "@funstack/ui/combobox";
 import { fakeSave, sleep } from "./fake-api.js";
 
@@ -64,7 +64,7 @@ export function ComboboxCountry() {
       <Combobox.Root
         valueChangeAction={async (next) => {
           await fakeSave(`country ${next}`, { fail });
-          startTransition(() => setCountry(next));
+          setCountry(next);
         }}
       >
         <Combobox.Label>Country</Combobox.Label>
