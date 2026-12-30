@@ -205,6 +205,8 @@ export interface ToastListener {
 export interface RetainedToast {
   readonly options: ToastOptions & { readonly id: string };
   readonly pending: boolean;
+  /** It was visible: the next Viewport shows it too (design 8). */
+  readonly shown: boolean;
   /**
    * The text last announced for it (`null`: silenced), so the next Viewport does not announce
    * it again; `undefined` when nothing was announced yet.

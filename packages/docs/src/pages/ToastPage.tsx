@@ -104,7 +104,12 @@ toast({ title: "Link copied" });`}</CodeBlock>
         <code>{'priority: "high"'}</code> shows at once, next to the visible ones. This is also true
         for a waiting toast that becomes one, for example when the promise of{" "}
         <code>toast.promise</code> rejects. The Viewport shows up to <code>limit</code> of these
-        toasts in addition to the others, so leave room for twice the <code>limit</code>.
+        toasts in addition to the others.
+      </p>
+      <p>
+        So leave room for twice the <code>limit</code>. On a phone, give the Viewport a maximum
+        height and let it scroll, as in <code>toast.css</code> above. The newest toast stays in
+        view, and a toast that gets the focus scrolls into view.
       </p>
 
       <h4>Promise toasts</h4>

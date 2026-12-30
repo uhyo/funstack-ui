@@ -540,14 +540,15 @@ choice, is a menu accelerator on Windows.
   visible at once, also when `limit` others are showing: errors reach users as toasts
   (`ActionErrorProvider`), and persistent Undo toasts would hide one for as long as they stay. No
   visible toast is removed or hidden for it. `limit` bounds the urgent ones too, counted apart, so at
-  most `2 × limit` open toasts show; an urgent toast beyond that waits, in order. `priority: "high"`
+  most `2 × limit` open toasts show (the region of the starter stylesheet scrolls, 10.4); an urgent toast beyond that waits, in order. `priority: "high"`
   belongs to the rule because such a toast interrupts a screen reader the moment it is added: what
   was just spoken must be there to see and to reach with the hotkey. `type` stays free-form otherwise.
 - **A place is kept until the toast closes** (`admit`, `toast-queue.ts`). An update that makes a
   waiting toast urgent (`toast.update`, the `error` of `toast.promise`) shows it at once, and the
   region re-raises as for an added toast (4.2). An update that changes the kind of a visible
   toast hides nothing: it counts as its new kind from then on, so one kind can be over its `limit`,
-  and nothing of that kind is let in until it is below. Nor does a smaller `limit` hide a toast.
+  and nothing of that kind is let in until it is below. Nor does a smaller `limit` hide a toast, and a
+  Viewport that takes over the toasts of another (section 14 item 11) shows the ones that were visible.
 - Everything else follows from being visible: the timer starts then (section 6), the hotkey goes to
   the newest visible toast, the text is announced once (section 5: from the Root for a toast that
   shows on add, as an update for one that waited, and not again when only its `type` changed). The DOM
@@ -722,12 +723,17 @@ Two things were considered and deferred, recorded so they are not re-derived:
 
 ```css
 .toasts {
-  position: fixed; inset: auto 1rem 1rem auto; margin: 0; padding: 0; border: 0;
-  pointer-events: none;            /* the region's box never blocks the page */
+  position: fixed; inset: auto 0 0 auto; margin: 0; padding: .5rem 1rem 1rem; border: 0;
+  background: transparent; pointer-events: none;   /* the region's box never blocks the page */
+  max-block-size: 50dvh; overflow: hidden auto; overscroll-behavior: contain;
 }
+@media (width < 40rem) or (height < 30rem) { .toasts { max-block-size: max(33dvh, 11.5rem); } }
 /* `display` only while shown: on `.toasts` it would show the empty region (conventions 9.5). */
-.toasts:popover-open { display: flex; flex-direction: column-reverse; gap: .5rem; } /* newest at the bottom */
-.toast { pointer-events: auto; padding: 1rem; border-radius: .5rem; background: Canvas; color: CanvasText;
+/* One child, a `div.stack` around the toasts (newest last): a reversed box starts scrolled to its end, so a new
+   toast is in view. The padding is inside the scroller, which would cut off shadows and the focus ring. */
+.toasts:popover-open { display: flex; flex-direction: column-reverse; }
+.stack { flex: none; display: flex; flex-direction: column; gap: .5rem; }
+.toast { scroll-margin-block: .5rem; pointer-events: auto; padding: 1rem; border-radius: .5rem; background: Canvas; color: CanvasText;
          box-shadow: 0 .5rem 2rem rgb(0 0 0 / .2); transition: opacity 200ms, translate 200ms; }
 @starting-style { .toast { opacity: 0; translate: 0 1rem; } }
 .toast[data-ending] { opacity: 0; translate: 0 1rem; }

@@ -21,10 +21,10 @@ export function AppRoot({ children }: { children: ReactNode }) {
       {children}
       <Toast.Viewport className="demo-toasts">
         {({ toasts, queued }) => (
-          <>
+          <div className="demo-toast-stack">
             {toasts.map(renderToast)}
             {queued > 0 && <p className="demo-toast-queued">+{queued} more</p>}
-          </>
+          </div>
         )}
       </Toast.Viewport>
     </ActionErrorProvider>

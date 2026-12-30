@@ -317,7 +317,12 @@ export function ToastViewport({
     }
     write(
       toasts.map((t) =>
-        makeEntry(t.options, { promisePending: t.pending, actionPending: false, ending: false }),
+        makeEntry(t.options, {
+          promisePending: t.pending,
+          actionPending: false,
+          ending: false,
+          shown: t.shown,
+        }),
       ),
     );
     addedSinceEffect.current = true;
@@ -330,6 +335,7 @@ export function ToastViewport({
       .map((e) => ({
         options: e.options,
         pending: e.promisePending,
+        shown: e.shown,
         announced: announced.has(e.options.id) ? announced.get(e.options.id) : undefined,
       }));
   };

@@ -545,6 +545,22 @@ describe("Toast", () => {
         expect(shown()).toEqual([]);
       });
 
+      it("a new Viewport shows the toasts that were visible", async () => {
+        const ui = (key: string) => <Harness key={key} manager={manager} list={list} />;
+        const { rerender } = render(ui("one"));
+        const ids = await call(() =>
+          ["A", "B", "C", "Waiting", "Failed"].map((title) =>
+            manager({ title, type: title === "Failed" ? "error" : undefined }),
+          ),
+        );
+        await call(() => manager.update(ids[4]!, { type: "success", title: "Synced" }));
+        expect(shown()).toEqual(["A", "B", "C", "Synced"]);
+        rerender(ui("two"));
+        await flushMicrotasks(2);
+        expect(shown()).toEqual(["A", "B", "C", "Synced"]);
+        expect(state.queued).toBe(1);
+      });
+
       it("a changed `limit` hides no toast; a larger one shows more", async () => {
         const { rerender } = render(<Harness manager={manager} limit={2} list={list} />);
         await call(() => ["A", "B", "C", "D"].forEach((title) => manager({ title })));
