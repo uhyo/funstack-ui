@@ -1,6 +1,7 @@
 "use client";
 import { useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import { onFocusLeftDocument } from "../internal/focus-leave.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
@@ -133,13 +134,22 @@ export function NavigationMenuItem({
   });
   const { mode, popupRef, intended, hiddenBeforeToggle, requestClose, recordCloseIntent } = context;
 
-  // The focus-leave close (design 3.2, Menu's Tab rule on the `li`). A null `relatedTarget`
-  // (window blur, a removed element) closes nothing.
+  // The focus-leave close (design 3.2, Menu's Tab rule on the `li`). Without a
+  // `relatedTarget` only when the focus left the document (Tab to the browser's UI), not for a
+  // window switch, a removed element or a press on plain text of the panel.
   const ref = useCallback(
     (element: HTMLElement) => {
       const onFocusOut = (event: FocusEvent) => {
         const next = event.relatedTarget;
-        if (!(next instanceof Node) || element.contains(next)) return;
+        if (!(next instanceof Node)) {
+          onFocusLeftDocument(
+            element,
+            (node) => element.contains(node),
+            () => close(event),
+          );
+        } else if (!element.contains(next)) close(event);
+      };
+      const close = (event: FocusEvent) => {
         const popup = popupRef.current;
         const isLibrary = mode === "library";
         // A fact in library mode, named by this event; a DOM-level hide in JS-free mode.
