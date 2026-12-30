@@ -9,6 +9,7 @@ import type {
   ReactNode,
   ViewTransitionClass,
 } from "react";
+import { onFocusLeftDocument } from "../internal/focus-leave.js";
 import { FLIP_INLINE } from "../internal/overlay/anchor-position.js";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
 import { CSPContext } from "../internal/csp-context.js";
@@ -380,14 +381,16 @@ export function MenuPopup({
 
   // Tab / Shift+Tab or any focus move out of the tree closes the whole stack at once (design
   // 2.2): submenus are DOM descendants of the top-level popup, the Trigger is outside on purpose.
-  // A null `relatedTarget` (window blur, a removed element) closes nothing.
+  // No `relatedTarget`: only when the focus left the document (Tab to the browser's UI), not for a
+  // window switch or a removed element.
   const onBlur = (event: FocusEvent<HTMLElement>) => {
     if (submenu) return;
     const popup = event.currentTarget;
-    const next = event.relatedTarget;
-    if (!(next instanceof Node) || popup.contains(next)) return;
+    const { nativeEvent, relatedTarget: next } = event;
     // The `focusout` is the close's cause: `details.event` of the fact (conventions 3.9.6).
-    dismissShown(popup, popover, event.nativeEvent);
+    const left = () => dismissShown(popup, popover, nativeEvent);
+    if (!(next instanceof Node)) onFocusLeftDocument(popup, (node) => popup.contains(node), left);
+    else if (!popup.contains(next)) left();
   };
 
   // A press on non-item space (padding, a Separator, a GroupLabel) would focus the popup itself

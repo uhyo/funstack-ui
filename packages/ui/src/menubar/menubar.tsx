@@ -7,6 +7,7 @@ import type {
   KeyboardEvent,
   ReactNode,
 } from "react";
+import { onFocusLeftDocument } from "../internal/focus-leave.js";
 import { focusWithRing, isPlainKey } from "../internal/arrow-keys.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { isEscapeRequest } from "../internal/escape-key.js";
@@ -207,14 +208,18 @@ export function Menubar({
   };
 
   // Focus leaving the bar (its popups are DOM descendants, so focus in a menu is inside) hides a
-  // menu still shown and supersedes a pending open (design 4). A null `relatedTarget` (window
-  // blur, a removed element) closes nothing.
+  // menu still shown and supersedes a pending open (design 4). Without a
+  // `relatedTarget` only when the focus left the document (Tab to the browser's UI), not for a
+  // window switch or a removed element.
   const onBlur = (event: FocusEvent<HTMLElement>) => {
     roving.onBlur(event);
     if (held.current !== null && event.target === held.current.trigger) held.current = null;
-    const next = event.relatedTarget;
-    if (!(next instanceof Node) || event.currentTarget.contains(next)) return;
-    for (const menu of registry.current.values()) closeMenu(menu, event.nativeEvent);
+    const { currentTarget: bar, nativeEvent, relatedTarget: next } = event;
+    const left = (): void => {
+      for (const menu of registry.current.values()) closeMenu(menu, nativeEvent);
+    };
+    if (!(next instanceof Node)) onFocusLeftDocument(bar, (node) => bar.contains(node), left);
+    else if (!bar.contains(next)) left();
   };
 
   const element = useRender<ComponentPropsWithRef<"div">, MenubarState>({
