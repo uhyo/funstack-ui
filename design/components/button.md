@@ -427,7 +427,8 @@ programmatic `.click()`, the click an implicit form submission sends to the defa
 - moves no focus: the default action of its primary-button `mousedown` is cancelled (conventions
   2.5.1), so the focus stays in the field that the action moved it to. That also starts no text
   selection and no drag from the pending Button; a selection elsewhere stays. A tap does the same.
-  Enter and Space need nothing: they reach the Button only while it has the focus.
+  Enter and Space need nothing: they reach the Button only while it has the focus. The field that is in
+  use is not left either, so a TextField or NumberField saves what was typed when the user does leave it.
 
 The guard reads **one** thing: the **counter of unsettled promises in a ref** inside
 `useActionTrigger`, incremented synchronously when the action returns a promise and decremented

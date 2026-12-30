@@ -1603,8 +1603,9 @@ prop again.** What happens to an act of the user in that time depends on what th
    **A failed change leaves the screen at that moment**, for every value, also while an unrelated action, or
    an async transition of the app that the library cannot see, is pending: the next change is built on what
    is shown, and a Toggle's next press asks for the opposite of it. Then shows what is left: a newer change that waits, else the
-   last one that did not fail, else the value. The undo comes before the report, so no message is on
-   screen before it. **The exception is a text that is kept** (2.4.2: TextField and NumberField, a commit that threw,
+   last one that did not fail, else the value. The undo is rendered before the browser handles the next
+   event, so no press is built on a refused value. It is made before the report but rendered after `onError` returns:
+   what `onError` renders never shows before it, but an `alert()` opens over the refused value. **The exception is a text that is kept** (2.4.2: TextField and NumberField, a commit that threw,
    rejected or called `keepDraft()`): the field puts it back as its draft in the commit that ends the transition,
    and shows the same text until then.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A

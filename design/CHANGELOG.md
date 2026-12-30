@@ -27353,6 +27353,8 @@ focus back to the pending Button, and when the message was sent the Button went 
 - For every part with that guard: `Button`, the Close parts with an `action`, `AlertDialog.Action`, `Menu.Item` and
   `Toast.Action`. Not for `Form.Submit`, where only the submission can tell a duplicate from changed data, nor for a
   plain disabled part.
+- **For app developers**: an ignored press no longer blurs the field in use. Text typed in a TextField or
+  NumberField is then committed later, when the user really leaves the field, and not by that press.
 - Not decided here: what gets the focus when a Button that has it is removed.
 
 New rows: `pending-press-focus.browser.test.tsx`, "ignoresNow: the press" in `render-element.test.tsx`.
@@ -27367,9 +27369,19 @@ failed Toggle, Switch, Checkbox, Collapsible, exclusive Accordion or ToggleGroup
 Listbox, Combobox, Tree or Grid, Grid sort, menu radio or checkbox item kept the refused value on screen, and the next press of a Toggle
 asked for the opposite. The option `undoAtOnce` is gone: it is the rule. The exception is a text that is kept (2.4.2).
 
-- **The undo comes before the report** (it was after it), so an `onError` that blocks or flushes shows no message over the refused value.
+- **The undo is made before the report** (it was after it), so a message that `onError` renders is not on screen before it. It is
+  rendered when `onError` has returned: an `alert()` or `confirm()` there still opens over the refused value. The library does not
+  flush for it; the docs say to show a toast.
+- **No press between a failure and its undo.** The undo was rendered in a task of React's, some
+  milliseconds after the failure, and a press before it was built on the refused value: the `next` of a CheckboxGroup had the
+  item that had just failed, and was saved with it, while the screen did not show it. Every set and every value that depends on the
+  current one had it (Toggle, Checkbox, overlays), controlled and uncontrolled. The undo is
+  now rendered in a microtask of the failure (internal-hooks.md 3.4, `useUndoRender`), so no event comes between.
 - **Slider and NumberField**, controlled: the value that the gesture reached covered the parent's until nothing was
   pending. It is given up when the commit fails. The same with `valueChangeAction` alone, when the last step fails.
+- **A Slider commit that fails while the next gesture is open** (both modes): that gesture, ended on the failed value, sent nothing and left
+  the value on screen. Its end is now compared with the saved value (slider.md 2.4). Uncontrolled, the failure also took the thumb
+  from a drag that had moved it; the drag keeps it.
 - **Two wrong results, older than this change**, found by the extended model. An act that succeeded and is held by a
   pending action, then one that fails: Combobox wrote the text of the value before both, and kept it (the value was C, the text
   B); Slider went back to the value before both, and told it to `valueChangeAction`.
@@ -27377,4 +27389,5 @@ asked for the opposite. The option `undoAtOnce` is gone: it is the rule. The exc
 
 Row changed: `listbox-hydration.test.tsx` "a rejected pick rolls back once the boundary hydrated" (now "at once", as the Tree's).
 `turns-model.test.tsx` now checks a single value after a failure too. New: `failed-change.test.tsx`
-(21 rows of controls, directed rows and a random model).
+(21 rows of controls, directed rows and a random model), `press-after-failure.browser.test.tsx`
+(14 controls, a press in the first task after the failure) and `slider-failed-commit.test.tsx`.

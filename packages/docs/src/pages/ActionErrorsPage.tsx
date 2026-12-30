@@ -107,7 +107,9 @@ export function ActionErrorsPage() {
       <p>
         <code>onError(error, info)</code> is called once for each action that failed. It runs
         outside render and outside any transition, so <code>toast()</code> and a plain{" "}
-        <code>setState</code> work in it.
+        <code>setState</code> work in it. Show a toast, not <code>alert()</code>: the component goes
+        back only after <code>onError</code> returns, so an <code>alert()</code> opens over the
+        refused value.
       </p>
       <CodeBlock language="typescript">{`interface ActionErrorInfo {
   /** The component whose action failed: "Menu", "Toggle", "Form". */

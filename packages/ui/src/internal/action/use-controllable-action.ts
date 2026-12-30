@@ -31,6 +31,7 @@ import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { usePatches } from "./use-patches.js";
+import { useUndoRender } from "./use-undo-render.js";
 import { useTurns } from "./use-turns.js";
 import { useModeWarnings } from "../use-dev-warning.js";
 import { arraysEqual, setsEqual } from "../value-set.js";
@@ -639,12 +640,18 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [props, inEffect],
   );
 
-  /** The change leaves the screen in an urgent render. */
-  const takeOut = useCallback((change: Change<T, Details>): void => {
-    change.out = true;
-    // Always: an async transition of the app holds the end of the owner's, and cannot be seen.
-    afterScope(() => setTypeTick((tick) => tick + 1));
-  }, []);
+  const renderUndo = useUndoRender();
+  /**
+   * The change leaves the screen before the next task, so no press can be built on it. Rendered
+   * always: an async transition of the app holds the end of the owner's, and cannot be seen.
+   */
+  const takeOut = useCallback(
+    (change: Change<T, Details>): void => {
+      change.out = true;
+      afterScope(renderUndo);
+    },
+    [renderUndo],
+  );
   const resolvedValue = useCallback(
     (): T => (props.current.isControlled ? props.current.committed : settledValue.current),
     [props],
@@ -779,7 +786,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         // back as its draft when the transition ends, and the characters must not change between
         // (2.4.2 item 4).
         if (!keptDraft) takeOut(change);
-        // After the undo, so that no message is on screen before it.
+        // After the undo: a message that `onError` renders is not on screen before it.
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
         over(before);

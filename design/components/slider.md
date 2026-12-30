@@ -305,7 +305,7 @@ A gesture records the shown value it began at:
 - Dispatches nothing when no gesture was open (a trailing native `change`) or the reached value
   equals the value the gesture began at (a drag out and back).
 - From a kept value (2.3) the comparison is with the saved value, not with the value the gesture
-  began at.
+  began at. The same when the commit that the gesture began on has failed since.
 - An invalid value dispatches nothing and is kept (2.3).
 - Otherwise sets `pendingThumb` and dispatches `fromArray(reached)` through
   `useControllableAction` with `{ reason, thumb }`.
@@ -315,7 +315,9 @@ The commit's wrapped action, as Combobox wraps its value action: it awaits
 once (`await undefined`, which leaves the transition, conventions 2.6), runs
 `step(resolved, null, "dismiss", undefined)` and rethrows. `resolved` is the value with every commit that succeeded, also
 one whose write another pending action still holds. In controlled mode `live` is given up instead, so the parent's value
-shows at once (conventions 2.5 rule 7), unless a newer gesture is moving it. A controlled Root with
+shows at once (conventions 2.5 rule 7). In both modes a newer gesture that is open keeps what it shows, and its end decides:
+what it reached is compared with the saved value, not with the failed one it began at (so a drag that ends on the failed
+value asks for it again), and a press that moved nothing asks for nothing and gives the saved value back. A controlled Root with
 `valueChangeAction` alone does the same when the call for the last step of the gesture fails.
 
 The `"dismiss"` step exists so that a `valueChangeAction` consumer whose preview followed the
