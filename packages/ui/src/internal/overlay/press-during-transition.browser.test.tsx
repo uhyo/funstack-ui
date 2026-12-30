@@ -387,8 +387,10 @@ describe("a press on an open popup while something else animates (#333)", () => 
       void transition.finished.then(finished);
       await animating();
       const presses = recordPresses();
+      // Read first: picking it may close the popup.
+      const item = byId("item");
       await mouse.click(...ITEM);
-      if (presses[0] === byId("item")) {
+      if (presses[0] === item) {
         // Firefox: a modal dialog is hit through the app's transition.
         expect(calls.item).toHaveBeenCalledTimes(1);
         await finish();
@@ -412,8 +414,10 @@ describe("a press on an open popup while something else animates (#333)", () => 
       transition.ready.catch(failed);
       await sleep(80);
       const presses = recordPresses();
+      // Read first: picking it may close the popup.
+      const item = byId("item");
       await mouse.click(...ITEM);
-      if (presses[0] === byId("item")) {
+      if (presses[0] === item) {
         await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
         return;
       }
