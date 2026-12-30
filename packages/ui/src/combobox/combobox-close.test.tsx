@@ -985,3 +985,26 @@ describe("Combobox: Escape while an open is on its way", () => {
     expect(onText.mock.lastCall?.[1].reason).toBe("dismiss");
   });
 });
+
+// Design 5.4: with nothing shown there is nothing to hide, but the open must not land behind the
+// user. The keystroke's own open, with the real Tab, is in combobox-auto-highlight.browser.test.tsx.
+it("Combobox: focus leaving while an open is on its way cancels the open", async () => {
+  const opening = deferred();
+  const openAction = vi.fn<OpenAction>((next) => (next ? opening.promise : undefined));
+  const onOpen = vi.fn();
+  render(<Harness root={{ openChangeAction: openAction, onOpenChange: onOpen }} />);
+  const user = setupUser();
+  act(() => input().focus());
+  await user.keyboard("ja");
+  act(() => screen.getByTestId("next").focus());
+  await flushTasks(2);
+  await act(async () => opening.resolve());
+  await flushTasks(2);
+  expect(isOpen()).toBe(false);
+  expect(input()).toHaveAttribute("aria-expanded", "false");
+  const [next, details] = openAction.mock.lastCall!;
+  expect(next).toBe(false);
+  expect(details.reason).toBe("activate");
+  expect(details.event?.type).toBe("focusout");
+  expect(onOpen).not.toHaveBeenCalled();
+});

@@ -17,7 +17,7 @@ import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
-import { dismissShown } from "../internal/overlay/fact-hide.js";
+import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
 import { toggleFromTrigger } from "../internal/overlay/use-popover-trigger.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { createTypeaheadBuffer } from "../internal/typeahead.js";
@@ -416,7 +416,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     popover,
     pendingEdgeRef,
     readOnly,
-    dismiss: (event) => dismissShown(popover.popupRef.current, popover, event),
+    dismiss: (event) => dismissOrCancelOpen(popover.popupRef.current, popover, event),
     surfaceRef: triggerRef,
     leave: (event, hide) => {
       pendingEdgeRef.current = null;

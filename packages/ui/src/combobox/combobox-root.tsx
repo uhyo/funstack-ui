@@ -14,7 +14,7 @@ import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction, chainAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
-import { dismissShown } from "../internal/overlay/fact-hide.js";
+import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -175,7 +175,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     openChangeAction,
     onOpenChange,
     allowCustomValue = false,
-    autoHighlight = true,
+    autoHighlight: autoHighlightProp,
     openOnClick = false,
     loop = false,
     form,
@@ -190,6 +190,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       "Combobox.Root: `selectionMode` changed after mount. Switching between single and " +
         "multiple selection is not supported; the combobox keeps the mode it mounted with.",
   );
+  // Free text in single mode: the text is a value of its own, so Enter keeps it (design 6.5).
+  const autoHighlight = autoHighlightProp ?? (multiple || !allowCustomValue);
   useDevAdvice(
     props.multiple !== undefined,
     isDev && 'Combobox.Root: "multiple" is deprecated. Use selectionMode="multiple".',
@@ -498,9 +500,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   /** `writeCountRef` right after the user's last edit: any other write ends "typed". */
   const typedWrite = useRef(-1);
+  /** The last write to the text was the user's edit (also one that emptied it). */
+  const isEdited = (): boolean => typedWrite.current === writeCountRef.current;
   /** The text is a search the user typed: not blank, a label or a text the app put there. */
-  const isTyped = (): boolean =>
-    typedWrite.current === writeCountRef.current && textRef.current.trim() !== "" && !isLabel;
+  const isTyped = (): boolean => isEdited() && textRef.current.trim() !== "" && !isLabel;
   /**
    * The selection's option while the text is its unedited label (single mode), brought into view:
    * the option that is active when the listbox opens (design 6.5).
@@ -878,6 +881,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   /** The listbox is to be shown, and it or the results for the text are still on their way. */
   const waiting = (): boolean => popover.intended() && (!popover.deferred || unsettled());
   const early: ComboboxEarlyEnter = {
+    opening: () => popover.intended() && !popover.deferred && isEdited(),
     hold: (event) => {
       if (!autoHighlight || !autoArmedRef.current || !isTyped() || !waiting()) return false;
       heldEnter.current = { event, text: textRef.current };
@@ -1003,7 +1007,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     onReadOnly: () => {
       revertText(undefined);
     },
-    dismiss: (event) => dismissShown(popover.popupRef.current, popover, event),
+    dismiss: (event) => dismissOrCancelOpen(popover.popupRef.current, popover, event),
     surfaceRef: inputRef,
     chipsRef,
     leave,
@@ -1037,10 +1041,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       // landed yet) is cancelled by a close request, so it never shows under the chip. A
       // request, not a dismissal (nothing was shown): `openChangeAction(false)` with
       // `"activate"`, as Alt+ArrowUp (design 15.6).
-      const popup = popover.popupRef.current;
-      const shown = popup !== null && isPopoverOpen(popup);
       hideListbox(event);
-      if (!shown && popover.intended()) popover.requestClose(event, "activate");
       focusIn(event);
     },
     focusOut,

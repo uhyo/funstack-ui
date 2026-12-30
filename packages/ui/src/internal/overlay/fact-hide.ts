@@ -53,3 +53,21 @@ export function isOpenStillPending(
   if (hiddenBeforeToggle && root.hiddenBeforeToggle()) return false;
   return !(popup !== null && isSteppedOut(popup));
 }
+
+/**
+ * Focus has left a listbox and its surface (combobox.md 5.4): a shown popup is hidden as a fact, an
+ * open still on its way is cancelled by a close request, or it would land behind the user. A request,
+ * not a dismissal, since nothing was shown: `"activate"` (combobox.md 15.6).
+ */
+export function dismissOrCancelOpen(
+  popup: HTMLElement | null,
+  root: CauseRecorder &
+    PendingOpenState & {
+      readonly requestClose: (event: Event | undefined, reason: "activate") => void;
+    },
+  event: Event,
+): void {
+  if (!dismissShown(popup, root, event) && isOpenStillPending(popup, root)) {
+    root.requestClose(event, "activate");
+  }
+}

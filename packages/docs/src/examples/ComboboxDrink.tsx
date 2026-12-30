@@ -4,8 +4,8 @@ import { Combobox } from "@funstack/ui/combobox";
 
 const SUGGESTIONS = ["Coffee", "Tea", "Matcha", "Hot chocolate", "Lemonade"];
 
-// Free text: `allowCustomValue` makes the typed text the value (Enter when no suggestion
-// matches, or leaving the field). The text is controlled with a plain setState in the urgent
+// Free text: `allowCustomValue` makes the typed text the value (Enter, or leaving the
+// field). The text is controlled with a plain setState in the urgent
 // `onInputValueChange`. `name` puts the value in a hidden input for the form.
 export function ComboboxDrink() {
   const [text, setText] = useState("");

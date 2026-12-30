@@ -7,6 +7,7 @@ import {
   COUNTRIES,
   ControlledText,
   Harness,
+  Options,
   createSearch,
   input,
   isOpen,
@@ -17,6 +18,7 @@ import {
 import type { ValueAction } from "../__tests__/combobox-harness.js";
 import { flushTasks, setupUser } from "../__tests__/helpers.js";
 import { Combobox } from "./index.js";
+import type { ComboboxRootSingleProps } from "./index.js";
 
 const active = () => {
   const id = input().getAttribute("aria-activedescendant");
@@ -44,6 +46,70 @@ const openings = {
   "the Trigger": async (s: ReturnType<typeof setup>) => s.click(trigger()),
   "Alt+ArrowDown": async (s: ReturnType<typeof setup>) => s.keys("{Alt>}{ArrowDown}{/Alt}"),
 };
+
+describe("the default", () => {
+  type Props = Pick<Partial<ComboboxRootSingleProps>, "allowCustomValue" | "autoHighlight">;
+  const box = (mode: string, props: Props, onPick: (next: unknown) => void) => {
+    const parts = (
+      <>
+        <Combobox.Input data-testid="input" aria-label="Country" />
+        <Combobox.Popup data-testid="popup">
+          <Combobox.List>{({ query }) => <Options query={query} />}</Combobox.List>
+        </Combobox.Popup>
+      </>
+    );
+    return mode === "multiple" ? (
+      <Combobox.Root selectionMode="multiple" valueChangeAction={onPick} {...props}>
+        {parts}
+      </Combobox.Root>
+    ) : (
+      <Combobox.Root valueChangeAction={onPick} {...props}>
+        {parts}
+      </Combobox.Root>
+    );
+  };
+
+  it.each<[string, Props, string | null, unknown]>([
+    ["single", {}, "Japan", "jp"],
+    ["single", { allowCustomValue: true }, null, "ja"],
+    ["multiple", {}, "Japan", ["jp"]],
+    ["multiple", { allowCustomValue: true }, "Japan", ["jp"]],
+    ["single", { allowCustomValue: true, autoHighlight: undefined }, null, "ja"],
+    ["single", { allowCustomValue: true, autoHighlight: true }, "Japan", "jp"],
+    ["single", { allowCustomValue: true, autoHighlight: false }, null, "ja"],
+  ])(
+    "%s, %o: after typing, %s is active, and Enter gives %o",
+    async (mode, props, first, value) => {
+      const pick = vi.fn();
+      const user = setupUser();
+      render(box(mode, props, pick));
+      await user.type(input(), "ja");
+      await flushTasks(2);
+      expect(active()).toBe(first);
+      await user.keyboard("{Enter}");
+      expect(pick.mock.calls.map(([next]) => next)).toEqual([value]);
+    },
+  );
+
+  it("follows allowCustomValue when it changes, also for a text already typed", async () => {
+    const pick = vi.fn();
+    const user = setupUser();
+    const { rerender } = render(box("single", {}, pick));
+    await user.type(input(), "ja");
+    await flushTasks(2);
+    expect(active()).toBe("Japan");
+    rerender(box("single", { allowCustomValue: true }, pick));
+    expect(active()).toBeNull();
+    rerender(box("single", {}, pick));
+    expect(active()).toBe("Japan");
+    // An option that the user went to stays active.
+    await user.keyboard("{ArrowDown}");
+    rerender(box("single", { allowCustomValue: true }, pick));
+    expect(active()).toBe("Jamaica");
+    await user.keyboard("{ArrowUp}{End}{Enter}");
+    expect(pick.mock.calls.map(([next]) => next)).toEqual(["ja"]);
+  });
+});
 
 describe("typing", () => {
   it("makes the first match active, and Enter picks it", async () => {
@@ -166,7 +232,7 @@ describe("typing", () => {
       const action = vi.fn<ValueAction>();
       const user = setupUser();
       const { unmount } = render(
-        <Harness root={{ allowCustomValue, valueChangeAction: action }} />,
+        <Harness root={{ allowCustomValue, autoHighlight: true, valueChangeAction: action }} />,
       );
       act(() => input().focus());
       await user.keyboard("ja");
@@ -180,8 +246,8 @@ describe("typing", () => {
     }
   });
 
-  it("allowCustomValue: Enter picks the match; End, or no match, commits the text", async () => {
-    const { action, keys } = setup({ root: { allowCustomValue: true } });
+  it("allowCustomValue with autoHighlight: Enter picks the match; End, or no match, commits the text", async () => {
+    const { action, keys } = setup({ root: { allowCustomValue: true, autoHighlight: true } });
     await keys("ja{Enter}");
     expect(action.mock.lastCall![0]).toBe("jp");
     expect(action.mock.lastCall![1].custom).toBe(false);
