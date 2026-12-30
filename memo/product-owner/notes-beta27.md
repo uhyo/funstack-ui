@@ -53,11 +53,12 @@ removeAction={async (tag) => {
 
 **Combobox**
 
-- **Enter picks the first match of the typed text**, because `autoHighlight` is on by default. Enter waits for results that are still loading. ArrowDown after typing goes to the second match. For a list that does not filter by the text, set `autoHighlight={false}`.
+- **Enter picks the first match of the typed text**, because `autoHighlight` is on by default. A value that you pass always wins. Enter waits for results that are still loading. ArrowDown after typing goes to the second match. For a list that does not filter by the text, set `autoHighlight={false}`.
 - **If your list keeps the old options while it loads new ones**, read the results with `use(search(query))`, or render a `Combobox.Status` in the List. Otherwise Enter can pick an old option.
-- It stays off by default for a single value with `allowCustomValue`, where Enter keeps the typed text.
+- It stays off by default for a single value with `allowCustomValue`, where Enter keeps the typed text as before.
 - With `autoHighlight`, opening the listbox without typing no longer makes the first option active.
-- In a tag picker, Enter on a tag that is already there keeps it, and a second Enter no longer removes the tag that was just added.
+- In a tag picker, Enter on a tag that is already there keeps it, and a second Enter no longer removes the tag that was just added. With `allowCustomValue`, Enter adds the typed text only when nothing matches.
+- In every Combobox, a held Enter key acts once, and a fast Enter right after typing no longer submits the form.
 
 **Toast**
 
@@ -83,6 +84,7 @@ removeAction={async (tag) => {
 - In Firefox, a Slider did not save when a key brought it back to the value of its last commit.
 - The focus returns to the Trigger of an overlay, also if the Trigger was disabled in the meantime.
 - A Tooltip or HoverCard no longer opens over the open popup of its own Trigger.
+- Leaving a Combobox or MultiSelect right after typing or opening no longer leaves its listbox open.
 - A popup inside a row, option or tag keeps its own keys, Escapes and clicks (#328).
 - A MultiSelect or Listbox that is not `required` shows the errors of its Field (#334).
 
