@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { documentOf } from "./event-document.js";
+import { focusHasLeft } from "./focus-leave.js";
 import { useLatest } from "./use-latest.js";
 
 export interface DeferredLeaveOptions {
@@ -35,7 +36,7 @@ export interface DeferredLeave {
  * Returns the `focus` and `blur` handlers of the Input and of `Chips`: `focusIn` starts the
  * tracking, `focusOut` calls `leave` at once when focus moved to an element outside the input,
  * the popup and the chips, and
- * decides one task after the press is released (or one task later) when it moved nowhere.
+ * decides by the document's active element one task after the press is released (or one task later) when it moved nowhere.
  */
 export function useDeferredLeave({
   surfaceRef: inputRef,
@@ -44,8 +45,7 @@ export function useDeferredLeave({
   leave,
 }: DeferredLeaveOptions): DeferredLeave {
   const leaveRef = useLatest(leave);
-  const inside = (node: Node | null): boolean => {
-    if (node === null) return false;
+  const inside = (node: Node): boolean => {
     if (node === inputRef.current) return true;
     const popup = popupRef.current;
     if (popup !== null && popup.contains(node)) return true;
@@ -120,18 +120,16 @@ export function useDeferredLeave({
       leave(event);
       return;
     }
-    // No related target: the window lost focus (nothing to do), or a press landed on something
-    // that takes no focus (a label, the page itself: focus moved to <body>). Decide one task
+    // No related target: the window lost focus (nothing to do), Tab went past the last element to
+    // the browser's own UI, or a press landed on something that takes no focus (a label, the page
+    // itself: focus moved to <body>). Decide one task
     // after the press is released (its click has run then), or one task later without a press.
     if (input === null) {
       unwatch();
       return;
     }
-    const doc = input.ownerDocument;
     const check = () => {
-      if (!doc.hasFocus()) return;
-      if (inside(doc.activeElement)) return;
-      if (input.isConnected) leaveRef.current(event);
+      if (input.isConnected && focusHasLeft(input, inside)) leaveRef.current(event);
     };
     if (presses.current.size > 0) {
       afterPress.current = check;

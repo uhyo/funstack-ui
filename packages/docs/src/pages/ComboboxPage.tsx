@@ -1058,7 +1058,7 @@ if (shownLocale !== locale) {
           [
             "Enter",
             "listbox opening (requested, not shown yet), text typed",
-            "Waits for the results. With `autoHighlight={false}`, does nothing and keeps the text.",
+            "Waits for the results. With `autoHighlight={false}`, adds the text with `allowCustomValue`; otherwise does nothing and keeps it.",
           ],
           [
             "Enter",
