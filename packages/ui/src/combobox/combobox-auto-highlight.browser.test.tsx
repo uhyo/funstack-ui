@@ -170,23 +170,28 @@ describe("multiple", () => {
   }
 
   it.each([
-    ["one after the other", ["{Enter}", "{Enter}"]],
-    ["at once", ["{Enter}{Enter}"]],
-  ])("a second Enter does not remove the tag again: %s", async (_, presses) => {
-    const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
-    render(<Tags valueChangeAction={change} />);
-    await userEvent.click(field());
-    await userEvent.keyboard("java");
-    await waitForActive("Java");
-    for (const press of presses) {
-      await userEvent.keyboard(press);
-      await waitForActive(null);
-    }
-    await waitForOptions(LANGUAGES);
-    await quietPeriod(100, "a highlight, a pick or a submission");
-    expect(active()).toBeNull();
-    expect(change.mock.calls.map(([next]) => next)).toEqual([["Java"]]);
-  });
+    ["one after the other", true, ["{Enter}", "{Enter}"]],
+    ["at once", true, ["{Enter}{Enter}"]],
+    ["one after the other", false, ["{Enter}", "{Enter}"]],
+    ["at once", false, ["{Enter}{Enter}"]],
+  ])(
+    "a second Enter does not remove the tag again: %s, allowCustomValue=%s",
+    async (_, allowCustomValue, presses) => {
+      const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
+      render(<Tags valueChangeAction={change} allowCustomValue={allowCustomValue} />);
+      await userEvent.click(field());
+      await userEvent.keyboard("java");
+      await waitForActive("Java");
+      for (const press of presses) {
+        await userEvent.keyboard(press);
+        await waitForActive(null);
+      }
+      await waitForOptions(LANGUAGES);
+      await quietPeriod(100, "a highlight, a pick or a submission");
+      expect(active()).toBeNull();
+      expect(change.mock.calls.map(([next]) => next)).toEqual([["Java"]]);
+    },
+  );
 
   it.each([
     ["with its option highlighted", "java", true],
