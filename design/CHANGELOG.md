@@ -27275,3 +27275,19 @@ It happened in every mode, with and without the highlight, and is older than the
 
 New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` (seven modes) and
 `multi-select.test.tsx`.
+
+## 2026-12-31: a failed request of an overlay is undone at once (#335)
+
+Conventions 2.5 rule 7, overlay-open-state.md 3.9.1, internal-hooks.md 3.4 (`undoAtOnce`).
+
+An `openChangeAction(true)` that failed while another action was pending left the Trigger looking open until that
+action had settled: React keeps an optimistic update for as long. A click in that time called `openChangeAction(false)`
+for a popup that never opened. A failed close was the mirror image: the next Close asked nothing or for an open. Both now
+leave the screen when they fail, as a failed change of a set does.
+
+- For the open state of every overlay (`useOverlayRoot`), submenus and `NavigationMenu.Item` included. Not for the other
+  single values (Toggle, Switch, Select, Collapsible): they still go back when the transition ends.
+- Unchanged: a fact that a controlled parent does not adopt, also because its action failed, brings the popup back only
+  when the other action has settled (3.9.4, "The cost").
+
+New rows: `overlay-failed-change.test.tsx` (ten overlays, both modes, a rejection and `details.reject()`).

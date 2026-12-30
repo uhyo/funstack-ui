@@ -102,6 +102,12 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    * loading, conventions 3.9.1). Default `false`: the action hears the user's last change.
    */
   skipRepeat?: boolean;
+  /**
+   * A failed change leaves the screen at once, as one of a set always does (conventions 2.5 rule 7),
+   * and not when React ends the transition, which an unrelated pending action holds. For an overlay:
+   * its next activation asks for the opposite of what is shown. Default `false`.
+   */
+  undoAtOnce?: boolean;
 }
 
 export interface ControllableAction<T, Details extends ActionDetails> {
@@ -253,8 +259,8 @@ interface Change<T, Details> {
    */
   wait?: { readonly from: T; readonly for: "turn" | "answer" } | undefined;
   /**
-   * Its action failed while later dispatches of the owner wait, or it was replaced or dropped
-   * before its turn: the patch is out now, not when React drops it with theirs. Written once,
+   * Its action failed (a set, `undoAtOnce`), or it was replaced or dropped
+   * before its turn: the patch is out now, not when React drops it. Written once,
    * before an urgent update; read by the renders after it.
    */
   out?: boolean;
@@ -408,7 +414,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 ): ControllableAction<T, Details> {
   const { controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn, log } =
     options;
-  const { skipRepeat = false } = options;
+  const { skipRepeat = false, undoAtOnce = false } = options;
   const consumer = options.consumer ?? { prop: `${warn.prop}ChangeAction`, action };
   // Read once per state owner, never per item (conventions 16.4); `null` outside a provider.
   const eventLog = use(EventLogContext);
@@ -539,6 +545,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     shown,
     optimistic,
     skipRepeat,
+    undoAtOnce,
     eventLog,
     log,
   });
@@ -745,9 +752,10 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
         // A failed change of a set leaves the screen now, or the next change would be made on top
-        // of it. A single value is covered by the act that waits; without one it goes back when the
-        // transition ends, together with the draft that a text field puts back (2.4.2).
-        if (reducer !== undefined) {
+        // of it, and so does one of an overlay, or a click would ask for the opposite of what the
+        // user sees. Another single value is covered by the act that waits; without one it goes back
+        // when the transition ends, together with the draft that a text field puts back (2.4.2).
+        if (reducer !== undefined || props.current.undoAtOnce) {
           change.out = true;
           // Always: an async transition of the app holds the end of this one, and cannot be seen.
           afterScope(() => setTypeTick((tick) => tick + 1));

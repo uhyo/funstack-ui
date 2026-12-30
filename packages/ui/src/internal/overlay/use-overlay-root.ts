@@ -417,6 +417,8 @@ export function useOverlayRoot<
     log: undefined,
     // Conventions 3.9.1: opened, closed and opened again during one load loads once.
     skipRepeat: true,
+    // A failed open must not leave a Trigger that asks for a close, nor a failed close one that opens.
+    undoAtOnce: true,
   });
   const { pending, dispatch, adoptFact, tell, report } = state;
   // A request that waits for the call before it (conventions 2.5, 3.9.1) does not wait on screen,

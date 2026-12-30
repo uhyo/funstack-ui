@@ -1602,6 +1602,8 @@ prop again.** What happens to an act of the user in that time depends on what th
    overlay is not asked for what it is already: 3.9.1.)
    A failed change of a set leaves the screen at that moment, also while an unrelated action, or
    an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
+   So does a failed request of an overlay (3.9.1), whose next activation asks for the opposite of what is shown.
+   Another single value goes back when React ends the transition, which a pending action holds.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
    arrive.
