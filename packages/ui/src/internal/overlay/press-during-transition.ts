@@ -131,10 +131,11 @@ function onPointerDown(event: Event): void {
   uncovered.set(event, hit.element);
   // The release then targets the popup, whatever is painted by then: a transition whose callback
   // still runs, or the next one, which React starts as soon as this one has ended. The browser
-  // ends the capture at the release, and a script's press has none.
+  // ends the capture at the release, and a script's press has none. A Drawer around the popup does
+  // not start a swipe for a pointer that something else has captured.
   capturePointer(hit.popup, press.pointerId);
   // What is behind must not act on the press (a Slider does, at the `pointerdown`). The other
-  // listeners of the document still run, and so does light dismiss.
+  // listeners of the document still run, and so does light dismiss. Its touch events still come.
   if (behind) event.stopPropagation();
   keepFocus(doc, target, behind);
 }

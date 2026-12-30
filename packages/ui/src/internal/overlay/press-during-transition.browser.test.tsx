@@ -332,6 +332,19 @@ describe("a press on a popup while its own opening animates (#333)", () => {
     },
   );
 
+  it.each(["Popover", "Menu", "Combobox", "Dialog"] as const)(
+    "%s: released outside, it stays open too",
+    async (part) => {
+      const calls = setup(part);
+      byId("trigger").click();
+      await animating();
+      await mouse.down(...ITEM);
+      await mouse.up(330, 400);
+      await finish();
+      await expectSaved(part, calls);
+    },
+  );
+
   it("a press outside still closes it", async () => {
     const calls = setup("Popover");
     byId("trigger").click();
@@ -742,6 +755,49 @@ describe("which popup the press is on", () => {
         await vi.waitFor(() => expect(isOpen()).toBe(false));
         await finish();
       }
+    },
+  );
+
+  it.each(browserName === "chromium" ? ["mouse", "touch"] : ["mouse"])(
+    "a Popover in a modal Drawer: a drag from it does not swipe the Drawer (%s)",
+    async (pointer) => {
+      onCleanup(() => void touch.releaseHeld());
+      addStyle(`${CSS} .drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: 350px;
+      height: 100%; max-height: none; padding: 0; border: 0; transition: none; }`);
+      const facts = vi.fn();
+      render(
+        <Drawer.Root defaultOpen onOpenChange={facts} openChangeAction={facts}>
+          <Drawer.Popup
+            data-testid="outer"
+            className="drawer"
+            aria-label="Drawer"
+            side="left"
+            swipeDismiss
+          >
+            <Popover.Root onOpenChange={facts}>
+              <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+              <Popover.Popup {...popupProps} aria-label="Popup">
+                {itemButton(() => {})}
+              </Popover.Popup>
+            </Popover.Root>
+          </Drawer.Popup>
+        </Drawer.Root>,
+      );
+      await vi.waitFor(() => expect(isOpen("outer")).toBe(true));
+      await finish();
+      byId("trigger").click();
+      await animating();
+      if (pointer === "touch") {
+        await touch.start(...ITEM);
+        for (const x of [150, 100, 50, 5]) await touch.move(x, ITEM[1]);
+        await touch.end();
+      } else {
+        await mouse.down(...ITEM);
+        await mouse.up(5, ITEM[1], "left", 10);
+      }
+      await finish();
+      expect([isOpen(), isOpen("outer")]).toEqual([true, true]);
+      expect(facts).not.toHaveBeenCalled();
     },
   );
 

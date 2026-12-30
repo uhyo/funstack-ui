@@ -257,8 +257,9 @@ useEffect(() => {
 ::view-transition-group(root) { pointer-events: none; }`}</CodeBlock>
       <p>
         Always use the three rules together. Earlier versions of this page showed only the first
-        one. Alone, it lets a click on an animating popup through, in every browser: the click
-        activates the button or link behind the popup.
+        one. Alone, it lets a press on an animating element through, in every browser: a click
+        activates the button or link behind it. The components prevent this for their open popups,
+        but a finger can still move an <code>{'<input type="range">'}</code> behind the popup.
       </p>
       <h4 id="fewer">Start fewer view transitions</h4>
       <p>

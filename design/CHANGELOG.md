@@ -27383,3 +27383,16 @@ transition".
 - Rows: "a click while the app's update callback runs ...", "a queued transition commit ...", "content that a Suspense
   boundary reveals ...", "a press outside after it, and a press with no release ..." in
   `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: a press on a covered popup, second part of the review (#333)
+
+Changed: `overlay-open-state.md` 3.9.19 items 2 and 5. No change of behaviour after the entry above, whose pointer capture covers
+two more findings: a drag from an animating Popover in a modal Drawer swiped the Drawer shut, and a press released
+outside the popup closed it.
+
+- **Documented limit**: with only `::view-transition { pointer-events: none }`, what is behind the popup still gets the touch
+  events of a finger. One more reason to replace that rule with the three.
+- **Accepted**: a popup hidden on purpose from the hit test (`pointer-events: none`, `visibility: hidden`, `clip-path`)
+  counts as covered. A press in its box then ends a running transition early and goes where it landed.
+- Rows: "a Popover in a modal Drawer ..." and "released outside, it stays open too" in
+  `press-during-transition.browser.test.tsx`.

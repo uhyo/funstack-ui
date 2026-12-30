@@ -1404,7 +1404,8 @@ capture phase, only while a popup is shown.
    - anything else outside such a popup that `elementsFromPoint` leaves out at that point: it is
      painted as a snapshot, and the press fell through it. This happens on a page with only
      `::view-transition { pointer-events: none }`. What is behind gets neither the `pointerdown`
-     nor the `mousedown` (stopped at the document) nor the click. A popup at rest under something
+     nor the `mousedown` (stopped at the document) nor the click. It does get the touch events of
+     a finger (`touchstart`, `touchmove`, `touchend`), so a native range there still moves. A popup at rest under something
      of the page (a toast) is in the list, so that press goes where it landed and the transition
      goes on. If the popup below the toast is animating, the transition ends (it cannot be told
      before), and the toast still gets its press.
@@ -1423,6 +1424,8 @@ capture phase, only while a popup is shown.
    has ended, before the release, and in Chromium a whole click can fall into the update callback
    of an app's transition, which waits for a fetch. The browser ends the capture at the release
    or `pointercancel`; a script's press has no pointer to capture. The queued transition plays.
+   A release outside the popup closes nothing either, as at rest, and a Drawer around the popup
+   does not start a swipe (`internal/swipe.ts` gives up a pointer that another element captured).
    The library's own closes ask `uncoveredTarget(event)` for the element of item 4:
    `outside-press.ts` (3.9.17), a Dialog's JS light dismiss, HoverCard's outside press.
 6. **Focus stays where it is.** The press's `mousedown` is prevented when it has the wrong target
