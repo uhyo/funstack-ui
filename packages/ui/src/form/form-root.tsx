@@ -392,26 +392,40 @@ export function FormRoot({
         const { name, form: owner } = target as HTMLInputElement;
         if (!name || owner !== form) editedUnnamed.current = true;
       };
-      // Before the browser validates (also for Enter, which clicks the submit button): a value may
-      // have changed with no event, and then no server error blocks (design 3.4).
-      const onClick = (event: Event) => {
+      // Before the browser validates: a value may have changed with no event, and then no server
+      // error blocks (design 3.4). A click on a submit button, or Enter, which clicks one if there
+      // is one. Not a click on a checkbox or radio: it is toggled already, and React has not seen
+      // it yet.
+      const onAttempt = (event: Event) => {
         const target = event.composedPath()[0];
-        const button = target instanceof Element ? target.closest("button, input") : null;
-        if ((button as HTMLButtonElement | null)?.form !== form) return;
-        if (hasFieldErrors(latest.current.errors)) refreshFields(null, false);
+        if (!(target instanceof Element)) return;
+        let from: Element | null;
+        if (event.type === "click") {
+          from = target.closest("button, input");
+          if (!/^(submit|image)$/.test((from as HTMLButtonElement | null)?.type ?? "")) return;
+        } else {
+          const { key, isComposing } = event as KeyboardEvent;
+          if (key !== "Enter" || isComposing) return;
+          from = target.closest("input");
+        }
+        if ((from as HTMLInputElement | null)?.form !== form) return;
+        if (!hasFieldErrors(latest.current.errors)) return;
+        for (const field of fields.current) field.refreshAt(event);
       };
       const document = form.ownerDocument;
-      document.addEventListener("click", onClick, true);
+      document.addEventListener("click", onAttempt, true);
+      document.addEventListener("keydown", onAttempt, true);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
       return () => {
-        document.removeEventListener("click", onClick, true);
+        document.removeEventListener("click", onAttempt, true);
+        document.removeEventListener("keydown", onAttempt, true);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
         if (formRef.current === form) formRef.current = null;
       };
     },
-    [checkElement, ignored, latest, refreshFields],
+    [checkElement, ignored, latest],
   );
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {

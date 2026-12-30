@@ -566,12 +566,15 @@ fix another. After the next settle the same errors show, block and take focus ag
 - `changed`: the form's data differs from what the newest submission sent (without the submitter's
   entry), or, before the first one, from what the form held when it mounted with errors. It covers
   what no event tells: a value your state changed, a rolled-back value, an edit made while the
-  submission ran. Read with every recomputation of the slot, and at a click on a submit button of the
-  form, in the capture phase, before the browser validates (Enter clicks the default button). It is
-  a comparison, not a flag: back at the values that were sent, the error blocks.
-- Known limit: `requestSubmit()` from a script, or Enter in a form without a submit button, after a
-  change that no event told: the first attempt is still blocked, and its `invalid` event updates
-  the slot, so the next one goes through.
+  submission ran. Read with every recomputation of the slot, and in the capture phase of what makes
+  the browser validate next: a click on a submit button of the form, and Enter in one of its inputs
+  (a form without a submit button gets no click). Never a click on another control: a checkbox is
+  toggled before its `click` is dispatched, and a render between that and React's listener would
+  write the old `checked` back. For the same reason only the slot is written there, and the state
+  after the dispatch, as for an edit (2.4). It is a comparison, not a flag: back at the values that
+  were sent, the error blocks.
+- Known limit: `requestSubmit()` from a script after a change that no event told: the first attempt is
+  still blocked, and its `invalid` event updates the slot, so the next one goes through.
 
 Native constraints and `validate` are not touched. When one of them fails on a Field that still shows
 a released server message, its own message comes first: that is what blocks. A refusal message

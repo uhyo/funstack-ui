@@ -27138,9 +27138,25 @@ Undo toasts. toast.md decision 11 and section 8.
 
 **Breaking (release note):** A toast with `type: "error"` or `priority: "high"` shows at once, also when `limit`
 other toasts are visible. Up to `limit` of them show in addition to the others, so the Viewport can hold twice as
-many toasts as before: check that your layout has room.
+many toasts as before: check that your layout has room. A smaller `limit` prop no longer hides toasts that are
+already visible; it applies to the ones that come next.
 
 Existing row changed (it used a high-priority toast to make another one wait): toast.test.tsx "passes the
 documented state to Viewport, Root, Action and Close": the second toast has high priority too. New: "errors do not
 wait behind other toasts" in `toast/toast.test.tsx`; "admit" in `toast/toast-queue.test.ts`; "an error over the
 limit …" in `toast/toast.browser.test.tsx`.
+
+## 2026-12-30, #329: review of `dev/329d-1`
+
+- **A click on a checkbox was lost while a form had server errors** (only on this branch, never released). The
+  Form refreshed its Fields at every click in the capture phase; a checkbox is toggled by then, and the render wrote
+  the old `checked` back before React saw the click, as in #193. Now only at a click on a submit button, and the
+  Fields write their state after the dispatch. field-form.md 3.4.
+- Enter in an input refreshes them too, so a form without a submit button is not blocked after a change with no
+  event. Only a scripted `requestSubmit()` still is, once.
+- A toast that was visible stays visible when its Viewport is replaced by another (toast.md 8).
+- The starter stylesheet of Toast (toast.md 10.4) and those of the docs and the playground have a maximum height and
+  scroll: twice the `limit` covered a phone, and the oldest toasts were out of reach.
+
+New rows: "a click on a control with a server error" and "Enter without a submit button" in
+`form/form.browser.test.tsx`; "a new Viewport shows the toasts that were visible" in `toast/toast.test.tsx`.

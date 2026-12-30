@@ -157,6 +157,11 @@ export interface FormFieldRegistration {
   readonly serverMessages: () => readonly string[];
   /** Re-runs `validate` and re-reads validity (another control changed; `edit`: by the user). */
   readonly refresh: (edit: boolean) => void;
+  /**
+   * `refresh` from a listener of `event`: the validity is written now, React state only after the
+   * dispatch, so that no render gets between a native change and React's own listener (design 2.4).
+   */
+  readonly refreshAt: (event: Event) => void;
 }
 
 /** A submission as `Dialog.Form` needs it: one object for its whole life. */

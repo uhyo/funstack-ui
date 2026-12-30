@@ -613,6 +613,7 @@ export function FieldRoot({
         if (edit) released.current = true;
         refresh();
       },
+      refreshAt: (event) => refreshAfterEdit(event, false),
     };
     formRegistration.current = registration;
     const unregister = registerField(registration);
@@ -620,7 +621,7 @@ export function FieldRoot({
       unregister();
       if (formRegistration.current === registration) formRegistration.current = null;
     };
-  }, [registerField, latest, refresh]);
+  }, [registerField, latest, refresh, refreshAfterEdit]);
 
   const notifyChange = useCallback(
     (edit: boolean) => {
