@@ -29,18 +29,17 @@ export function ActionPropsPage() {
         </li>
         <li>
           If it throws, the component goes back, typed text stays, and the error goes to{" "}
-          <code>ActionErrorProvider</code>. Render one at the root of your app, and show a toast
-          there. A caught error counts as success: to show your own message, catch the error and
-          call <code>details.reject()</code>.
+          <code>ActionErrorProvider</code>. Render one at the root, and show a toast there. A caught
+          error counts as success: to show your own message, catch the error and call{" "}
+          <code>details.reject()</code>.
         </li>
         <li>
           One control makes one call at a time. A button or form ignores a repeat. Elsewhere a newer
-          value waits, so <code>await save(next); setValue(next);</code> is right as written.
+          value waits, so <code>await save(next); setValue(next);</code> is right.
         </li>
         <li>
-          Compute new state from the current state with a function:{" "}
-          <code>{"setTags((tags) => tags.filter(…))"}</code>. Give a control or form that switches
-          to another record <code>{"key={item.id}"}</code>.
+          Compute new state with a function: <code>{"setTags((tags) => tags.filter(…))"}</code>.
+          Give a control or form that switches to another record <code>{"key={item.id}"}</code>.
         </li>
         <li>
           Control an overlay with <code>open</code> and <code>{"openChangeAction={setOpen}"}</code>.
@@ -51,8 +50,9 @@ export function ActionPropsPage() {
           <code>useOptimistic</code> too.
         </li>
         <li>
-          After an <code>await</code>, wrap state that makes your own content load in{" "}
-          <code>startTransition</code>.
+          Load your own content from <code>useDeferredValue(query)</code>, not from{" "}
+          <code>query</code>: the old content stays meanwhile. To refresh, change a number in the
+          query; do not clear the cache.
         </li>
       </ol>
       <p>The rest of this page explains the rules.</p>
@@ -187,23 +187,35 @@ const [shownCompact, showCompact] = useOptimistic(compact);
         result, and also for progress such as "3 of 5 uploaded".
       </p>
       <p>
-        The exception is state that makes content of your own load, such as a list below the
-        component or a refetch. Its Suspense fallback would replace the old content. Wrap the update
-        in <code>startTransition</code>, and the old content stays until the new content is ready:
+        If the state makes content of your own load, such as a list below the component, read it
+        through{" "}
+        <a href="https://react.dev/reference/react/useDeferredValue">
+          <code>useDeferredValue</code>
+        </a>
+        . The old content then stays until the new content is ready:
       </p>
-      <CodeBlock>{`<Tabs.Root
+      <CodeBlock>{`const [status, setStatus] = useState("open");
+const shown = useDeferredValue(status); // above the <Suspense>
+
+<Tabs.Root
   value={status}
   valueChangeAction={async (next) => {
     await saveFilter(next);
-    startTransition(() => setStatus(next)); // <Orders> loads for the new status
+    setStatus(next); // <Orders> loads for the new status
   }}
 >
   …
 </Tabs.Root>
-<Suspense fallback={<OrdersSkeleton />}>
-  <Orders status={status} />
-</Suspense>`}</CodeBlock>
-      <p>The panels of the component itself do not need this.</p>
+<div data-stale={shown !== status ? "" : undefined}>
+  <Suspense fallback={<OrdersSkeleton />}>
+    <Orders status={shown} />
+  </Suspense>
+</div>`}</CodeBlock>
+      <p>
+        <a href="/concepts/pending-and-optimistic#stale-content">Your own content</a> explains where
+        to call the hook, how to load the same content again, and what a cache can do wrong. The
+        panels of the component itself do not need this.
+      </p>
       <OldAnchors ids={["no-action", "logging", "refetch-after"]} />
       <h3 id="await-only">What the component waits for</h3>
       <p>

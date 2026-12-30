@@ -98,7 +98,7 @@ export function GridPage() {
       </ul>
 
       <h3 id="how-it-works">How it works</h3>
-      <h4>Sorting</h4>
+      <h4 id="sorting">Sorting</h4>
       <p>
         The sort is one column with a direction, <code>{"{ column, direction }"}</code>, or{" "}
         <code>null</code>. A press on a SortTrigger asks for its column in ascending order, and the
@@ -117,11 +117,13 @@ export function GridPage() {
         150, Safari 27). In a browser without it, nothing is announced.
       </p>
       <p>
-        If your action awaits before it sets the sort, wrap the update in{" "}
-        <a href="/concepts/action-props#after-await">
-          <code>startTransition</code>
+        If your rows load, read the sort for them through{" "}
+        <a href="/concepts/pending-and-optimistic#stale-content">
+          <code>useDeferredValue</code>
         </a>
-        . Otherwise the old rows do not stay while the new ones load, and nothing animates.
+        , as the example above does. The old rows then stay also if your action awaits something, or
+        if another action is pending. In these cases the <code>aria-sort</code> can change before
+        the rows, so mark the rows as stale while the two values differ.
       </p>
       <h4>Interactive mode and selection</h4>
       <Example file="GridSelectable.tsx" css="grid.css">
@@ -587,7 +589,7 @@ export function GridPage() {
       <BehaviourSection
         id="suspense"
         summary={
-          "Put the rows in a `<Suspense>` inside a Body, with a `Grid.Status` as its fallback. If the rows suspend after a sort, the old rows stay and the fallback does not show."
+          "Put the rows in a `<Suspense>` inside a Body, with a `Grid.Status` as its fallback. If the rows load from a sort that you read through `useDeferredValue` ([Sorting](#sorting)), the old rows stay and the fallback does not show."
         }
       />
 

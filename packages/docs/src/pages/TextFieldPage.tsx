@@ -478,8 +478,8 @@ export function TextFieldPage() {
   aria-describedby="title-error"
   valueCommitAction={async (next) => {
     const result = await rename(id, next);
-    if (result.ok) startTransition(() => setTitle(next));   // after an await: re-wrap
-    else startTransition(() => setError(result.message));   // not adopted: the old title returns
+    if (result.ok) setTitle(next);
+    else setError(result.message); // title is not set, so the old one returns
   }}
 />
 <p id="title-error" role="alert">{error}</p>`}</CodeBlock>

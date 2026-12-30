@@ -471,7 +471,7 @@ if (shownLocale !== locale) {
             name: "valueChangeAction",
             type: "ChangeAction<V | null, ComboboxValueChangeDetails>; in multiple mode ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>",
             description:
-              'Called when the user picks an option, enters a custom value or presses Clear, and for a form reset. Runs in the Root\'s transition, with `data-pending` on the Input. If it rejects, or if you do not [adopt](/concepts/action-props#adopt) the value in controlled mode, the text and the selection go back. The listbox closes at once, unless there is an `openChangeAction` ([Accepting an option](#accepting)). After an `await`, set your state inside `startTransition`. With `selectionMode="multiple"`, it is called for every change, and a rejection undoes only that change. Its type is then `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`. May be a Server Function. ' +
+              'Called when the user picks an option, enters a custom value or presses Clear, and for a form reset. Runs in the Root\'s transition, with `data-pending` on the Input. If it rejects, or if you do not [adopt](/concepts/action-props#adopt) the value in controlled mode, the text and the selection go back. The listbox closes at once, unless there is an `openChangeAction` ([Accepting an option](#accepting)). With `selectionMode="multiple"`, it is called for every change, and a rejection undoes only that change. Its type is then `ChangeAction<V[], ComboboxMultipleValueChangeDetails<V>>`. May be a Server Function. ' +
               ACTION_WAITS,
           },
           {

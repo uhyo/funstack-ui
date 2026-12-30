@@ -180,7 +180,7 @@ export function MultiSelectPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V[], MultiSelectValueChangeDetails<V>>",
             description:
-              "Called when the user toggles an option, and for a form reset. Runs in the Root's transition. `next` is the whole selection. `details.added` and `details.removed` say what this change did. If the action rejects, only this change is undone. After an `await`, set your state inside `startTransition`. May be a Server Function. " +
+              "Called when the user toggles an option, and for a form reset. Runs in the Root's transition. `next` is the whole selection. `details.added` and `details.removed` say what this change did. If the action rejects, only this change is undone. May be a Server Function. " +
               ACTION_WAITS,
           },
           {

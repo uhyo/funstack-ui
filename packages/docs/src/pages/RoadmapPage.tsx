@@ -131,10 +131,11 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
-          Enter picks the first match, because <code>autoHighlight</code> is on by default. With{" "}
-          <code>allowCustomValue</code>, Enter uses the typed text only when nothing matches. For a
-          search field with suggestions, or a list that does not filter by the text, set{" "}
-          <code>{"autoHighlight={false}"}</code>.
+          Enter picks the first match, because <code>autoHighlight</code> is on by default. For a
+          list that does not filter by the text, set <code>{"autoHighlight={false}"}</code>. With{" "}
+          <code>allowCustomValue</code>, a tag picker adds the typed text only when nothing matches.
+          In single mode with <code>allowCustomValue</code>, the default is still off, and Enter
+          uses the typed text.
         </li>
         <li>
           If you already used <code>autoHighlight</code>, opening the listbox without typing no

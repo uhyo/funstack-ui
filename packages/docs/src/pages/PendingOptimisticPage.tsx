@@ -124,21 +124,33 @@ export function PendingOptimisticPage() {
       <CodeBlock language="css">{`.results[data-stale] { opacity: 0.6; transition: opacity 150ms 150ms; }`}</CodeBlock>
       <ul>
         <li>
-          <strong>Everything that decides what loads must be deferred</strong>, also a version
-          number that you count up to load the same rows again.
+          <strong>
+            Call the hook above the <code>{"<Suspense>"}</code>
+          </strong>
+          , in a component that stays on screen while the content loads.
         </li>
         <li>
           <strong>
-            A <code>key</code> must use the deferred value too.
-          </strong>{" "}
-          <code>{"key={query}"}</code> would show the fallback.
+            A <code>key</code> must use the deferred value too
+          </strong>
+          , as in <code>{"key={shown}"}</code>. With <code>{"key={query}"}</code>, the fallback
+          shows.
         </li>
         <li>
-          <strong>If you clear a cache and no value changes</strong>, there is nothing to defer. Do
-          it in <code>startTransition</code>, together with the state change that renders the rows
-          again.
+          <strong>To load the same content again, change a number in the query.</strong> The number
+          must also be part of the key of your cache, so that the old entry stays:
         </li>
       </ul>
+      <CodeBlock>{`const [query, setQuery] = useState({ status: "open", version: 0 });
+const shown = useDeferredValue(query);
+
+<Button action={() => setQuery((q) => ({ ...q, version: q.version + 1 }))}>Refresh</Button>`}</CodeBlock>
+      <p>
+        <strong>Do not clear the cache to refresh.</strong> The old content needs its entry until
+        the new content is ready. If your cache can only be cleared, the fallback may appear.{" "}
+        <code>startTransition</code> around the clearing and the state change avoids it only if
+        nothing else renders the content in the meantime.
+      </p>
       <h4 id="search">A search field that asks the server: debounce</h4>
       <p>
         Wait until the user stops typing, and then change the query. The text itself changes at

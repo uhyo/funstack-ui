@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, ViewTransition, use, useState } from "react";
+import { Suspense, ViewTransition, use, useDeferredValue, useState } from "react";
 import { Grid } from "@funstack/ui/grid";
 import type { GridSort } from "@funstack/ui/grid";
 import { sleep } from "./fake-api.js";
@@ -69,9 +69,11 @@ function SortButton({ children }: { children: string }) {
 
 // A static table (no grid role, every link and button its own Tab stop) whose sort lives on the
 // server. The press shows the new direction at once; the rows keep the old order under the
-// Table's data-pending until the sorted page arrives, then move in one commit with aria-sort.
+// Table's data-pending until the sorted page arrives. The rows load from the deferred sort, so the
+// old ones stay on screen also while another action in the app is pending.
 export function GridSortable() {
   const [sort, setSort] = useState<GridSort | null>(null);
+  const shown = useDeferredValue(sort);
   return (
     <Grid.Root
       sort={sort}
@@ -92,9 +94,9 @@ export function GridSortable() {
               </Grid.ColumnHeader>
             </Grid.Row>
           </Grid.Head>
-          <Grid.Body>
+          <Grid.Body data-stale={shown !== sort ? "" : undefined}>
             <Suspense fallback={<Grid.Status colSpan={3}>Loading…</Grid.Status>}>
-              <Rows sort={sort} />
+              <Rows sort={shown} />
             </Suspense>
           </Grid.Body>
         </Grid.Table>
