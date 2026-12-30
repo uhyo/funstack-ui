@@ -959,18 +959,25 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
         </li>
         <li>
           <strong>
+            Stop an empty message there with <code>event.preventDefault()</code>
+          </strong>
+          , and not with <code>required</code>. The field is empty after every send, so a{" "}
+          <code>required</code> field would show an error each time.
+        </li>
+        <li>
+          <strong>
             Pass <code>{"autoReset={false}"}</code>.
           </strong>{" "}
           Otherwise the end of a submission would erase what the user types meanwhile.
         </li>
         <li>
           <strong>Give each message an id in a hidden input.</strong> Otherwise the same text sent
-          twice counts as a double click. A real double click sends nothing, because the field is{" "}
-          <code>required</code> and empty.
+          twice counts as a double click. A real double click sends nothing, because the field is
+          empty by then.
         </li>
         <li>
           <strong>Show a failure at its message</strong>, because the field already has the next
-          text.
+          text. "Send again" goes away when the message is sent, so it moves the focus to the field.
         </li>
       </ul>
       <h4>FUNSTACK controls in a Field</h4>
