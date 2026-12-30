@@ -313,3 +313,47 @@ describe("Form: invalid submission", () => {
     expect(document.activeElement).toBe(email());
   });
 });
+
+describe("Form: a server error blocks only the values it is about (field-form.md 3.4)", () => {
+  it("an error blocks the values just sent, until a real edit", async () => {
+    const run = vi.fn(async (_data: FormData): Promise<Result> => ({
+      errors: { service: "Only Dr. Tanaka" },
+    }));
+    function App() {
+      const [state, action] = useActionState((_: Result, data: FormData) => run(data), {});
+      return (
+        <Form.Root action={action} errors={state.errors}>
+          {["doctor", "service"].map((name) => (
+            <Field.Root key={name} name={name}>
+              <Field.Label>{name}</Field.Label>
+              <Field.Control data-testid={name} />
+              <Field.Error data-testid={`${name}-error`} />
+            </Field.Root>
+          ))}
+          <Form.Submit>Save</Form.Submit>
+        </Form.Root>
+      );
+    }
+    render(<App />);
+    const service = () => screen.getByTestId<HTMLInputElement>("service");
+    await user.click(screen.getByTestId("doctor"));
+    for (const calls of [1, 2]) {
+      // The focus on the error blurs the edited field, whose `change` comes only then.
+      await user.keyboard("x{Enter}");
+      await expect.poll(() => document.activeElement).toBe(service());
+      expect(run).toHaveBeenCalledTimes(calls);
+      expect(service().matches(":user-invalid")).toBe(true);
+      await user.click(submit());
+      await flushTasks();
+      expect(run).toHaveBeenCalledTimes(calls);
+      expect(document.activeElement).toBe(service());
+      await user.click(screen.getByTestId("doctor"));
+    }
+    await user.keyboard("y");
+    expect(service().validity.valid).toBe(true);
+    expect(service()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByTestId("service-error")).toHaveTextContent("Only Dr. Tanaka");
+    await user.click(submit());
+    await expect.poll(() => run.mock.calls.length).toBe(3);
+  });
+});

@@ -27093,3 +27093,30 @@ it, so the server got it again. internal-hooks.md 3.4, "Patches".
 
 New rows: `internal/action/use-patches.browser.test.tsx` (cases and models with random saves and reloads);
 "a key press repeated …" (two) in `slider/slider.browser.test.tsx`.
+
+## 2026-12-30, #329: a server error does not block after an edit elsewhere in the form
+
+`dev/329d-1`. Trials 13 a and b: "Only Dr. Tanaka does X-rays" was shown at the service, the user chose another
+doctor, and Save did nothing until the service was touched. field-form.md 2.1, 2.2, 3.3, 3.4.
+
+- **Rule**: a server error blocks a submission of the values it is about, not every submission until its own field is
+  edited. After an edit of any control, a reset, or any other change of the form's data, the next submission goes
+  through. Each message stays visible until its Field is edited or the next result arrives. If the same errors
+  come back they show, block and take focus again.
+- **"Any other change" is a comparison with the data that was sent**, so a value set by the app's state counts, and
+  so does an edit made while the submission ran.
+- A submission that throws does not make the old errors block again.
+- A Field that still shows a server message and fails its own constraint shows its own message first.
+- FUNSTACK controls without a Field now also refresh the Fields of their `Form.Root`, so a `validate` that reads
+  such a control follows it.
+
+**Breaking (release note):** An error in `Form.Root errors` no longer blocks the form until its own field is
+edited. After any edit in the form, the next submit runs the action, and the messages stay visible until then. The
+control of a Field that still shows a server error can therefore be valid for the browser: style
+`data-invalid`, not `:invalid` or `:user-invalid`. If you returned such errors as `error` only to keep the form
+usable, you can return them in `errors` again.
+
+Existing row changed (it asserted the old rule): slider.test.tsx "a rolled-back commit notifies with edit = false":
+the server error stays shown, but does not block any more, since the value is not the one that was sent. New:
+`form/form-server-errors.test.tsx`; "an error blocks the values just sent, until a real edit" in
+`form/form.browser.test.tsx`.

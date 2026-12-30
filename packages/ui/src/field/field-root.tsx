@@ -141,6 +141,8 @@ interface SlotRead {
   readonly formData: FormData;
   readonly custom: readonly string[];
   readonly showServer: boolean;
+  /** The server messages are in the slot: they block a submission. */
+  readonly blocks: boolean;
 }
 
 function mirrorEquals(a: Mirror, b: Mirror): boolean {
@@ -303,7 +305,7 @@ export function FieldRoot({
     [errors, name],
   );
   const serverKey = serverMessages.join("\n");
-  const { serverShown, dismiss, recordEdit, setSuppressNext } = useServerErrorVisibility(
+  const { serverShown, settles, dismiss, recordEdit, setSuppressNext } = useServerErrorVisibility(
     formPending,
     serverMessages,
     form?.failed ?? false,
@@ -341,6 +343,15 @@ export function FieldRoot({
   /** An edit of the control whose state write is pending (`refreshAfterEdit`): its dismissal. */
   const pendingEdit = useRef<(() => void) | null>(null);
 
+  /** Since the last result there was an edit in the form or a submission: no server error blocks. */
+  const released = useRef(false);
+  const settledAt = useRef(settles);
+  useLayoutEffect(() => {
+    if (settledAt.current === settles) return;
+    settledAt.current = settles;
+    released.current = false;
+  }, [settles]);
+
   /**
    * Recomputes and writes the custom-validity slot (design 2.1). No React state is written, so it
    * is safe in any listener; `null` when there is no control (or no element to validate).
@@ -367,14 +378,15 @@ export function FieldRoot({
       // dismissal is not written yet (2.4) already counts: a submission attempt before it
       // (an Enter in the next task) must not be blocked by the message the user edited away.
       const showServer = serverShown && options.dismiss !== true && pendingEdit.current === null;
+      // It blocks only the values it is about (design 3.4).
+      const blocks =
+        showServer && !released.current && latest.current.form?.changedSinceSent(formData) !== true;
       if (slotElement.current !== null && slotElement.current !== el) {
         slotElement.current.setCustomValidity("");
       }
       slotElement.current = el;
       // Read-only: nothing in the slot, so neither `validate` nor a server error blocks.
-      el.setCustomValidity(
-        readOnly ? "" : showServer ? serverMessages.join("\n") : custom.join("\n"),
-      );
+      el.setCustomValidity(readOnly ? "" : blocks ? serverMessages.join("\n") : custom.join("\n"));
       // Mirror onto the surface so its `:user-invalid` read below sees the new state (the control
       // writes the same derived value after each of its own writes).
       if (
@@ -384,7 +396,7 @@ export function FieldRoot({
       ) {
         surface.setCustomValidity(el.validationMessage);
       }
-      return { el, surface, formData, custom, showServer };
+      return { el, surface, formData, custom, showServer, blocks };
     },
     [latest],
   );
@@ -401,7 +413,7 @@ export function FieldRoot({
         }
         return NONE;
       }
-      const { el, surface, formData, custom, showServer } = read;
+      const { el, surface, formData, custom, blocks } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
       if (options.reset === true) {
@@ -416,12 +428,12 @@ export function FieldRoot({
       const validity = snapshotValidity(el.validity);
       const messages = validity.valid
         ? NONE
-        : validity.customError && !showServer && custom.length > 0
+        : validity.customError && !blocks && custom.length > 0
           ? custom
           : el.validationMessage === ""
             ? NONE
             : [el.validationMessage];
-      const next: Mirror = { userInvalid, validity, messages };
+      const next: Mirror = { userInvalid, validity, messages: blocks ? NONE : messages };
       // Only a change schedules a render (a `focusout` with nothing new causes none).
       if (!mirrorEquals(mirrorRef.current, next)) {
         mirrorRef.current = next;
@@ -436,7 +448,7 @@ export function FieldRoot({
           !arraysEqual(entryStrings(formData.getAll(name)), entryStrings(submitted.getAll(name))),
         );
       }
-      return showServer ? serverMessages : messages;
+      return blocks ? serverMessages : messages;
     },
     [latest, setSuppressNext, writeSlot],
   );
@@ -496,7 +508,7 @@ export function FieldRoot({
   // avoids it); the form's own values are covered by the listeners below.
   useLayoutEffect(() => {
     refresh();
-  }, [refresh, control, serverShown, serverKey, validate, stateReadOnly]);
+  }, [refresh, control, serverShown, serverKey, settles, validate, stateReadOnly]);
 
   // Clear the slot when the control goes away (it may be reused outside the Field).
   useLayoutEffect(
@@ -565,6 +577,9 @@ export function FieldRoot({
   const onOwnerEdit = (event: Event) => {
     const target = event.target;
     if (target instanceof Node && controlRef.current?.element.contains(target) === true) return;
+    // Not `change`: it also comes with the blur that the focus on this error causes, for text that
+    // was submitted. A value that it does change differs from what was sent.
+    if (event.type === "input") released.current = true;
     refreshAfterEdit(event, false);
   };
   useFormOwnerEvent(ownerRef, "input", onOwnerEdit);
@@ -573,9 +588,13 @@ export function FieldRoot({
   // submit arrives while the status stays pending, so the pending edge alone would miss it).
   useFormOwnerEvent(ownerRef, "submit", () => {
     setSuppressNext(false);
+    released.current = true;
   });
   // After every listener and the reset algorithm, unless cancelled (conventions 3.8 rules 5, 7).
-  useFormReset(ownerRef, () => refresh({ reset: true }));
+  useFormReset(ownerRef, () => {
+    released.current = true;
+    refresh({ reset: true });
+  });
 
   // Registration with the Form, for the first-error focus after a settle (design 3.5) and the
   // refresh of the other Fields on a change no DOM event carried.
@@ -590,7 +609,8 @@ export function FieldRoot({
       // An edit whose dismissal is not written yet already counts (design 2.4).
       showsServerError: () => latest.current.serverShown && pendingEdit.current === null,
       serverMessages: () => latest.current.serverMessages,
-      refresh: () => {
+      refresh: (edit) => {
+        if (edit) released.current = true;
         refresh();
       },
     };
@@ -606,7 +626,7 @@ export function FieldRoot({
     (edit: boolean) => {
       if (edit) dismiss();
       refresh(edit ? { dismiss: true } : {});
-      latest.current.form?.refreshFields(formRegistration.current);
+      latest.current.form?.refreshFields(formRegistration.current, edit);
     },
     [refresh, latest, dismiss],
   );
@@ -671,7 +691,17 @@ export function FieldRoot({
     () => rendersState || errorCount.current > 0,
     [rendersState, errorCount],
   );
-  const constraintMessages = serverShown ? serverMessages : userInvalid ? mirror.messages : NONE;
+  // The control's own messages first: they are what blocks once the server's do not.
+  const ownMessages = userInvalid ? mirror.messages : NONE;
+  const constraintMessages = useMemo(
+    () =>
+      !serverShown
+        ? ownMessages
+        : ownMessages.length === 0
+          ? serverMessages
+          : [...new Set([...ownMessages, ...serverMessages])],
+    [serverShown, serverMessages, ownMessages],
+  );
   const invalid = userInvalid || serverShown || refusal !== undefined;
   const messages = useMemo(
     () => (refusal === undefined ? constraintMessages : [refusal, ...constraintMessages]),

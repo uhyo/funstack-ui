@@ -4,6 +4,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 export interface ServerErrorVisibility {
   /** The server's messages for this field are shown. */
   readonly serverShown: boolean;
+  /** Results that this Field has rendered: each one re-arms its errors. */
+  readonly settles: number;
   /**
    * Stable. The user edited the control: hide the server error until the next settle. The
    * synchronous form of `recordEdit()()`, for a caller that is already past the edit's event
@@ -78,6 +80,7 @@ export function useServerErrorVisibility(
   const dismiss = useCallback(() => recordEdit()(), [recordEdit]);
   return {
     serverShown: serverMessages.length > 0 && editedAt !== settles && !suppressed,
+    settles,
     dismiss,
     recordEdit,
     setSuppressNext,
