@@ -335,6 +335,11 @@ describe("Toast (browser)", () => {
       await user.keyboard("{F8}");
       expect(document.activeElement).toBe(root(error));
       const element = root(error);
+      // An enter that has just begun has nothing to animate back (its reversal is shortened to match),
+      // so the toast would leave at once.
+      await act(async () => {
+        await Promise.allSettled(element.getAnimations().map((a) => a.finished));
+      });
       await user.keyboard("{Escape}");
       expect(document.activeElement).toBe(root(ids[2]!));
       expect(element).toHaveAttribute("data-ending", "");
