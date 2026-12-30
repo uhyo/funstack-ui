@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@funstack/ui/button";
 import { Form } from "@funstack/ui/form";
 import { fakeSave } from "./fake-api.js";
@@ -17,12 +17,12 @@ const newDraft = () => ({ id: crypto.randomUUID(), text: "" });
 export function FieldChat() {
   const [messages, setMessages] = useState<readonly Message[]>([]);
   const [draft, setDraft] = useState({ id: "first", text: "" });
+  const input = useRef<HTMLInputElement>(null);
 
   const setStatus = (id: string, status: Message["status"]) =>
     setMessages((all) => all.map((m) => (m.id === id ? { ...m, status } : m)));
 
   async function deliver(id: string, fail: boolean) {
-    setStatus(id, "sending");
     try {
       await fakeSave("the message", { fail });
       setStatus(id, "sent");
@@ -38,8 +38,14 @@ export function FieldChat() {
           <li key={m.id} data-status={m.status}>
             {m.text} <small>{m.status}</small>
             {m.status === "failed" && (
-              <Button className="demo-button" action={() => deliver(m.id, false)}>
-                Send again
+              <Button
+                className="demo-button"
+                action={() => {
+                  input.current?.focus(); // this button goes away when the message is sent
+                  return deliver(m.id, false);
+                }}
+              >
+                {({ pending }) => (pending ? "Sending…" : "Send again")}
               </Button>
             )}
           </li>
@@ -49,7 +55,11 @@ export function FieldChat() {
         autoReset={false}
         render={
           <form
-            onSubmit={() => {
+            onSubmit={(event) => {
+              if (draft.text.trim() === "") {
+                event.preventDefault(); // nothing to send
+                return;
+              }
               setMessages((all) => [...all, { ...draft, status: "sending" }]);
               setDraft(newDraft());
             }}
@@ -64,10 +74,10 @@ export function FieldChat() {
       >
         <input type="hidden" name="id" value={draft.id} />
         <input
+          ref={input}
           name="text"
           aria-label="Message"
           autoComplete="off"
-          required
           className="demo-input"
           value={draft.text}
           onChange={(e) => setDraft({ ...draft, text: e.target.value })}
