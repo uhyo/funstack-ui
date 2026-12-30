@@ -137,19 +137,17 @@ export function createComboboxKeyDown({
 
   /**
    * A held Enter ends with the next key (design 6.6): the text is committed or added before the key
-   * does anything, IME keys and shortcuts included; Escape takes the Enter back. A second Enter
-   * does no more than that. Returns whether `event` is used up.
+   * does anything, IME keys and shortcuts included; Escape takes the Enter back. A further Enter
+   * waits with it: how fast it comes must not decide. Returns whether `event` is used up.
    */
   const endHeldEnter = (event: KeyboardEvent): boolean => {
     if (MODIFIER_KEYS.has(event.key)) return false;
     const held = early.take();
     if (held === null) return false;
-    const enter = event.key === "Enter" && !isComposingKey(event);
-    // The key's own repeat; or nothing to do with the text, so a second Enter waits as well.
-    if (enter && (event.repeat || !allowCustomValue)) return early.hold(held);
+    if (event.key === "Enter" && !isComposingKey(event)) return early.hold(held);
     // Flushed: the key's own character goes into the emptied field.
     if (event.key !== "Escape") flushSync(() => early.settleWithText(held));
-    return enter;
+    return false;
   };
 
   const activeEnabled = (): string | null => enabledValue(registry, activeRef.current);

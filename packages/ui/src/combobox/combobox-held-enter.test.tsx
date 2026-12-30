@@ -109,17 +109,43 @@ describe("Enter while the results are loading", () => {
     expect(input().value).toBe("");
   });
 
-  it.each([
-    ["a second Enter", "{Enter}", ""],
-    ["the next word", "f", "f"],
-  ])("%s ends the wait: the text is added at once", async (_, keys, text) => {
+  it("a second Enter waits too, and is not a pick of its own", async () => {
     const { search, action, user } = await setup();
     await user.keyboard("{Enter}");
-    await user.keyboard(keys);
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(action).not.toHaveBeenCalled();
+    expect(input().value).toBe("jam");
+    await settle(search, "jam");
+    expect(action.mock.calls.map(([next]) => next)).toEqual([["jm"]]);
+  });
+
+  it("the pointer over an older option does not change what the Enter picks; a click does", async () => {
+    const { search, action, user } = await setup();
+    await user.keyboard("{Enter}");
+    await user.hover(option("jp"));
+    expect(input()).not.toHaveAttribute("aria-activedescendant");
+    await settle(search, "jam");
+    expect(action.mock.calls.map(([next]) => next)).toEqual([["jm"]]);
+
+    await type(user, "jamx{Enter}");
+    await user.click(option("jm"));
+    await settle(search, "jamx");
+    expect(action.mock.calls.map(([next]) => next)).toEqual([["jm"], []]);
+    // The wait is over: hover works again.
+    await settle(search, "");
+    await user.hover(option("jp"));
+    expect(input()).toHaveAttribute("aria-activedescendant", option("jp").id);
+  });
+
+  it("the next word ends the wait: the text is added at once", async () => {
+    const { search, action, user } = await setup();
+    await user.keyboard("{Enter}");
+    await user.keyboard("f");
     await flushTasks(2);
     expect(action).toHaveBeenCalledTimes(1);
     expect(action.mock.lastCall![0]).toEqual(["jam"]);
-    expect(input().value).toBe(text);
+    expect(input().value).toBe("f");
     // The late results decide nothing any more.
     await settle(search, "jam");
     await settle(search, "f");
@@ -247,14 +273,14 @@ describe("single mode", () => {
     expect(isOpen()).toBe(!custom);
   });
 
-  it("a second Enter commits the text and submits nothing", async () => {
+  it("a second Enter waits too and submits nothing", async () => {
     const { search, user, picks, submit } = await single(true);
     await user.keyboard("{Enter}{Enter}");
     await flushTasks(2);
-    expect(picks()).toEqual([["jam", true]]);
-    expect(submit).not.toHaveBeenCalled();
+    expect(picks()).toEqual([]);
     await settle(search, "jam");
-    expect(picks()).toHaveLength(1);
+    expect(picks()).toEqual([["jm", false]]);
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it("without allowCustomValue a second Enter waits too, and the next key drops the Enter", async () => {

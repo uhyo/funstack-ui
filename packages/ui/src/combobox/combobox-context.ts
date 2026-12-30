@@ -89,7 +89,7 @@ export interface ComboboxContextValue {
   /** Registers a mounted `Combobox.List` (`useLayoutEffect(registerList, [registerList])`). */
   readonly registerList: () => () => void;
   /** Make `value` the active option (urgent; never dispatches). */
-  readonly setActive: (value: string | null) => void;
+  readonly setActive: (value: string) => void;
   /** Accept an option (design 5.2): urgent text write, dispatch, close when it settles. */
   readonly accept: (value: string, event: Event) => void;
   /** `Combobox.Clear` (design 3.3). */

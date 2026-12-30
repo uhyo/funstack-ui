@@ -1170,7 +1170,10 @@ the results are settled (not stale, not loading) and nothing is active:
 "Loading" is a `Status` mounted in the List (6.3). A List that keeps the options of an earlier text on screen
 without one cannot be told from a settled one, and Enter would pick from the old options: such an app uses
 `use(search(query))`, renders a `Status`, or sets `autoHighlight={false}`. When the app replaces a typed text,
-the option highlighted for the typed one is no longer active. An option made active by ArrowDown or ArrowUp from
+the option highlighted for the typed one is no longer active. That includes an app that corrects the typed text in a
+later render ("RU" to "ru" after 50 ms): a correction belongs in `onInputValueChange` (2.3). Known limit: after a
+typed text that a controlled parent ignored without any re-render of the Root, the next text the app sets still counts as
+typed (the write count of 2.3). An option made active by ArrowDown or ArrowUp from
 closed does not wait: the user asked for it.
 
 The principle: Enter picks only what the user searched for, or what is selected already. Opening
@@ -1216,11 +1219,15 @@ The `keydown` is `details.event`. Otherwise the speed of a render or a request w
 
 | Event | With `allowCustomValue` | Without |
 | --- | --- | --- |
-| A second Enter | the text is committed or added at once; the key does nothing else (no submission) | waits as well |
 | Another key (the next word, a shortcut, an IME key; not a modifier alone or the Enter's own repeat) | the text is committed or added, in `flushSync`, then the key does its work | the Enter is dropped |
 | Focus leaving, or the listbox closing (a rejected open too) | the text is committed or added | the Enter is dropped |
 | Escape | the Enter is taken back; the text stays | the same |
 | The text changes by other means (a pick, `Clear`, a reset, a controlled parent) | the Enter is void | the same |
+
+**A further Enter waits as well**, with the first: the two are one pick, and no form is submitted. If it committed the
+text, "java", Enter, Enter would add a tag "java" when typed fast and pick Java when typed slowly. **The pointer moving over an
+option does nothing during the wait**: the options shown may be older ones, and the Enter was for the first match. A
+click still picks, which voids the Enter.
 
 End, Home, Left or Right before Enter disarm the highlight, so the text is decided at once. A slow request holds the
 Enter too: it cannot be told from a slow render. Results that fail are results: nothing matches.
@@ -1348,7 +1355,7 @@ and is accepted: Enter during an open that has not committed yet submits a form 
 | Alt+ArrowUp | open | accept the active option if any (5.2), else close | yes |
 | Home / End / ArrowLeft / ArrowRight | any | the input's caret (APG); the active option is cleared (6.5); **not** first / last option | no |
 | PageUp / PageDown | open | not handled in v1 (no virtualization) | no |
-| Enter, a key repeat | any | nothing, in both modes: a key held down picks or commits once, and does not submit the form after that | yes |
+| Enter, a key repeat | any, not read-only | nothing, in both modes: a key held down picks or commits once, and does not submit the form after that. A read-only field submits on each repeat, as a native input does | yes |
 | Enter | open, active option | accept (5.2) | yes |
 | Enter | open, no active option | `allowCustomValue`: commit the text (5.3) and close; else nothing | yes |
 | Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6) | yes |

@@ -27,10 +27,10 @@ export function ComboboxPage() {
       </p>
       <p>
         The first match is active when the results are ready, so Enter picks it. If the user presses
-        Enter earlier, it waits for the results. When the user opens the listbox with a click, no
-        option is active, or only the selected one. Enter then changes nothing. With{" "}
-        <code>{"autoHighlight={false}"}</code>, the user first moves to an option with the arrow
-        keys.
+        Enter earlier, it waits for the results, also if they press it again. When the user opens
+        the listbox with a click, no option is active, or only the selected one. Enter then changes
+        nothing. With <code>{"autoHighlight={false}"}</code>, the user first moves to an option with
+        the arrow keys.
       </p>
       <p>
         <strong>Do not keep old options on screen without a sign.</strong> If your list still shows
@@ -315,7 +315,7 @@ export function ComboboxPage() {
           </strong>{" "}
           Typing "ja" and Enter picks Java. To add a text that does match an option, the user
           presses End or Escape before Enter. If the results are not there yet, Enter waits for
-          them. The next key, or leaving the field, adds the text at once.
+          them. Any other key, or leaving the field, adds the text at once.
         </li>
       </ul>
       <CodeBlock>{`// Your app's names: "jp" is preselected, so no option has shown it yet.
@@ -367,7 +367,7 @@ if (shownLocale !== locale) {
             Transform typed text in <code>onInputValueChange</code>
           </strong>
           , as in <code>{"(t) => setText(t.toUpperCase())"}</code>, not in an effect. The library
-          would take a later change as a new name.
+          would take a later change as a new name, and the first match would not stay active.
         </li>
         <li>
           <strong>

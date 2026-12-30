@@ -909,6 +909,11 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (match !== null) accept(match, event, true);
     else early.settleWithText(event);
   });
+  // The pointer over an Option. Not while an Enter waits (design 6.6): it was pressed for the first
+  // match, and a pointer that happens to be over an older option must not change that.
+  const hover = (optionValue: string): void => {
+    if (heldEnter.current?.text !== textRef.current) setActive(optionValue);
+  };
   const multipleKeys: ComboboxMultipleKeys = {
     textRef,
     hasChips: () => multi.optimistic.size > 0,
@@ -1096,7 +1101,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     registerStatus,
     registerLabel,
     registerList,
-    setActive,
+    setActive: hover,
     accept,
     clear,
     typed,

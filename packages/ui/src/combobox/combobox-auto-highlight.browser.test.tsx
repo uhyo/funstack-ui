@@ -2,10 +2,10 @@
 // keys and React's own scheduling (no `act`): it never does what the user did not ask for. The
 // table of what is active is in combobox-auto-highlight.test.tsx (jsdom).
 import { render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { Suspense, use, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { leaveActEnvironment, quietPeriod } from "../__tests__/browser-helpers.js";
+import { leaveActEnvironment, quietPeriod, sleep } from "../__tests__/browser-helpers.js";
 import { Combobox } from "./index.js";
 import type { ComboboxRootMultipleProps, ComboboxRootSingleProps } from "./index.js";
 
@@ -192,6 +192,47 @@ describe("multiple", () => {
       expect(change.mock.calls.map(([next]) => next)).toEqual([["Java"]]);
     },
   );
+
+  it.each([
+    ["fast", 0],
+    ["slow", 400],
+  ])("slow results: Enter pressed twice picks the match, %s", async (_, pause) => {
+    const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
+    const cache = new Map<string, Promise<string[]>>([["", Promise.resolve(LANGUAGES)]]);
+    const search = (query: string) => {
+      let found = cache.get(query);
+      if (found === undefined) {
+        found = sleep(300).then(() => matching(query));
+        cache.set(query, found);
+      }
+      return found;
+    };
+    const Results = ({ query }: { query: string }) => options(use(search(query)));
+    render(
+      <Combobox.Root selectionMode="multiple" allowCustomValue valueChangeAction={change}>
+        <Combobox.Input data-testid="input" aria-label="Language" />
+        <Combobox.Popup data-testid="popup" style={{ margin: 0, inset: "auto" }}>
+          <Combobox.List>
+            {({ query }) => (
+              <Suspense fallback={<Combobox.Status>Loading</Combobox.Status>}>
+                <Results query={query} />
+              </Suspense>
+            )}
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    );
+    await userEvent.click(field());
+    await userEvent.keyboard("java");
+    await sleep(pause);
+    await userEvent.keyboard("{Enter}");
+    await sleep(pause);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(change).toHaveBeenCalled());
+    await quietPeriod(100, "a second pick");
+    expect(change.mock.calls.map(([next]) => next)).toEqual([["Java"]]);
+    expect(field().value).toBe("");
+  });
 
   it.each([
     ["with its option highlighted", "java", true],
