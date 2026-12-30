@@ -64,7 +64,7 @@ import { Toast, toast } from "@funstack/ui/toast";
 8. **`useActionState`**: pass its dispatch only to `Form.Root action` or `Button formAction`. In another action, call it in `startTransition`.
 9. **`errors` of `Form.Root` is for what the user can correct.** It blocks a submit of the same values, until the user edits anything in the form. Put a failed request in `error`, shown by `<Form.Error />`. Pass `state.errors` as it is, not a copy. Give every control a `name`. `components/field.md`
 10. **No Error Boundary for failed actions.** It gets rendering errors only.
-11. **Combobox: Enter picks the first match**, because `autoHighlight` is on by default. With `allowCustomValue`, Enter adds the typed text only when no option matches.
+11. **Combobox: Enter picks the first match**, because `autoHighlight` is on by default. With `allowCustomValue`, Enter uses the typed text only when no option matches. Pass `autoHighlight={false}` for a search field with suggestions, or a list that does not filter by the text.
 12. **Do not add an action to log.** Wrap the app in `<EventLogProvider onEvent={track}>`. Never put `typedValues` around a Combobox that takes a secret. `concepts/event-log.md`
 13. **Load no data in `openChangeAction`.** Read it with `use()` in the popup's content.
 14. **A Close part with an `action` does nothing before hydration.** For work without JavaScript, use `Dialog.Form` with a Server Function.
