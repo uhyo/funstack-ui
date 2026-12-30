@@ -27271,5 +27271,7 @@ shown, and the listbox then opened behind the user and stayed. Leaving hid a sho
 is cancelled by a close request with `"activate"` (`dismissOrCancelOpen`), as Escape and a chip taking focus do.
 combobox.md 5.4, multi-select.md B.4.
 
-New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` and
+It happened in every mode, with and without the highlight, and is older than the change above.
+
+New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` (seven modes) and
 `multi-select.test.tsx`.

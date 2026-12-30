@@ -988,11 +988,19 @@ describe("Combobox: Escape while an open is on its way", () => {
 
 // Design 5.4: with nothing shown there is nothing to hide, but the open must not land behind the
 // user. The keystroke's own open, with the real Tab, is in combobox-auto-highlight.browser.test.tsx.
-it("Combobox: focus leaving while an open is on its way cancels the open", async () => {
+it.each<[string, object]>([
+  ["single", {}],
+  ["single, no highlight", { autoHighlight: false }],
+  ["single, free text", { allowCustomValue: true }],
+  ["single, free text, highlight", { allowCustomValue: true, autoHighlight: true }],
+  ["tags", { selectionMode: "multiple" }],
+  ["tags, free text", { selectionMode: "multiple", allowCustomValue: true }],
+  ["tags, no highlight", { selectionMode: "multiple", autoHighlight: false }],
+])("Combobox (%s): focus leaving while an open is on its way cancels the open", async (_, root) => {
   const opening = deferred();
   const openAction = vi.fn<OpenAction>((next) => (next ? opening.promise : undefined));
   const onOpen = vi.fn();
-  render(<Harness root={{ openChangeAction: openAction, onOpenChange: onOpen }} />);
+  render(<Harness root={{ openChangeAction: openAction, onOpenChange: onOpen, ...root }} />);
   const user = setupUser();
   act(() => input().focus());
   await user.keyboard("ja");
