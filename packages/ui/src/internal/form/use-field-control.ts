@@ -3,7 +3,7 @@ import { use, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { RefCallback } from "react";
 import { dataAttr } from "../data-attr.js";
 import { mergeTokenLists } from "../merge-props.js";
-import { FieldContext } from "./field-context.js";
+import { FieldContext, FormContext } from "./field-context.js";
 import type { FieldContextValue, FieldState } from "./field-context.js";
 import { useHydratedMount } from "../use-hydrated-mount.js";
 import { useDevAdvice, useDevWarning } from "../use-dev-warning.js";
@@ -254,6 +254,9 @@ export function useNeedsValidityElement(required: boolean): boolean {
  * server error is dismissed, like an `input` event would). Native controls whose own events
  * already dismiss pass nothing.
  *
+ * Without a Field, the Fields of the enclosing `Form.Root` are told: their rules and server errors
+ * can be about this control too.
+ *
  * `attempts`: a control whose validity element the user never touches (MultiSelect, Listbox). A
  * native control matches `:user-invalid` from the user's first change on; for these the Field is
  * told, so an invalid pick shows its error at once, as in a CheckboxGroup.
@@ -265,6 +268,7 @@ export function useFieldValueChange(
 ): void {
   const field = use(FieldContext);
   const notifyChange = field?.notifyChange;
+  const refreshFields = field === null ? use(FormContext)?.refreshFields : undefined;
   const showCommitError = field?.showCommitError;
   const previous = useRef(value);
   // No deps: compares with the last committed value after every commit of the caller.
@@ -274,5 +278,6 @@ export function useFieldValueChange(
     const edit = takeEdit?.() ?? false;
     if (edit && attempts) showCommitError?.(false);
     notifyChange?.(edit);
+    refreshFields?.(null, edit);
   });
 }

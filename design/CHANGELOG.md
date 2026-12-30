@@ -27094,6 +27094,73 @@ it, so the server got it again. internal-hooks.md 3.4, "Patches".
 New rows: `internal/action/use-patches.browser.test.tsx` (cases and models with random saves and reloads);
 "a key press repeated …" (two) in `slider/slider.browser.test.tsx`.
 
+## 2026-12-30, #329: a server error does not block after an edit elsewhere in the form
+
+`dev/329d-1`. Trials 13 a and b: "Only Dr. Tanaka does X-rays" was shown at the service, the user chose another
+doctor, and Save did nothing until the service was touched. field-form.md 2.1, 2.2, 3.3, 3.4.
+
+- **Rule**: a server error blocks a submission of the values it is about, not every submission until its own field is
+  edited. After an edit of any control, a reset, or any other change of the form's data, the next submission goes
+  through. Each message stays visible until its Field is edited or the next result arrives. If the same errors
+  come back they show, block and take focus again.
+- **"Any other change" is a comparison with the data that was sent**, so a value set by the app's state counts, and
+  so does an edit made while the submission ran.
+- A submission that throws does not make the old errors block again.
+- A Field that still shows a server message and fails its own constraint shows its own message first.
+- FUNSTACK controls without a Field now also refresh the Fields of their `Form.Root`, so a `validate` that reads
+  such a control follows it.
+
+**Breaking (release note):** An error in `Form.Root errors` no longer blocks the form until its own field is
+edited. After any edit in the form, the next submit runs the action, and the messages stay visible until then. The
+control of a Field that still shows a server error can therefore be valid for the browser: style
+`data-invalid`, not `:invalid` or `:user-invalid`. If you returned such errors as `error` only to keep the form
+usable, you can return them in `errors` again.
+
+Existing row changed (it asserted the old rule): slider.test.tsx "a rolled-back commit notifies with edit = false":
+the server error stays shown, but does not block any more, since the value is not the one that was sent. New:
+`form/form-server-errors.test.tsx`; "an error blocks the values just sent, until a real edit" in
+`form/form.browser.test.tsx`.
+
+## 2026-12-30, #329: an error toast does not wait behind other toasts
+
+`dev/329d-1`. Errors of actions reach users as toasts, and in a trial one stayed hidden for 14 s behind persistent
+Undo toasts. toast.md decision 11 and section 8.
+
+- **Rule**: urgent toasts have `limit` places of their own, so an error is visible at once and no visible toast is
+  removed or hidden for it. More than `limit` urgent toasts wait in order.
+- **`priority: "high"` is urgent too**, not only `type: "error"`: it already interrupts a screen reader when it is
+  added, and the examples use it for failures without a `type`. A toast that is spoken and cannot be seen or
+  reached is the same defect.
+- **A toast keeps its place until it closes.** Before, the first `limit` open toasts were visible, so with two
+  kinds an update of one toast could have hidden another. With this, a smaller `limit` prop does not hide visible
+  toasts any more.
+- An update that makes a waiting toast urgent re-raises the region, as an added toast does.
+
+**Breaking (release note):** A toast with `type: "error"` or `priority: "high"` shows at once, also when `limit`
+other toasts are visible. Up to `limit` of them show in addition to the others, so the Viewport can hold twice as
+many toasts as before: check that your layout has room. A smaller `limit` prop no longer hides toasts that are
+already visible; it applies to the ones that come next.
+
+Existing row changed (it used a high-priority toast to make another one wait): toast.test.tsx "passes the
+documented state to Viewport, Root, Action and Close": the second toast has high priority too. New: "errors do not
+wait behind other toasts" in `toast/toast.test.tsx`; "admit" in `toast/toast-queue.test.ts`; "an error over the
+limit …" in `toast/toast.browser.test.tsx`.
+
+## 2026-12-30, #329: review of `dev/329d-1`
+
+- **A click on a checkbox was lost while a form had server errors** (only on this branch, never released). The
+  Form refreshed its Fields at every click in the capture phase; a checkbox is toggled by then, and the render wrote
+  the old `checked` back before React saw the click, as in #193. Now only at a click on a submit button, and the
+  Fields write their state after the dispatch. field-form.md 3.4.
+- Enter in an input refreshes them too, so a form without a submit button is not blocked after a change with no
+  event. Only a scripted `requestSubmit()` still is, once.
+- A toast that was visible stays visible when its Viewport is replaced by another (toast.md 8).
+- The starter stylesheet of Toast (toast.md 10.4) and those of the docs and the playground have a maximum height and
+  scroll: twice the `limit` covered a phone, and the oldest toasts were out of reach.
+
+New rows: "a click on a control with a server error" and "Enter without a submit button" in
+`form/form.browser.test.tsx`; "a new Viewport shows the toasts that were visible" in `toast/toast.test.tsx`.
+
 ## 2026-12-30: Combobox `autoHighlight` is on by default (breaking)
 
 User decision. combobox.md 5.1, 5.3, 6.5, 6.6 (new), 8, 15.6, 15.9.
@@ -27104,7 +27171,8 @@ User decision. combobox.md 5.1, 5.3, 6.5, 6.6 (new), 8, 15.6, 15.9.
 > enabled option is active, and Enter picks it. ArrowDown after typing now goes to the second match. When the
 > listbox opens on a selected value, that option is active, and ArrowDown opens on it.
 > With `allowCustomValue`, Enter picks the first match and uses the typed text only when nothing matches; End
-> and then Enter uses the text. Enter also waits for results that are still loading.
+> and then Enter uses the text. Enter also waits for results that are still loading,
+> and pressing it again does not end the wait. End, Tab or leaving the field still uses the text.
 > With `selectionMode="multiple"`, Enter after typing only adds: a tag that is already selected stays, and nothing
 > is active after the pick, so a second Enter does not remove the tag. To remove one, use the arrow keys and Enter,
 > a click, or Backspace.
@@ -27147,8 +27215,11 @@ committed the text or did nothing). New: `combobox-auto-highlight.test.tsx`, sin
 - Multiple mode: Enter on an option that typing made active only adds and leaves nothing active ("java", Enter, Enter
   removed the tag again; so did typing a tag that was there). `autoActiveRef` tells it from an option the user went to.
 - Key repeats of Enter do nothing in both modes. Single mode submitted the form on each repeat after the pick.
+- A further Enter waits with the first, also with `allowCustomValue` (6.6). It committed the text, so the speed of the
+  results decided between Java and a custom tag "java". The pointer over an option is ignored while an Enter waits.
 - "Typed" ends when a controlled parent changes the text on its own, and a blank text is no search.
 
 Rows changed: `combobox-multiple.test.tsx` "toggles, clears the text and leaves the listbox open; the active option stays"
 and `combobox-auto-highlight.test.tsx` "Enter toggles the first match once, ..." expected the option to stay active, and the
-first that a second Enter removes it. New: `combobox-auto-highlight.browser.test.tsx` (the engine's keys, no `act`).
+first that a second Enter removes it. In `combobox-held-enter.test.tsx`, "a second Enter ends the wait ..." and "a second Enter commits
+the text ..." asserted the old rule of 6.6. New: `combobox-auto-highlight.browser.test.tsx` (the engine's keys, no `act`).

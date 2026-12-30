@@ -98,7 +98,7 @@ export interface FieldContextValue {
    * The control's value changed in the DOM without an `input` / `change` event the Field could
    * hear (a Combobox selection, a CheckboxGroup's derived `required`, a rolled-back optimistic
    * value): re-reads the slot and the mirror after the commit that wrote it, and refreshes the
-   * other Fields of the `Form.Root` (cross-field rules). `edit`: the user made the change, so a
+   * other Fields of the `Form.Root` (cross-field rules, server errors that block). `edit`: the user made the change, so a
    * shown server error is dismissed as by an `input` event. Call from a layout effect.
    */
   readonly notifyChange: (edit: boolean) => void;
@@ -155,8 +155,13 @@ export interface FormFieldRegistration {
   readonly showsServerError: () => boolean;
   /** The server messages shown, for an announcement when focus does not move. */
   readonly serverMessages: () => readonly string[];
-  /** Re-runs `validate` and re-reads validity (another Field's control changed). */
-  readonly refresh: () => void;
+  /** Re-runs `validate` and re-reads validity (another control changed; `edit`: by the user). */
+  readonly refresh: (edit: boolean) => void;
+  /**
+   * `refresh` from a listener of `event`: the validity is written now, React state only after the
+   * dispatch, so that no render gets between a native change and React's own listener (design 2.4).
+   */
+  readonly refreshAt: (event: Event) => void;
 }
 
 /** A submission as `Dialog.Form` needs it: one object for its whole life. */
@@ -178,8 +183,16 @@ export interface FormContextValue {
    * else `null`; read while one is in flight: the stale-value suppression of design 3.2 item 2 is computed against it.
    */
   readonly submittedData: () => FormData | null;
-  /** Refreshes every registered Field except `source` (a change no DOM event carried). */
-  readonly refreshFields: (source: FormFieldRegistration | null) => void;
+  /**
+   * Refreshes every registered Field except `source` (a change no DOM event carried). `edit`: the
+   * user made it, so no server error blocks the next submission any more (design 3.4).
+   */
+  readonly refreshFields: (source: FormFieldRegistration | null, edit: boolean) => void;
+  /**
+   * Whether `data` differs from what the newest submission sent, or from what the form held when it
+   * mounted with errors: they are not about these values (design 3.4).
+   */
+  readonly changedSinceSent: (data: FormData) => boolean;
   /**
    * The newest submission the Form ran threw or rejected (design 3.6), until the next one starts:
    * its settle brings no result, so nothing is shown, focused, reset or closed for it.
