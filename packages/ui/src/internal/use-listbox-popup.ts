@@ -27,7 +27,7 @@ export interface ListboxPopupOptions {
   readonly readOnly: boolean;
   /** After the read-only close request (Combobox: edited text reverts). Latest value read. */
   readonly onReadOnly?: () => void;
-  /** Hides a shown listbox at once as a dismissal (`dismissShown` on the popup). */
+  /** Hides a shown listbox at once, or cancels an open on its way (`dismissOrCancelOpen`). */
   readonly dismiss: (event: Event) => void;
   /** The focus surface (the Input, the Trigger) and the chips, for `useDeferredLeave`. */
   readonly surfaceRef: RefObject<HTMLElement | null>;
@@ -37,7 +37,7 @@ export interface ListboxPopupOptions {
 }
 
 export interface ListboxPopup extends DeferredLeave {
-  /** Closes a shown listbox at once, as a dismissal, and drops the pending edge. */
+  /** Closes the listbox, shown or on its way, as a dismissal, and drops the pending edge. */
   readonly hide: (event: Event) => void;
 }
 

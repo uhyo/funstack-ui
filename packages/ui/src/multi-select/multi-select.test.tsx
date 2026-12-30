@@ -342,6 +342,27 @@ describe("MultiSelect (jsdom)", () => {
     });
 
     // #207 (conventions 2.4.1): `open` stays as it was, in both directions.
+    it("focus leaving while an open is on its way cancels the open", async () => {
+      const opening = deferred();
+      const openChangeAction = vi.fn((next: boolean, _: MultiSelectOpenChangeDetails) =>
+        next ? opening.promise : undefined,
+      );
+      const user = setupUser();
+      render(<Harness root={{ openChangeAction }} />);
+      act(() => trigger().focus());
+      await user.keyboard("{ArrowDown}");
+      act(() => trigger().blur());
+      await flushTasks(2);
+      await act(async () => opening.resolve());
+      await flushTasks(2);
+      expect(popup().matches(":popover-open")).toBe(false);
+      expect(trigger()).toHaveAttribute("aria-expanded", "false");
+      expect(openChangeAction).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: "activate" }),
+      );
+    });
+
     it("openChangeAction with details.reject(): an open stays closed, a close stays open", async () => {
       const user = setupUser();
       const reportError = vi.fn();

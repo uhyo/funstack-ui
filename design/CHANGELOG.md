@@ -27263,3 +27263,13 @@ not pick ..." and "allowCustomValue: Enter picks the match ..."; in `combobox-he
 submits nothing, picks" and "a rejected open commits the text"; `combobox-keyboard.test.tsx` "autoHighlight never
 highlights stale results ...". New: "the default" in `combobox-auto-highlight.test.tsx`, "not highlighting: does at once ..." in
 `combobox-held-enter.test.tsx`, "free text in single mode ..." in `combobox-auto-highlight.browser.test.tsx`.
+
+## 2026-12-30: focus leaving Combobox or MultiSelect cancels an open on its way
+
+Found by a row of the entry above, in CI on Chromium: Tab right after typing left the field before the listbox was
+shown, and the listbox then opened behind the user and stayed. Leaving hid a shown listbox only. Now an open on its way
+is cancelled by a close request with `"activate"` (`dismissOrCancelOpen`), as Escape and a chip taking focus do.
+combobox.md 5.4, multi-select.md B.4.
+
+New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` and
+`multi-select.test.tsx`.

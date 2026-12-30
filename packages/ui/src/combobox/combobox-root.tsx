@@ -14,7 +14,7 @@ import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction, chainAction } from "../internal/action/call-action.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
-import { dismissShown } from "../internal/overlay/fact-hide.js";
+import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -1007,7 +1007,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     onReadOnly: () => {
       revertText(undefined);
     },
-    dismiss: (event) => dismissShown(popover.popupRef.current, popover, event),
+    dismiss: (event) => dismissOrCancelOpen(popover.popupRef.current, popover, event),
     surfaceRef: inputRef,
     chipsRef,
     leave,
@@ -1041,10 +1041,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       // landed yet) is cancelled by a close request, so it never shows under the chip. A
       // request, not a dismissal (nothing was shown): `openChangeAction(false)` with
       // `"activate"`, as Alt+ArrowUp (design 15.6).
-      const popup = popover.popupRef.current;
-      const shown = popup !== null && isPopoverOpen(popup);
       hideListbox(event);
-      if (!shown && popover.intended()) popover.requestClose(event, "activate");
       focusIn(event);
     },
     focusOut,

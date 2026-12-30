@@ -912,6 +912,10 @@ value); focus leaving reverts the text (2.2).
 | Alt+ArrowUp while open | library | the active option, if any, is accepted (APG optional behaviour); else `requestClose` | `"activate"` |
 | What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library (a fact) | the listbox never steps out: focus in the input holds it open (the focus-leaving row above), and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5). Hidden and reported at once, committed `false`, not shown when what is around it comes back; a controlled parent that keeps `open={true}` refuses it and it is shown again with its surroundings, without moving focus. Only the open state: the text is reverted or committed by the `focusout` the browser delivers, if any | `"dismiss"` |
 
+**An open still on its way when focus leaves** (the keystroke's own open not rendered yet, a slow `openChangeAction`) is
+cancelled by a close request: `openChangeAction(false)`, `"activate"`, the `focusout`. Nothing was shown, so it
+is no dismissal and `onOpenChange` is not called, as when a chip takes focus (15.6). Otherwise the listbox would appear behind a user who typed and pressed Tab at once.
+
 A click on an option or anywhere in the popup is not focus loss: `pointerdown` and `mousedown`
 are prevented on the Popup (3.4), so the input never blurs and `focusout` never fires. A
 `focusout` whose `relatedTarget` is the Trigger or Clear cannot happen for the same reason, nor
