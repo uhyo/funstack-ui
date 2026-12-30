@@ -1,6 +1,7 @@
 // A press on an open popup while a view transition runs (conventions 3.9.19, #333). No
 // directive: DOM listeners only (conventions 7.1).
 import { flatTreeContains } from "./flat-tree.js";
+import { capturePointer } from "../pointer-capture.js";
 import { isPopoverOpen } from "./popover-open.js";
 
 /** The shown popups per document, in the order they were shown. */
@@ -47,12 +48,20 @@ function isCovered(popup: HTMLElement, { clientX, clientY }: PointerEvent): bool
   return !tree.elementsFromPoint(clientX, clientY).some((hit) => flatTreeContains(popup, hit));
 }
 
-/** The element of `popups` under the press, hit-tested in the popup's own tree (a shadow root). */
-function hitTest(popups: readonly HTMLElement[], { clientX, clientY }: PointerEvent) {
+interface Hit {
+  readonly popup: HTMLElement;
+  readonly element: Element;
+}
+
+/** What of `popups` is under the press, hit-tested in the popup's own tree (a shadow root). */
+function hitTest(
+  popups: readonly HTMLElement[],
+  { clientX, clientY }: PointerEvent,
+): Hit | undefined {
   for (const popup of popups.toReversed()) {
     const tree = popup.getRootNode() as Document | ShadowRoot;
-    const hit = tree.elementFromPoint(clientX, clientY);
-    if (hit !== null && flatTreeContains(popup, hit)) return hit;
+    const element = tree.elementFromPoint(clientX, clientY);
+    if (element !== null && flatTreeContains(popup, element)) return { popup, element };
   }
   return undefined;
 }
@@ -104,7 +113,7 @@ function onPointerDown(event: Event): void {
   ) {
     return;
   }
-  let hit: Element | undefined;
+  let hit: Hit | undefined;
   if (isPainted(doc.documentElement)) {
     transition.skipTransition();
     // None: a rounded corner, or something the page put on top. A press outside, as at rest.
@@ -115,10 +124,15 @@ function onPointerDown(event: Event): void {
       () => transition.skipTransition(),
       () => {},
     );
-    hit = under.at(-1);
+    const popup = under.at(-1)!;
+    hit = { popup, element: popup };
   }
-  if (hit === undefined || hit === target) return;
-  uncovered.set(event, hit);
+  if (hit === undefined || hit.element === target) return;
+  uncovered.set(event, hit.element);
+  // The release then targets the popup, whatever is painted by then: a transition whose callback
+  // still runs, or the next one, which React starts as soon as this one has ended. The browser
+  // ends the capture at the release, and a script's press has none.
+  capturePointer(hit.popup, press.pointerId);
   // What is behind must not act on the press (a Slider does, at the `pointerdown`). The other
   // listeners of the document still run, and so does light dismiss.
   if (behind) event.stopPropagation();
@@ -127,9 +141,10 @@ function onPointerDown(event: Event): void {
 
 /**
  * The element of an open popup that `event` was meant for, when it is a `pointerdown` that landed
- * on `<html>` (or on the modal dialog around, or on what is behind the popup) because a view transition paints the popup as a
- * snapshot. `undefined` for every other event: its own target is right. Ends the transition if the
- * document listener has not run yet, so a caller does not depend on the order of listeners.
+ * on `<html>` (or on the modal dialog around, or on what is behind the popup) because a view
+ * transition paints the popup as a snapshot. `undefined` for every other event: its own target is
+ * right. Ends the transition if the document listener has not run yet, so a caller does not depend
+ * on the order of listeners.
  */
 export function uncoveredTarget(event: Event): Element | undefined {
   if (event.type === "pointerdown") onPointerDown(event);
@@ -139,9 +154,9 @@ export function uncoveredTarget(event: Event): Element | undefined {
 /**
  * While `popup` is shown (its native `toggle`), a press on it ends the document's running view
  * transition: the browser does not hit-test an element it paints as a snapshot, so the press
- * would land on `<html>`, and light dismiss would close the popup. Skipped at the `pointerdown`,
- * the release already finds the popup, and the platform's light dismiss, which compares the two,
- * leaves it open. One document listener serves every popup. Returns the cleanup.
+ * would land on `<html>`, and light dismiss would close the popup. The press also captures its
+ * pointer to the popup: the platform's light dismiss compares the press with the release, which
+ * is then on the popup, and leaves it open. One document listener serves every popup. Returns the cleanup.
  */
 export function endTransitionOnPress(popup: HTMLElement): () => void {
   const doc = popup.ownerDocument;

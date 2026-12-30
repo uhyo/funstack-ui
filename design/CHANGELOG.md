@@ -27366,3 +27366,20 @@ ends the view transition".
 - **For the release notes**: such apps need no change for their popups. The three rules on the Transitions page are still
   better, since other animating elements still let clicks through.
 - Rows: "with only `::view-transition { pointer-events: none }`" in `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: the release of a press that ended a view transition (#333)
+
+Found in review. Changed: `overlay-open-state.md` 3.9.19 items 5, 7 and 9. Extends the entry "a press on a popup ends the view
+transition".
+
+- **Why.** Only the running transition was skipped. A queued one started before the release (a Suspense reveal in the
+  popup, a size change in the page's flow), press and release both landed on `<html>`, and the popup closed. The same for a
+  click inside the update callback of an app's transition in Chromium.
+- **Pointer capture** on the popup, as Combobox's Input has it (combobox.md 5.4). The browser ends it.
+- **Rejected**: skipping every new transition until the release. It needs a time limit of the library's own, since a
+  script's press has no release, it cuts transitions nobody pressed on, and it does not cover the update callback.
+- **Two copies of the library** stay apart: they would have to share the shown popups and the presses, a contract between
+  versions, for a case development already warns about.
+- Rows: "a click while the app's update callback runs ...", "a queued transition commit ...", "content that a Suspense
+  boundary reveals ...", "a press outside after it, and a press with no release ..." in
+  `press-during-transition.browser.test.tsx`.

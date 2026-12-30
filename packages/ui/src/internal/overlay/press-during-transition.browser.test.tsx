@@ -1,12 +1,12 @@
 // #333: a press on a popup while a view transition animates it. The browser does not hit-test an
 // element it paints as a snapshot, so the press lands on `<html>` (conventions 5.1, "Input during
 // a view transition"), and light dismiss would close the popup. The library ends the transition at
-// the press instead (conventions 3.9.19): the popup stays open. With a mouse the click still goes
-// to `<html>`, since the press began there; the next one reaches the item. Measurements:
+// the press instead (conventions 3.9.19): the popup stays open. With a mouse the click goes to the
+// popup itself, since the press did not begin on the item; the next one reaches it. Measurements:
 // memo/developer/issue-333.md.
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { startTransition, useState, ViewTransition } from "react";
+import { startTransition, Suspense, use, useState, ViewTransition } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mouse, touch } from "../../__tests__/browser-commands.js";
 import {
@@ -387,24 +387,146 @@ describe("a press on an open popup while something else animates (#333)", () => 
     },
   );
 
-  it("a press before the snapshots are painted: open, no error from the transition", async () => {
-    setup("Popover");
-    await openAndRest();
-    const transition = document.startViewTransition(() => sleep(300));
-    const ready = vi.fn();
-    void transition.ready.then(ready);
-    // Dispatched: the engine holds real input back while it captures.
-    const event = new PointerEvent("pointerdown", {
-      bubbles: true,
-      composed: true,
-      isPrimary: true,
-      clientX: ITEM[0],
-      clientY: ITEM[1],
+  // Chromium sends a press during the update callback to `<html>`; Firefox and WebKit still hit
+  // the page, so there the item is clicked.
+  it.each(["Popover", "Menu", "Combobox", "MultiSelect", "Dialog"] as const)(
+    "%s: a click while the app's update callback runs is not one outside",
+    async (part) => {
+      const calls = setup(part);
+      await openAndRest();
+      const transition = document.startViewTransition(() => sleep(400));
+      const failed = vi.fn();
+      transition.ready.catch(failed);
+      await sleep(80);
+      const presses = recordPresses();
+      await mouse.click(...ITEM);
+      if (presses[0] === byId("item")) {
+        await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
+        return;
+      }
+      await transition.finished;
+      await finish();
+      expect(failed).not.toHaveBeenCalled();
+      await expectSaved(part, calls);
+    },
+  );
+
+  // React starts the next transition commit when the one that was cut has finished: the release
+  // finds its snapshots.
+  it.each(["fixed", "in flow"] as const)(
+    "a queued transition commit (%s) starts before the release: the popup stays open",
+    async (layout) => {
+      addStyle(CSS);
+      const facts = vi.fn();
+      const item = vi.fn();
+      let grow: () => void;
+      function Queued() {
+        const [size, setSize] = useState(20);
+        grow = () => startTransition(() => setSize((current) => current + 60));
+        return (
+          <ViewTransition default="other">
+            <div style={{ height: size, ...(layout === "fixed" ? { position: "fixed" } : {}) }}>
+              {size}
+            </div>
+          </ViewTransition>
+        );
+      }
+      render(
+        <>
+          <Queued />
+          <Popover.Root onOpenChange={facts}>
+            <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+            <Popover.Popup {...popupProps} aria-label="Popup">
+              <Queued />
+              {itemButton(item)}
+            </Popover.Popup>
+          </Popover.Root>
+        </>,
+      );
+      byId("trigger").click();
+      await animating();
+      grow!();
+      await sleep(30);
+      const first = document.activeViewTransition;
+      await mouse.down(...ITEM);
+      await vi.waitFor(() => {
+        expect(document.activeViewTransition).toBeTruthy();
+        expect(document.activeViewTransition).not.toBe(first);
+      });
+      await document.activeViewTransition!.ready;
+      await sleep(50);
+      await mouse.up(...ITEM);
+      await finish();
+      expect(isOpen()).toBe(true);
+      expect(facts).not.toHaveBeenCalled();
+      await mouse.click(...ITEM);
+      await vi.waitFor(() => expect(item).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it("content that a Suspense boundary reveals during the press", async () => {
+    // The popup grows with its content, so the whole page is captured for the reveal.
+    addStyle(`${CSS} .popup.grows { height: auto !important; } .grows div { padding-top: 110px; }`);
+    const facts = vi.fn();
+    let reveal: (text: string) => void;
+    const text = new Promise<string>((resolve) => {
+      reveal = resolve;
     });
-    document.documentElement.dispatchEvent(event);
-    await transition.finished;
-    expect(ready).toHaveBeenCalledTimes(1);
+    const Late = () => <p style={{ height: 80 }}>{use(text)}</p>;
+    render(
+      <Popover.Root onOpenChange={facts}>
+        <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+        <Popover.Popup {...popupProps} className="popup grows" aria-label="Popup">
+          <ViewTransition default="other">
+            <div>
+              {itemButton(() => {})}
+              <Suspense fallback={<p>Loading</p>}>
+                <Late />
+              </Suspense>
+            </div>
+          </ViewTransition>
+        </Popover.Popup>
+      </Popover.Root>,
+    );
+    byId("trigger").click();
+    await animating();
+    reveal!("Done");
+    await sleep(50);
+    await mouse.down(...ITEM);
+    await vi.waitFor(() => expect(screen.getByText("Done")).toBeInTheDocument());
+    await sleep(100);
+    await mouse.up(...ITEM);
+    await finish();
     expect(isOpen()).toBe(true);
+    expect(facts).not.toHaveBeenCalled();
+  });
+
+  it("a press outside after it, and a press with no release, act as usual", async () => {
+    const calls = setup("Popover");
+    await openAndRest();
+    document.startViewTransition(() => {});
+    await animating();
+    // A script's press: no pointer behind it, no release.
+    document.documentElement.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 12345,
+        clientX: ITEM[0],
+        clientY: ITEM[1],
+      }),
+    );
+    await finish();
+    expect(isOpen()).toBe(true);
+    // Later transitions run to their end.
+    const later = document.startViewTransition(() => {});
+    await animating();
+    expect(document.activeViewTransition).toBe(later);
+    await finish();
+    await mouse.click(330, 400);
+    expect(isOpen()).toBe(false);
+    expect(calls.fact).toHaveBeenCalledTimes(1);
   });
 
   it("a form control in the popup keeps its value and focus, and submits it", async () => {

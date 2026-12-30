@@ -1416,16 +1416,25 @@ capture phase, only while a popup is shown.
 4. **What the press is on** is read again after the skip, with `elementFromPoint` in the popup's
    own tree (a shadow root). So the topmost popup counts, painted boxes count (a scaled one), and
    the cut-off corner of a rounded popup is outside: that press closes it, as at rest.
-5. **Who asks.** The platform's light dismiss compares the popover under the press with the one
-   under the release; they differ, and nothing closes. The library's own closes ask
-   `uncoveredTarget(event)` for the element of item 4: `outside-press.ts` (3.9.17), a Dialog's
-   JS light dismiss, HoverCard's outside press.
+5. **The release is on the popup.** The press captures its pointer to the popup (`capturePointer`),
+   so the platform's light dismiss, which compares the popover under the press with the one under
+   the release, finds two different ones and closes nothing. The skip alone is not enough: React
+   starts a queued transition commit (a Suspense reveal in the popup) as soon as the skipped one
+   has ended, before the release, and in Chromium a whole click can fall into the update callback
+   of an app's transition, which waits for a fetch. The browser ends the capture at the release
+   or `pointercancel`; a script's press has no pointer to capture. The queued transition plays.
+   The library's own closes ask `uncoveredTarget(event)` for the element of item 4:
+   `outside-press.ts` (3.9.17), a Dialog's JS light dismiss, HoverCard's outside press.
 6. **Focus stays where it is.** The press's `mousedown` is prevented when it has the wrong target
    too, or focus would move to the page and close a Combobox or MultiSelect. After a tap the
    `mousedown` goes to the real element and is not touched.
-7. **The click of that press.** With a mouse it goes to the common ancestor of the press's and the
-   release's target, usually `<html>`, so nothing in the popup is activated and the next click works. After
-   a tap the browser hit-tests the click anew and it reaches the item. The library does not
-   synthesize a click.
+7. **The press does nothing else.** With a mouse its `click` goes to the popup element, as a click
+   on its empty area, so nothing in the popup is activated, and the next click works. A drag that
+   starts with it (a Slider's thumb, a text selection) is lost once in the same way. After a tap
+   the browser hit-tests the click anew and it reaches the item. The library does not synthesize
+   a click.
 8. **An engine without `document.activeViewTransition`** (before Chrome 142, Firefox 147, Safari
    26.2) closes the popup.
+9. **Two copies of the library on one page** do not know each other's popups: a popup of one that
+   sticks out of a `lightDismiss` Dialog of the other closes that Dialog when it is pressed there.
+   Accepted: development warns about two copies.
