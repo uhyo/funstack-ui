@@ -44,6 +44,7 @@ import { useElementCheck } from "../internal/use-element-check.js";
 import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.js";
 import { popoverHideRunning } from "../internal/overlay/running-hides.js";
 import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
+import { endTransitionOnPress } from "../internal/overlay/press-during-transition.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useModalRegistration } from "../internal/overlay/use-modal-registration.js";
 import { useShownNameWarning } from "../internal/use-name-warning.js";
@@ -818,6 +819,9 @@ export function useDialogPopup(
     },
     [checkElement, checkDisplay, popupRef, flags, handlers, mounted, closeListener],
   );
+
+  // A press on the dialog, or on a popup inside it, during a view transition (conventions 3.9.19).
+  useEffect(() => (dialog === null ? undefined : endTransitionOnPress(dialog)), [dialog]);
 
   // Escape on a non-modal dialog and light dismiss, where native `closedby` does not do them. An
   // effect, not the ref: it is installed again when `modal`, `lightDismiss` or

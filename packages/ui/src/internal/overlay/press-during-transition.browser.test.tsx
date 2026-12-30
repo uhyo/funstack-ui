@@ -1,21 +1,29 @@
 // #333: a press on a popup while a view transition animates it. The browser does not hit-test an
-// element it paints as a snapshot, so the press lands on `<html>` (conventions, "Input during a
-// view transition", item 1) and light dismiss takes it for one outside. These rows pin what
-// happens TODAY, in every engine, and the platform facts a fix can rely on; the findings and the
-// recommendation are in memo/developer/issue-333.md. A fix changes the "closes" rows.
+// element it paints as a snapshot, so the press lands on `<html>` (conventions 5.1, "Input during
+// a view transition"), and light dismiss would close the popup. The library ends the transition at
+// the press instead (conventions 3.9.19): the popup stays open. With a mouse the click still goes
+// to `<html>`, since the press began there; the next one reaches the item. Measurements:
+// memo/developer/issue-333.md.
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { startTransition, useState, ViewTransition } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mouse } from "../../__tests__/browser-commands.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mouse, touch } from "../../__tests__/browser-commands.js";
 import {
   addStyle,
   leaveActEnvironment,
   onCleanup,
   sleep,
 } from "../../__tests__/browser-helpers.js";
+import { browserName } from "../../__tests__/engine.js";
+import { AlertDialog } from "../../alert-dialog/index.js";
+import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
+import { Drawer } from "../../drawer/index.js";
+import { HoverCard } from "../../hover-card/index.js";
+import { Menu } from "../../menu/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
+import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 
 // The item's centre: inside the popup, and over the page's own button behind it.
@@ -32,15 +40,20 @@ const CSS = `
   }
   .item { position: absolute; left: 50px; top: 50px; width: 100px; height: 50px; padding: 0; }
   .behind { position: fixed; left: 100px; top: 120px; width: 200px; height: 150px; }
+  .input { position: fixed; left: 100px; top: 10px; }
   .other { position: fixed; left: 320px; top: 10px; }
   /* Long, so that the press always lands inside it; each test cuts it at its end. */
   ::view-transition-old(*), ::view-transition-new(*) { animation: 5s both press-fade; }
   @keyframes press-fade { from { opacity: 0.5; } }
 `;
-const NO_POINTER = "::view-transition { pointer-events: none; }";
+const PAGE_POLICY = `
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(*) { pointer-events: auto; }
+  ::view-transition-group(root) { pointer-events: none; }
+`;
 
 const byId = (id: string) => screen.getByTestId(id);
-const isOpen = () => byId("popup").matches(":popover-open, dialog[open]");
+const isOpen = (id = "popup") => byId(id).matches(":popover-open, dialog[open]");
 
 interface Calls {
   readonly fact: (open: boolean, details: { readonly reason: string }) => void;
@@ -52,21 +65,32 @@ const popupProps = { "data-testid": "popup", className: "popup", transition: "po
 const triggerProps = { "data-testid": "trigger", className: "trigger" } as const;
 const itemProps = { "data-testid": "item", className: "item" } as const;
 
-const parts: Record<
-  "Popover" | "MultiSelect" | "Dialog" | "modal Dialog",
-  (c: Calls) => ReactNode
-> = {
-  Popover: ({ fact, item }) => (
+const itemButton = (item: () => void) => (
+  <button {...itemProps} onClick={item}>
+    Item
+  </button>
+);
+
+const parts = {
+  Popover: ({ fact, item }: Calls) => (
     <Popover.Root onOpenChange={fact}>
       <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
       <Popover.Popup {...popupProps} aria-label="Popup">
-        <button {...itemProps} onClick={item}>
-          Item
-        </button>
+        {itemButton(item)}
       </Popover.Popup>
     </Popover.Root>
   ),
-  MultiSelect: ({ fact, item }) => (
+  Menu: ({ fact, item }: Calls) => (
+    <Menu.Root onOpenChange={fact}>
+      <Menu.Trigger {...triggerProps}>Open</Menu.Trigger>
+      <Menu.Popup {...popupProps}>
+        <Menu.Item {...itemProps} action={item}>
+          Item
+        </Menu.Item>
+      </Menu.Popup>
+    </Menu.Root>
+  ),
+  MultiSelect: ({ fact, item }: Calls) => (
     <MultiSelect.Root onOpenChange={fact} valueChangeAction={item}>
       <MultiSelect.Trigger {...triggerProps} aria-label="Toppings">
         Open
@@ -80,27 +104,82 @@ const parts: Record<
       </MultiSelect.Popup>
     </MultiSelect.Root>
   ),
-  Dialog: ({ fact, item }) => (
+  Combobox: ({ fact, item }: Calls) => (
+    <Combobox.Root onOpenChange={fact} valueChangeAction={item}>
+      <Combobox.Input aria-label="Country" className="input" />
+      <Combobox.Trigger {...triggerProps} aria-label="Show all">
+        Open
+      </Combobox.Trigger>
+      <Combobox.Popup {...popupProps}>
+        <Combobox.List>
+          <Combobox.Option {...itemProps} value="a">
+            Item
+          </Combobox.Option>
+        </Combobox.List>
+      </Combobox.Popup>
+    </Combobox.Root>
+  ),
+  NavigationMenu: ({ fact, item }: Calls) => (
+    <NavigationMenu.Root aria-label="Main">
+      <NavigationMenu.List>
+        <NavigationMenu.Item onOpenChange={fact}>
+          <NavigationMenu.Trigger {...triggerProps}>Open</NavigationMenu.Trigger>
+          <NavigationMenu.Popup {...popupProps}>{itemButton(item)}</NavigationMenu.Popup>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+    </NavigationMenu.Root>
+  ),
+  Dialog: ({ fact, item }: Calls) => (
     <Dialog.Root modal={false} onOpenChange={fact}>
       <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
       <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss>
-        <button {...itemProps} onClick={item}>
-          Item
-        </button>
+        {itemButton(item)}
       </Dialog.Popup>
     </Dialog.Root>
   ),
-  "modal Dialog": ({ fact, item }) => (
+  "Dialog, native closedby": ({ fact, item }: Calls) => (
+    <Dialog.Root modal={false} onOpenChange={fact}>
+      <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
+      <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss experimental_closedBy>
+        {itemButton(item)}
+      </Dialog.Popup>
+    </Dialog.Root>
+  ),
+  "modal Dialog": ({ fact, item }: Calls) => (
     <Dialog.Root onOpenChange={fact}>
       <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
       <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss>
-        <button {...itemProps} onClick={item}>
-          Item
-        </button>
+        {itemButton(item)}
       </Dialog.Popup>
     </Dialog.Root>
   ),
-};
+  AlertDialog: ({ fact, item }: Calls) => (
+    <AlertDialog.Root onOpenChange={fact}>
+      <AlertDialog.Trigger {...triggerProps}>Open</AlertDialog.Trigger>
+      <AlertDialog.Popup {...popupProps} aria-label="Popup" aria-describedby="none">
+        {itemButton(item)}
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
+  ),
+  Drawer: ({ fact, item }: Calls) => (
+    <Drawer.Root onOpenChange={fact}>
+      <Drawer.Trigger {...triggerProps}>Open</Drawer.Trigger>
+      <Drawer.Popup {...popupProps} aria-label="Popup" lightDismiss side="left">
+        {itemButton(item)}
+      </Drawer.Popup>
+    </Drawer.Root>
+  ),
+  HoverCard: ({ fact, item }: Calls) => (
+    <HoverCard.Root open onOpenChange={fact}>
+      <HoverCard.Trigger {...triggerProps} href="#card">
+        Open
+      </HoverCard.Trigger>
+      <HoverCard.Popup {...popupProps}>{itemButton(item)}</HoverCard.Popup>
+    </HoverCard.Root>
+  ),
+} satisfies Record<string, (calls: Calls) => ReactNode>;
+type Part = keyof typeof parts;
+const opensByClick = (Object.keys(parts) as Part[]).filter((part) => part !== "HoverCard");
 
 let bump: () => void;
 function Other() {
@@ -113,7 +192,7 @@ function Other() {
   );
 }
 
-function setup(part: keyof typeof parts, css = "") {
+function setup(part: Part, css = "") {
   addStyle(CSS + css);
   const calls = { fact: vi.fn(), item: vi.fn(), behind: vi.fn() };
   render(
@@ -173,97 +252,367 @@ function recordPresses(): (EventTarget | null)[] {
 beforeEach(() => {
   leaveActEnvironment();
 });
+// A transition of 5 s left running would be the next row's.
+afterEach(finish);
+
+/** One click: nothing closed, nothing pressed; the next click acts on the item. */
+async function expectSaved(part: Part, calls: ReturnType<typeof setup>) {
+  expect(isOpen()).toBe(true);
+  expect(calls.fact).not.toHaveBeenCalled();
+  expect(calls.behind).not.toHaveBeenCalled();
+  expect(calls.item).not.toHaveBeenCalled();
+  if (part === "MultiSelect" || part === "Combobox") {
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-expanded", "true");
+  }
+  await mouse.click(...ITEM);
+  await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
+  // Picking an item closes these.
+  if (part !== "Menu" && part !== "Combobox") expect(isOpen()).toBe(true);
+}
 
 describe("a press on a popup while its own opening animates (#333)", () => {
-  it.each(["Popover", "MultiSelect", "Dialog"] as const)(
-    "%s: lands on <html> and closes the popup",
+  it.each(opensByClick)("%s: ends the transition, the popup stays open", async (part) => {
+    const calls = setup(part);
+    byId("trigger").click();
+    await animating();
+    const transition = document.activeViewTransition!;
+    const focused = document.activeElement;
+    await mouse.click(...ITEM);
+    await transition.finished;
+    await finish();
+    expect(document.activeElement).toBe(focused);
+    await expectSaved(part, calls);
+  });
+
+  it.each(["Popover", "Dialog"] as const)(
+    "%s: with the page-policy CSS of conventions 5.1 too",
     async (part) => {
+      const calls = setup(part, PAGE_POLICY);
+      byId("trigger").click();
+      await animating();
+      await mouse.click(...ITEM);
+      await finish();
+      await expectSaved(part, calls);
+    },
+  );
+
+  it.each(["Popover", "Menu", "NavigationMenu", "Dialog", "MultiSelect"] as const)(
+    "%s: the middle and the right button leave it open",
+    async (part) => {
+      const noMenu = (event: Event) => event.preventDefault();
+      window.addEventListener("contextmenu", noMenu);
+      onCleanup(() => window.removeEventListener("contextmenu", noMenu));
       const calls = setup(part);
       byId("trigger").click();
       await animating();
-      const presses = recordPresses();
-      await mouse.click(...ITEM);
+      await mouse.click(...ITEM, "middle");
       await finish();
-      expect(presses).toEqual([document.documentElement]);
-      expect(isOpen()).toBe(false);
-      expect(calls.fact.mock.calls.map(([open, { reason }]) => [open, reason])).toEqual([
-        [false, "dismiss"],
-      ]);
-      expect(calls.item).not.toHaveBeenCalled();
-      expect(calls.behind).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+      document.startViewTransition(() => {});
+      await animating();
+      await mouse.click(...ITEM, "right");
+      await finish();
+      expect(isOpen()).toBe(true);
+      expect(calls.fact).not.toHaveBeenCalled();
     },
   );
 
-  it.each(["Popover", "Dialog"] as const)(
-    "%s: with `pointer-events: none` it still closes, and what is behind is clicked",
+  it.runIf(browserName === "chromium").each(["Popover", "MultiSelect", "Dialog"] as const)(
+    "%s: a tap reaches the item at once",
     async (part) => {
-      const calls = setup(part, NO_POINTER);
+      onCleanup(() => void touch.releaseHeld());
+      const calls = setup(part);
       byId("trigger").click();
       await animating();
-      await mouse.click(...ITEM);
+      await touch.start(...ITEM);
+      await touch.end();
+      await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
       await finish();
-      expect(isOpen()).toBe(false);
-      expect(calls.item).not.toHaveBeenCalled();
-      expect(calls.behind).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(true);
     },
   );
 
-  it("modal Dialog: stays open, the item is not clicked", async () => {
-    const calls = setup("modal Dialog");
+  it("a press outside still closes it", async () => {
+    const calls = setup("Popover");
     byId("trigger").click();
     await animating();
-    const presses = recordPresses();
-    await mouse.click(...ITEM);
+    await mouse.click(330, 400);
     await finish();
-    expect(presses).toEqual([byId("popup")]);
-    expect(isOpen()).toBe(true);
-    expect(calls.fact).not.toHaveBeenCalled();
-    expect(calls.item).not.toHaveBeenCalled();
+    expect(isOpen()).toBe(false);
+    expect(calls.fact.mock.calls.map(([open, { reason }]) => [open, reason])).toEqual([
+      [false, "dismiss"],
+    ]);
   });
 });
 
 describe("a press on an open popup while something else animates (#333)", () => {
-  it("another React boundary: the item is clicked", async () => {
+  it("another React boundary: the item is clicked, the transition goes on", async () => {
     const calls = setup("Popover");
     await openAndRest();
     bump();
     await animating();
+    const transition = document.activeViewTransition;
     await mouse.click(...ITEM);
-    await finish();
     expect(calls.item).toHaveBeenCalledTimes(1);
+    expect(document.activeViewTransition).toBe(transition);
+    await finish();
     expect(isOpen()).toBe(true);
   });
 
-  it("the app's own startViewTransition(): closes the popup", async () => {
-    const calls = setup("Popover");
+  it.each(Object.keys(parts) as Part[])(
+    "%s: the app's own transition ends, with its `finished`",
+    async (part) => {
+      const calls = setup(part);
+      if (part === "HoverCard") {
+        await vi.waitFor(() => expect(isOpen()).toBe(true));
+        await finish();
+      } else {
+        await openAndRest();
+      }
+      const finished = vi.fn();
+      const transition = document.startViewTransition(() => {});
+      void transition.finished.then(finished);
+      await animating();
+      const presses = recordPresses();
+      await mouse.click(...ITEM);
+      if (presses[0] === byId("item")) {
+        // Firefox: a modal dialog is hit through the app's transition.
+        expect(calls.item).toHaveBeenCalledTimes(1);
+        await finish();
+        return;
+      }
+      await vi.waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
+      await finish();
+      await expectSaved(part, calls);
+    },
+  );
+
+  it("a press before the snapshots are painted: open, no error from the transition", async () => {
+    setup("Popover");
     await openAndRest();
+    const transition = document.startViewTransition(() => sleep(300));
+    const ready = vi.fn();
+    void transition.ready.then(ready);
+    // Dispatched: the engine holds real input back while it captures.
+    const event = new PointerEvent("pointerdown", {
+      bubbles: true,
+      composed: true,
+      isPrimary: true,
+      clientX: ITEM[0],
+      clientY: ITEM[1],
+    });
+    document.documentElement.dispatchEvent(event);
+    await transition.finished;
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(true);
+  });
+
+  it("a form control in the popup keeps its value and focus, and submits it", async () => {
+    addStyle(CSS);
+    const submitted = vi.fn();
+    render(
+      <Popover.Root onOpenChange={() => {}}>
+        <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+        <Popover.Popup {...popupProps} aria-label="Popup">
+          <form
+            action={(data) => {
+              submitted(data.get("name"));
+            }}
+          >
+            <input data-testid="name" name="name" aria-label="Name" />
+            <button {...itemProps}>Save</button>
+          </form>
+        </Popover.Popup>
+      </Popover.Root>,
+    );
+    await openAndRest();
+    const name = byId("name") as HTMLInputElement;
+    name.focus();
+    document.execCommand("insertText", false, "Ada");
     document.startViewTransition(() => {});
     await animating();
-    const presses = recordPresses();
     await mouse.click(...ITEM);
     await finish();
-    expect(presses).toEqual([document.documentElement]);
-    expect(isOpen()).toBe(false);
-    expect(calls.item).not.toHaveBeenCalled();
+    expect(name.value).toBe("Ada");
+    expect(document.activeElement).toBe(name);
+    expect(submitted).not.toHaveBeenCalled();
+    await mouse.click(...ITEM);
+    await vi.waitFor(() => expect(submitted).toHaveBeenCalledWith("Ada"));
   });
 });
 
-describe("platform: the transition cut at the press", () => {
-  it("light dismiss leaves the popup open, and the next click reaches the item", async () => {
-    const calls = setup("Popover");
+describe("which popup the press is on", () => {
+  const inner = { ...popupProps, "data-testid": "inner", className: "popup inner" };
+
+  it("a submenu over its menu: both stay open", async () => {
+    addStyle(CSS);
+    const item = vi.fn();
+    render(
+      <Menu.Root>
+        <Menu.Trigger {...triggerProps}>Open</Menu.Trigger>
+        <Menu.Popup {...popupProps}>
+          <Menu.Root>
+            <Menu.SubmenuTrigger data-testid="sub">More</Menu.SubmenuTrigger>
+            <Menu.Popup {...inner}>
+              <Menu.Item {...itemProps} action={item}>
+                Item
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
     byId("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await finish();
+    byId("sub").click();
+    await vi.waitFor(() => expect(isOpen("inner")).toBe(true));
+    await finish();
+    document.startViewTransition(() => {});
     await animating();
-    const cut = () => document.activeViewTransition?.skipTransition();
-    window.addEventListener("pointerdown", cut, { capture: true, once: true });
-    onCleanup(() => window.removeEventListener("pointerdown", cut, true));
     await mouse.click(...ITEM);
     await finish();
+    expect([isOpen(), isOpen("inner")]).toEqual([true, true]);
+    await mouse.click(...ITEM);
+    await vi.waitFor(() => expect(item).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([true, false])(
+    "a Popover from inside a Dialog (modal: %s) that sticks out of it: neither closes",
+    async (modal) => {
+      addStyle(`${CSS} .outer { position: fixed; inset: 60px auto auto 20px; margin: 0;
+        width: 110px; height: 100px; padding: 0; border: 0; }`);
+      const facts = vi.fn();
+      render(
+        <Dialog.Root modal={modal} defaultOpen onOpenChange={facts}>
+          <Dialog.Popup data-testid="outer" className="outer" aria-label="Outer" lightDismiss>
+            <Popover.Root onOpenChange={facts}>
+              <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+              <Popover.Popup {...popupProps} aria-label="Popup">
+                {itemButton(() => {})}
+              </Popover.Popup>
+            </Popover.Root>
+          </Dialog.Popup>
+        </Dialog.Root>,
+      );
+      await vi.waitFor(() => expect(isOpen("outer")).toBe(true));
+      for (const button of ["left", "middle"] as const) {
+        byId("trigger").click();
+        await animating();
+        await mouse.click(...ITEM, button);
+        await finish();
+        expect([isOpen(), isOpen("outer")]).toEqual([true, true]);
+        expect(facts).not.toHaveBeenCalled();
+        byId("trigger").click();
+        await vi.waitFor(() => expect(isOpen()).toBe(false));
+        await finish();
+      }
+    },
+  );
+
+  it("two popups that overlap: the press counts for the one on top", async () => {
+    addStyle(CSS);
+    const top = vi.fn();
+    render(
+      <>
+        <Dialog.Root defaultOpen modal={false}>
+          <Dialog.Popup {...popupProps} aria-label="Below" lightDismiss>
+            Below
+          </Dialog.Popup>
+        </Dialog.Root>
+        <Popover.Root onOpenChange={() => {}}>
+          <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+          <Popover.Popup {...inner} aria-label="Top">
+            {itemButton(top)}
+          </Popover.Popup>
+        </Popover.Root>
+      </>,
+    );
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    byId("trigger").click();
+    await animating();
+    // The Dialog's own light dismiss: the popover is not in it, so this is a press outside.
+    await mouse.click(...ITEM);
+    await finish();
+    expect([isOpen(), isOpen("inner")]).toEqual([false, true]);
+    await mouse.click(...ITEM);
+    await vi.waitFor(() => expect(top).toHaveBeenCalledTimes(1));
+  });
+
+  it("a scaled popup: its painted box counts", async () => {
+    const calls = setup("Popover", ".popup { transform: scale(0.5); transform-origin: 0 0; }");
+    byId("trigger").click();
+    await document.activeViewTransition?.ready;
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await sleep(100);
+    // The item, at half the size.
+    await mouse.click(150, 157);
+    await finish();
     expect(isOpen()).toBe(true);
+    // Inside the layout box only.
+    document.startViewTransition(() => {});
+    await vi.waitFor(() => expect(document.activeViewTransition).toBeTruthy());
+    await document.activeViewTransition!.ready;
+    await sleep(50);
+    await mouse.click(280, 250);
+    await finish();
+    expect(isOpen()).toBe(false);
+    expect(calls.fact).toHaveBeenCalledTimes(1);
+  });
+
+  it("the cut-off corner of a rounded popup is outside", async () => {
+    const calls = setup("Popover", ".popup { border-radius: 75px; }");
+    byId("trigger").click();
+    await animating();
+    await mouse.click(103, 123);
+    await finish();
+    expect(isOpen()).toBe(false);
+    expect(calls.fact).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["open", "closed"] as const)("in a shadow root (%s)", async (mode) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    onCleanup(() => host.remove());
+    const shadow = host.attachShadow({ mode });
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    const container = document.createElement("div");
+    shadow.append(style, container);
+    addStyle(CSS);
+    const calls = { fact: vi.fn(), item: vi.fn(), behind: vi.fn() };
+    render(<>{parts.Popover(calls)}</>, { container });
+    const inShadow = (id: string) => shadow.querySelector<HTMLElement>(`[data-testid=${id}]`)!;
+    inShadow("trigger").click();
+    await vi.waitFor(() => expect(inShadow("popup").matches(":popover-open")).toBe(true));
+    await finish();
+    for (const button of ["left", "middle"] as const) {
+      const transition = document.startViewTransition(() => {});
+      await transition.ready;
+      await sleep(50);
+      await mouse.click(...ITEM, button);
+      await transition.finished;
+      expect(inShadow("popup").matches(":popover-open")).toBe(true);
+    }
     expect(calls.fact).not.toHaveBeenCalled();
-    // The click of a mouse press that began on <html> goes to <html>.
-    expect(calls.item).not.toHaveBeenCalled();
     await mouse.click(...ITEM);
     await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
-    expect(isOpen()).toBe(true);
   });
+});
+
+it("without `document.activeViewTransition` nothing changes: the press closes the popup", async () => {
+  const calls = setup("Popover");
+  byId("trigger").click();
+  await animating();
+  const running = document.activeViewTransition!;
+  Object.defineProperty(document, "activeViewTransition", { configurable: true, value: undefined });
+  try {
+    await mouse.click(...ITEM);
+    await vi.waitFor(() => expect(calls.fact).toHaveBeenCalledTimes(1));
+    expect(isOpen()).toBe(false);
+  } finally {
+    delete (document as { activeViewTransition?: unknown }).activeViewTransition;
+  }
+  running.skipTransition();
+  await finish();
 });

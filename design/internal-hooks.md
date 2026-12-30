@@ -538,7 +538,9 @@ packages/ui/src/internal/
     trigger-popup.ts      # hasOpenPopup, watchOpenPopup: a trigger's own open popup, over which its Tooltip or HoverCard does not open (tooltip.md 2.2); directive-free
     open-layer.ts         # containsOpenLayer(container, event): a layer open inside that takes Escape first, the stand-down snapshot of conventions 15 rule 4 (HoverCard, Toast); reads the event's path; directive-free
     invokers.ts           # eventSource, namesPopup, markInvokerOpen, openReason, closedByPopoverTarget, isPopoverInvoker, isInterestInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2, conventions 3.9.18); directive-free
-    outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); flatTreeParent, the flat-tree parent its walk and dialog-show-hides.ts share; directive-free
+    outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); directive-free
+    flat-tree.ts          # flatTreeParent, flatTreeContains: the flat-tree walk of outside-press.ts, dialog-show-hides.ts and press-during-transition.ts; directive-free
+    press-during-transition.ts # endTransitionOnPress(popup), called by use-popover-popup.ts and dialog-popup.tsx: a press on a shown popup ends the running view transition; uncoveredTarget(event), what that press is really on, for every JS outside press (conventions 3.9.19); directive-free
     focus-visible.ts      # QuietFocusTarget, supportsFocusVisibleOption, resetFocusVisibleOption (popover.md 6.1); directive-free
     anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); the placement recipes areaRecipe, FLIP, FLIP_INLINE, placementRecipes (placement.md 12.1); directive-free
     use-resolved-placement.ts # useResolvedPlacement, useAnchoredPlacement (13.2)

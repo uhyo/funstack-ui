@@ -229,7 +229,9 @@ useEffect(() => {
         <li>
           <strong>An element that is animating takes no clicks.</strong> Do not put a{" "}
           <code>view-transition-name</code> on a region with controls: the browser captures the
-          region in every view transition.
+          region in every view transition. An open popup is different: a press on it ends the
+          running view transition, also one that you started, and the popup stays open. A tap then
+          works at once. With a mouse, the first click does nothing, and the next one works.
         </li>
         <li>
           <strong>Sometimes the whole page takes no clicks</strong>: when an animated part moves the

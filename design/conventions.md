@@ -2858,7 +2858,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.18). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.19). In one line: an
 overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
 awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight).
@@ -3337,7 +3337,8 @@ state all four:
    pseudo-element (target `<html>`). With a bare `::view-transition { pointer-events: none }` it
    lands on **whatever lies behind the element**, in every engine: a click on an animating popup
    activates a button under it. So that rule never goes without the two
-   `::view-transition-group()` rules above, which keep the snapshot of a named element in the way. This holds for a boundary React animates and for **any
+   `::view-transition-group()` rules above, which keep the snapshot of a named element in the way.
+   A press on an animating **popup** ends the transition and leaves the popup open (3.9.19). This holds for a boundary React animates and for **any
    element the consumer named in CSS** (`.main { view-transition-name: main }`): the browser
    captures a CSS-named element in every view transition on the page, React's included, so the
    whole region cross-fades and ignores clicks and drags each time.

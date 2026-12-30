@@ -1,7 +1,7 @@
 # #333: a click during a popup's opening view transition closes it
 
-Investigation only (2026-12-31, react-dom 19.3.1, Playwright Chromium, Firefox and WebKit builds
-of this repo, WebKit on Linux). No behaviour changed. Rows that pin today's behaviour:
+Built: conventions 3.9.19 (fix A, below). This is the investigation (2026-12-31, react-dom 19.3.1, Playwright Chromium, Firefox and WebKit builds
+of this repo, WebKit on Linux). It describes the behaviour before the fix. Rows of the fix:
 `packages/ui/src/internal/overlay/press-during-transition.browser.test.tsx`.
 
 ## Cause (confirmed, all three engines)
@@ -140,6 +140,16 @@ the element behind, so A as described would not see the press: a page that keeps
 would keep the bug. Copies of the plain rule: `TransitionsPage.tsx` (the CSS block and the text
 under "In Firefox"), `popover-demo.css`, `tabs-demo.css` (in a comment), conventions 5.1 (the CSS,
 items 1 and 2), `popover.md`. None in the skill.
+
+## Found while building
+
+- A `Popover.Root` with no library prop is in JS-free mode: no view transition starts, whatever
+  `transition` says. A probe or row needs `onOpenChange`.
+- React itself skips the running transition when an urgent commit follows (a dismissal), so a press
+  outside also ends it.
+- Select's picker (Chromium, WebKit) during an app transition: the press closes it, no pick. With the
+  transition skipped at the press the pick works even with a mouse. Left alone: the picker has no
+  element whose box could be compared. Firefox draws no picker in the page.
 
 ## Running WebKit locally without root
 

@@ -2,8 +2,10 @@
 // `lightDismiss` dialog (conventions 3.9.17). No directive: DOM listeners only (conventions 7.1).
 import { dismissShown } from "./fact-hide.js";
 import type { CauseRecorder } from "./fact-hide.js";
+import { flatTreeParent } from "./flat-tree.js";
 import { isInterestInvoker, isPopoverInvoker } from "./invokers.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { uncoveredTarget } from "./press-during-transition.js";
 
 /** One shown popup that closes on a right- or middle-click outside it. */
 export interface OutsidePressPopup {
@@ -51,17 +53,6 @@ interface Entry extends OutsidePressPopup {
 const registries = new WeakMap<Document, Entry[]>();
 
 /**
- * The parent in the flat tree: the slot an element is assigned to, a shadow root's host. Also
- * the ancestry of a library dialog's walk (`dialog-show-hides.ts`).
- */
-export function flatTreeParent(node: Node): Node | null {
-  const slot = (node as Element | Text).assignedSlot;
-  if (slot != null) return slot;
-  const parent = node.parentNode;
-  return parent instanceof ShadowRoot ? parent.host : parent;
-}
-
-/**
  * Whether `node` is inside `entry`'s popup in the sense of the platform's popover ancestry: in
  * it, a button that invokes it (when it spares invokers), or inside another listening popup
  * shown with a `source` inside it (a nested popup that is not its DOM descendant).
@@ -106,7 +97,8 @@ function onOutsidePress(event: Event): void {
   );
   if (snapshot.length === 0) return;
   // The real target: at the document an event from a shadow tree is retargeted to its host.
-  const target = event.composedPath()[0] ?? event.target;
+  // A press on a popup that a view transition covers: what is under it (3.9.19).
+  const target = uncoveredTarget(event) ?? event.composedPath()[0] ?? event.target;
   const node = target instanceof Node ? target : null;
   // A popup that handled the event (a context menu's move) keeps it, and so does every popup
   // nested in it: the move re-shows the menu, which steps them out and brings them back.

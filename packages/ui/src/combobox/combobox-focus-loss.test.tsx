@@ -541,8 +541,10 @@ describe("Combobox", () => {
           add.mockRestore();
           remove.mockRestore();
         });
+        // Of its three listeners the one that is only the tracking's: the shown listbox listens to
+        // `pointerdown` as well (conventions 3.9.19).
         const watched = (spy: typeof add) =>
-          spy.mock.calls.filter(([type]) => type === "pointerdown").length;
+          spy.mock.calls.filter(([type]) => type === "pointercancel").length;
         const user = setupUser();
         const { unmount } = render(<Harness />);
         expect(watched(add)).toBe(0);

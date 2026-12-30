@@ -27288,3 +27288,19 @@ page-policy CSS; "Input during a view transition" items 1 and 2), popover.md (mo
 - **Needed less often.** Firefox 157 ignored React's 0 by 0 `::view-transition`; Firefox 162 does not. Clicks on resting
   content are lost there only while the root is captured (0 of 24 land without the rules, 24 of 24 with them).
   Chromium and WebKit lose those clicks with and without them.
+
+## 2026-12-31: a press on a popup ends the view transition (#333)
+
+Decided by the user, for transitions the app started too. New: `overlay-open-state.md` 3.9.19. Changed: conventions 5.1
+("Input during a view transition" item 1), dialog.md 7, hover-card.md 2.4, `internal-hooks.md` (`flat-tree.ts`,
+`press-during-transition.ts`).
+
+- **Why.** A press on a popup during its opening transition landed on `<html>` and closed the popup, in every engine
+  (Popover, Menu, MultiSelect, Combobox, a non-modal Dialog with `lightDismiss`), and in every transition the app
+  started. Modal dialogs stayed open and lost the click.
+- **Rejected.** CSS cannot prevent it (the entry above). Showing the popup again after the dismissal: the closing
+  `beforetoggle` cannot be cancelled, so the report, focus and nested popups would have to be undone. Leaving the
+  app's transitions alone: the popup would still close there. A synthesized click for the lost first one.
+- **All mouse buttons.** The right and middle buttons closed the popup by the same mistake (3.9.17).
+- Rows: `press-during-transition.browser.test.tsx` (its rows of the investigation turned round),
+  `press-during-transition.test.ts`. Measurements: `memo/developer/issue-333.md`.

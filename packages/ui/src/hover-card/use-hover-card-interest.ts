@@ -5,6 +5,8 @@ import { consumeEscape, createEscapeRecord, isEscapeRequest } from "../internal/
 import { containsOpenLayer } from "../internal/overlay/open-layer.js";
 import { dismissShown, isOpenStillPending } from "../internal/overlay/fact-hide.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
+import { flatTreeContains } from "../internal/overlay/flat-tree.js";
+import { uncoveredTarget } from "../internal/overlay/press-during-transition.js";
 import { hasOpenPopup, watchOpenPopup } from "../internal/overlay/trigger-popup.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import { createDelayedPair } from "../internal/use-delayed-pair.js";
@@ -216,6 +218,9 @@ function attachInterest(
   const onDocumentPointerDown = (event: PointerEvent): void => {
     const path = event.composedPath();
     if (path.includes(popup)) return;
+    // On the card, which a view transition covers (conventions 3.9.19).
+    const under = uncoveredTarget(event);
+    if (under !== undefined && flatTreeContains(popup, under)) return;
     if (!shown() && !env().root.intended()) return;
     if (trigger !== null && path.includes(trigger)) suppressed.current = true;
     handled.add(event);

@@ -1382,3 +1382,41 @@ attribute written by a handler that ran while the show hid the popovers around i
 2.5) is undone, and the show follows once that close's event has come. An engine that closes the
 dialog when the attribute is removed (Chromium has a flag for it) fires the closing events, and
 the second row is then an ordinary `"dismiss"` fact.
+
+### 3.9.19 A press on a popup during a view transition
+
+The browser does not hit-test an element it paints as a snapshot (conventions 5.1, "Input during
+a view transition"). A press on an animating popup lands on `<html>`, or on the modal dialog
+around it, and light dismiss would close the popup the user pressed. So **a press inside an open
+popup ends the document's running view transition** (`document.activeViewTransition`,
+`skipTransition()`), and the popup stays open. `internal/overlay/press-during-transition.ts`
+(`endTransitionOnPress`) is the one implementation: one document `pointerdown` listener in the
+capture phase, only while a popup is shown.
+
+1. **Which popups.** Every Popup of Popover, Menu (submenus included), Combobox, MultiSelect,
+   HoverCard, NavigationMenu, Dialog, AlertDialog and Drawer, both modes. Not Tooltip, which any
+   press closes, and not Select: the browser draws its picker, there is no element to
+   compare with, so a press on it during the app's transition closes it without a pick.
+2. **Which presses.** The primary pointer (mouse, touch, pen), any button, when the target is
+   `<html>` or an open modal dialog and the point is inside the border box of a shown popup. The
+   modal dialog counts because everything outside it is inert, `<html>` included; a press on its
+   own empty area therefore ends a transition too. Every other press is left alone.
+3. **Which transition.** Any that runs, one the app started itself included (user decision). Its
+   `finished` settles as usual. Before the snapshots are painted the skip waits for `ready`: React
+   reports a transition skipped earlier as an error.
+4. **What the press is on** is read again after the skip, with `elementFromPoint` in the popup's
+   own tree (a shadow root). So the topmost popup counts, painted boxes count (a scaled one), and
+   the cut-off corner of a rounded popup is outside: that press closes it, as at rest.
+5. **Who asks.** The platform's light dismiss compares the popover under the press with the one
+   under the release; they differ, and nothing closes. The library's own closes ask
+   `uncoveredTarget(event)` for the element of item 4: `outside-press.ts` (3.9.17), a Dialog's
+   JS light dismiss, HoverCard's outside press.
+6. **Focus stays where it is.** The press's `mousedown` is prevented when it has the wrong target
+   too, or focus would move to the page and close a Combobox or MultiSelect. After a tap the
+   `mousedown` goes to the real element and is not touched.
+7. **The click of that press.** With a mouse it goes to the common ancestor of the press's and the
+   release's target, `<html>`, so nothing in the popup is activated and the next click works. After
+   a tap the browser hit-tests the click anew and it reaches the item. The library does not
+   synthesize a click.
+8. **An engine without `document.activeViewTransition`** (before Chrome 142, Firefox 147, Safari
+   26.2) closes the popup.

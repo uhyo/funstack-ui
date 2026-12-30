@@ -206,7 +206,7 @@ Root's effect attaches, through `addEventListener`:
 | Popup | `pointerleave` | start the close timer. With a button held (a text selection dragged out of the card) the timer starts at the release instead |
 | Popup | `focusout` to an element outside the Popup that is not the Trigger | start the close timer |
 | window, capture, while the card is intended open | `keydown` Escape | record as a global layer, with the stand-down snapshot (the Popup contains a shown popover, an open modal dialog, or an open non-modal dialog on the event's path, 2.6); decided last (conventions 15 rule 4): close now, unless the Escape was consumed (prevented by any listener, or taken by another layer) or the snapshot says stand down; `consumeEscape` when a shown card closed (an Escape that only cancels an open nobody sees passes through). `stopPropagation()` anywhere does not keep the card open |
-| document, capture, while the card is intended open | `pointerdown` outside the Popup | close now |
+| document, capture, while the card is intended open | `pointerdown` outside the Popup (a press on a card that a view transition covers is inside: conventions 3.9.19) | close now |
 
 "Intended open" is `intended()` of the Root: from the dispatch of the open until a close, so
 Escape and a press outside also cancel an open whose content is still loading.
