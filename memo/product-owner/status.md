@@ -725,3 +725,4 @@ impl-toolbar, impl-progress, design-toolbar (conventions from Progress) and desi
 2026-12-31 user approved #333: a press inside an open popup ends any running view transition, the app's too. dev-329-4 builds it on dev/333.
 2026-12-31 dev/335 extended to all single values (3e6d383b), in review (rev-329c-1). dev/333: narrower view-transition rule replaces the documented one, then the default.
 2026-12-31 dev/337 merged (#337, #338, #340 closed). Release Firefox has #338 too. In review: dev/335 (rev-329c-1), dev/333 (rev-333).
+2026-12-31 dev/335 merged (#335, #339 closed): failed changes undone at once in every single value, undo rendered in a microtask (a press right after a failure saved the refused value in 8 set controls, beta.27 has it). Rare leftovers filed. dev/333 (6e4a138d) still has the Drawer swipe case to do, then a re-check by rev-333.
