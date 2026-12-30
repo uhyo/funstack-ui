@@ -40,9 +40,8 @@ Real mouse presses, 500 ms animation, once per cell and engine (the same in all 
   place, the middle and the new place all give `<html>`, with or without the rule. In Firefox with
   the rule they give what is behind. A moving element is never hit while it is captured.
 - `packages/example/src/popover-demo.css` has the rule, so it has the "clicks what is behind" form.
-- The Firefox loss in conventions "Input during a view transition" item 2 (clicks on content that
-  is not animating) did not show here: page and Trigger presses arrived without the rule. Not
-  followed up; the item may be out of date.
+- The Firefox loss in conventions "Input during a view transition" item 2: see "Does Firefox still
+  need the rule" below.
 
 So shipping the rule is out, and CSP, server rendering, several roots and the app's own
 transitions need no comparison for it: it fails before any of those matter.
@@ -95,6 +94,52 @@ and in `outside-press.ts`, the rows here turned round plus middle, right, touch 
 rule in conventions ("Input during a view transition" and 3.9.17), a sentence on the docs' view
 transition page. Questions for the design: whether to cut an app's own transition (recommended yes,
 otherwise the bug stays there), and whether Select, HoverCard and NavigationMenu join.
+
+## Does Firefox still need the rule (follow-up)
+
+`memo/architect/242-notes.md` measured Firefox 157. Same probe, same react-dom 19.3.1, now
+Firefox 162, Chromium 160, WebKit 27.2: rows B, C, D and L land in Firefox without the rule.
+React's 0 by 0 `::view-transition` now works there (the box was 414 by 896 in 157). I did not look
+for the version that changed it (between 158 and 162).
+
+A second probe clicked a resting button at 8 points of a 400 ms transition, 3 times each (24
+clicks per cell), on a quiet page and on a busy one (1500 more elements, the main thread blocked
+half of the time). Clicks that landed in Firefox:
+
+| Root | What runs | Without the rule | With it |
+| --- | --- | --- | --- |
+| not captured | unrelated commit, closed dialog in a boundary, a boundary entering, a changed `"auto"` boundary | 24 of 24 each | 24 of 24 each |
+| captured | a React boundary that **grows in the page's flow** (an accordion panel's shape) | **0 of 24** | 24 of 24 |
+| captured | the app's `startViewTransition()` | **0 of 24** | 24 of 24 |
+
+Busy gives the same. So item 2 is out of date for the first row and still right when the root is
+captured. In Chromium and WebKit the root-captured clicks are lost with and without the rule. Where
+the root is not captured, both lose 0 to 3 of 24, with or without it (not Firefox).
+
+**The rule can be narrowed so that it does no harm:**
+
+```css
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { pointer-events: auto; }
+::view-transition-group(root) { pointer-events: none; }
+```
+
+Presses go through the page's own snapshot, but not through the snapshot of an animating part. 6
+clicks per cell, the same in every repeat:
+
+| Press on | No rule | Plain rule | Narrowed rule |
+| --- | --- | --- | --- |
+| resting button, root captured, Firefox | lost | lands | lands |
+| the same, Chromium and WebKit | lost | lost | lost |
+| popup during its own opening, all three | closes | closes, **clicks what is behind** | closes, nothing behind clicked |
+| open popup's item during the app's transition, Firefox | closes | item clicked | item clicked |
+
+The narrowed rule does not fix #333 itself (the popup still closes). It does not get in the way of
+fix A: the press on the popup targets `<html>` as without a rule. With the plain rule the target is
+the element behind, so A as described would not see the press: a page that keeps the plain rule
+would keep the bug. Copies of the plain rule: `TransitionsPage.tsx` (the CSS block and the text
+under "In Firefox"), `popover-demo.css`, `tabs-demo.css` (in a comment), conventions 5.1 (the CSS,
+items 1 and 2), `popover.md`. None in the skill.
 
 ## Running WebKit locally without root
 
