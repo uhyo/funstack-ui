@@ -128,6 +128,37 @@ export function ComboboxPage() {
           If it rejects, the error goes to <code>reportError</code>.
         </p>
       </Callout>
+      <h4 id="debounce">Fewer requests while the user types</h4>
+      <p>
+        The library makes the <code>query</code>, so do not delay it with a second state. Enter
+        could then pick from old results. Delay the request, in the function that fills your cache.
+        A newer search replaces the one that still waits:
+      </p>
+      <CodeBlock>{`const cache = new Map<string, Promise<Country[]>>();
+let waiting: { query: string; timer: ReturnType<typeof setTimeout> } | undefined;
+
+function searchCountries(query: string) {
+  let promise = cache.get(query);
+  if (promise === undefined) {
+    if (waiting !== undefined) {
+      clearTimeout(waiting.timer);
+      cache.delete(waiting.query);
+    }
+    promise = new Promise<Country[]>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiting = undefined;
+        fetchCountries(query).then(resolve, reject);
+      }, 250);
+      waiting = { query, timer };
+    });
+    cache.set(query, promise);
+  }
+  return promise;
+}`}</CodeBlock>
+      <p>
+        Two Comboboxes on one page each need their own <code>waiting</code>. For a search field of
+        your own, see <a href="/concepts/pending-and-optimistic#search">Debounce</a>.
+      </p>
       <h4 id="accepting">Accepting an option</h4>
       <p>
         When the user presses Enter on an option or clicks it, three things happen at once. The text

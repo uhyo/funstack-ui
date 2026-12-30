@@ -56,6 +56,11 @@ export function RoadmapPage() {
           <code>onError</code>.
         </li>
         <li>
+          A toast with <code>{'type: "error"'}</code> or <code>{'priority: "high"'}</code> no longer
+          waits behind other toasts. Up to <code>limit</code> of them show in addition to the
+          others, so check that your layout has room for twice the <code>limit</code>.
+        </li>
+        <li>
           After a failed save, a TextField and a NumberField keep the typed text, and the Form of a
           dialog stays open. To go back to the saved text, call <code>details.reject()</code>.
         </li>
@@ -114,6 +119,27 @@ export function RoadmapPage() {
           <code>{"step={1}"}</code>.
         </li>
         <li>A Form that mounts again does not show the errors of the last submission.</li>
+        <li>
+          An error in the <code>errors</code> of a <code>Form.Root</code> blocks the form only until
+          the user edits any control in it, and not until the edit of its own field. The message can
+          then still show while the control is valid, so style <code>[data-invalid]</code>, and not{" "}
+          <code>:invalid</code>.
+        </li>
+      </ul>
+      <p>
+        <strong>Combobox</strong>
+      </p>
+      <ul>
+        <li>
+          Enter picks the first match, because <code>autoHighlight</code> is on by default. With{" "}
+          <code>allowCustomValue</code>, Enter uses the typed text only when nothing matches. For a
+          search field with suggestions, or a list that does not filter by the text, set{" "}
+          <code>{"autoHighlight={false}"}</code>.
+        </li>
+        <li>
+          If you already used <code>autoHighlight</code>, opening the listbox without typing no
+          longer makes the first option active.
+        </li>
       </ul>
       <p>
         <strong>Disabled buttons</strong>

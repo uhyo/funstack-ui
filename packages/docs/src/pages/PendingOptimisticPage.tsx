@@ -142,7 +142,8 @@ export function PendingOptimisticPage() {
       <h4 id="search">A search field that asks the server: debounce</h4>
       <p>
         Wait until the user stops typing, and then change the query. The text itself changes at
-        once. Compare with the text, so that the old rows are stale from the first key:
+        once. Compare with the text, so that the old rows are stale from the first key. In a
+        Combobox, <a href="/components/combobox#debounce">delay the request</a> instead.
       </p>
       <CodeBlock>{`const [text, setText] = useState("");
 const [query, setQuery] = useState("");
