@@ -27275,3 +27275,18 @@ It happened in every mode, with and without the highlight, and is older than the
 
 New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` (seven modes) and
 `multi-select.test.tsx`.
+
+## 2026-12-31, #338: Tab past the last element of the page leaves the field
+
+A tag picker as the last field of a modal Drawer did not add the typed tag on Tab in Chromium. Not only there: also
+in a Dialog, an AlertDialog and at the end of a page, a single Combobox did not commit or revert either, and the open
+listbox of a Combobox or MultiSelect stayed open. combobox.md 5.4.
+
+- **Cause**: Tab goes to the browser's own UI. `focusout` has no target, and `document.hasFocus()` is `false`, which the
+  leave check took for a window switch. Firefox keeps it `true` in a top-level page, but not in a frame.
+- **Now the document's active element decides alone.** Measured in Chromium: after a Tab to the browser's UI it is `<body>`, after
+  a switch to another tab it is still the field, in the event and after it.
+- A press that began outside the field and is cut off by a window switch now counts as leaving: focus was gone before.
+- TextField, NumberField, OTPField and the late commit of refused values are not concerned: they commit at the blur itself.
+
+New rows: `__tests__/tab-out.browser.test.tsx`.

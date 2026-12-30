@@ -35,7 +35,7 @@ export interface DeferredLeave {
  * Returns the `focus` and `blur` handlers of the Input and of `Chips`: `focusIn` starts the
  * tracking, `focusOut` calls `leave` at once when focus moved to an element outside the input,
  * the popup and the chips, and
- * decides one task after the press is released (or one task later) when it moved nowhere.
+ * decides by the document's active element one task after the press is released (or one task later) when it moved nowhere.
  */
 export function useDeferredLeave({
   surfaceRef: inputRef,
@@ -120,8 +120,9 @@ export function useDeferredLeave({
       leave(event);
       return;
     }
-    // No related target: the window lost focus (nothing to do), or a press landed on something
-    // that takes no focus (a label, the page itself: focus moved to <body>). Decide one task
+    // No related target: the window lost focus (nothing to do), Tab went past the last element to
+    // the browser's own UI, or a press landed on something that takes no focus (a label, the page
+    // itself: focus moved to <body>). Decide one task
     // after the press is released (its click has run then), or one task later without a press.
     if (input === null) {
       unwatch();
@@ -129,7 +130,8 @@ export function useDeferredLeave({
     }
     const doc = input.ownerDocument;
     const check = () => {
-      if (!doc.hasFocus()) return;
+      // A window or tab that loses the focus keeps its active element. Not `doc.hasFocus()`: it is
+      // false after a Tab to the browser's UI too (Chromium; every engine in a frame, #338).
       if (inside(doc.activeElement)) return;
       if (input.isConnected) leaveRef.current(event);
     };
