@@ -1245,9 +1245,9 @@ text, "java", Enter, Enter would add a tag "java" when typed fast and pick Java 
 option does nothing during the wait**: the options shown may be older ones, and the Enter was for the first match. A
 click still picks, which voids the Enter.
 
-**Without the highlight there is nothing to wait for.** In single mode, Enter on an edited text while the open is on its
-way does at once what it does in the shown listbox: `allowCustomValue` commits the text and the open is cancelled,
-else nothing. It is prevented, so a fast user does not submit the form where a slow one would not.
+**Without the highlight there is nothing to wait for.** Enter on an edited text while the open is on its
+way does at once what it does in the shown listbox: `allowCustomValue` commits the text and the open is cancelled
+(single), or adds it and the listbox still opens (multiple); without it, nothing. It is prevented, so a fast user does not submit the form where a slow one would not.
 
 End, Home, Left or Right before Enter disarm the highlight, so the text is decided at once. A slow request holds the
 Enter too: it cannot be told from a slow render. Results that fail are results: nothing matches.
@@ -2070,7 +2070,7 @@ In the Input, in addition to section 8 (and with its two changed rows):
 | Alt+ArrowUp | open | close; the active option is **not** accepted | yes |
 | Backspace | the text is `""`, at least one chip, not a key repeat | remove the **last** chip (`removed: [last]`, the `keydown` as `details.event`); the removal is announced (15.7) | no |
 | Inline-start arrow (ArrowLeft; ArrowRight when the input's computed `direction` is `rtl`) | caret at 0, no selection, at least one chip | DOM focus moves to the last chip | yes |
-| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | waits (6.6); with `autoHighlight={false}` nothing, the text is kept. The form does **not** submit (the user typed a search and is about to pick). After Escape the commit of the fact may not have landed yet; Escape-then-Enter is judged by `:popover-open` and keeps the closed rows below (section 8) | yes |
+| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | waits (6.6); without `autoHighlight`, as open with no active option: `allowCustomValue` adds the text (15.9) and the listbox still opens, else nothing and the text is kept. The form does **not** submit (the user typed a search and is about to pick). After Escape the commit of the fact may not have landed yet; Escape-then-Enter is judged by `:popover-open` and keeps the closed rows below (section 8) | yes |
 | Enter | closed, `allowCustomValue`, text not empty | add the text as a value (15.9); the form does **not** submit | yes |
 | Enter | closed, no `allowCustomValue`, text not empty | the text is cleared (`"dismiss"`, in `flushSync`), then the key's default runs: a form submits without the unmatched text (15.8) | no |
 

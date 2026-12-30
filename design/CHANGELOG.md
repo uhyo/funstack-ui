@@ -27290,3 +27290,12 @@ listbox of a Combobox or MultiSelect stayed open. combobox.md 5.4.
 - TextField, NumberField, OTPField and the late commit of refused values are not concerned: they commit at the blur itself.
 
 New rows: `__tests__/tab-out.browser.test.tsx`.
+
+## 2026-12-31, #337: a tag picker without the highlight adds the text of an early Enter
+
+With `selectionMode="multiple"`, `allowCustomValue` and `autoHighlight={false}`, Enter pressed before the listbox was shown did
+nothing, and a slower one added the tag. It was the last case where speed decided. It now adds the text at once and the
+listbox still opens. Without `allowCustomValue` the text is kept, as before. combobox.md 6.6, 15.6.
+
+New rows: "tags, ...: adds the text at once, or keeps it" in `combobox-held-enter.test.tsx`; "autoHighlight={false}: Enter ... ms
+after the text adds it" in `combobox-auto-highlight.browser.test.tsx`. No row asserted the old rule with `allowCustomValue`.

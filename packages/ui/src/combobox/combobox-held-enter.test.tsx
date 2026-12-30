@@ -362,6 +362,24 @@ describe("Enter while the open itself is on its way", () => {
     expect(isOpen()).toBe(picks.length === 0);
   });
 
+  it.each<[object, string[][], string]>([
+    [{ allowCustomValue: true, autoHighlight: false }, [["ja"]], ""],
+    [{ autoHighlight: false }, [], "ja"],
+  ])("tags, %o: adds the text at once, or keeps it", async (root, picks, text) => {
+    const { open, action, submit, user } = await opening({ selectionMode: "multiple", ...root });
+    await user.keyboard("ja{Enter}");
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(picks);
+    expect(input().value).toBe(text);
+    expect(submit).not.toHaveBeenCalled();
+    // The listbox still opens, for the next tag, as after an Enter in the shown listbox.
+    await act(async () => open.resolve());
+    await flushTasks(2);
+    expect(isOpen()).toBe(true);
+    expect(action).toHaveBeenCalledTimes(picks.length);
+  });
+
   it("a text the app put there does not wait: the form submits", async () => {
     const { action, submit, user } = await opening({
       allowCustomValue: true,

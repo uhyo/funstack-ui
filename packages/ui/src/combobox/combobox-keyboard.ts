@@ -226,13 +226,14 @@ export function createComboboxKeyDown({
           if (multiple.textRef.current === "") return false;
           // An open on its way (requested, not committed yet: a slow `openChangeAction`, or the
           // keystroke's own open still rendering): the user typed a search and is about to
-          // pick, so Enter is prevented and waits for the results (design 6.6; without
-          // `autoHighlight` it does nothing and the text is kept, 15.6). Not after Escape:
+          // pick, so Enter is prevented and waits for the results (design 6.6), or without
+          // `autoHighlight` does at once what it does in the shown listbox: `allowCustomValue`
+          // adds the text, else it is kept (15.6). Not after Escape:
           // there the committed state is still open until the `toggle` fact runs, and Enter
           // keeps the closed rules below (design 8).
           if (popover.intended() && !popover.deferred) {
             event.preventDefault();
-            early.hold(event);
+            if (!early.hold(event)) early.settleWithText(event);
             return true;
           }
           if (allowCustomValue) {

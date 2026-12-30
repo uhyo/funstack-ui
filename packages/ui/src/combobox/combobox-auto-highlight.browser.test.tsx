@@ -304,6 +304,23 @@ describe("multiple", () => {
     expect(field().value).toBe("");
   });
 
+  it.each([0, 400])("autoHighlight={false}: Enter %i ms after the text adds it", async (pause) => {
+    const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
+    render(<Tags valueChangeAction={change} autoHighlight={false} />);
+    field().focus();
+    if (pause === 0) {
+      await userEvent.keyboard("java{Enter}");
+    } else {
+      await userEvent.keyboard("java");
+      await sleep(pause);
+      await userEvent.keyboard("{Enter}");
+    }
+    await vi.waitFor(() => expect(change).toHaveBeenCalled());
+    await quietPeriod(100, "a second pick");
+    expect(change.mock.calls.map(([next]) => next)).toEqual([["java"]]);
+    expect(field().value).toBe("");
+  });
+
   it.each([
     ["with its option highlighted", "java", true],
     ["with the results still to come", "java", false],
