@@ -177,8 +177,7 @@ export interface ComboboxRootBaseProps {
   onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
-   * Free text is a value: Enter with no active option (with `autoHighlight`: when nothing matches
-   * the text), or focus leaving with text that is not
+   * Free text is a value: Enter with no active option, or focus leaving with text that is not
    * the selected option's label, dispatches the text with `details.custom: true` (empty text
    * dispatches `null`). When `false`, unmatched text reverts to the selection's label when focus
    * leaves. In multiple mode: Enter with no active option (the key prevented, listbox open or
@@ -197,7 +196,10 @@ export interface ComboboxRootBaseProps {
    * List keeps older options while it loads, render a `Status` in it, or set `false`. `false`:
    * only the arrow keys and the pointer make an option active.
    *
-   * @defaultValue `true`
+   * Off by default for free text in single mode: Enter then keeps the typed text, as Tab and
+   * leaving the field do. The default follows `allowCustomValue` when that changes.
+   *
+   * @defaultValue `true`; `false` in single mode with `allowCustomValue`
    */
   autoHighlight?: boolean;
   /**

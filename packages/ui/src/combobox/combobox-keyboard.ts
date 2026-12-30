@@ -50,6 +50,8 @@ export interface ComboboxKeyboardOptions {
 
 /** An Enter kept until the results for the text decide it (design 6.6). */
 export interface ComboboxEarlyEnter {
+  /** The open of the user's own edit is still on its way: the user sees no listbox yet. */
+  readonly opening: () => boolean;
   /**
    * Keeps an Enter pressed while `autoHighlight` still waits for the results of the typed text.
    * `false`: nothing to wait for.
@@ -253,9 +255,11 @@ export function createComboboxKeyDown({
           else if (!early.hold(event)) early.settleWithText(event);
           return true;
         }
-        // The keystroke's own open is still on its way: as with the listbox shown (design 6.6).
-        if (early.hold(event)) {
+        // The keystroke's own open is still on its way: as with the listbox shown (design 6.6), so
+        // that the speed of the user decides neither the value nor a submission.
+        if (early.opening()) {
           event.preventDefault();
+          if (!early.hold(event)) early.settleWithText(event);
           return true;
         }
         // Closed: not prevented, so a form still submits. The key's default action (implicit

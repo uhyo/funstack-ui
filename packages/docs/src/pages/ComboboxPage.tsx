@@ -30,7 +30,8 @@ export function ComboboxPage() {
         Enter earlier, it waits for the results, also if they press it again. When the user opens
         the listbox with a click, no option is active, or only the selected one. Enter then changes
         nothing. With <code>{"autoHighlight={false}"}</code>, the user first moves to an option with
-        the arrow keys.
+        the arrow keys. That is also the default for{" "}
+        <a href="#free-text">free text with a single value</a>.
       </p>
       <p>
         <strong>Do not keep old options on screen without a sign.</strong> If your list still shows
@@ -41,8 +42,8 @@ export function ComboboxPage() {
       </p>
       <Callout title="Changed in this beta">
         <p>
-          <code>autoHighlight</code> is now on by default. Set{" "}
-          <code>{"autoHighlight={false}"}</code> to keep the old behaviour.
+          <code>autoHighlight</code> is now on by default, except with <code>allowCustomValue</code>{" "}
+          and a single value. Set <code>{"autoHighlight={false}"}</code> to keep the old behaviour.
         </p>
       </Callout>
 
@@ -219,22 +220,22 @@ export function ComboboxPage() {
     .map((c) => <Combobox.Option key={c.code} value={c.code}>{c.name}</Combobox.Option>)}
 </Combobox.List>`}</CodeBlock>
 
-      <h4>Free text</h4>
+      <h4 id="free-text">Free text</h4>
       <Example file="ComboboxDrink.tsx" css="combobox.css">
         <ComboboxDrink />
       </Example>
       <p>
         With <code>allowCustomValue</code>, the user can enter a value that is not in the list.
-        Enter picks the first match. If nothing matches, it dispatches the text with{" "}
-        <code>details.custom: true</code>. Leaving the field always dispatches the text. An empty
-        text dispatches <code>null</code>. If the listbox is closed, Enter also submits the form,
-        with the new text.
+        Enter, Tab and leaving the field all dispatch the typed text, with{" "}
+        <code>details.custom: true</code>. An empty text dispatches <code>null</code>. To pick an
+        option, the user moves to it with the arrow keys and presses Enter, or clicks it. If the
+        listbox is closed, Enter also submits the form, with the new text.
       </p>
       <p>
-        To use a text that does match an option, the user presses End or Escape before Enter. Set{" "}
-        <code>{"autoHighlight={false}"}</code> if the typed text matters more than the options, as
-        in a search field with suggestions, or if your list does not filter by the text. Enter then
-        always uses the text, unless the user has moved to an option.
+        Set <code>autoHighlight</code> if the user should mostly pick an option. Enter then picks
+        the first match, and uses the text only if nothing matches. To use a text that does match an
+        option, the user presses End or Escape before Enter. Tab and leaving the field still use the
+        text.
       </p>
       <p>
         Such a value can be anything that the user typed, so the{" "}
@@ -492,12 +493,12 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              'The user may enter a value that is not in the list. Enter when no option matches the text (or none is active), and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`.',
+              'The user may enter a value that is not in the list. Enter when no option is active, and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`.',
           },
           {
             name: "autoHighlight",
             type: "boolean",
-            default: "true",
+            default: "true; false in single mode with allowCustomValue",
             description:
               "After typing, makes the first enabled option active when the results are ready, so that Enter picks it. Enter pressed earlier waits for them. When the listbox opens on a selected value, that option is active (not in multiple mode). Nothing is active for a blank text, or for a text that your app put there. If your list keeps old options while it loads, render a `Status` in the List, or set `false`. With `false`, only the arrow keys and the pointer make an option active.",
           },
@@ -941,24 +942,28 @@ if (shownLocale !== locale) {
           [
             "A printable character / Backspace / Paste",
             "anywhere",
-            "Changes the text and opens the listbox. The first match is active when the results are ready.",
+            "Changes the text and opens the listbox. With `autoHighlight`, the first match is active when the results are ready.",
           ],
           [
             "ArrowDown / ArrowUp",
             "listbox closed",
-            "Opens with the selected option active, or else the first / last enabled one.",
+            "Opens on the selected option (with `autoHighlight`), or else on the first / last enabled one.",
           ],
           [
             "ArrowDown / ArrowUp",
             "listbox open",
             "Next or previous enabled option. Wraps with `loop`.",
           ],
-          ["Alt+ArrowDown", "listbox closed", "Opens. Only a selected option is active."],
+          [
+            "Alt+ArrowDown",
+            "listbox closed",
+            "Opens. With `autoHighlight`, a selected option is active.",
+          ],
           ["Alt+ArrowUp", "listbox open", "Accepts the active option, or closes."],
           [
             "Enter",
             "listbox open",
-            "Picks the active option. Without one, commits the text with `allowCustomValue`, or does nothing. If the results for the typed text are not ready, waits for them.",
+            "Picks the active option. Without one, commits the text with `allowCustomValue`, or does nothing. With `autoHighlight`, waits if the results for the typed text are not ready.",
           ],
           [
             "Enter",

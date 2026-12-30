@@ -46,7 +46,7 @@ and a hidden input that follows the optimistic value.
 | 2 | Anatomy | `Combobox.Root` (no DOM, except one `<input type="hidden">` when `name` is given), `Combobox.Label` (`label[for]`), `Combobox.Input` (`input[role=combobox]`), `Combobox.Trigger` (`button`, optional), `Combobox.Clear` (`button`, optional), `Combobox.Popup` (`div[popover=auto]`), `Combobox.List` (`div[role=listbox]`), `Combobox.Option` (`div[role=option]`), `Combobox.Group` / `Combobox.GroupLabel`, `Combobox.Empty`, `Combobox.Status` (`div`: `role="status"` in the Popup; inside the List it is the loading fallback and has no role, 6.3). In multiple mode: `Combobox.Chips` (`div[role=list]`), `Combobox.Chip` (`div[role=listitem]`), `Combobox.ChipRemove` (`button`), and one hidden input per value (section 15). No Portal, Positioner, Arrow. |
 | 3 | Two library-owned states, two lanes | `value` (`string \| null`): `value` / `defaultValue` / `valueChangeAction`, a transition with `useOptimistic`, as every other value. `inputValue` (`string`): `inputValue` / `defaultInputValue` / `onInputValueChange`, the **urgent** state the vision reserved for this component (section 4). Same `x` / `defaultX` pair, different lane, and a **handler** instead of an action: `onInputValueChange` is the library's one `on*` prop, named as a handler because it is called synchronously in the event and never wrapped in a transition (conventions 2.1, 2.6). `fooAction` keeps meaning "a transition" everywhere. |
 | 4 | Results | The library filters nothing. `query` is the deferred text the results are for: `useDeferredValue` of the input's text, and `""` while that text is the selection's own label, which is not a search (6.2). `Combobox.List`'s function `children` (and Root's) receive `{ query }` and render the `Option`s for it, under a consumer-owned `<Suspense>` for async search. While the results shown are for an older text the Popup and List carry `data-stale`; the List is `aria-busy="true"` while stale **or loading** (a `Status` mounted inside it, 6.3); the previous results stay visible. No out-of-order results: React renders only the latest deferred value (section 6). |
-| 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (default `true`) activates the first option for a typed text only once results settle (not stale, not loading; 6.5). |
+| 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (on by default, except in single mode with `allowCustomValue`) activates the first option for a typed text only once results settle (not stale, not loading; 6.5). |
 | 6 | Open | Always library mode (`usePopoverRoot({ mode: "library" })`, Menu's configuration): no JS-free mode. Open by typing, ArrowDown / ArrowUp, Alt+ArrowDown, the Trigger, optionally a click on the input (`openOnClick`); opened with `showPopover({ source: input })` in the apply effect. Closes: an accepted option (requested in the pick's own event, not after its action, 5.2) and a Trigger click while open (library-owned requests; the Trigger is an invoker of the popup after hydration, so its press is not a light dismiss), Escape, light dismiss and a Clear click while open (browser-owned, notified `"dismiss"`), focus leaving the input and popup (immediate `hidePopover()`, Menu's Tab rule, `"dismiss"`). Keys are judged against `:popover-open`, what the user sees (section 8). A press on the input while open is **not** a close: `source` is no light-dismiss exemption, so the Input captures the pointer to the Popup at `pointerdown` while the listbox is shown. A press on a **foreign invoker** of the popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it) is not focus leaving either: the Popup prevents its primary `mousedown` while shown, the input keeps focus and the click's native toggle closes the listbox as `"activate"`. |
 | 7 | Accepting an option | Enter or click on an option: the input text becomes the option's label **at once** (urgent), the value is dispatched, and **the listbox is asked to close in the same event** (a request on `open`, on its own path: at once when `open` is uncontrolled with no `openChangeAction`). `valueChangeAction` is awaited inside the Root's transition with `data-pending` on the Input, which shows the optimistic text, and on the picked option if the listbox is opened again meanwhile. A rejection, or a controlled parent that does not adopt the value, rolls the text and `data-selected` back; the listbox is already closed (5.2, 5.5). With no `valueChangeAction` on an uncontrolled Root the value is written urgently (conventions 2.3). Tab does **not** accept (manual selection; question 5). |
 | 8 | Free text | `allowCustomValue`: Enter with no active option, or focus leaving, commits the text as the value (`details.custom: true`). Without it the text reverts on focus loss to the committed value's label (React Aria's rule). |
@@ -448,7 +448,8 @@ export interface ComboboxRootProps<V extends string = string> {
   allowCustomValue?: boolean;
   /**
    * Make an option active by itself (6.5): the first enabled one for a typed text, when its results
-   * settle; the selected one when the listbox opens. APG "automatic selection". Default `true`.
+   * settle; the selected one when the listbox opens. APG "automatic selection". Default
+   * `true`; `false` in single mode with `allowCustomValue`.
    */
   autoHighlight?: boolean;
   /** Open the listbox on a pointer click in the input (not on focus). Default `false`. */
@@ -886,10 +887,10 @@ With `allowCustomValue`:
   skipped while a view transition runs (one that started in the frame before the key is then
   skipped, the lesser harm; the multiple-mode clear of 15.8 is the same). While the listbox is open
   (`:popover-open`, section 8), Enter is prevented (an open listbox means the user is choosing).
-  With `autoHighlight` (the default) no option is active when nothing matches the text, or after
-  End, Home, Left or Right; so Enter picks the first match, else commits the text, as in multiple mode
-  (15.9). While the results are stale or loading, Enter waits for them (6.6); with
-  `autoHighlight={false}` it commits the typed text at once. A stale option is never accepted.
+  By default typing makes no option active (6.5), so Enter commits the typed text at once, whatever the
+  results are, as Tab and leaving the field do. With `autoHighlight={true}`, Enter picks the first match and
+  commits the text only when nothing matches it, or after End, Home, Left or Right, as in multiple mode (15.9);
+  while the results are stale or loading, it waits for them (6.6). A stale option is never accepted.
 - **Focus leaving** with such text dispatches the same with the `focusout` event, after the
   immediate close (5.4). Empty text with a non-null value dispatches `null`.
 - `Clear` is unchanged.
@@ -1158,7 +1159,19 @@ matches, and Enter never accepts an option the user has typed past. This is an u
 in a layout effect (it is virtual focus; see 2) and it never dispatches anything.
 `aria-activedescendant` is never left pointing at a missing id.
 
-**What `autoHighlight` makes active** (on by default). Once per open and once per edit, when
+**The default.** On, except in single mode with `allowCustomValue`:
+
+| | Without `allowCustomValue` | With `allowCustomValue` |
+| --- | --- | --- |
+| Single | on: only an option can be the value | **off**: the typed text is the value ("ja" stays "ja"), so Enter, Tab and leaving the field agree |
+| Multiple | on | on: a tag picker mostly picks known tags |
+
+An explicit `autoHighlight` wins in every case. The default is computed on each render, so it follows `allowCustomValue`.
+When the highlight turns off while the listbox is open, an option that typing (or the open) made active is no
+longer active, and an Enter that waits (6.6) uses the text; an option the user went to stays active. When it turns
+on, the option for the current text becomes active.
+
+**What `autoHighlight` makes active.** Once per open and once per edit, when
 the results are settled (not stale, not loading) and nothing is active:
 
 | The text | Active |
@@ -1184,8 +1197,7 @@ option stays inactive so that Enter with `allowCustomValue` commits `null`.
 
 The library cannot see what "first" means: a disabled option is skipped, a "Create …" option rendered first wins
 over the matches (render it last; it is then active when nothing matches), and a List that ignores the
-query offers its first option for any text (such a List with `allowCustomValue` needs `autoHighlight={false}`). So does a search
-field with suggestions, where Enter should search for what was typed.
+query offers its first option for any text (such a tag picker with `allowCustomValue` needs `autoHighlight={false}`).
 
 Leaving the field never picks the active option: Tab, a click elsewhere and a blur revert the text or
 commit it (5.4), whatever is active.
@@ -1228,6 +1240,10 @@ The `keydown` is `details.event`. Otherwise the speed of a render or a request w
 text, "java", Enter, Enter would add a tag "java" when typed fast and pick Java when typed slowly. **The pointer moving over an
 option does nothing during the wait**: the options shown may be older ones, and the Enter was for the first match. A
 click still picks, which voids the Enter.
+
+**Without the highlight there is nothing to wait for.** In single mode, Enter on an edited text while the open is on its
+way does at once what it does in the shown listbox: `allowCustomValue` commits the text and the open is cancelled,
+else nothing. It is prevented, so a fast user does not submit the form where a slow one would not.
 
 End, Home, Left or Right before Enter disarm the highlight, so the text is decided at once. A slow request holds the
 Enter too: it cannot be told from a slow render. Results that fail are results: nothing matches.
@@ -1332,8 +1348,8 @@ dedicated WebKit row (12.2), and the consumer escape hatch is `style={{ position
 
 ## 8. Keyboard
 
-Per APG "Editable Combobox With List Autocomplete", automatic selection (manual with
-`autoHighlight={false}`), except that leaving the field does not accept the option. Handled in the Input's
+Per APG "Editable Combobox With List Autocomplete", automatic selection (manual without
+`autoHighlight`, 6.5), except that leaving the field does not accept the option. Handled in the Input's
 `onKeyDown`; keys not listed are the input's own (Backspace, Delete, selection keys). Events
 with `ctrlKey` / `metaKey` are ignored; `altKey` is read for the two Alt combinations only.
 
@@ -1342,7 +1358,7 @@ sees, not against `intended()` or committed state: right after Escape the popup 
 hidden, and Enter then must reach the form instead of being prevented, whether or not the
 commit of the fact has landed (an Escape-then-Enter race found in the docs smoke). The corollary runs the other way
 and is accepted: Enter during an open that has not committed yet submits a form while
-`aria-expanded="true"` is already shown, unless the text was typed (6.6).
+`aria-expanded="true"` is already shown, unless the user edited the text (6.6).
 
 | Key | Listbox | Behaviour | `preventDefault` |
 | --- | --- | --- | --- |
@@ -1358,7 +1374,7 @@ and is accepted: Enter during an open that has not committed yet submits a form 
 | Enter, a key repeat | any, not read-only | nothing, in both modes: a key held down picks or commits once, and does not submit the form after that. A read-only field submits on each repeat, as a native input does | yes |
 | Enter | open, active option | accept (5.2) | yes |
 | Enter | open, no active option | `allowCustomValue`: commit the text (5.3) and close; else nothing | yes |
-| Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6) | yes |
+| Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6); without `autoHighlight`, as open with no active option | yes |
 | Enter | closed | `allowCustomValue`: commit the text if it changed (in `flushSync`, 5.3); the form may submit | no |
 | Escape | open | **platform**: the auto popover's close watcher closes it; focus stays in the input; a `"dismiss"` fact. The active option is forgotten; the text is kept | no (the platform cancels the close request itself) |
 | Escape | an open requested but not shown yet (intended open, committed closed: the keystroke's own open still rendering, a slow `openChangeAction`) | **the listbox's**, as if it were shown: the coming open is cancelled by a close request (`openChangeAction(false)`, `"activate"`, the `keydown`: nothing was shown, so no dismissal), the text is kept, the key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open; the next Escape follows the closed rows below | yes |

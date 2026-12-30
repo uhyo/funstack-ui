@@ -27223,3 +27223,43 @@ Rows changed: `combobox-multiple.test.tsx` "toggles, clears the text and leaves 
 and `combobox-auto-highlight.test.tsx` "Enter toggles the first match once, ..." expected the option to stay active, and the
 first that a second Enter removes it. In `combobox-held-enter.test.tsx`, "a second Enter ends the wait ..." and "a second Enter commits
 the text ..." asserted the old rule of 6.6. New: `combobox-auto-highlight.browser.test.tsx` (the engine's keys, no `act`).
+
+## 2026-12-30: Combobox `autoHighlight` is off by default for free text in single mode
+
+User decision, changes the entry "Combobox `autoHighlight` is on by default (breaking)" of the same day, which is not
+released. combobox.md 3, 5.3, 6.5, 6.6, 8.
+
+**Breaking, for the release notes** (replaces the text of that entry):
+
+> **Combobox: Enter picks the first match by default.** `autoHighlight` is now on, except with `allowCustomValue` in
+> single mode, where Enter keeps the typed text as before. A value that you pass for `autoHighlight` always wins.
+>
+> When it is on:
+>
+> - After typing, the first enabled option is active, and Enter picks it. ArrowDown goes to the second match.
+> - When the listbox opens on a selected value, that option is active, and ArrowDown opens on it. Otherwise, opening
+>   without a typed text makes nothing active, also if you already used `autoHighlight`.
+> - Enter waits for results that are still loading, and pressing it again does not end the wait.
+> - With `selectionMode="multiple"`, Enter after typing only adds: a tag that is already selected stays, and a second
+>   Enter does not remove the tag. To remove one, use the arrow keys and Enter, a click, or Backspace.
+> - With `selectionMode="multiple"` and `allowCustomValue`, Enter adds the typed text only when nothing matches. End and
+>   then Enter, Tab, or leaving the field adds the text.
+>
+> Set `autoHighlight={false}` for the old behaviour, and for a list that does not filter by the query. If your list keeps the
+> old options while it loads new ones, read the results with `use(search(query))` or render a `Combobox.Status` in the
+> List. Otherwise Enter can pick from the old options.
+>
+> In every Combobox, a held Enter key acts once, and a fast Enter right after typing no longer submits the form.
+
+- **Why**: the typed text is the value there, and Tab and leaving the field keep it; Enter was the only one that did not.
+- **The default follows `allowCustomValue`** when it changes. Turning the highlight off takes back an option that it made
+  active (`useVirtualFocus`), not one the user went to.
+- **A fast Enter submitted the form** in single mode without the highlight, when the keystroke's own open was still on its
+  way; in the shown listbox it did not. It now does the same in both cases. This was so for `autoHighlight={false}` before,
+  and would have become the default for free text.
+
+Rows changed: `autoHighlight` added, the row is about the highlight with free text: in `combobox-auto-highlight.test.tsx` "Tab does
+not pick ..." and "allowCustomValue: Enter picks the match ..."; in `combobox-held-enter.test.tsx` the rows of "single mode", "waits,
+submits nothing, picks" and "a rejected open commits the text"; `combobox-keyboard.test.tsx` "autoHighlight never
+highlights stale results ...". New: "the default" in `combobox-auto-highlight.test.tsx`, "not highlighting: does at once ..." in
+`combobox-held-enter.test.tsx`, "free text in single mode ..." in `combobox-auto-highlight.browser.test.tsx`.

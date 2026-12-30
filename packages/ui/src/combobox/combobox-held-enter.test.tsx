@@ -236,7 +236,7 @@ describe("single mode", () => {
     render(
       <form onSubmit={submit}>
         <Harness
-          root={{ allowCustomValue, valueChangeAction: action }}
+          root={{ allowCustomValue, autoHighlight: true, valueChangeAction: action }}
           results={(query) => <search.Results query={query} />}
         />
         <button type="submit">Save</button>
@@ -323,17 +323,20 @@ describe("Enter while the open itself is on its way", () => {
     return { open, action, submit, user };
   }
 
-  it.each([{}, { allowCustomValue: true }])("%o: waits, submits nothing, picks", async (root) => {
-    const { open, action, submit, user } = await opening(root);
-    await user.keyboard("ja{Enter}");
-    await flushTasks(2);
-    expect(isOpen()).toBe(false);
-    expect(submit).not.toHaveBeenCalled();
-    expect(action).not.toHaveBeenCalled();
-    await act(async () => open.resolve());
-    await flushTasks(2);
-    expect(action.mock.calls.map(([next]) => next)).toEqual(["jp"]);
-  });
+  it.each([{}, { allowCustomValue: true, autoHighlight: true }])(
+    "%o: waits, submits nothing, picks",
+    async (root) => {
+      const { open, action, submit, user } = await opening(root);
+      await user.keyboard("ja{Enter}");
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(submit).not.toHaveBeenCalled();
+      expect(action).not.toHaveBeenCalled();
+      await act(async () => open.resolve());
+      await flushTasks(2);
+      expect(action.mock.calls.map(([next]) => next)).toEqual(["jp"]);
+    },
+  );
 
   it("End before Enter: the text, at once", async () => {
     const { action, user } = await opening({ allowCustomValue: true });
@@ -342,6 +345,21 @@ describe("Enter while the open itself is on its way", () => {
     await user.keyboard("{Enter}");
     await flushTasks(2);
     expect(action.mock.calls.map(([next]) => next)).toEqual(["ja"]);
+  });
+
+  it.each<[object, string[]]>([
+    [{ allowCustomValue: true }, ["ja"]],
+    [{ autoHighlight: false }, []],
+  ])("%o, not highlighting: does at once what it does in the open listbox", async (root, picks) => {
+    const { open, action, submit, user } = await opening(root);
+    await user.keyboard("ja{Enter}");
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(picks);
+    expect(submit).not.toHaveBeenCalled();
+    await act(async () => open.resolve());
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(picks.length);
+    expect(isOpen()).toBe(picks.length === 0);
   });
 
   it("a text the app put there does not wait: the form submits", async () => {
@@ -360,6 +378,7 @@ describe("Enter while the open itself is on its way", () => {
   it("a rejected open commits the text", async () => {
     const { open, action, user } = await opening({
       allowCustomValue: true,
+      autoHighlight: true,
       openChangeAction: (_: boolean, details: { reject: () => void }) =>
         open.promise.then(() => details.reject()),
     });

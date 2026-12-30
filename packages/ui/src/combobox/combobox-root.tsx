@@ -175,7 +175,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     openChangeAction,
     onOpenChange,
     allowCustomValue = false,
-    autoHighlight = true,
+    autoHighlight: autoHighlightProp,
     openOnClick = false,
     loop = false,
     form,
@@ -190,6 +190,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       "Combobox.Root: `selectionMode` changed after mount. Switching between single and " +
         "multiple selection is not supported; the combobox keeps the mode it mounted with.",
   );
+  // Free text in single mode: the text is a value of its own, so Enter keeps it (design 6.5).
+  const autoHighlight = autoHighlightProp ?? (multiple || !allowCustomValue);
   useDevAdvice(
     props.multiple !== undefined,
     isDev && 'Combobox.Root: "multiple" is deprecated. Use selectionMode="multiple".',
@@ -498,9 +500,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   /** `writeCountRef` right after the user's last edit: any other write ends "typed". */
   const typedWrite = useRef(-1);
+  /** The last write to the text was the user's edit (also one that emptied it). */
+  const isEdited = (): boolean => typedWrite.current === writeCountRef.current;
   /** The text is a search the user typed: not blank, a label or a text the app put there. */
-  const isTyped = (): boolean =>
-    typedWrite.current === writeCountRef.current && textRef.current.trim() !== "" && !isLabel;
+  const isTyped = (): boolean => isEdited() && textRef.current.trim() !== "" && !isLabel;
   /**
    * The selection's option while the text is its unedited label (single mode), brought into view:
    * the option that is active when the listbox opens (design 6.5).
@@ -878,6 +881,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   /** The listbox is to be shown, and it or the results for the text are still on their way. */
   const waiting = (): boolean => popover.intended() && (!popover.deferred || unsettled());
   const early: ComboboxEarlyEnter = {
+    opening: () => popover.intended() && !popover.deferred && isEdited(),
     hold: (event) => {
       if (!autoHighlight || !autoArmedRef.current || !isTyped() || !waiting()) return false;
       heldEnter.current = { event, text: textRef.current };

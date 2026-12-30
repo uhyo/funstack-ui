@@ -143,6 +143,11 @@ export function useVirtualFocus({
     let enabled: CollectionItem[] | null = null;
     const sequence = (): CollectionItem[] => (enabled ??= enabledSequence(registry));
     let next = current;
+    if (autoTarget === null && autoActiveRef.current) {
+      // The feature was turned off: its option goes, one the user went to stays.
+      next = null;
+      autoArmedRef.current = true;
+    }
     let auto = false;
     const edge = pendingEdgeRef.current;
     if (edge !== null && sequence().length > 0 && loading?.() !== true) {

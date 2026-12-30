@@ -160,6 +160,76 @@ describe("single mode", () => {
   });
 });
 
+describe("free text in single mode (allowCustomValue): the text wins, however fast the user is", () => {
+  const cache = new Map<string, Promise<string[]>>();
+  const search = (query: string, delay: number) => {
+    const key = `${delay} ${query}`;
+    let found = cache.get(key);
+    if (found === undefined) {
+      found = sleep(delay).then(() => matching(query));
+      cache.set(key, found);
+    }
+    return found;
+  };
+  const Results = ({ query, delay }: { query: string; delay: number }) =>
+    options(use(search(query, delay)));
+
+  for (const delay of [0, 300]) {
+    for (const pause of [0, 500]) {
+      for (const [how, keys] of [
+        ["Enter", "{Enter}"],
+        ["Tab", "{Tab}"],
+        ["a click elsewhere", null],
+      ] as const) {
+        it(`${how} ${pause} ms after "java", results after ${delay} ms`, async () => {
+          const pick = vi.fn();
+          const submit = vi.fn();
+          cache.clear();
+          render(
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
+              }}
+            >
+              <Combobox.Root allowCustomValue valueChangeAction={pick}>
+                <Combobox.Input data-testid="input" aria-label="Language" />
+                <Combobox.Popup data-testid="popup" style={{ margin: 0, inset: "auto" }}>
+                  <Combobox.List>
+                    {({ query }) => (
+                      <Suspense fallback={<Combobox.Status>Loading</Combobox.Status>}>
+                        <Results query={query} delay={delay} />
+                      </Suspense>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Root>
+              <button type="button">Elsewhere</button>
+              <button>Save</button>
+            </form>,
+          );
+          field().focus();
+          if (keys !== null && pause === 0) {
+            await userEvent.keyboard(`java${keys}`);
+          } else {
+            await userEvent.keyboard("java");
+            await sleep(pause);
+            if (keys !== null) await userEvent.keyboard(keys);
+            else await userEvent.click(screen.getByText("Elsewhere"));
+          }
+          await vi.waitFor(() => expect(pick).toHaveBeenCalled());
+          await quietPeriod(400, "a pick from the late results or a submission");
+          expect(pick.mock.calls.map(([next]) => next)).toEqual(["java"]);
+          expect(field().value).toBe("java");
+          expect(field()).toHaveAttribute("aria-expanded", "false");
+          // The listbox was open or on its way: Enter took the text, and a second one submits.
+          expect(submit).not.toHaveBeenCalled();
+        });
+      }
+    }
+  }
+});
+
 describe("multiple", () => {
   function Tags(props: Partial<ComboboxRootMultipleProps>) {
     return (

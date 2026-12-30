@@ -653,7 +653,7 @@ describe("Combobox", () => {
         const user = setupUser();
         const { unmount } = render(
           <Harness
-            root={{ allowCustomValue, valueChangeAction: action }}
+            root={{ allowCustomValue, autoHighlight: true, valueChangeAction: action }}
             results={(query) => <search.Results query={query} />}
           />,
         );
