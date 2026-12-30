@@ -299,7 +299,11 @@ describe("a press on a popup while its own opening animates (#333)", () => {
   it.each(["Popover", "Menu", "NavigationMenu", "Dialog", "MultiSelect"] as const)(
     "%s: the middle and the right button leave it open",
     async (part) => {
-      const noMenu = (event: Event) => event.preventDefault();
+      const menus: (EventTarget | null)[] = [];
+      const noMenu = (event: Event) => {
+        event.preventDefault();
+        menus.push(event.target);
+      };
       window.addEventListener("contextmenu", noMenu);
       onCleanup(() => window.removeEventListener("contextmenu", noMenu));
       const calls = setup(part);
@@ -313,6 +317,7 @@ describe("a press on a popup while its own opening animates (#333)", () => {
       await mouse.click(...ITEM, "right");
       await finish();
       expect(isOpen()).toBe(true);
+      expect(menus).toEqual([byId("item")]);
       expect(calls.fact).not.toHaveBeenCalled();
     },
   );
@@ -481,41 +486,118 @@ describe("a press on an open popup while something else animates (#333)", () => 
     },
   );
 
-  it("content that a Suspense boundary reveals during the press", async () => {
-    // The popup grows with its content, so the whole page is captured for the reveal.
-    addStyle(`${CSS} .popup.grows { height: auto !important; } .grows div { padding-top: 110px; }`);
-    const facts = vi.fn();
-    let reveal: (text: string) => void;
-    const text = new Promise<string>((resolve) => {
-      reveal = resolve;
+  it.each(browserName === "chromium" ? ["mouse", "touch"] : ["mouse"])(
+    "content that a Suspense boundary reveals during the press (%s)",
+    async (pointer) => {
+      onCleanup(() => void touch.releaseHeld());
+      // The popup grows with its content, so the whole page is captured for the reveal.
+      addStyle(
+        `${CSS} .popup.grows { height: auto !important; } .grows div { padding-top: 110px; }`,
+      );
+      const facts = vi.fn();
+      let reveal: (text: string) => void;
+      const text = new Promise<string>((resolve) => {
+        reveal = resolve;
+      });
+      const Late = () => <p style={{ height: 80 }}>{use(text)}</p>;
+      render(
+        <Popover.Root onOpenChange={facts}>
+          <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
+          <Popover.Popup {...popupProps} className="popup grows" aria-label="Popup">
+            <ViewTransition default="other">
+              <div>
+                {itemButton(() => {})}
+                <Suspense fallback={<p>Loading</p>}>
+                  <Late />
+                </Suspense>
+              </div>
+            </ViewTransition>
+          </Popover.Popup>
+        </Popover.Root>,
+      );
+      byId("trigger").click();
+      await animating();
+      reveal!("Done");
+      await sleep(50);
+      if (pointer === "touch") await touch.start(...ITEM);
+      else await mouse.down(...ITEM);
+      await vi.waitFor(() => expect(screen.getByText("Done")).toBeInTheDocument());
+      await sleep(100);
+      if (pointer === "touch") await touch.end();
+      else await mouse.up(...ITEM);
+      await finish();
+      expect(isOpen()).toBe(true);
+      expect(facts).not.toHaveBeenCalled();
+    },
+  );
+
+  // Chromium decides a tap's light dismiss by the point of the release, whatever captured the
+  // pointer: the queued transition must be gone by then.
+  describe.runIf(browserName === "chromium")("a tap, with a transition commit queued", () => {
+    let grow: () => void;
+    function Queued() {
+      const [size, setSize] = useState(20);
+      grow = () => startTransition(() => setSize((current) => current + 60));
+      return (
+        <ViewTransition default="other">
+          <div style={{ height: size }}>{size}</div>
+        </ViewTransition>
+      );
+    }
+
+    it.each(
+      (["Popover", "Menu", "MultiSelect", "Combobox"] as const).flatMap((part) =>
+        [0, 60, 120, 300].map((hold) => [part, hold] as const),
+      ),
+    )("%s, held for %i ms: the item is picked", async (part, hold) => {
+      onCleanup(() => void touch.releaseHeld());
+      addStyle(CSS);
+      const calls = { fact: vi.fn(), item: vi.fn(), behind: vi.fn() };
+      render(
+        <>
+          <Queued />
+          {parts[part](calls)}
+        </>,
+      );
+      byId("trigger").click();
+      await animating();
+      grow!();
+      await sleep(30);
+      await touch.start(...ITEM);
+      await sleep(hold);
+      await touch.end();
+      await sleep(100);
+      await finish();
+      expect(calls.fact).not.toHaveBeenCalled();
+      expect(calls.item).toHaveBeenCalledTimes(1);
     });
-    const Late = () => <p style={{ height: 80 }}>{use(text)}</p>;
-    render(
-      <Popover.Root onOpenChange={facts}>
-        <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
-        <Popover.Popup {...popupProps} className="popup grows" aria-label="Popup">
-          <ViewTransition default="other">
-            <div>
-              {itemButton(() => {})}
-              <Suspense fallback={<p>Loading</p>}>
-                <Late />
-              </Suspense>
-            </div>
-          </ViewTransition>
-        </Popover.Popup>
-      </Popover.Root>,
-    );
-    byId("trigger").click();
+  });
+
+  it("a finger whose release is never heard: transitions run again after a second", async () => {
+    setup("Popover");
+    await openAndRest();
+    document.startViewTransition(() => {});
     await animating();
-    reveal!("Done");
-    await sleep(50);
-    await mouse.down(...ITEM);
-    await vi.waitFor(() => expect(screen.getByText("Done")).toBeInTheDocument());
+    document.documentElement.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 12345,
+        pointerType: "touch",
+        clientX: ITEM[0],
+        clientY: ITEM[1],
+      }),
+    );
     await sleep(100);
-    await mouse.up(...ITEM);
-    await finish();
+    const during = document.startViewTransition(() => {});
+    await during.finished;
+    await sleep(1000);
+    const later = document.startViewTransition(() => {});
+    await animating();
+    await sleep(100);
+    expect(document.activeViewTransition).toBe(later);
     expect(isOpen()).toBe(true);
-    expect(facts).not.toHaveBeenCalled();
   });
 
   it("a press outside after it, and a press with no release, act as usual", async () => {

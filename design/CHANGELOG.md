@@ -27463,3 +27463,15 @@ outside the popup closed it.
   counts as covered. A press in its box then ends a running transition early and goes where it landed.
 - Rows: "a Popover in a modal Drawer ..." and "released outside, it stays open too" in
   `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: a tap on a popup with a transition queued (#333)
+
+Found in review. Changed: `overlay-open-state.md` 3.9.19 items 5 and 7. Corrects the entry "the release of a press that ended a
+view transition": the pointer capture does not cover touch in Chromium, which dismisses by the point of the release.
+
+- **For touch the next transitions are skipped too**, until the release and for 1 second at most. This is what that entry
+  rejected for every pointer; it stays rejected for the mouse, where the capture is enough.
+- **Not fixed**: a tap that ends inside the update callback of the app's own transition closes the popup.
+- **The right button is no longer captured**, so its `contextmenu` goes to the element pressed again.
+- Rows: "a tap, with a transition commit queued", "content that a Suspense boundary reveals during the press (touch)",
+  "a finger whose release is never heard ..." in `press-during-transition.browser.test.tsx`.

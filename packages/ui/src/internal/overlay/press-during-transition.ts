@@ -86,6 +86,47 @@ function keepFocus(doc: Document, target: EventTarget, behind: boolean): void {
   };
 }
 
+/** Skips `transition` once its snapshots are ready: React reports one skipped earlier as an error. */
+function skipWhenReady(transition: ViewTransition, wanted: () => boolean = () => true): void {
+  transition.ready.then(
+    () => {
+      if (wanted()) transition.skipTransition();
+    },
+    () => {},
+  );
+}
+
+/** How long a finger's press goes on ending transitions, if its release is never heard. */
+const TOUCH_LIMIT = 1000;
+
+/**
+ * Ends every view transition that starts until the finger is lifted: Chromium light-dismisses a
+ * tap by what is painted at the release, not by the captured pointer.
+ */
+function skipUntilRelease(doc: Document, { pointerId }: PointerEvent): void {
+  const start = performance.now();
+  let released = false;
+  let last = doc.activeViewTransition;
+  const wanted = (): boolean => !released && performance.now() - start < TOUCH_LIMIT;
+  const onRelease = (event: PointerEvent): void => {
+    if (event.pointerId === pointerId) released = true;
+  };
+  const check = (): void => {
+    if (!wanted()) {
+      doc.removeEventListener("pointerup", onRelease, true);
+      doc.removeEventListener("pointercancel", onRelease, true);
+      return;
+    }
+    const transition = doc.activeViewTransition;
+    if (transition && transition !== last) skipWhenReady(transition, wanted);
+    last = transition;
+    requestAnimationFrame(check);
+  };
+  doc.addEventListener("pointerup", onRelease, true);
+  doc.addEventListener("pointercancel", onRelease, true);
+  check();
+}
+
 function onPointerDown(event: Event): void {
   if (seen.has(event)) return;
   seen.add(event);
@@ -119,11 +160,7 @@ function onPointerDown(event: Event): void {
     // None: a rounded corner, or something the page put on top. A press outside, as at rest.
     hit = hitTest(under, press);
   } else {
-    // React reports a transition skipped before it is `ready` as an error.
-    transition.ready.then(
-      () => transition.skipTransition(),
-      () => {},
-    );
+    skipWhenReady(transition);
     const popup = under.at(-1)!;
     hit = { popup, element: popup };
   }
@@ -133,7 +170,9 @@ function onPointerDown(event: Event): void {
   // still runs, or the next one, which React starts as soon as this one has ended. The browser
   // ends the capture at the release, and a script's press has none. A Drawer around the popup does
   // not start a swipe for a pointer that something else has captured.
-  capturePointer(hit.popup, press.pointerId);
+  // Not the right button: Chromium would send its `contextmenu` to the popup, not to the element.
+  if (press.button !== 2) capturePointer(hit.popup, press.pointerId);
+  if (press.pointerType === "touch") skipUntilRelease(doc, press);
   // What is behind must not act on the press (a Slider does, at the `pointerdown`). The other
   // listeners of the document still run, and so does light dismiss. Its touch events still come.
   if (behind) event.stopPropagation();

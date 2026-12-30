@@ -232,6 +232,19 @@ useEffect(() => {
           region in every view transition. An open popup is different: a press on it ends the
           running view transition, also one that you started, and the popup stays open. A tap then
           works at once. With a mouse, the first click or drag does nothing, and the next one works.
+          Two cases to know:
+          <ul>
+            <li>
+              A tap still closes the popup if it ends while the callback of your own{" "}
+              <code>document.startViewTransition()</code> runs. So do not wait for a fetch in that
+              callback: load the data first.
+            </li>
+            <li>
+              That first mouse click goes to the Popup element itself. An <code>onClick</code> on
+              the Popup that closes it for <code>event.target === event.currentTarget</code> closes
+              it then too.
+            </li>
+          </ul>
         </li>
         <li>
           <strong>Sometimes the whole page takes no clicks</strong>: when an animated part moves the
