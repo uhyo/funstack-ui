@@ -71,8 +71,7 @@ export function TransitionsPage() {
         During a view transition, the browser also cross-fades the rest of the page for 250 ms. To
         switch this off for every view transition of the page:
       </p>
-      <CodeBlock language="css">{`::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-::view-transition { pointer-events: none; }`}</CodeBlock>
+      <CodeBlock language="css">{`::view-transition-old(root), ::view-transition-new(root) { animation: none; }`}</CodeBlock>
       <p>
         Decide once whether a part has a <code>transition</code>. Changing the prop between{" "}
         <code>undefined</code> and a value mounts the part again. Switching between{" "}
@@ -233,8 +232,10 @@ useEffect(() => {
           region in every view transition.
         </li>
         <li>
-          <strong>In Firefox, the rest of the page takes no clicks either</strong>, unless you add
-          the <code>pointer-events</code> rule <a href="#transition-prop">above</a>.
+          <strong>Sometimes the whole page takes no clicks</strong>: when an animated part moves the
+          content around it, such as an accordion panel, and in every view transition that you start
+          yourself with <code>document.startViewTransition()</code>. In Firefox, the CSS{" "}
+          <a href="#clicks-in-firefox">below</a> prevents this.
         </li>
         <li>
           <strong>In the frame in which it starts, every event is lost.</strong> A character that
@@ -244,8 +245,18 @@ useEffect(() => {
           <strong>The next transition waits</strong> until it has finished.
         </li>
       </ul>
+      <h4 id="clicks-in-firefox">Clicks on the rest of the page in Firefox</h4>
+      <CodeBlock language="css">{`::view-transition { pointer-events: none; }
+::view-transition-group(*) { pointer-events: auto; }
+::view-transition-group(root) { pointer-events: none; }`}</CodeBlock>
       <p>
-        So keep animations short, and start as few view transitions as possible. A part with a{" "}
+        Always use the three rules together. Earlier versions of this page showed only the first
+        one. Alone, it lets a click on an animating popup through, in every browser: the click
+        activates the button or link behind the popup.
+      </p>
+      <h4 id="fewer">Start fewer view transitions</h4>
+      <p>
+        Keep animations short, and start as few view transitions as possible. A part with a{" "}
         <code>transition</code> starts one also when it mounts or is revealed at the top of new
         content, even with <code>{'"none"'}</code>.
       </p>

@@ -27275,3 +27275,16 @@ It happened in every mode, with and without the highlight, and is older than the
 
 New rows: "focus leaving while an open is on its way cancels the open" in `combobox-close.test.tsx` (seven modes) and
 `multi-select.test.tsx`.
+
+## 2026-12-31: the page-policy `pointer-events` rule, corrected (#333)
+
+Decided by the product owner after the measurement in `memo/developer/issue-333.md`. Changed: conventions 5.1 (the
+page-policy CSS; "Input during a view transition" items 1 and 2), popover.md (mount cost). Corrects the entry
+"2026-11-30, #242", which called `::view-transition { pointer-events: none }` needed in Firefox and harmless elsewhere.
+
+- **Harmful alone.** In every engine it sends a click on an animating popup to the page's button behind it. The advice is
+  now three rules, which let presses through the root's snapshot only:
+  `::view-transition` none, `::view-transition-group(*)` auto, `::view-transition-group(root)` none.
+- **Needed less often.** Firefox 157 ignored React's 0 by 0 `::view-transition`; Firefox 162 does not. Clicks on resting
+  content are lost there only while the root is captured (0 of 24 land without the rules, 24 of 24 with them).
+  Chromium and WebKit lose those clicks with and without them.

@@ -1425,8 +1425,8 @@ either: on the client it mounts in two steps (conventions 5.1, "A closed Popup m
 steps", #257; Menu, Combobox, MultiSelect and HoverCard get it through the shared code). A
 Popup that is open at its mount, or a mounted one revealed again by `<Suspense>` or
 `<Activity>` with no DOM element in between, pays the cross-fade. The page-policy CSS from conventions 5.1 (`::view-transition-old(root),
-::view-transition-new(root) { animation: none }`, `::view-transition { pointer-events: none }`)
-is the consumer's choice; keep popover view transitions short (input during one: conventions
+::view-transition-new(root) { animation: none }`, and the three `pointer-events` rules, never the
+first of them alone) is the consumer's choice; keep popover view transitions short (input during one: conventions
 5.1, "Input during a view transition"). With a string, a closed or resting Popup starts no view
 transition for an unrelated commit, and content that changes inside an open one does not
 animate (conventions 5.1, "The string is a type map", #242).
