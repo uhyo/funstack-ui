@@ -105,6 +105,62 @@ export function PendingOptimisticPage() {
         For a boundary that is still loading its server HTML, see{" "}
         <a href="/concepts/server-components#late-hydration">Boundaries that hydrate late</a>.
       </p>
+      <h4 id="stale-content">Your own content: keep the old and mark it stale</h4>
+      <p>
+        Content of your own can load from your state too, such as a table below a filter. To keep
+        the old rows until the new ones are ready, read the state through{" "}
+        <a href="https://react.dev/reference/react/useDeferredValue">
+          <code>useDeferredValue</code>
+        </a>
+        , above the <code>{"<Suspense>"}</code>. The rows are stale while the two values differ:
+      </p>
+      <CodeBlock>{`const shown = useDeferredValue(query);
+
+<div className="results" data-stale={shown !== query ? "" : undefined}>
+  <Suspense fallback={<RowsSkeleton />}>
+    <Rows query={shown} />
+  </Suspense>
+</div>`}</CodeBlock>
+      <CodeBlock language="css">{`.results[data-stale] { opacity: 0.6; transition: opacity 150ms 150ms; }`}</CodeBlock>
+      <ul>
+        <li>
+          <strong>Everything that decides what loads must be deferred</strong>, also a version
+          number that you count up to load the same rows again.
+        </li>
+        <li>
+          <strong>
+            A <code>key</code> must use the deferred value too.
+          </strong>{" "}
+          <code>{"key={query}"}</code> would show the fallback.
+        </li>
+        <li>
+          <strong>If you clear a cache and no value changes</strong>, there is nothing to defer. Do
+          it in <code>startTransition</code>, together with the state change that renders the rows
+          again.
+        </li>
+      </ul>
+      <h4 id="search">A search field that asks the server: debounce</h4>
+      <p>
+        Wait until the user stops typing, and then change the query. The text itself changes at
+        once. Compare with the text, so that the old rows are stale from the first key:
+      </p>
+      <CodeBlock>{`const [text, setText] = useState("");
+const [query, setQuery] = useState("");
+const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+const shown = useDeferredValue(query);
+const stale = shown !== text;
+
+<input
+  type="search"
+  aria-label="Search"
+  value={text}
+  onChange={(event) => {
+    const next = event.target.value;
+    setText(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setQuery(next), 250);
+  }}
+/>`}</CodeBlock>
       <h4 id="fallback">Showing a fallback instead</h4>
       <p>
         To open at once and show a skeleton, put a <code>{"<Suspense>"}</code> inside the content

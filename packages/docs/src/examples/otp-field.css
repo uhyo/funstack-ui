@@ -75,12 +75,6 @@
   border-color: #dc2626;
 }
 
-.demo-otp-done {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .demo-otp-slot::after {
     animation: none;

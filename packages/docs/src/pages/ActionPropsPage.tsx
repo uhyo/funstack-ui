@@ -46,8 +46,9 @@ export function ActionPropsPage() {
           Control an overlay with <code>open</code> and <code>{"openChangeAction={setOpen}"}</code>.
         </li>
         <li>
-          State that you set before an <code>await</code> may show only when the action ends. If it
-          must show at once, do not await the work, or use <code>useOptimistic</code>.
+          Only the control itself changes at once. Other UI that reads your state waits for the
+          action, and for content that loads. If that is too late, first set the value in{" "}
+          <code>useOptimistic</code> too.
         </li>
         <li>
           After an <code>await</code>, wrap state that makes your own content load in{" "}
@@ -133,48 +134,50 @@ export function ActionPropsPage() {
       </p>
       <h3 id="state">Where to set your state</h3>
       <h4>In an action that awaits nothing</h4>
-      <p>Set the state, and it applies at once. A state setter is a complete action:</p>
+      <p>A state setter is a complete action:</p>
       <CodeBlock>{`<Tabs.Root value={tab} valueChangeAction={setTab}>`}</CodeBlock>
-      <h4 id="held-local-state">
-        Before an <code>await</code>
-      </h4>
       <p>
-        State that you set before an <code>await</code> is part of the transition. React usually
-        shows it when the action ends, so other UI that reads the state is late. In the meantime,
-        only the component itself shows the new value.
+        If the state makes content load, it shows together with that content. For example, a page
+        number changes only when the rows of the new page are there. If nothing loads, the state
+        shows at once.
+      </p>
+      <h4 id="held-local-state">Other UI that must change at once</h4>
+      <p>
+        Only the component itself shows the new value at once. Other UI that reads your state is
+        late: it waits for the save, and for content that loads. This is also true for state that
+        you set before an <code>await</code>, because it is part of the transition.
+      </p>
+      <p>
+        <strong>This is easy to miss, because the control itself looks right.</strong> For example,
+        a "Compact rows" switch moves at once, but the rows become compact a second later. Check
+        everything that the control changes, with a slow server.
       </p>
       <p>
         If the UI need not wait for the work, start it <a href="#await-only">without awaiting it</a>
-        . The state then applies at once.
-      </p>
-      <p>
-        If it must wait, keep the value in{" "}
+        . If it must wait, set the value in{" "}
         <a href="https://react.dev/reference/react/useOptimistic">
           <code>useOptimistic</code>
         </a>{" "}
-        too, and let the other UI read that one:
+        too, before anything else in the action, and let the other UI read that one:
       </p>
-      <ConceptExample component="Checkbox" href="/components/checkbox">
-        <p>
-          Each row has a checkbox that saves the selection, and a button acts on the selected rows.
-          The button uses the optimistic selection, so it never acts on an old one:
-        </p>
-        <CodeBlock>{`const with_ = (ids: string[], id: string, checked: boolean) =>
-  checked ? [...ids.filter((x) => x !== id), id] : ids.filter((x) => x !== id);
+      <ConceptExample component="Switch" href="/components/switch">
+        <CodeBlock>{`const [compact, setCompact] = useState(settings.compact);
+const [shownCompact, showCompact] = useOptimistic(compact);
 
-const [saved, setSaved] = useState<string[]>([]);
-const [selected, setSelected] = useOptimistic(saved);
-
-<Checkbox
-  checked={selected.includes(user.id)}
-  checkedChangeAction={async (checked) => {
-    setSelected((ids) => with_(ids, user.id, checked)); // shown at once
-    await saveSelected(user.id, checked);
-    setSaved((ids) => with_(ids, user.id, checked)); // kept after the save
+<Switch
+  checked={shownCompact}
+  checkedChangeAction={async (next) => {
+    showCompact(next); // the rows change at once, and go back if the save fails
+    await saveCompact(next);
+    setCompact(next); // kept after the save
   }}
 />
-<Button action={() => suspendUsers(selected)}>Suspend selected</Button>`}</CodeBlock>
+<Rows compact={shownCompact} />`}</CodeBlock>
       </ConceptExample>
+      <p>
+        Pass the new value, as here, and not a function such as <code>{"(n) => n + 1"}</code>. React
+        can apply the function twice while another action is pending.
+      </p>
       <OldAnchors ids={["urgent-update"]} />
       <h4 id="after-await">
         After an <code>await</code>
@@ -234,11 +237,14 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
         <li>
           <strong>A button</strong> ignores a second click, so a double click on Save saves once.
           The <code>whilePending</code> prop{" "}
-          <a href="/concepts/pending-and-optimistic#second-click">changes this</a>.
+          <a href="/concepts/pending-and-optimistic#second-click">changes this</a>. Another button
+          can still run: see{" "}
+          <a href="/components/button#exclusive">Buttons that exclude each other</a>.
         </li>
         <li>
           <strong>A form</strong> ignores a second submit with the same data. A submit with other
-          data waits its turn.
+          data waits its turn. A chat needs more: see{" "}
+          <a href="/components/field#message-box">A message box</a>.
         </li>
         <li>
           <strong>A single value</strong>, such as a Toggle or a Select: the newest value shows at
@@ -309,7 +315,8 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           <a href="https://react.dev/reference/react/useDeferredValue">
             <code>useDeferredValue</code>
           </a>
-          , and the old content stays.
+          , and the old content stays: see{" "}
+          <a href="/concepts/pending-and-optimistic#stale-content">Your own content</a>.
         </li>
         <li>
           <strong>A component waits for actions that the library cannot see</strong>: your own{" "}

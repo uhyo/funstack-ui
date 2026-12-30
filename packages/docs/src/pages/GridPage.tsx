@@ -22,7 +22,8 @@ export function GridPage() {
       </p>
       <p>
         Sorting and selecting are transitions with optimistic state. The library never sorts or
-        loads your rows.
+        loads your rows. For a search field above the table, see{" "}
+        <a href="/concepts/pending-and-optimistic#search">Debounce</a>.
       </p>
 
       <Example file="GridSortable.tsx" css="grid.css">
