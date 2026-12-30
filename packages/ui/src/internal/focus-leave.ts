@@ -3,7 +3,7 @@
 //
 // A `focusout` without a `relatedTarget` does not tell, nor does `document.hasFocus()`: it is
 // `false` after a window switch, and after a Tab past the last element to the browser's own UI too
-// (Chromium; in a frame every engine; #338). The active element does: a window or tab that loses
+// (#338; the Firefox build of Playwright keeps it `true` there, the released one does not). The active element does: a window or tab that loses
 // the focus keeps it, to give the focus back to it.
 
 /**

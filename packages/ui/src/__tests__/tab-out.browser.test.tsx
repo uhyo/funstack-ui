@@ -1,5 +1,5 @@
 // Tab out of the last control of a page or a modal layer: focus goes to the browser's own UI (here
-// the page around the test's frame), `focusout` names no target, and in Chromium the document has
+// the page around the test's frame), `focusout` names no target, and the document has
 // no focus any more (#338, #340; design/components/combobox.md 5.4). The user has left the control all
 // the same, so what it commits on leaving is committed. A switch to another window or tab looks
 // alike, but keeps the control the document's active element: there a Combobox commits nothing.

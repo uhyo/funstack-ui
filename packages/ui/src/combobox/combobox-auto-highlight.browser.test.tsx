@@ -304,6 +304,39 @@ describe("multiple", () => {
     expect(field().value).toBe("");
   });
 
+  it.each([
+    [{ allowCustomValue: true, autoHighlight: false }, [["java"]]],
+    [{ allowCustomValue: false, autoHighlight: false }, []],
+    [{ allowCustomValue: true }, [["Java"]]],
+    [{ allowCustomValue: false }, [["Java"]]],
+  ])("in a form, Enter twice right after the text submits nothing: %o", async (props, values) => {
+    const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
+    const submit = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <Tags
+          valueChangeAction={change}
+          // The listbox shows only after both.
+          openChangeAction={() => sleep(300)}
+          {...props}
+        />
+        <button>Save</button>
+      </form>,
+    );
+    await userEvent.click(field());
+    await userEvent.keyboard("java{Enter}{Enter}");
+    await vi.waitFor(() => expect(field()).toHaveAttribute("aria-expanded", "true"));
+    await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(values.length));
+    await quietPeriod(400, "a second pick or a submission");
+    expect(change.mock.calls.map(([next]) => next)).toEqual(values);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
   it.each([0, 400])("autoHighlight={false}: Enter %i ms after the text adds it", async (pause) => {
     const change = vi.fn<NonNullable<ComboboxRootMultipleProps["valueChangeAction"]>>();
     render(<Tags valueChangeAction={change} autoHighlight={false} />);

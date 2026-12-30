@@ -380,6 +380,38 @@ describe("Enter while the open itself is on its way", () => {
     expect(action).toHaveBeenCalledTimes(picks.length);
   });
 
+  // The value of each Enter, and how often the form is submitted.
+  it.each<[object, unknown[], number]>([
+    [{ selectionMode: "multiple", allowCustomValue: true, autoHighlight: false }, [["ja"]], 0],
+    [{ selectionMode: "multiple", autoHighlight: false }, [], 0],
+    [{ selectionMode: "multiple", allowCustomValue: true }, [["jp"]], 0],
+    [{ selectionMode: "multiple" }, [["jp"]], 0],
+    [{ autoHighlight: false }, [], 0],
+    [{ allowCustomValue: true, autoHighlight: true }, ["jp"], 0],
+    [{}, ["jp"], 0],
+    // The first commits the text and closes; the second is an Enter in a closed combobox.
+    [{ allowCustomValue: true }, ["ja"], 1],
+  ])("%o: a second Enter", async (root, picks, submits) => {
+    const { open, action, submit, user } = await opening(root);
+    await user.keyboard("ja{Enter}");
+    await flushTasks(2);
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(submit).toHaveBeenCalledTimes(submits);
+    await act(async () => open.resolve());
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(picks);
+    expect(submit).toHaveBeenCalledTimes(submits);
+  });
+
+  it("tags, an empty text: Enter submits nothing, as in the shown listbox; after Escape it submits", async () => {
+    const { submit, user } = await opening({ selectionMode: "multiple" });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(submit).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}{Enter}");
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
   it("a text the app put there does not wait: the form submits", async () => {
     const { action, submit, user } = await opening({
       allowCustomValue: true,

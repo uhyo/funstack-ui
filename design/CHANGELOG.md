@@ -27278,13 +27278,15 @@ New rows: "focus leaving while an open is on its way cancels the open" in `combo
 
 ## 2026-12-31, #338: Tab past the last element of the page leaves the field
 
-A tag picker as the last field of a modal Drawer did not add the typed tag on Tab in Chromium. Not only there: also
+A tag picker as the last field of a modal Drawer did not add the typed tag on Tab in Chromium, and in released Firefox. Not only there: also
 in a Dialog, an AlertDialog and at the end of a page, a single Combobox did not commit or revert either, and the open
 listbox of a Combobox or MultiSelect stayed open. combobox.md 5.4.
 
 - **Cause**: Tab goes to the browser's own UI. `focusout` has no target, and `document.hasFocus()` is `false`, which the
-  leave check took for a window switch. Firefox keeps it `true` in a top-level page, but not in a frame.
-- **Now the document's active element decides alone.** Measured in Chromium: after a Tab to the browser's UI it is `<body>`, after
+  leave check took for a window switch. So does Firefox:
+  its release build (162) had the bug too. Only the Firefox build of Playwright keeps it `true`, in a top-level page.
+- **Now the document's active element decides alone.** Measured with real window and tab switches in
+  Chromium and released Firefox: after a Tab to the browser's UI it is `<body>`, after
   a switch to another tab it is still the field, in the event and after it.
 - A press that began outside the field and is cut off by a window switch now counts as leaving: focus was gone before.
 - TextField, NumberField, OTPField and the late commit of refused values are not concerned: they commit at the blur itself.
@@ -27295,10 +27297,13 @@ New rows: `__tests__/tab-out.browser.test.tsx`.
 
 With `selectionMode="multiple"`, `allowCustomValue` and `autoHighlight={false}`, Enter pressed before the listbox was shown did
 nothing, and a slower one added the tag. It was the last case where speed decided. It now adds the text at once and the
-listbox still opens. Without `allowCustomValue` the text is kept, as before. combobox.md 6.6, 15.6.
+listbox still opens. Without `allowCustomValue` the text is kept, as before. In multiple mode no Enter submits the form while
+the open is on its way, also with an empty text: a second Enter would have submitted it after the first had added the tag.
+combobox.md 6.6, 8, 15.6.
 
 New rows: "tags, ...: adds the text at once, or keeps it" in `combobox-held-enter.test.tsx`; "autoHighlight={false}: Enter ... ms
-after the text adds it" in `combobox-auto-highlight.browser.test.tsx`. No row asserted the old rule with `allowCustomValue`.
+after the text adds it" and "in a form, Enter twice ..." in `combobox-auto-highlight.browser.test.tsx`; "... a second Enter" and
+"tags, an empty text ..." in `combobox-held-enter.test.tsx`. No row asserted the old rule with `allowCustomValue`.
 
 ## 2026-12-31, #340: Tab past the last element of the page closes Menu, Menubar and NavigationMenu
 
