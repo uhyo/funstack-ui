@@ -30,7 +30,7 @@ export interface FieldValidity {
   readonly stepMismatch: boolean;
   /** The browser cannot convert the input to a value. */
   readonly badInput: boolean;
-  /** A custom message is set (`validate` or a shown server error). */
+  /** A custom message is set (`validate`, or a server error for these values). */
   readonly customError: boolean;
   /** No constraint is violated. */
   readonly valid: boolean;

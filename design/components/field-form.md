@@ -47,7 +47,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the control matches `:user-invalid`** (a submission attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
 | 7 | Submission | `Form.Root` renders `<form action={action}>` **unwrapped** (progressive enhancement: the server HTML posts to the Server Function) and, after hydration, intercepts `submit`: `preventDefault()` and `await action(formData)` inside the Form's own `useTransition`. react-dom then skips its own action run (and its automatic reset) and still starts the form's pending status, so `useFormStatus` and `Form.Submit` work unchanged. A submitter with its own `formaction` and a string `action` are left to React / the browser. |
 | 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
-| 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
+| 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; they block a submission only until something in the form changes (3.4); the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root` and `Form.Submit`: `data-pending` while the submission's transition is pending (`useFormStatus`). `Field.Root`: `data-pending` from `useFormStatus().pending` of the enclosing form, the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
 | 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data waits its turn and is called with the `FormData` of its submit, in order (conventions 2.5, 2.7); a `useActionState` dispatch is queued by React itself (3.6). `"run"`: everything runs at once. |
 | 12 | Directives | Every part file is `"use client"` (context, `useId`, `useFormStatus`). Server Components may render all parts with serialisable props: `Form.Root action={serverFn} errors={…}`, `Field.Root name required`; `validate` is a function and needs a client component. |
@@ -183,13 +183,13 @@ two. That is why the Field has no `invalid` prop and no validity of its own: the
 the Field writes it after every event it observes:
 
 ```
-customMessage = serverShown ? serverMessages.join("\n")
+customMessage = serverBlocks ? serverMessages.join("\n")     // section 3.4
               : (validate?.(value, formData) normalised) ?? ""
 control.setCustomValidity(customMessage)
 ```
 
-A server error wins while it is shown (the user has not edited the field since it arrived);
-afterwards `validate` decides. A control inside a Field must not call `setCustomValidity` itself
+A server error wins while it blocks (3.4: shown, and nothing in the form has changed since it
+arrived); afterwards `validate` decides, also while the message is still shown. A control inside a Field must not call `setCustomValidity` itself
 (CheckboxGroup's "at least one" stays the attribute-based constraint of conventions 3.6, which is
 a native constraint and unaffected).
 
@@ -228,7 +228,8 @@ serverShown = serverMessages.length > 0 && !dismissed && !suppressed   // sectio
 refusal     = the message the control last passed to reportRefusal   // 7.1; TextField and NumberField only
 refusalShown = refusal !== undefined                // reported only while the control is unsaved
 invalid     = userInvalid || serverShown || refusalShown
-messages    = [refusal if shown, then validationMessage or the server's strings as before]
+own         = userInvalid && !serverBlocks ? [validationMessage, or validate's strings] : []
+messages    = [refusal if shown, ...own, ...(serverShown ? the server's strings : [])]   // each once
 ```
 
 **The refusal message's lifetime is the control's, not the Field's.** The control holds it
@@ -496,10 +497,12 @@ is the action state's own (`state.errors`), but it can be anything: a loader res
 Server Component (serialisable), or a constant for a story. A form-level message (not about one
 field) does not go here: it is the `error` prop (3.7). The library reserves no key in `errors`.
 
-**A field error is a statement about that value.** While it is shown it is the control's custom
-validity, so the browser blocks a submission of the unchanged value (3.4): right for "this title
-is taken", wrong for "the request failed". A transient failure, or anything else the user cannot
-fix by editing that field, belongs in `error`.
+**A field error is a statement about the values that were sent**, shown at one of them. While the
+form still holds them it is the control's custom validity, so the browser blocks the same
+submission (3.4): right for "this title is taken", wrong for "the request failed". What fixes it can
+be another field ("Only Dr. Tanaka does X-rays" on the service, fixed by choosing the doctor), so any
+edit in the form lets the next submission through. A transient failure, or anything else the user
+cannot fix by editing the form, belongs in `error`.
 
 An entry whose key matches no Field keeps its behaviour: nothing shows it, nothing is focused or
 announced, and it still counts as an error for `autoReset` and for a dialog's close. That is what
@@ -545,12 +548,37 @@ keeps three flags of its own. For its `name`:
   value through `setCustomValidity` until they edited the field again.
 - `serverShown` = `serverMessages.length > 0 && !dismissed && !suppressed`.
 
-While `serverShown`, the Field writes the messages into the custom-validity slot (2.1), so the
-control matches `:invalid` and `:user-invalid`, `validity.customError` is true, and a resubmission
-with the unchanged value is blocked by the browser (the `invalid` event then runs the usual
-cancel-and-focus path, 2.5: "fix this first"). On the user's next `input` the slot is recomputed
-without the server message and the error disappears; `validate` or a native constraint may of
-course keep the field invalid for their own reasons.
+**What blocks.** `serverBlocks` = `serverShown && !released && !changed`. While it holds, the Field
+writes the messages into the custom-validity slot (2.1), so the control matches `:invalid` and
+`:user-invalid`, `validity.customError` is true, and a resubmission of the unchanged values is
+blocked by the browser (the `invalid` event then runs the usual cancel-and-focus path, 2.5: "fix this
+first"). Otherwise the slot is `validate`'s, the platform sees no server error, and the message
+stays on screen with `data-invalid` and `aria-invalid="true"`, until the Field's own edit or the
+next settle. Shown and blocking are two things, because the server names one field and the user may
+fix another. After the next settle the same errors show, block and take focus again.
+
+- `released` (a ref of each Field, cleared at its settle edge): something happened that makes the next
+  submission a new one. An `input` event on the form owner, a FUNSTACK control's change by the
+  user (`notifyChange(true)`; a control without a Field tells the Form itself, 7.1), a form reset, and
+  a `submit`: what has gone through once is not blocked after a failure (3.6), when `errors` is
+  still the old result. Not a `change` event: the focus on the errored field blurs the one where
+  the user pressed Enter, and the browser fires its `change` then, for text that was just sent.
+- `changed`: the form's data differs from what the newest submission sent (without the submitter's
+  entry), or, before the first one, from what the form held when it mounted with errors. It covers
+  what no event tells: a value your state changed, a rolled-back value, an edit made while the
+  submission ran. Read with every recomputation of the slot, and in the capture phase of what makes
+  the browser validate next: a click on a submit button of the form, and Enter in one of its inputs
+  (a form without a submit button gets no click). Never a click on another control: a checkbox is
+  toggled before its `click` is dispatched, and a render between that and React's listener would
+  write the old `checked` back. For the same reason only the slot is written there, and the state
+  after the dispatch, as for an edit (2.4). It is a comparison, not a flag: back at the values that
+  were sent, the error blocks.
+- Known limit: `requestSubmit()` from a script after a change that no event told: the first attempt is
+  still blocked, and its `invalid` event updates the slot, so the next one goes through.
+
+Native constraints and `validate` are not touched. When one of them fails on a Field that still shows
+a released server message, its own message comes first: that is what blocks. A refusal message
+(`details.keepDraft(message)`, 2.2) is the control's and is not released: it never blocked.
 
 Errors present at mount (initial action state, a server-rendered page after a progressive
 enhancement post-back, a Server Component prop) are shown: nothing was dismissed, nothing is
@@ -726,8 +754,8 @@ nothing), normalised the same way. The two props are the two kinds of failure:
 | --- | --- | --- |
 | Says | this field's value is wrong | the submission failed |
 | Shown by | the `Field.Error` of the Field with that name | `Form.Error` |
-| Custom validity | written on the control while shown | never |
-| Submitting the same values again | blocked until the field is edited | allowed: that is the retry |
+| Custom validity | written on the control while it blocks (3.4) | never |
+| Submitting the same values again | blocked until something in the form changes | allowed: that is the retry |
 | Dismissed by | the field's next edit | nothing; replaced by the next result |
 | At the settle | the first such field is focused | announced, no focus move |
 | `autoReset`, `Dialog.Form` close | prevented | prevented |
@@ -1385,10 +1413,11 @@ calls: `useFieldValueChange(value, takeEdit?)` is a layout effect with no deps t
 `value` with the last committed one and, when it changed, calls the Field context's
 `notifyChange(edit)`; `edit` is `takeEdit?.() ?? false`. The Field then refreshes (with the
 dismissal of a shown server error when `edit`, exactly as an `input` event would) and asks the
-Form to refresh its **other** Fields through `FormContext.refreshFields(source)`, so cross-field
+Form to refresh its **other** Fields through `FormContext.refreshFields(source, edit)`, so cross-field
 rules follow. **Cross-field refresh for such a change works only inside a `Form.Root`**: the
 DOM-event path reaches the other Fields through the form owner, but a change no event carried
 has no owner to bubble to, so a Field in a plain `<form>` is refreshed only by its own control.
+A control in a `Form.Root` but in no Field calls `refreshFields(null, edit)` itself.
 Which controls pass what:
 
 | Control | `value` compared | `takeEdit` |

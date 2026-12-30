@@ -317,6 +317,41 @@ describe("Toast (browser)", () => {
       expect(isOpen(region())).toBe(false);
     });
 
+    it("an error over the limit: on top of a later popover, leaves with its exit, nothing else moves out", async () => {
+      addStyle(STARTER_CSS + ".toast[data-ending] { transition-duration: 5s; }");
+      render(<Viewport before={<div popover="manual" data-testid="cover" className="cover" />} />);
+      addStyle(".cover { inset: auto 0 0 auto; margin: 0; width: 400px; height: 90vh; }");
+      const ids = await call(() =>
+        ["A", "B", "C", "Waiting"].map((title) => manager({ title, duration: null })),
+      );
+      const cover = screen.getByTestId("cover");
+      cover.showPopover();
+      // An update brings the waiting toast out, above the popover opened since.
+      const error = ids[3]!;
+      await call(() => manager.update(error, { type: "error", title: "Failed" }));
+      await settle(() => expect(hitTestable(root(error))).toBe(true));
+      expect(ids.map((id) => queryRoot(id) !== null)).toEqual([true, true, true, true]);
+
+      await user.keyboard("{F8}");
+      expect(document.activeElement).toBe(root(error));
+      const element = root(error);
+      await user.keyboard("{Escape}");
+      expect(document.activeElement).toBe(root(ids[2]!));
+      expect(element).toHaveAttribute("data-ending", "");
+      const exits = element.getAnimations();
+      expect(exits.length).toBeGreaterThan(0);
+      await act(async () => {
+        for (const animation of exits) animation.finish();
+        await sleep(20);
+      });
+      await settle(() => expect(queryRoot(error)).toBeNull());
+      expect(ids.slice(0, 3).map((id) => queryRoot(id)?.hasAttribute("data-ending"))).toEqual([
+        false,
+        false,
+        false,
+      ]);
+    });
+
     it("without animations the closed toast is dropped at once", async () => {
       addStyle(PLAIN_CSS);
       render(<Viewport />);

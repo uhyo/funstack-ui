@@ -8,17 +8,20 @@ export interface Entry {
   readonly promisePending: boolean;
   readonly actionPending: boolean;
   readonly ending: boolean;
+  /** It got one of the `limit` places, and keeps it until it closes (`admit`). */
+  readonly shown: boolean;
   /** The public item, rebuilt whenever any of the above changes (stable identity otherwise). */
   readonly item: ToastItem;
 }
 
 export function makeEntry(
   options: ToastOptions & { readonly id: string },
-  flags: { promisePending: boolean; actionPending: boolean; ending: boolean },
+  flags: { promisePending: boolean; actionPending: boolean; ending: boolean; shown?: boolean },
 ): Entry {
   return {
     options,
     ...flags,
+    shown: flags.shown ?? false,
     item: {
       ...options,
       id: options.id,
@@ -36,23 +39,43 @@ export function withFlags(
     promisePending: flags.promisePending ?? entry.promisePending,
     actionPending: flags.actionPending ?? entry.actionPending,
     ending: flags.ending ?? entry.ending,
+    shown: entry.shown,
   });
 }
 
-/** Rendered entries (the first `limit` open ones plus every ending one) and the queued count. */
+/** A toast that must not wait behind the others: an error, or one of high priority (design 8). */
+export function isUrgent({ options }: Entry): boolean {
+  return options.type === "error" || options.priority === "high";
+}
+
+/**
+ * Gives the free places to the waiting toasts, in order: `limit` places for urgent toasts and
+ * `limit` for the others. A shown toast keeps its place, also when an update makes it urgent or no
+ * longer urgent, or when `limit` gets smaller. The same array when nothing changed.
+ */
+export function admit(entries: readonly Entry[], limit: number): readonly Entry[] {
+  const open = entries.filter((e) => e.shown && !e.ending);
+  let urgent = open.filter(isUrgent).length;
+  let others = open.length - urgent;
+  let changed = false;
+  const next = entries.map((entry) => {
+    if (entry.shown || entry.ending) return entry;
+    if ((isUrgent(entry) ? urgent++ : others++) >= limit) return entry;
+    changed = true;
+    return { ...entry, shown: true };
+  });
+  return changed ? next : entries;
+}
+
+/** Rendered entries (the open ones with a place plus every ending one) and the waiting ones. */
 export function partition(
   entries: readonly Entry[],
   limit: number,
 ): { visible: Entry[]; queued: Entry[] } {
   const visible: Entry[] = [];
   const queued: Entry[] = [];
-  let open = 0;
-  for (const entry of entries) {
-    if (entry.ending) visible.push(entry);
-    else if (open < limit) {
-      visible.push(entry);
-      open++;
-    } else queued.push(entry);
+  for (const entry of admit(entries, limit)) {
+    (entry.shown || entry.ending ? visible : queued).push(entry);
   }
   return { visible, queued };
 }
@@ -131,6 +154,7 @@ export function applyCommands(
             promisePending: command.pending || existing.promisePending,
             actionPending: existing.actionPending,
             ending: false,
+            shown: existing.shown,
           },
         );
         continue;
@@ -161,6 +185,7 @@ export function applyCommands(
         promisePending: command.settle ? false : existing.promisePending,
         actionPending: existing.actionPending,
         ending: false,
+        shown: existing.shown,
       });
     }
   }

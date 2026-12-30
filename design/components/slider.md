@@ -1057,7 +1057,7 @@ hook is the same post-commit layout effect Combobox and CheckboxGroup already us
    `edit = true` and dismisses the error.
 4. **Rejected save.** `valueCommitAction` rejects (uncontrolled): the value reverts
    (`"dismiss"`), the optimistic key changes, notify with `edit = false`: `validate` re-runs on
-   the reverted value; a server error that was shown stays shown.
+   the reverted value; a server error that was shown stays shown (whether it blocks: Field 3.4).
 5. **Form reset.** The `reset` event: the Field re-reads in its microtask (Field 2.2) and the
    Root's `"platform"` commit notifies with `edit = false`; both read the reset values.
 

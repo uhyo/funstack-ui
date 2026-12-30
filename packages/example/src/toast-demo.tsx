@@ -35,10 +35,10 @@ export function Notifications() {
   return (
     <Toast.Viewport className="toasts">
       {({ toasts, queued }) => (
-        <>
+        <div className="toast-stack">
           {toasts.map(renderToast)}
           {queued > 0 && <p className="toast-queued">+{queued} more</p>}
-        </>
+        </div>
       )}
     </Toast.Viewport>
   );
