@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { documentOf } from "./event-document.js";
+import { focusHasLeft } from "./focus-leave.js";
 import { useLatest } from "./use-latest.js";
 
 export interface DeferredLeaveOptions {
@@ -44,8 +45,7 @@ export function useDeferredLeave({
   leave,
 }: DeferredLeaveOptions): DeferredLeave {
   const leaveRef = useLatest(leave);
-  const inside = (node: Node | null): boolean => {
-    if (node === null) return false;
+  const inside = (node: Node): boolean => {
     if (node === inputRef.current) return true;
     const popup = popupRef.current;
     if (popup !== null && popup.contains(node)) return true;
@@ -128,12 +128,8 @@ export function useDeferredLeave({
       unwatch();
       return;
     }
-    const doc = input.ownerDocument;
     const check = () => {
-      // A window or tab that loses the focus keeps its active element. Not `doc.hasFocus()`: it is
-      // false after a Tab to the browser's UI too (Chromium; every engine in a frame, #338).
-      if (inside(doc.activeElement)) return;
-      if (input.isConnected) leaveRef.current(event);
+      if (input.isConnected && focusHasLeft(input, inside)) leaveRef.current(event);
     };
     if (presses.current.size > 0) {
       afterPress.current = check;

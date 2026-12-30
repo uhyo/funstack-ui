@@ -259,8 +259,9 @@ the bar's.
   are DOM descendants of the bar, so focus inside a menu is inside the bar): every menu of the
   bar still shown is hidden at once; a pending open is superseded with `requestClose(event,
   "dismiss")`. This covers the one state Menu's own rule cannot see: a menu open with focus on
-  its Trigger (after a hover switch or a pre-hydration click). A null `relatedTarget` (window
-  blur) closes nothing.
+  its Trigger (after a hover switch or a pre-hydration click). Without a
+  `relatedTarget`, only when the focus left the document (menu.md decision 10, #340); a window
+  switch closes nothing.
 - **Focus return**: Menu's (menu.md 6.3). The platform returns focus to the Trigger that opened
   the menu; 2.2 makes that the right one after a switch.
 

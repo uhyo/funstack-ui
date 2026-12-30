@@ -475,6 +475,7 @@ packages/ui/src/internal/
   decimal.ts              # decimal helpers of Slider and NumberField; directive-free
   range-value.ts          # clamp, percentage and formatting of Progress and Meter; directive-free
   csp-context.ts          # what <CSPProvider> gives the parts that render a hoisted <style> (section 12)
+  focus-leave.ts          # focusHasLeft, onFocusLeftDocument: has the user left, or did only the window lose the focus? (combobox.md 5.4, menu.md decision 10)
   use-deferred-leave.ts   # the focus-leave decision of a listbox's focus surface, deferred past a press (combobox.md 5.4)
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free

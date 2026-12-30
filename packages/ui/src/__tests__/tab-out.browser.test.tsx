@@ -1,11 +1,12 @@
 // Tab out of the last control of a page or a modal layer: focus goes to the browser's own UI (here
 // the page around the test's frame), `focusout` names no target, and in Chromium the document has
-// no focus any more (#338; design/components/combobox.md 5.4). The user has left the control all
+// no focus any more (#338, #340; design/components/combobox.md 5.4). The user has left the control all
 // the same, so what it commits on leaving is committed. A switch to another window or tab looks
 // alike, but keeps the control the document's active element: there a Combobox commits nothing.
 // The engine's own keys, no `act`.
 import { render, screen } from "@testing-library/react";
 import { useState } from "react";
+import { createRoot } from "react-dom/client";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -13,7 +14,10 @@ import { AlertDialog } from "../alert-dialog/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
+import { Menu } from "../menu/index.js";
+import { Menubar } from "../menubar/index.js";
 import { MultiSelect } from "../multi-select/index.js";
+import { NavigationMenu } from "../navigation-menu/index.js";
 import { NumberField } from "../number-field/index.js";
 import { OTPField } from "../otp-field/index.js";
 import { TextField } from "../text-field/index.js";
@@ -167,6 +171,66 @@ async function type(text: string): Promise<void> {
   await userEvent.keyboard(text);
 }
 
+const popup = () => screen.getByTestId("popup");
+const isOpen = () => popup().matches(":popover-open");
+
+/** Popups that close when focus leaves them; opened, with focus on their last element. */
+const menus: Record<string, [ReactNode, string]> = {
+  Menu: [
+    <Menu.Root>
+      <Menu.Trigger data-testid="trigger">File</Menu.Trigger>
+      <Menu.Popup data-testid="popup">
+        <Menu.Item data-testid="last">New</Menu.Item>
+      </Menu.Popup>
+    </Menu.Root>,
+    "{ArrowDown}",
+  ],
+  Menubar: [
+    <Menubar aria-label="App">
+      <Menu.Root>
+        <Menu.Trigger data-testid="trigger">File</Menu.Trigger>
+        <Menu.Popup data-testid="popup">
+          <Menu.Item data-testid="last">New</Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>
+    </Menubar>,
+    "{ArrowDown}",
+  ],
+  NavigationMenu: [
+    <NavigationMenu.Root aria-label="Main">
+      <NavigationMenu.List>
+        <NavigationMenu.Item>
+          <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
+          <NavigationMenu.Popup data-testid="popup">
+            <p>Plain text</p>
+            <a href="#last" data-testid="last">
+              Last
+            </a>
+          </NavigationMenu.Popup>
+        </NavigationMenu.Item>
+      </NavigationMenu.List>
+    </NavigationMenu.Root>,
+    "{Tab}",
+  ],
+};
+
+async function openMenu(keys: string): Promise<void> {
+  await userEvent.click(screen.getByTestId("trigger"));
+  await vi.waitFor(() => expect(isOpen()).toBe(true));
+  await quietPeriod(50, "nothing: the popup takes the focus");
+  if (document.activeElement !== screen.getByTestId("last")) await userEvent.keyboard(keys);
+  await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("last")));
+}
+
+/** What the engine does when another window or tab takes the focus: the active element stays. */
+async function switchWindow(element: Element): Promise<void> {
+  const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+  element.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+  window.dispatchEvent(new FocusEvent("blur"));
+  await quietPeriod(100, "a commit or a close");
+  hasFocus.mockRestore();
+}
+
 /** Tab, out of the last element: the focus is nowhere in this document. */
 async function tabOut(): Promise<void> {
   await userEvent.keyboard("{Tab}");
@@ -217,6 +281,60 @@ describe.each(Object.entries(layers))("Tab out of the last element of %s", (_, l
     await vi.waitFor(() => expect(field()).toHaveAttribute("aria-expanded", "false"));
     expect(screen.getByTestId("popup").matches(":popover-open")).toBe(false);
   });
+
+  it.each(Object.entries(menus))("%s closes", async (_, [menu, keys]) => {
+    render(layer(menu));
+    await openMenu(keys);
+    await tabOut();
+    await vi.waitFor(() => expect(isOpen()).toBe(false));
+  });
+});
+
+it.each(Object.entries(menus))(
+  "%s stays open when the window loses the focus",
+  async (_, [menu, keys]) => {
+    render(menu);
+    await openMenu(keys);
+    await switchWindow(screen.getByTestId("last"));
+    expect(isOpen()).toBe(true);
+  },
+);
+
+it("NavigationMenu stays open on a press on plain text in it", async () => {
+  render(menus.NavigationMenu![0]);
+  await openMenu("{Tab}");
+  await userEvent.click(screen.getByText("Plain text"));
+  await quietPeriod(100, "a close");
+  expect(isOpen()).toBe(true);
+});
+
+it("in a shadow root: a window switch commits nothing, Tab out commits", async () => {
+  const commit = vi.fn<Commit>();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: "open" });
+  const root = createRoot(shadow);
+  onCleanup(() => {
+    root.unmount();
+    host.remove();
+  });
+  root.render(
+    <Combobox.Root allowCustomValue valueChangeAction={(next) => commit(next)}>
+      {box}
+    </Combobox.Root>,
+  );
+  const input = await vi.waitFor(() => {
+    const found = shadow.querySelector<HTMLInputElement>("[data-testid=field]");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await userEvent.click(input);
+  await userEvent.keyboard("ja");
+  await switchWindow(input);
+  expect(commit).not.toHaveBeenCalled();
+  expect(input.value).toBe("ja");
+  await tabOut();
+  await vi.waitFor(() => expect(commit.mock.calls).toEqual([["ja"]]));
 });
 
 // The document has no focus here either, but the field stays its active element, as measured in
@@ -230,11 +348,7 @@ it("a switch to another window commits nothing; a real leave after it does", asy
   );
   await type("ja");
   await vi.waitFor(() => expect(screen.getByTestId("popup")).toBeVisible());
-  const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
-  field().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-  window.dispatchEvent(new FocusEvent("blur"));
-  await quietPeriod(100, "a commit");
-  hasFocus.mockRestore();
+  await switchWindow(field());
   expect(commit).not.toHaveBeenCalled();
   expect(field().value).toBe("ja");
   expect(field()).toHaveAttribute("aria-expanded", "true");
@@ -256,4 +370,46 @@ it("the focus going to the page around a frame is a leave: the field does not ge
   other.focus();
   await vi.waitFor(() => expect(commit.mock.calls).toEqual([["ja"]]));
   expect(document.activeElement).toBe(document.body);
+});
+
+it("a click from the page around a frame back into the app loses nothing typed", async () => {
+  const commit = vi.fn<Commit>();
+  const draft = vi.fn<Commit>();
+  render(
+    <>
+      <Combobox.Root selectionMode="multiple" allowCustomValue valueChangeAction={(n) => commit(n)}>
+        {box}
+      </Combobox.Root>
+      <TextField data-testid="name" aria-label="Name" defaultValue="" valueCommitAction={draft} />
+      <button type="button">Save</button>
+    </>,
+  );
+  const other = window.parent.document.createElement("button");
+  window.parent.document.body.append(other);
+  onCleanup(() => other.remove());
+  const name = screen.getByTestId<HTMLInputElement>("name");
+  for (const back of [screen.getByText("Save"), name, field()]) {
+    commit.mockClear();
+    draft.mockClear();
+    await userEvent.click(name);
+    await userEvent.keyboard("x");
+    await userEvent.click(field());
+    await userEvent.keyboard("tag");
+    other.focus();
+    await userEvent.click(back);
+    await vi.waitFor(() => expect(commit).toHaveBeenCalled());
+    await quietPeriod(50, "a second commit");
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect((commit.mock.lastCall![0] as string[]).at(-1)).toMatch(/^tag/);
+    expect(draft).toHaveBeenCalledTimes(1);
+    // What is typed after coming back is not disturbed either.
+    await userEvent.click(name);
+    await userEvent.keyboard("y");
+    expect(name.value).toMatch(/y$/);
+    await userEvent.click(screen.getByText("Save"));
+    // The next round needs another tag.
+    await userEvent.click(field());
+    await userEvent.keyboard("{Backspace}");
+    await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(2));
+  }
 });

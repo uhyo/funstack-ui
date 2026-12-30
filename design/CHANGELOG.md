@@ -27299,3 +27299,23 @@ listbox still opens. Without `allowCustomValue` the text is kept, as before. com
 
 New rows: "tags, ...: adds the text at once, or keeps it" in `combobox-held-enter.test.tsx`; "autoHighlight={false}: Enter ... ms
 after the text adds it" in `combobox-auto-highlight.browser.test.tsx`. No row asserted the old rule with `allowCustomValue`.
+
+## 2026-12-31, #340: Tab past the last element of the page closes Menu, Menubar and NavigationMenu
+
+The same cause as #338 in the three components that close when focus leaves them: a `focusout` without a
+`relatedTarget` was always read as a window switch or a removed element. All three stayed open, in Chromium and Firefox. menu.md decision
+10, menubar.md, navigation-menu.md.
+
+- **One helper**, `internal/focus-leave.ts`: `focusHasLeft` (is the active element elsewhere?), also used by Combobox and
+  MultiSelect, and `onFocusLeftDocument` for the menus, which asks for a blur of the window as well. A listbox is left with any loss of
+  focus; a menu is not (a removed item, a press on plain text of a panel, a script's `blur()`).
+- **In a shadow root** the active element of that root is asked. The document's is the host there, so the change of #338 took a
+  window switch for a leave.
+- **Looked at, no change**: Listbox, Tree, Grid, Toolbar, ToggleGroup and Tabs only move their Tab stop, and the focus that comes back
+  sets it again; HoverCard and Tooltip close on any blur; Popover has no focus rule; the kept focus of a disabled button asks the active
+  element already; `user-activity.ts` and the holds of Slider and NumberField end with any blur.
+- **Known, left**: Toast's pause for focus ends with a window switch (the pause for the blurred window covers it), but the
+  element that focus would return to from the region is forgotten.
+
+New rows in `__tests__/tab-out.browser.test.tsx`: the three menus in the four places, window switches, plain text of a panel, a shadow root,
+and a click from the page around a frame back into the app, which loses nothing typed.
