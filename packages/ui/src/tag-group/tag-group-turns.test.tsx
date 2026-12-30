@@ -237,14 +237,18 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
 }
 
 describe("TagGroup: random removals against a model", () => {
-  it.each(APPS)("%s", async (app) => {
-    for (let seed = 0; seed < 150; seed++) {
-      try {
-        await run(app, seed);
-      } catch (error) {
-        throw new Error(`seed ${seed}: ${(error as Error).message}`, { cause: error });
+  it.each(APPS)(
+    "%s",
+    async (app) => {
+      for (let seed = 0; seed < 150; seed++) {
+        try {
+          await run(app, seed);
+        } catch (error) {
+          throw new Error(`seed ${seed}: ${(error as Error).message}`, { cause: error });
+        }
       }
-    }
-    // 150 runs: about 9 s alone, over a minute on a busy machine.
-  }, 240_000);
+      // 150 runs: about 9 s alone, over a minute on a busy machine.
+    },
+    240_000,
+  );
 });
