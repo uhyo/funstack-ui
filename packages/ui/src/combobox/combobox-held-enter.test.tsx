@@ -1,12 +1,30 @@
-// Enter before the results for the text are there (design/components/combobox.md 15.9): a tag
-// picker (`multiple`, `allowCustomValue`, `autoHighlight`) decides between the first match and the
-// typed text by the options for that text, not by which was faster. The real keyboard with a
+// Enter before the results for the text are there (design/components/combobox.md 6.6): it is
+// decided by the options for that text, not by which was faster. First a tag picker (`multiple`,
+// `allowCustomValue`), then single mode, a slow open and failing results. The real keyboard with a
 // list that is slow to render is in combobox-multiple.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { use } from "react";
+import type { FormEvent } from "react";
 import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { createSearch, input, isOpen, list, option, popup } from "../__tests__/combobox-harness.js";
-import { flushTasks, setupUser } from "../__tests__/helpers.js";
+import {
+  Harness,
+  createSearch,
+  input,
+  isOpen,
+  list,
+  option,
+  popup,
+} from "../__tests__/combobox-harness.js";
+import type { ValueAction } from "../__tests__/combobox-harness.js";
+import {
+  deferred,
+  errorProbe,
+  ErrorWatch,
+  flushTasks,
+  setupUser,
+  silenceErrors,
+} from "../__tests__/helpers.js";
 import { Combobox } from "./index.js";
 import type { ComboboxMultipleValueChangeDetails, ComboboxRootMultipleProps } from "./index.js";
 
@@ -16,7 +34,7 @@ type Action = (next: string[], details: ComboboxMultipleValueChangeDetails) => u
 function Tags({ search, ...root }: { search: Search } & Partial<ComboboxRootMultipleProps>) {
   return (
     <>
-      <Combobox.Root selectionMode="multiple" allowCustomValue autoHighlight {...root}>
+      <Combobox.Root selectionMode="multiple" allowCustomValue {...root}>
         <Combobox.Input data-testid="input" aria-label="Tags" />
         <Combobox.Popup data-testid="popup">
           <Combobox.List data-testid="list">
@@ -171,4 +189,180 @@ describe("Enter while the results are loading", () => {
     await type(user, "am{Enter}");
     expect(action.mock.calls.map(([next]) => next)).toEqual([["jam"]]);
   });
+});
+
+describe("single mode", () => {
+  async function single(allowCustomValue: boolean) {
+    const search = createSearch();
+    for (const query of ["", "j", "ja"]) search.resolve(query);
+    const action = vi.fn<ValueAction>();
+    const submit = vi.fn((event: FormEvent) => event.preventDefault());
+    const user = setupUser();
+    render(
+      <form onSubmit={submit}>
+        <Harness
+          root={{ allowCustomValue, valueChangeAction: action }}
+          results={(query) => <search.Results query={query} />}
+        />
+        <button type="submit">Save</button>
+      </form>,
+    );
+    await type(user, "ja");
+    await type(user, "m");
+    expect(list()).toHaveAttribute("data-stale", "");
+    const picks = () => action.mock.calls.map(([next, { custom }]) => [next, custom]);
+    return { search, user, picks, submit };
+  }
+
+  it.each([true, false])(
+    "allowCustomValue=%s: waits, then picks the first match",
+    async (custom) => {
+      const { search, user, picks, submit } = await single(custom);
+      await user.keyboard("{Enter}");
+      await flushTasks(2);
+      expect(picks()).toEqual([]);
+      await settle(search, "jam");
+      expect(picks()).toEqual([["jm", false]]);
+      expect(input().value).toBe("Jamaica");
+      expect(isOpen()).toBe(false);
+      expect(submit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([true, false])("allowCustomValue=%s: nothing matches", async (custom) => {
+    const { search, user, picks } = await single(custom);
+    await type(user, "x{Enter}");
+    await settle(search, "jamx");
+    expect(picks()).toEqual(custom ? [["jamx", true]] : []);
+    expect(input().value).toBe("jamx");
+    expect(isOpen()).toBe(!custom);
+  });
+
+  it("a second Enter commits the text and submits nothing", async () => {
+    const { search, user, picks, submit } = await single(true);
+    await user.keyboard("{Enter}{Enter}");
+    await flushTasks(2);
+    expect(picks()).toEqual([["jam", true]]);
+    expect(submit).not.toHaveBeenCalled();
+    await settle(search, "jam");
+    expect(picks()).toHaveLength(1);
+  });
+
+  it("without allowCustomValue a second Enter waits too, and the next key drops the Enter", async () => {
+    const { search, user, picks } = await single(false);
+    await user.keyboard("{Enter}{Enter}");
+    await settle(search, "jam");
+    expect(picks()).toEqual([["jm", false]]);
+    await type(user, "{Backspace}x{Enter}{Backspace}");
+    await settle(search, "Jamaicx");
+    await settle(search, "Jamaic");
+    expect(picks()).toHaveLength(1);
+    expect(input().value).toBe("Jamaic");
+  });
+
+  it("leaving commits the text once", async () => {
+    const { search, user, picks } = await single(true);
+    await user.keyboard("{Enter}");
+    act(() => screen.getByTestId("next").focus());
+    await flushTasks(2);
+    await settle(search, "jam");
+    expect(picks()).toEqual([["jam", true]]);
+  });
+});
+
+describe("Enter while the open itself is on its way", () => {
+  async function opening(root: object) {
+    const open = deferred();
+    const action = vi.fn();
+    const submit = vi.fn((event: FormEvent) => event.preventDefault());
+    const user = setupUser();
+    render(
+      <form onSubmit={submit}>
+        <Harness
+          root={{ openChangeAction: () => open.promise, valueChangeAction: action, ...root }}
+        />
+        <button type="submit">Save</button>
+      </form>,
+    );
+    act(() => input().focus());
+    return { open, action, submit, user };
+  }
+
+  it.each([{}, { allowCustomValue: true }])("%o: waits, submits nothing, picks", async (root) => {
+    const { open, action, submit, user } = await opening(root);
+    await user.keyboard("ja{Enter}");
+    await flushTasks(2);
+    expect(isOpen()).toBe(false);
+    expect(submit).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+    await act(async () => open.resolve());
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["jp"]);
+  });
+
+  it("End before Enter: the text, at once", async () => {
+    const { action, user } = await opening({ allowCustomValue: true });
+    await user.keyboard("ja{End}");
+    await flushTasks(2);
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["ja"]);
+  });
+
+  it("a text the app put there does not wait: the form submits", async () => {
+    const { action, submit, user } = await opening({
+      allowCustomValue: true,
+      openOnClick: true,
+      defaultInputValue: "ja",
+    });
+    await user.click(input());
+    await user.keyboard("{Enter}");
+    await flushTasks(2);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["ja"]);
+  });
+
+  it("a rejected open commits the text", async () => {
+    const { open, action, user } = await opening({
+      allowCustomValue: true,
+      openChangeAction: (_: boolean, details: { reject: () => void }) =>
+        open.promise.then(() => details.reject()),
+    });
+    await user.keyboard("ja{Enter}");
+    await flushTasks(2);
+    expect(action).not.toHaveBeenCalled();
+    await act(async () => open.resolve());
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual(["ja"]);
+  });
+});
+
+it("results that fail: Enter adds the text", async () => {
+  silenceErrors();
+  const errors = errorProbe();
+  const fail = deferred();
+  function Failing({ query }: { query: string }) {
+    if (query === "jam") use(fail.promise);
+    return <Combobox.Option value="jp">Japan</Combobox.Option>;
+  }
+  const action = vi.fn<Action>();
+  const user = setupUser();
+  render(
+    <Combobox.Root selectionMode="multiple" allowCustomValue valueChangeAction={action}>
+      <Combobox.Input data-testid="input" aria-label="Tags" />
+      <Combobox.Popup data-testid="popup">
+        <ErrorWatch probe={errors}>
+          <Combobox.List data-testid="list">
+            {({ query }) => <Failing query={query} />}
+          </Combobox.List>
+        </ErrorWatch>
+      </Combobox.Popup>
+    </Combobox.Root>,
+  );
+  await type(user, "ja");
+  await type(user, "m{Enter}");
+  expect(action).not.toHaveBeenCalled();
+  await act(async () => fail.reject(new Error("offline")));
+  await flushTasks(3);
+  expect(action.mock.calls.map(([next]) => next)).toEqual([["jam"]]);
 });

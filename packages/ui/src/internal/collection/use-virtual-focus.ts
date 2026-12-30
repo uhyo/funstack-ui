@@ -26,8 +26,12 @@ export interface VirtualFocusOptions {
   /** The Root's popover (`PopoverRootValue`): its shown (deferred) open state and the intent. */
   readonly popover: { readonly deferred: boolean; readonly intended: () => boolean };
   readonly registry: VirtualFocusRegistry;
-  /** The Root's `autoHighlight`. */
-  readonly autoHighlight: boolean;
+  /**
+   * `autoHighlight`: which of the enabled options (at least one, in document order) becomes active
+   * by itself, or `null` for none. Asked once per open and once per edit, when the results for
+   * it are there. `null`: the feature is off.
+   */
+  readonly autoTarget: ((enabled: readonly CollectionItem[]) => string | null) | null;
   /** The results shown are for an older text: never auto-highlighted. */
   readonly stale: boolean;
   /**
@@ -48,9 +52,9 @@ export interface VirtualFocus {
   /** The edge to activate once the open has options (ArrowDown / ArrowUp while closed). */
   readonly pendingEdgeRef: RefObject<PendingEdge | null>;
   /**
-   * `autoHighlight` (APG automatic selection) highlights once per open and once per edit, when
-   * the results for it settle. Home / End / Left / Right clear the active option without
-   * re-arming it, so the caret keys really return visual focus to the input.
+   * `autoTarget` is asked once per open and once per edit, when the results for it settle.
+   * Home / End / Left / Right clear the active option without re-arming it, so the caret keys
+   * really return visual focus to the input.
    */
   readonly autoArmedRef: RefObject<boolean>;
 }
@@ -99,7 +103,7 @@ export function scrollActiveIntoView(item: CollectionItem): void {
 export function useVirtualFocus({
   popover,
   registry,
-  autoHighlight,
+  autoTarget,
   stale,
   loading,
 }: VirtualFocusOptions): VirtualFocus {
@@ -119,8 +123,10 @@ export function useVirtualFocus({
     const current = activeRef.current;
     if (!popover.deferred) {
       // Keep the edge of an open that is on its way (the optimistic commit comes first).
-      if (!popover.intended()) pendingEdgeRef.current = null;
-      autoArmedRef.current = true;
+      if (!popover.intended()) {
+        pendingEdgeRef.current = null;
+        autoArmedRef.current = true;
+      }
       if (current !== null) setActive(null);
       return;
     }
@@ -141,10 +147,10 @@ export function useVirtualFocus({
     if (next !== null) {
       // Something is active (keys, hover): nothing to highlight for these results.
       autoArmedRef.current = false;
-    } else if (autoHighlight && autoArmedRef.current && !stale && sequence().length > 0) {
+    } else if (autoTarget !== null && autoArmedRef.current && !stale && sequence().length > 0) {
       // Only settled results: a stale list's first option is never auto-highlighted, so a fast
-      // Enter commits the typed text or does nothing (combobox.md 6.5).
-      next = sequence()[0]!.value;
+      // Enter waits for the results or picks nothing (combobox.md 6.5).
+      next = autoTarget(sequence());
       autoArmedRef.current = false;
     }
     if (next !== current) setActive(next);

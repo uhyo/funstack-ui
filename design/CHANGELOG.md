@@ -27093,3 +27093,43 @@ it, so the server got it again. internal-hooks.md 3.4, "Patches".
 
 New rows: `internal/action/use-patches.browser.test.tsx` (cases and models with random saves and reloads);
 "a key press repeated …" (two) in `slider/slider.browser.test.tsx`.
+
+## 2026-12-30: Combobox `autoHighlight` is on by default (breaking)
+
+User decision. combobox.md 5.1, 5.3, 6.5, 6.6 (new), 8, 15.6, 15.9.
+
+**Breaking, for the release notes:**
+
+> **Combobox: Enter picks the first match by default.** `autoHighlight` is now `true`. After typing, the first
+> enabled option is active, and Enter picks it. ArrowDown after typing now goes to the second match. When the
+> listbox opens on a selected value, that option is active, and ArrowDown opens on it.
+> With `allowCustomValue`, Enter picks the first match and uses the typed text only when nothing matches; End
+> and then Enter uses the text. Enter also waits for results that are still loading.
+> For the old behaviour, set `autoHighlight={false}`. Do so for a search field with suggestions, and for a
+> list that does not filter by the query.
+> If you already used `autoHighlight`: opening without a typed text no longer makes the first option active.
+
+- **What is active** (6.5): the first enabled option for a text the user typed; the selected option while the text is its
+  label; else nothing. Before, `autoHighlight` made the first option active on every open, so a click and Enter chose a value.
+- **Enter waits in both modes** (6.6; the rule of 15.9, which was for tags only). It now also covers an open still
+  on its way, where Enter submitted the form (single) or was lost (multiple).
+- **Single mode with `allowCustomValue` follows tag mode.** Considered: `autoHighlight` off there, as React Aria does,
+  since a search field wants the typed text. Rejected: one more rule to know, and the prop says it for that case.
+- A held Enter toggles once in multiple mode.
+- `useVirtualFocus` takes `autoTarget` (which option, or `null`) in place of `autoHighlight`; MultiSelect passes `null`.
+
+**Rows changed.** `autoHighlight={false}` added, the row is about no active option or the arrows from none: in
+`combobox-keyboard.test.tsx` "ArrowDown / ArrowUp move ...", "ArrowUp with none active ...", "wraps with loop", "Enter with no
+active option ...", "Alt+ArrowUp accepts ...", "removes aria-activedescendant ...", "typing clears the active option ...",
+"Enter after typing past the highlight ..."; in `combobox-multiple.test.tsx` "m1"; in `event-log-privacy.test.tsx` the two
+Comboboxes with `allowCustomValue` (their list is not filtered). ArrowDown before Enter dropped, it would pick the
+second match: `combobox-forms.test.tsx` "a selection re-runs validate ..."; `combobox-keyboard.test.tsx` "is reported; ...",
+"caught inside the action ...", "details.reject() ..."; `combobox-label.test.tsx` the two rows of #287;
+`combobox-multiple.test.tsx` "toggles, clears the text ..."; `combobox.test.tsx` "wires the listbox ...", "is not a
+transition ...", "passes the documented state ..." (the selected option is active when opened again);
+`combobox-multiple.browser.test.tsx` "a pick with the real keyboard ...", "formData posts ..."; `combobox.browser.test.tsx` "the first
+pick with an async search". Others: `combobox-readonly.test.tsx` "allowCustomValue: the committed custom value ..." presses End
+before Enter; `combobox.browser.test.tsx` "composition updates the text ..." expects the first match active after the
+composition; `combobox-keyboard.test.tsx` "autoHighlight never highlights stale results" expects the Enter to wait (it
+committed the text or did nothing). New: `combobox-auto-highlight.test.tsx`, single mode, a slow open and failing results in
+`combobox-held-enter.test.tsx`, "opening on a selected option far down ..." in `combobox.browser.test.tsx`.

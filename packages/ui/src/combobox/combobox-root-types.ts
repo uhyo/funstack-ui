@@ -177,7 +177,8 @@ export interface ComboboxRootBaseProps {
   onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
-   * Free text is a value: Enter with no active option, or focus leaving with text that is not
+   * Free text is a value: Enter with no active option (with `autoHighlight`: when nothing matches
+   * the text), or focus leaving with text that is not
    * the selected option's label, dispatches the text with `details.custom: true` (empty text
    * dispatches `null`). When `false`, unmatched text reverts to the selection's label when focus
    * leaves. In multiple mode: Enter with no active option (the key prevented, listbox open or
@@ -188,10 +189,13 @@ export interface ComboboxRootBaseProps {
    */
   allowCustomValue?: boolean;
   /**
-   * Make the first enabled option active when the results for an open or an edit settle (APG
-   * "automatic selection"). Stale results are never highlighted.
+   * Make an option active by itself, so that Enter picks it (APG "automatic selection"). After an
+   * edit, the first enabled option, when the results for the text are there; an Enter pressed
+   * earlier waits for them. In single mode, the selected option when the listbox opens on the
+   * selection's own text. Nothing while the text is empty or was put there by the app. `false`:
+   * only the arrow keys and the pointer make an option active.
    *
-   * @defaultValue `false`
+   * @defaultValue `true`
    */
   autoHighlight?: boolean;
   /**

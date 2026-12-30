@@ -26,10 +26,18 @@ export function ComboboxPage() {
         <code>{"<Suspense>"}</code>.
       </p>
       <p>
-        By default, Enter right after typing picks nothing. The user first moves to an option with
-        ArrowDown. With <code>autoHighlight</code>, the first match is active when the results are
-        ready, so Enter picks it.
+        The first match is active when the results are ready, so Enter picks it. If the user presses
+        Enter earlier, it waits for the results. Opening the listbox without typing makes only the
+        selected option active, so Enter never picks a value that the user did not search for. With{" "}
+        <code>{"autoHighlight={false}"}</code>, the user first moves to an option with the arrow
+        keys.
       </p>
+      <Callout title="Changed in this beta">
+        <p>
+          <code>autoHighlight</code> is now on by default. Set{" "}
+          <code>{"autoHighlight={false}"}</code> to keep the old behaviour.
+        </p>
+      </Callout>
 
       <Example file="ComboboxCountry.tsx" css="combobox.css">
         <ComboboxCountry />
@@ -210,9 +218,16 @@ export function ComboboxPage() {
       </Example>
       <p>
         With <code>allowCustomValue</code>, the user can enter a value that is not in the list.
-        Enter without an active option, or leaving the field, dispatches the text with{" "}
-        <code>details.custom: true</code>. An empty text dispatches <code>null</code>. If the
-        listbox is closed, Enter also submits the form, with the new text.
+        Enter picks the first match. If nothing matches, it dispatches the text with{" "}
+        <code>details.custom: true</code>. Leaving the field always dispatches the text. An empty
+        text dispatches <code>null</code>. If the listbox is closed, Enter also submits the form,
+        with the new text.
+      </p>
+      <p>
+        To use a text that does match an option, the user presses End or Escape before Enter. Set{" "}
+        <code>{"autoHighlight={false}"}</code> if the typed text matters more than the options, as
+        in a search field with suggestions, or if your list does not filter by the text. Enter then
+        always uses the text, unless the user has moved to an option.
       </p>
       <p>
         Such a value can be anything that the user typed, so the{" "}
@@ -283,13 +298,11 @@ export function ComboboxPage() {
         </li>
         <li>
           <strong>
-            A tag picker with <code>allowCustomValue</code> needs <code>autoHighlight</code>.
+            With <code>allowCustomValue</code>, Enter adds a text that matches nothing.
           </strong>{" "}
-          Without it, typing "ja" and Enter adds a "ja" tag instead of picking Java. With it, Enter
-          picks the first match, and a text that matches nothing is still added. To add a text that
-          does match an option, the user presses End or Escape before Enter. If the results are not
-          there yet, Enter waits for them. The next key, or leaving the field, adds the text at
-          once.
+          Typing "ja" and Enter picks Java. To add a text that does match an option, the user
+          presses End or Escape before Enter. If the results are not there yet, Enter waits for
+          them. The next key, or leaving the field, adds the text at once.
         </li>
       </ul>
       <CodeBlock>{`// Your app's names: "jp" is preselected, so no option has shown it yet.
@@ -466,14 +479,14 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              'The user may enter a value that is not in the list. Enter without an active option, and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`.',
+              'The user may enter a value that is not in the list. Enter when no option matches the text (or none is active), and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`.',
           },
           {
             name: "autoHighlight",
             type: "boolean",
-            default: "false",
+            default: "true",
             description:
-              "Makes the first enabled option active when the results are ready, so that Enter picks it. Old results are never highlighted.",
+              "After typing, makes the first enabled option active when the results are ready, so that Enter picks it. Enter pressed earlier waits for them. When the listbox opens on a selected value, that option is active (not in multiple mode). Nothing is active for an empty text, or for a text that your app put there. With `false`, only the arrow keys and the pointer make an option active.",
           },
           {
             name: "openOnClick",
@@ -915,24 +928,24 @@ if (shownLocale !== locale) {
           [
             "A printable character / Backspace / Paste",
             "anywhere",
-            "Changes the text and opens the listbox. No option is active.",
+            "Changes the text and opens the listbox. The first match is active when the results are ready.",
           ],
           [
             "ArrowDown / ArrowUp",
             "listbox closed",
-            "Opens with the first / last enabled option active.",
+            "Opens with the selected option active, or else the first / last enabled one.",
           ],
           [
             "ArrowDown / ArrowUp",
             "listbox open",
             "Next or previous enabled option. Wraps with `loop`.",
           ],
-          ["Alt+ArrowDown", "listbox closed", "Opens with no option active."],
+          ["Alt+ArrowDown", "listbox closed", "Opens. Only a selected option is active."],
           ["Alt+ArrowUp", "listbox open", "Accepts the active option, or closes."],
           [
             "Enter",
             "listbox open",
-            "Picks the active option. Without one, adds the text with `allowCustomValue`, or does nothing.",
+            "Picks the active option. Without one, commits the text with `allowCustomValue`, or does nothing. If the results for the typed text are not ready, waits for them.",
           ],
           [
             "Enter",
@@ -992,7 +1005,7 @@ if (shownLocale !== locale) {
           [
             "Enter",
             "listbox opening (requested, not shown yet), text typed",
-            "Does nothing, and keeps the text.",
+            "Waits for the results. With `autoHighlight={false}`, does nothing and keeps the text.",
           ],
           [
             "Enter",
@@ -1196,7 +1209,6 @@ if (shownLocale !== locale) {
 <Dialog.Root open={open} openChangeAction={setOpen}>
   <Dialog.Popup className="palette" aria-label="Command palette">
     <Combobox.Root
-      autoHighlight
       valueChangeAction={(command) => {
         if (command === null) return;
         setOpen(false);

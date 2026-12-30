@@ -251,7 +251,7 @@ describe("Combobox multiple (jsdom)", () => {
       const user = setupUser();
       render(<Harness root={{ valueChangeAction: action, onInputValueChange: text }} />);
       await typeText(user, "ja");
-      await user.keyboard("{ArrowDown}{Enter}");
+      await user.keyboard("{Enter}");
       await flushTasks(2);
       expect(action).toHaveBeenCalledTimes(1);
       const [next, details] = action.mock.calls[0]!;
@@ -1062,12 +1062,18 @@ describe("Combobox multiple (jsdom)", () => {
       expect(document.activeElement).toBe(chip("jp"));
     });
 
-    it("m1: Enter with text while an open is on its way is prevented and keeps the text; after Escape the closed rule holds", async () => {
+    it("m1 (autoHighlight={false}): Enter with text while an open is on its way is prevented and keeps the text; after Escape the closed rule holds", async () => {
       const open = deferred();
       const action = vi.fn<Action>();
       const user = setupUser();
       render(
-        <Harness root={{ openChangeAction: () => open.promise, valueChangeAction: action }} />,
+        <Harness
+          root={{
+            autoHighlight: false,
+            openChangeAction: () => open.promise,
+            valueChangeAction: action,
+          }}
+        />,
       );
       await typeText(user, "ja");
       expect(isOpen()).toBe(false);

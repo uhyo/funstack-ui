@@ -447,8 +447,8 @@ export interface ComboboxRootProps<V extends string = string> {
    */
   allowCustomValue?: boolean;
   /**
-   * Make the first option active whenever the results settle (not while stale or loading;
-   * typing clears the highlight until then). APG "automatic selection". Default `false`.
+   * Make an option active by itself (6.5): the first enabled one for a typed text, when its results
+   * settle; the selected one when the listbox opens. APG "automatic selection". Default `true`.
    */
   autoHighlight?: boolean;
   /** Open the listbox on a pointer click in the input (not on focus). Default `false`. */
@@ -757,8 +757,8 @@ capture (5.4).
 | Open cause | What happens | `reason` |
 | --- | --- | --- |
 | Typing (the `input` event, any change including to `""`) | urgent text write; `requestOpen(event, "activate")` (a no-op while already intended open) | `"activate"` |
-| ArrowDown / ArrowUp while closed | `requestOpen`; after the open commit the first / last enabled option becomes active (ArrowDown with `autoHighlight`: the first is already active) | `"activate"` |
-| Alt+ArrowDown while closed | `requestOpen`; no option becomes active | `"activate"` |
+| ArrowDown / ArrowUp while closed | `requestOpen`; after the open commit the first / last enabled option becomes active (with `autoHighlight`, in single mode: the selected option while the text is its unedited label, 6.5) | `"activate"` |
+| Alt+ArrowDown while closed | `requestOpen`; the active option of 6.5 only | `"activate"` |
 | Trigger click | toggle against `intended()` (3.3: the press is not a light dismiss, so nothing changed since the user looked); the input is focused | `"activate"` |
 | Pointer click in the input with `openOnClick` | `requestOpen`. Not for the click of a press that light dismissed the listbox (a click on the input's `<label>` while open: the press is outside the popup, the listbox closes as a `"dismiss"` fact, and the click the browser forwards to the input opens nothing; conventions 3.9.2.2). A label click while closed opens | `"activate"` |
 | Focus arriving in the input | nothing (APG; `openOnClick` is the pointer-only variant) | |
@@ -886,8 +886,10 @@ With `allowCustomValue`:
   skipped while a view transition runs (one that started in the frame before the key is then
   skipped, the lesser harm; the multiple-mode clear of 15.8 is the same). While the listbox is open
   (`:popover-open`, section 8), Enter is prevented (an open listbox means the user is choosing).
-  Enter with no active option while the results are stale or loading commits the typed text as
-  well: the active option is cleared by typing (6.5), so a stale option is never accepted.
+  With `autoHighlight` (the default) no option is active when nothing matches the text, or after
+  End, Home, Left or Right; so Enter picks the first match, else commits the text, as in multiple mode
+  (15.9). While the results are stale or loading, Enter waits for them (6.6); with
+  `autoHighlight={false}` it commits the typed text at once. A stale option is never accepted.
 - **Focus leaving** with such text dispatches the same with the `focusout` event, after the
   immediate close (5.4). Empty text with a non-null value dispatches `null`.
 - `Clear` is unchanged.
@@ -1152,15 +1154,38 @@ names an option that is no longer mounted, it becomes `null`. **Typing, Home, En
 Right clear it as well** (APG, listbox-popup keys: printable characters, Home, End, Left and
 Right "move visual focus to the textbox"): `aria-activedescendant` leaves the option
 the moment the user edits, so a screen reader is not held on an option the text no longer
-matches, and Enter never accepts an option the user has typed past. With `autoHighlight`, the
-first enabled option becomes active whenever none is **and the results are settled** (not
-stale, not loading): a fast Enter after a keystroke therefore commits the typed text (with
-`allowCustomValue`) or does nothing, never a stale option. In multiple mode with
-`allowCustomValue` that Enter waits for the results (15.9). This is an urgent write
+matches, and Enter never accepts an option the user has typed past. This is an urgent write
 in a layout effect (it is virtual focus; see 2) and it never dispatches anything.
 `aria-activedescendant` is never left pointing at a missing id.
 
-**Accepted side effect of `autoHighlight`.** The auto-highlight is armed once per open and once
+**What `autoHighlight` makes active** (on by default). Once per open and once per edit, when
+the results are settled (not stale, not loading) and nothing is active:
+
+| The text | Active |
+| --- | --- |
+| not empty, and the last write to it was the user's edit | the first enabled option |
+| the selection's own unedited label (6.2 rule 1; single mode) | the selected option, if it is mounted and enabled, scrolled into view. ArrowDown and ArrowUp from closed go to it too |
+| anything else: empty (also after deleting everything, or a pick in multiple mode), or put there by the app (`defaultInputValue`, a write of the library) | none |
+
+The principle: Enter picks only what the user searched for, or what is selected already. Opening
+the listbox (a click, the Trigger, Alt+ArrowDown) with no value and no typed text makes nothing active, so Enter
+chooses nothing. The selected option costs nothing: accepting it dispatches nothing (5.2). In multiple mode Enter
+on a selected option would remove it, so an open makes none active there. With a deleted text, the selected
+option stays inactive so that Enter with `allowCustomValue` commits `null`.
+
+The library cannot see what "first" means: a disabled option is skipped, a "Create …" option rendered first wins
+over the matches (render it last; it is then active when nothing matches), and a List that ignores the
+query offers its first option for any text (such a List with `allowCustomValue` needs `autoHighlight={false}`). So does a search
+field with suggestions, where Enter should search for what was typed.
+
+Leaving the field never picks the active option: Tab, a click elsewhere and a blur revert the text or
+commit it (5.4), whatever is active.
+
+With a screen reader, each keystroke clears `aria-activedescendant` and the settled results set it: the
+first match is read after the typed character, beside the count of 6.4. This is what the APG's
+automatic selection does.
+
+**Accepted side effect.** The auto-highlight is armed once per open and once
 per edit (typing re-arms it; Home, End, Left and Right clear the active option *without*
 re-arming, and disarm one whose results are still on their way, so the caret keys really return visual
 focus to the input), and it fires once when
@@ -1172,6 +1197,27 @@ caret keys' clearing undone by any unrelated re-render, and auto-highlighting a 
 did not ask for moves virtual focus under them; a list that changes on its own while the user
 reads it is the rarer case. Accepted for v1; revisit if real result sources turn out to churn
 while settled.
+
+### 6.6 Enter waits for the results of the text
+
+With `autoHighlight`, Enter means "the first match, else what Enter does with the text", so it is decided by
+the options for the text it was pressed for, in both modes, with and without `allowCustomValue`.
+Pressed on a typed text while the listbox is to be shown and the open, or the results, are still on their way
+(6.2, with the highlight still armed, 6.5), it is prevented and kept. The commit that has the results picks the
+first match; with none, `allowCustomValue` commits (5.3) or adds (15.9) the text, and without it nothing happens.
+The `keydown` is `details.event`. Otherwise the speed of a render or a request would decide between "inter" and
+"interpreter". What ends the wait before that:
+
+| Event | With `allowCustomValue` | Without |
+| --- | --- | --- |
+| A second Enter | the text is committed or added at once; the key does nothing else (no submission) | waits as well |
+| Another key (the next word, a shortcut, an IME key; not a modifier alone or the Enter's own repeat) | the text is committed or added, in `flushSync`, then the key does its work | the Enter is dropped |
+| Focus leaving, or the listbox closing (a rejected open too) | the text is committed or added | the Enter is dropped |
+| Escape | the Enter is taken back; the text stays | the same |
+| The text changes by other means (a pick, `Clear`, a reset, a controlled parent) | the Enter is void | the same |
+
+End, Home, Left or Right before Enter disarm the highlight, so the text is decided at once. A slow request holds the
+Enter too: it cannot be told from a slow render. Results that fail are results: nothing matches.
 
 ---
 
@@ -1273,7 +1319,8 @@ dedicated WebKit row (12.2), and the consumer escape hatch is `style={{ position
 
 ## 8. Keyboard
 
-Per APG "Editable Combobox With List Autocomplete", manual selection. Handled in the Input's
+Per APG "Editable Combobox With List Autocomplete", automatic selection (manual with
+`autoHighlight={false}`), except that leaving the field does not accept the option. Handled in the Input's
 `onKeyDown`; keys not listed are the input's own (Backspace, Delete, selection keys). Events
 with `ctrlKey` / `metaKey` are ignored; `altKey` is read for the two Alt combinations only.
 
@@ -1282,21 +1329,22 @@ sees, not against `intended()` or committed state: right after Escape the popup 
 hidden, and Enter then must reach the form instead of being prevented, whether or not the
 commit of the fact has landed (an Escape-then-Enter race found in the docs smoke). The corollary runs the other way
 and is accepted: Enter during an open that has not committed yet submits a form while
-`aria-expanded="true"` is already shown.
+`aria-expanded="true"` is already shown, unless the text was typed (6.6).
 
 | Key | Listbox | Behaviour | `preventDefault` |
 | --- | --- | --- | --- |
-| Printable, Backspace, paste, cut, IME commit | any | the text changes (urgent); the listbox opens if closed (5.1); the active option is cleared (6.5; with `autoHighlight` the first option is re-highlighted once the results settle) | no (the input's own editing) |
-| ArrowDown | closed | open; after the open commit the first enabled option is active | yes |
+| Printable, Backspace, paste, cut, IME commit | any | the text changes (urgent); the listbox opens if closed (5.1); the active option is cleared, and the first match becomes active once the results settle (6.5) | no (the input's own editing) |
+| ArrowDown | closed | open; after the open commit the selected option (6.5), else the first enabled one, is active | yes |
 | ArrowDown | open | next enabled option; from the last: stays (or the first with `loop`); from none: the first | yes |
-| ArrowUp | closed | open; the last enabled option active | yes |
+| ArrowUp | closed | open; the selected option (6.5), else the last enabled one, active | yes |
 | ArrowUp | open | previous enabled option; from the first: stays (or the last with `loop`); from none: the last | yes |
-| Alt+ArrowDown | closed | open, no option active | yes |
+| Alt+ArrowDown | closed | open; only the selected option is active (6.5) | yes |
 | Alt+ArrowUp | open | accept the active option if any (5.2), else close | yes |
 | Home / End / ArrowLeft / ArrowRight | any | the input's caret (APG); the active option is cleared (6.5); **not** first / last option | no |
 | PageUp / PageDown | open | not handled in v1 (no virtualization) | no |
 | Enter | open, active option | accept (5.2) | yes |
 | Enter | open, no active option | `allowCustomValue`: commit the text (5.3) and close; else nothing | yes |
+| Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6) | yes |
 | Enter | closed | `allowCustomValue`: commit the text if it changed (in `flushSync`, 5.3); the form may submit | no |
 | Escape | open | **platform**: the auto popover's close watcher closes it; focus stays in the input; a `"dismiss"` fact. The active option is forgotten; the text is kept | no (the platform cancels the close request itself) |
 | Escape | an open requested but not shown yet (intended open, committed closed: the keystroke's own open still rendering, a slow `openChangeAction`) | **the listbox's**, as if it were shown: the coming open is cancelled by a close request (`openChangeAction(false)`, `"activate"`, the `keydown`: nothing was shown, so no dismissal), the text is kept, the key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open; the next Escape follows the closed rows below | yes |
@@ -1364,8 +1412,8 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
 2. **Type "a" while "j" results are shown.** `T="ja"` at once; `Q="j"` → `data-stale` and
    `aria-busy` on the List, old options stay; the deferred render suspends on `search("ja")`;
    when it resolves, the new options commit, `Q="ja"`, stale off, `ariaNotify("2 countries")`;
-   `A` was `null` (typing clears it in any case, 6.5) and stays `null` (`autoHighlight` off).
-3. **ArrowDown, ArrowDown, Enter with a slow `valueChangeAction`.** `A="jp"` then `A="jm"`
+   `A` was `"jp"`, is `null` from the keystroke (6.5), and is `"jp"` again with the new results.
+3. **ArrowDown, Enter with a slow `valueChangeAction`.** `A="jp"` (the highlight) then `A="jm"`
    (urgent; `aria-activedescendant`, `data-active`). Enter → `T="Jamaica"` (urgent, from the
    option's `label`; the text is now the selection's label, so the search is `""`), dispatch
    `"jm"`: `O="jm"`, `data-selected` and `aria-selected` on Jamaica, `data-pending` on the
@@ -1426,8 +1474,7 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
     highlight, 6.5), `T` and `Q` update (a synchronous filter never suspends, so `Q` catches up
     in the deferred render of the same frame); the layout effect of the settled commit activates
     the first option; Enter accepts it. With a slow search, Enter between the keystroke and the
-    settled commit accepts nothing (or commits the typed text with `allowCustomValue`): the
-    first option of the stale list is never active. Typing a letter that matches nothing:
+    settled commit waits for it (6.6): the first option of the stale list is never active. Typing a letter that matches nothing:
     `A=null`, `Empty` shows.
 14. **Clear while open.** The listbox is open; the user clicks Clear. `pointerdown` prevented
     (focus stays); the press is outside the popup, so the browser light-dismisses the listbox
@@ -1898,7 +1945,7 @@ function accept(option: { value: string; label: string }, event: Event): void {
 | The text | becomes the option's label | **cleared** (`""`, `reason: "activate"`): it was a search, and the next pick starts a new one |
 | The listbox | is asked to close in the pick's event (5.2) | **stays open**; it closes as it does otherwise (Escape, focus leaving, light dismiss, the Trigger, Alt+ArrowUp) |
 | A rejection | text and `data-selected` roll back; the listbox is already closed | the chip and `data-selected` roll back; the text is **not** restored (the user may be typing the next search) |
-| The active option | the accepted option | stays on the accepted option while it is mounted in the new results (6.5), so ArrowDown continues from it; `autoHighlight` is re-armed by the text change |
+| The active option | the accepted option | stays on the accepted option while it is mounted in the new results (6.5), so ArrowDown continues from it; else nothing is active, because the text is empty (6.5) |
 
 Consequences:
 
@@ -1981,11 +2028,11 @@ In the Input, in addition to section 8 (and with its two changed rows):
 
 | Key | Condition | Behaviour | `preventDefault` |
 | --- | --- | --- | --- |
-| Enter | open, active option | toggle it (15.3); the listbox stays open | yes |
+| Enter | open, active option | toggle it (15.3); the listbox stays open. A key repeat does nothing, so a held Enter toggles once | yes |
 | Alt+ArrowUp | open | close; the active option is **not** accepted | yes |
 | Backspace | the text is `""`, at least one chip, not a key repeat | remove the **last** chip (`removed: [last]`, the `keydown` as `details.event`); the removal is announced (15.7) | no |
 | Inline-start arrow (ArrowLeft; ArrowRight when the input's computed `direction` is `rtl`) | caret at 0, no selection, at least one chip | DOM focus moves to the last chip | yes |
-| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | nothing: the text is kept, the form does **not** submit (the user typed a search and is about to pick). After Escape the commit of the fact may not have landed yet; Escape-then-Enter is judged by `:popover-open` and keeps the closed rows below (section 8) | yes |
+| Enter | text not empty, an open requested but not committed yet (intended open, committed closed: a slow `openChangeAction`, the keystroke's own open still rendering) | waits (6.6); with `autoHighlight={false}` nothing, the text is kept. The form does **not** submit (the user typed a search and is about to pick). After Escape the commit of the fact may not have landed yet; Escape-then-Enter is judged by `:popover-open` and keeps the closed rows below (section 8) | yes |
 | Enter | closed, `allowCustomValue`, text not empty | add the text as a value (15.9); the form does **not** submit | yes |
 | Enter | closed, no `allowCustomValue`, text not empty | the text is cleared (`"dismiss"`, in `flushSync`), then the key's default runs: a form submits without the unmatched text (15.8) | no |
 
@@ -2102,22 +2149,8 @@ it the same way (the `focusout` as `details.event`), as single mode commits on l
 address followed by a click on Submit must not be lost. Without `allowCustomValue`, text is
 never a value and is cleared when focus leaves.
 
-**Enter waits for the results of the text.** With `autoHighlight`, Enter means "the first match,
-else the text", so it is decided by the options for the text it was pressed for. Pressed while the
-listbox is open and those results are still on their way (stale or loading, 6.2, with the highlight
-still armed, 6.5), it is kept, and the commit that has them picks the first match or adds the text, with the `keydown` as
-`details.event`. Otherwise a slow render or request would turn "inter" + Enter into the tag "inter" instead of
-"interpreter". What ends the wait before that:
-
-| Event | Effect |
-| --- | --- |
-| The next key (a second Enter, the next word, a shortcut, an IME key; not a modifier alone or the Enter's own repeat) | the text is added, in `flushSync`, then the key does its work |
-| Focus leaving, or the listbox closing | the text is added |
-| Escape | the Enter is taken back; the text stays |
-| The text changes by other means (a pick, `Clear`, a reset, a controlled parent) | the Enter is void |
-
-End, Home, Left or Right before Enter disarm the highlight, so the text is added at once. Single
-mode does not wait (5.3, 6.5): the committed text is in the input, where the user sees and corrects it.
+With `autoHighlight` (the default) Enter adds the text only when nothing matches it, or after End,
+Home, Left or Right, and waits for the results of the text (6.6).
 
 The text is taken as typed (no trimming, no
 splitting at commas: section 13).
@@ -2126,7 +2159,7 @@ splitting at commas: section 13).
 
 Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={[]}`.
 
-1. **Pick two, slow saves.** Type "ja", ArrowDown, Enter: `T=""` (urgent),
+1. **Pick two, slow saves.** Type "ja", Enter: `T=""` (urgent),
    dispatch `added: ["jp"]`: `O=["jp"]`, a Japan chip with `data-pending`, the option
    `data-selected data-pending`, a hidden input `value="jp"`; the listbox stays open and shows
    the results for `""` once they render. ArrowDown to France, Enter: `O=["jp","fr"]`, two

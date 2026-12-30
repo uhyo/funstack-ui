@@ -154,7 +154,7 @@ describe("Combobox multiple (browser)", () => {
     await focusInput();
     await user.keyboard("ja");
     await settle(() => expect(screen.getByTestId("opt-jp")).toBeInTheDocument());
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.keyboard("{Enter}");
     await settle(() => expect(chipTexts()).toEqual(["Japan"]));
     expect(input().value).toBe("");
     expect(isOpen()).toBe(true);
@@ -313,7 +313,7 @@ describe("Combobox multiple (browser)", () => {
     await focusInput();
     await user.keyboard("ja");
     await settle(() => expect(screen.getByTestId("opt-jp")).toBeInTheDocument());
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.keyboard("{Enter}");
     await settle(() => expect(chipTexts()).toEqual(["France", "Japan"]));
     const data = new FormData(screen.getByTestId("form") as HTMLFormElement);
     expect(data.getAll("countries")).toEqual(["fr", "jp"]);
@@ -395,7 +395,6 @@ describe("Enter pressed before the list for the text has rendered", () => {
       <Combobox.Root
         selectionMode="multiple"
         allowCustomValue
-        autoHighlight
         valueChangeAction={(next) => {
           last = next;
         }}

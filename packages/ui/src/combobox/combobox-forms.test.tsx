@@ -355,7 +355,7 @@ describe("Combobox inside a Field.Root", () => {
     );
     const user = setupUser();
     await typeText(user, "Jap");
-    await user.keyboard("{ArrowDown}{Enter}");
+    await user.keyboard("{Enter}");
     await act(async () => {});
     expect(hidden()).toHaveValue("jp");
     expect(input().validationMessage).toBe("");

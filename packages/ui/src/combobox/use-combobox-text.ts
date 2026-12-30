@@ -30,6 +30,8 @@ export interface ComboboxText {
    * `""` while the text is the selection's own unedited label (design 6.2).
    */
   readonly query: string;
+  /** The text is the selection's own unedited label (design 6.2 rule 1). */
+  readonly isLabel: boolean;
   /** The results shown are for an older search (`search !== query`). */
   readonly stale: boolean;
   /** The latest text, for handlers, effects and code after an `await`. */
@@ -85,7 +87,8 @@ export function useComboboxText({
   const [labelText, setLabelText] = useState<string | null>(() =>
     initialLabel ? (defaultInputValue ?? inputValue ?? "") : null,
   );
-  const search = labelText !== null && labelText === text ? "" : text;
+  const isLabel = labelText !== null && labelText === text;
+  const search = isLabel ? "" : text;
   const query = useDeferredValue(search);
   const stale = search !== query;
   const textRef = useRef(text);
@@ -115,5 +118,5 @@ export function useComboboxText({
 
   const markLabel = useCallback((next: string | null): void => setLabelText(next), []);
 
-  return { text, query, stale, textRef, writeText, markLabel, writeCountRef };
+  return { text, query, isLabel, stale, textRef, writeText, markLabel, writeCountRef };
 }
