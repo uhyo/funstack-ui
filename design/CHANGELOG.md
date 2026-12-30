@@ -27304,3 +27304,16 @@ Decided by the user, for transitions the app started too. New: `overlay-open-sta
 - **All mouse buttons.** The right and middle buttons closed the popup by the same mistake (3.9.17).
 - Rows: `press-during-transition.browser.test.tsx` (its rows of the investigation turned round),
   `press-during-transition.test.ts`. Measurements: `memo/developer/issue-333.md`.
+
+## 2026-12-31: a press that falls through an animating popup (#333)
+
+Asked for by the product owner. Changed: `overlay-open-state.md` 3.9.19 items 2 and 7. Extends the entry "a press on a popup
+ends the view transition".
+
+- **Why.** Apps that copied the page-policy rule `::view-transition { pointer-events: none }` from the docs keep it. There
+  the press on an animating popup targets what is behind it, not `<html>`, and the popup would still have closed.
+- **By the point, but only where the popup is missing from `elementsFromPoint`.** The box alone would take presses from a
+  toast or a later popup above. Rejected for that reason.
+- **For the release notes**: such apps need no change for their popups. The three rules on the Transitions page are still
+  better, since other animating elements still let clicks through.
+- Rows: "with only `::view-transition { pointer-events: none }`" in `press-during-transition.browser.test.tsx`.

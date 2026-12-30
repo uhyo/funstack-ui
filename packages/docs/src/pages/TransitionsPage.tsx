@@ -248,6 +248,10 @@ useEffect(() => {
         </li>
       </ul>
       <h4 id="clicks-in-firefox">Clicks on the rest of the page in Firefox</h4>
+      <p>
+        You need this CSS only for Firefox, and only for the view transitions in the second point
+        above, during which the whole page takes no clicks:
+      </p>
       <CodeBlock language="css">{`::view-transition { pointer-events: none; }
 ::view-transition-group(*) { pointer-events: auto; }
 ::view-transition-group(root) { pointer-events: none; }`}</CodeBlock>

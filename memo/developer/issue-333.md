@@ -143,6 +143,9 @@ items 1 and 2), `popover.md`. None in the skill.
 
 ## Found while building
 
+- The plain rule is handled after all: a popup painted as a snapshot is missing from
+  `elementsFromPoint`, in all three engines, and one at rest under a toast is not (3.9.19 item 2).
+
 - A `Popover.Root` with no library prop is in JS-free mode: no view transition starts, whatever
   `transition` says. A probe or row needs `onOpenChange`.
 - React itself skips the running transition when an urgent commit follows (a dismissal), so a press

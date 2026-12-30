@@ -441,6 +441,119 @@ describe("a press on an open popup while something else animates (#333)", () => 
   });
 });
 
+// What the docs recommended before #333. It stays in apps that copied it.
+describe("with only `::view-transition { pointer-events: none }`: the press falls through", () => {
+  const ONE_RULE = "::view-transition { pointer-events: none; }";
+
+  it.each(opensByClick)("%s: stays open, what is behind is not pressed", async (part) => {
+    const calls = setup(part, ONE_RULE);
+    const pressed = vi.fn();
+    const behind = screen.getByText("Behind");
+    for (const type of ["pointerdown", "mousedown"]) behind.addEventListener(type, pressed);
+    byId("trigger").click();
+    await animating();
+    const focused = document.activeElement;
+    await mouse.click(...ITEM);
+    await finish();
+    expect(pressed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(focused);
+    await expectSaved(part, calls);
+  });
+
+  it("the middle button", async () => {
+    const calls = setup("Popover", ONE_RULE);
+    byId("trigger").click();
+    await animating();
+    await mouse.click(...ITEM, "middle");
+    await finish();
+    expect(isOpen()).toBe(true);
+    expect(calls.fact).not.toHaveBeenCalled();
+  });
+
+  it.runIf(browserName === "chromium")("a tap reaches the item, not what is behind", async () => {
+    onCleanup(() => void touch.releaseHeld());
+    const calls = setup("Popover", ONE_RULE);
+    byId("trigger").click();
+    await animating();
+    await touch.start(...ITEM);
+    await touch.end();
+    await vi.waitFor(() => expect(calls.item).toHaveBeenCalledTimes(1));
+    await finish();
+    expect(isOpen()).toBe(true);
+    expect(calls.behind).not.toHaveBeenCalled();
+  });
+
+  /** Something of the page over the popup, in the top layer. */
+  function putOnTop() {
+    const clicked = vi.fn();
+    const toast = document.createElement("button");
+    toast.popover = "manual";
+    toast.style.cssText =
+      "position: fixed; inset: 170px auto auto 150px; margin: 0; width: 100px; height: 50px";
+    toast.addEventListener("click", clicked);
+    document.body.append(toast);
+    onCleanup(() => toast.remove());
+    toast.showPopover();
+    return clicked;
+  }
+
+  it("something above the popup gets its click while the popup animates", async () => {
+    const calls = setup("Dialog", ONE_RULE);
+    byId("trigger").click();
+    await animating();
+    const clicked = putOnTop();
+    await mouse.click(...ITEM);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(calls.item).not.toHaveBeenCalled();
+  });
+
+  it("something above a popup at rest gets its click, and the transition goes on", async () => {
+    setup("Popover", ONE_RULE);
+    await openAndRest();
+    const clicked = putOnTop();
+    bump();
+    await animating();
+    const skip = vi.spyOn(document.activeViewTransition!, "skipTransition");
+    await mouse.click(...ITEM);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(skip).not.toHaveBeenCalled();
+  });
+
+  it("a submenu over its menu: the menu's item behind it is not picked", async () => {
+    addStyle(CSS + ONE_RULE);
+    const [below, item] = [vi.fn(), vi.fn()];
+    render(
+      <Menu.Root>
+        <Menu.Trigger {...triggerProps}>Open</Menu.Trigger>
+        <Menu.Popup {...popupProps}>
+          <Menu.Item className="item" action={below}>
+            Below
+          </Menu.Item>
+          <Menu.Root>
+            <Menu.SubmenuTrigger data-testid="sub">More</Menu.SubmenuTrigger>
+            <Menu.Popup {...popupProps} data-testid="inner">
+              <Menu.Item {...itemProps} action={item}>
+                Item
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    byId("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await finish();
+    byId("sub").click();
+    await animating();
+    await mouse.click(...ITEM);
+    await finish();
+    expect([isOpen(), isOpen("inner")]).toEqual([true, true]);
+    expect(below).not.toHaveBeenCalled();
+    await mouse.click(...ITEM);
+    await vi.waitFor(() => expect(item).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("which popup the press is on", () => {
   const inner = { ...popupProps, "data-testid": "inner", className: "popup inner" };
 

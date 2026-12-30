@@ -1397,10 +1397,19 @@ capture phase, only while a popup is shown.
    HoverCard, NavigationMenu, Dialog, AlertDialog and Drawer, both modes. Not Tooltip, which any
    press closes, and not Select: the browser draws its picker, there is no element to
    compare with, so a press on it during the app's transition closes it without a pick.
-2. **Which presses.** The primary pointer (mouse, touch, pen), any button, when the target is
-   `<html>` or an open modal dialog and the point is inside the border box of a shown popup. The
-   modal dialog counts because everything outside it is inert, `<html>` included; a press on its
-   own empty area therefore ends a transition too. Every other press is left alone.
+2. **Which presses.** The primary pointer (mouse, touch, pen), any button, with the point inside
+   the border box of a shown popup, when the target is
+   - `<html>`, or an open modal dialog: everything outside it is inert, `<html>` included. A press
+     on the dialog's own empty area therefore ends a transition too;
+   - anything else outside such a popup that `elementsFromPoint` leaves out at that point: it is
+     painted as a snapshot, and the press fell through it. This happens on a page with only
+     `::view-transition { pointer-events: none }`. What is behind gets neither the `pointerdown`
+     nor the `mousedown` (stopped at the document) nor the click. A popup at rest under something
+     of the page (a toast) is in the list, so that press goes where it landed and the transition
+     goes on. If the popup below the toast is animating, the transition ends (it cannot be told
+     before), and the toast still gets its press.
+
+   Every other press is left alone.
 3. **Which transition.** Any that runs, one the app started itself included (user decision). Its
    `finished` settles as usual. Before the snapshots are painted the skip waits for `ready`: React
    reports a transition skipped earlier as an error.
@@ -1415,7 +1424,7 @@ capture phase, only while a popup is shown.
    too, or focus would move to the page and close a Combobox or MultiSelect. After a tap the
    `mousedown` goes to the real element and is not touched.
 7. **The click of that press.** With a mouse it goes to the common ancestor of the press's and the
-   release's target, `<html>`, so nothing in the popup is activated and the next click works. After
+   release's target, usually `<html>`, so nothing in the popup is activated and the next click works. After
    a tap the browser hit-tests the click anew and it reaches the item. The library does not
    synthesize a click.
 8. **An engine without `document.activeViewTransition`** (before Chrome 142, Firefox 147, Safari

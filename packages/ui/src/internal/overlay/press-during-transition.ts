@@ -38,6 +38,15 @@ function isPainted(root: Element): boolean {
     );
 }
 
+/**
+ * Whether a hit test at the press leaves `popup` out although its box is there: it is painted as a
+ * snapshot. One at rest under something else (a toast) is in the list.
+ */
+function isCovered(popup: HTMLElement, { clientX, clientY }: PointerEvent): boolean {
+  const tree = popup.getRootNode() as Document | ShadowRoot;
+  return !tree.elementsFromPoint(clientX, clientY).some((hit) => flatTreeContains(popup, hit));
+}
+
 /** The element of `popups` under the press, hit-tested in the popup's own tree (a shadow root). */
 function hitTest(popups: readonly HTMLElement[], { clientX, clientY }: PointerEvent) {
   for (const popup of popups.toReversed()) {
@@ -53,9 +62,12 @@ function hitTest(popups: readonly HTMLElement[], { clientX, clientY }: PointerEv
  * move focus to the page, which closes a popup that closes on focus leaving. Touch sends its
  * `mousedown` after the release, to the real element: that one is left alone.
  */
-function keepFocus(doc: Document, target: EventTarget): void {
+function keepFocus(doc: Document, target: EventTarget, behind: boolean): void {
   const onMouseDown = (event: MouseEvent): void => {
-    if (event.composedPath()[0] === target) event.preventDefault();
+    if (event.composedPath()[0] === target) {
+      event.preventDefault();
+      if (behind) event.stopPropagation();
+    }
     forgetPress?.();
   };
   doc.addEventListener("mousedown", onMouseDown, true);
@@ -73,14 +85,25 @@ function onPointerDown(event: Event): void {
   const target = event.composedPath()[0];
   if (!press.isPrimary || !(target instanceof Element)) return;
   const doc = target.ownerDocument;
-  // While a modal dialog is open the rest is inert, `<html>` included: the press lands on it.
-  if (target !== doc.documentElement && !isModalDialog(target)) return;
   const transition = doc.activeViewTransition;
   if (!transition) return;
   const under = [...(shownPopups.get(doc) ?? [])].filter(
     (popup) => isShown(popup) && boxContains(popup, press),
   );
   if (under.length === 0) return;
+  // While a modal dialog is open the rest is inert, `<html>` included: the press lands on it.
+  // Any other target: a page with `::view-transition { pointer-events: none }`, where the press
+  // falls through the snapshot to what is behind the popup.
+  const behind = target !== doc.documentElement && !isModalDialog(target);
+  if (
+    behind &&
+    !(
+      isPainted(doc.documentElement) &&
+      under.some((popup) => !flatTreeContains(popup, target) && isCovered(popup, press))
+    )
+  ) {
+    return;
+  }
   let hit: Element | undefined;
   if (isPainted(doc.documentElement)) {
     transition.skipTransition();
@@ -96,12 +119,15 @@ function onPointerDown(event: Event): void {
   }
   if (hit === undefined || hit === target) return;
   uncovered.set(event, hit);
-  keepFocus(doc, target);
+  // What is behind must not act on the press (a Slider does, at the `pointerdown`). The other
+  // listeners of the document still run, and so does light dismiss.
+  if (behind) event.stopPropagation();
+  keepFocus(doc, target, behind);
 }
 
 /**
  * The element of an open popup that `event` was meant for, when it is a `pointerdown` that landed
- * on `<html>` (or on the modal dialog around) because a view transition paints the popup as a
+ * on `<html>` (or on the modal dialog around, or on what is behind the popup) because a view transition paints the popup as a
  * snapshot. `undefined` for every other event: its own target is right. Ends the transition if the
  * document listener has not run yet, so a caller does not depend on the order of listeners.
  */
