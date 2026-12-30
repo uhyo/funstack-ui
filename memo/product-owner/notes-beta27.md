@@ -48,7 +48,7 @@ removeAction={async (tag) => {
 
 - **`valueCommitAction` and `completeAction` are never called with an invalid value**, and their `details` have no `valid`. Delete the check. A refused value stays in the field and is saved once it is valid. If the action must hear invalid text, remove the constraint, and check the text in the action.
 - **A NumberField without a `step` accepts every number.** For whole numbers, set `step={1}`.
-- **A server error in `Form.Root errors` blocks the form only until the user edits something in it**, and not until the edit of its own field. The message stays until then, or until the next result. Style `[data-invalid]`, not `:invalid` or `:user-invalid`, because the control can be valid for the browser while the message shows. If you returned such errors as `error` only to keep the form usable, you can use `errors` again.
+- **A server error in `Form.Root errors` blocks the form only until the user edits something in it**, and not until the edit of its own field. The message stays visible until its own field is edited, or until the next result. Style `[data-invalid]`, not `:invalid` or `:user-invalid`, because the control can be valid for the browser while the message shows. If you returned such errors as `error` only to keep the form usable, you can use `errors` again.
 - A Form that mounts again does not show the errors of the last submission.
 
 **Combobox**
@@ -80,7 +80,7 @@ removeAction={async (tag) => {
 
 ### Fixes
 
-- **An old value could come back for a moment after a save, and the next change could then save it again.** It happened when an action ended while React rendered the data reloaded by the previous one, in every control that shows a value before it is saved. Earlier versions have this bug, so we recommend upgrading. React's own `useOptimistic` does the same (#336).
+- **An old value could come back for a moment after a save, and the next change could then save it again.** It happened when an action ended while React rendered the data reloaded by the previous one, in every control that shows a value before it is saved. 0.1.0-beta.26 has this bug, so we recommend upgrading. React's own `useOptimistic` does the same (#336).
 - In Firefox, a Slider did not save when a key brought it back to the value of its last commit.
 - The focus returns to the Trigger of an overlay, also if the Trigger was disabled in the meantime.
 - A Tooltip or HoverCard no longer opens over the open popup of its own Trigger.
