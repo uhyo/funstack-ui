@@ -58,7 +58,7 @@ export function RoadmapPage() {
         <li>
           A toast with <code>{'type: "error"'}</code> or <code>{'priority: "high"'}</code> no longer
           waits behind other toasts. Up to <code>limit</code> of them show in addition to the
-          others, so check that your layout has room for twice the <code>limit</code>.
+          others, so leave room for twice the <code>limit</code>, or let the Viewport scroll.
         </li>
         <li>
           After a failed save, a TextField and a NumberField keep the typed text, and the Form of a

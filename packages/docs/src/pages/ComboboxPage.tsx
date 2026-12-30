@@ -1298,6 +1298,10 @@ if (shownLocale !== locale) {
         <code>Create “Zed”</code>.
       </p>
       <p>
+        <strong>Render it last.</strong> Rendered first, it wins over the matches, and Enter creates
+        a record instead of picking the first match.
+      </p>
+      <p>
         In <code>valueChangeAction</code>, create the record. Then set <code>value</code> to its id
         and <code>inputValue</code> to its name <strong>in the same update</strong>, for example in
         one <code>startTransition</code>. The text is then the label of the new value:
