@@ -313,7 +313,10 @@ A gesture records the shown value it began at:
 The commit's wrapped action, as Combobox wraps its value action: it awaits
 `valueCommitAction`; on a rejection in uncontrolled mode, for the latest commit only, it yields
 once (`await undefined`, which leaves the transition, conventions 2.6), runs
-`step(committed, null, "dismiss", undefined)` and rethrows.
+`step(resolved, null, "dismiss", undefined)` and rethrows. `resolved` is the value with every commit that succeeded, also
+one whose write another pending action still holds. In controlled mode `live` is given up instead, so the parent's value
+shows at once (conventions 2.5 rule 7), unless a newer gesture is moving it. A controlled Root with
+`valueChangeAction` alone does the same when the call for the last step of the gesture fails.
 
 The `"dismiss"` step exists so that a `valueChangeAction` consumer whose preview followed the
 drag follows the rollback too (the Combobox text-revert precedent). It is dispatched in

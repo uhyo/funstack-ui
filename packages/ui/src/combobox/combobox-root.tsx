@@ -134,6 +134,8 @@ interface TextRecord {
   readonly value: string | null;
   readonly text: string;
   settled: boolean;
+  /** Its action failed (`settled` too). */
+  failed: boolean;
 }
 
 /**
@@ -344,15 +346,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
         if (meta !== undefined && record !== null && record.id === meta.id) record.settled = true;
       },
       () => {
-        // Walkthrough 4: the text rolls back with the optimistic value. Outside the Root's
-        // transition scope (`chainAction`), so the write (and the consumer's
-        // `onInputValueChange`) is urgent, as every text write (conventions 2.6).
+        // Walkthrough 4: the text rolls back with the optimistic value, in the layout effect of
+        // the commit that undoes it (below): only that knows which value is shown then.
         const record = textRecord.current;
         if (meta !== undefined && record !== null && record.id === meta.id) {
-          textRecord.current = null;
-          if (textRef.current === record.text) {
-            writeText(labelFor(committedRef.current), "dismiss", undefined, true);
-          }
+          record.settled = true;
+          record.failed = true;
         }
       },
     );
@@ -379,8 +378,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     warn: { component: "Combobox.Root", prop: "value" },
     log: { component: "Combobox", state: "value", typed: typedInput },
   });
-  // Read by `runValueAction` above, which only runs after a commit.
-  const committedRef = useLatest(selection.committed);
 
   /** The next change of the optimistic selection comes from the user (a dispatch). */
   const userEdit = useRef(false);
@@ -404,7 +401,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     textRecord.current =
       text === undefined || !wrapsValue
         ? null
-        : { id: dispatchId, value: next, text, settled: false };
+        : { id: dispatchId, value: next, text, settled: false, failed: false };
     if (next !== selection.optimistic) userEdit.current = true;
     selection.dispatch(next, details);
   };
@@ -602,19 +599,20 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     prevInputValue.current = inputValueProp;
 
     const record = textRecord.current;
+    // A failed pick has left the screen, whatever else is pending (conventions 2.5 rule 7). What
+    // shows then can be a pick before it whose value is not committed yet.
+    const undone = record?.failed === true && selection.optimistic !== record.value;
     if (
       record !== null &&
-      record.settled &&
-      !selection.pending &&
-      selection.latestInFlight() === null
+      (undone || (record.settled && !selection.pending && selection.latestInFlight() === null))
     ) {
       textRecord.current = null;
-      const committed = selection.committed;
-      if (committed !== record.value && textRef.current === record.text) {
-        // Back to the committed value's known text: `""` for a value with none (design 2.2;
+      const back = undone ? selection.optimistic : selection.committed;
+      if (back !== record.value && textRef.current === record.text) {
+        // Back to that value's known text: `""` for a value with none (design 2.2;
         // never the picked text, which may name another record). A text already shown is not
         // written again: the pick wrote it as a label (6.2), and it is one unless edited.
-        const target = labelFor(committed);
+        const target = labelFor(back);
         if (target !== textRef.current) writeText(target, "dismiss", undefined, true);
       }
     }

@@ -107,7 +107,6 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   failed and changed nothing), unless a fact or the parent has changed that since. The field `waited`: the shown value is that of a
   dispatch that had to wait, with the committed value it was made from; until a commit has the
   value, `useOverlayRoot` shows what the user asked for and not the answer to the call before.
-  The option `undoAtOnce` is for them too: a failed change leaves the screen at once, as one of a set does.
   In development a dispatch that has waited 10 seconds warns once per
   owner.
 - **The pending count** (conventions 2.3.1) is kept where every action prop is called
@@ -119,7 +118,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   a fact (3.9.1) does not go through the counting branch.
 - **Which patches still show.** The internal state is `{ value, through }`: every change up to the
   id `through` is in the value or superseded, and its patch is ignored although React still holds
-  it. A failed change of a set or of an overlay (`undoAtOnce`), and one that was replaced or dropped, is marked `out` on the patch
+  it. A failed change (not a kept text, conventions 2.5 rule 7), and one that was replaced or dropped, is marked `out` on the patch
   itself. The fact count (`epoch`) is apart from both: only a fact makes `deferred` jump to
   `committed` (below), and an urgent write that did would skip its own deferred render.
 - `latestInFlight()` also reports an urgent-path write until a commit contains it (a counter

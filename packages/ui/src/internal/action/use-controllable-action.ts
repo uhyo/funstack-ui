@@ -102,12 +102,6 @@ export interface UseControllableActionOptions<T, Details extends ActionDetails> 
    * loading, conventions 3.9.1). Default `false`: the action hears the user's last change.
    */
   skipRepeat?: boolean;
-  /**
-   * A failed change leaves the screen at once, as one of a set always does (conventions 2.5 rule 7),
-   * and not when React ends the transition, which an unrelated pending action holds. For an overlay:
-   * its next activation asks for the opposite of what is shown. Default `false`.
-   */
-  undoAtOnce?: boolean;
 }
 
 export interface ControllableAction<T, Details extends ActionDetails> {
@@ -151,6 +145,17 @@ export interface ControllableAction<T, Details extends ActionDetails> {
    * turn (conventions 2.5, `useTurns`); the path is then chosen at the turn.
    */
   readonly dispatch: (next: T, details: Details, options?: DispatchOptions) => void;
+  /**
+   * The uncontrolled value with every change that resolved, also one that no commit has yet, since
+   * another pending action holds it; controlled, the committed value. Handlers only. Stable.
+   */
+  readonly resolvedValue: () => T;
+  /**
+   * A function that takes the latest dispatch off the screen, as its failure would: for an owner
+   * whose value can be refused by another call than the dispatch's own (a step of a continuous
+   * control). Stable.
+   */
+  readonly undoLatest: () => () => void;
   /**
    * The value of the most recent dispatch while any dispatch's action is unsettled or waits for its
    * turn, else `null`; with a `reducer`, without the changes that failed meanwhile. Lets a
@@ -259,7 +264,7 @@ interface Change<T, Details> {
    */
   wait?: { readonly from: T; readonly for: "turn" | "answer" } | undefined;
   /**
-   * Its action failed (a set, `undoAtOnce`), or it was replaced or dropped
+   * Its action failed (unless the text is kept, conventions 2.4.2), or it was replaced or dropped
    * before its turn: the patch is out now, not when React drops it. Written once,
    * before an urgent update; read by the renders after it.
    */
@@ -414,7 +419,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 ): ControllableAction<T, Details> {
   const { controlled, defaultValue, initialValue, action, transitionTypes, reducer, warn, log } =
     options;
-  const { skipRepeat = false, undoAtOnce = false } = options;
+  const { skipRepeat = false } = options;
   const consumer = options.consumer ?? { prop: `${warn.prop}ChangeAction`, action };
   // Read once per state owner, never per item (conventions 16.4); `null` outside a provider.
   const eventLog = use(EventLogContext);
@@ -494,6 +499,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     readonly serial: number;
   } | null>(null);
   const urgentSerial = useRef(0);
+  /** The latest dispatch, for `undoLatest`. */
+  const lastChange = useRef<Change<T, Details> | null>(null);
   /** The id of the latest dispatch or fact: only the latest one's refusal acts (`Refusal`). */
   const latest = useRef(0);
   /** The id of the latest fact (or urgent write over a call): no older dispatch writes a value. */
@@ -545,7 +552,6 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     shown,
     optimistic,
     skipRepeat,
-    undoAtOnce,
     eventLog,
     log,
   });
@@ -633,6 +639,23 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [props, inEffect],
   );
 
+  /** The change leaves the screen in an urgent render. */
+  const takeOut = useCallback((change: Change<T, Details>): void => {
+    change.out = true;
+    // Always: an async transition of the app holds the end of the owner's, and cannot be seen.
+    afterScope(() => setTypeTick((tick) => tick + 1));
+  }, []);
+  const resolvedValue = useCallback(
+    (): T => (props.current.isControlled ? props.current.committed : settledValue.current),
+    [props],
+  );
+  const undoLatest = useCallback(() => {
+    const change = lastChange.current;
+    return (): void => {
+      if (change !== null) takeOut(change);
+    };
+  }, [takeOut]);
+
   const dispatch = useCallback(
     (next: T, details: Details, options?: DispatchOptions): void => {
       const { whole = false, onReject } = options ?? {};
@@ -665,6 +688,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         wait: waits ? { from: prev, for: "turn" } : undefined,
         onto: waits && isControlled && reducer !== undefined ? ground() : undefined,
       };
+      lastChange.current = change;
       const types = transitionTypes?.(next, prev, details) ?? [];
 
       const writeValue = (): void => {
@@ -749,17 +773,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           latest: change.id === latest.current,
           connected: connected.current,
         });
+        // A failed change leaves the screen now (conventions 2.5 rule 7), not when React ends the
+        // transition, which any other pending action holds: the next change is made on top of what
+        // is shown. One that waits stays. The exception is a text that is kept: the field puts it
+        // back as its draft when the transition ends, and the characters must not change between
+        // (2.4.2 item 4).
+        if (!keptDraft) takeOut(change);
+        // After the undo, so that no message is on screen before it.
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
-        // A failed change of a set leaves the screen now, or the next change would be made on top
-        // of it, and so does one of an overlay, or a click would ask for the opposite of what the
-        // user sees. Another single value is covered by the act that waits; without one it goes back
-        // when the transition ends, together with the draft that a text field puts back (2.4.2).
-        if (reducer !== undefined || props.current.undoAtOnce) {
-          change.out = true;
-          // Always: an async transition of the app holds the end of this one, and cannot be seen.
-          afterScope(() => setTypeTick((tick) => tick + 1));
-        }
         over(before);
       };
       /** The action resolved; nothing is written over a fact. */
@@ -871,6 +893,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       props,
       turns,
       supersede,
+      takeOut,
       ground,
       nextAtTurn,
       inEffect,
@@ -968,6 +991,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       pending,
       waited,
       dispatch,
+      undoLatest,
+      resolvedValue,
       latestInFlight,
       adopt,
       adoptFact,
@@ -983,6 +1008,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       pending,
       waited,
       dispatch,
+      undoLatest,
+      resolvedValue,
       latestInFlight,
       adopt,
       adoptFact,

@@ -161,12 +161,16 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
     if (running === null && !saving) mixed = false;
     const [, optimistic, pending] = text();
     if (running !== null) expect(pending, at).toBe("true");
+    // A failure undoes its own act at once, also while the Button is saving. A single value then
+    // shows the last one that was called and did not fail: a replaced act never happened.
+    const called = new Set(calls.map((call) => call.id));
     const expected =
       kind === "single"
-        ? // A failure with a newer act waiting changes nothing on screen.
-          (kept().at(-1)?.change ?? "")
+        ? (kept()
+            .filter(({ id }) => called.has(id) || id === acts.length - 1)
+            .at(-1)?.change ?? "")
         : kept().reduce((value, { change }) => applyTo(kind, value, change), "");
-    if (!mixed && (kind === "set" || failed.size === 0)) expect(optimistic, at).toBe(expected);
+    if (!mixed) expect(optimistic, at).toBe(expected);
   };
 
   if (saving) act(() => void fireEvent.click(screen.getByTestId("save")));

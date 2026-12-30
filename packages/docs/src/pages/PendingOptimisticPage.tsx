@@ -46,7 +46,8 @@ export function PendingOptimisticPage() {
       </ConceptExample>
       <p>
         If the action fails, the trigger goes back to the committed value. This is a{" "}
-        <Term id="rollback">rollback</Term>, and you write nothing for it.
+        <Term id="rollback">rollback</Term>, and you write nothing for it. It happens at once, also
+        while other actions are pending.
       </p>
       <p>
         Assistive technology hears the optimistic value, for example in <code>aria-pressed</code>.

@@ -1600,10 +1600,13 @@ prop again.** What happens to an act of the user in that time depends on what th
    `details.reject()`, an `AbortError`, a redirect that a framework threw. A failure undoes its
    own change alone and is reported as 2.4 says. The user made the later change; it is theirs. (An
    overlay is not asked for what it is already: 3.9.1.)
-   A failed change of a set leaves the screen at that moment, also while an unrelated action, or
-   an async transition of the app that the library cannot see, is pending: the next change is built on what is shown.
-   So does a failed request of an overlay (3.9.1), whose next activation asks for the opposite of what is shown.
-   Another single value goes back when React ends the transition, which a pending action holds.
+   **A failed change leaves the screen at that moment**, for every value, also while an unrelated action, or
+   an async transition of the app that the library cannot see, is pending: the next change is built on what
+   is shown, and a Toggle's next press asks for the opposite of it. Then shows what is left: a newer change that waits, else the
+   last one that did not fail, else the value. The undo comes before the report, so no message is on
+   screen before it. **The exception is a text that is kept** (2.4.2: TextField and NumberField, a commit that threw,
+   rejected or called `keepDraft()`): the field puts it back as its draft in the commit that ends the transition,
+   and shows the same text until then.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
    arrive.

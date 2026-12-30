@@ -27307,3 +27307,25 @@ focus back to the pending Button, and when the message was sent the Button went 
 - Not decided here: what gets the focus when a Button that has it is removed.
 
 New rows: `pending-press-focus.browser.test.tsx`, "ignoresNow: the press" in `render-element.test.tsx`.
+
+## 2026-12-31: every failed change is undone at once, not only one of a set or an overlay
+
+Decided by the product owner after #335; changes the first entry of the day, which is not released. Conventions 2.5 rule 7,
+internal-hooks.md 3.4, collection.md 17.11, combobox.md 2.2, slider.md 2.4.
+
+"A failed action goes back" must not depend on what another component is doing. While another action was pending, a
+failed Toggle, Switch, Checkbox, Collapsible, exclusive Accordion or ToggleGroup, Tabs, RadioGroup, Select, single
+Listbox, Combobox, Tree or Grid, Grid sort, menu radio or checkbox item kept the refused value on screen, and the next press of a Toggle
+asked for the opposite. The option `undoAtOnce` is gone: it is the rule. The exception is a text that is kept (2.4.2).
+
+- **The undo comes before the report** (it was after it), so an `onError` that blocks or flushes shows no message over the refused value.
+- **Slider and NumberField**, controlled: the value that the gesture reached covered the parent's until nothing was
+  pending. It is given up when the commit fails. The same with `valueChangeAction` alone, when the last step fails.
+- **Two wrong results, older than this change**, found by the extended model. An act that succeeded and is held by a
+  pending action, then one that fails: Combobox wrote the text of the value before both, and kept it (the value was C, the text
+  B); Slider went back to the value before both, and told it to `valueChangeAction`.
+- Collections: a failed pick no longer waits for a boundary that has not hydrated.
+
+Row changed: `listbox-hydration.test.tsx` "a rejected pick rolls back once the boundary hydrated" (now "at once", as the Tree's).
+`turns-model.test.tsx` now checks a single value after a failure too. New: `failed-change.test.tsx`
+(21 rows of controls, directed rows and a random model).
