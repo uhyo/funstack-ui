@@ -487,7 +487,8 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    - **Event path** (controlled, or an `openChangeAction`; the Action's promise is counted,
      conventions 2.3.1): `openChangeAction(false)` is called in the click. Without a promise the
      dialog closes at once, as on the urgent path. With one it stays open until that promise
-     settles, and React commits the close when the **action** has settled too. Then the Action's
+     settles, and then closes, uncontrolled or with a parent that sets the state after its `await`: it does not wait for the
+     **action** (a parent that does so in a transition waits). Then the Action's
      own close is a no-op. A rejection of the action is reported, and the dialog closes. **The
      Cancel shows that its click was taken**: it shows the Root's `data-pending` from the click until the close commits
      (conventions 4.3), without `aria-disabled`, so a stylesheet can show a spinner on it or dim

@@ -27475,3 +27475,29 @@ view transition": the pointer capture does not cover touch in Chromium, which di
 - **The right button is no longer captured**, so its `contextmenu` goes to the element pressed again.
 - Rows: "a tap, with a transition commit queued", "content that a Suspense boundary reveals during the press (touch)",
   "a finger whose release is never heard ..." in `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: the library's write after an async action does not wait for another action
+
+Decided by the product owner. Conventions 2.3 ("The write after the action", item 5), internal-hooks.md 3.4, testing.md 10.1,
+alert-dialog.md 7, button.md 7, accordion.md 4.1.
+
+A Button saves in a Tabs panel for 3 seconds, and the user goes to a tab whose `valueChangeAction` is async. The new panel came when
+the save had ended: an uncontrolled owner wrote its value in a transition, which React holds for every pending
+action. A controlled parent's `setState` after its `await` never waited.
+
+- **The write follows the test of the dispatch, at the time of the write**: ordinary while another library action is pending, a transition
+  update otherwise. For every uncontrolled value and open state.
+- **An act of the same owner that waits is not "another action"**, although the count has it: tabs.md 9.4 (the panel in between never
+  shows) stays. If the later act fails, the write that was held back is made then.
+- **Rejected: an ordinary write in every case.** With nothing else pending, a transition puts the write in one commit with
+  the end of `data-pending` and with what the app sets in a transition of its action.
+- **What an app developer may notice**: with an uncontrolled `openChangeAction`, the Cancel of an AlertDialog now closes it
+  while the confirm runs, and a `Dialog.Trigger` rendered as a Button with an async `action` opens before that action has settled.
+  `data-pending` of a Root still ends with the other action, as it does for a controlled one.
+
+Rows changed, only where another library action is pending (the event path): in `value-action-suite.tsx` "the gesture shows
+optimistically and is pending until ..." and "keeps the old content, no fallback ..." (uncontrolled), in `overlay-open-state-suite.tsx` "the open
+waits for the unrelated action" (uncontrolled), in `overlay-event-log-suite.tsx` "with an action: the entry is logged in the click ...", in
+`alert-dialog.test.tsx` the Cancel on the awaited path, in `button.test.tsx` the Dialog.Trigger on the awaited path, in
+`dialog-form.test.tsx` the re-open while a Form saves (uncontrolled). `turns-model.test.tsx` checks the committed
+value too. New: `late-write.test.tsx`, `late-write.browser.test.tsx`.

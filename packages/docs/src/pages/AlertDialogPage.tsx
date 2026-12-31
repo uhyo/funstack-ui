@@ -312,7 +312,7 @@ export function AlertDialogPage() {
       />
       <PartFacts
         state={
-          "`AlertDialogCancelState` is `{ pending, disabled }`. In library mode, `pending` is `true` from the click until the dialog has closed, for example while the close waits for a confirm that is still running."
+          "`AlertDialogCancelState` is `{ pending, disabled }`. In library mode, `pending` is `true` from the click until the dialog has closed, for example while the close waits for `openChangeAction`."
         }
         owned={"The same as for `Dialog.Close`. In JS-free mode, also `autoFocus`."}
         note={

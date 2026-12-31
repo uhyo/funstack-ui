@@ -22,6 +22,7 @@ import {
 } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
 import { Unrelated } from "./overlay-open-state-suite.js";
+import type { DispatchPath } from "./dispatch-path.js";
 import type {
   OpenChangeFn,
   OverlayDetailsLike,
@@ -35,6 +36,7 @@ type Row = Pick<EventLogEntry, "kind" | "value" | "reason">;
 
 export function describeOverlayEventLog<D extends OverlayDetailsLike>(
   config: OverlayOpenStateConfig<D>,
+  path: DispatchPath,
 ): void {
   const { Harness, isOpen, dismiss, partCloses } = config;
   const partName = (part: (typeof partCloses)[number]) =>
@@ -296,14 +298,16 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
           expect(isOpen()).toBe(false);
         });
 
-      it("with an action: the entry is logged in the click; the change still waits", async () => {
+      // Of an uncontrolled Root, only for an action that the library does not know of.
+      const atOnce = path === "event";
+      it(`with an action: the entry is logged in the click; the change ${atOnce ? "does not wait" : "still waits"}`, async () => {
         const user = setupUser();
         const { log } = logger();
         const unrelated = await renderBusy(user, { mode: "uncontrolled", action: () => {}, log });
         await user.click(trigger());
         expect(log).toHaveBeenCalledTimes(1);
         await flushTasks(2);
-        expect(isOpen()).toBe(false);
+        expect(isOpen()).toBe(atOnce);
         expect(trigger()).toHaveAttribute("data-open", "");
         await act(async () => unrelated.resolve());
         await flushTasks(2);
