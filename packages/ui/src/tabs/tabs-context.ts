@@ -27,6 +27,9 @@ export interface TabsContextValue {
 
 export const TabsContext = createContext<TabsContextValue | null>(null);
 
+/** proto dev/gaps: how many resets of the form around the Tabs the Root has heard. */
+export const TabsResetContext = createContext(0);
+
 /**
  * Whether a Panel with this `value` is mounted (`true` for every value until the Root's first
  * commit). Read by `Tabs.Tab` only, so a presence change re-renders the Tabs and no Panel. The

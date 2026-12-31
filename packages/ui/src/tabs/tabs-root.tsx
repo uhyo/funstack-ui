@@ -1,5 +1,8 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useFormReset } from "../internal/form/use-form-reset.js";
+import { TabsResetContext } from "./tabs-context.js";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -206,6 +209,11 @@ export function TabsRoot({
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
 
+  // proto dev/gaps: a reset of the form around the Tabs. Hidden panels start again.
+  const [resets, setResets] = useState(0);
+  // Flushed in the microtask after the reset: no later task can post what the hidden panels held.
+  useFormReset(rootRef, () => flushSync(() => setResets((n) => n + 1)));
+
   // proto dev/gaps: a submit attempt whose first invalid control is in a hidden panel of this
   // Root selects that panel's tab, and reports the control again once the panel shows.
   const reveal = useRef<{ control: HTMLInputElement; value: string } | null>(null);
@@ -275,7 +283,9 @@ export function TabsRoot({
 
   return (
     <TabsContext value={context}>
-      <TabsPanelPresence>{element}</TabsPanelPresence>
+      <TabsResetContext value={resets}>
+        <TabsPanelPresence>{element}</TabsPanelPresence>
+      </TabsResetContext>
     </TabsContext>
   );
 }

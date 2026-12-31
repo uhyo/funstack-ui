@@ -11,7 +11,7 @@ import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
-import { TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
+import { TabsPanelRegisterContext, TabsResetContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
@@ -103,23 +103,54 @@ export function TabsPanel(props: TabsPanelProps) {
   // is written out (`GAPS_VISITED`, the prototype's switch for the default).
   const [visited, setVisited] = useState(selected);
   if (selected && !visited) setVisited(true);
+  // proto dev/gaps: a reset of the form around the Tabs while this panel is hidden. A default
+  // panel is as if never selected; a `keepMounted` one is dropped for this render (so at once)
+  // and mounted again by the next, `GAPS_RESET` "key" only changes the key instead.
+  const resets = use(TabsResetContext);
+  const [seen, setSeen] = useState(resets);
+  const [generation, setGeneration] = useState(0);
+  const [dropped, setDropped] = useState(false);
+  useLayoutEffect(() => {
+    if (dropped) setDropped(false);
+  }, [dropped]);
+  if (seen !== resets) {
+    setSeen(resets);
+    if (!selected) {
+      setGeneration(resets);
+      if (props.keepMounted === undefined) setVisited(false);
+      if ((globalThis as { GAPS_RESET?: string }).GAPS_RESET !== "key") setDropped(true);
+    }
+  }
   if (keepMounted === false && !(GAPS_VISITED && props.keepMounted === undefined)) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
   }
   if (keepMounted === false) {
-    if (!selected && !visited) return null;
+    if (!selected && (!visited || dropped)) return null;
     return (
       <Activity mode={selected ? "visible" : "hidden"}>
-        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+        <PanelElement
+          key={generation}
+          {...props}
+          ctx={ctx}
+          selected={selected}
+          untilFound={false}
+        />
       </Activity>
     );
   }
   if (keepMounted === true) {
     // The mode only changes when `deferred` does, i.e. in the Root's transition or in the
     // deferred render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
+    if (dropped) return null;
     return (
       <Activity mode={selected ? "visible" : "hidden"}>
-        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+        <PanelElement
+          key={generation}
+          {...props}
+          ctx={ctx}
+          selected={selected}
+          untilFound={false}
+        />
       </Activity>
     );
   }
