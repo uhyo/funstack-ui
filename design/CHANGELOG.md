@@ -27958,3 +27958,15 @@ that was set in the event that submits.
 - The controls of the library were right already: they tell their Field about a change.
 
 No row changed. New: `validate-at-submission.test.tsx`, `validate-at-submission.browser.test.tsx`.
+
+## 2027-01-01: a tab opens for a submission only: WebKit, keys, visible effects
+
+From arch-329's check. Changed: `components/tabs.md` 5.5 point 1.
+
+- **WebKit** ignores a submission inside a submission as Chromium and Firefox do: the rows of "a check or a submission by a script"
+  pass there in CI.
+- **A key counts as a press only if it is Enter or has Ctrl or Cmd.** An autosave in a `keydown` handler opened the tab under the
+  user's typing. Ctrl with Alt is typing (AltGr on Windows).
+- Written down: a script's check can make untouched valid controls match `:user-valid`, and a window listener for `invalid` that the
+  app added earlier hears the events of the test.
+- Rows for #349 with Tabs: `validate` refuses a value that the app set in a hidden panel, with the switch accepted and refused.

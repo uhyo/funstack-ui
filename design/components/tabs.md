@@ -575,9 +575,13 @@ control inside one of its hidden panels:
      (`isSubmissionAttempt`). The call cannot submit, because a control is invalid; its `invalid`
      events are stopped at the window; and it is made only when every invalid control matches
      `:user-invalid` already, so it marks no invalid field that the user has not touched.
-   - **The user is not editing.** The submission belongs to a click or a key in the same task, or
-     the focus is not in a control. An autosave that calls `requestSubmit()` in or after an
-     `input` or `change` opens no tab while the user edits: the next press of Save does.
+     Two effects are visible to the app. If no submission was tried yet, and the user's edits have
+     made every invalid control match `:user-invalid`, a script's check makes valid controls that
+     the user has not touched match `:user-valid`, which the app's CSS can show. And a capturing
+     `invalid` listener on the window that the app added before the call hears its events.
+   - **The user is not editing.** The submission belongs to a click, Enter or a shortcut with Ctrl or
+     Cmd in the same task, or the focus is not in a control. Any other key is typing. An autosave that calls `requestSubmit()` in or after a
+     `keydown`, `input` or `change` of the typing opens no tab while the user edits: the next press of Save does.
    Native controls and library controls are the same case: the request is about the element.
 2. **What the Root does.** It finds its own panel around the control (not the nearest panel:
    that may belong to a Tabs inside) and, if that panel is not selected, selects its tab
