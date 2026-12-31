@@ -570,7 +570,16 @@ export function TabsPage() {
             <code>form.requestSubmit()</code> can be refused for an old value
           </strong>{" "}
           if a field in a hidden panel was invalid and has just become valid. Its tab opens, and the
-          next submission works. A press of a submit button does not have this limit.
+          next submission works. The same is true for Enter in a form without a submit button. A
+          press of a submit button does not have this limit.
+        </li>
+        <li>
+          <strong>
+            A <code>{"<Suspense>"}</code> around the Tabs can show its fallback during a submission
+          </strong>{" "}
+          if the new value of an external store makes a hidden panel load data. With a{" "}
+          <code>{"<Suspense>"}</code> inside the panel, the submission does not wait for that data:
+          a field that is loading again is sent with the value it had before.
         </li>
       </ul>
     </DocPage>
