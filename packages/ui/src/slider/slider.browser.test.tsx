@@ -7,8 +7,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 import { mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
@@ -25,7 +26,7 @@ import type {
   SliderValueCommitDetails,
 } from "./index.js";
 import { flushMicrotasks, hydrateFromServer } from "../__tests__/helpers.js";
-import { settle, spyViewTransitions } from "../__tests__/browser-helpers.js";
+import { leaveActEnvironment, settle, spyViewTransitions } from "../__tests__/browser-helpers.js";
 
 type Value = number | readonly number[];
 type ChangeFn = (next: Value, details: SliderValueChangeDetails) => unknown;
@@ -634,6 +635,8 @@ describe("hidden during a gesture", () => {
       <details open={!off}>{children}</details>
     ),
   };
+  // An `act` around the change holds back the deferred render that closes a Collapsible.
+  beforeEach(() => leaveActEnvironment());
   afterEach(() => mouse.releaseHeld());
   const calls: string[] = [];
   let press!: PointerEvent;
@@ -648,10 +651,15 @@ describe("hidden during a gesture", () => {
           valueCommitAction={(value) => void calls.push(`commit ${String(value)}`)}
         />,
       );
-    const { rerender } = render(ui(false));
+    let write!: (off: boolean) => void;
+    function App() {
+      const [off, setOff] = useState(false);
+      write = setOff;
+      return ui(off);
+    }
+    render(<App />);
     return async (off: boolean) => {
-      rerender(ui(off));
-      // A Collapsible closes in a render of its own.
+      write(off);
       await expect.poll(() => screen.getByTestId("track").checkVisibility()).toBe(!off);
     };
   }
