@@ -1,5 +1,14 @@
 "use client";
-import { startTransition, use, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  use,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
@@ -16,6 +25,11 @@ import type {
 } from "../internal/types.js";
 import { RevealHoldContext } from "../internal/action/reveal-hold.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
+import {
+  SubmitGateContext,
+  newGateScope,
+  registerGateOwner,
+} from "../internal/form/submit-gate.js";
 import { useFormReset } from "../internal/form/use-form-reset.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useKeyedPartPresence } from "../internal/use-part-presence.js";
@@ -196,6 +210,29 @@ export function TabsRoot({
   );
 
   // Memoised: `dispatch` is stable, so this changes only with the state and the props below.
+  // proto: the submit gate (design 5.9). The outermost Root owns the scope and the form.
+  const gateParent = use(SubmitGateContext);
+  const [ownScope] = useState(newGateScope);
+  const [ownTick, setOwnTick] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const gateScope = gateParent?.scope ?? ownScope;
+  const gateTick = Math.max(gateParent?.tick ?? 0, ownTick);
+  const gateHolding = holding || (gateParent?.holding ?? false);
+  const gate = useMemo(
+    () => ({ scope: gateScope, tick: gateTick, holding: gateHolding }),
+    [gateScope, gateTick, gateHolding],
+  );
+  const isGateOwner = gateParent === null;
+  useLayoutEffect(() => {
+    if (!isGateOwner) return;
+    return registerGateOwner({
+      scope: ownScope,
+      form: () => rootRef.current?.closest("form") ?? null,
+      bump: setOwnTick,
+      holding: setHolding,
+    });
+  }, [isGateOwner, ownScope]);
+
   const context = useMemo<TabsContextValue>(
     () => ({
       rootId,
@@ -218,7 +255,12 @@ export function TabsRoot({
 
   useRevealPanel(context);
 
-  const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
+  const state: TabsRootState = {
+    value: optimistic,
+    pending: pending || holding,
+    orientation,
+    disabled,
+  };
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsRootState>({
     defaultElement: "div",
@@ -229,7 +271,7 @@ export function TabsRoot({
     children,
     props: rest,
     libraryProps: {
-      "data-pending": dataAttr(pending),
+      "data-pending": dataAttr(pending || holding),
       "data-orientation": orientation,
       "data-disabled": dataAttr(disabled),
     },
@@ -237,9 +279,11 @@ export function TabsRoot({
   });
 
   return (
-    <TabsContext value={context}>
-      <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
-    </TabsContext>
+    <SubmitGateContext value={gate}>
+      <TabsContext value={context}>
+        <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
+      </TabsContext>
+    </SubmitGateContext>
   );
 }
 

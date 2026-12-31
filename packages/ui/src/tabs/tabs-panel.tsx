@@ -1,5 +1,5 @@
 "use client";
-import { Activity, use, useLayoutEffect, useState } from "react";
+import { Activity, use, useInsertionEffect, useLayoutEffect, useState } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
@@ -10,6 +10,7 @@ import { UnseenContentContext } from "../internal/unseen-content.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
+import { SubmitGateContext, gateCommitted } from "../internal/form/submit-gate.js";
 import { TabsPanelDropContext, TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
@@ -108,6 +109,39 @@ export function TabsPanel(props: TabsPanelProps) {
   if (selected && !visited) setVisited(true);
   if (dropping && visited) setVisited(false);
 
+  // proto: the submit gate (design 5.9). What this Panel expects its `<Activity>` to commit.
+  const gate = use(SubmitGateContext);
+  const [gateKey] = useState(() => ({}));
+  const kept =
+    keepMounted !== "until-found" &&
+    keepMounted !== false &&
+    !dropping &&
+    (selected || visited || keepMounted === true);
+  const gateScope = gate?.scope;
+  const gateTick = gate?.tick ?? 0;
+  useInsertionEffect(() => {
+    if (gateScope === undefined) return;
+    if (kept) gateScope.expected.set(gateKey, gateTick);
+    else {
+      gateScope.expected.delete(gateKey);
+      gateScope.done.delete(gateKey);
+    }
+    gateCommitted();
+  }, [gateScope, gateKey, kept, gateTick]);
+  useInsertionEffect(
+    () => () => {
+      gateScope?.expected.delete(gateKey);
+      gateScope?.done.delete(gateKey);
+      gateCommitted();
+    },
+    [gateScope, gateKey],
+  );
+
+  // proto `GATE_SHOW`: while a submission is held the hidden panels are rendered as visible
+  // content, concealed by the library, so that effects (store subscriptions, refs) run.
+  const shownForCheck =
+    (gate?.holding ?? false) && (globalThis as { GATE_SHOW?: boolean }).GATE_SHOW === true;
+
   if (keepMounted === "until-found") {
     return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
   }
@@ -118,9 +152,16 @@ export function TabsPanel(props: TabsPanelProps) {
   // The mode only changes when `deferred` does, i.e. in the Root's transition or in the deferred
   // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
   return (
-    <Activity mode={selected ? "visible" : "hidden"}>
+    <Activity mode={selected || shownForCheck ? "visible" : "hidden"}>
       <UnseenContentContext value={selected || visited ? outer : (outer ?? ctx.rootRef)}>
-        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+        <GateMark gateKey={gateKey} />
+        <PanelElement
+          {...props}
+          ctx={ctx}
+          selected={selected}
+          untilFound={false}
+          concealed={shownForCheck && !selected}
+        />
       </UnseenContentContext>
     </Activity>
   );
@@ -128,10 +169,23 @@ export function TabsPanel(props: TabsPanelProps) {
 
 TabsPanel.displayName = "TabsPanel";
 
+/** proto: inside the `<Activity>`: tells the gate which tick the content has committed. */
+function GateMark({ gateKey }: { gateKey: object }) {
+  const gate = use(SubmitGateContext);
+  const scope = gate?.scope;
+  const tick = gate?.tick ?? 0;
+  useInsertionEffect(() => {
+    scope?.done.set(gateKey, tick);
+    gateCommitted();
+  }, [scope, gateKey, tick]);
+  return null;
+}
+
 interface PanelElementProps extends TabsPanelProps {
   ctx: TabsContextValue;
   selected: boolean;
   untilFound: boolean;
+  concealed?: boolean;
 }
 
 /** Split out so that an unrendered panel resolves none of its function props. */
@@ -139,6 +193,7 @@ function PanelElement({
   ctx,
   selected,
   untilFound,
+  concealed,
   value,
   keepMounted: _keepMounted,
   transition,
@@ -192,7 +247,7 @@ function PanelElement({
       "data-orientation": ctx.orientation,
       "data-disabled": dataAttr(ctx.disabled),
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
-      hidden: untilFound ? !selected : undefined,
+      hidden: untilFound ? !selected : concealed ? true : undefined,
     },
     ref: untilFound ? untilFoundRefs : undefined,
   });
