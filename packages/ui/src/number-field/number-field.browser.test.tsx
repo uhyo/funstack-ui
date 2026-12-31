@@ -11,16 +11,17 @@
 import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 import { flushMicrotasks, errorProbe, ErrorWatch, expectReported } from "../__tests__/helpers.js";
+import { mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { NumberField } from "./index.js";
 import type { NumberFieldRootProps, NumberFieldValueChangeDetails } from "./index.js";
-import { spyViewTransitions } from "../__tests__/browser-helpers.js";
+import { sleep, spyViewTransitions } from "../__tests__/browser-helpers.js";
 
 type Fn = (next: number | null, details: Omit<NumberFieldValueChangeDetails, "valid">) => unknown;
 
@@ -71,6 +72,39 @@ function nextEvent(target: EventTarget, type: string): Promise<Event> {
     target.addEventListener(type, resolve, { capture: true, once: true });
   });
 }
+
+// internal-hooks.md 3.8 rule 13: the effects run, and nobody sees the steps.
+it("hidden by the `hidden` attribute while a step button is held: ends on the last step", async () => {
+  onTestFinished(() => mouse.releaseHeld());
+  const calls: string[] = [];
+  const ui = (off: boolean) => (
+    <div hidden={off}>
+      <Fixture
+        defaultValue={5}
+        valueChangeAction={(value) => void calls.push(`step ${String(value)}`)}
+        valueCommitAction={(value) => void calls.push(`commit ${String(value)}`)}
+      />
+    </div>
+  );
+  const { rerender } = render(ui(false));
+  const rect = inc().getBoundingClientRect();
+  const at = [rect.left + rect.width / 2, rect.top + rect.height / 2] as const;
+  await mouse.down(...at);
+  // Past the first repeat.
+  await expect.poll(() => calls.length).toBeGreaterThan(1);
+  rerender(ui(true));
+  await expect.poll(() => calls.at(-1)).toMatch(/^commit/);
+  const ended = [...calls];
+  expect(ended.at(-1)).toBe(ended.at(-2)!.replace("step", "commit"));
+  await sleep(200);
+  await mouse.up(...at);
+  await sleep(50);
+  expect(calls).toEqual(ended);
+  rerender(ui(false));
+  expect(input().value).toBe(ended.at(-1)!.slice("commit ".length));
+  await mouse.click(...at);
+  await expect.poll(() => calls.length).toBe(ended.length + 2);
+});
 
 describe("NumberField (browser)", () => {
   describe("real keys and typing", () => {

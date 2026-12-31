@@ -32,6 +32,7 @@ import type { RenderProp, StateValue, WhilePending } from "../internal/types.js"
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { isRendered } from "../internal/is-rendered.js";
 import { claimReveal } from "../internal/reveal.js";
 import { hasFormError, normaliseErrorValue } from "../internal/form/validity.js";
 import type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
@@ -225,11 +226,6 @@ function shownErrors(fields: ReadonlySet<FormFieldRegistration>): ShownError[] {
     if (target?.isConnected) shown.push({ field, target });
   }
   return shown;
-}
-
-/** On screen, scrolled to or not. jsdom has no `checkVisibility`, and no layout. */
-function isRendered(element: Element): boolean {
-  return (element as Partial<Element>).checkVisibility === undefined || element.checkVisibility();
 }
 
 /**

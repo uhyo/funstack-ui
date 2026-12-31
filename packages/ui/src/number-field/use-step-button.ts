@@ -8,6 +8,7 @@ import type {
   ReactNode,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { isRendered } from "../internal/is-rendered.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import {
@@ -124,12 +125,16 @@ function useStepButton(
       detach();
       latest.current.ctx.endHold(direction, blurEvent);
     }
-    const tick = (): void => {
+    const tick = (delay: number): void => {
       timer = setTimeout(() => {
         timer = undefined;
-        if (latest.current.ctx.tickHold(direction, undefined)) tick();
+        if (!isRendered(element)) {
+          // Hidden with its effects running: the hold ends (internal-hooks.md 3.8 rule 13).
+          detach();
+          latest.current.ctx.endHold(direction, undefined);
+        } else if (latest.current.ctx.tickHold(direction, undefined)) tick(HOLD_INTERVAL);
         else detach();
-      }, HOLD_INTERVAL);
+      }, delay);
     };
 
     if (!ctx.beginHold(direction, native)) {
@@ -142,11 +147,7 @@ function useStepButton(
     element.addEventListener("lostpointercapture", onEnd);
     view?.addEventListener("blur", onBlur);
     active.current = { pointerId, detach };
-    timer = setTimeout(() => {
-      timer = undefined;
-      if (latest.current.ctx.tickHold(direction, undefined)) tick();
-      else detach();
-    }, HOLD_DELAY);
+    tick(HOLD_DELAY);
   };
 
   // Replaced by `cancelClick` while unavailable (conventions 3.6.2); the inherited `disabled` of

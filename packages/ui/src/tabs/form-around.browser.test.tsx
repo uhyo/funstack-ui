@@ -550,7 +550,7 @@ describe("what blocks", () => {
     expect(posts).toEqual([]);
   });
 
-  it("the panel is refused: nothing is posted, and the error on screen has its message", async () => {
+  it("the panel is refused: nothing is posted, and the first error on screen gets the focus", async () => {
     const required = (name: string) => (
       <Field.Root name={name}>
         <Field.Control data-testid={name} required />
@@ -591,13 +591,54 @@ describe("what blocks", () => {
     await expect.poll(() => byId("b-error").textContent).not.toBe("");
     await sleep(200);
     expect(posts).toEqual([]);
-    // 5.5 point 5: nothing more happens for an `invalid` event.
-    expect(byId("a").contains(document.activeElement)).toBe(false);
+    // 5.5 point 5.
+    expect(document.activeElement).toBe(byId("b"));
     // The Tabs inside answers for itself (5.5 point 4): its own tab is ready for the next time.
     expect(selected("B")).toBe(true);
     const inner = screen.getByRole("tab", { name: "A2", hidden: true });
     expect(inner.getAttribute("aria-selected")).toBe("true");
   });
+
+  it.each(["the focus stays", "the user moves it"])(
+    "refused after a while, a control without a Field on screen: %s",
+    async (what) => {
+      const answer = deferred();
+      onCleanup(() => answer.resolve());
+      render(
+        <Native>
+          <Tabs.Root
+            defaultValue="B"
+            valueChangeAction={async (_, details) => {
+              await answer.promise;
+              details.reject();
+            }}
+            data-testid="root"
+          >
+            <Tabs.List aria-label="t">
+              <Tabs.Tab value="A">A</Tabs.Tab>
+              <Tabs.Tab value="B">B</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="A" keepMounted>
+              <input name="a" required />
+            </Tabs.Panel>
+            <Tabs.Panel value="B">
+              <input name="fine" data-testid="fine" />
+              <input name="b" data-testid="b" required />
+            </Tabs.Panel>
+          </Tabs.Root>
+          {save}
+        </Native>,
+      );
+      await clickSave();
+      await expect.poll(() => byId("root").hasAttribute("data-pending")).toBe(true);
+      if (what === "the user moves it") await user.click(byId("fine"));
+      answer.resolve();
+      await expect.poll(() => byId("root").hasAttribute("data-pending")).toBe(false);
+      await sleep(50);
+      expect(document.activeElement).toBe(byId(what === "the user moves it" ? "fine" : "b"));
+      expect(posts).toEqual([]);
+    },
+  );
 
   it("the `invalid` events: one for the attempt, one for the report on screen", async () => {
     const heard = vi.fn();

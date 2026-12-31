@@ -27888,3 +27888,17 @@ Built to `components/tabs.md` 5.4; no rule changed. Notes on the implementation:
 - **In a form around the Tabs, hidden panels stay active.** They are hidden with the `hidden` attribute and not with
   `<Activity>`: they render with every update, and their effects go on. Their fields are submitted, validated and reset
   as if they were on screen. Before, a panel without `keepMounted` was unmounted.
+
+## 2026-12-31: a gesture in content that is no longer rendered; a refused reveal reports what is on screen
+
+Found while building `components/tabs.md` 5.4; rules by the architect. Changed: `internal-hooks.md` 3.8 (new rule 13) and the
+file list; `components/tabs.md` 5.4 points 2 and 4 (wording), 5.5 point 5, 5.8 (scope sentence).
+
+- **Rule 13.** Measured with a plain `<div hidden>` in Chromium and Firefox: a Slider hidden during a drag computed the
+  next pointer move against a track of zero size and saved 0, and a held step button of a NumberField went on stepping.
+  This is not Tabs' own; it was the same in `"until-found"` content and a closed `<details>`. An observer was not
+  needed: the next event is early enough, and nothing is computed before it.
+- **Refused reveal.** The entry "Tabs in a form, as built" of the same day kept "nothing more happens" for an `invalid`
+  event. Save then did nothing that the user could see, although a visible field was invalid too.
+- Rows: `slider.browser.test.tsx`, `number-field.browser.test.tsx`, `kept-panel.browser.test.tsx` (the gesture rows now
+  also in a form), `form-around.browser.test.tsx`.

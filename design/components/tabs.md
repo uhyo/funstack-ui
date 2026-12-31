@@ -473,7 +473,8 @@ rendered from. Every other Tabs hides with `<Activity mode="hidden">`.**
    Root the DOM is read, and a different answer renders again before the paint: a native form
    costs one extra render at the mount, measured with the fields of a `keepMounted` panel in
    the form in the task of the first commit. The `<Activity>` wraps the panel in both cases, so
-   a change of the answer flips its mode and remounts nothing. In React a form that is added
+   a change of the answer flips its mode and remounts nothing: the tree around the content is the
+   same in both answers, the panel layer's Provider included. In React a form that is added
    around a mounted Tabs remounts the Tabs anyway.
 3. **How a panel is hidden.** `hidden` on the panel element, and `display: none !important`
    inline from the Panel's layout effect, as `<Activity>` writes it: author CSS such as
@@ -489,7 +490,7 @@ rendered from. Every other Tabs hides with `<Activity mode="hidden">`.**
    in the server render, as with `"until-found"`. A default panel is not rendered until
    selected, on the server too. A `keepMounted` panel that suspends on the server is shown
    content there (measured with a 400 ms request): with no boundary it holds the shell for
-   those 400 ms; with the app's `<Suspense>` around the Tabs the visible tab is not sent until
+   those 400 ms; with the app's `<Suspense>` around the Tabs the visible tab is not shown until
    then; with a `<Suspense>` inside the panel the page is sent at once with that fallback and
    the field follows in the stream, so a submission before it arrives is without it.
 5. **What changes for the content**, against `<Activity mode="hidden">` (the last column of
@@ -579,8 +580,10 @@ control inside one of its hidden panels:
    reaches the inner Root, which selects in turn.
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
    calls `details.reject()`: the request is dropped when the selection has settled on another
-   value. For an `invalid` event nothing more happens. For a server error the Form focuses the
-   first errored control on screen instead (`field-form.md` 3.5). The next attempt asks again.
+   value. For an `invalid` event the Root then reports the first invalid control of the form
+   that is rendered (`reportValidity()`), if there is one and the focus has not moved since the
+   attempt, so that Save is not silent. For a server error the Form focuses the first errored
+   control on screen instead (`field-form.md` 3.5). The next attempt asks again.
 6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
    invalid too shows its message as always, and the focus ends on the revealed control.
 7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not
@@ -642,8 +645,11 @@ is not held (conventions 2.3).
 
 ### 5.8 What the parts in a hidden panel keep
 
-For a panel hidden by `<Activity>`. In a form (5.4) only the first and third rows apply: the
-platform blurs what is hidden, and a popup follows the panel layer; nothing else is stopped.
+For a panel hidden by `<Activity>`. In a form (5.4) the first three rows apply: the platform
+blurs what is hidden; a gesture ends by `internal-hooks.md` 3.8 rule 13, at its next event rather
+than at the hide; a popup follows the panel layer. Nothing else is stopped. The one visible
+difference for a text control: text typed into a Combobox without a pick is dropped by the blur,
+as on screen, where under `<Activity>` it is kept.
 
 Every library part comes back as it was left: value, text, draft, active item, roving tab stop,
 open items. The exceptions are what cannot go on without effects:

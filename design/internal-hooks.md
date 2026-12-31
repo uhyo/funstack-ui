@@ -453,6 +453,15 @@ Rules, which component docs cite instead of restating:
      checks it against the control that has just unregistered, and shows a refusal, unspoken, at
      the reveal. At an unmount
      nothing is saved, and under a Suspense fallback the gesture goes on.
+13. **A gesture whose element is no longer rendered ends on its last value** and commits it once,
+   as at a hide by `<Activity>` (rule 12). "Not rendered" is `isRendered()`: `checkVisibility()`
+   is `false` on the part's own element, so a `hidden` attribute, `hidden="until-found"`, a
+   closed Accordion or Collapsible and a Tabs in a form (`tabs.md` 5.4) are one case. The effects
+   run there, so the part checks for itself at its next event, with no observer: Slider at a
+   pointer move and at the release, before it computes anything from the track, which has no size
+   then; NumberField at each repeat of a held button. A Slider hidden with no further move
+   commits at the release. A held key needs no check: the platform blurs what is hidden, and the
+   blur ends the gesture.
 
 ## The files of `internal/` (conventions 9.1)
 
@@ -486,6 +495,7 @@ packages/ui/src/internal/
   use-item-order.ts       # section 3.8: the Items' document order in state (CheckboxGroup, ToggleGroup)
   value-set.ts            # set / order arithmetic of the set-valued components; directive-free
   dom-order.ts            # compareDocumentOrder, sortByDocumentOrder; directive-free
+  is-rendered.ts          # isRendered(element): checkVisibility(), with a jsdom fallback (section 3.8 rule 13); directive-free
   reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup

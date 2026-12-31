@@ -36,6 +36,7 @@ import { useRegisterCount } from "../internal/use-register-count.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useHideEffect } from "../internal/action/use-hide-effect.js";
+import { isRendered } from "../internal/is-rendered.js";
 import { useStepCommit } from "../internal/action/use-step-commit.js";
 import {
   clampToNeighbours,
@@ -806,19 +807,27 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
         if (decide(raw)) moveTo(thumb, raw, pointerEvent);
       };
 
+      // Hidden with its effects running (a `hidden` attribute, a closed `<details>`): the track has
+      // no size to compute a value from, so the gesture ends on its last one (internal-hooks.md
+      // 3.8 rule 13).
+      const onScreen = (): boolean => isRendered(trackRef.current ?? track);
       const onMove = (moveEvent: PointerEvent): void => {
         if (moveEvent.pointerId !== pointerId) return;
-        follow(moveEvent);
+        if (onScreen()) follow(moveEvent);
+        else end(moveEvent);
+      };
+      const end = (cause: Event): void => {
+        detach();
+        activeGesture.current = null;
+        setGestureThumb(null);
+        commitGesture(thumb, "activate", cause);
       };
       const onEnd = (endEvent: PointerEvent): void => {
         if (endEvent.pointerId !== pointerId) return;
-        detach();
         // The release position is the gesture's last (an engine may coalesce the final move
         // into the `pointerup`); a cancel or a lost capture keeps the last move's value.
-        if (endEvent.type === "pointerup") follow(endEvent);
-        activeGesture.current = null;
-        setGestureThumb(null);
-        commitGesture(thumb, "activate", endEvent);
+        if (endEvent.type === "pointerup" && onScreen()) follow(endEvent);
+        end(endEvent);
       };
       const detach = (): void => {
         element.removeEventListener("pointermove", onMove);

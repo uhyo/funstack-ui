@@ -270,7 +270,7 @@ describe.each([false, true])("a part comes back as it was left (in a form: %s)",
   });
 });
 
-describe.each([false])(
+describe.each([false, true])(
   "a gesture open at the switch ends on its last value (in a form: %s)",
   (form) => {
     beforeEach(() => void (inForm = form));
@@ -302,6 +302,8 @@ describe.each([false])(
       render(<App>{slider}</App>);
       await drag();
       await away();
+      // With its effects running, at the next event (internal-hooks.md 3.8 rule 13).
+      if (form) await mouse.move(5, 5);
       expect(calls).toEqual(["step 65", "commit 65"]);
       expect(el("slider")).not.toHaveAttribute("data-dragging");
       await mouse.up(5, 5);
@@ -326,6 +328,7 @@ describe.each([false])(
       );
       await drag();
       await away();
+      if (form) await mouse.move(5, 5);
       await back();
       expect(calls).toEqual(["step 65"]);
       expect(range().value).toBe("65");
@@ -350,6 +353,7 @@ describe.each([false])(
       await mouse.down(at.x, at.y);
       await expect.poll(() => calls.length).toBeGreaterThan(1);
       await away();
+      await expect.poll(() => calls.at(-1)).toMatch(/^commit/);
       const ended = [...calls];
       expect(ended.at(-1)).toBe(ended.at(-2)!.replace("step", "commit"));
       await sleep(500);

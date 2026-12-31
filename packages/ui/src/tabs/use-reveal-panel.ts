@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { supportsUserInvalid } from "../internal/form/validity.js";
+import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
 import type { TabsContextValue } from "./tabs-context.js";
@@ -15,15 +16,25 @@ interface RevealInProgress {
   started: boolean;
 }
 
-/** The first control of its form, in document order, that blocks the submission. */
-function isFirstInvalid(control: Element): boolean {
-  const { form } = control as HTMLInputElement;
-  if (form == null) return true;
+/** The controls of `form` that block the submission, in document order. */
+function* invalidControls(form: HTMLFormElement): Generator<HTMLInputElement> {
   for (const element of form.elements) {
     const { willValidate, validity } = element as HTMLInputElement;
-    if (willValidate && !validity.valid) return element === control;
+    if (willValidate && !validity.valid) yield element as HTMLInputElement;
   }
-  return false;
+}
+
+function isFirstInvalid(control: HTMLInputElement): boolean {
+  const { form } = control;
+  return form == null || invalidControls(form).next().value === control;
+}
+
+/** The panel was refused: the first invalid control that can be seen, so that Save answers. */
+function reportOnScreen({ form }: HTMLInputElement): void {
+  if (form == null) return;
+  for (const control of invalidControls(form)) {
+    if (isRendered(control)) return void control.reportValidity();
+  }
 }
 
 /**
@@ -65,7 +76,13 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       if (supportsUserInvalid() && !control.matches(":user-invalid")) return;
       if (!isFirstInvalid(control)) return;
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
-      claim(event, (shown) => void (shown && control.reportValidity()), event);
+      const focused = control.ownerDocument.activeElement;
+      const answered = (shown: boolean): void => {
+        if (shown) control.reportValidity();
+        // Not when the user has moved on meanwhile: the answer can take as long as the action.
+        else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
+      };
+      claim(event, answered, event);
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
