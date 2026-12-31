@@ -14,6 +14,7 @@ import { mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { ActionErrorProvider } from "../action-error/index.js";
+import { Collapsible } from "../collapsible/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 
@@ -623,6 +624,12 @@ describe("hidden during a gesture", () => {
         {children}
       </div>
     ),
+    "a closed Collapsible": (off: boolean, children: ReactNode) => (
+      <Collapsible.Root open={!off}>
+        <Collapsible.Trigger>more</Collapsible.Trigger>
+        <Collapsible.Panel>{children}</Collapsible.Panel>
+      </Collapsible.Root>
+    ),
     "a closed <details>": (off: boolean, children: ReactNode) => (
       <details open={!off}>{children}</details>
     ),
@@ -642,7 +649,11 @@ describe("hidden during a gesture", () => {
         />,
       );
     const { rerender } = render(ui(false));
-    return (off: boolean) => rerender(ui(off));
+    return async (off: boolean) => {
+      rerender(ui(off));
+      // A Collapsible closes in a render of its own.
+      await expect.poll(() => screen.getByTestId("track").checkVisibility()).toBe(!off);
+    };
   }
   const dragging = () => screen.getByTestId("root").hasAttribute("data-dragging");
   async function drag() {
@@ -660,14 +671,14 @@ describe("hidden during a gesture", () => {
     async (box) => {
       const hide = setup(box);
       const at = await drag();
-      hide(true);
+      await hide(true);
       await mouse.move(at.x + 60, at.y);
       await expect.poll(() => calls).toEqual(["step 65", "commit 65"]);
       await expect.poll(dragging).toBe(false);
       await mouse.move(at.x - 60, at.y);
       await mouse.up(at.x - 60, at.y);
       await settle(() => expect(calls).toEqual(["step 65", "commit 65"]));
-      hide(false);
+      await hide(false);
       expect(input().value).toBe("65");
       // The next one works.
       await mouse.click(at.x - 30, at.y);
@@ -680,7 +691,7 @@ describe("hidden during a gesture", () => {
     async (box) => {
       const hide = setup(box);
       const at = await drag();
-      hide(true);
+      await hide(true);
       expect(calls).toEqual(["step 65"]);
       // Only the release: real input puts a move before it.
       const { pointerId } = press;
@@ -696,7 +707,7 @@ describe("hidden during a gesture", () => {
     await focusThumb();
     await userEvent.keyboard("{ArrowRight>}");
     await expect.poll(() => calls[0]).toBe("step 51");
-    hide(true);
+    await hide(true);
     await expect.poll(() => calls.at(-1)).toMatch(/^commit/);
     const ended = [...calls];
     await userEvent.keyboard("{/ArrowRight}");
