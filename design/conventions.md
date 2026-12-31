@@ -4123,7 +4123,9 @@ a flag (`docs/vision.md`). Mechanism:
    141, Firefox 150, Safari 27; Combobox announcements; NumberField's step announcements,
    through `internal/announce.ts`, which speaks through `ariaNotify()` only, with no
    `role="status"` fallback region (the no-fallbacks policy); a component announcing through
-   it renders no live region). Recorded as a future `experimental_`
+   it renders no live region. Nothing in hidden content speaks: `announce()` does nothing for an
+   element that is not on screen (`isRendered()`), wherever the caller is; Toast speaks on the
+   document, not on an element). Recorded as a future `experimental_`
    rendering candidate: the Open UI customizable combobox (`<input list>` + `<datalist>` with
    `appearance: base`), Chromium `experimental` only.
 

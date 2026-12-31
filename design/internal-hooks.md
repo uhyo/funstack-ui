@@ -495,7 +495,7 @@ packages/ui/src/internal/
   use-item-order.ts       # section 3.8: the Items' document order in state (CheckboxGroup, ToggleGroup)
   value-set.ts            # set / order arithmetic of the set-valued components; directive-free
   dom-order.ts            # compareDocumentOrder, sortByDocumentOrder; directive-free
-  is-rendered.ts          # isRendered(element): checkVisibility(), with a jsdom fallback (section 3.8 rule 13); directive-free
+  is-rendered.ts          # isRendered(element): checkVisibility(), and the parent's answer for `display: contents`, with a jsdom fallback (section 3.8 rule 13); directive-free
   reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
@@ -506,7 +506,7 @@ packages/ui/src/internal/
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free
-  announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
+  announce.ts             # announce(target, message, priority?), silent for an element that is not on screen; canAnnounce(target) (section 8, number-field.md 8.3); directive-free
   shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
   inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free
   use-inline-style.tsx    # useStyleWithheld (the after-hydration decision), withheldStyle (tokens and value rule), useInlineStyle (an element a part renders itself), useWithheld (placement.md 12.1)

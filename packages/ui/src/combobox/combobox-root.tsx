@@ -55,6 +55,7 @@ import { createChipKeyDown, useComboboxChips } from "./use-combobox-chips.js";
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { defaultRemovedAnnouncement } from "../internal/tag-removal.js";
+import { isRendered } from "../internal/is-rendered.js";
 import type { ComboboxChipsValue, ComboboxContextValue } from "./combobox-context.js";
 
 export type {
@@ -657,8 +658,10 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const count = registry.items.size;
     const key = `${count}\u0000${query}`;
     if (lastAnnounced.current === key) return;
-    lastAnnounced.current = key;
     const list = listRef.current;
+    // In hidden content the count waits: it was not spoken.
+    if (list !== null && !isRendered(list)) return;
+    lastAnnounced.current = key;
     if (list === null || !canAnnounce(list)) return;
     const compose = (propsRef.current.announce ?? defaultComboboxAnnouncement) as (
       count: number,
