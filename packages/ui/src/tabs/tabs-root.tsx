@@ -8,9 +8,11 @@ import {
   useRef,
   useState,
   useLayoutEffect,
+  useSyncExternalStore,
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
+import { FormContext } from "../internal/form/field-context.js";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { compareDocumentOrder } from "../internal/dom-order.js";
@@ -272,6 +274,8 @@ TabsRoot.displayName = "TabsRoot";
  * which bails out on the unchanged `children` element, and the Tabs that read `has`. The Root's
  * `children`, `render`, `className` and `style` functions do not run again, so no Panel does.
  */
+const noSubscription = () => () => {};
+
 function TabsPanels({
   rootRef,
   children,
@@ -295,16 +299,25 @@ function TabsPanels({
     holdOuter();
   }, [holdOuter]);
   // proto: is the Tabs inside a `<form>`? Read from the DOM (a native form too), before paint.
-  const [inForm, setInForm] = useState(false);
+  // First guess: a `Form.Root` around is known at render (server HTML). The DOM decides after.
+  const formRoot = use(FormContext) !== null;
+  const [inForm, setInForm] = useState(formRoot && formModeOn());
   useLayoutEffect(() => {
     const now = formModeOn() && (rootRef.current?.closest("form") ?? null) !== null;
     if (now !== inForm) setInForm(now);
   });
+  // proto: in server HTML and while hydrating, every kept panel is rendered the plain way, so
+  // that the HTML has the fields of `keepMounted` panels whatever the form is.
+  const hydrating = useSyncExternalStore(
+    noSubscription,
+    () => false,
+    () => formModeOn(),
+  );
   return (
     <TabsPanelRegisterContext value={register}>
       <TabsPanelPresenceContext value={has}>
         <TabsPanelDropContext value={dropping && !inForm}>
-          <TabsFormModeContext value={inForm}>
+          <TabsFormModeContext value={inForm || hydrating}>
             <RevealHoldContext value={hold}>{children}</RevealHoldContext>
           </TabsFormModeContext>
         </TabsPanelDropContext>
