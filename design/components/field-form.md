@@ -420,6 +420,10 @@ is `isAttempt(control)` (`internal/form/submission-attempt.ts`), the one of
 | An app's `form.checkValidity()` or `control.checkValidity()` | neither | nothing: no cancel (there is no bubble to cancel), no focus, no announcement. The mirror is read as on any event, so a message that is already shown stays right |
 | An app's `reportValidity()` | neither | nothing either, so the platform does what the app asked for: its bubble and its focus. A Field that already shows its message shows both; an app that wants the Field's message only calls `checkValidity()` and focuses the control itself |
 
+**An autosave that calls `requestSubmit()` while the user types** is a submission that the app asked for, so the Field acts, as the
+browser focuses a plain invalid input then. Tabs does not (`design/components/tabs.md` 5.5 point 1), because opening
+a tab is something the library adds.
+
 The two script rows cannot be told from each other in the event, which is why both leave the
 event alone: cancelling a `checkValidity()` changes nothing, and not cancelling a
 `reportValidity()` gives the platform's UI. The same test replaces the `:user-invalid` test in

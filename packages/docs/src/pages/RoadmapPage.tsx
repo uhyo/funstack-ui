@@ -42,8 +42,9 @@ export function RoadmapPage() {
       </p>
       <h3 id="next-release">Changes in the next release</h3>
       <p>
-        These changes come from <a href="https://github.com/uhyo/funstack-ui/issues/329">#329</a>.
-        Most of them let you delete code.
+        Most of these changes come from{" "}
+        <a href="https://github.com/uhyo/funstack-ui/issues/329">#329</a>, and most of them let you
+        delete code.
       </p>
       <p>
         <strong>Failed actions</strong>
@@ -116,9 +117,40 @@ export function RoadmapPage() {
         </li>
       </ul>
       <p>
+        <strong>Tabs</strong>
+      </p>
+      <ul>
+        <li>
+          A panel that the user has visited{" "}
+          <a href="/components/tabs#kept-panels">stays mounted, hidden</a>, with its state. To keep
+          the old behaviour, set <code>{"keepMounted={false}"}</code> on the panel.
+        </li>
+        <li>
+          In a form around the Tabs,{" "}
+          <a href="/components/tabs#form-price">hidden panels stay active</a>: they render with
+          every update, their effects go on, and data that loads in them can hold up the page. Set{" "}
+          <code>{"keepMounted={false}"}</code> on a heavy panel without fields.
+        </li>
+        <li>
+          Panels with <code>keepMounted</code> are{" "}
+          <a href="/components/tabs#kept-panels">in the server HTML</a>. If such a panel loads data,
+          put a <code>{"<Suspense>"}</code> inside it. Otherwise the page waits for the data.
+        </li>
+      </ul>
+      <p>
         <strong>Forms</strong>
       </p>
       <ul>
+        <li>
+          After a refused submit, a call of <code>reportValidity()</code> in your own code{" "}
+          <a href="/components/field#how-it-works">shows the message of the browser</a>. For a
+          Listbox and a MultiSelect it returns <code>false</code> and shows nothing.
+        </li>
+        <li>
+          In a form with <code>noValidate</code>, check at the start of <code>onSubmit</code>. After
+          an <code>await</code>, <code>checkValidity()</code> no longer moves the focus to the
+          invalid field.
+        </li>
         <li>
           <code>valueCommitAction</code> and <code>completeAction</code> are{" "}
           <a href="/concepts/action-details#commit-valid">never called with an invalid value</a>,
