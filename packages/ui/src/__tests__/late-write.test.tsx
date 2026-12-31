@@ -97,7 +97,36 @@ describe("a value whose async action has settled, while a Button saves", () => {
     await app.settle(() => app.calls[1]!.answer.resolve());
     expect(app.saving()).toBe(true);
     expect(panel()).toEqual(["c"]);
+    // The write of "b", held until now, does not come back over it.
     await app.end();
+    expect(panel()).toEqual(["c"]);
+    expect(screen.getByText("Tab c")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("a newer change of a set waits: every change is in the value, also when the save ends", async () => {
+    const app = setup((action) => (
+      <Accordion.Root defaultValue={[]} valueChangeAction={action}>
+        {["x", "y", "z"].map((v) => (
+          <Accordion.Item key={v} value={v} data-testid={v}>
+            <Accordion.Trigger>{`Section ${v}`}</Accordion.Trigger>
+            <Accordion.Panel>text</Accordion.Panel>
+          </Accordion.Item>
+        ))}
+      </Accordion.Root>
+    ));
+    const open = () => ["x", "y", "z"].filter((v) => screen.getByTestId(v).hasAttribute("open"));
+    await app.start();
+    for (const v of ["x", "y", "z"]) await app.click(`Section ${v}`);
+    for (const i of [0, 1]) {
+      await app.settle(() => app.calls[i]!.answer.resolve());
+      expect(open()).toEqual([]);
+    }
+    await app.settle(() => app.calls[2]!.answer.resolve());
+    expect(app.calls.map(({ next }) => next)).toEqual([["x"], ["x", "y"], ["x", "y", "z"]]);
+    expect(app.saving()).toBe(true);
+    expect(open()).toEqual(["x", "y", "z"]);
+    await app.end();
+    expect(open()).toEqual(["x", "y", "z"]);
   });
 
   it("the newer change fails: what the one before it did is shown at once", async () => {

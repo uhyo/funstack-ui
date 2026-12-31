@@ -913,7 +913,8 @@ rollback and the error route (2.4) are the same.
 | The library's own `<ViewTransition>` (5) | runs | runs: the content regions follow in a deferred render |
 | The app's own `<ViewTransition>` around state the action sets | runs | does not run |
 
-`setState` after an `await` is the same on both: an ordinary update (item 4).
+`setState` after an `await` is the same on both: an ordinary update (item 4). The library's own write after an
+`await` is not: see "The write after the action" above.
 
 **A request that is not answered yet.** A synchronous action on the event path need not have set
 the state: a router, a `startTransition` in the action and a `useActionState` dispatch update it in
