@@ -27589,7 +27589,7 @@ while the menu is open. Checked with real input, for a plain Popup, one with `tr
 - With a string `transition` the exit is one view transition, at the close; the unmount after the settle starts none. A type
   map keyed on `fsui-menu-close` starts a second, empty one at the settle: the known rule of conventions 5.3 ("A type can come
   back"), which a menu now meets because it closes during the action.
-- The React-only case is held in Firefox as in Chromium. To be reported to React by a human: #343.
+- The React-only case is held in Firefox as in Chromium. To be reported to React by a human: #344.
 
 ## 2026-12-31: a context menu starts anew at every opening, and a held key activates once
 
@@ -27609,7 +27609,7 @@ decision 5, 4.3; `overlay-open-state.md` 3.9.20 (new); `conventions.md` 3.9. Fro
   gesture from the new point" (the item is a new element), "opened again during the save", "moved during a keep-open item's save",
   "opened by the Trigger, the guard holds" (now opened by the Trigger both times); browser: "a right-click elsewhere in the region
   moves the menu" (an uncontrolled check is gone).
-- The React issue about a hidden `<Activity>` is #344 (#343, named in an entry above, is its duplicate). Tabs meets it too:
+- The React issue about a hidden `<Activity>` is #344. Tabs meets it too:
   `components/tabs.md` 5.7, on `dev/gaps`.
 - **A popover shown in the menu's content** (not a submenu) is replaced with it at a move: it is not told a close, as when the
   menu's content unmounts, and one with `defaultOpen` opens again. The focus is then on the first item in Chromium and Firefox and
