@@ -221,8 +221,11 @@ Fields with a `validate`:
   listeners hear of it, and `form.reportValidity()` fires the `invalid` events. The attempt has set the user validity already,
   so the errors show, and focus moves, as in 2.5. This covers a click, Enter, `requestSubmit()`, and a value that the `onClick` of the
   submit button writes. `form.submit()` validates nothing, as in the platform.
+- **A `validate` that throws here** does not refuse: the form could never be sent, and no message would say why. The error goes to the global
+  `reportError`, and the other Fields are asked.
 - **Before the browser validates** (a click on a submit button, Enter in an input), a Field whose slot holds a custom message runs
-  its `validate`: one that accepts the value now does not block. A `requestSubmit()` has no such event: a stale refusal cancels
+  its `validate`: one that accepts the value now, or throws, does not block. A click is heard twice, on the way down and, after the app's
+  handlers, on the way up: an `onClick` can correct the value (trim it), or stop the event. A `requestSubmit()` has no such event: a stale refusal cancels
   it once, and that attempt re-reads the slot.
 
 Not checked, as before: a read-only Field, a form with `novalidate`, a submitter with `formnovalidate`, and a Field in an

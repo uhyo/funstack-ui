@@ -95,3 +95,33 @@ it.each([
   expect(posted.mock.calls).toEqual([["2"]]);
   expect(screen.queryByTestId("error")).toBeNull();
 });
+
+it("the button's own onClick corrects a refused value, in state: it is posted at once", async () => {
+  onCleanup(leaveActEnvironment());
+  const posted = vi.fn<(value: unknown) => void>();
+  function App() {
+    const [value, setValue] = useState(13);
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          posted(new FormData(event.currentTarget).get("a"));
+        }}
+      >
+        <Field.Root name="a" validate={rule}>
+          <Field.Control value={value} onChange={() => {}} />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button type="submit" onClick={() => setValue(2)}>
+          Save
+        </button>
+      </form>
+    );
+  }
+  render(<App />);
+  await sleep(50);
+  await userEvent.click(screen.getByText("Save"));
+  await sleep(50);
+  expect(posted.mock.calls).toEqual([["2"]]);
+  expect(screen.queryByTestId("error")).toBeNull();
+});

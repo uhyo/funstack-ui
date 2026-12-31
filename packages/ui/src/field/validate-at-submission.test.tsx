@@ -3,6 +3,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
+import { flushSync } from "react-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../__tests__/cleanups.js";
 import { flushTasks, setupUser } from "../__tests__/helpers.js";
@@ -275,6 +276,85 @@ describe.each(KINDS)("in a %s", (kind) => {
     await press("Fill and save");
     expect(posted).not.toHaveBeenCalled();
     expect(error()).toBe("Refused");
+  });
+
+  it.each(["ref", "state"] as const)(
+    "the click handler of the submit button corrects a refused value: %s",
+    async (how) => {
+      function App() {
+        const [value, setValue] = useState("bad");
+        const input = useRef<HTMLInputElement>(null);
+        return (
+          <Wrap>
+            <Field.Root name="a" validate={rule}>
+              {how === "ref" ? (
+                <Field.Control ref={input} defaultValue="bad" />
+              ) : (
+                <Field.Control value={value} onChange={() => {}} />
+              )}
+              <Field.Error data-testid="error" />
+            </Field.Root>
+            <button
+              type="submit"
+              onClick={() =>
+                how === "ref" ? (input.current!.value = "good") : flushSync(() => setValue("good"))
+              }
+            >
+              Trim and save
+            </button>
+          </Wrap>
+        );
+      }
+      render(<App />);
+      await press("Trim and save");
+      expect(posted.mock.calls).toEqual([["a=good"]]);
+      expect(error()).toBeNull();
+    },
+  );
+
+  /** Three Fields; the `validate` of the second throws while `broken` is set. */
+  async function withThrowing(second: string) {
+    const failure = new Error("a bug in the rule");
+    const state = { broken: false };
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    onCleanup(() => vi.unstubAllGlobals());
+    const throwing = (value: string) => {
+      if (state.broken) throw failure;
+      return rule(value);
+    };
+    render(
+      <Wrap>
+        {(["a", "b", "c"] as const).map((name) => (
+          <Field.Root key={name} name={name} validate={name === "b" ? throwing : rule}>
+            <Field.Control aria-label={name} defaultValue={name === "b" ? second : "good"} />
+            <Field.Error data-testid={`error-${name}`} />
+          </Field.Root>
+        ))}
+        <button type="submit">Save</button>
+      </Wrap>,
+    );
+    await flushTasks(2);
+    state.broken = true;
+    // Not at the settle of a Form.Root, where the Field reads the slot again in an effect.
+    posted.mockImplementation(() => void (state.broken = false));
+    return { failure, report };
+  }
+
+  it("a `validate` that throws: the Fields after it are checked", async () => {
+    const { failure, report } = await withThrowing("good");
+    screen.getByLabelText<HTMLInputElement>("c").value = "bad";
+    await press("Save");
+    expect(posted).not.toHaveBeenCalled();
+    expect(screen.getByTestId("error-c")).toHaveTextContent("Refused");
+    expect(report.mock.calls).toEqual([[failure]]);
+  });
+
+  it.each(["good", "bad"])("a `validate` that throws does not block, was %s", async (second) => {
+    const { failure, report } = await withThrowing(second);
+    await press("Save");
+    expect(posted.mock.calls).toEqual([[`a=good&b=${second}&c=good`]]);
+    expect(report.mock.calls).toEqual([[failure]]);
   });
 
   it("without a Field.Error it is refused too", async () => {

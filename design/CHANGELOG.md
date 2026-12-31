@@ -27667,7 +27667,9 @@ that was set in the event that submits.
 
 - **The check is at the `submit` event**, after the browser's own, because only there every value is final: an earlier event (the click, Enter)
   comes before the app's click handler, and `requestSubmit()` has none.
-- **The other way round**: a value that the app corrected was blocked once by the old answer. A click or Enter re-reads it first.
+- **The other way round**: a value that the app corrected was blocked once by the old answer. A click or Enter re-reads it first, a click
+  also after the app's handlers.
+- **A `validate` that throws at the submission** is reported and does not block, as before; the other Fields are still checked.
 - **Rejected: to read the slot again at the commit that changes the value.** With a stable `validate` it costs one call per Field for each
   keystroke in a controlled form, `:user-invalid` would match earlier than today, and a ref write has no commit.
 - **Cost**: one more call of each `validate` per submission, and one `FormData` for the whole form.

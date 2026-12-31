@@ -2,6 +2,8 @@
 // 2.1). A value can change with no event (the app's state, a ref), so the last answer may be about
 // another value than the one that is posted.
 
+import { reportDropped } from "../action/report-dropped.js";
+
 /** One Field with a `validate`. */
 export interface SubmissionCheck {
   /** The form that its control belongs to now. */
@@ -64,7 +66,14 @@ function watch(root: Node): Watch {
     let refused = false;
     for (const check of checks) {
       if (check.form() !== form) continue;
-      if (check.refuses((formData ??= new FormData(form)))) refused = true;
+      formData ??= new FormData(form);
+      // One that throws does not refuse, or the form could never be sent and no message would say
+      // why; and it does not keep the others from being asked.
+      try {
+        if (check.refuses(formData)) refused = true;
+      } catch (error) {
+        reportDropped(error);
+      }
     }
     if (!refused) return;
     event.preventDefault();
@@ -74,12 +83,15 @@ function watch(root: Node): Watch {
     form.reportValidity();
   };
   root.addEventListener("click", onAttempt, true);
+  // Again after the app's handlers, which can correct a value: the browser validates after them.
+  root.addEventListener("click", onAttempt);
   root.addEventListener("keydown", onAttempt, true);
   root.addEventListener("submit", onSubmit, true);
   return {
     checks,
     stop: () => {
       root.removeEventListener("click", onAttempt, true);
+      root.removeEventListener("click", onAttempt);
       root.removeEventListener("keydown", onAttempt, true);
       root.removeEventListener("submit", onSubmit, true);
     },

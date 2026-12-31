@@ -587,7 +587,16 @@ export function FieldRoot({
         const { name, validate, readOnly } = latest.current;
         if (validate === undefined || readOnly || target()?.validity.customError !== true) return;
         const data = formData();
-        if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
+        try {
+          if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
+        } catch {
+          // It has no answer for this value, so the one before does not block. The check at the
+          // `submit` event reports the error.
+          if (latest.current.serverShown) return;
+          for (const el of [target(), validityElementOf(control.element)])
+            el?.setCustomValidity("");
+          return;
+        }
         refreshAfterEdit(event, false);
       },
     });
