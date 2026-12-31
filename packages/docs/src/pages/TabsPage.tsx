@@ -442,13 +442,31 @@ export function TabsPage() {
 
 {/* Loads before the first visit. */}
 <Tabs.Panel value="comments" keepMounted>
-  <Comments />
+  <Suspense fallback={<p>Loading...</p>}>
+    <Comments />
+  </Suspense>
 </Tabs.Panel>
 
 {/* In the server HTML and found by Ctrl+F; finding text selects the tab. */}
 <Tabs.Panel value="changelog" keepMounted="until-found">
   <Changelog />
 </Tabs.Panel>`}</CodeBlock>
+
+      <h4 id="loading-in-a-hidden-panel">Data that loads in a hidden panel</h4>
+      <p>
+        <strong>
+          Wrap content that loads data in a <code>{"<Suspense>"}</code> inside its panel
+        </strong>{" "}
+        if it can load while the panel is hidden. For example, the <code>keepMounted</code> panel
+        above loads before the first visit.
+      </p>
+      <p>
+        <strong>Without it, React can report an error if the Tabs is removed too early.</strong>{" "}
+        This happens when the Tabs leaves the page while the hidden panel is still loading, or while
+        a transition that started in the hidden panel is still running. The error is a{" "}
+        <code>TypeError</code> in an <code>unhandledrejection</code> event on <code>window</code>,
+        so an error reporting service may show it. Nothing on the page breaks.
+      </p>
 
       <h4 id="form-around">A form over several tabs</h4>
       <Example file="TabsForm.tsx" css="tabs.css">
@@ -509,6 +527,13 @@ export function TabsPage() {
         hidden panels are up to date. Usually this takes less than a tenth of a second. The Tabs and
         a <code>Form.Root</code> around it have <code>data-pending</code> meanwhile.
       </p>
+      <p>
+        <strong>A submission is what the browser calls one:</strong> a press of a submit button,
+        Enter in a field, or <code>form.requestSubmit()</code>. It does not matter whether the form
+        is a <code>Form.Root</code> or a <code>{"<form>"}</code>. A <code>Button</code> with an{" "}
+        <code>action</code> and <code>form.submit()</code> are not submissions, and they do not
+        wait.
+      </p>
       <ul>
         <li>
           <strong>
@@ -527,19 +552,25 @@ export function TabsPage() {
           <code>new FormData(form)</code> in a click handler can see old values in a hidden panel.
         </li>
         <li>
-          <strong>An external store does not update a hidden panel.</strong> If a field shows a
-          value from a state library such as one built on <code>useSyncExternalStore</code>, read
-          the store above the Tabs and pass the value down. Otherwise the form sends the value from
-          when the panel was hidden.
+          <strong>The effects of a hidden panel run once at each submission</strong> if the panel
+          has controls of the form. They are cleaned up right after it, and nothing of the panel is
+          seen. An effect of your own that opens something, such as a toast, does so then. Popups of
+          this library stay closed.
         </li>
         <li>
           <strong>
-            A <code>required</code> field that was empty in the previous record can refuse the first
-            Save
+            Text from an external store can stay old in a hidden panel without controls
           </strong>{" "}
-          right after the record changes. Its tab opens, and the next Save works. With{" "}
-          <code>{"key={record.id}"}</code> on the form, every panel starts again for a new record,
-          and this does not happen.
+          until the user comes back to its tab. An external store is one that is read with{" "}
+          <code>useSyncExternalStore</code>. Controls that show its values are submitted with the
+          current ones.
+        </li>
+        <li>
+          <strong>
+            <code>form.requestSubmit()</code> can be refused for an old value
+          </strong>{" "}
+          if a field in a hidden panel was invalid and has just become valid. Its tab opens, and the
+          next submission works. A press of a submit button does not have this limit.
         </li>
       </ul>
     </DocPage>
