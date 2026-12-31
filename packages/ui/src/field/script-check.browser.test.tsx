@@ -472,6 +472,9 @@ it.each([
   await sleep(30);
   expect(byId("a").value).toBe("hello");
   // Refused by the check at the submission, which reports by itself.
+  // The focus leaves `a` first: its `change` reads `b` again, and an error that shows between the press and
+  // the release moves the button away from the pointer (WebKit).
+  byId("save").focus();
   byId("b").value = "x";
   byId("b").dispatchEvent(new Event("input", { bubbles: true }));
   await sleep(30);
