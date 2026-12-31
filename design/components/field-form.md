@@ -218,7 +218,7 @@ Fields with a `validate`:
 
 - **At the `submit` event**, in the capture phase of the root, each `validate` of the form runs on one `FormData` of the form. If
   a Field refuses now and nothing of it blocked before, the submission is cancelled before the form's and the app's own
-  listeners hear of it, and `form.reportValidity()` fires the `invalid` events. The attempt has set the user validity already,
+  listeners hear of it, and `reportAttempt(form)` (2.5) fires the `invalid` events. The attempt has set the user validity already,
   so the errors show, and focus moves, as in 2.5. This covers a click, Enter, `requestSubmit()`, and a value that the `onClick` of the
   submit button writes. `form.submit()` validates nothing, as in the platform.
 - **A `validate` that throws here** does not refuse: the form could never be sent, and no message would say why. The error goes to the global
@@ -414,7 +414,7 @@ is `isAttempt(control)` (`internal/form/submission-attempt.ts`), the one of
 | The `invalid` event comes from | Test | What the Field does |
 | --- | --- | --- |
 | A submission (submit button, Enter, `requestSubmit()`) | `isSubmissionAttempt(form)` | cancels, shows the message, joins the collector (above) |
-| The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
+| The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there; and the form whose `validate` refused at the `submit` event, 2.1) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
 | An app's `form.checkValidity()` or `control.checkValidity()` | neither | nothing: no cancel (there is no bubble to cancel), no focus, no announcement. The mirror is read as on any event, so a message that is already shown stays right |
 | An app's `reportValidity()` | neither | nothing either, so the platform does what the app asked for: its bubble and its focus. A Field that already shows its message shows both; an app that wants the Field's message only calls `checkValidity()` and focuses the control itself |
 
@@ -422,8 +422,13 @@ The two script rows cannot be told from each other in the event, which is why bo
 event alone: cancelling a `checkValidity()` changes nothing, and not cancelling a
 `reportValidity()` gives the platform's UI. The same test replaces the `:user-invalid` test in
 the other parts that focus at an `invalid` event (Listbox's list, MultiSelect's trigger). Before
-any attempt nothing changes: `isSubmissionAttempt` is false as soon as an invalid control does
-not match `:user-invalid`, without probing.
+any attempt nothing changes: `isSubmissionAttempt` is false as soon as a control, valid or not, has no
+user validity (`:user-valid, :user-invalid`), without probing. The probe marks every control, so it must not
+run before: the errors of untouched fields would then show while the user types in them.
+
+The bubble of Listbox and MultiSelect stays cancelled for a script too, because their validity is on a hidden element: an
+app's `reportValidity()` shows nothing for them. jsdom has no way to tell a script's check after a first
+attempt, so there it still counts as an attempt.
 
 A Field with no `Field.Error` mounted leaves the event alone: the platform shows its bubble and
 focuses the control, as before. Before hydration no listener exists, so the bubble is the

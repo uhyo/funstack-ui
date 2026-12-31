@@ -27974,7 +27974,14 @@ point 1; the code is the same in the last release.
   for an app that did: it calls `checkValidity()` and focuses the control itself.
 - **Rejected**: treating an app's `reportValidity()` as an attempt. In the `invalid` event it cannot be told from
   `checkValidity()`, and treating both as attempts is the defect.
-- **Not prototyped.** Rows: the repro of #352 (the text stays in its field, no focus move, no announcement), with
+- **Built.** The submission check of #349 reports through `reportAttempt` as well.
+- **`isSubmissionAttempt` probes only if every control has user validity, the valid ones too.** Before, it asked the invalid ones only.
+  After an edit left one field `:user-invalid`, a script's check then marked all others, and their errors showed while the user typed in them.
+- **Listbox and MultiSelect**: an app's `reportValidity()` shows nothing for them, since their bubble is cancelled always. After a first attempt it moved the focus.
+- **jsdom** cannot tell the two apart after a first attempt; a script's check still moves the focus there.
+- **Cost** of a script's check after a refused submission, every Field invalid: about 0.5 ms with 10 Fields, 2 ms with 30, 15 ms with 100
+  (Chromium; Firefox about twice as much). Each invalid Field asks once.
+- Rows, in `script-check.browser.test.tsx` and as planned: the repro of #352 (the text stays in its field, no focus move, no announcement), with
   `checkValidity()` on the form and on a control, from `onInput`, from a timer and from the submit button's own click
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);

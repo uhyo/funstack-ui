@@ -12,7 +12,7 @@ import {
   useFieldValueChange,
   useNeedsValidityElement,
 } from "../internal/form/use-field-control.js";
-import { supportsUserInvalid } from "../internal/form/validity.js";
+import { isAttempt } from "../internal/form/submission-attempt.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import type { Orientation, RenderProp, StateValue } from "../internal/types.js";
@@ -176,8 +176,9 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
         const handled = event.defaultPrevented;
         event.preventDefault();
         if (handled) return;
-        const attempt = supportsUserInvalid() ? select.matches(":user-invalid") : true;
-        if (attempt) collectInvalid(containerRef.current, select.validationMessage, select);
+        if (isAttempt(select)) {
+          collectInvalid(containerRef.current, select.validationMessage, select);
+        }
       };
       select.addEventListener("invalid", onInvalid);
       return () => select.removeEventListener("invalid", onInvalid);

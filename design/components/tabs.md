@@ -573,8 +573,8 @@ control inside one of its hidden panels:
      a submission inside a submission does nothing, its validation included. So the listener
      calls `requestSubmit()`; if that validates again, nothing was being submitted
      (`isSubmissionAttempt`). The call cannot submit, because a control is invalid; its `invalid`
-     events are stopped at the window; and it is made only when every invalid control matches
-     `:user-invalid` already, so it marks no invalid field that the user has not touched.
+     events are stopped at the window; and it is made only when every control, a valid one too, has its
+     user validity already (`:user-valid` or `:user-invalid`), so it marks no field that the user has not touched.
    - **The user is not editing.** The submission belongs to a click or a key in the same task, or
      the focus is not in a control. An autosave that calls `requestSubmit()` in or after an
      `input` or `change` opens no tab while the user edits: the next press of Save does.

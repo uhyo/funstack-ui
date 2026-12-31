@@ -3,6 +3,7 @@
 // another value than the one that is posted.
 
 import { reportDropped } from "../action/report-dropped.js";
+import { reportAttempt } from "./submission-attempt.js";
 
 /** One Field with a `validate`. */
 export interface SubmissionCheck {
@@ -80,7 +81,7 @@ function watch(root: Node): Watch {
     event.stopImmediatePropagation();
     // The `invalid` events of a refused submission. The attempt has set the user validity of every
     // control, so the errors show as after any other.
-    form.reportValidity();
+    reportAttempt(form);
   };
   root.addEventListener("click", onAttempt, true);
   // Again after the app's handlers, which can correct a value: the browser validates after them.

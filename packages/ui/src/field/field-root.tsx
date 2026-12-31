@@ -25,6 +25,7 @@ import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
+import { isAttempt } from "../internal/form/submission-attempt.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
@@ -543,12 +544,12 @@ export function FieldRoot({
     const onBlur = () => refresh();
     const onInvalid = (event: Event) => {
       const target = event.target as ValidatableElement;
-      // A submission attempt sets user validity before validating; `checkValidity()` and
-      // `reportValidity()` do not (design 2.5). The fallback cannot tell them apart.
-      const attempt = supportsUserInvalid() ? target.matches(":user-invalid") : true;
+      // Not for a script's `checkValidity()` or `reportValidity()` (design 2.5), which can come while
+      // the user types in another field. Asked last: it validates the form again.
+      const attempt = errorCount.current > 0 && !latest.current.readOnly && isAttempt(target);
       if (!supportsUserInvalid()) attempted.current = true;
       // A read-only control is skipped by the first-invalid focus (conventions 3.6.1 rule 5).
-      if (attempt && errorCount.current > 0 && !latest.current.readOnly) {
+      if (attempt) {
         event.preventDefault();
         const messages = refresh();
         collectInvalid(focusTargetOf(element), messages.join(" "), target);
