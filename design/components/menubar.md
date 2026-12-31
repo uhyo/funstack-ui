@@ -359,7 +359,7 @@ Everything is Menu's (menu.md 12), per Root. What a bar makes visible:
    promise and for Edit's action; its Trigger shows `data-open` and `data-pending` meanwhile.
 3. **An item's action is pending and the user switches.** "Save" shows `data-pending`; the
    pointer moves to Edit. File hides at once (step 2 of the switch); the action keeps running in
-   the item's transition, and its close finds the open generation changed and does nothing
+   the item's transition, File's Trigger carries `data-pending`, and File's content is kept until it settles
    (menu.md 10.11). Edit opens at once (conventions 2.3), unless its `openChangeAction(true)`
    returns a promise. A rejection of
    "Save" is reported (conventions 2.4).

@@ -27522,3 +27522,54 @@ Test plan (browser rows need a real `display: none`; the rest in jsdom):
 - Reset while hidden: a native input is reset at once; a TextField and a control with a hidden input reset on return
   (`autoReset` and a reset button); a cancelled reset does nothing on return.
 - A Popover open in a visited panel leaves the top layer when the panel is deselected (existing rows, now the default).
+
+## 2026-12-31: a menu closes at the choice (trial 13 row 30)
+
+Accepted by the user. Changed: `components/menu.md` decisions 3 and 12, 2.2, 2.3 (rewritten), 3.1, 3.4, 4, 10 (walkthroughs
+2, 3, 4, 11), 11.1; `components/menubar.md` walkthrough 3; `components/context-menu.md` 4.3, 5; conventions 2.3, 2.4, 2.5.1,
+3.4, 4.3. Proposal and measurements: `memo/architect/gaps-notes.md`; prototype on `dev/gaps` (`zz-gaps-menu`,
+`zz-gaps-menu2` browser tests, Chromium and Firefox).
+
+- **Breaking: `Menu.Item`, and a checkable item with `closeOnActivate`, close the menu at the activation.** Before, the menu
+  stayed open until the action resolved, and stayed open when it rejected. Measured with a 1-second action: the menu was
+  open with focus inside at 300 ms, and a press outside was spent on dismissing it. Now the menu closes in the event, focus
+  is on the Trigger, and a rejection is reported with the menu closed. To keep the old flow: `closeOnActivate={false}` and
+  a controlled `open` closed from the action.
+- **Breaking: `Menu.Root`'s `state.pending` and the Trigger's `data-pending` are true while an item's action is
+  unsettled**, not only for an open or close in flight.
+- **Breaking: a closed `Menu.Popup` keeps its content mounted, hidden, while an item's action is unsettled**, whatever
+  `keepMounted` says. Effects in the content are cleaned up at the close as with `keepMounted`; the unmount comes later.
+- **The guard is the item's own state, kept by keeping the item** (the user approved "the once-only guard on the Root").
+  A guard held by the Root would need an identity for an item after its unmount, and an item has none: no `value`, labels
+  repeat, an inline `action` is a new function on every render. Measured: with the content kept, the reopened item is
+  `data-pending` and `aria-disabled` and ignores the press; without it the action ran twice.
+- **A context menu's later open does not inherit the guard**: the same item instance serves every row. Accepted cost: the
+  same row chosen again during its save runs twice. A re-show (the move) now advances the open generation.
+- **No `"settled"` value for `closeOnActivate`** (the user's decision): one way to keep a menu open is enough.
+- **Unchanged**: the Close parts, `AlertDialog.Action` and `Toast.Action` wait for their action. A dialog or a toast is
+  finished when the work has succeeded.
+- **Not prototyped**: `data-pending` on the Trigger, the content kept by the Root (the measurement used `keepMounted`), the
+  context-menu rule. A note from the measurement: Playwright's click on an `aria-disabled` item is retried until it is
+  enabled, so the reopen rows click with `element.click()` or the keyboard. WebKit was not run.
+
+Test plan (jsdom unless noted):
+
+- Async action: the close is requested in the activation's event (`openChangeAction(false)` called before the action's
+  promise settles, `reason: "activate"`); focus on the Trigger; the action's rejection does not reopen and reaches `onError`;
+  `details.reject()` reports nothing; an `openChangeAction(false)` that rejects leaves the menu open.
+- Order: the action's synchronous prefix runs before `openChangeAction(false)`. A synchronous action closes as before.
+- Pending: `data-pending` on the Trigger, the `ContextTrigger`, a `SubmenuTrigger` on the path, and the Menubar's Trigger
+  of that menu, until the promise settles; absent for a synchronous action.
+- Kept item: reopened during the save, the item is `data-pending` and `aria-disabled` and a click, Enter and Space start
+  nothing; another item runs; after the settle the item runs again; the content unmounts after the settle when closed, and
+  not while open. `keepMounted` unchanged. Browser row: the same through the top layer, with `transition` set.
+- `whilePending="run"`: reopened, the item runs again and closes again; `data-pending` without `aria-disabled`.
+- `closeOnActivate={false}`: stays open, one run at a time; dismissed during the run and reopened, still ignoring.
+- Checkable item with `closeOnActivate`: closes at the activation; the uncontrolled value commits after the action, and
+  rolls back on a rejection, with the menu closed. Escape during a keep-open checkable item's action: the value commits.
+- Context menu: opened on a second target during the first's save, the item runs (no `aria-disabled`, `data-pending`
+  present); the same after a move of the open menu with a keep-open item pending.
+- An action that opens a Dialog: focus returns to the Trigger when the dialog closes. An action that unmounts the Root
+  (optimistic removal of the row): the action finishes and its rejection is reported.
+- Existing rows to rewrite: `menu-items`, `failed-change`, `while-pending`, `menu-context-trigger`, `menubar` (25 rows
+  failed under the prototype's switch), and the shared "Re-entry (pure trigger)" row's Menu case.
