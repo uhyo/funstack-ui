@@ -519,7 +519,8 @@ packages/ui/src/internal/
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   tag-removal.ts          # tagText (a tag's text without its remove button and aria-hidden content), defaultRemovedAnnouncement, removalCandidates (next, then previous nearest first): what TagGroup and Combobox's chips share (tag-group.md 10, combobox.md 15.6, 15.7); directive-free
-  unseen-content.ts       # UnseenContentContext: content in a hidden <Activity> that was never shown has no refs; an element on screen around it (field-form.md 2.6)
+  concealed.ts            # CONCEALED, isConcealed(): content rendered as shown but not seen while a submission is held (tabs.md 5.9 point 3), for DOM code
+  unseen-content.ts       # UnseenContentContext: content in a hidden <Activity> that was never shown has no refs; an element on screen around it (field-form.md 2.6). ConcealedContext: concealed.ts for React code
   popup-boundary.ts       # isFromPopup(owner, event) and popupSource: an event React delivered to an item or a container comes from a popup inside it, portalled or not, by the event's path; cancelItemClick (the `unavailable` of an item), keepFocusOnPress, textOutsidePopups, isInPopup (collection.md 17.12); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free

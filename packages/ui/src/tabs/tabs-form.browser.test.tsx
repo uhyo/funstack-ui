@@ -582,6 +582,22 @@ describe("server errors", () => {
     await settle(() => expect(document.activeElement).toBe(byId("a2")));
   });
 
+  it("the error of a Field in the shown panel of a hidden Tabs goes on blocking", async () => {
+    render(
+      <Server answers={[{ a2: "Taken" }, {}]}>
+        <Sections panels={{ A: <Sections panels={{ A2: field("a2") }} />, B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a2")));
+    await go("B");
+    await submit();
+    await settle(() => expect(selected("A")).toBe(true));
+    expect(byId("a2-error").textContent).toBe("Taken");
+    expect(byId("a2").validity.customError).toBe(true);
+  });
+
   it("a selection that is refused: the first error on screen gets the focus", async () => {
     render(
       <Server answers={[{ a: "Taken", b: "Taken" }]}>

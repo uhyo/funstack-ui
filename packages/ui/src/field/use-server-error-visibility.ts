@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { use, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { FormSubmission } from "../internal/form/field-context.js";
+import { ConcealedContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 
 export interface ServerErrorVisibility {
@@ -85,7 +86,11 @@ export function useServerErrorVisibility(
     readonly settles: number;
     readonly submission: FormSubmission | null | undefined;
   } | null>(null);
+  // Concealed for a submission (tabs.md 5.9 point 3): still hidden, and what was known at the hide
+  // stays, so that the settle of that submission is counted when the Field is shown.
+  const concealed = use(ConcealedContext);
   useLayoutEffect(() => {
+    if (concealed) return;
     const hidden = hiddenAt.current;
     const { formPending, failed, suppressNext, newestSubmission } = latest.current;
     if (
@@ -106,7 +111,7 @@ export function useServerErrorVisibility(
     return () => {
       hiddenAt.current = now();
     };
-  }, [latest]);
+  }, [latest, concealed]);
   const recordEdit = useCallback(() => {
     const at = committedSettles.current;
     return () => setEditedAt(at);

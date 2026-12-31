@@ -631,11 +631,15 @@ rendered from.**
 3. **Panels with controls of the form are rendered as shown content, concealed, for the
    hold.** A hidden render does not start a store subscription again, so for the panels that
    matter the hold uses the reveal:
-   - **Which panels.** At the start of the hold: every kept, unselected panel whose element
-     contains an element of `form.elements`, and every one that has no element in the document
-     yet. When all panels have caught up (point 2) the test runs again; a panel that has gained
-     a control is added and the hold goes one more round. What is behind inside a hidden panel
-     cannot be seen from outside it, which is why point 2 stays for every panel.
+   - **Which panels.** Every kept, unselected panel whose element contains an element of
+     `form.elements`, looked up when all panels have caught up hidden (point 2), so each has its
+     element by then. When these have caught up in turn the test runs again; a panel that has
+     gained a control is added and the hold goes one more round. What is behind inside a hidden
+     panel cannot be seen from outside it, which is why point 2 stays for every panel.
+   - **Not before point 2.** Shown content that suspends reaches the boundaries outside the
+     Tabs: a panel revealed at once while it waits for data or for an action would put the app's
+     fallback over the page, and with no boundary the Root would not even get `data-pending`.
+     Hidden content keeps its waiting to itself.
    - **How.** Its `<Activity>` gets `mode="visible"` and the panel element is concealed: the
      `hidden` attribute in the same commit, and `display: none !important` inline from the
      Panel's layout effect, as `<Activity>` writes it, because author CSS such as
@@ -673,13 +677,16 @@ rendered from.**
    validating), and made again when the panels have caught up. In the held attempt the `invalid`
    events of controls in hidden panels are stopped at the Root, so neither a Field nor the app
    hears a complaint about a value that may be gone. The second attempt is the real one: its
-   `invalid` events are answered by 5.5. The submitter is the submit button of the click being
-   dispatched (a capturing `click` listener next to the `submit` one notes it; Enter in a field clicks the
-   default button). With no click (`requestSubmit()`, or Enter in a form without a submit
-   button) the attempt is made again without a submitter, unless the form has a submit button
-   with `name`, `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate`:
-   then the submitter could change what is posted and is not known, so nothing is held and 5.5
-   answers at once.
+   `invalid` events are answered by 5.5.
+
+   Only the activation of a submit button's click is held (a capturing `click` listener next to
+   the `submit` one notes it; Enter in a field clicks the default button): the click's dispatch
+   is over, it was not cancelled, and its button, which is the submitter, belongs to the form.
+   Without such a click (`requestSubmit()`, or Enter in a form without a submit button) nothing
+   is held and 5.5 answers at once, so an old invalid value can refuse the first attempt:
+   nothing wrong is posted. The attempt cannot be told from a script's `checkValidity()` there,
+   once a refused submission has left the controls matching `:user-invalid`, and a hold would
+   submit a form that nobody submitted.
 5. **One submission.** While one is held, another `submit` of the same form is stopped and
    dropped, whatever its submitter, and so is another blocked attempt. The held one keeps its
    submitter; if that has left the document, the form is submitted without one; if the form
@@ -695,14 +702,12 @@ rendered from.**
 8. **Content that is loading.** A panel that suspends without a boundary of its own has no
    commit, so the submission waits, pending, and goes out when the data is there. Content
    behind its own `<Suspense>` boundary posts what it showed before, as on screen.
-9. **An action pending in a panel.** A revealed panel is not held by an action that started
-   while it was visible (measured 14 to 56 ms). A panel that is not revealed waits for it
-   (about 1160 ms of a 1500 ms action), and so does any panel for an action that started while
-   it was hidden (about 1310 ms; React, #344). There is no time limit that posts or cancels:
-   posting earlier would post something unchecked, and cancelling would drop the user's Save.
-   The hold ends when the action settles. With a React form action or `Form.Root` the result of
-   the post waits for that action anyway (conventions 2.3), so the user sees pending until the
-   same moment either way.
+9. **An action pending in a panel.** Any kept panel waits for it, revealed or not, from the
+   commit of its pending state on, and whether it started while the panel was visible or hidden
+   (React, #344). There is no time limit that posts or cancels: posting earlier would post
+   something unchecked, and cancelling would drop the user's Save. The hold ends when the action
+   settles. With a React form action or `Form.Root` the result of the post waits for that action
+   anyway (conventions 2.3), so the user sees pending until the same moment either way.
 10. **A hold that lasts** 10 seconds logs one development warning naming the Root.
 11. **The event log** has no entry for the hold; the submission is logged when it is made.
 
@@ -713,6 +718,8 @@ rendered from.**
 - **A value from an external store that is shown in a hidden panel without a control of the
   form**: such a panel is not revealed, so text there stays old until the tab is selected.
   Nothing of it is posted.
+- **Content that suspends only when it is revealed**, because the value its store has now makes it
+  load something: that shows the nearest boundary's fallback, as in point 3 "Not before point 2".
 - **A control tied to the form by the `form` attribute** in a Tabs outside the form, and a Tabs
   under a consumer's own hidden `<Activity>`: as in 5.6.
 - **An app effect that opens something** (its own `showPopover()`, a toast from an effect) in a

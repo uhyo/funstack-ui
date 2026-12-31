@@ -7,12 +7,19 @@
 // The owners are the Tabs Roots. This module holds the submissions; `GateScope` is all it knows of
 // how the content catches up.
 
+import { afterDispatch } from "../after-dispatch.js";
+
 /** Follows the hidden content of one owner. */
 export interface GateScope {
   /** Something is hidden now, so a submission has to wait. */
-  readonly hides: () => boolean;
-  /** Everything kept has committed a render that was made at `tick` or later. */
+  readonly hides: (element?: Element) => boolean;
+  /** Everything kept has committed what was asked for at `tick`, or later. */
   readonly caughtUp: (tick: number) => boolean;
+  /**
+   * What is hidden and has a control of `form`: it is to be rendered as shown content, so that its
+   * store subscriptions start again.
+   */
+  readonly toReveal: (form: HTMLFormElement) => readonly object[];
 }
 
 export interface GateOwner {
@@ -21,8 +28,11 @@ export interface GateOwner {
   readonly element: () => Element | null;
   /** The owner around this one, whose request reaches this one's content too. */
   readonly parent: GateOwner | null;
-  /** Renders the owner again with `tick`, which `scope` then follows. */
-  readonly request: (tick: number) => void;
+  /**
+   * Renders the owner again with `tick`, which `scope` then follows, and with `revealed` rendered
+   * as shown content that is concealed.
+   */
+  readonly request: (tick: number, revealed: ReadonlySet<object>) => void;
   /** The owner's submission is held: it is pending. */
   readonly setHeld: (held: boolean) => void;
   /** What a warning calls it. */
@@ -39,7 +49,10 @@ export const RECHECK_EVENT = "fsui-recheck";
 
 interface Held {
   readonly submitter: HTMLElement | null;
-  readonly tick: number;
+  tick: number;
+  revealed: ReadonlySet<object>;
+  /** The event that was stopped is over: `requestSubmit()` does nothing during it. */
+  over: boolean;
   readonly owners: readonly GateOwner[];
   readonly timer: ReturnType<typeof setTimeout> | undefined;
 }
@@ -50,7 +63,8 @@ const LONG_HOLD = 10_000;
 const isDev = process.env.NODE_ENV !== "production";
 const owners = new Set<GateOwner>();
 const held = new Map<HTMLFormElement, Held>();
-/** Where the listener is, and for how many owners. */
+const NONE: ReadonlySet<object> = new Set();
+/** Where the listeners are, and for how many owners. */
 const listening = new Map<EventTarget, number>();
 let passing: HTMLFormElement | null = null;
 let tick = 0;
@@ -60,20 +74,32 @@ let checking = false;
 const formOf = (owner: GateOwner): HTMLFormElement | null =>
   owner.element()?.closest("form") ?? null;
 
-function hold(event: Event, form: HTMLFormElement, found: readonly GateOwner[]): void {
-  stop(event);
+/** `after` calls its argument when the event that is held is over. */
+function hold(
+  form: HTMLFormElement,
+  submitter: HTMLElement | null,
+  found: readonly GateOwner[],
+  after: (over: () => void) => void,
+): void {
   tick += 1;
-  held.set(form, {
-    submitter: (event as SubmitEvent).submitter,
+  const entry: Held = {
+    submitter,
     tick,
+    revealed: NONE,
+    over: false,
     owners: found,
     timer: isDev ? setTimeout(() => warnLongHold(found), LONG_HOLD) : undefined,
-  });
+  };
+  held.set(form, entry);
   form.dispatchEvent(new CustomEvent(HOLD_EVENT, { detail: true }));
   for (const owner of found) {
     owner.setHeld(true);
-    owner.request(tick);
+    owner.request(tick, NONE);
   }
+  after(() => {
+    entry.over = true;
+    check();
+  });
 }
 
 function stop(event: Event): void {
@@ -86,9 +112,57 @@ function onSubmit(event: Event): void {
   if (form === passing) return;
   // One submission: the held one goes out with what the page shows by then.
   if (held.has(form)) return stop(event);
+  const found = ownersIn(form);
+  if (!found.some(({ scope }) => scope.hides())) return;
+  stop(event);
+  const { submitter } = event as SubmitEvent;
+  hold(form, submitter, found, (over) => void afterDispatch(event, over));
+}
+
+/** The outermost owners in `form`. */
+function ownersIn(form: HTMLFormElement): readonly GateOwner[] {
   const inForm = [...owners].filter((owner) => formOf(owner) === form);
-  const found = inForm.filter((owner) => !hasAncestorIn(owner, inForm));
-  if (found.some(({ scope }) => scope.hides())) hold(event, form, found);
+  return inForm.filter((owner) => !hasAncestorIn(owner, inForm));
+}
+
+/** The last click on a submit button. Its activation, which submits, follows its dispatch. */
+let clicked: { readonly event: Event; readonly button: HTMLButtonElement } | null = null;
+
+function onClick(event: Event): void {
+  const target = event.composedPath()[0];
+  if (!(target instanceof Element)) return;
+  const button = target.closest<HTMLButtonElement>("button, input");
+  if (button === null || !/^(submit|image)$/.test(button.type)) return;
+  const click = { event, button };
+  clicked = click;
+  setTimeout(() => {
+    if (clicked === click) clicked = null;
+  }, 0);
+}
+
+/**
+ * An `invalid` event of a submission attempt, on a control that this owner's page does not show.
+ * The browser validates before it fires `submit`, so what blocks may be a value that is already
+ * gone. Returns `true` when the event belongs to an attempt that is held: nobody is to hear it.
+ * The attempt is made again, and its events are the real ones.
+ *
+ * `first`: this control is the one that the attempt fails for. Only the activation of a submit
+ * button's click is held: a script's `checkValidity()` looks like `requestSubmit()`, and holding it
+ * would submit a form that nobody submitted.
+ */
+export function holdInvalid(control: Element, first: boolean): boolean {
+  const { form } = control as HTMLInputElement;
+  if (form == null || form === passing) return false;
+  const found = ownersIn(form);
+  if (!found.some(({ scope }) => scope.hides(control))) return false;
+  if (held.has(form)) return true;
+  if (!first || clicked === null || clicked.button.form !== form) return false;
+  const { event, button } = clicked;
+  if (event.eventPhase !== Event.NONE || event.defaultPrevented) return false;
+  clicked = null;
+  // In a task: the attempt is still validating.
+  hold(form, button, found, (over) => void setTimeout(over, 0));
+  return true;
 }
 
 function hasAncestorIn({ parent }: GateOwner, list: readonly GateOwner[]): boolean {
@@ -100,8 +174,10 @@ function hasAncestorIn({ parent }: GateOwner, list: readonly GateOwner[]): boole
 
 function check(): void {
   checking = false;
-  for (const [form, { submitter, tick, owners, timer }] of [...held]) {
-    if (!owners.every(({ scope }) => scope.caughtUp(tick))) continue;
+  for (const [form, entry] of [...held]) {
+    const { submitter, owners, timer } = entry;
+    if (!entry.over || !owners.every(({ scope }) => scope.caughtUp(entry.tick))) continue;
+    if (form.isConnected && revealMore(form, entry)) continue;
     held.delete(form);
     clearTimeout(timer);
     try {
@@ -109,9 +185,25 @@ function check(): void {
     } finally {
       // After the submission: a Form is pending by its own then, with no gap.
       form.dispatchEvent(new CustomEvent(HOLD_EVENT, { detail: false }));
-      for (const owner of owners) owner.setHeld(false);
+      for (const owner of owners) {
+        owner.setHeld(false);
+        owner.request(entry.tick, NONE);
+      }
     }
   }
+}
+
+/**
+ * After the hidden content has caught up as far as hidden content does: what has a control is
+ * rendered as shown content. Again for what gets one by that. Returns whether there is more to do.
+ */
+function revealMore(form: HTMLFormElement, entry: Held): boolean {
+  const wanted = entry.owners.flatMap(({ scope }) => scope.toReveal(form));
+  if (wanted.every((key) => entry.revealed.has(key))) return false;
+  entry.revealed = new Set([...entry.revealed, ...wanted]);
+  entry.tick = tick += 1;
+  for (const owner of entry.owners) owner.request(entry.tick, entry.revealed);
+  return true;
 }
 
 function submit(form: HTMLFormElement, submitter: HTMLElement | null): void {
@@ -152,7 +244,10 @@ export function registerGateOwner(owner: GateOwner): () => void {
   const target = "host" in root ? root : (element.ownerDocument.defaultView ?? window);
   owners.add(owner);
   const count = listening.get(target) ?? 0;
-  if (count === 0) target.addEventListener("submit", onSubmit, true);
+  if (count === 0) {
+    target.addEventListener("submit", onSubmit, true);
+    target.addEventListener("click", onClick, true);
+  }
   listening.set(target, count + 1);
   return () => {
     owners.delete(owner);
@@ -160,5 +255,6 @@ export function registerGateOwner(owner: GateOwner): () => void {
     if (left > 0) return void listening.set(target, left);
     listening.delete(target);
     target.removeEventListener("submit", onSubmit, true);
+    target.removeEventListener("click", onClick, true);
   };
 }

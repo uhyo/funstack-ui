@@ -27915,3 +27915,26 @@ Product-owner decision: the side effects of the reveal go at the shared places, 
   `internal/overlay` pass (2831).
 - **Documented limit** (product owner): an app's own effect that calls `showPopover()`, `showModal()` or similar runs at
   a submission, as at a return to the tab.
+
+## 2026-12-31: the reveal comes after the panels have caught up, and only a click's blocked attempt is held
+
+Found while building the two entries before. Changed: `components/tabs.md` 5.9 point 3 ("Which panels", new "Not
+before point 2"), point 4 (the submitter), point 9, "Not covered".
+
+- **The reveal at the start of the hold** was built as written and failed five rows, in Chromium and in Firefox: with a
+  hidden panel that waits for data, or for an action, Save put the app's `<Suspense>` fallback over the whole page; with
+  no boundary the update did not commit and the Root had no `data-pending`. Revealed after point 2, all pass. The case
+  "no element in the document yet" is gone with it. Price: an action that started while the panel was visible holds the
+  submission too (14 to 56 ms before).
+- **A blocked attempt without a click** was to be held and made again. After one refused Save every invalid control
+  matches `:user-invalid`, so a script's `checkValidity()` looks the same, and holding it would have posted the form.
+  Only a click's activation is held; the rule about named submit buttons is not needed.
+- **`internal/concealed.ts`** has the attribute and `isConcealed()`, apart from the context, for code with no React.
+  The Panel also has `display: none` in its `style` in the commit: the inline `!important` comes from the Panel's layout
+  effect, after those of its content, and an effect in there could take the focus.
+- **Not pinned by a row**: the report from a passive effect (React ran those effects before the gate's check in every
+  order tried; it may run them later), and the early returns of `useHiddenSlot` and of the Field's registration (no
+  difference seen without them).
+- Rows: `submit-gate.browser.test.tsx`, `submit-gate.test.ts`, one in `tabs-form.browser.test.tsx`. Changed rows: "the
+  limit: an invalid value of the previous record refuses the first Save" is now the opposite for a click, and "the
+  limit: a value from an external store" is one only for a panel without controls.

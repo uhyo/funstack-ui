@@ -33,6 +33,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import { useFormReset } from "../internal/form/use-form-reset.js";
+import { ConcealedContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
@@ -655,8 +656,10 @@ export function FieldRoot({
   // refresh of the other Fields on a change no DOM event carried.
   const registerField = form?.registerField;
   const formRegistration = useRef<FormFieldRegistration | null>(null);
+  // Rendered for a submission and not seen (tabs.md 5.9 point 3): as while it was hidden.
+  const concealed = use(ConcealedContext);
   useLayoutEffect(() => {
-    if (registerField === undefined) return;
+    if (registerField === undefined || concealed) return;
     const registration: FormFieldRegistration = {
       name: () => latest.current.name,
       // A read-only control is not focused for a server error: there is nothing to correct.
@@ -677,7 +680,7 @@ export function FieldRoot({
       unregister();
       if (formRegistration.current === registration) formRegistration.current = null;
     };
-  }, [registerField, latest, refresh, refreshAfterEdit]);
+  }, [registerField, latest, refresh, refreshAfterEdit, concealed]);
 
   const notifyChange = useCallback(
     (edit: boolean) => {
