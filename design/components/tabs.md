@@ -611,8 +611,8 @@ rendered from.**
    document, the form is submitted without one; if the form has left, nothing is submitted.
 4. **Pending.** From the stopped event to the second submission the Root has `data-pending`
    and `state.pending`, and a `Form.Root` around it is pending as during a submission
-   (`data-pending`, `state.pending`, `Form.Submit`), so `whilePending` applies to a second
-   press. Nothing is announced and no focus moves.
+   (`data-pending`, `state.pending`, `Form.Submit`). A second press is point 3's, not
+   `whilePending`'s. Nothing is announced and no focus moves.
 5. **How long.** With nothing behind, one low-priority render: measured 20 to 65 ms. Behind:
    the time React needs to render the hidden content, about 230 ms for a 200 ms panel.
 6. **Content that is loading.** A hidden panel that suspends without a boundary of its own
