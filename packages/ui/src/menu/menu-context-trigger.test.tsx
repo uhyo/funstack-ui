@@ -950,7 +950,7 @@ describe("Menu.ContextTrigger", () => {
           content={
             <>
               <Menu.Item data-testid="rename">Rename</Menu.Item>
-              <Menu.Item data-testid="slow" action={() => work.promise}>
+              <Menu.Item data-testid="slow" closeOnActivate={false} action={() => work.promise}>
                 Slow
               </Menu.Item>
             </>
@@ -965,9 +965,12 @@ describe("Menu.ContextTrigger", () => {
       expect(isOpen()).toBe(true);
       expect(pointStyle(popup()).x).toBe("300px");
       expectPending(item("slow"));
+      expectPending(region());
       await act(async () => work.resolve());
       await flushTasks(2);
-      expect(isOpen()).toBe(false);
+      expectNotPending(item("slow"));
+      expectNotPending(region());
+      expect(isOpen()).toBe(true);
     });
 
     it("a move during a pending open: one showPopover, at the latest point", async () => {

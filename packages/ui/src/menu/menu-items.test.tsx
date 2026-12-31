@@ -3,7 +3,7 @@
 // Split by topic from menu.test.tsx, whose header lists what only the browser tests cover;
 // the harness is src/__tests__/menu-harness.tsx.
 import { act, fireEvent, render } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Rejectable } from "../internal/types.js";
 import {
@@ -142,9 +142,8 @@ describe("Menu.Item actions", () => {
         mode === "controlled"
           ? {
               open,
-              openChangeAction: async (next) => {
-                startTransition(() => setOpen(next));
-              },
+              // Not in a transition of the parent's: React would hold it for the item's action.
+              openChangeAction: setOpen,
             }
           : {};
       return (
@@ -162,25 +161,30 @@ describe("Menu.Item actions", () => {
       );
     }
 
-    it("data-pending on the item while it runs; the menu stays open; closes on resolve", async () => {
+    it("the menu closes at the activation; data-pending on the Trigger, and on the item when opened again", async () => {
       const user = setupUser();
       const work = deferred();
       const hide = spyHide();
       render(<Archive action={() => work.promise} />);
       await openMenu(user);
       await user.click(item("archive"));
-      expectPending(item("archive"));
-      expect(item("archive")).toHaveTextContent("Archiving…");
-      expectNotPending(item("other"));
-      expectNotPending(trigger());
-      expect(isOpen()).toBe(true);
-      await act(async () => work.resolve());
       await flushTasks(2);
       expect(hide).toHaveBeenCalledTimes(1);
       expect(isOpen()).toBe(false);
+      expectPending(trigger());
+      await openMenu(user);
+      expectPending(item("archive"));
+      expect(item("archive")).toHaveTextContent("Archiving…");
+      expectNotPending(item("other"));
+      await act(async () => work.resolve());
+      await flushTasks(2);
+      expectNotPending(trigger());
+      expect(item("archive")).toHaveTextContent("Archive");
+      expect(hide).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(true);
     });
 
-    it("a rejection is reported; the menu stays open, focus stays on the item", async () => {
+    it("a rejection is reported; the menu stays closed", async () => {
       const user = setupUser();
       const errors = errorProbe();
       const hide = spyHide();
@@ -204,14 +208,13 @@ describe("Menu.Item actions", () => {
       await user.click(item("archive"));
       await flushTasks(2);
       expectReported(errors, expect.objectContaining({ message: "archive failed" }));
-      expect(hide).not.toHaveBeenCalled();
-      expect(isOpen()).toBe(true);
-      expect(document.activeElement).toBe(item("archive"));
-      expectNotPending(item("archive"));
+      expect(hide).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+      expectNotPending(trigger());
     });
 
     // #148, menu.md 2.4
-    it("Escape while the item's action runs: the fact closes the menu at once; the item requests no close", async () => {
+    it("Escape while a keep-open item's action runs: the fact closes the menu at once; no request", async () => {
       const user = setupUser();
       const work = deferred();
       const openChange = vi.fn<OpenAction>();
@@ -220,7 +223,7 @@ describe("Menu.Item actions", () => {
         <Harness
           root={{ openChangeAction: openChange, onOpenChange: fact }}
           content={
-            <Menu.Item data-testid="archive" action={() => work.promise}>
+            <Menu.Item data-testid="archive" closeOnActivate={false} action={() => work.promise}>
               Archive
             </Menu.Item>
           }
@@ -232,20 +235,20 @@ describe("Menu.Item actions", () => {
       await flushTasks(2);
       expect(isOpen()).toBe(false);
       expect(fact.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([[false, "dismiss"]]);
-      // Nothing pending on the Trigger: the item's action runs in the item's own transition.
-      expectNotPending(trigger());
+      // The item's action, not the close, is pending on the Trigger.
+      expectPending(trigger());
       expect(trigger()).not.toHaveAttribute("data-open");
       await act(async () => work.resolve());
       await flushTasks(2);
-      // Its continuation found the menu closed (open-generation guard): no request.
       expect(openChange.mock.calls.map(([next]) => next)).toEqual([true]);
+      expectNotPending(trigger());
       expect(isOpen()).toBe(false);
     });
   });
 
   // #81
   describe("re-entry (design/components/button.md 16.4)", () => {
-    it("a second Enter, Space and click while pending are ignored and cancelled; one close", async () => {
+    it("opened again: a second Enter, Space and click while pending are ignored and cancelled; no second close", async () => {
       const user = setupUser();
       const work = deferred();
       const action = vi.fn(() => work.promise);
@@ -266,6 +269,9 @@ describe("Menu.Item actions", () => {
       expect(archive).not.toHaveAttribute("aria-disabled");
       const clicks = recordClicks();
       await user.click(archive);
+      await openMenu(user);
+      expect(item("archive")).toBe(archive);
+      clicks.length = 1;
       archive.focus();
       await user.keyboard("{Enter}");
       await user.keyboard(" ");
@@ -282,12 +288,9 @@ describe("Menu.Item actions", () => {
       await flushTasks(2);
       expect(openChange.mock.calls.filter(([next]) => !next)).toHaveLength(1);
       expect(hide).toHaveBeenCalledTimes(1);
-      expect(isOpen()).toBe(false);
-      // The close is on the urgent path (#206): the deferred commit unmounts the item, which may
-      // come before the commit that ends the item's own transition. A re-opened menu has a
-      // fresh, idle item.
-      expect(archive).not.toBeInTheDocument();
-      await openMenu(user);
+      // Settled in an open menu: the same item, idle.
+      expect(isOpen()).toBe(true);
+      expect(item("archive")).toBe(archive);
       expect(item("archive")).not.toHaveAttribute("aria-disabled");
       expectNotPending(item("archive"));
     });
@@ -636,7 +639,7 @@ describe("Menu.Item actions", () => {
       expect(isOpen()).toBe(true);
     });
 
-    it('"run" on a closing item: the first run resolves, the latest rejects: reported, the menu stays open', async () => {
+    it('"run" on a closing item: the first run resolves, the latest rejects: reported, the menu stays closed', async () => {
       const user = setupUser();
       const errors = errorProbe();
       const runs = [deferred(), deferred()];
@@ -654,23 +657,24 @@ describe("Menu.Item actions", () => {
       );
       await openMenu(user);
       await user.click(item("log"));
+      await openMenu(user);
       await user.click(item("log"));
       expect(call).toBe(2);
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
       await act(async () => runs[0]!.resolve());
       await flushTasks(2);
-      // The close waits for the last run in flight and needs the latest run to resolve
-      // (#146 review F1): the item is still there, still pending.
-      expect(isOpen()).toBe(true);
-      expectPending(item("log"));
+      // Pending until the last run in flight is over.
+      expectPending(trigger());
       const late = new Error("late");
       await act(async () => runs[1]!.reject(late));
       await flushTasks(2);
-      // The latest run rejected: reported, and no close.
       expectReported(errors, late);
-      expect(isOpen()).toBe(true);
+      expectNotPending(trigger());
+      expect(isOpen()).toBe(false);
     });
 
-    it('"run" on a closing item: the latest resolves first, an older run rejects later: reported, then the menu closes', async () => {
+    it('"run" on a closing item: the latest resolves first, an older run rejects later: reported, pending until then', async () => {
       const user = setupUser();
       const errors = errorProbe();
       const runs = [deferred(), deferred()];
@@ -688,14 +692,17 @@ describe("Menu.Item actions", () => {
       );
       await openMenu(user);
       await user.click(item("log"));
+      await openMenu(user);
       await user.click(item("log"));
       await act(async () => runs[1]!.resolve());
       await flushTasks(2);
-      expect(isOpen()).toBe(true);
+      expect(isOpen()).toBe(false);
+      expectPending(trigger());
       const older = new Error("older");
       await act(async () => runs[0]!.reject(older));
       await flushTasks(2);
       expectReported(errors, older);
+      expectNotPending(trigger());
       expect(isOpen()).toBe(false);
     });
   });
@@ -725,7 +732,7 @@ describe("Menu.Item actions", () => {
     expect(isOpen()).toBe(false);
   });
 
-  it("an action that settles after the menu was dismissed and re-opened does not close it", async () => {
+  it("an action that settles after the menu was opened again does not close it", async () => {
     const user = setupUser();
     const work = deferred();
     render(
@@ -745,12 +752,9 @@ describe("Menu.Item actions", () => {
     );
     await openMenu(user);
     await user.click(item("archive"));
-    // Escape (the platform's hide), then a new open while the action still runs.
-    await act(async () => popup().hidePopover());
     await flushTasks(2);
-    // React holds the re-open's commit until the item's async action settles (entangled
-    // transitions); the item's close, which belongs to the first opening, is then dropped.
-    await user.click(trigger());
+    expect(isOpen()).toBe(false);
+    await openMenu(user);
     await act(async () => work.resolve());
     await flushTasks(2);
     expect(isOpen()).toBe(true);
@@ -771,8 +775,8 @@ describe("Menu.Item actions", () => {
   });
 });
 
-// #207 (conventions 2.4.1): an item's action that called `details.reject()` keeps the menu open
-// (the close is the continuation of a run that resolved), with nothing thrown or reported.
+// #207 (conventions 2.4.1): an item's action that called `details.reject()`: nothing is thrown or
+// reported, and a checkable item rolls back. The close does not depend on it (menu.md 2.3).
 describe("details.reject() in menu items", () => {
   function stubReport() {
     const reportError = vi.fn();
@@ -780,7 +784,7 @@ describe("details.reject() in menu items", () => {
     return reportError;
   }
 
-  it("Menu.Item: the menu stays open, nothing is reported; the next activation closes it", async () => {
+  it("Menu.Item: the menu closes, nothing is reported; the next activation runs", async () => {
     const user = setupUser();
     const reportError = stubReport();
     const errors = errorProbe();
@@ -802,12 +806,14 @@ describe("details.reject() in menu items", () => {
     await user.click(item("rename"));
     await flushTasks(2);
     expect(action).toHaveBeenCalledTimes(1);
-    expect(isOpen()).toBe(true);
+    expect(isOpen()).toBe(false);
     expectReported(errors);
     expect(reportError).not.toHaveBeenCalled();
-    expectNotPending(item("rename"));
+    expectNotPending(trigger());
+    await openMenu(user);
     await user.click(item("rename"));
     await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(2);
     expect(isOpen()).toBe(false);
   });
 

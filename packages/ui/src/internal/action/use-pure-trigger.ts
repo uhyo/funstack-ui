@@ -19,6 +19,8 @@ export interface PureTriggerOptions {
   readonly action: unknown;
   /** The overlay's open generation, for a `then` that closes it (`useActionTrigger`). */
   readonly openGeneration?: (() => number) | undefined;
+  /** What the part acts on now, for an item of a context menu (`useActionTrigger`). */
+  readonly target?: number | undefined;
 }
 
 export interface PureTrigger extends ActionTrigger {
@@ -60,6 +62,7 @@ export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
     part: options.part,
     consumer: { prop: "action", action: options.action },
     openGeneration: options.openGeneration,
+    target: options.target,
     ignoreWhilePending: ignoring,
   });
   return {

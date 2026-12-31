@@ -277,6 +277,8 @@ export function MenuPopup({
       return pointer ? { element, focusVisible: false } : element;
     },
     keepMounted,
+    // The items whose action is unsettled stay (design 2.3 rule 4).
+    keepContent: menu.itemsPending,
     transition,
     // Focus in the menu tree holds a menu open (a Trigger's, a ContextTrigger's, a Menubar's, a
     // submenu), and a hide of what is around it takes focus away: it closes rather than step out

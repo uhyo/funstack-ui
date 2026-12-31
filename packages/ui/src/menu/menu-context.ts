@@ -93,6 +93,13 @@ export interface MenuContextValue {
   readonly takeOpenCause: () => MenuOpenFocus;
   /** Submenu hover-intent timers, shared by the SubmenuTrigger and the Popup. */
   readonly timers: DelayedPair;
+  /** An action of an item in this menu or a submenu of it is unsettled (design 2.3 rule 3). */
+  readonly itemsPending: boolean;
+  /**
+   * Stable. An item passes what its action returned: a promise makes this menu and those around it
+   * `itemsPending` until it settles. Returns the promise to await, or a synchronous result as is.
+   */
+  readonly trackAction: (result: unknown) => unknown;
   /** Placement of the current (or last) open (context-menu.md 3.1). */
   readonly placement: MenuPlacement;
   /**
@@ -183,16 +190,20 @@ export function isHandledBy(event: Event, menu: MenuContextValue): boolean {
 }
 
 /**
- * The close an activated item runs once its action settled: the whole stack, through the
- * top-level Root (design 2.2). Recorded at activation: if the menu was dismissed and opened again
- * meanwhile, the close belongs to the previous opening and does nothing (as `useActionTrigger`).
+ * The close of an activated item: the whole stack, through the top-level Root (design 2.2). Called
+ * in the activation's event, after the item's action and outside its transition (2.3 rule 1).
  */
-export function closeStackLater(menu: MenuContextValue, event: Event): () => void {
-  const { popover } = menu.root;
-  const generation = popover.openGeneration();
-  return () => {
-    if (popover.openGeneration() === generation) popover.requestClose(event, "activate");
-  };
+export function closeStack(menu: MenuContextValue, event: Event): void {
+  menu.root.popover.requestClose(event, "activate");
+}
+
+/**
+ * What an item of a context menu acts on (design 2.3 rule 5): the place the menu was opened at or
+ * moved to. `undefined` for a menu opened by its Trigger, whose target is always the same.
+ */
+export function itemTarget(menu: MenuContextValue): number | undefined {
+  const { placement } = menu.root;
+  return placement.kind === "point" ? placement.generation : undefined;
 }
 
 export function useMenuContext(part: string): MenuContextValue {
@@ -232,11 +243,8 @@ export interface MenuRadioGroupContextValue {
   /** Optimistic value. */
   readonly value: string | null;
   readonly pending: boolean;
-  /**
-   * Dispatch `value` through the group's transition; `then` runs once the change action
-   * resolved (an item's `closeOnActivate`).
-   */
-  readonly select: (value: string, event: Event, then: (() => void) | undefined) => void;
+  /** Dispatch `value` through the group's transition. */
+  readonly select: (value: string, event: Event) => void;
 }
 
 export const MenuRadioGroupContext = createContext<MenuRadioGroupContextValue | null>(null);

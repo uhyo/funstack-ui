@@ -360,7 +360,7 @@ export function MenuContextTrigger({
 
   const state: MenuContextTriggerState = {
     open: popover.optimistic,
-    pending: popover.pending,
+    pending: popover.pending || menu.itemsPending,
     disabled,
   };
 

@@ -72,6 +72,7 @@ const staying: readonly [string, (action: Work) => ReactNode][] = [
   ],
 ];
 
+// Not `Menu.Item`: its menu closes at the activation (src/menu/menu-item-close.test.tsx).
 const closing: readonly [string, (action: Work) => ReactNode][] = [
   [
     "Dialog.Close",
@@ -122,19 +123,6 @@ const closing: readonly [string, (action: Work) => ReactNode][] = [
           </Popover.Close>
         </Popover.Popup>
       </Popover.Root>
-    ),
-  ],
-  [
-    "Menu.Item",
-    (action) => (
-      <Menu.Root defaultOpen>
-        <Menu.Trigger>Menu</Menu.Trigger>
-        <Menu.Popup>
-          <Menu.Item data-testid="part" action={action}>
-            Go
-          </Menu.Item>
-        </Menu.Popup>
-      </Menu.Root>
     ),
   ],
   [

@@ -1,8 +1,7 @@
 "use client";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { callAction, chainAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -15,9 +14,8 @@ import type {
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useGroupLabel } from "../internal/use-group-label.js";
-import { useLatest } from "../internal/use-latest.js";
 import { useRender } from "../internal/use-render.js";
-import { MenuGroupContext, MenuRadioGroupContext } from "./menu-context.js";
+import { MenuGroupContext, MenuRadioGroupContext, useMenuContext } from "./menu-context.js";
 import type { MenuRadioGroupContextValue } from "./menu-context.js";
 
 /**
@@ -96,14 +94,7 @@ export function MenuRadioGroup({
   ...rest
 }: MenuRadioGroupProps) {
   const { context: groupContext, labelledBy } = useGroupLabel();
-  // The work to run after a dispatch's action resolved (an item's `closeOnActivate`), keyed by
-  // the dispatch's details object.
-  const after = useRef(new WeakMap<object, () => void>());
-  // Conventions 2.3, "Action prop means the consumer's": the wrapper that adds an item's close
-  // is the library's. Uncontrolled with no `valueChangeAction` the hook gets none (the urgent
-  // path) and the close is requested in the activation itself (menu.md 2.2).
-  const wraps = value !== undefined || valueChangeAction !== undefined;
-  const wrapsRef = useLatest(wraps);
+  const menu = useMenuContext("Menu.RadioGroup");
 
   const { optimistic, pending, dispatch } = useControllableAction<
     string | null,
@@ -112,18 +103,11 @@ export function MenuRadioGroup({
     controlled: value,
     defaultValue,
     initialValue: null,
-    action: wraps
-      ? (next, details) =>
-          chainAction(
-            // Through `callAction`: a `details.reject()` must skip the close too (conventions
-            // 2.4.1).
-            () =>
-              next === null || valueChangeAction === undefined
-                ? undefined
-                : callAction("Menu.RadioGroup", details, (d) => valueChangeAction(next, d)),
-            () => after.current.get(details)?.(),
-          )
-      : undefined,
+    // Conventions 2.3, "Action prop means the consumer's": none without `valueChangeAction`. An
+    // item's `value` is never `null`.
+    action:
+      valueChangeAction &&
+      ((next, details) => menu.trackAction(valueChangeAction(next!, details)) as Promise<void>),
     consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: () => transitionTypes("menu", "select"),
     warn: { component: "Menu.RadioGroup", prop: "value" },
@@ -135,16 +119,10 @@ export function MenuRadioGroup({
     () => ({
       value: optimistic,
       pending,
-      select: (next, event, then) => {
-        const details = createActionDetails(event, { reason: "activate" as const });
-        const wrapped = wrapsRef.current;
-        if (then !== undefined && wrapped) after.current.set(details, then);
-        dispatch(next, details);
-        // The urgent path: nothing to wait for, so the close follows the dispatch in the event.
-        if (!wrapped) then?.();
-      },
+      select: (next, event) =>
+        dispatch(next, createActionDetails(event, { reason: "activate" as const })),
     }),
-    [optimistic, pending, dispatch, wrapsRef],
+    [optimistic, pending, dispatch],
   );
 
   const state: MenuRadioGroupState = { value: optimistic, pending };

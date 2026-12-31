@@ -26,6 +26,7 @@ import type {
   MenuPlacement,
 } from "./menu-context.js";
 import { isRtl } from "./menu-dom.js";
+import { useItemActions } from "./use-item-actions.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -33,7 +34,7 @@ const isDev = process.env.NODE_ENV !== "production";
 export interface MenuOpenChangeDetails extends ActionDetails {
   /**
    * `"activate"`: the user acted on a part: the Trigger or SubmenuTrigger (click, Enter / Space,
-   * arrow keys), an item's activation (the close after its action), ArrowLeft in a submenu, or a
+   * arrow keys), an item's activation, ArrowLeft in a submenu, or a
    * foreign invoker.
    * `"dismiss"`: Escape, a click outside, Tab or focus leaving the menu, the pointer leaving a
    * hover-opened submenu, the parent menu closing (a submenu when the whole stack closes), script.
@@ -48,7 +49,10 @@ export interface MenuOpenChangeDetails extends ActionDetails {
 export interface MenuRootState {
   /** Optimistic open state. Content rendered from it must not suspend. */
   readonly open: boolean;
-  /** An open or close of this Root is in flight (its `openChangeAction`). */
+  /**
+   * An open or close of this Root is in flight (its `openChangeAction`), or a promise that the
+   * action of an item in it (or in a submenu) returned is unsettled.
+   */
   readonly pending: boolean;
   /** This Root is a submenu (rendered inside a `Menu.Popup`). */
   readonly submenu: boolean;
@@ -200,6 +204,8 @@ export function MenuRoot({
     },
   });
 
+  const { itemsPending, trackAction } = useItemActions(parentMenu);
+
   const { intended, requestOpen, popupRef } = popover;
   const openAt = useCallback(
     (point: { readonly x: number; readonly y: number }, options: MenuOpenAtOptions) => {
@@ -277,6 +283,8 @@ export function MenuRoot({
       setOpenCause,
       takeOpenCause,
       timers,
+      itemsPending,
+      trackAction,
       placement,
       openAt,
       resetPlacement,
@@ -295,6 +303,8 @@ export function MenuRoot({
     setOpenCause,
     takeOpenCause,
     timers,
+    itemsPending,
+    trackAction,
     placement,
     openAt,
     resetPlacement,
@@ -302,7 +312,7 @@ export function MenuRoot({
 
   const state: MenuRootState = {
     open: popover.optimistic,
-    pending: popover.pending,
+    pending: popover.pending || itemsPending,
     submenu,
     context: popover.optimistic && placement.kind === "point",
   };

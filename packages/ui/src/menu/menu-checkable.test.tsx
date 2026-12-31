@@ -117,19 +117,22 @@ describe("Menu.CheckboxItem", () => {
       expect(item("box")).toHaveAttribute("aria-checked", "false");
     });
 
-    it("closeOnActivate closes the menu after the change settles", async () => {
+    it("closeOnActivate closes the menu at the activation", async () => {
       const user = setupUser();
       const work = deferred();
       render(<Box action={() => work.promise} closeOnActivate />);
       await openMenu(user);
       await user.click(item("box"));
-      expect(isOpen()).toBe(true);
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expectPending(trigger());
       await act(async () => work.resolve());
       await flushTasks(2);
+      expectNotPending(trigger());
       expect(isOpen()).toBe(false);
     });
 
-    it("closeOnActivate: dismissed and re-opened while the change runs, the menu stays open", async () => {
+    it("closeOnActivate: opened again while the change runs, the menu stays open", async () => {
       const user = setupUser();
       const work = deferred();
       const action = vi.fn((_next: boolean) => work.promise);
@@ -137,13 +140,10 @@ describe("Menu.CheckboxItem", () => {
       await openMenu(user);
       await user.click(item("box"));
       expect(action).toHaveBeenCalledTimes(1);
-      // Escape (the platform's hide), then a new open while the change still runs. React holds
-      // the re-open's commit until the change settles (entangled transitions); the stack close,
-      // which belongs to the first opening, is then dropped.
-      await act(async () => popup().hidePopover());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
-      await user.click(trigger());
+      await openMenu(user);
+      expect(item("box")).toHaveAttribute("aria-checked", "true");
       await act(async () => work.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(true);
@@ -440,7 +440,7 @@ describe("Menu.RadioGroup", () => {
       expect(isOpen()).toBe(true);
     });
 
-    it("closeOnActivate: dismissed and re-opened while the change runs, the menu stays open", async () => {
+    it("closeOnActivate: opened again while the change runs, the menu stays open", async () => {
       const user = setupUser();
       const work = deferred();
       const action = vi.fn((_next: string) => work.promise);
@@ -448,17 +448,16 @@ describe("Menu.RadioGroup", () => {
       await openMenu(user);
       await user.click(item("date"));
       expect(action).toHaveBeenCalledTimes(1);
-      await act(async () => popup().hidePopover());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
-      await user.click(trigger());
+      await openMenu(user);
       await act(async () => work.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(true);
       expect(item("date")).toHaveAttribute("aria-checked", "true");
     });
 
-    it("closeOnActivate closes after the change; re-activating the selected item closes too", async () => {
+    it("closeOnActivate closes with the change; re-activating the selected item closes too", async () => {
       const user = setupUser();
       const action = vi.fn();
       render(<Radios action={action} closeOnActivate />);
@@ -553,9 +552,9 @@ describe("Menu.RadioGroup", () => {
   });
 });
 
-// #251 (conventions 2.3, "Action prop means the consumer's"; menu.md 2.2): the wrapper that adds
-// `closeOnActivate`'s close is the library's. An uncontrolled checkable item or group with no
-// action of its own writes on the urgent path, and its close is requested in the activation.
+// #251 (conventions 2.3, "Action prop means the consumer's"): an uncontrolled checkable item or
+// group with no action of its own writes on the urgent path. Its close, as every item's, is
+// requested in the activation (menu.md 2.3).
 describe.each(["checkbox", "radio"] as const)(
   "Menu checkable items (%s): not held by an unrelated pending action (#251)",
   (kind) => {
@@ -670,21 +669,23 @@ describe.each(["checkbox", "radio"] as const)(
       expect(isOpen()).toBe(false);
     });
 
-    it("closeOnActivate with an action: the menu closes after it resolved", async () => {
+    it("closeOnActivate with an action: the menu closes at the activation, the item stays pending", async () => {
       const user = setupUser();
       const work = deferred();
       render(<Checkable mode="sync" closeOnActivate action={() => work.promise} />);
       await openMenu(user);
       await user.click(item("target"));
       await flushTasks(2);
-      expect(isOpen()).toBe(true);
+      expect(isOpen()).toBe(false);
       expectPending(item("target"));
       await act(async () => work.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
+      expectNotPending(item("target"));
+      expect(item("target")).toHaveAttribute("aria-checked", "true");
     });
 
-    it("closeOnActivate with details.reject(): the menu stays open and the item rolls back", async () => {
+    it("closeOnActivate with details.reject(): the item rolls back in the closed menu", async () => {
       const user = setupUser();
       const work = deferred();
       render(
@@ -699,9 +700,12 @@ describe.each(["checkbox", "radio"] as const)(
       );
       await openMenu(user);
       await user.click(item("target"));
+      await flushTasks(2);
+      expect(isOpen()).toBe(false);
+      expect(item("target")).toHaveAttribute("aria-checked", "true");
       await act(async () => work.resolve());
       await flushTasks(2);
-      expect(isOpen()).toBe(true);
+      expect(isOpen()).toBe(false);
       expect(item("target")).toHaveAttribute("aria-checked", "false");
     });
   },

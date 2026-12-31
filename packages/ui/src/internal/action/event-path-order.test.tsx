@@ -563,9 +563,9 @@ describe("actions that call other actions, under a pending save", () => {
     expect(input).toHaveAttribute("data-unsaved");
   });
 
-  // The library wraps the item's action to close the menu after it. The wrapper's promise is not
-  // counted a second time, or the close would see its own item as pending.
-  it("a checkable Menu item's save, then the menu's close: the close runs in a transition", async () => {
+  // The close is asked for in the event, so it sees the save of its own item as pending, and must
+  // not wait for it.
+  it("a checkable Menu item's save and the menu's close: the close is on the event path", async () => {
     const work = deferred();
     const closing: boolean[] = [];
     render(
@@ -584,11 +584,11 @@ describe("actions that call other actions, under a pending save", () => {
       </Menu.Root>,
     );
     await flushTasks(2);
-    act(() => screen.getByRole("menuitemcheckbox", { hidden: true }).click());
-    expect(closing).toEqual([]);
-    await act(async () => work.resolve());
+    await act(async () => screen.getByRole("menuitemcheckbox", { hidden: true }).click());
     await flushTasks(2);
-    expect(closing).toEqual([false]);
+    expect(closing).toEqual([true]);
     expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
+    await act(async () => work.resolve());
+    expect(closing).toEqual([true]);
   });
 });

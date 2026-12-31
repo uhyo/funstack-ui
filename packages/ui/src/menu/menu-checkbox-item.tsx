@@ -1,8 +1,6 @@
 "use client";
-import { useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { callAction, chainAction } from "../internal/action/call-action.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -14,7 +12,7 @@ import type {
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { availability, rendersButton, useRender } from "../internal/use-render.js";
-import { closeStackLater, useMenuContext } from "./menu-context.js";
+import { closeStack, useMenuContext } from "./menu-context.js";
 import type { MenuItemProps } from "./menu-item.js";
 import { useMenuItem } from "./use-menu-item.js";
 
@@ -63,7 +61,8 @@ export interface MenuCheckboxItemProps extends Omit<
    */
   checkedChangeAction?: ChangeAction<boolean, MenuCheckboxItemCheckedChangeDetails>;
   /**
-   * Close the whole menu once the change settles. When `false` the menu stays open.
+   * Close the whole menu at the activation, without waiting for the change. When `false` the menu
+   * stays open.
    *
    * @defaultValue `false`
    */
@@ -101,12 +100,6 @@ export function MenuCheckboxItem({
   ...rest
 }: MenuCheckboxItemProps) {
   const menu = useMenuContext("Menu.CheckboxItem");
-  // The close to run after a dispatch's action resolved, keyed by the dispatch's details.
-  const after = useRef(new WeakMap<object, () => void>());
-  // Conventions 2.3, "Action prop means the consumer's": the wrapper that adds the close is the
-  // library's. Uncontrolled with no `checkedChangeAction` the hook gets none (the urgent path)
-  // and the close is requested in the activation itself (menu.md 2.2).
-  const wraps = checked !== undefined || checkedChangeAction !== undefined;
   const { optimistic, pending, dispatch } = useControllableAction<
     boolean,
     MenuCheckboxItemCheckedChangeDetails
@@ -114,18 +107,10 @@ export function MenuCheckboxItem({
     controlled: checked,
     defaultValue: defaultChecked,
     initialValue: false,
-    action: wraps
-      ? (next, details) =>
-          chainAction(
-            // Through `callAction`: a `details.reject()` must skip the close too (conventions
-            // 2.4.1).
-            () =>
-              checkedChangeAction === undefined
-                ? undefined
-                : callAction("Menu.CheckboxItem", details, (d) => checkedChangeAction(next, d)),
-            () => after.current.get(details)?.(),
-          )
-      : undefined,
+    // Conventions 2.3, "Action prop means the consumer's": none without `checkedChangeAction`.
+    action:
+      checkedChangeAction &&
+      ((next, details) => menu.trackAction(checkedChangeAction(next, details)) as Promise<void>),
     consumer: { prop: "checkedChangeAction", action: checkedChangeAction },
     transitionTypes: (next) => transitionTypes("menu", next ? "check" : "uncheck"),
     warn: { component: "Menu.CheckboxItem", prop: "checked" },
@@ -143,12 +128,8 @@ export function MenuCheckboxItem({
     unavailable: avail.unavailable,
     label,
     activate: (event) => {
-      const details = createActionDetails(event, { reason: "activate" as const });
-      const close = closeOnActivate ? closeStackLater(menu, event) : undefined;
-      if (close !== undefined && wraps) after.current.set(details, close);
-      dispatch(!optimistic, details);
-      // The urgent path: nothing to wait for, so the close follows the dispatch in the event.
-      if (!wraps) close?.();
+      dispatch(!optimistic, createActionDetails(event, { reason: "activate" as const }));
+      if (closeOnActivate) closeStack(menu, event);
     },
   });
 

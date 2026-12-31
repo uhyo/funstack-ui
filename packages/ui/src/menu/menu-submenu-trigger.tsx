@@ -160,6 +160,7 @@ export function MenuSubmenuTrigger({
     ref: triggerRef,
   } = usePopoverTrigger(menu.popover, {
     part: "Menu.SubmenuTrigger",
+    actionPending: menu.itemsPending,
     ...avail,
     render,
     submenuItem: true,
