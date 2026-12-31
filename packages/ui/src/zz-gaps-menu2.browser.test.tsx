@@ -46,7 +46,10 @@ it("gap 2: content kept mounted, the item is still pending and ignores a press w
   await userEvent.click(q("[data-testid=trigger]"));
   await sleep(150);
   const item = q("[data-testid=move]");
-  const seen = { pending: item.hasAttribute("data-pending"), aria: item.getAttribute("aria-disabled") };
+  const seen = {
+    pending: item.hasAttribute("data-pending"),
+    aria: item.getAttribute("aria-disabled"),
+  };
   item.click();
   await sleep(50);
   const afterClick = calls.length;

@@ -93,7 +93,10 @@ it("gaps: a form around Tabs, fields of a hidden panel", async () => {
   await sleep(500);
   await userEvent.click(host.querySelector("button[type=reset]") as HTMLElement);
   await sleep(200);
-  const whileHidden = { title: q("[data-testid=title]").value, check: [...new FormData(host.querySelector("form")!).keys()].join(",") };
+  const whileHidden = {
+    title: q("[data-testid=title]").value,
+    check: [...new FormData(host.querySelector("form")!).keys()].join(","),
+  };
   await userEvent.click(tab(0));
   await sleep(200);
   const reset = {
@@ -123,7 +126,14 @@ it("gaps: a form around Tabs, fields of a hidden panel", async () => {
     },
     // A reset while hidden reaches a library control when its panel shows again.
     whileHidden: { check: "code,req,inb", title: "typed" },
-    reset: { code: "", req: "", title: "saved", titleUnsaved: false, codeError: null, custom: false },
+    reset: {
+      code: "",
+      req: "",
+      title: "saved",
+      titleUnsaved: false,
+      codeError: null,
+      custom: false,
+    },
   });
 });
 

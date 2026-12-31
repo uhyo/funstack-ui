@@ -231,7 +231,8 @@ export function TabsRoot({
         form === null
           ? control
           : [...form.elements].find(
-              (el) => (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).validity.valid,
+              (el) =>
+                (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).validity.valid,
             );
       // An outer hidden panel hides the first control too: then this Root's panel holds it.
       if (first !== control && !(first instanceof Element && panel.contains(first))) return;
