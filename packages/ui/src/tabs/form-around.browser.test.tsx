@@ -16,7 +16,7 @@ import {
   useTransition,
 } from "react";
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveActEnvironment, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
@@ -430,6 +430,20 @@ describe.each(kinds)("%s", (kind) => {
     await mount(<Record kind={kind} />);
     pressSave();
     await posted({ id: "1", a: "a1", b: "b" });
+  });
+
+  it("another `key`: the new fields, in the task of the commit", async () => {
+    let again!: () => void;
+    function App() {
+      const [key, setKey] = useState(0);
+      again = () => flushSync(() => setKey((k) => k + 1));
+      return <Record key={key} kind={kind} field={() => <input name="a" defaultValue="new" />} />;
+    }
+    render(<App />);
+    document.querySelector<HTMLInputElement>("[name=a]")!.value = "typed";
+    again();
+    pressSave();
+    await posted({ id: "1", a: "new", b: "b" });
   });
 
   it("a value from an external store", async () => {
