@@ -27593,3 +27593,20 @@ Product-owner decision; corrects the "Known limit" of the entry "Tabs keeps a vi
   `FormData` a microtask later; default panel gone, `keepMounted` panel back with defaults; a controlled value and a
   changed `defaultValue`; a cancelled reset; a form inside a panel resets nothing else; nested Tabs; an action pending
   in a dropped panel reports its failure; no `flushSync` warning from React's own reset.
+
+## 2026-12-31: coming back to a kept panel during a pending action
+
+Changed: `components/tabs.md` 5.4, new 5.7. Found by the Menu's developer (a hidden `<Activity>` with a pending transition
+inside is not revealed); measured for Tabs on `dev/gaps` (`zz-gaps-pending`, `zz-gaps-activity`, Chromium and Firefox).
+
+- **Tabs is not hit in the usual case**, an action started in the visible panel: 14 of 14 rows back in one frame. The
+  Root's own transition at every dispatch is what protects it: in React alone the same reveal waited for the action
+  (8 of 8), and was immediate with a visible sibling's transition update (4 of 4).
+- **Hit**: an action that starts while its panel is hidden (a timer): the return waited about 1300 ms of a 1500 ms action,
+  for a `useTransition` and for a library Button, default and `keepMounted`. Rule 2 of 5.7 covers the library's actions;
+  the app's own remain, with a held switch as the outcome.
+- **The cause is read from React's source and fits every row**; it was not confirmed with a debugger.
+- **`<Activity>` stays** (the user's wish). The alternative, a panel rendered normally and hidden by an attribute while
+  something in it is pending, cannot see the app's own transitions either, and would run the hidden panel's effects.
+- Rows: per kind of pending state, back to the panel during the action, in default and `keepMounted`; a library action
+  started by a timer while hidden (after rule 2: immediate); an app transition started by a timer: held, nothing blank.

@@ -435,7 +435,7 @@ rule of the part named):
 | Server errors by name | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
 | First-error focus after a settle | a hidden control is revealed first (5.5) | focused |
 | Form reset (also React's own after a successful action, and `autoReset`) | the hidden panels are dropped and start again (5.6): no control in them posts what it held | every control at its default |
-| An action pending in the panel | goes on; a failure is reported as usual (conventions 2.4) | its result is on screen |
+| An action pending in the panel | goes on; a failure is reported as usual (conventions 2.4) | its result is on screen; the panel shows at once if the action started while it was visible, and one case waits (5.7) |
 | A TextField left by the click on another tab | commits at the blur, as on any blur; a refusal that arrives after the panel was hidden keeps the draft (conventions 2.4.2 rule 5) | the draft, `data-unsaved`, and the Field's message |
 
 ### 5.5 A submission attempt shows the invalid control
@@ -500,6 +500,39 @@ resets what its controls cannot:
 6. **Not covered**: a control tied to a form by the `form` attribute from outside it, and
    content a consumer hides with their own `<Activity>`. There the control hears the reset
    when it is shown again (`internal-hooks.md` 3.8 rule 11) and posts its old value until then.
+
+### 5.7 Coming back while an action in the panel is pending
+
+React does not reveal a hidden `<Activity>` once the lane of a pending async action has been
+rendered through it. A hidden Offscreen that is rendered in lanes L notes them and defers its
+children; the reveal renders the children in its own lanes plus the noted ones; and a state
+hook that then applies an update of the pending action's lane throws the action's thenable
+(React 19.3, `updateOffscreenComponent` and `updateReducerImpl`). The reveal waits for the
+action, whatever its priority (measured with `flushSync`).
+
+The action's lane cannot pass the hidden panel while something visible holds an update of
+that lane, because the render of the lane suspends there. Two rules give Tabs that:
+
+1. **Every dispatch runs the Root's own transition**, on all three paths (conventions 2.3).
+   While an async action is pending React puts every transition in that action's lane, so
+   the switch that hides the panel leaves such an update on the Root. Measured for an action
+   started in the visible panel (`useTransition`, `useOptimistic`, `useActionState`, a
+   `<form action>`, the app's own `startTransition`, a library Button), default and
+   `keepMounted`, Chromium and Firefox: back on the panel in one frame, after 300 ms away.
+2. **A library action that starts while its owner is hidden** (a timer, a turn that was
+   waiting) tells the Panel around it, and the Root of that Panel makes a transition update
+   of its own in the same task, as does every Root further out. Not prototyped in the
+   library; in React alone a visible sibling's transition update in the same task made the
+   reveal immediate.
+
+**What remains**: an action of the app's own that starts while its panel is hidden (a
+debounced autosave whose timer fires after the switch). Coming back then waits on the other
+panel, with the Tab selected and `data-pending` on the Root, until the action ends: what a
+switch with a `valueChangeAction` does during any pending action, in every mounting mode.
+Nothing is blank and nothing is lost. `keepMounted={false}` on the panel avoids it.
+
+A switch on the transition path (a `valueChangeAction`, a controlled `value`) is held by a
+pending action as before, kept panel or not.
 
 **The request** of 5.5 is internal: `requestReveal(control, answered)` dispatches a bubbling internal
 event on the control, whose detail a hider **claims**. `Tabs.Root` claims when the control is
