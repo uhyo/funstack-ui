@@ -423,6 +423,12 @@ export function TabsPage() {
           <code>{"keepMounted={false}"}</code> to avoid this.
         </li>
         <li>
+          <strong>Ids and radio names must be unique across the panels that stay mounted.</strong>{" "}
+          If two of them use the same <code>id</code>, a label can focus the wrong input. Native
+          radio buttons of one form with the same <code>name</code> are one group, also in different
+          panels.
+        </li>
+        <li>
           <strong>A popup leaves the screen with its panel.</strong> Which popups come back depends
           on the kind of popup (
           <a href="/components/popover#which-come-back">Which popups come back</a>).
@@ -481,6 +487,59 @@ export function TabsPage() {
           <strong>A reset starts the hidden panels again</strong>, because it unmounts them. This
           includes the reset of a <code>Form.Root</code> after a success. All state in them is lost,
           not only the values of the controls.
+        </li>
+        <li>
+          <strong>
+            A control that is tied to the form by its <code>form</code> attribute is not reset
+          </strong>{" "}
+          while its panel is hidden, if the Tabs is outside that form. It is submitted with its old
+          value until the user comes back to its tab.
+        </li>
+        <li>
+          <strong>
+            <code>keepMounted</code> fields are not in the server HTML.
+          </strong>{" "}
+          If the form must work before hydration, pass <code>{'keepMounted="until-found"'}</code>.
+        </li>
+      </ul>
+      <h4 id="submission-waits">A submission waits for the hidden panels</h4>
+      <p>
+        <strong>React updates a hidden panel later than the rest of the page.</strong> So that the
+        form never sends the fields of the previous record, the Tabs holds a submission until its
+        hidden panels are up to date. Usually this takes less than a tenth of a second. The Tabs and
+        a <code>Form.Root</code> around it have <code>data-pending</code> meanwhile.
+      </p>
+      <ul>
+        <li>
+          <strong>
+            <code>onSubmit</code> and the form's action run a little after the click.
+          </strong>{" "}
+          Further presses during the wait are ignored. If the Tabs has no hidden panel, nothing
+          waits.
+        </li>
+        <li>
+          <strong>A hidden panel that is loading delays the submission</strong> until the data is
+          there. The same is true for an action that is still running in it. To submit without the
+          loading fields, wrap them in a <code>{"<Suspense>"}</code>.
+        </li>
+        <li>
+          <strong>Code that reads the form at another time does not wait.</strong> For example,{" "}
+          <code>new FormData(form)</code> in a click handler can see old values in a hidden panel.
+        </li>
+        <li>
+          <strong>An external store does not update a hidden panel.</strong> If a field shows a
+          value from a state library such as one built on <code>useSyncExternalStore</code>, read
+          the store above the Tabs and pass the value down. Otherwise the form sends the value from
+          when the panel was hidden.
+        </li>
+        <li>
+          <strong>
+            A <code>required</code> field that was empty in the previous record can refuse the first
+            Save
+          </strong>{" "}
+          right after the record changes. Its tab opens, and the next Save works. With{" "}
+          <code>{"key={record.id}"}</code> on the form, every panel starts again for a new record,
+          and this does not happen.
         </li>
       </ul>
     </DocPage>
