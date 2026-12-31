@@ -188,7 +188,7 @@ export function TabsPage() {
             name: "keepMounted",
             type: 'boolean | "until-found"',
             description:
-              'What happens to the panel while its tab is not selected. Without this prop, the panel is mounted when its tab is first selected, and then stays mounted in a hidden `<Activity>`, with its state ([Panels keep their content](#kept-panels)). With `true`, it is also mounted before its tab is selected, and it is in the server HTML. With `false`, it is unmounted each time. With `"until-found"`, it is in the server HTML, its effects stay active, and the browser\'s find-in-page can select its tab.',
+              'What happens to the panel while its tab is not selected. Without this prop, the panel is mounted when its tab is first selected, and then stays mounted, with its state. It is hidden in an `<Activity>`, or in a form with the `hidden` attribute ([Panels keep their content](#kept-panels)). With `true`, it is also mounted before its tab is selected, and it is in the server HTML. With `false`, it is unmounted each time. With `"until-found"`, it is in the server HTML, its effects stay active, and the browser\'s find-in-page can select its tab.',
           },
           {
             name: "transition",
@@ -407,6 +407,8 @@ export function TabsPage() {
             A <code>{"<video>"}</code> goes on playing.
           </strong>{" "}
           Pause it in the cleanup of a layout effect, or pass <code>{"keepMounted={false}"}</code>.
+          In a form, that cleanup does not run when the tab is left, so only{" "}
+          <code>{"keepMounted={false}"}</code> works there.
         </li>
         <li>
           <strong>The server HTML has the selected panel</strong>, and every panel with{" "}
@@ -551,13 +553,26 @@ export function TabsPage() {
         </li>
         <li>
           <strong>Effects keep running</strong> in the panels the user has left: timers,
-          subscriptions and observers.
+          subscriptions and observers. Their cleanups do not run when the tab is left.
+        </li>
+        <li>
+          <strong>Effects do not run again when the user comes back.</strong> For example, a chart
+          that measures itself in an effect when it mounts gets the width 0 in a hidden panel, and
+          it keeps that width.
         </li>
         <li>
           <strong>Loading.</strong> A hidden panel that starts to load, for example for a new record
           id, is shown content to React. In an ordinary update, the nearest{" "}
           <code>{"<Suspense>"}</code> fallback replaces what it wraps, which can be the whole page.
           In a transition, the page stays as it is until every visited panel has its data.
+        </li>
+        <li>
+          <strong>
+            Without any <code>{"<Suspense>"}</code>, the page freezes while the panel loads
+          </strong>{" "}
+          if it started to load in an ordinary update. Text that the user types into a visible
+          controlled field meanwhile can be lost. The same happens at the first load with a{" "}
+          <code>keepMounted</code> panel that loads.
         </li>
         <li>
           <strong>Loading on the server.</strong> A <code>keepMounted</code> panel that loads holds
@@ -584,7 +599,11 @@ export function TabsPage() {
           <code>{"<Suspense>"}</code>. The second also helps on the server.
         </li>
         <li>
-          Pass <code>{"keepMounted={false}"}</code> to a heavy panel without fields.
+          Pass <code>{"keepMounted={false}"}</code> to a panel without fields if it is heavy, plays
+          a video or measures itself.
+        </li>
+        <li>
+          Measure with a <code>ResizeObserver</code>, which also reports when the panel is shown.
         </li>
         <li>
           Put a <code>Toast.Viewport</code> outside the Tabs.

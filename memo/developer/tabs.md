@@ -74,11 +74,13 @@ Implementation of `design/components/tabs.md` on branch `worktree-agent-a7c499e7
 
 ## Hidden Fields and pending actions in kept panels (2026-12-31)
 
-- `useHiddenSlot`, `useMounted` and rule 11 of `useFormOwnerEvent` depend on undocumented React behaviour: an insertion
-  effect's cleanup runs at the unmount only, not when `<Activity>` hides. At an unmount of visible content the insertion
-  cleanup runs before the layout cleanup. Pinned in `field/use-hidden-slot.test.tsx`; look there first after a React
-  upgrade.
-- A `keepMounted` panel that was never visited has no refs and no layout effects, but insertion effects run and its DOM is
-  in the form. A Field finds itself by `data-fsui-unseen`.
+- `useMounted`, `useFormOwnerEvent` (rule 11) and the custom validity of a Field depend on undocumented React behaviour:
+  an insertion effect's cleanup runs at the unmount only, not when `<Activity>` hides. At an unmount of visible content the
+  insertion cleanup runs before the layout cleanup. Pinned in `internal/insertion-effect.test.tsx`; look there first after
+  a React upgrade.
+- Tabs in a form hides its panels with `hidden` (tabs.md 5.4): refs, effects and Fields in them are live, also in a
+  `keepMounted` panel that was never visited.
+- `act` around a change holds back a deferred render while a transition is pending (a Slider drag): a Collapsible does not
+  close in such a row. Change state outside `act`.
 - A row that types right after a hide must yield first: the mount's microtask otherwise does the work under test.
 - Settle an async action before its hidden `<Activity>` is unmounted (#331).

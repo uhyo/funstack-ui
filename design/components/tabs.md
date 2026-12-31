@@ -241,9 +241,10 @@ export interface TabsPanelProps<V extends string = string>
    * What happens while this panel is not the committed selection.
    * - absent (default): not rendered until the panel is first selected; after that it stays
    *   mounted inside `<Activity mode="hidden">`: DOM and state are preserved, effects are stopped.
+   *   In a form it is hidden by the `hidden` attribute instead, and its effects run (5.4).
    * - `false`: the panel is not rendered, and its state is lost when it is deselected.
-   * - `true`: as the default, and also rendered before its first selection: the content is
-   *   pre-rendered at low priority. Not part of server-rendered HTML.
+   * - `true`: as the default, and also rendered before its first selection and in
+   *   server-rendered HTML.
    * - `"until-found"`: rendered with `hidden="until-found"`: DOM, state and effects stay live,
    *   the content is in server-rendered HTML, and find-in-page or a text fragment selects the tab.
    */
@@ -436,9 +437,9 @@ window is as long as the action takes, which for a sync action is one render.
 Before hydration a server-rendered `"until-found"` panel is `display: none`, not
 `content-visibility: hidden`, so find-in-page does not reach it until the page is interactive.
 
-SSR note for `keepMounted`: because a hidden `<Activity>` emits no HTML, an inactive
-`keepMounted` panel is client-rendered after hydration at low priority. Consumers who need
-inactive panel content in the HTML (SEO, no-JS reading) use `"until-found"`.
+SSR note for `keepMounted`: an inactive `keepMounted` panel is in the HTML too, hidden the plain
+way until the Tabs has hydrated (5.4 point 4). Only `"until-found"` content can also be found by
+find-in-page.
 
 ### 5.4 Tabs in a form: panels hidden the plain way
 
@@ -528,15 +529,20 @@ page.
   Measured: a keystroke in a field whose state is above a Tabs with 1 / 2 / 3 / 4 visited
   panels of 30 ms each commits after 33 / 63 / 94 / 124 ms, against 3 ms outside a form.
 - **Effects keep running** in the panels the user has left: timers, subscriptions, observers,
-  a playing `<video>`.
+  a playing `<video>`. Nor do they run again on return: content that measures itself in a mount
+  effect gets width 0 in a hidden panel and keeps it, and a cleanup that pauses a video does not
+  run.
 - **Loading.** A hidden panel that starts to load (a new record id) is shown content to React:
   in an ordinary update the nearest `<Suspense>` fallback replaces what it wraps, which can be
   the whole page; in a transition the page stays as it is until every visited panel has its
-  data. On the server a `keepMounted` panel that loads holds the page, the visible tab
+  data. With no boundary at all, an ordinary update freezes the page until then, and text typed
+  meanwhile into a visible controlled field can be lost; the same at the first load with a
+  `keepMounted` panel that loads. On the server a `keepMounted` panel that loads holds the page, the visible tab
   included, until its data is there.
 - **Remedies**: keep the state that changes while typing inside the panel that shows it;
   wrap heavy panel content in `memo`; change records in a transition, or give a panel that
-  loads its own `<Suspense>` (on the server too); `keepMounted={false}` for a heavy panel without fields; a
+  loads its own `<Suspense>` (on the server too); `keepMounted={false}` for a panel without fields
+  that is heavy, plays a video or measures itself; a `ResizeObserver` for measuring; a
   `Toast.Viewport` belongs outside the Tabs.
 
 **Not covered:**

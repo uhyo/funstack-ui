@@ -27902,3 +27902,21 @@ file list; `components/tabs.md` 5.4 points 2 and 4 (wording), 5.5 point 5, 5.8 (
   event. Save then did nothing that the user could see, although a visible field was invalid too.
 - Rows: `slider.browser.test.tsx`, `number-field.browser.test.tsx`, `kept-panel.browser.test.tsx` (the gesture rows now
   also in a form), `form-around.browser.test.tsx`.
+
+## 2027-01-01: hidden content does not speak; two more costs of Tabs in a form
+
+From the full review. Changed: `conventions.md` 8 (`announce()`), `components/tabs.md` 3 (`keepMounted`), 5.3 (SSR note),
+5.4 (the price).
+
+- **`announce()` is silent for an element that is not on screen.** Found with an open Combobox in a never-shown
+  `keepMounted` panel of a form: it said "2 results" while the user typed in another tab. The check is in the shared function,
+  so it covers every part; Toast speaks on the document and is not covered. `checkVisibility()` is `false` for
+  `display: contents`, which apps put on a `<form>`: there the parent decides. A Combobox remembers a count only when it was
+  spoken, so it says the count once its tab is selected.
+- **Breaking, for the release notes** (adds to the entry "Tabs in a form, as built"): in a form around the Tabs,
+  - **effects do not run again when the user comes back to a tab, and cleanups do not run when it is left.** Content that
+    measures itself when it mounts gets width 0 in a hidden panel: use a `ResizeObserver`, or `keepMounted={false}` for a panel
+    without fields. The same prop stops a `<video>`.
+  - **a hidden panel that loads needs a `<Suspense>` inside it, or a transition.** Without any `<Suspense>`, an ordinary
+    update that makes it load freezes the page until the data is there, and text typed meanwhile into a visible
+    controlled field can be lost. The same happens at the first load with a `keepMounted` panel that loads.
