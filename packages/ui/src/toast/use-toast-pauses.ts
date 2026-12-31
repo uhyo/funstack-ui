@@ -78,6 +78,10 @@ export function useToastPauses(syncTimers: () => void): ToastPauses {
         doc.removeEventListener("visibilitychange", onVisibility);
         view.removeEventListener("blur", onWindowBlur);
         view.removeEventListener("focus", onWindowFocus);
+        // Hidden by an `<Activity>` (tabs.md 5.7): no `pointerleave` or `blur` may follow. A pointer
+        // still over the region enters it again on its next move.
+        sources.current.hover = false;
+        sources.current.focus = false;
       };
     },
     [setPauseRef],

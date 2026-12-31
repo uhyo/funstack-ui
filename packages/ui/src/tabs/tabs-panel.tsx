@@ -1,5 +1,5 @@
 "use client";
-import { Activity, use, useLayoutEffect } from "react";
+import { Activity, use, useLayoutEffect, useState } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
@@ -9,7 +9,7 @@ import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
-import { TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
+import { TabsPanelDropContext, TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
@@ -44,14 +44,18 @@ export interface TabsPanelProps<V extends string = string> extends Omit<
   value: V;
   /**
    * What happens while this panel is not the committed selection.
-   * - `false` (default): the panel is not rendered.
-   * - `true`: rendered inside `<Activity mode="hidden">`: DOM and state are preserved, effects
-   *   are stopped, content is pre-rendered at low priority. Not part of server-rendered HTML.
+   * - absent (default): the panel is not rendered until it is first selected. From then on it
+   *   stays mounted, hidden by `<Activity mode="hidden">`: DOM and state are preserved, effects
+   *   are stopped.
+   * - `false`: the panel is not rendered, and its state is lost when another tab is selected.
+   * - `true`: as the default, and also rendered before its first selection, at low priority. Not
+   *   part of server-rendered HTML.
    * - `"until-found"`: rendered with `hidden="until-found"`: DOM, state and effects stay live,
    *   the content is in server-rendered HTML, and find-in-page or a text fragment selects the
    *   tab (`details.reason === "platform"`).
    *
-   * @defaultValue `false`
+   * In a form, the controls of every mounted panel are validated and submitted. A reset of the
+   * form starts the panels hidden by `<Activity>` again.
    */
   keepMounted?: boolean | "until-found";
   /**
@@ -94,22 +98,28 @@ export interface TabsPanelProps<V extends string = string> extends Omit<
 export function TabsPanel<V extends {} = string>(props: TabsPanelProps<V & string>): ReactNode;
 export function TabsPanel(props: TabsPanelProps) {
   const ctx = useTabsContext("Tabs.Panel");
-  const { value, keepMounted = false } = props;
+  const { value, keepMounted } = props;
   const selected = ctx.deferred === value;
+  const dropping = use(TabsPanelDropContext) && !selected;
+  /** Selected once, and not dropped since: the default Panel stays mounted. */
+  const [visited, setVisited] = useState(selected);
+  if (selected && !visited) setVisited(true);
+  if (dropping && visited) setVisited(false);
 
+  if (keepMounted === "until-found") {
+    return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
+  }
   if (keepMounted === false) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
   }
-  if (keepMounted === true) {
-    // The mode only changes when `deferred` does, i.e. in the Root's transition or in the
-    // deferred render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
-    return (
-      <Activity mode={selected ? "visible" : "hidden"}>
-        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
-      </Activity>
-    );
-  }
-  return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
+  if (dropping || !(selected || visited || keepMounted === true)) return null;
+  // The mode only changes when `deferred` does, i.e. in the Root's transition or in the deferred
+  // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
+  return (
+    <Activity mode={selected ? "visible" : "hidden"}>
+      <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+    </Activity>
+  );
 }
 
 TabsPanel.displayName = "TabsPanel";

@@ -27542,3 +27542,25 @@ Product-owner decision; corrects the "Known limit" of the entry "Tabs keeps a vi
   `FormData` a microtask later; default panel gone, `keepMounted` panel back with defaults; a controlled value and a
   changed `defaultValue`; a cancelled reset; a form inside a panel resets nothing else; nested Tabs; an action pending
   in a dropped panel reports its failure; no `flushSync` warning from React's own reset.
+
+## 2026-12-31: Tabs keeps a visited panel, as built
+
+Changed: `components/tabs.md` 5.5 (the request, a refusal), new 5.7, the order of 5.3 to 5.6; `internal-hooks.md` 3.4
+(`onReject`'s `mounted`), 3.8 rule 11 and new rule 12, the 9.1 file listing. Rows: `tabs-form.browser.test.tsx`,
+`kept-panel.browser.test.tsx`, `kept-panel.test.tsx`.
+
+- **Rule 11's mechanism.** Built with a listener per hidden control on its own form instead of a counter per event type on
+  the document, and for `reset` only: a replayed `submit` or `input` released a server error, which then did not block.
+- **`mounted` replaces `connected`** in a refusal: a draft refused while hidden is kept. `useConnected` stays the test for
+  rethrowing an `onError`'s throw.
+- **Mount reconciliation once per mount.** At a reveal it read a kept draft as a platform change and saved it again.
+- **A settle missed while hidden** is counted at the reveal: the same server error, answered again after an edit, was not
+  shown.
+- **The Form's request**: only for a control whose value has not changed since it was sent; `done(false)` for a refusal, so
+  that the Form can focus an error on screen.
+- **Audit of the parts in a hidden panel** (real `display: none`, Chromium and Firefox). Unchanged on return: every value
+  part, Listbox, Tree and Grid with their active item, Combobox and MultiSelect. Three found stuck and fixed: a Slider drag
+  (`data-dragging` for ever, nothing saved), a held NumberField button (stepped value never saved), a `Toast.Viewport`
+  paused by the pointer (its toasts never left).
+- **Known limit**: `form.checkValidity()` in a script, after an earlier attempt, matches `:user-invalid` and can select a
+  tab (the limit of `field-form.md` 2.5).

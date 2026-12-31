@@ -1,0 +1,889 @@
+// A form around Tabs in real engines (design/components/tabs.md 5.4 to 5.6): what the controls of
+// a hidden panel do, the submission attempt that finds one invalid, and the reset. Real `display:
+// none` and real validation, so no jsdom.
+import { act, render, screen } from "@testing-library/react";
+import { startTransition, StrictMode, useActionState, useState } from "react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { quietPeriod, settle, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import {
+  deferred,
+  errorProbe,
+  expectReported,
+  ErrorWatch,
+  silenceErrors,
+} from "../__tests__/helpers.js";
+import { Checkbox } from "../checkbox/index.js";
+import { CheckboxGroup } from "../checkbox-group/index.js";
+import { Combobox } from "../combobox/index.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
+import type { FormErrors } from "../form/index.js";
+import { MultiSelect } from "../multi-select/index.js";
+import { NumberField } from "../number-field/index.js";
+import { Select } from "../select/index.js";
+import { Slider } from "../slider/index.js";
+import { TextField } from "../text-field/index.js";
+import { Tabs } from "./index.js";
+import type { TabsPanelProps, TabsRootProps } from "./index.js";
+
+const tab = (name: string) => screen.getByRole("tab", { name, hidden: true });
+const selected = (name: string) => tab(name).getAttribute("aria-selected") === "true";
+const byId = <E extends HTMLElement = HTMLInputElement>(id: string) =>
+  document.querySelector<E>(`[data-testid="${id}"]`)!;
+const form = () => document.querySelector("form")!;
+const entries = () => Object.fromEntries(new FormData(form())) as Record<string, string>;
+const go = async (name: string) => {
+  await user.click(tab(name));
+  await settle(() => expect(tab(name).getAttribute("aria-controls")).not.toBeNull());
+};
+const retype = async (id: string, text: string) => {
+  await user.click(byId(id));
+  await user.clear(byId(id));
+  await user.keyboard(text);
+};
+
+/** Tabs named after the keys of `panels`, the first selected. */
+function Sections({
+  panels,
+  keepMounted,
+  ...rest
+}: {
+  panels: Record<string, ReactNode>;
+  keepMounted?: TabsPanelProps["keepMounted"];
+} & TabsRootProps) {
+  const names = Object.keys(panels);
+  return (
+    <Tabs.Root {...(rest.value === undefined && { defaultValue: names[0] })} {...rest}>
+      <Tabs.List aria-label={names.join(" ")}>
+        {names.map((name) => (
+          <Tabs.Tab key={name} value={name}>
+            {name}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      {names.map((name) => (
+        <Tabs.Panel key={name} value={name} keepMounted={keepMounted}>
+          {panels[name]}
+        </Tabs.Panel>
+      ))}
+    </Tabs.Root>
+  );
+}
+
+/** A `<form>` that records what it posts. */
+function Around({ children, posts }: { children: ReactNode; posts?: Record<string, string>[] }) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        posts?.push(entries());
+      }}
+    >
+      {children}
+    </form>
+  );
+}
+
+function CodeField() {
+  return (
+    <Field.Root name="code" validate={(v) => (v === "bad" ? "Not this one" : null)}>
+      <Field.Label>code</Field.Label>
+      <Field.Control data-testid="code" />
+      <Field.Error data-testid="code-error" />
+    </Field.Root>
+  );
+}
+
+// Firefox keeps the bubble of a native report over the next row's page, where it swallows a click,
+// unless its control loses the focus first.
+afterEach(() => (document.activeElement as HTMLElement | null)?.blur());
+
+const save = <button type="submit">Save</button>;
+const submit = () => user.click(screen.getByRole("button", { name: "Save" }));
+
+describe("a submission from another tab", () => {
+  it("posts the fields of every visited panel, and of no other", async () => {
+    const posts: Record<string, string>[] = [];
+    render(
+      <Around posts={posts}>
+        <Sections
+          panels={{
+            A: <input name="a" data-testid="a" />,
+            B: (
+              <>
+                <input name="b" defaultValue="2" />
+                {save}
+              </>
+            ),
+            C: <input name="c" defaultValue="3" />,
+          }}
+        />
+      </Around>,
+    );
+    await user.type(byId("a"), "1");
+    await go("B");
+    await submit();
+    expect(posts).toEqual([{ a: "1", b: "2" }]);
+  });
+
+  it("a `validate` error in a hidden panel blocks, shows its tab, its message and gets the focus", async () => {
+    const posts: Record<string, string>[] = [];
+    const onChange = vi.fn();
+    render(
+      <Around posts={posts}>
+        <Sections valueChangeAction={onChange} panels={{ A: <CodeField />, B: save }} />
+      </Around>,
+    );
+    await user.type(byId("code"), "bad");
+    await go("B");
+    expect(byId("code").validity.customError).toBe(true);
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("code")));
+    expect(posts).toEqual([]);
+    expect(selected("A")).toBe(true);
+    expect(byId("code-error").textContent).toBe("Not this one");
+    expect(onChange).toHaveBeenLastCalledWith("A", expect.objectContaining({ reason: "platform" }));
+    expect(onChange.mock.lastCall![1].event.type).toBe("invalid");
+
+    // Corrected, the form goes out from tab B.
+    await retype("code", "good");
+    await go("B");
+    await submit();
+    expect(posts).toEqual([{ code: "good" }]);
+    expect(selected("B")).toBe(true);
+  });
+
+  it("a native control without a Field: its tab, the focus, and the platform's own report", async () => {
+    render(
+      <Around>
+        <Sections panels={{ A: <input name="a" data-testid="a" required />, B: save }} />
+      </Around>,
+    );
+    await go("B");
+    const reports: boolean[] = [];
+    byId("a").addEventListener("invalid", (event) => reports.push(event.defaultPrevented));
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+    // The attempt, and the report once it can be seen.
+    expect(reports).toEqual([false, false]);
+  });
+
+  it.each(["{Enter}", "requestSubmit()"])("the attempt by %s", async (how) => {
+    render(
+      <Around>
+        <Sections
+          panels={{
+            A: <input name="a" data-testid="a" required />,
+            B: (
+              <>
+                <input name="b" data-testid="b" />
+                {save}
+              </>
+            ),
+          }}
+        />
+      </Around>,
+    );
+    await go("B");
+    await user.click(byId("b"));
+    if (how === "{Enter}") await user.keyboard(how);
+    else await act(async () => form().requestSubmit());
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+  });
+
+  it("`checkValidity()` selects nothing", async () => {
+    const onChange = vi.fn();
+    render(
+      <Around>
+        <Sections
+          valueChangeAction={onChange}
+          panels={{ A: <input name="a" required />, B: save }}
+        />
+      </Around>,
+    );
+    await go("B");
+    onChange.mockClear();
+    act(() => expect(form().checkValidity()).toBe(false));
+    await act(() => quietPeriod(100, "a tab is selected"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(selected("B")).toBe(true);
+  });
+
+  it("several invalid: the first in document order, also before one that is on screen", async () => {
+    const onChange = vi.fn();
+    render(
+      <Around>
+        <Sections
+          valueChangeAction={onChange}
+          panels={{
+            A: <CodeField />,
+            B: <input name="b" required />,
+            C: (
+              <>
+                <Field.Root name="c">
+                  <Field.Label>c</Field.Label>
+                  <Field.Control data-testid="c" required />
+                  <Field.Error data-testid="c-error" />
+                </Field.Root>
+                {save}
+              </>
+            ),
+          }}
+        />
+      </Around>,
+    );
+    await user.type(byId("code"), "bad");
+    await go("B");
+    await go("C");
+    onChange.mockClear();
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("code")));
+    await act(() => quietPeriod(100, "another tab is selected"));
+    expect(onChange.mock.calls.map(([next]) => next)).toEqual(["A"]);
+    // The one that was on screen has its message too.
+    await go("C");
+    expect(byId("c-error").textContent).not.toBe("");
+  });
+
+  it("an invalid control before the Tabs keeps the focus and the tab", async () => {
+    render(
+      <Around>
+        <input data-testid="first" required />
+        <Sections panels={{ A: <input name="a" required />, B: save }} />
+      </Around>,
+    );
+    await go("B");
+    await submit();
+    await act(() => quietPeriod(100, "a tab is selected"));
+    expect(document.activeElement).toBe(byId("first"));
+    expect(selected("B")).toBe(true);
+  });
+
+  it.each([undefined, "until-found"] as const)(
+    "nested Tabs, keepMounted=%s: from the outside in",
+    async (keepMounted) => {
+      render(
+        <Around>
+          <Sections
+            keepMounted={keepMounted}
+            panels={{
+              A: (
+                <Sections
+                  keepMounted={keepMounted}
+                  panels={{ A1: <p>1</p>, A2: <input data-testid="a2" required /> }}
+                />
+              ),
+              B: <input required />,
+              C: save,
+            }}
+          />
+        </Around>,
+      );
+      for (const name of ["A2", "A1", "B", "C"]) await go(name);
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("a2")));
+      expect([selected("A"), selected("A2")]).toEqual([true, true]);
+    },
+  );
+
+  it("a panel that suspends when it is shown again: reported when it is on screen", async () => {
+    const pending = deferred();
+    render(
+      <Around>
+        <Sections
+          valueChangeAction={(next) => (next === "A" ? pending.promise : undefined)}
+          panels={{ A: <input data-testid="a" required />, B: save }}
+        />
+      </Around>,
+    );
+    await go("B");
+    await submit();
+    await act(() => quietPeriod(50, "the control is focused while its panel is hidden"));
+    expect(selected("A")).toBe(true);
+    expect(document.activeElement).not.toBe(byId("a"));
+    await act(async () => pending.resolve());
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+  });
+
+  it.each(["a parent that does not follow", "details.reject()"])(
+    "refused by %s: no focus move, and the next attempt asks again",
+    async (how) => {
+      let refuse = true;
+      const asked: string[] = [];
+      function App() {
+        const [value, setValue] = useState("A");
+        return (
+          <Around>
+            <Sections
+              value={value}
+              valueChangeAction={async (next, details) => {
+                asked.push(next);
+                if (!refuse || next === "B") startTransition(() => setValue(next));
+                else if (how === "details.reject()") details.reject();
+              }}
+              panels={{ A: <input data-testid="a" required />, B: save }}
+            />
+          </Around>
+        );
+      }
+      render(<App />);
+      await go("B");
+      await submit();
+      await settle(() => expect(selected("B")).toBe(true));
+      await act(() => quietPeriod(100, "the control is reported"));
+      expect(asked).toEqual(["B", "A"]);
+      expect(document.activeElement).not.toBe(byId("a"));
+      // The user goes back by hand: nothing is left of the request.
+      refuse = false;
+      await go("A");
+      await act(() => quietPeriod(50, "the control is reported"));
+      expect(document.activeElement).toBe(tab("A"));
+      await go("B");
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("a")));
+    },
+  );
+
+  it.each<[string, ReactNode, () => Element | null]>([
+    [
+      "Checkbox",
+      <Checkbox key="c" required aria-label="x" />,
+      () => screen.queryByRole("checkbox", { name: "x" }),
+    ],
+    [
+      "CheckboxGroup",
+      <CheckboxGroup.Root key="c" required name="g">
+        <CheckboxGroup.Item value="1" aria-label="one" />
+        <CheckboxGroup.Item value="2" aria-label="two" />
+      </CheckboxGroup.Root>,
+      () => screen.queryByRole("checkbox", { name: "one" }),
+    ],
+    [
+      "Select",
+      <Select.Root key="s" required aria-label="x">
+        <Select.Option value="">none</Select.Option>
+        <Select.Option value="1">1</Select.Option>
+      </Select.Root>,
+      () => screen.queryByRole("combobox", { name: "x" }),
+    ],
+    [
+      "NumberField",
+      <NumberField.Root key="n" name="n" required>
+        <NumberField.Input aria-label="x" />
+      </NumberField.Root>,
+      () => screen.queryByRole("textbox", { name: "x" }),
+    ],
+    [
+      "MultiSelect",
+      <MultiSelect.Root key="m" name="m" required>
+        <MultiSelect.Trigger aria-label="x">pick</MultiSelect.Trigger>
+        <MultiSelect.Popup>
+          <MultiSelect.List aria-label="x list">
+            <MultiSelect.Option value="1">1</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>,
+      () => screen.queryByRole("combobox", { name: /x/ }),
+    ],
+    [
+      "Combobox",
+      <Combobox.Root key="b" name="b">
+        <Combobox.Input aria-label="x" required />
+        <Combobox.Popup>
+          <Combobox.List aria-label="x list">
+            <Combobox.Option value="1">1</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+      () => screen.queryByRole("combobox", { name: "x" }),
+    ],
+  ])("%s in a Field: the control the user sees gets the focus", async (_name, control, target) => {
+    render(
+      <Around>
+        <Sections
+          panels={{
+            A: (
+              <Field.Root name="x">
+                {control}
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            ),
+            B: save,
+          }}
+        />
+      </Around>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => {
+      expect(target()).not.toBeNull();
+      expect(document.activeElement).toBe(target());
+      expect(byId("error")?.textContent ?? "").not.toBe("");
+    });
+  });
+
+  it("StrictMode, and with `transition` on the panels", async () => {
+    render(
+      <StrictMode>
+        <Around>
+          <Tabs.Root defaultValue="A">
+            <Tabs.List aria-label="t">
+              <Tabs.Tab value="A">A</Tabs.Tab>
+              <Tabs.Tab value="B">B</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="A" transition="fade">
+              <CodeField />
+            </Tabs.Panel>
+            <Tabs.Panel value="B" transition="fade">
+              {save}
+            </Tabs.Panel>
+          </Tabs.Root>
+        </Around>
+      </StrictMode>,
+    );
+    await user.type(byId("code"), "bad");
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("code")));
+    await settle(() => expect(byId("code-error").textContent).toBe("Not this one"));
+  });
+});
+
+describe("server errors", () => {
+  interface State {
+    readonly errors: FormErrors;
+  }
+  function Server({
+    answers,
+    children,
+    delay = 30,
+  }: {
+    answers: FormErrors[];
+    children: ReactNode;
+    delay?: number;
+  }) {
+    const [state, action] = useActionState<State, FormData>(
+      async () => {
+        await sleep(delay);
+        return { errors: answers.shift() ?? {} };
+      },
+      { errors: {} },
+    );
+    return (
+      <Form.Root action={action} errors={state.errors} autoReset={false}>
+        {children}
+      </Form.Root>
+    );
+  }
+  const field = (name: string) => (
+    <Field.Root name={name}>
+      <Field.Label>{name}</Field.Label>
+      <Field.Control data-testid={name} defaultValue={name} />
+      <Field.Error data-testid={`${name}-error`} />
+    </Field.Root>
+  );
+  const onB = (rest?: ReactNode) => (
+    <>
+      {field("b")}
+      {rest}
+      {save}
+    </>
+  );
+
+  it("for a field in a hidden panel: its tab, its message and the focus; the unchanged form is blocked", async () => {
+    const onChange = vi.fn();
+    render(
+      <Server answers={[{ a: "Taken" }]}>
+        <Sections valueChangeAction={onChange} panels={{ A: field("a"), B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+    expect(byId("a-error").textContent).toBe("Taken");
+    expect(onChange).toHaveBeenLastCalledWith("A", expect.objectContaining({ reason: "platform" }));
+    expect(onChange.mock.lastCall![1].event).toBeUndefined();
+    expect(byId("a").validity.customError).toBe(true);
+  });
+
+  it("the first by document order gets the focus, on screen or not", async () => {
+    render(
+      <Server
+        answers={[
+          { a: "A is taken", b: "B is taken" },
+          { b: "B is taken", c: "C is taken" },
+        ]}
+      >
+        <Sections panels={{ A: field("a"), B: onB(), C: field("c") }} />
+      </Server>,
+    );
+    await go("C");
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+    await retype("a", "other");
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("b")));
+    await act(() => quietPeriod(100, "tab C is selected"));
+    expect(selected("B")).toBe(true);
+  });
+
+  it("nested Tabs", async () => {
+    render(
+      <Server answers={[{ a2: "Taken" }]}>
+        <Sections
+          panels={{ A: <Sections panels={{ A1: <p>1</p>, A2: field("a2") }} />, B: onB() }}
+        />
+      </Server>,
+    );
+    for (const name of ["A2", "A1", "B"]) await go(name);
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a2")));
+  });
+
+  it("a selection that is refused: the first error on screen gets the focus", async () => {
+    render(
+      <Server answers={[{ a: "Taken", b: "Taken" }]}>
+        <Sections
+          valueChangeAction={async (next, details) => {
+            if (next === "A") details.reject();
+          }}
+          panels={{ A: field("a"), B: onB() }}
+        />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("b")));
+    expect(selected("B")).toBe(true);
+  });
+
+  it("a value that was changed during the flight does not bring its tab back", async () => {
+    const onChange = vi.fn();
+    render(
+      <Server answers={[{ a: "Taken" }]} delay={600}>
+        <Sections valueChangeAction={onChange} panels={{ A: field("a"), B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await go("A");
+    await user.type(byId("a"), "2");
+    await go("B");
+    onChange.mockClear();
+    await act(() => quietPeriod(800, "tab A is selected"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("the same answer again, after an edit that dismissed the first one", async () => {
+    render(
+      <Server answers={[{ a: "Taken" }, { a: "Taken" }]} delay={0}>
+        <Sections panels={{ A: field("a"), B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(byId("a-error")?.textContent).toBe("Taken"));
+    await retype("a", "other");
+    expect(byId("a-error")).toBeNull();
+    await go("B");
+    await submit();
+    await settle(() => expect(byId("a-error")?.textContent).toBe("Taken"));
+    expect(document.activeElement).toBe(byId("a"));
+  });
+});
+
+describe("a save that ends while its panel is hidden", () => {
+  it.each(["TextField", "NumberField"] as const)(
+    "%s: a refusal keeps the draft, `data-unsaved` and the Field's message; nothing is saved again",
+    async (which) => {
+      const answer = deferred();
+      const calls: unknown[] = [];
+      const refuse = async (next: unknown, details: { keepDraft(message?: string): void }) => {
+        calls.push(next);
+        await answer.promise;
+        details.keepDraft("Not saved");
+      };
+      render(
+        <Sections
+          panels={{
+            A: (
+              <Field.Root>
+                <Field.Label>x</Field.Label>
+                {which === "TextField" ? (
+                  <TextField data-testid="x" defaultValue="1" valueCommitAction={refuse} />
+                ) : (
+                  <NumberField.Root defaultValue={1} valueCommitAction={refuse}>
+                    <NumberField.Input data-testid="x" />
+                  </NumberField.Root>
+                )}
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            ),
+            B: "b",
+          }}
+        />,
+      );
+      await retype("x", "2");
+      await go("B");
+      expect(calls).toHaveLength(1);
+      await act(async () => answer.resolve());
+      await go("A");
+      expect(byId("x").value).toBe("2");
+      expect(document.querySelector("[data-unsaved]")).not.toBeNull();
+      expect(byId("error").textContent).toBe("Not saved");
+      // Away and back once more, with the draft at rest.
+      await go("B");
+      await go("A");
+      expect(byId("x").value).toBe("2");
+      expect(byId("error").textContent).toBe("Not saved");
+      await act(() => quietPeriod(50, "the draft is saved with no act of the user"));
+      expect(calls).toHaveLength(1);
+      // The commit key tries again.
+      await user.click(byId("x"));
+      await user.keyboard("{Enter}");
+      expect(calls).toHaveLength(2);
+    },
+  );
+
+  it("a failure is reported once, and the draft is there on return", async () => {
+    const answer = deferred();
+    const errors = errorProbe();
+    const failure = new Error("offline");
+    silenceErrors();
+    render(
+      <ErrorWatch probe={errors}>
+        <Sections
+          panels={{
+            A: (
+              <TextField
+                aria-label="x"
+                data-testid="x"
+                defaultValue="1"
+                valueCommitAction={() => answer.promise}
+              />
+            ),
+            B: "b",
+          }}
+        />
+      </ErrorWatch>,
+    );
+    await retype("x", "2");
+    await go("B");
+    await act(async () => answer.reject(failure));
+    expectReported(errors, failure);
+    await go("A");
+    expect(byId("x").value).toBe("2");
+    expect(byId("x").hasAttribute("data-unsaved")).toBe(true);
+    expectReported(errors, failure);
+  });
+});
+
+function Volume({ name, ...rest }: { name: string; value?: number; defaultValue?: number }) {
+  return (
+    <Slider.Root name={name} {...rest}>
+      <Slider.Track>
+        <Slider.Thumb aria-label={name} />
+      </Slider.Track>
+    </Slider.Root>
+  );
+}
+const slider = (name: string) => document.querySelector<HTMLInputElement>(`input[name=${name}]`)!;
+const increase = async (name: string) => {
+  await act(async () => slider(name).focus());
+  await user.keyboard("{ArrowRight}");
+};
+
+describe("a reset of the form around the Tabs", () => {
+  function Local() {
+    const [count, setCount] = useState(0);
+    return (
+      <button type="button" data-testid="local" onClick={() => setCount(count + 1)}>
+        {count}
+      </button>
+    );
+  }
+
+  it.each([undefined, true])(
+    "keepMounted=%s: no later microtask reads what a hidden panel held",
+    async (keepMounted) => {
+      let setDefault!: (value: number) => void;
+      function App() {
+        const [value, set] = useState(10);
+        setDefault = set;
+        return (
+          <Around>
+            <Sections
+              keepMounted={keepMounted}
+              panels={{
+                A: (
+                  <>
+                    <Volume name="vol" defaultValue={value} />
+                    <Volume name="controlled" value={70} />
+                    <input name="plain" defaultValue="p" data-testid="plain" />
+                    <Local />
+                  </>
+                ),
+                B: (
+                  <>
+                    <input name="b" defaultValue="b" data-testid="b" />
+                    <input type="hidden" name="seen" />
+                  </>
+                ),
+              }}
+            />
+          </Around>
+        );
+      }
+      render(<App />);
+      await increase("vol");
+      await user.type(byId("plain"), "!");
+      await user.click(byId("local"));
+      await act(async () => setDefault(40));
+      await go("B");
+      await user.type(byId("b"), "!");
+      const held = { vol: "11", controlled: "70", plain: "p!", b: "b!", seen: "" };
+      expect(entries()).toEqual(held);
+
+      // Cancelled: nothing changes.
+      const cancel = (event: Event) => event.preventDefault();
+      form().addEventListener("reset", cancel, { once: true });
+      await act(async () => form().reset());
+      expect(entries()).toEqual(held);
+
+      await act(async () => {
+        form().reset();
+        await Promise.resolve();
+        await Promise.resolve();
+        const { vol, controlled, plain } = entries();
+        expect([undefined, "40"]).toContain(vol);
+        expect([undefined, "70"]).toContain(controlled);
+        expect([undefined, "p"]).toContain(plain);
+      });
+      const rest = { b: "b", seen: "" };
+      const fresh = { vol: "40", controlled: "70", plain: "p", ...rest };
+      await settle(() => expect(entries()).toEqual(keepMounted ? fresh : rest));
+      await go("A");
+      expect(entries()).toEqual(fresh);
+      expect(byId("local").textContent).toBe("0");
+    },
+  );
+
+  it("a click on a reset button", async () => {
+    render(
+      <Around>
+        <Sections
+          panels={{
+            A: <Volume name="vol" defaultValue={10} />,
+            B: <button type="reset">Reset</button>,
+          }}
+        />
+      </Around>,
+    );
+    await increase("vol");
+    await go("B");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await settle(() => expect(entries()).toEqual({}));
+    await go("A");
+    expect(entries()).toEqual({ vol: "10" });
+  });
+
+  it.each(["<form action>", "Form.Root autoReset"])(
+    "%s: the second record holds nothing of the first",
+    async (which) => {
+      const errors = vi.spyOn(console, "error");
+      const posts: Record<string, string>[] = [];
+      const action = async (data: FormData) => {
+        posts.push(Object.fromEntries(data) as Record<string, string>);
+        await sleep(20);
+      };
+      const content = (
+        <Sections
+          keepMounted
+          panels={{
+            A: <Volume name="vol" defaultValue={10} />,
+            B: (
+              <>
+                <input name="b" data-testid="b" />
+                {save}
+              </>
+            ),
+          }}
+        />
+      );
+      render(
+        which === "<form action>" ? (
+          <form action={action}>{content}</form>
+        ) : (
+          <Form.Root action={action}>{content}</Form.Root>
+        ),
+      );
+      await increase("vol");
+      await go("B");
+      await user.type(byId("b"), "1");
+      await submit();
+      await settle(() => expect(entries()).toEqual({ vol: "10", b: "" }));
+      await user.type(byId("b"), "2");
+      await submit();
+      expect(posts).toEqual([
+        { vol: "11", b: "1" },
+        { vol: "10", b: "2" },
+      ]);
+      expect(errors).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a form inside a panel resets nothing outside; nested Tabs reset their own hidden panels", async () => {
+    render(
+      <Sections
+        panels={{
+          A: <Volume name="outside" defaultValue={10} />,
+          B: (
+            <Around>
+              <Sections
+                panels={{
+                  B1: <Volume name="inside" defaultValue={10} />,
+                  B2: <button type="reset">Reset</button>,
+                }}
+              />
+            </Around>
+          ),
+        }}
+      />,
+    );
+    await increase("outside");
+    await go("B");
+    await increase("inside");
+    await go("B2");
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await settle(() => expect(slider("inside")).toBeNull());
+    expect(slider("outside").value).toBe("11");
+  });
+
+  it("an action pending in a dropped panel reports its failure", async () => {
+    const answer = deferred();
+    const errors = errorProbe();
+    const failure = new Error("offline");
+    silenceErrors();
+    render(
+      <ErrorWatch probe={errors}>
+        <Around>
+          <Sections
+            panels={{
+              A: <Checkbox aria-label="x" checkedChangeAction={() => answer.promise} />,
+              B: "b",
+            }}
+          />
+        </Around>
+      </ErrorWatch>,
+    );
+    await user.click(screen.getByRole("checkbox"));
+    await go("B");
+    await act(async () => form().reset());
+    await act(async () => answer.reject(failure));
+    expectReported(errors, failure);
+  });
+});

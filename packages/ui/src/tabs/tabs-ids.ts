@@ -36,6 +36,15 @@ export function panelId(rootId: string, value: string): string {
   return `${rootId}-panel-${slug(value)}`;
 }
 
+/** The `value` of the Panel with this `id`, or `null` when it is not a Panel of this Root. */
+export function panelValue(rootId: string, id: string): string | null {
+  const prefix = `${rootId}-panel-`;
+  if (!id.startsWith(prefix)) return null;
+  return id
+    .slice(prefix.length)
+    .replace(/_([0-9a-f]+)_/g, (_, code: string) => String.fromCodePoint(parseInt(code, 16)));
+}
+
 /** `anchor-name` of a Tab, and `position-anchor` of the Indicator that points at it. */
 export function anchorName(rootId: string, value: string): `--${string}` {
   return `--fsui-tab-${cssSafeRootId(rootId)}-tab-${slug(value)}`;

@@ -855,7 +855,7 @@ describe("Tabs", () => {
       suspender.resolve("b");
     });
     expectNotPending(root());
-    expect(panelOf("A")).not.toBeInTheDocument();
+    expect(panelOf("A")).not.toBeVisible();
     expect(panelOf("B")).toHaveTextContent("b");
     expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
   });
@@ -881,7 +881,7 @@ describe("Tabs", () => {
         suspender.resolve("b");
       });
       expectNotPending(root());
-      expect(panelOf("A")).not.toBeInTheDocument();
+      expect(panelOf("A")).not.toBeVisible();
       expect(panelOf("B")).toHaveTextContent("b");
       expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
     });

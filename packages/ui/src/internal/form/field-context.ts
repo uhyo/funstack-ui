@@ -149,6 +149,8 @@ export function useFieldContext(part: string): FieldContextValue {
 
 /** What a Field registers with its Form (design 3.5). */
 export interface FormFieldRegistration {
+  /** The Field's `name`, the key of its server error. */
+  readonly name: () => string | undefined;
   /** The control, or a group's first enabled (or checked) member. */
   readonly getFocusTarget: () => HTMLElement | null;
   /** The Field shows a server error at the latest commit. */

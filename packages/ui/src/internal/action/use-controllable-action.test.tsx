@@ -1133,7 +1133,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
         keptDraft: true,
         message: "Not saved",
         latest: true,
-        connected: true,
+        mounted: true,
       });
       const shown = controlled ?? "";
       expect(value()).toBe(`${shown}|${shown}|false`);
@@ -1141,7 +1141,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
     },
   );
 
-  it("a refusal that settles after the owner unmounted is told connected: false", async () => {
+  it("a refusal that settles after the owner unmounted is told mounted: false", async () => {
     const { set, hook, unmount } = setupKeep();
     const onReject = vi.fn();
     const gate = deferred();
@@ -1158,7 +1158,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: true,
       message: "late",
       latest: true,
-      connected: false,
+      mounted: false,
     });
   });
 
@@ -1172,7 +1172,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: false,
       message: undefined,
       latest: true,
-      connected: true,
+      mounted: true,
     });
     const first = deferred();
     set(async (d, next) => {
@@ -1190,7 +1190,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: true,
       message: "old",
       latest: false,
-      connected: true,
+      mounted: true,
     });
     const boom = new Error("boom");
     set(async (d) => {
@@ -1203,7 +1203,7 @@ describe("useControllableAction: keepDraft (#300)", () => {
       keptDraft: true,
       message: undefined,
       latest: true,
-      connected: true,
+      mounted: true,
     });
     expectReported(errors, boom);
   });

@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { FormSubmission } from "../internal/form/field-context.js";
+import { useLatest } from "../internal/use-latest.js";
 
 export interface ServerErrorVisibility {
   /** The server's messages for this field are shown. */
@@ -35,11 +37,16 @@ export interface ServerErrorVisibility {
  * same commit, before the Form's settle effect focuses them. A submission whose action threw
  * (`failed`) brought no result: `errors` is still the previous one, so what the user dismissed
  * stays dismissed (design 3.6).
+ *
+ * React renders a Field that an `<Activity>` hides at low priority, so a fast submission can begin
+ * and end between two of its renders. When the Field is shown again it compares the Form's newest
+ * submission with the one it knew, and counts the settle that it has not seen.
  */
 export function useServerErrorVisibility(
   formPending: boolean,
   serverMessages: readonly string[],
   failed: boolean,
+  newestSubmission: (() => FormSubmission | null) | undefined,
 ): ServerErrorVisibility {
   /** Settles seen so far: an edit dismisses the errors of the settle it was made after. */
   const [settles, setSettles] = useState(0);
@@ -73,6 +80,33 @@ export function useServerErrorVisibility(
   useLayoutEffect(() => {
     committedSettles.current = settles;
   });
+  const latest = useLatest({ formPending, failed, suppressNext, newestSubmission });
+  const hiddenAt = useRef<{
+    readonly settles: number;
+    readonly submission: FormSubmission | null | undefined;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const hidden = hiddenAt.current;
+    const { formPending, failed, suppressNext, newestSubmission } = latest.current;
+    if (
+      hidden !== null &&
+      hidden.settles === committedSettles.current &&
+      hidden.submission !== newestSubmission?.() &&
+      !formPending &&
+      !failed
+    ) {
+      setSettles(hidden.settles + 1);
+      setSuppressed(suppressNext);
+      setSuppressNext(false);
+    }
+    const now = () => ({
+      settles: committedSettles.current,
+      submission: latest.current.newestSubmission?.(),
+    });
+    return () => {
+      hiddenAt.current = now();
+    };
+  }, [latest]);
   const recordEdit = useCallback(() => {
     const at = committedSettles.current;
     return () => setEditedAt(at);

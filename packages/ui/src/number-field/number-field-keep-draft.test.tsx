@@ -457,7 +457,7 @@ describe("NumberField: keepDraft() review rows (#300)", () => {
 
   for (const [name, text] of [["a writing commit", "12"]] as const) {
     for (const leave of ["unmounted", "hidden"] as const) {
-      it(`${name}, ${leave} before the settle: no message on the Field`, async () => {
+      it(`${name}, ${leave} before the settle: no message on the Field${leave === "hidden" ? ", kept on reveal" : ""}`, async () => {
         const gate = deferred();
         const commit: Commit = async (_n, details) => {
           await gate.promise;
@@ -480,8 +480,10 @@ describe("NumberField: keepDraft() review rows (#300)", () => {
         if (leave === "hidden") {
           rerender(<Host commit={commit} />);
           await flushMicrotasks(2);
-          expect(screen.queryByTestId("error")).toBeNull();
-          expect(input()).not.toHaveAttribute("data-unsaved");
+          // Kept for the user who comes back (conventions 2.4.2 rule 5).
+          expect(screen.getByTestId("error")).toHaveTextContent("Not saved");
+          expect(input()).toHaveAttribute("data-unsaved");
+          expect(input()).toHaveValue(text);
         }
       });
     }

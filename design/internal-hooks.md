@@ -179,11 +179,11 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   and the message of the last call is in the dispatch's own record. **With the opt-in a real
   throw or rejection becomes a kept-draft refusal that carries the error** (conventions 2.4.2:
   a failed commit keeps the text); the hook reads the error back and reports it. `onReject` is told `{ keptDraft, message, latest,
-  connected }`: `latest` is whether no later dispatch or fact superseded this one (only the
-  latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
-  connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
-  unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
-  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  mounted }`: `latest` is whether no later dispatch or fact superseded this one (only the
+  latest one's `keepDraft()` acts, 2.4.2 item 5), `mounted` whether the owner is still
+  mounted at the settle, hidden or not (`useMounted`): a `keepDraft()` that settles after the
+  control unmounted has no effect (items 2 and 12), so its message never reaches a Field the
+  control has left; one that settles while an `<Activity>` hides it is kept (item 5). `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored
   draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
   consumer's action through `callAction` again passes its own record (`useStepCommit`'s
@@ -420,14 +420,26 @@ Rules, which component docs cite instead of restating:
    change. The reset path of rules 4 to 7 is unchanged, because a form reset resets a native
    read-only input too. One rule for every caller, the text controls included.
 
-11. **A reset missed while hidden is handled at the reveal.** `useFormOwnerEvent` is detached
-   while an `<Activity>` hides its caller. One capturing listener on the document counts the
-   events of each type per form; at its cleanup the hook notes its form's count, and when its
-   effect runs again for the same form with another count, it calls the handler with the
-   latest event. The DOM is then in the state the handler expects (the reset algorithm has
-   run), so every caller behaves as after an ordinary reset, later. Until then the control
-   posts its old value, which is why `Tabs.Root` does not rely on this rule for its own panels
-   (`design/components/tabs.md` 5.6); it is what content hidden by a consumer's `<Activity>` gets.
+11. **A reset missed while hidden is handled at the reveal.** The effect of `useFormOwnerEvent`
+   is cleaned up while an `<Activity>` hides its caller. For `reset`, and for no other type, the
+   hook then watches the form itself, with a listener that ends at the unmount (an insertion
+   effect's cleanup, which a hide does not run). When its effect runs again for the same form
+   after a reset that was not cancelled, it calls the handler with that event. The DOM is then in
+   the state the handler expects (the reset algorithm has run), so every caller behaves as after
+   an ordinary reset, later. A missed `submit` or `input` is over: replaying one would release a
+   server error that is to block. Until the reveal the control posts its old value, which is why
+   `Tabs.Root` does not rely on this rule for its own panels (`design/components/tabs.md` 5.6);
+   it is what content hidden by a consumer's `<Activity>` gets.
+12. **A reveal is not a mount, and a hide is not an unmount.** `<Activity>` runs layout and
+   passive effects again, so a hook that must tell the two apart does it with an insertion
+   effect, whose cleanup runs at the unmount only (`useMounted`):
+   - the mount reconciliation of rule 3 runs once per mount: a draft kept in the control is not
+     a value the platform changed, and is not saved again at the reveal;
+   - **a gesture in progress ends at the hide** on its last value, as at a lost pointer capture
+     (`useHideEffect`: Slider's drag and held key, NumberField's held button), because nobody
+     hears its end any more. It is saved if it is valid; a Field checks it against the control
+     that has just unregistered, and shows a refusal, unspoken, at the reveal. At an unmount
+     nothing is saved, and under a Suspense fallback the gesture goes on.
 
 ## The files of `internal/` (conventions 9.1)
 
@@ -461,6 +473,7 @@ packages/ui/src/internal/
   use-item-order.ts       # section 3.8: the Items' document order in state (CheckboxGroup, ToggleGroup)
   value-set.ts            # set / order arithmetic of the set-valued components; directive-free
   dom-order.ts            # compareDocumentOrder, sortByDocumentOrder; directive-free
+  reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
@@ -507,6 +520,8 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
+    use-mounted.ts        # section 3.8 rule 12: useMounted(), whether the owner is mounted, hidden or not
+    use-hide-effect.ts    # section 3.8 rule 12: useHideEffect(onHide), called when an <Activity> hides the owner, not at its unmount
     use-own-transition.ts # section 3.4: useOwnTransition, useTransition whose pending state lasts until the commit of what the action wrote
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning

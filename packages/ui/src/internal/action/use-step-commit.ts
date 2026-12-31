@@ -8,7 +8,7 @@ import { callAction, chainAction, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import type { ActionDetails, ChangeAction, ChangeReason, Rejectable } from "../types.js";
 import { useActionTrigger } from "./use-action-trigger.js";
-import { useConnected } from "./use-connected.js";
+import { useMounted } from "./use-mounted.js";
 import { useTurns } from "./use-turns.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import { useLatest } from "../use-latest.js";
@@ -220,8 +220,8 @@ export function useStepCommit<T, V, S, F extends object>(
   const openSteps = useRef<readonly ToldStep[]>([]);
   /** The source of the latest commit, read by `runCommit` when it starts. */
   const dispatchSource = useRef<S | null>(null);
-  /** Whether the owner is mounted and shown: a kept draft settling later has no effect. */
-  const connected = useConnected();
+  /** Whether the owner is mounted, hidden or not: a kept draft settling later has no effect. */
+  const mounted = useMounted();
 
   /** The library's wrapper around the consumer's `commitAction`; synchronous when that is. */
   const runCommit = (next: T, details: F & ActionDetails): Promise<void> | undefined => {
@@ -253,7 +253,7 @@ export function useStepCommit<T, V, S, F extends object>(
         // and the preview channel stays on its number (no `"dismiss"`). A superseded one changes
         // nothing.
         if (isKeptDraft(error)) {
-          if (seq === commitSeq.current && connected.current) {
+          if (seq === commitSeq.current && mounted.current) {
             // The value the gesture reached is the control's draft now, not `live`: a later
             // pending step (the `"dismiss"` notice at the draft's end) must show the saved value.
             liveRef.current = null;

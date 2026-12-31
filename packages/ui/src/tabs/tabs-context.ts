@@ -43,6 +43,12 @@ export const TabsPanelRegisterContext = createContext<(value: string) => () => v
   () => () => {},
 );
 
+/**
+ * `true` for one render after a reset of the form around the Tabs: a Panel hidden by `<Activity>`
+ * is dropped in it (design 5.6). Read by the Panels only.
+ */
+export const TabsPanelDropContext = createContext(false);
+
 /** What a Tabs.List tells its Tabs about `experimental_focusGroup`. */
 export interface TabsListContextValue {
   /** `experimental_focusGroup` is on: the selected Tab carries `focusgroupstart`. */

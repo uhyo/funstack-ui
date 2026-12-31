@@ -429,10 +429,10 @@ describe("Tabs.Panel: mount and unmount in an untyped transition (#242)", () => 
             <Tabs.Tab value="a">A</Tabs.Tab>
             <Tabs.Tab value="b">B</Tabs.Tab>
           </Tabs.List>
-          <Tabs.Panel value="a" transition="fade">
+          <Tabs.Panel value="a" transition="fade" keepMounted={false}>
             Alpha
           </Tabs.Panel>
-          <Tabs.Panel value="b" transition="fade">
+          <Tabs.Panel value="b" transition="fade" keepMounted={false}>
             Beta
           </Tabs.Panel>
         </Tabs.Root>

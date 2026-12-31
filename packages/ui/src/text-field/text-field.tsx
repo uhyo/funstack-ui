@@ -339,7 +339,7 @@ export function TextField(props: TextFieldProps) {
    */
   const keepOnRefusal = useCallback(
     (text: string, reason: ChangeReason) => (refusal: Refusal) => {
-      if (!refusal.keptDraft || !refusal.latest || !refusal.connected) return;
+      if (!refusal.keptDraft || !refusal.latest || !refusal.mounted) return;
       if (draftRef.current !== null) return;
       keepDraft({ text, kind: "refused", reason }, refusal.message);
     },

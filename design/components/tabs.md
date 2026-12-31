@@ -415,6 +415,32 @@ committed selection and never cleared, so a panel that was the initial selection
 - `keepMounted={false}` is for a panel whose content must start again each time (a player, a
   wizard step) or that is too heavy to keep.
 
+### 5.3 `"until-found"` details
+
+react-dom 19.3 serialises `hidden="until-found"` as `hidden=""` on both client and server, so the
+Panel follows conventions section 7.4: it renders `hidden={!selected}`, and the internal hook
+`use-until-found.ts` upgrades the attribute to `"until-found"` through the Panel's ref in a layout
+effect, and re-asserts it after every render **while `!selected && optimistic !== value`**, i.e.
+while the panel is neither committed nor the optimistic target. The second condition matters:
+after a find-in-page reveal the panel is the optimistic target of the dispatched action, and it
+must stay revealed while that action is pending (re-asserting on every render would re-hide it
+under the user's cursor; verified by the reviewer in Chromium). The re-assert itself matters too:
+when the browser reveals a panel it removes the attribute, and if the resulting action is rejected
+React sees no prop change; because optimistic reverts on rejection, the condition becomes true
+again and the hook re-hides the panel.
+
+The hook also listens for `beforematch` on the panel and dispatches
+`valueChangeAction(value, { event, reason: "platform" })` inside the Root's transition. Between the
+browser's reveal and the commit the revealed panel and the committed panel are both visible; that
+window is as long as the action takes, which for a sync action is one render.
+
+Before hydration a server-rendered `"until-found"` panel is `display: none`, not
+`content-visibility: hidden`, so find-in-page does not reach it until the page is interactive.
+
+SSR note for `keepMounted`: because a hidden `<Activity>` emits no HTML, an inactive
+`keepMounted` panel is client-rendered after hydration at low priority. Consumers who need
+inactive panel content in the HTML (SEO, no-JS reading) use `"until-found"`.
+
 ### 5.4 A hidden panel in a form
 
 A control hidden by `display: none` is still in its form: the platform validates it and
@@ -464,11 +490,20 @@ control inside one of its hidden panels:
    turn.
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
    calls `details.reject()`: the request is dropped when the selection has settled on another
-   value. Nothing more happens, as before this rule; the next attempt asks again.
+   value. For an invalid control nothing more happens; the Form focuses the first errored control
+   on screen instead (`field-form.md` 2.6). The next attempt asks again.
 6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
    invalid too shows its message as always, and the focus ends on the revealed control.
 7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not
    mounted has no control to find.
+
+**The request** is internal: `requestReveal(control, done)` dispatches a bubbling internal event
+on the control, whose detail a hider **claims**. `Tabs.Root` claims when the control is inside one
+of its unselected panels, selects the tab, and calls `requestReveal(control, done)` again once the
+panel is the committed selection, so a hider further in gets its turn. Unclaimed, `done(true)`
+runs synchronously; a refusal (point 5) calls `done(false)`. Callers: `Tabs.Root` itself for the
+`invalid` event (`done(true)` is `control.reportValidity()`) and `Form.Root` for a server error.
+The Root listens from a layout effect, so a Root that is itself hidden does not claim.
 
 ### 5.6 A reset of the form around the Tabs
 
@@ -501,40 +536,17 @@ resets what its controls cannot:
    content a consumer hides with their own `<Activity>`. There the control hears the reset
    when it is shown again (`internal-hooks.md` 3.8 rule 11) and posts its old value until then.
 
-**The request** of 5.5 is internal: `requestReveal(control, answered)` dispatches a bubbling internal
-event on the control, whose detail a hider **claims**. `Tabs.Root` claims when the control is
-inside one of its unselected panels, selects the tab, and calls
-`requestReveal(control, answered)` again once the panel is the committed selection, so a hider
-further in gets its turn. Unclaimed, `answered` runs synchronously. A dropped request never
-answers. Callers: `Tabs.Root` itself for the `invalid` event (`answered` is
-`control.reportValidity()`) and `Form.Root` for a server error. The Root listens from a layout
-effect, so a Root that is itself hidden does not claim.
+### 5.7 What the parts in a hidden panel keep
 
-### 5.3 `"until-found"` details
+Every library part comes back as it was left: value, text, draft, active item, roving tab stop,
+open items. The exceptions are what cannot go on without effects:
 
-react-dom 19.3 serialises `hidden="until-found"` as `hidden=""` on both client and server, so the
-Panel follows conventions section 7.4: it renders `hidden={!selected}`, and the internal hook
-`use-until-found.ts` upgrades the attribute to `"until-found"` through the Panel's ref in a layout
-effect, and re-asserts it after every render **while `!selected && optimistic !== value`**, i.e.
-while the panel is neither committed nor the optimistic target. The second condition matters:
-after a find-in-page reveal the panel is the optimistic target of the dispatched action, and it
-must stay revealed while that action is pending (re-asserting on every render would re-hide it
-under the user's cursor; verified by the reviewer in Chromium). The re-assert itself matters too:
-when the browser reveals a panel it removes the attribute, and if the resulting action is rejected
-React sees no prop change; because optimistic reverts on rejection, the condition becomes true
-again and the hook re-hides the panel.
-
-The hook also listens for `beforematch` on the panel and dispatches
-`valueChangeAction(value, { event, reason: "platform" })` inside the Root's transition. Between the
-browser's reveal and the commit the revealed panel and the committed panel are both visible; that
-window is as long as the action takes, which for a sync action is one render.
-
-Before hydration a server-rendered `"until-found"` panel is `display: none`, not
-`content-visibility: hidden`, so find-in-page does not reach it until the page is interactive.
-
-SSR note for `keepMounted`: because a hidden `<Activity>` emits no HTML, an inactive
-`keepMounted` panel is client-rendered after hydration at low priority. Consumers who need
-inactive panel content in the HTML (SEO, no-JS reading) use `"until-found"`.
+| At the hide | What happens |
+| --- | --- |
+| Focus inside (a programmatic switch, a shortcut) | The platform blurs it: a TextField, NumberField or Combobox text is committed or kept as on any blur, and an OTPField shows no active slot |
+| A Slider drag or held key, a held NumberField button | The gesture ends on its last value and is saved (`internal-hooks.md` 3.8 rule 12); the late release does nothing |
+| A popup open inside | 5.1, last row |
+| A `Toast.Viewport` inside | Its toasts wait, with their timers stopped; a pause by the pointer or the focus ends, so the time runs again when the panel is shown |
 
 ## 6. ARIA and DOM output
 
