@@ -27677,3 +27677,20 @@ Product-owner decision after the review of `dev/tabs-activity`. Changed: `compon
   hold on the Root, the Form and `Form.Submit`; a React form action and `Form.Root` see one submission; content that
   suspends with and without a boundary; a pending library action in a hidden panel; a form inside a panel and a form
   without Tabs are not held; the external-store row asserts the limit; no hold with `keepMounted={false}`.
+
+## 2026-12-31: review of kept panels: hidden Fields, focus, and the submit gate as built
+
+Changed: `components/tabs.md` 5.9 (points 1, 2 and 4, a limit), `components/field-form.md` 2.6 and 3.5, the
+`internal-hooks.md` 9.1 file listing.
+
+- **A Field that mounts while its panel is hidden** (added, or remounted by a `key`) was never validated: its element was
+  found only in a panel that had never been shown. `UnseenContentContext` is now set while the panel is hidden, and
+  `data-fsui-unseen` means "not shown since it mounted".
+- **A server error of a control that no panel hides** (`type="hidden"`) stopped the reveal: it is passed over.
+- **An answer that came while the form was hidden** no longer moves the focus at the reveal, nor speaks.
+- **The gate, against the prototype**: every Root is an owner and the outermost ones in the submitted form are asked (a
+  form with its own Tabs inside a panel was not gated); `validate` of the hidden Fields runs again before the second
+  submission; a dropped `keepMounted` panel counts as behind; nothing hidden, no hold; the shadow tree. `Form.Root`,
+  `Form.Submit`, the Fields and `Dialog.Form` are pending without a gap.
+- **New limit**: a stale value that is *invalid* refuses the first Save, before there is a submission to hold.
+- Rows: `submit-gate.browser.test.tsx`, `submit-gate.test.ts`, `tabs-form.browser.test.tsx`.

@@ -8,7 +8,7 @@ import type {
   RefObject,
 } from "react";
 import { FormRoot } from "../form/form-root.js";
-import { FormActionContext, FormContext } from "../internal/form/field-context.js";
+import { FormActionContext, FormContext, FormHeldContext } from "../internal/form/field-context.js";
 import type { FormSubmission } from "../internal/form/field-context.js";
 import { useOwnerRequest } from "../internal/action/use-owner-request.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
@@ -207,7 +207,8 @@ export function useDialogForm(
     [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
   );
 
-  const state: DialogFormState = { pending };
+  const [held, setHeld] = useState(false);
+  const state: DialogFormState = { pending: pending || held };
 
   return useRender<ComponentPropsWithRef<"form">, DialogFormState>({
     defaultElement: "form",
@@ -225,6 +226,7 @@ export function useDialogForm(
           formNewest={formNewest}
           isClosing={isClosing}
           onPendingChange={setPending}
+          onHeldChange={setHeld}
           onSettled={onSettled}
         />
       </>
@@ -267,6 +269,7 @@ function DialogFormSettle({
   formNewest,
   isClosing,
   onPendingChange,
+  onHeldChange,
   onSettled,
 }: {
   readonly namespace: DialogNamespace;
@@ -275,9 +278,13 @@ function DialogFormSettle({
   readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
   readonly isClosing: () => boolean;
   readonly onPendingChange: (pending: boolean) => void;
+  /** The submission waits for hidden Tabs panels (tabs.md 5.9). */
+  readonly onHeldChange: (held: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {
   const form = use(FormContext);
+  const held = use(FormHeldContext) && form !== null;
+  useLayoutEffect(() => onHeldChange(held), [held, onHeldChange]);
   useDevWarning(
     form !== null && missingAction,
     isDev &&

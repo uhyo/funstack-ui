@@ -12,7 +12,8 @@ import {
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
-import { FormActionContext, FormContext } from "../internal/form/field-context.js";
+import { FormActionContext, FormContext, FormHeldContext } from "../internal/form/field-context.js";
+import { HOLD_EVENT } from "../internal/form/submit-gate.js";
 import type {
   FormContextValue,
   FormFieldRegistration,
@@ -319,7 +320,9 @@ export function FormRoot({
 }: FormRootProps) {
   const [isPending, startOwnTransition] = useOwnTransition();
   const [statusPending, setStatusPending] = useState(false);
-  const pending = isPending || statusPending;
+  /** The submission waits for hidden Tabs panels (tabs.md 5.9). */
+  const [held, setHeld] = useState(false);
+  const pending = isPending || statusPending || held;
   // The newest submission the Form ran: only its failure is the form's (design 3.6).
   const latestRun = useRef(0);
   // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
@@ -497,11 +500,14 @@ export function FormRoot({
       const document = form.ownerDocument;
       document.addEventListener("click", onAttempt, true);
       document.addEventListener("keydown", onAttempt, true);
+      const onHold = (event: Event) => setHeld((event as CustomEvent<boolean>).detail);
+      form.addEventListener(HOLD_EVENT, onHold);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
       return () => {
         document.removeEventListener("click", onAttempt, true);
         document.removeEventListener("keydown", onAttempt, true);
+        form.removeEventListener(HOLD_EVENT, onHold);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
         if (formRef.current === form) formRef.current = null;
@@ -765,7 +771,7 @@ export function FormRoot({
   return (
     <FormContext value={context}>
       <FormActionContext value={typeof action === "function" ? action : null}>
-        {element}
+        <FormHeldContext value={held}>{element}</FormHeldContext>
       </FormActionContext>
     </FormContext>
   );

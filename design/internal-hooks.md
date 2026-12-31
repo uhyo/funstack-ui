@@ -551,6 +551,7 @@ packages/ui/src/internal/
     sync-value-tracker.ts # react-dom's value tracker brought up to the DOM value after a reset (3.8 rule 6)
     field-context.ts      # FieldContext, FormContext, fieldDataAttributes (7.1)
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
+    submit-gate.ts        # the submit gate of tabs.md 5.9: holds a submission until the hidden panels in its form have rendered; HOLD_EVENT (Form.Root is pending) and RECHECK_EVENT (useHiddenSlot); directive-free
     validity.ts, focus-first-invalid.ts # Field helpers; directive-free
     form-status-watcher.tsx # the useFormStatus edge watcher of Form.Root and Dialog.Form
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free

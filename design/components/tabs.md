@@ -518,7 +518,8 @@ resets what its controls cannot:
    after the reset: from then on no task can post what it held. A default panel is as if it
    was never selected (not rendered until selected again, so it posts nothing, as before its
    first visit). A `keepMounted` panel is mounted again from nothing, at `<Activity>`'s low
-   priority: its fields are missing for a moment (measured about 10 ms) and then post their
+   priority: its fields are missing for a moment (measured about 10 ms; a submission waits for
+   them, 5.9) and then post their
    defaults, as after the first mount. A changed key alone would keep the old content, and
    its old values, until that low-priority render is done; missing fields were judged the
    smaller evil than a wrong value.
@@ -596,25 +597,29 @@ reset, so their `required` did not block.
 **The rule: a submission never reads a kept panel that has not rendered what the page was
 rendered from.**
 
-1. **The gate.** One capturing `submit` listener on the window. For a form that has a
-   `Tabs.Root` whose nearest `<form>` ancestor it is, the event is stopped
-   (`preventDefault()`, `stopImmediatePropagation()`): no `onSubmit`, no React form action and
-   no `Form.Root` sees it. The outermost Root in that form then asks its kept panels to catch
-   up, and when they have, the gate calls `form.requestSubmit(submitter)`. That second
-   submission is the real one: it validates again, so 5.5 acts on what the panels now hold, and
-   it passes the gate.
+1. **The gate** (`internal/form/submit-gate.ts`). One capturing `submit` listener on the window,
+   or on the shadow root that the Tabs is in. For a form that is the nearest `<form>` ancestor of
+   a `Tabs.Root` which hides a kept panel, the event is stopped (`preventDefault()`,
+   `stopImmediatePropagation()`): no `onSubmit`, no React form action and no `Form.Root` sees it.
+   The outermost Roots **in that form** (a form in a panel can have Tabs of its own) then ask
+   their kept panels to catch up, and when they have, the gate has the hidden Fields run
+   `validate` (React changed their values with no event) and calls
+   `form.requestSubmit(submitter)`. That second submission is the real one: it validates again,
+   so 5.5 acts on what the panels now hold, and it passes the gate. Where nothing is hidden, the
+   submission is not held and stays in the click.
 2. **Caught up** means: every kept panel of the Root, and of every Tabs inside it, has
    committed a render made after the submission started. The Root passes a number through
    context; a marker inside each `<Activity>` reports it from an insertion effect, which runs
    in hidden content too (`internal-hooks.md` 3.8). So the test does not depend on what
    changed: props, state above or inside the panel and context are all covered, and so is a
-   panel that is not in the DOM yet. The selected panel passes in the commit of the request.
+   panel that is not in the DOM yet or was dropped by a reset (5.6). The selected panel passes in the commit of the request.
 3. **One submission.** While one is held, another `submit` of the same form is stopped and
    dropped, whatever its submitter. The held one keeps its submitter; if that has left the
    document, the form is submitted without one; if the form has left, nothing is submitted.
 4. **Pending.** From the stopped event to the second submission the Root has `data-pending`
    and `state.pending`, and a `Form.Root` around it is pending as during a submission
-   (`data-pending`, `state.pending`, `Form.Submit`). A second press is point 3's, not
+   (`data-pending`, `state.pending`, `Form.Submit`, its Fields, a `Dialog.Form`'s `pending`),
+   with no gap between the hold and the submission. A second press is point 3's, not
    `whilePending`'s. Nothing is announced and no focus moves.
 5. **How long.** With nothing behind, one low-priority render: measured 20 to 65 ms. Behind:
    the time React needs to render the hidden content, about 230 ms for a 200 ms panel.
@@ -636,6 +641,9 @@ rendered from.**
   value stays as it was for as long as the panel is hidden, whatever the gate waits for. It is
   right when something above the panel reads the same store, because the panel then renders
   again (measured both ways).
+- **A stale value that is invalid.** The browser validates before there is a `submit` event, so
+  the previous record's empty `required` field refuses the first Save: its tab opens, where the
+  field is right by then, and the next Save goes out. Nothing wrong is posted (a row).
 - **A control tied to the form by the `form` attribute** from outside it, and a Tabs under a
   consumer's own hidden `<Activity>`: as in 5.6.
 - A panel with `keepMounted={false}` or `"until-found"` has nothing hidden to wait for.

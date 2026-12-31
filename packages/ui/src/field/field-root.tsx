@@ -12,7 +12,12 @@ import {
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { useFormStatus } from "react-dom";
-import { FieldContext, fieldDataAttributes, FormContext } from "../internal/form/field-context.js";
+import {
+  FieldContext,
+  fieldDataAttributes,
+  FormContext,
+  FormHeldContext,
+} from "../internal/form/field-context.js";
 import type {
   FieldContextValue,
   FieldControlRegistration,
@@ -266,6 +271,7 @@ export function FieldRoot({
   );
 
   const { pending: formPending } = useFormStatus();
+  const shownPending = use(FormHeldContext) || formPending;
 
   // --- Registration -------------------------------------------------------------------------
 
@@ -777,9 +783,9 @@ export function FieldRoot({
       disabled: stateDisabled,
       required: stateRequired,
       readOnly: stateReadOnly,
-      pending: formPending,
+      pending: shownPending,
     }),
-    [invalid, messages, validity, stateDisabled, stateRequired, stateReadOnly, formPending],
+    [invalid, messages, validity, stateDisabled, stateRequired, stateReadOnly, shownPending],
   );
 
   const labelId = labelPresent ? ids.label : undefined;

@@ -2,6 +2,7 @@
 import { use, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import type { FormContextValue } from "../internal/form/field-context.js";
+import { RECHECK_EVENT } from "../internal/form/submit-gate.js";
 import { UnseenContentContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 
@@ -80,12 +81,14 @@ export function useHiddenSlot<C extends { readonly element: HTMLElement }>(
       });
     form?.addEventListener("input", onEdit);
     form?.addEventListener("change", onEdit);
+    form?.addEventListener(RECHECK_EVENT, update);
     form?.addEventListener("submit", onSubmit);
     form?.addEventListener("reset", onReset);
     stop.current = () => {
       unwatch?.();
       form?.removeEventListener("input", onEdit);
       form?.removeEventListener("change", onEdit);
+      form?.removeEventListener(RECHECK_EVENT, update);
       form?.removeEventListener("submit", onSubmit);
       form?.removeEventListener("reset", onReset);
     };

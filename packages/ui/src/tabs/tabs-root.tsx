@@ -29,6 +29,7 @@ import {
 import type { TabsActivationMode, TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { tabId } from "./tabs-ids.js";
 import { useRevealPanel } from "./use-reveal-panel.js";
+import { TabsGateProvider, useSubmitGate } from "./use-submit-gate.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -217,8 +218,14 @@ export function TabsRoot({
   );
 
   useRevealPanel(context);
+  const { gate, held } = useSubmitGate(rootRef);
 
-  const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
+  const state: TabsRootState = {
+    value: optimistic,
+    pending: pending || held,
+    orientation,
+    disabled,
+  };
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsRootState>({
     defaultElement: "div",
@@ -229,7 +236,7 @@ export function TabsRoot({
     children,
     props: rest,
     libraryProps: {
-      "data-pending": dataAttr(pending),
+      "data-pending": dataAttr(state.pending),
       "data-orientation": orientation,
       "data-disabled": dataAttr(disabled),
     },
@@ -238,7 +245,9 @@ export function TabsRoot({
 
   return (
     <TabsContext value={context}>
-      <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
+      <TabsGateProvider value={gate}>
+        <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
+      </TabsGateProvider>
     </TabsContext>
   );
 }

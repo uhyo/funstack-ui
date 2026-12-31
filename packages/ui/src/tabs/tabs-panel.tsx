@@ -9,6 +9,7 @@ import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate
 import { UnseenContentContext } from "../internal/unseen-content.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { GateMark, useGatedPanel } from "./use-submit-gate.js";
 import { useUntilFound } from "./use-until-found.js";
 import { TabsPanelDropContext, TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
@@ -108,19 +109,27 @@ export function TabsPanel(props: TabsPanelProps) {
   if (selected && !visited) setVisited(true);
   if (dropping && visited) setVisited(false);
 
+  const kept =
+    keepMounted !== "until-found" &&
+    keepMounted !== false &&
+    (selected || visited || keepMounted === true);
+  // Also while it is dropped: a submission waits until its content is there again.
+  const gateKey = useGatedPanel(kept, !selected);
+
   if (keepMounted === "until-found") {
     return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
   }
   if (keepMounted === false) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
   }
-  if (dropping || !(selected || visited || keepMounted === true)) return null;
+  if (dropping || !kept) return null;
   // The mode only changes when `deferred` does, i.e. in the Root's transition or in the deferred
   // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
   return (
     <Activity mode={selected ? "visible" : "hidden"}>
       <UnseenContentContext value={selected ? outer : (outer ?? ctx.rootRef)}>
         <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+        <GateMark panel={gateKey} />
       </UnseenContentContext>
     </Activity>
   );

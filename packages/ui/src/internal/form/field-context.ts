@@ -227,6 +227,12 @@ export const FormContext = createContext<FormContextValue | null>(null);
  */
 export const FormActionContext = createContext<((formData: FormData) => unknown) | null>(null);
 
+/**
+ * `true` while a submission of the enclosing `Form.Root` waits for hidden Tabs panels (tabs.md
+ * 5.9): pending for the user, and not yet a submission. `useFormStatus` does not have it.
+ */
+export const FormHeldContext = createContext(false);
+
 /** The five state attributes every Field part renders (design 6.1). */
 export function fieldDataAttributes(state: FieldState) {
   return {
