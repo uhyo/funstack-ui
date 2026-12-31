@@ -163,7 +163,11 @@ import { Menubar } from "@funstack/ui/menubar";
         head={["Attribute", "On", "Meaning"]}
         rows={[
           ["`data-open`", "`Menu.Trigger`", "Its menu is open or opening (optimistic)."],
-          ["`data-pending`", "`Menu.Trigger`", "Its menu's open or close is pending."],
+          [
+            "`data-pending`",
+            "`Menu.Trigger`",
+            "Its menu's open or close is pending, or an action of an item in that menu is running.",
+          ],
           ["`data-disabled`", "`Menu.Trigger`", "The `disabled` prop."],
           ["`data-orientation`", "Menubar", 'Always `"horizontal"`.'],
         ]}
@@ -277,11 +281,8 @@ import { Menubar } from "@funstack/ui/menubar";
         }
       >
         <p>
-          An item's action that still runs when the user switches keeps running. Whether the new
-          menu waits for it depends on the new menu's Root. An uncontrolled Root without an{" "}
-          <code>openChangeAction</code> opens at once. A controlled Root, or one with an{" "}
-          <code>openChangeAction</code>, opens when the action has settled, and its Trigger has{" "}
-          <code>data-pending</code> until then.
+          An item closes its menu at once. While its action runs, the Trigger of that menu has{" "}
+          <code>data-pending</code>, and the other menus of the bar can be used.
         </p>
       </BehaviourSection>
 
@@ -311,7 +312,7 @@ import { Menubar } from "@funstack/ui/menubar";
 .menubar > [role="menuitem"] { padding: 4px 10px; border: 0; background: none; }
 .menubar > [role="menuitem"]:focus-visible,
 .menubar > [role="menuitem"][data-open] { background: var(--accent-weak); outline: none; }
-.menubar > [role="menuitem"][data-pending] { cursor: progress; }
+.menubar > [role="menuitem"][data-pending] { cursor: progress; opacity: .6; }
 .menubar > [role="menuitem"][aria-disabled="true"] { opacity: .4; }`}</CodeBlock>
       <p>
         Style the popups like any menu (<a href="/components/menu#styling">Menu styling</a>). A{" "}

@@ -134,8 +134,8 @@ export function MenuItem({
     // Opened at another place, a context menu is about something else (design 2.3 rule 5).
     target: itemTarget(menu),
   });
-  // The close it requested: the item shows the Root's `pending` for
-  // it (conventions 4.3), and does not run its action again meanwhile (2.5.1).
+  // The close it requested: the item shows the Root's `pending` for it (conventions 4.3), and does
+  // not run its action again meanwhile (2.5.1).
   const request = useOwnerRequest(menu.root.popover.pending);
   const pending = trigger.pending || request.pending;
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).

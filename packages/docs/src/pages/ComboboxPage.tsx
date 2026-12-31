@@ -196,8 +196,8 @@ function searchCountries(query: string) {
 >`}</CodeBlock>
       <CodeBlock language="css">{`.author-input[data-pending] { background-image: var(--spinner); }`}</CodeBlock>
       <p>
-        A menu stays open while an item's action runs, because the item is the only place that can
-        show the pending state. A Combobox closes at once, because the Input shows it.
+        The listbox closes at once and does not wait for the save, because the Input shows the
+        pending state.
       </p>
       <p>
         <strong>

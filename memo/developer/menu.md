@@ -111,3 +111,18 @@ Native opens were counted at the queued `toggle` task, so an action settling bet
 `showModal()` and that task closed the re-open. The count now happens in the synchronous
 `beforetoggle` (as Popover does). The row stops the `toggle` event so that order is
 deterministic; it fails with the old count. 0/40 failures under CPU load; CI 39023523252 green.
+
+## The menu closes at the choice, 2026-12-31 (dev/menu-close)
+
+- `use-item-actions.ts`: the Root counts the unsettled promises its items' actions returned
+  (`trackAction`), up the `parent` path. Written with `afterScope`: a plain `setState` in the
+  synchronous part of the item's transition is held until the action ends.
+- `closeStackLater` is gone: the close is in the event (`closeStack`).
+- Do not hide content with a pending `useTransition` / `useOptimistic` in an `<Activity>`: React
+  does not reveal it before the action is over, and unmounting it hidden throws (#331). The kept
+  content stays rendered (`keepContent`).
+- Test traps: a sync `act(() => click)` with an async action leaves React suspended (use an async
+  one); a browser row that fails with a pending promise makes every later row of the file fail;
+  a press during a view transition only ends it, so wait for `viewTransitionFinished()`.
+- Seen, not changed: a close adopted in the parent's own `startTransition` waits for the item's
+  action, and so does an uncontrolled Root's awaited close (dev/late-write).

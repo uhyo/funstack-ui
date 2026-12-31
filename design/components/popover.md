@@ -1706,9 +1706,8 @@ Reused as is, through the internal hooks (`internal/overlay/use-overlay-root.ts`
   closes", and `renderContent`, which Menu.Popup must render its items through so that an item
   activation closing the menu with `transition` set (the focused item unmounts in the close
   commit) still returns focus to the Trigger.
-- The library-driven close: `requestClose(event, "activate")` after an item's action, so the menu
-  hides in the commit that ends the action and `<ViewTransition>` animates the exit in every
-  engine; guarded by `openGeneration()` recorded at activation, as `Popover.Close` (3.4). Whether Menu closes before or after the action settles, and what checkbox / radio
+- The library-driven close: `requestClose(event, "activate")` in an item's activation, so
+  `<ViewTransition>` animates the exit in every engine (menu.md 2.3). Whether Menu closes before or after the action settles, and what checkbox / radio
   items do, is #39's decision (research question 1); both timings are expressible: close
   immediately = `popup.hidePopover()` with a recorded `"activate"` intent (browser-owned, CSS
   exit); close after = `requestClose` (library-owned, view transition).

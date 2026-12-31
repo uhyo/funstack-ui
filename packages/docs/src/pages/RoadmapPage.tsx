@@ -87,6 +87,15 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          A menu <a href="/components/menu#how-it-works">closes when an item is chosen</a>, and does
+          not wait for the item's <code>action</code>. The Trigger has <code>data-pending</code>{" "}
+          until the action has settled, so give it a style for that. The items stay mounted that
+          long. A failed action, or <code>details.reject()</code>, no longer keeps the menu open. To
+          close the menu after the work, see{" "}
+          <a href="/components/menu#close-after-work">Close the menu when the work has succeeded</a>
+          .
+        </li>
+        <li>
           One callback is enough: <code>{"openChangeAction={setOpen}"}</code> hears Escape too. If
           your action does work for every <code>false</code>, check <code>details.reason</code>. If
           you pass <code>onOpenChange</code> as well, it still gets the dismissals.

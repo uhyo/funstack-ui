@@ -860,7 +860,7 @@ The users of `useActionTrigger`, and what `whilePending="ignore"` means on each 
 | `Button` | its `action` | yes | prop, default `"ignore"` |
 | `Dialog.Close` | `action`, then the close | yes | prop, default `"ignore"` |
 | `Popover.Close` | `action`, then the hide | yes | prop, default `"ignore"` |
-| `Menu.Item` | `action`, then the menu close | yes | prop, default `"ignore"` |
+| `Menu.Item` | `action`, and the menu close in the same event | yes | prop, default `"ignore"` |
 | `Toast.Action` | `action`, then the toast close | yes: an Undo / Retry / View run twice is a duplicate side effect | prop, default `"ignore"` |
 | `Slider.Root` (`runStep`) | each step's `valueChangeAction` | **no**: a continuous control dispatches one step per pointer move or key press; the hook is used for `pending`, the error report (conventions 2.4) and turns (`turns: "newest"`, 2.5) | none: while a promise of the action is unsettled the newest step waits |
 | `NumberField.Root` (`runStep`) | each step's `valueChangeAction` (press-and-hold) | **no**, as Slider | none, as Slider |
@@ -905,8 +905,9 @@ flight settles and only if the latest run resolved (conventions 2.5.1).
   emits `data-disabled`; `Menu.SubmenuTrigger` too. Consequence: a pending item is an ordinary
   item for navigation and still the "first enabled item" for the open focus, which is right (it
   is pending, not disabled).
-  `closeOnActivate={false}` items (a "Refresh" item) are the ones where the guard is visible:
-  the item stays, shows `data-pending`, and a second Enter does nothing until it settles.
+  The guard is visible on a `closeOnActivate={false}` item (a "Refresh" item), which stays, and on
+  a closing item when the menu is opened again (menu.md 2.3 rule 4): it shows `data-pending`, and
+  a second Enter does nothing until it settles.
   `CheckboxItem` / `RadioItem` are state owners (`useControllableAction`), not pure triggers:
   unchanged, latest intent wins.
 - **`Toast.Action`** (toast.md 4.2, walkthrough 5). `run` returning `false` returns from the

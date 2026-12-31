@@ -10,7 +10,7 @@ Inputs: `docs/vision.md`, `design/conventions.md`, `docs/research/toast.md` (pri
 findings are binding: the inert toaster under a modal dialog, the urgent queue, `ariaNotify()`),
 `docs/research/react-async-apis.md` §2 and §3, `docs/research/view-transition-mount-cost.md`,
 the Dialog design (library-owned part closes, "never portal out of a dialog"), the Menu design
-(`Item action` keeps the menu open with `data-pending` and closes on settle), the Combobox design
+(the menu closes at the choice, with `data-pending` on its Trigger), the Combobox design
 (`ariaNotify`, built-in strings), the Popover design (`useExitAnimation`), the WAI-ARIA APG Alert
 pattern and WCAG 2.2 (2.2.1, 2.2.3, 2.5.1, 4.1.3), and the jsdom probe in
 `memo/architect/probes/toast-suspense-reveal.mjs`. Prior art: Base UI Toast 1.9, React Aria
@@ -183,10 +183,10 @@ Timeline, with `archive(id)` taking two seconds:
 
 | Moment | Toast | Menu |
 | --- | --- | --- |
-| Click | The `pending` toast is added (urgent, visible at once even though the item's action is now pending) with `data-pending` on its Root; nothing announced yet beyond the pending text ("Archiving…", normal priority); no timer. | Item `data-pending`; the menu stays open (Menu decision 3). |
-| `archive` resolves | `update` to the `success` options (urgent): `data-pending` gone, "Archived" announced, the Undo button appears; the timer starts (or not: an `action` toast is persistent by default, section 6). | The item's action resolves (the returned promise mirrors `archive`), so the menu closes on settle. |
-| `archive` rejects | `update` to the `error` options: announced with `priority: "high"`, Root becomes `alertdialog`. **The returned promise resolves** (with `undefined`), because `error` was given: the toast is the handler. | The item's action resolves, the menu closes. Nothing is reported. |
-| `archive` rejects, no `error` option | The pending toast is dismissed (`reason: "dismiss"`). The returned promise **rejects** with the same reason: nothing is swallowed. | The item's action rejects: the menu stays open and the error is reported (conventions 2.4). |
+| Click | The `pending` toast is added (urgent, visible at once even though the item's action is now pending) with `data-pending` on its Root; nothing announced yet beyond the pending text ("Archiving…", normal priority); no timer. | The menu closes; its Trigger is `data-pending` (Menu decision 3). |
+| `archive` resolves | `update` to the `success` options (urgent): `data-pending` gone, "Archived" announced, the Undo button appears; the timer starts (or not: an `action` toast is persistent by default, section 6). | The item's action resolves (the returned promise mirrors `archive`): the Trigger's `data-pending` ends. |
+| `archive` rejects | `update` to the `error` options: announced with `priority: "high"`, Root becomes `alertdialog`. **The returned promise resolves** (with `undefined`), because `error` was given: the toast is the handler. | The item's action resolves. Nothing is reported. |
+| `archive` rejects, no `error` option | The pending toast is dismissed (`reason: "dismiss"`). The returned promise **rejects** with the same reason: nothing is swallowed. | The item's action rejects: the error is reported (conventions 2.4). |
 | `success` or `error` is a function that throws | The toast is dismissed (`reason: "dismiss"`), never left `pending`. The returned promise **rejects with what the function threw**. Not the `error` toast: the operation's outcome is known, its message is not, and an error message would misreport a fulfilment. | The item's action rejects: the consumer's bug is reported. |
 
 Rules:
@@ -233,8 +233,9 @@ either.
 
 When the action resolves, the toast closes with `details.reason: "activate"` (`closeOnActivate`,
 default `true`; `false` keeps it, for an action that only navigates). The prop has the name it
-has on `Menu.Item`, because it is the same contract (conventions 2.5.1): activating the part
-closes its container, after the part's `action` and only if the latest run resolved.
+has on `Menu.Item` (conventions 2.5.1): activating the part closes its container. The moment
+differs: a toast closes after the part's `action` and only if the latest run resolved, a menu at
+the activation.
 `closeOnSettle` is `Dialog.Form`'s prop and means something else (a form submission settled
 without an error). When it rejects, the toast
 stays and the error is reported (conventions 2.4). A consumer who wants
@@ -1075,7 +1076,7 @@ import { archive, unarchive } from "./actions"; // "use server"
 </Menu.Item>
 ```
 
-The item shows `data-pending` and the menu closes when `archive` settles; the toast tracks the
+The menu closes and its Trigger shows `data-pending` until `archive` settles; the toast tracks the
 same promise. The Undo is itself a Server Function called from the Action part's transition.
 
 ### 15.3 Undo with inline failure handling

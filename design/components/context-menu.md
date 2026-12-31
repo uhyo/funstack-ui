@@ -25,7 +25,7 @@ placing a popover at a point (anchor positioning anchors to elements), and in Fi
 WebKit it closes a menu opened between `pointerdown` and `pointerup` (whatwg/html#10905). The
 library fills those three gaps and nothing else. The Async React half is unchanged from Menu:
 the open is a transition (`data-pending` on the region while the items load), an item's action
-runs with `data-pending` on the item and the menu closes in the commit that ends it.
+runs on after the menu has closed, with `data-pending` on the region.
 
 ## Decisions at a glance
 
@@ -582,9 +582,11 @@ and **re-shows** the popup: `hidePopover()` + `showPopover({ source })` under th
 `opening` flag, with the focus resolver run again (first item, quiet or ring by the new
 modality). The platform coalesces the two toggles into one `toggle` with `oldState ===
 newState === "open"`, so nothing is reported (a move is neither a request nor a fact) and the `beforetoggle(closed)`
-bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A re-show
-advances the open generation**: the menu is now about another target, so an item's run that began before the move does not make the
-item ignore an activation after it (menu.md 2.3 rule 5).`closeStackLater`. Items keep their state (nothing unmounts), a pending item action keeps
+bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A move is
+about another target**: an item's run that began before it does not make the item ignore an
+activation after it (menu.md 2.3 rule 5, by the placement's `generation`). The re-show does not
+advance the Root's open generation (the hook's `reshowing` flag skips `nextOpenGeneration()`): it
+is still the same open. Items keep their state (nothing unmounts), a pending item action keeps
 running, no `<ViewTransition>` runs (there is no React open or close), and the pointer capture
 is taken in the handler as for a fresh open and **re-taken after the re-show** with the
 `pointerId` kept in the placement (defensive, in case an engine drops capture on

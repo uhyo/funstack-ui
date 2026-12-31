@@ -830,11 +830,11 @@ holds one state"):
 .author-input[data-pending] { background-image: var(--spinner); }
 ```
 
-Why the listbox does not wait for the action, as a Menu does for an item's action: the Input
+Why the listbox does not wait for the action: the Input
 is the value's owner surface and sits outside the popup. It shows
 the optimistic text and `data-pending`, so the pending save has a place to show, and an open
 listbox next to an input that already says "Grace Hopper" reads as a click that did not work.
-A `Menu.Item` has no such surface, which is why a menu still waits (conventions 4.3). A native
+A menu closes at the choice too, and its Trigger shows the pending action (menu.md 2.3). A native
 Select behaves the same way: its picker closes with the pick and the Root is pending.
 
 | | With a `valueChangeAction` that takes 1.5 s | With none (uncontrolled) |

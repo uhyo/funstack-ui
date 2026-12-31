@@ -4,10 +4,10 @@ import { Menu } from "@funstack/ui/menu";
 import type { MenuOpenChangeDetails } from "@funstack/ui/menu";
 import { fakeSave } from "./fake-api.js";
 
-// Each item's `action` runs in the item's own transition: the item shows data-pending (here a
-// "…" label) while the fake server call runs, and the whole menu closes when it settles, with a
-// view transition (`transition` on the Popup). "Move to" is a submenu: hover it, or press
-// ArrowRight. If Archive fails, the menu stays open and a toast shows the message.
+// The menu closes when an item is chosen, with a view transition (`transition` on the Popup), and
+// the item's `action` runs on: the Trigger shows data-pending (here a spinner) while the fake server
+// call runs. Open the menu again meanwhile: "Archiving…" ignores a click, the other items work.
+// "Move to" is a submenu: hover it, or press ArrowRight. If Archive fails, a toast shows the message.
 export function MenuRowActions() {
   const [status, setStatus] = useState("Report.pdf");
   const [last, setLast] = useState("(none yet)");

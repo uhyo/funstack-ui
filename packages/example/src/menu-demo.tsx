@@ -28,11 +28,12 @@ function RowActions() {
     <section>
       <h3>Row actions</h3>
       <p>
-        Each item's <code>action</code> runs in the item's own transition: "Archive" shows{" "}
-        <code>data-pending</code> on the item for a second, then the whole menu closes (with a view
-        transition). "Move to" is a submenu: hover it (100 ms), or press ArrowRight. Tab or a click
-        outside closes everything. "Refresh" keeps the menu open (<code>closeOnActivate=false</code>
-        ). Each ignores a second Enter while it runs.
+        The menu closes when an item is chosen (with a view transition), and its <code>action</code>{" "}
+        runs on: after "Archive" the button shows <code>data-pending</code> for a second, and the
+        item ignores a second Enter when the menu is opened again. "Move to" is a submenu: hover it
+        (100 ms), or press ArrowRight. Tab or a click outside closes everything. "Refresh" keeps the
+        menu open (<code>closeOnActivate=false</code>
+        ), with <code>data-pending</code> on the item.
       </p>
       <Menu.Root openChangeAction={logChange("row menu")} onOpenChange={logFact("row menu")}>
         <Menu.Trigger className="menu-btn">Actions ▾</Menu.Trigger>

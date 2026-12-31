@@ -773,7 +773,7 @@ const [confirming, setConfirming] = useState(false);
 ```
 
 **A close a part asks for** (`requestClose`: a Close part, `AlertDialog.Cancel`, `Action`
-after its `action`, a closing `Menu.Item`, a Trigger click while open, a `Dialog.Form`, a
+after its `action`, a closing `Menu.Item` in its activation, a Trigger click while open, a `Dialog.Form`, a
 Combobox pick, a routed foreign close command) on a Root with `open` set and no
 `openChangeAction`:
 

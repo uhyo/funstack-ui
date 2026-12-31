@@ -36,9 +36,10 @@ export function ActionErrorsPage() {
         rows={[
           ["A value, such as a Toggle, Select or Tabs", "The old value shows again."],
           ["The `openChangeAction` of a popup", "The popup stays as it was, open or closed."],
+          ["A button that closes a dialog, such as `AlertDialog.Action`", "The dialog stays open."],
           [
-            "A button in a popup, such as `Menu.Item` or `AlertDialog.Action`",
-            "The menu or dialog stays open.",
+            "`Menu.Item`",
+            "The menu has closed at the click, and stays closed. The user can open it and try again.",
           ],
           [
             "TextField and NumberField",
@@ -61,7 +62,7 @@ export function ActionErrorsPage() {
       </p>
       <p>
         If you catch the error without calling <code>details.reject()</code>, the action counts as
-        successful. The component keeps the new value, and a menu closes.
+        successful. The component keeps the new value, and a dialog closes.
       </p>
       <Example file="CheckboxReject.tsx" css="checkbox.css">
         <CheckboxReject />

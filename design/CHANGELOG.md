@@ -27526,3 +27526,28 @@ Test plan (jsdom unless noted):
   (optimistic removal of the row): the action finishes and its rejection is reported.
 - Existing rows to rewrite: `menu-items`, `failed-change`, `while-pending`, `menu-context-trigger`, `menubar` (25 rows
   failed under the prototype's switch), and the shared "Re-entry (pure trigger)" row's Menu case.
+
+## 2026-12-31: a menu closes at the choice, as implemented (trial 13 row 30)
+
+Changed: `components/menu.md` 2.3 rules 1, 4 and 5, 2.4, 10 (walkthroughs 2 and 4), 12; `components/context-menu.md` 4.3 and
+the introduction; `components/popover.md`, `components/toast.md`, `components/button.md`, `components/combobox.md`,
+`internal-hooks.md` 3.4, `testing.md` 10.1, conventions 2.3, 2.5.1, 4.3 (statements of the old timing). Corrects the entry "a
+menu closes at the choice".
+
+- **The kept content is not in a hidden `<Activity>`.** React does not reveal one while a component in it has a pending
+  async transition. Measured with React alone in Chromium (hidden and shown by an urgent and by a deferred value: held until the action ended in
+  all 16 combinations), and in Menu in Chromium and Firefox: a keep-open item dismissed during its action, the menu opened again
+  1.5 s later, when the action was over. A closing item was not held in the 18 scenes tried; the reason is not known, so
+  nothing relies on it. The content now stays rendered, as during a CSS exit, also with `keepMounted`, which had the same hang.
+  Effects are cleaned up at the settle.
+- **Rule 5 compares the placement's generation, not the Root's open generation.** `aria-disabled` needs render state,
+  and every open and move from a `ContextTrigger` already advances the placement's. So a re-show does not advance the open
+  generation, which stays "one open" for the other readers.
+- **An item with an action also waits for its own close**: while an `openChangeAction(false)` is awaited, a second activation is
+  ignored, as before. Without it a synchronous action would run twice on a double click.
+- **Seen**: a parent that adopts the close in its own `startTransition` keeps the menu open until the item's action settles. So
+  does, for now, an uncontrolled Root whose `openChangeAction(false)` returns a promise: its value is written in a transition
+  after the promise.
+- Rows: `menu-item-close.test.tsx` and `menu-item-close.browser.test.tsx`. The old rule was asserted by rows in
+  `menu-items`, `menu-checkable`, `menu-context-trigger`, `menubar`, `event-path-order`, `while-pending` (jsdom), `menu` and
+  `latest-intent` (browser).

@@ -5,7 +5,7 @@ import { Switch } from "@funstack/ui/switch";
 import { TextField } from "@funstack/ui/text-field";
 import { fakeSave } from "./fake-api.js";
 
-// None of these components handles a failure itself: each action just throws. The menu stays open,
+// None of these components handles a failure itself: each action just throws. The menu has closed,
 // the switch goes back, the text stays as an unsaved draft, and the ActionErrorProvider in
 // AppRoot.tsx shows a toast.
 export function ActionErrors() {
@@ -17,7 +17,11 @@ export function ActionErrors() {
         Make every save fail
       </label>
       <Menu.Root>
-        <Menu.Trigger className="demo-button">Report.pdf ⋯</Menu.Trigger>
+        <Menu.Trigger className="demo-button">
+          {({ pending }) => (
+            <>Report.pdf {pending ? <span className="demo-spinner" aria-hidden /> : "⋯"}</>
+          )}
+        </Menu.Trigger>
         <Menu.Popup className="demo-menu">
           <Menu.Item action={() => fakeSave("the archive", { fail })}>
             {({ pending }) => (pending ? "Archiving…" : "Archive")}
