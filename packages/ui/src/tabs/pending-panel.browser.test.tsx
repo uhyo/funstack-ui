@@ -134,6 +134,41 @@ describe.each([undefined, true] as const)(
       await switchTo("a");
     });
 
+    // React throws at the end of the action if the content waited for it in the hidden `<Activity>`
+    // (#331). Here it does not wait there (rule 1, and rule 2 for the library's own actions).
+    it.each([
+      ...Object.keys(kinds).map((kind) => [kind, "shown"] as const),
+      ...["Button", "Switch", "Form.Root"].map((kind) => [kind, "hidden"] as const),
+    ])("the page is left before the action ends: %s, started while %s", async (kind, when) => {
+      const errors: unknown[] = [];
+      const onError = (event: PromiseRejectionEvent | ErrorEvent) =>
+        errors.push("reason" in event ? event.reason : event.error);
+      window.addEventListener("unhandledrejection", onError);
+      window.addEventListener("error", onError);
+      try {
+        const Kind = kinds[kind]!;
+        const { unmount } = render(
+          <App keepMounted={keepMounted}>
+            <Kind />
+          </App>,
+        );
+        await sleep(50);
+        if (when === "shown") go();
+        await sleep(50);
+        await switchTo("b");
+        await sleep(50);
+        if (when === "hidden") go();
+        await sleep(150);
+        unmount();
+        save.resolve();
+        await sleep(50);
+        expect(errors).toEqual([]);
+      } finally {
+        window.removeEventListener("unhandledrejection", onError);
+        window.removeEventListener("error", onError);
+      }
+    });
+
     it.each(["Button", "Switch", "Form.Root"])(
       "started while the panel is hidden: %s",
       async (kind) => {

@@ -549,10 +549,7 @@ reducer, the value shape handed to `valueChangeAction` and the static `name`; a 
 warns in development and is ignored (it would change the value's type).
 
 The order problem one might expect in multiple mode (A then
-B dispatched, B commits first, A's older patch re-applies on top of B's commit) does not occur:
-B's post-await commit is a transition update inside an async-action scope and is held until A
-settles too (`react-async-apis.md` §2, entanglement case 2), so patches are reverted together.
-Worth one browser check during implementation (`memo/architect/accordion-notes.md`).
+B dispatched, B commits first, A's older patch re-applies on top of B's commit) does not occur: the calls run one at a time in order (conventions 2.5), and each write contains those before it.
 
 ### 4.2 Per-item pending
 

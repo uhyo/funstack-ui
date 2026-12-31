@@ -1129,6 +1129,42 @@ describe("a reset of the form around the Tabs", () => {
     },
   );
 
+  it.each(["validate", "required"])(
+    "a visited `keepMounted` panel is as before its first visit, and `%s` blocks again",
+    async (rule) => {
+      const posts: Record<string, string>[] = [];
+      const props = rule === "required" ? { required: true } : {};
+      const validate = (v: string) => (rule === "validate" && v === "" ? "Fill this in" : null);
+      const a = (
+        <Field.Root name="x" validate={validate} {...props}>
+          <Field.Control data-testid="x" />
+          <Field.Error data-testid="x-error" />
+        </Field.Root>
+      );
+      render(
+        <Around posts={posts}>
+          <Sections keepMounted panels={{ A: a, B: save }} />
+        </Around>,
+      );
+      await user.type(byId("x"), "1");
+      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
+      await go("B");
+      expect(byId("x").validity.valid).toBe(true);
+      const before = byId("x");
+      await act(async () => form().reset());
+      await settle(() => {
+        expect(byId("x")).not.toBeNull();
+        expect(byId("x")).not.toBe(before);
+        expect(byId("x").validity.valid).toBe(false);
+      });
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("x")));
+      expect(byId("x-error").textContent).not.toBe("");
+      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
+      expect(posts).toEqual([]);
+    },
+  );
+
   it("a click on a reset button", async () => {
     render(
       <Around>

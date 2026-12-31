@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { createSuspender, deferred, setupUser, flushTasks } from "../__tests__/helpers.js";
+import { Field } from "../field/index.js";
 import { NumberField } from "../number-field/index.js";
 import { Slider } from "../slider/index.js";
 import { Tabs } from "./index.js";
@@ -85,6 +86,29 @@ describe("which panels are mounted", () => {
     const html = renderToString(<App panels={{ keepMounted: k }} />);
     expect(html).toContain("input a");
     expect(html).not.toContain("input b");
+  });
+
+  it("the internal marker of a Field that was never shown is not in the server HTML", async () => {
+    const app = (
+      <App panels={{ keepMounted: true }}>
+        {(value) => (
+          <Field.Root name={value}>
+            <Field.Control aria-label={`input ${value}`} />
+          </Field.Root>
+        )}
+      </App>
+    );
+    expect(renderToString(app)).not.toContain("unseen");
+    // On the client: on the panels that were not shown, until they are.
+    render(app);
+    const marked = () =>
+      ["a", "b", "c"]
+        .filter((v) => panel(v)!.querySelector("[data-fsui-unseen]") !== null)
+        .join("");
+    expect(marked()).toBe("bc");
+    await setupUser().click(tab("b"));
+    await setupUser().click(tab("a"));
+    expect(marked()).toBe("c");
   });
 
   it("a panel selected and left before it was on screen was not visited", async () => {

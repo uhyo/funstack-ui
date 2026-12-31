@@ -457,8 +457,8 @@ rule of the part named):
 | Value in `FormData` | as it was when the panel was hidden | unchanged |
 | Native validity (`required`, `pattern`, ...) | blocks the submission | unchanged |
 | A Field's `validate` | runs on the same form events as on screen, also in a `keepMounted` panel that was never shown, and blocks or lets through the submission; nothing is shown or spoken (`field-form.md` 2.6) | the message is shown |
-| A server error that blocks | blocks until an edit in the form, as on screen | unchanged |
-| Server errors by name | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
+| A server error shown before the hide | blocks until an edit in the form, as on screen | unchanged |
+| A server error that arrives while hidden | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
 | First-error focus after a settle | a hidden control is revealed first (5.5) | focused |
 | Form reset (also React's own after a successful action, and `autoReset`) | the hidden panels are dropped and start again (5.6): no control in them posts what it held | every control at its default |
 | An action pending in the panel | goes on; a failure is reported as usual (conventions 2.4) | its result is on screen; the panel shows at once if the action started while it was visible, and one case waits (5.7) |
@@ -472,7 +472,8 @@ control inside one of its hidden panels:
 
 1. **What asks.** An `invalid` event on a control that matches `:user-invalid` (a submission
    attempt, not a script's `checkValidity()`; the test of `field-form.md` 2.5) and is the first
-   invalid control of its form in document order; and the Form, after a settle whose first
+   invalid control of its form in document order (after an earlier attempt the control matches
+   already, so a later `checkValidity()` in a script can select a tab); and the Form, after a settle whose first
    server error in document order belongs to a control in a hidden panel (`field-form.md` 3.5).
    Native controls and library controls are the same case: the request is about the element.
 2. **What the Root does.** It finds its own panel around the control (not the nearest panel:
@@ -490,8 +491,8 @@ control inside one of its hidden panels:
    turn.
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
    calls `details.reject()`: the request is dropped when the selection has settled on another
-   value. For an invalid control nothing more happens; the Form focuses the first errored control
-   on screen instead (`field-form.md` 2.6). The next attempt asks again.
+   value. For an `invalid` event nothing more happens. For a server error the Form focuses the
+   first errored control on screen instead (`field-form.md` 3.5). The next attempt asks again.
 6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
    invalid too shows its message as always, and the focus ends on the revealed control.
 7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not
@@ -563,12 +564,14 @@ that lane, because the render of the lane suspends there. Two rules give Tabs th
 
 **What remains**: an action of the app's own that starts while its panel is hidden (a
 debounced autosave whose timer fires after the switch). Coming back then waits on the other
-panel, with the Tab selected and `data-pending` on the Root, until the action ends: what a
-switch with a `valueChangeAction` does during any pending action, in every mounting mode.
+panel, with the Tab selected and `data-pending` on the Root, until the action ends: what any
+transition does while an async transition of the app's own is pending (conventions 2.3 item 5).
 Nothing is blank and nothing is lost. `keepMounted={false}` on the panel avoids it.
 
-A switch on the transition path (a `valueChangeAction`, a controlled `value`) is held by a
-pending action as before, kept panel or not.
+A switch with a `valueChangeAction` or a controlled `value` made while an action the library
+cannot see is pending (the app's own async transition, a plain `<form action>`) is held as
+before, kept panel or not. While a library action is pending the switch takes the event path and
+is not held (conventions 2.3).
 
 ### 5.8 What the parts in a hidden panel keep
 

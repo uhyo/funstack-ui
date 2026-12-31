@@ -436,6 +436,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   // owner do not overlap, so the writes are made in the user's order and each is absolute: one that
   // React holds in a transition is contained in a later one that it does not hold.
   const settledValue = useRef(internal.value);
+  /** The latest change in `settledValue`: its write may be held (`failed`). */
+  const lastWritten = useRef<Change<T, Details> | null>(null);
   const isControlled = controlled !== undefined;
   const committed = isControlled ? controlled : internal.value;
   // How many facts were adopted (`epoch`, returned). Kept apart from `through`: an urgent-path
@@ -547,6 +549,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   // they run from handlers, actions and effects, never render.
   const props = useLatest({
     committed,
+    through: internal.through,
     isControlled,
     action,
     transitionTypes,
@@ -705,6 +708,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
 
       const writeValue = (): void => {
         settledValue.current = applyChanges(settledValue.current, [change], reducer);
+        lastWritten.current = change;
         setInternal({ value: settledValue.current, through: change.id, waited: change.wait });
       };
       /**
@@ -791,6 +795,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         // back as its draft when the transition ends, and the characters must not change between
         // (2.4.2 item 4).
         if (!keptDraft) takeOut(change);
+        // What the acts before this one wrote has waited for its answer, and now only for another action.
+        const written = lastWritten.current;
+        if (
+          written !== null &&
+          written.id > Math.max(superseded.current, props.current.through) &&
+          !writesInTransition()
+        ) {
+          setInternal({ value: settledValue.current, through: written.id, waited: written.wait });
+        }
         // After the undo: a message that `onError` renders is not on screen before it.
         const failure = failureOf(error);
         if (failure !== null) afterScope(() => report(failure.error));
@@ -801,8 +814,20 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         if (change.id <= superseded.current) return;
         write();
       };
+      /**
+       * Of the write after the action has settled: the test of the dispatch, made now (conventions
+       * 2.3). It is ordinary while another action is pending, for which React would hold a transition.
+       * Not while a newer act of this owner waits: the user has asked for something else by then, so
+       * this answer comes with the one to that act.
+       */
+      const writesInTransition = (): boolean =>
+        inFlight.current.some(({ id }) => id !== change.id) || !takesEventPath();
       const writeLater = (): void => {
-        if (!isControlled) startTransition(writeValue);
+        if (isControlled) return;
+        // Ordinary, the deferred commit has the dispatch's types all the same: React keeps those of
+        // its transition while the other action holds that.
+        if (writesInTransition()) startTransition(writeValue);
+        else writeValue();
       };
       const succeeded = (): void => {
         leave();

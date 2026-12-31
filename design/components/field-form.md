@@ -610,11 +610,11 @@ are stopped, so:
   (`internal-hooks.md` 3.8 rule 12), and when the control has left the document.
 - **A Field that was never shown** (a `keepMounted` Tabs panel before its first visit) has no refs
   and no registered control. `Tabs.Panel` provides `UnseenContentContext`, an element on screen
-  around it; the Field's element then has `data-fsui-unseen`, by which it is found after the
+  around it; the Field's element then has `data-fsui-unseen` (internal, gone once shown), by which it is found after the
   commit, and the control is the validatable element in it. Under a consumer's own `<Activity>`
   there is no such element, and `validate` first runs when the Field is shown.
-- **The Field is not registered with the Form**: it takes no refresh and is not a candidate
-  for the Form's focus until it is shown.
+- **The Field is not among the Form's registered Fields**: it is no candidate for the Form's
+  focus until it is shown. The Form reaches it for its validity only (first bullet).
 
 ### 3.5 Focusing the first errored field
 
@@ -634,10 +634,10 @@ product-owner decision). Nothing is announced when focus moved: the description 
 **A control in hidden content.** Before focusing, the Form looks for errors without a shown
 Field: for each such name, the first control of that name in `form.elements` that is not
 rendered (`checkVisibility()` is `false`). If one of them precedes every shown candidate in
-document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5) and focuses
-the first errored Field when the request is answered; the Field is registered by then. With no
-answer (nothing owns the hidden content, or the reveal was refused) the Form focuses the first
-shown candidate as before.
+document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5). The
+request is answered with `true` when the control is shown or nothing claimed it, with `false` when
+the reveal was refused. The Form then focuses the first errored Field that is shown: the revealed
+one if the reveal worked, otherwise the first shown candidate as before.
 
 No focus on mount, even with initial errors: focusing on page load is the kind of focus move
 assistive-technology users complain about, and a progressive-enhancement post-back lands on a

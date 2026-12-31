@@ -27476,6 +27476,32 @@ view transition": the pointer capture does not cover touch in Chromium, which di
 - Rows: "a tap, with a transition commit queued", "content that a Suspense boundary reveals during the press (touch)",
   "a finger whose release is never heard ..." in `press-during-transition.browser.test.tsx`.
 
+## 2026-12-31: the library's write after an async action does not wait for another action
+
+Decided by the product owner. Conventions 2.3 ("The write after the action", item 5), internal-hooks.md 3.4, testing.md 10.1,
+alert-dialog.md 7, button.md 7, accordion.md 4.1.
+
+A Button saves in a Tabs panel for 3 seconds, and the user goes to a tab whose `valueChangeAction` is async. The new panel came when
+the save had ended: an uncontrolled owner wrote its value in a transition, which React holds for every pending
+action. A controlled parent's `setState` after its `await` never waited.
+
+- **The write follows the test of the dispatch, at the time of the write**: ordinary while another library action is pending, a transition
+  update otherwise. For every uncontrolled value and open state.
+- **An act of the same owner that waits is not "another action"**, although the count has it: tabs.md 9.4 (the panel in between never
+  shows) stays. If the later act fails, the write that was held back is made then.
+- **Rejected: an ordinary write in every case.** With nothing else pending, a transition puts the write in one commit with
+  the end of `data-pending` and with what the app sets in a transition of its action.
+- **What an app developer may notice**: with an uncontrolled `openChangeAction`, the Cancel of an AlertDialog now closes it
+  while the confirm runs, and a `Dialog.Trigger` rendered as a Button with an async `action` opens before that action has settled.
+  `data-pending` of a Root still ends with the other action, as it does for a controlled one.
+
+Rows changed, only where another library action is pending (the event path): in `value-action-suite.tsx` "the gesture shows
+optimistically and is pending until ..." and "keeps the old content, no fallback ..." (uncontrolled), in `overlay-open-state-suite.tsx` "the open
+waits for the unrelated action" (uncontrolled), in `overlay-event-log-suite.tsx` "with an action: the entry is logged in the click ...", in
+`alert-dialog.test.tsx` the Cancel on the awaited path, in `button.test.tsx` the Dialog.Trigger on the awaited path, in
+`dialog-form.test.tsx` the re-open while a Form saves (uncontrolled). `turns-model.test.tsx` checks the committed
+value too. New: `late-write.test.tsx`, `late-write.browser.test.tsx`.
+
 ## 2026-12-31: Tabs keeps a visited panel (trial 13 row 23)
 
 Accepted by the user. Changed: `components/tabs.md` decision 5, 3.4, 5.1, 5.2, new 5.4 and 5.5; conventions 3.7 and 2.4.2
@@ -27606,3 +27632,19 @@ this day on kept panels, which left a hidden Field's custom validity as it was.
 
 - **The pause by the pointer or the focus ends at the hide**, because no `pointerleave` or `blur` may follow; the
   toasts otherwise never left after the reveal. This holds for any `<Activity>`, not only a Tabs panel.
+
+## 2026-12-31: wording of `tabs.md` 5.4 to 5.7 and `field-form.md` 2.6 and 3.5; when #331 is met
+
+Changed: `components/tabs.md` 5.4 (names of the two server-error rows), 5.5 (points 1 and 5), 5.7 (what remains);
+`components/field-form.md` 2.6 (last two bullets), 3.5 (the answer of a reveal request). No behaviour changed.
+
+- **`data-fsui-unseen` is internal**: only on a Field in a panel that was never shown, never in server HTML.
+- **The uncaught `_retryCache` TypeError of #331**, measured with production and development builds of React 19.3.1 in
+  Chromium and Firefox. An action started in the visible panel, then another tab, then the page left: **not thrown** (six
+  kinds of action), because of 5.7 rule 1; nor for a library action started while hidden (rule 2). Thrown when content is
+  unmounted while it is suspended in the hidden panel: a `keepMounted` preload that has not loaded (as before kept
+  panels), data requested while hidden, an app's own transition started while hidden.
+- **Tried and dropped**: a `<Suspense>` of ours around the panel's content whose fallback suspends while the panel is
+  selected. It ends the error, but the app's own boundary then stays on its fallback for ever, because React retries it
+  for our fallback's promise only; a fallback that asks again every 50 ms renders the loading content up to ten times as
+  often.
