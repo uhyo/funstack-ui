@@ -269,6 +269,8 @@ describe("Menu.Item actions", () => {
       expect(archive).not.toHaveAttribute("aria-disabled");
       const clicks = recordClicks();
       await user.click(archive);
+      // The popup's `toggle` first: before it, a press on the Trigger does nothing (conventions 3.9.2.2).
+      await flushTasks(2);
       await openMenu(user);
       expect(item("archive")).toBe(archive);
       clicks.length = 1;
@@ -657,6 +659,8 @@ describe("Menu.Item actions", () => {
       );
       await openMenu(user);
       await user.click(item("log"));
+      // The popup's `toggle` first: before it, a press on the Trigger does nothing (conventions 3.9.2.2).
+      await flushTasks(2);
       await openMenu(user);
       await user.click(item("log"));
       expect(call).toBe(2);
@@ -692,6 +696,8 @@ describe("Menu.Item actions", () => {
       );
       await openMenu(user);
       await user.click(item("log"));
+      // The popup's `toggle` first: before it, a press on the Trigger does nothing (conventions 3.9.2.2).
+      await flushTasks(2);
       await openMenu(user);
       await user.click(item("log"));
       await act(async () => runs[1]!.resolve());

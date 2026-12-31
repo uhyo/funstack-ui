@@ -125,5 +125,7 @@ deterministic; it fails with the old count. 0/40 failures under CPU load; CI 390
 - Test traps: a sync `act(() => click)` with an async action leaves React suspended (use an async
   one); a browser row that fails with a pending promise makes every later row of the file fail;
   a press during a view transition only ends it, so wait for `viewTransitionFinished()`.
+  In jsdom, `flushTasks` between the click on an item and the next Trigger press: until the popup's
+  `toggle` task ran, `hiddenBeforeToggle()` drops the press (three rows failed on a slow CI run).
 - Seen, not changed: a close adopted in the parent's own `startTransition` waits for the item's
   action, and so does an uncontrolled Root's awaited close (dev/late-write).
