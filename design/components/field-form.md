@@ -432,8 +432,9 @@ any attempt nothing changes: `isSubmissionAttempt` is false as soon as a control
 user validity (`:user-valid, :user-invalid`), without probing. The probe marks every control, so it must not
 run before: the errors of untouched fields would then show while the user types in them.
 The controls are looked at in the first `invalid` event of a task, at the window or the shadow root, before the page hears
-it: a handler of the page can mount a control, which has no user validity. That every control had it is remembered until the
-next task; whether the form is being submitted is asked each time.
+it: a handler of the page can mount a control, which has no user validity. If the form is being submitted, that every control had it
+is remembered until the next task; whether the form is being submitted is asked each time. What is left: a required Field mounted
+during a refused Save can show its error at once if a script checks the form in the next frame.
 
 The probe's `invalid` events are stopped at the window, or at the shadow root around the form, which they do not leave. A capturing
 `invalid` listener that the app added there earlier hears them.

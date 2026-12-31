@@ -30,8 +30,8 @@ const onSubmit = (event: Event): void => {
 };
 
 /**
- * The forms whose controls all had user validity at an `invalid` event of this task. Asked at the first
- * one, before the page hears it: its handler can mount a control, which has none, and the rest of the
+ * The forms being submitted whose controls all had user validity at an `invalid` event of this task. Asked
+ * at the first one, before the page hears it: its handler can mount a control, which has none, and the rest of the
  * events of a submission would then look like a script's check.
  */
 const marked = new Set<HTMLFormElement>();
@@ -39,6 +39,7 @@ let probing = false;
 const onInvalid = (event: Event): void => {
   const { form } = event.target as HTMLInputElement;
   if (probing || form == null || marked.has(form) || !canProbe() || !isMarked(form)) return;
+  if (!isSubmissionAttempt(form)) return;
   marked.add(form);
   setTimeout(() => marked.delete(form), 0);
 };
@@ -131,6 +132,7 @@ export function isSubmissionAttempt(form: HTMLFormElement): boolean {
     probing = false;
     target.removeEventListener("invalid", onProbe, true);
   }
+  if (checked) marked.delete(form);
   return !checked;
 }
 

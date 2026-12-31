@@ -487,3 +487,47 @@ it.each([
   expect(cancelled).toEqual([true]);
   expect(errors).toEqual([]);
 });
+
+it("a required Field that appears while the user types elsewhere shows no error yet", async () => {
+  function Growing() {
+    const ref = useRef<HTMLFormElement>(null);
+    const [text, setText] = useState("");
+    useLayoutEffect(() => {
+      if (text !== "") ref.current!.checkValidity();
+    }, [text]);
+    return (
+      <form
+        ref={ref}
+        data-testid="form"
+        onInput={(event) => {
+          event.currentTarget.checkValidity();
+          setText(byId("a").value);
+        }}
+      >
+        <Field.Root name="b" required data-field="b">
+          <Field.Control data-testid="b" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <input data-testid="a" name="a" />
+        {text.length > 1 && (
+          <Field.Root name="late" required>
+            <Field.Control data-testid="late" />
+            <Field.Error data-testid="late-error" />
+          </Field.Root>
+        )}
+        <button data-testid="save">Save</button>
+      </form>
+    );
+  }
+  await start(<Growing />);
+  await refused();
+  await userEvent.click(byId("a"));
+  await userEvent.keyboard("hello");
+  await sleep(50);
+  expect(byId("a").value).toBe("hello");
+  expect(byId("late").matches(":user-invalid")).toBe(false);
+  expect(screen.queryByTestId("late-error")).toBeNull();
+  // The next Save marks it.
+  await userEvent.click(byId("save"));
+  await expect.poll(() => screen.queryByTestId("late-error")).not.toBeNull();
+});
