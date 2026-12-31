@@ -27475,3 +27475,50 @@ view transition": the pointer capture does not cover touch in Chromium, which di
 - **The right button is no longer captured**, so its `contextmenu` goes to the element pressed again.
 - Rows: "a tap, with a transition commit queued", "content that a Suspense boundary reveals during the press (touch)",
   "a finger whose release is never heard ..." in `press-during-transition.browser.test.tsx`.
+
+## 2026-12-31: Tabs keeps a visited panel (trial 13 row 23)
+
+Accepted by the user. Changed: `components/tabs.md` decision 5, 3.4, 5.1, 5.2, new 5.4 and 5.5; conventions 3.7 and 2.4.2
+rule 5; `components/field-form.md` new 2.6, 3.5; `internal-hooks.md` 3.8 rule 11. Proposal and measurements:
+`memo/architect/gaps-notes.md`; prototype on `dev/gaps` (`zz-gaps-tabs`, `zz-gaps-form` browser tests, Chromium and Firefox).
+
+- **Breaking: `Tabs.Panel` without `keepMounted` keeps a panel that was selected once**, hidden in `<Activity>`. Before, a
+  deselected panel was unmounted: its state and what the user typed were lost, and the trial's reader lost a refused draft.
+  `keepMounted={false}` is the old behaviour. Consequences to name in the release notes: effects of a deselected panel are
+  cleaned up and run again (not a fresh mount: state initialisers and `use()` requests do not run again); a form around
+  the Tabs now validates and submits every visited panel's controls, not only the selected one's.
+- **React's `<Activity>` only** (the user's decision): no hiding mechanism of our own; `"until-found"` stays the separate mode.
+- **A submission attempt selects the tab of the first invalid control in a hidden panel** and reports it there. Without
+  this the kept panels would make a form silently refuse to submit (measured: `checkValidity()` false, nothing shown).
+- **Three rules follow from `<Activity>` stopping effects**, each measured before and after: a hidden Field's custom
+  validity was cleared (a `validate` error stopped blocking), a refusal that arrived after the panel was hidden dropped the
+  draft (the trial's loss again, by another route), and a library control missed a form reset.
+- **Known limit**: a reset reaches a hidden library control when its panel shows. One that posts through a hidden input
+  (Select, Combobox, Slider, NumberField, Listbox, MultiSelect) posts its old value until then; `autoReset` after a
+  successful submission is such a reset. Making each control's reset run without refs and effects was judged too much for
+  this step. A rule that reads other fields is likewise not re-run while its Field is hidden.
+- **Rejected**: keeping only panels that hold unsaved work (the library cannot see a plain `<input>`'s text); a prop on the
+  Root; our own `hidden` attribute (effects of a hidden panel would run, and the user asked for `<Activity>`).
+- **Not prototyped**: the Form's reveal request for a server error; `requestReveal` as a shared function (the prototype
+  inlines the `invalid` path in `Tabs.Root`). WebKit was not run.
+
+Test plan (browser rows need a real `display: none`; the rest in jsdom):
+
+- Default: a never-selected panel is not rendered; a deselected one stays in the DOM, hidden, with its input text, a
+  TextField's kept draft and `data-unsaved`; `keepMounted={false}` unmounts; `keepMounted` renders unvisited panels;
+  the initial selection counts as visited; `aria-controls` per the table of section 6; no server HTML for hidden panels.
+- Effects of a hidden panel are cleaned up and re-run; `use()` in a visited panel does not request again.
+- `<ViewTransition>`: `exit` / `enter` on a switch between kept panels; no boundary without `transition`.
+- Form around the Tabs (browser): `FormData` holds visited panels' fields; a hidden `required` control and a hidden
+  Field's `validate` error block; the attempt selects the tab, focuses the first invalid control in document order, shows
+  the Field's message; a native control without a Field gets the browser's bubble; `form.checkValidity()` selects nothing.
+- Several invalid panels: the first in document order; an invalid Field in the visible panel does not keep the focus.
+- Nested Tabs: outer and inner tab selected, control focused. A controlled `value` that does not follow, and an action
+  that rejects: no selection, no focus move, the next attempt asks again. `details.reason` is `"platform"`.
+- Server errors: an error for a Field in a hidden panel selects its tab and focuses it after the settle; one in the
+  visible panel that comes first keeps the focus there.
+- Late refusal: commit by blur through a click on another tab, `keepDraft()` 300 ms later: draft, `data-unsaved` and the
+  Field's message are there on return. A pending action in a hidden panel settles; its rejection reaches `onError`.
+- Reset while hidden: a native input is reset at once; a TextField and a control with a hidden input reset on return
+  (`autoReset` and a reset button); a cancelled reset does nothing on return.
+- A Popover open in a visited panel leaves the top layer when the panel is deselected (existing rows, now the default).

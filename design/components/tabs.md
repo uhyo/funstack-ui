@@ -22,7 +22,7 @@ conventions' state model rather than being special-cased.
 | 2 | State | One library-owned state, `value: string \| null`, as `value` / `defaultValue` / `valueChangeAction(next: string, details)`. `null` means no tab selected; `defaultValue` defaults to `null`; a dev-mode warning fires once when neither `value` nor `defaultValue` is given (product-owner decision). |
 | 3 | Who renders what | `Tab` and `Indicator` render **optimistic** selection; `Panel` renders **committed** selection. `data-pending` on `Root` and on the Tab whose value is the optimistic one. |
 | 4 | Activation | `activationMode="automatic"` by default (selection follows focus), `"manual"` on Enter/Space/click. Automatic is safe here because focus moves synchronously and the panel swap is a transition; choose manual when `valueChangeAction` is an awaited round trip. |
-| 5 | Panel mounting | Default: inactive panels are **not rendered**. `keepMounted` keeps a panel in `<Activity mode="hidden">` (state kept, effects stopped, pre-rendered, absent from SSR HTML). `keepMounted="until-found"` keeps it as `hidden="until-found"` (in SSR HTML, effects live, find-in-page selects the tab). |
+| 5 | Panel mounting | Default: a panel is rendered when it is first selected and **stays mounted** from then on, hidden in `<Activity mode="hidden">` while another tab is selected (state kept, effects stopped), so what the user typed is there when they come back. `keepMounted={false}` unmounts a deselected panel. `keepMounted` mounts every panel from the start (pre-rendered, absent from SSR HTML). A submission attempt selects the tab of an invalid control in a hidden panel (5.5). `keepMounted="until-found"` keeps it as `hidden="until-found"` (in SSR HTML, effects live, find-in-page selects the tab). |
 | 6 | Keyboard | APG: orientation-aware arrows, Home/End, Tab into the panel. Roving `tabindex` derived from optimistic selection (no focus-tracking state). `experimental_focusGroup` on `List` hands arrows to the browser where supported. |
 | 7 | Disabled tabs | Focusable (`aria-disabled`), reachable with arrows, never dispatch. |
 | 8 | Transition types | `fsui-tabs`, plus `fsui-tabs-next` / `fsui-tabs-prev` by DOM order of the target tab relative to the committed tab, both looked up by id under the root (so platform dispatches from a panel get a direction too). |
@@ -63,7 +63,7 @@ Rendered DOM for the example (ids come from `useId` on the Root; see section 8):
     <span aria-hidden="true" data-selected="" style="position-anchor: --fsui-tab-_r_1_-tab-general"></span>
   </div>
   <div role="tabpanel" id="_r_1_-panel-general" aria-labelledby="_r_1_-tab-general" tabindex="0" data-selected="">…</div>
-  <!-- billing and danger panels are not rendered, so their tabs have no aria-controls (section 6) -->
+  <!-- billing and danger panels are not rendered yet, so their tabs have no aria-controls (section 6) -->
 </div>
 ```
 
@@ -72,7 +72,7 @@ Rendered DOM for the example (ids come from `useId` on the Root; see section 8):
 | `Root` | `div` | none | pending, orientation | Owns state, context, the transition, ids. |
 | `List` | `div` | `tablist` | orientation | Owns arrow-key navigation. |
 | `Tab` | `button` | `tab` | **optimistic** value | `aria-selected`, roving `tabindex`, `anchor-name`. |
-| `Panel` | `div` | `tabpanel` | **committed** value | Mounted only when selected unless `keepMounted`. |
+| `Panel` | `div` | `tabpanel` | **committed** value | Mounted when first selected; kept, hidden, afterwards (section 5). |
 | `Indicator` | `span` | none (`aria-hidden`) | **optimistic** value | Optional. Must come after the Tabs inside `List`. |
 
 Every part renders exactly one element (or nothing), with `<ViewTransition>` as the outermost node
@@ -110,8 +110,9 @@ export interface TabsValueChangeDetails extends ActionDetails {
    * Library-wide vocabulary (conventions 2.2):
    * "activate": the user selected the tab (click, Enter/Space, or focus in automatic mode).
    * "platform": the browser selected it: a `keepMounted="until-found"` panel revealed through
-   * find-in-page or a text fragment (`details.event` is the `beforematch` event), or interaction
-   * before hydration.
+   * find-in-page or a text fragment (`details.event` is the `beforematch` event), interaction
+   * before hydration, or a submission attempt that found an invalid control in a hidden panel
+   * (the `invalid` event; no event for a server error; section 5.5).
    */
   readonly reason: ChangeReason; // shared public type, conventions 2.2
 }
@@ -238,9 +239,11 @@ export interface TabsPanelProps<V extends string = string>
   value: V;
   /**
    * What happens while this panel is not the committed selection.
-   * - `false` (default): the panel is not rendered.
-   * - `true`: rendered inside `<Activity mode="hidden">`: DOM and state are preserved, effects are
-   *   stopped, content is pre-rendered at low priority. Not part of server-rendered HTML.
+   * - absent (default): not rendered until the panel is first selected; after that it stays
+   *   mounted inside `<Activity mode="hidden">`: DOM and state are preserved, effects are stopped.
+   * - `false`: the panel is not rendered, and its state is lost when it is deselected.
+   * - `true`: as the default, and also rendered before its first selection: the content is
+   *   pre-rendered at low priority. Not part of server-rendered HTML.
    * - `"until-found"`: rendered with `hidden="until-found"`: DOM, state and effects stay live,
    *   the content is in server-rendered HTML, and find-in-page or a text fragment selects the tab.
    */
@@ -372,34 +375,109 @@ not change selection, so focus and selection diverge until the next enabled tab.
 
 ## 5. Panel mounting
 
-### 5.1 The three strategies
+### 5.1 The strategies
 
-| | `keepMounted={false}` (default) | `keepMounted` | `keepMounted="until-found"` |
+| | `keepMounted={false}` | default, and `keepMounted` | `keepMounted="until-found"` |
 | --- | --- | --- | --- |
-| Inactive panel DOM | Not rendered | Rendered inside `<Activity mode="hidden">` (`display: none`) | Rendered with `hidden="until-found"` (`content-visibility: hidden`) |
+| A panel that was never selected | Not rendered | Default: not rendered. `keepMounted`: rendered inside `<Activity mode="hidden">` | Rendered with `hidden="until-found"` |
+| A panel that was selected before | Not rendered | Rendered inside `<Activity mode="hidden">` (`display: none`) | Rendered with `hidden="until-found"` (`content-visibility: hidden`) |
 | React state of children | Lost on deselect | Preserved | Preserved |
 | Effects while inactive | None | Stopped (`useLayoutEffect` cleanup runs; `<video>` pauses) | Running |
-| `use()` data fetch | Starts when selected, inside the transition | Starts at mount, at low priority; does not block the visible panel (verified, jsdom probe 1) | Starts at mount, **blocks the initial render** of the whole Tabs until every such panel resolves |
-| Server-rendered HTML | Selected panel only | Selected panel only (hidden Activity emits nothing; verified, probe 2) | All panels, with `hidden=""` until hydration upgrades it |
+| `use()` data fetch | Starts when selected, inside the transition | Default: the same, once. `keepMounted`: starts at mount, at low priority; does not block the visible panel | Starts at mount, **blocks the initial render** of the whole Tabs until every such panel resolves |
+| Server-rendered HTML | Selected panel only | Selected panel only (a hidden Activity emits nothing) | All panels, with `hidden=""` until hydration upgrades it |
 | Find-in-page / text fragments | No | No | Yes, selects the tab via `beforematch` |
 | `<ViewTransition>` trigger on switch | `exit` / `enter` | `exit` / `enter` (Activity mode change inside the library's transition) | `update` on both panels |
+| Controls in a form around the Tabs | Only the selected panel's are in the form | Every mounted panel's (5.4) | Every panel's |
 | A library popup open inside when the panel is deselected (conventions 3.9.16) | Unmounted with the panel | A Popover, Dialog, AlertDialog or Drawer steps out of the top layer, still open in state, no callback; shown again when the panel is selected again, without moving focus (a modal dialog takes focus). A Menu, a Combobox or MultiSelect listbox, a NavigationMenu panel or a HoverCard closes, `onOpenChange(false, { reason: "dismiss" })`, and stays closed (3.9.16.1). The Popup notices the `<Activity>`: `nested-popups.md` 3 | The same outcome; the Panel is a layer (`nested-popups.md` 4) |
 
 A hidden panel stops rendering its content but takes nothing out of the top layer, so without
 that last row a Popover or a Dialog open in a kept panel would stay there, invisible, taking
 the next Escape or outside press (a modal Dialog keeping the page inert). A popup in JS-free
-mode is hidden with the panel and stays closed.
+mode is hidden with the panel and stays closed. A toast is the Toaster's, not the panel's: it
+stays.
 
-### 5.2 Why unmounting is the default
+"Selected before" is the panel's own state: it is set the first time the panel renders as the
+committed selection and never cleared, so a panel that was the initial selection counts.
 
-- It is the only strategy where a panel's data is requested when, and only when, the user asks for
-  it, and where that request runs inside the transition. That is the Suspense-native story.
-- It matches ecosystem expectations (Radix, Base UI, Headless UI unmount by default) and avoids
-  hidden-media surprises.
-- `keepMounted` with `<Activity>` is strictly better than the classic `hidden` attribute for state
-  preservation (effects stop, pre-rendering, no first-render blocking), so the classic attribute is
-  not offered. `"until-found"` exists only because `<Activity>` cannot do find-in-page (it sets
-  `display: none`), and the survey marks `hidden="until-found"` as adopt-level.
+### 5.2 Why a visited panel is kept
+
+- **Content the user can come back to with the same control is kept** (a popup that was closed
+  is over; conventions 3.7). A tab is such a control: text typed in a panel, a draft a TextField
+  kept after a refusal (`data-unsaved`), a scroll position and the panel's own state are there
+  when the tab is selected again. Unmounting them silently lost the user's work.
+- A panel's data is still requested when, and only when, the user first asks for it, inside
+  the transition: the Suspense-native story is unchanged. Coming back to a visited panel
+  suspends on nothing and requests nothing.
+- The hiding is React's `<Activity>`, not a mechanism of the library: effects stop (a hidden
+  `<video>` pauses), the state stays, and a reveal is an `enter` for `<ViewTransition>`.
+  `"until-found"` exists only because `<Activity>` cannot do find-in-page (it sets
+  `display: none`).
+- `keepMounted={false}` is for a panel whose content must start again each time (a player, a
+  wizard step) or that is too heavy to keep.
+
+### 5.4 A hidden panel in a form
+
+A control hidden by `display: none` is still in its form: the platform validates it and
+submits it. So with a `<form>` or `Form.Root` **around** the Tabs, every mounted panel's
+controls take part, which is what a form split over tabs needs (with `keepMounted={false}` the
+submission holds the selected panel's fields only, and a panel never visited contributes
+nothing in the default mode: use `keepMounted` when every panel's defaults must be posted). A
+form **inside** a panel is hidden with it and nothing here applies.
+
+What a hidden panel's controls do, by duty (`<Activity>` stops their effects, so each line is a
+rule of the part named):
+
+| Duty | While hidden | When the panel shows again |
+| --- | --- | --- |
+| Value in `FormData` | as it was when the panel was hidden | unchanged |
+| Native validity (`required`, `pattern`, ...) | blocks the submission | unchanged |
+| A Field's `validate` message and a server error that blocks | stay in the control's custom validity as they were (`field-form.md` 2.6); a rule that reads other fields is not run again | run again |
+| Server errors by name | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
+| First-error focus after a settle | a hidden control is revealed first (5.5) | focused |
+| Form reset (also React's own after a successful action, and `autoReset`) | a native control is reset by the browser; a library control hears the reset when it is shown (`internal-hooks.md` 3.8 rule 11), so one that posts through a hidden input posts its old value until then | reset |
+| An action pending in the panel | goes on; a failure is reported as usual (conventions 2.4) | its result is on screen |
+| A TextField left by the click on another tab | commits at the blur, as on any blur; a refusal that arrives after the panel was hidden keeps the draft (conventions 2.4.2 rule 5) | the draft, `data-unsaved`, and the Field's message |
+
+### 5.5 A submission attempt shows the invalid control
+
+The browser cannot focus an invalid control in a hidden panel: it fires `invalid` on it and
+the submission silently does nothing. `Tabs.Root` therefore answers a **reveal request** for a
+control inside one of its hidden panels:
+
+1. **What asks.** An `invalid` event on a control that matches `:user-invalid` (a submission
+   attempt, not a script's `checkValidity()`; the test of `field-form.md` 2.5) and is the first
+   invalid control of its form in document order; and the Form, after a settle whose first
+   server error in document order belongs to a control in a hidden panel (`field-form.md` 3.5).
+   Native controls and library controls are the same case: the request is about the element.
+2. **What the Root does.** It finds its own panel around the control (not the nearest panel:
+   that may belong to a Tabs inside) and, if that panel is not selected, selects its tab
+   through `valueChangeAction` with `reason: "platform"`, as `beforematch` does (5.3). One
+   request at a time: a second `invalid` of the same attempt is ignored, so with several
+   invalid panels the first control in document order decides.
+3. **When the panel shows** (the committed selection is the panel's value), the Root passes
+   the request on. With no hidden panel left around the control it is answered: an invalid
+   control is reported again with `reportValidity()`, which focuses it and shows the browser's
+   bubble or, in a Field with a `Field.Error`, the Field's message (`field-form.md` 2.5); a
+   server error's control is focused by the Form.
+4. **Nested Tabs.** A Root inside a hidden panel has no effects, so the outer Root acts
+   alone; once its panel shows, the passed-on request reaches the inner Root, which selects in
+   turn.
+5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
+   calls `details.reject()`: the request is dropped when the selection has settled on another
+   value. Nothing more happens, as before this rule; the next attempt asks again.
+6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
+   invalid too shows its message as always, and the focus ends on the revealed control.
+7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not
+   mounted has no control to find.
+
+**The request** is internal: `requestReveal(control, answered)` dispatches a bubbling internal
+event on the control, whose detail a hider **claims**. `Tabs.Root` claims when the control is
+inside one of its unselected panels, selects the tab, and calls
+`requestReveal(control, answered)` again once the panel is the committed selection, so a hider
+further in gets its turn. Unclaimed, `answered` runs synchronously. A dropped request never
+answers. Callers: `Tabs.Root` itself for the `invalid` event (`answered` is
+`control.reportValidity()`) and `Form.Root` for a server error. The Root listens from a layout
+effect, so a Root that is itself hidden does not claim.
 
 ### 5.3 `"until-found"` details
 
@@ -454,9 +532,9 @@ Per APG Tabs pattern.
   | Tab | Its Panel | `aria-selected` | `aria-controls` |
   | --- | --- | --- | --- |
   | Committed selection, settled | mounted | `true` | panel id |
-  | Unselected, default `keepMounted={false}` | not rendered | `false` | none |
+  | Unselected and never selected (default), or `keepMounted={false}` | not rendered | `false` | none |
   | Unselected, `keepMounted="until-found"` | mounted, `hidden` | `false` | panel id |
-  | Unselected, `keepMounted` (hidden `<Activity>`) | hidden, effects stopped | `false` | none (conventions 1.1.1 "Hidden content") |
+  | Unselected and selected before (default), or `keepMounted` (hidden `<Activity>`) | hidden, effects stopped | `false` | none (conventions 1.1.1 "Hidden content") |
   | Optimistic target of a pending switch | not rendered yet (or one of the two rows above) | `true` | none (or as that row) |
   | Previous tab during a pending switch | still mounted and on screen | `false` | panel id |
   | Selected, Panel behind a Suspense boundary showing its fallback | not mounted | `true` | none |
@@ -597,7 +675,7 @@ the nearest `<Suspense>` is above `Tabs.Root` and already revealed.
    panel stays, no fallback. `P` stays true. The Tab shows a spinner through `data-pending`, and
    `.root[data-pending] .panel` dims the general panel.
 4. `billingPromise` resolves. The transition commits: `C="billing"`, `P=false`, `O` converges.
-   General panel unmounts, billing panel mounts; with `transition="fade"` on both panels the
+   General panel is hidden (unmounts with `keepMounted={false}`), billing panel mounts; with `transition="fade"` on both panels the
    commit runs an exit and an enter in one view transition. In the same commit "Billing" gains
    `aria-controls` and "General" loses it.
 
@@ -713,8 +791,8 @@ Consequences, stated so nobody is surprised:
   `keepMounted={false}` mounts on every switch and one with `keepMounted` is revealed by
   `<Activity>` on every switch; either would start the page cross-fade (measured about 300 ms per
   switch) if a boundary were present, so without the prop none is.
-  In the default (unmount) mode the whole boundary mounts and unmounts, so a switch is one
-  `exit` and one `enter`. In `keepMounted` mode the boundary sits inside `<Activity>`, and the
+  With `keepMounted={false}` the whole boundary mounts and unmounts, so a switch is one
+  `exit` and one `enter`. In the default and `keepMounted` modes the boundary sits inside `<Activity>`, and the
   mode flip inside the library's transition yields the same `exit` / `enter`. In `"until-found"`
   mode the boundary persists and the attribute flip is an `update` on both panels.
 - `Indicator`: a bare `<span>`. The `position-anchor` inline style follows the optimistic tab;
@@ -887,7 +965,7 @@ suspends, the Tabs stays on the old panel with `data-pending` until the navigati
     <Tabs.Tab value="preview">Preview</Tabs.Tab>
     <Tabs.Tab value="changelog">Changelog</Tabs.Tab>
   </Tabs.List>
-  <Tabs.Panel value="editor" keepMounted><Editor /></Tabs.Panel>          {/* keeps the draft */}
+  <Tabs.Panel value="editor"><Editor /></Tabs.Panel>                      {/* keeps the draft once visited */}
   <Tabs.Panel value="preview" keepMounted><Preview /></Tabs.Panel>        {/* pre-rendered */}
   <Tabs.Panel value="changelog" keepMounted="until-found"><Changelog /></Tabs.Panel> {/* Ctrl+F finds it */}
 </Tabs.Root>

@@ -420,6 +420,14 @@ Rules, which component docs cite instead of restating:
    change. The reset path of rules 4 to 7 is unchanged, because a form reset resets a native
    read-only input too. One rule for every caller, the text controls included.
 
+11. **A reset missed while hidden is handled at the reveal.** `useFormOwnerEvent` is detached
+   while an `<Activity>` hides its caller. One capturing listener on the document counts the
+   events of each type per form; at its cleanup the hook notes its form's count, and when its
+   effect runs again for the same form with another count, it calls the handler with the
+   latest event. The DOM is then in the state the handler expects (the reset algorithm has
+   run), so every caller behaves as after an ordinary reset, later. Until then a control that
+   posts through a hidden input posts its old value (`design/components/tabs.md` 5.4).
+
 ## The files of `internal/` (conventions 9.1)
 
 One line per file of `packages/ui/src/internal/` (not exported): the flat helpers first, then

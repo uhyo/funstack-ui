@@ -592,6 +592,18 @@ change that did **not** come from a submission through this Form (a consumer upd
 from elsewhere after the user dismissed the error) is not re-shown until the next settle;
 documented, and rare.
 
+### 2.6 A Field hidden by `<Activity>`
+
+A hidden control is still in its form (`design/components/tabs.md` 5.4). The Field's effects
+are stopped, so:
+
+- **The custom validity stays as it was.** The cleanup that clears the slot leaves a control
+  that is still in the document alone and clears one that left it. A `validate` message or a
+  blocking server error therefore still blocks the submission; nothing is recomputed until the
+  Field is shown, when everything is refreshed.
+- **The Field is not registered with the Form**: it takes no refresh and is not a candidate
+  for the Form's focus until it is shown.
+
 ### 3.5 Focusing the first errored field
 
 After a settle with errors (3.2) the Form focuses the first Field, in document order, that shows a
@@ -606,6 +618,14 @@ rejected it), `focus()` does nothing and a changed `aria-describedby` on the foc
 not announced by NVDA or VoiceOver. The Form then speaks the Field's server messages through
 `target.ariaNotify()` instead (the same fallback as the collector's, 2.5; review M2,
 product-owner decision). Nothing is announced when focus moved: the description is read at focus.
+
+**A control in hidden content.** Before focusing, the Form looks for errors without a shown
+Field: for each such name, the first control of that name in `form.elements` that is not
+rendered (`checkVisibility()` is `false`). If one of them precedes every shown candidate in
+document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5) and focuses
+the first errored Field when the request is answered; the Field is registered by then. With no
+answer (nothing owns the hidden content, or the reveal was refused) the Form focuses the first
+shown candidate as before.
 
 No focus on mount, even with initial errors: focusing on page load is the kind of focus move
 assistive-technology users complain about, and a progressive-enhancement post-back lands on a

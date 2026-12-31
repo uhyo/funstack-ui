@@ -1379,6 +1379,8 @@ The contract:
    stop counting as the user's edit (3.3.1 rule 3).
 5. **Only the latest dispatch, and only when no draft is open.** `keepDraft()` has the standing
    a rejection of its dispatch would have (2.5): on a superseded dispatch it changes nothing.
+   A field hidden by an `<Activity>` when the action settles keeps the draft all the same (a
+   panel of Tabs the user left during the save): it is there, unsaved, when the field is shown.
    If the user has typed again by the time the action settles, their newer draft is the one on
    screen; it stays, as an ordinary draft, and commits at their next blur or commit key.
 6. **The state afterwards**: `state.value` is the saved value, `state.text` the kept text,
@@ -2847,7 +2849,8 @@ keepMounted?: boolean | "until-found";
 
 | Value | Hidden panel is | Notes |
 | --- | --- | --- |
-| `false` (default) | not rendered | Matches ecosystem expectations; no hidden `<video>` surprises. |
+| `false` (default of a Popup) | not rendered | A popup that was closed is over. |
+| absent on `Tabs.Panel` (its default) | not rendered until first selected, then as `true` | Content the user can come back to with the same control is kept (`design/components/tabs.md` 5.2). |
 | `true` | rendered inside `<Activity mode="hidden">` | DOM and state preserved, effects torn down, pre-rendered at low priority. The mode change happens inside the library's transition so nested `<ViewTransition>` boundaries get enter/exit. |
 | `"until-found"` | rendered with `hidden="until-found"` | Find-in-page and text fragments reveal it; the `beforematch` event dispatches the matching change action. Uses the ref-based upgrade from section 7.4 because react-dom serialises `hidden` as a boolean. Incompatible with `<Activity>` on the same element, hence a separate value rather than a second boolean. |
 
