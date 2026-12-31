@@ -183,6 +183,8 @@ describe("NumberField (browser)", () => {
       const session = cdp();
       const entries: string[] = [];
       const onEntry = (event: { entry: { text: string } }) => entries.push(event.entry.text);
+      // Files share the page: `Log.enable` sends what the ones before this left in its log.
+      await session.send("Log.clear");
       session.on("Log.entryAdded", onEntry);
       await session.send("Log.enable");
       try {

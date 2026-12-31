@@ -300,6 +300,22 @@ describe("what blocks", () => {
   const refusesA2 = (value: string) => (value === "a2" ? "Not this one" : null);
 });
 
+/** The panel's field: `before`, and `after` for record "2" once `ready` is called. */
+function late(before: string, after: string) {
+  const wait = deferred<string>();
+  const A = ({ id }: { id: string }) => (
+    <input
+      name="a"
+      data-testid="a"
+      required
+      value={id === "1" ? before : use(wait.promise)}
+      onChange={() => {}}
+    />
+  );
+  return { field: (id: string) => <A id={id} />, ready: () => wait.resolve(after) };
+}
+const held = () => expect.poll(() => byId("root").hasAttribute("data-pending")).toBe(true);
+
 describe("the old value blocks, the new one does not", () => {
   const field = (id: string) => (
     <>
@@ -308,6 +324,7 @@ describe("the old value blocks, the new one does not", () => {
     </>
   );
   it.each(kinds)("%s: a click on Save posts it, and the tab stays", async (kind) => {
+    const { field, ready } = late("", "a2");
     render(<Record kind={kind} field={field} />);
     await loaded();
     show("2");
@@ -315,20 +332,28 @@ describe("the old value blocks, the new one does not", () => {
     const heard = vi.fn();
     document.addEventListener("invalid", heard, true);
     await user.click(screen.getByRole("button", { name: "Save" }));
+    await held();
+    expect(posts).toEqual([]);
+    ready();
     await posted();
     document.removeEventListener("invalid", heard, true);
+    // Cancelled: Chromium logs an error for a control it cannot focus, and this Save works.
+    expect(heard.mock.calls.map(([event]) => event.defaultPrevented)).toEqual([true]);
     expect(posts).toEqual([{ id: "2", a: "a2", b: "b" }]);
     expect(selected("B")).toBe(true);
     await expect.poll(() => document.querySelector("[data-pending]")).toBeNull();
   });
 
   it("with Enter in a field", async () => {
+    const { field, ready } = late("", "a2");
     render(<Record field={field} />);
     await loaded();
     await user.click(byId("b"));
     show("2");
     await onScreen("2");
     await user.keyboard("{Enter}");
+    await held();
+    ready();
     await posted();
     expect(posts).toEqual([{ id: "2", a: "a2", b: "b" }]);
     expect(selected("B")).toBe(true);
@@ -398,15 +423,10 @@ describe("the old value blocks, the new one does not", () => {
 });
 
 describe("the old value does not block, the new one does", () => {
-  const field = (id: string) => (
-    <>
-      <input name="a" data-testid="a" required value={id === "1" ? "a1" : ""} onChange={() => {}} />
-      <Slow ms={150} />
-    </>
-  );
   it.each(["a click", "Enter", "requestSubmit()"])(
     "%s: nothing is posted, its tab",
     async (how) => {
+      const { field, ready } = late("a1", "");
       render(<Record field={field} />);
       await loaded();
       if (how === "Enter") await user.click(byId("b"));
@@ -415,6 +435,8 @@ describe("the old value does not block, the new one does", () => {
       if (how === "a click") await user.click(screen.getByRole("button", { name: "Save" }));
       else if (how === "Enter") await user.keyboard("{Enter}");
       else document.querySelector("form")!.requestSubmit();
+      await held();
+      ready();
       await expect.poll(() => document.activeElement).toBe(byId("a"));
       expect(selected("A")).toBe(true);
       await sleep(200);

@@ -69,7 +69,12 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       if (supportsUserInvalid() && !control.matches(":user-invalid")) return;
       const first = isFirstInvalid(control);
       // The panel may be behind (design 5.9 point 4).
-      if (holdInvalid(control, first)) return event.stopImmediatePropagation();
+      if (holdInvalid(control, first)) {
+        // Also for the browser, which logs an error for a control that it cannot focus.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       if (!first) return;
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
       claim(event, (shown) => void (shown && control.reportValidity()), event);

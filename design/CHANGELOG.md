@@ -27938,3 +27938,11 @@ before point 2"), point 4 (the submitter), point 9, "Not covered".
 - Rows: `submit-gate.browser.test.tsx`, `submit-gate.test.ts`, one in `tabs-form.browser.test.tsx`. Changed rows: "the
   limit: an invalid value of the previous record refuses the first Save" is now the opposite for a click, and "the
   limit: a value from an external store" is one only for a panel without controls.
+
+## 2026-12-31: a held attempt's `invalid` events are cancelled too
+
+Changed: `components/tabs.md` 5.9 point 4. Stopping them was not enough: Chromium logged "An invalid form control is not
+focusable" for a Save that then went through. Found by the console row of `number-field.browser.test.tsx`, which read
+the messages of earlier files in the same page; it clears the log first now, because an attempt that is really refused
+still logs one. The rows for a blocked attempt hold the panel back with a promise: with a timed render the panel had
+often caught up before a real click arrived, and the attempt was not blocked.

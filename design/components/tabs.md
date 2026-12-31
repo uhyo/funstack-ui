@@ -675,8 +675,9 @@ rendered from.**
    `invalid` event of 5.5 point 1 from a control in an unselected kept panel, the Root does not
    select the tab: the attempt is held as in point 1, in a task (the attempt is still
    validating), and made again when the panels have caught up. In the held attempt the `invalid`
-   events of controls in hidden panels are stopped at the Root, so neither a Field nor the app
-   hears a complaint about a value that may be gone. The second attempt is the real one: its
+   events of controls in hidden panels are cancelled and stopped at the Root, so neither a Field
+   nor the app hears a complaint about a value that may be gone, and Chromium does not log that
+   the control "is not focusable". The second attempt is the real one: its
    `invalid` events are answered by 5.5.
 
    Only the activation of a submit button's click is held (a capturing `click` listener next to
