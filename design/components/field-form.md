@@ -426,6 +426,8 @@ the other parts that focus at an `invalid` event (Listbox's list, MultiSelect's 
 any attempt nothing changes: `isSubmissionAttempt` is false as soon as a control, valid or not, has no
 user validity (`:user-valid, :user-invalid`), without probing. The probe marks every control, so it must not
 run before: the errors of untouched fields would then show while the user types in them.
+Limit: if the page mounts a new control between two `invalid` events of one attempt, that control has no user validity,
+and the Fields after it leave their event to the platform in that attempt. Nothing wrong is saved.
 
 The bubble of Listbox and MultiSelect stays cancelled for a script too, because their validity is on a hidden element: an
 app's `reportValidity()` shows nothing for them. jsdom has no way to tell a script's check after a first
