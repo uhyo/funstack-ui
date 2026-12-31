@@ -23,8 +23,9 @@ Tabs keep what the user did in them, menus close at once, and one component's sa
 
 **Forms that call `reportValidity()` or `checkValidity()` themselves**
 
-- After a refused Save, your own `reportValidity()` now shows the browser's message instead of ours. For a Listbox or MultiSelect it returns `false` and shows nothing.
+- After a refused Save, your own `reportValidity()` now shows the browser's message and moves the focus, as in a plain form. An error that the Field already shows stays. For a Listbox or MultiSelect it returns `false` and shows nothing.
 - In a form with `noValidate`, check at the start of `onSubmit`. After an `await`, the errors show, but the focus doesn't move to them.
+- In tests with jsdom, `checkValidity()` still moves the focus after a refused submission, because jsdom can't tell the two apart.
 
 ### Improvements
 
@@ -37,7 +38,7 @@ Tabs keep what the user did in them, menus close at once, and one component's sa
 
 **Forms**
 
-- **A value that `validate` refuses is no longer submitted when your app had set it** (#349). This affected native controls in a `Field.Control`. `validate` now runs at every submission and can run more than once, so it must be pure.
+- **A value that `validate` refuses is no longer submitted when your app had set it** (#349), in state or through a ref. The same goes for a rule that reads another field. This affected native controls in a `Field.Control`. `validate` now runs at every submission and can run more than once, so it must be pure.
 - **Typed text no longer lands in another field** (#352). After a refused Save, an app that called `checkValidity()` while the user typed moved the focus to the invalid field.
 
 **Other components**
