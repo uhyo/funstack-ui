@@ -434,7 +434,7 @@ rule of the part named):
 | A Field's `validate` message and a server error that blocks | stay in the control's custom validity as they were (`field-form.md` 2.6); a rule that reads other fields is not run again | run again |
 | Server errors by name | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
 | First-error focus after a settle | a hidden control is revealed first (5.5) | focused |
-| Form reset (also React's own after a successful action, and `autoReset`) | a native control is reset by the browser; a library control hears the reset when it is shown (`internal-hooks.md` 3.8 rule 11), so one that posts through a hidden input posts its old value until then | reset |
+| Form reset (also React's own after a successful action, and `autoReset`) | the hidden panels are dropped and start again (5.6): no control in them posts what it held | every control at its default |
 | An action pending in the panel | goes on; a failure is reported as usual (conventions 2.4) | its result is on screen |
 | A TextField left by the click on another tab | commits at the blur, as on any blur; a refusal that arrives after the panel was hidden keeps the draft (conventions 2.4.2 rule 5) | the draft, `data-unsaved`, and the Field's message |
 
@@ -470,7 +470,38 @@ control inside one of its hidden panels:
 7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not
    mounted has no control to find.
 
-**The request** is internal: `requestReveal(control, answered)` dispatches a bubbling internal
+### 5.6 A reset of the form around the Tabs
+
+A library control hears a reset through an effect, and a hidden panel has none: measured, a
+Slider in a hidden panel posted the previous record's value after `autoReset`. So the Root
+resets what its controls cannot:
+
+1. **The Root listens for `reset` on the form around it** (its nearest `<form>` ancestor;
+   `useFormReset`, so a cancelled reset does nothing). A form inside a panel is not that form.
+2. **Every panel that is hidden then is dropped**, in a synchronous render in the microtask
+   after the reset: from then on no task can post what it held. A default panel is as if it
+   was never selected (not rendered until selected again, so it posts nothing, as before its
+   first visit). A `keepMounted` panel is mounted again from nothing, at `<Activity>`'s low
+   priority: its fields are missing for a moment (measured about 10 ms) and then post their
+   defaults, as after the first mount. A changed key alone would keep the old content, and
+   its old values, until that low-priority render is done; missing fields were judged the
+   smaller evil than a wrong value.
+3. **What starts again**: every control, native or not, at its current default (a
+   `defaultValue` that changed since the mount is the new one; a controlled value is the
+   parent's); and everything else in the panel: local state, a kept draft, scroll position.
+   A reset says "start again", and after a successful submission that is what the user
+   expects of the other tabs. The visible panel is reset by its controls, as without Tabs,
+   and keeps its other state.
+4. **An action pending in a dropped panel** runs to its end; its result has no component to
+   show it, and a failure is reported (conventions 2.4). A Field mounted again shows a server
+   error the Form still holds, as a Field that mounts with errors does.
+5. **Nested Tabs**: a Root in a visible panel resets its own hidden panels; a Root in a
+   hidden panel goes with it. `"until-found"` panels have their effects and reset themselves.
+6. **Not covered**: a control tied to a form by the `form` attribute from outside it, and
+   content a consumer hides with their own `<Activity>`. There the control hears the reset
+   when it is shown again (`internal-hooks.md` 3.8 rule 11) and posts its old value until then.
+
+**The request** of 5.5 is internal: `requestReveal(control, answered)` dispatches a bubbling internal
 event on the control, whose detail a hider **claims**. `Tabs.Root` claims when the control is
 inside one of its unselected panels, selects the tab, and calls
 `requestReveal(control, answered)` again once the panel is the committed selection, so a hider
