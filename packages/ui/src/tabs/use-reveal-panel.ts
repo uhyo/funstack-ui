@@ -4,7 +4,7 @@ import {
   invalidControls,
   isSubmissionAttempt,
   reportAttempt,
-  watchSubmits,
+  watchSubmissions,
 } from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
@@ -108,7 +108,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
-    const unwatch = watchSubmits(root);
+    const unwatch = watchSubmissions(root);
     return () => {
       stop();
       input.release();

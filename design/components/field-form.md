@@ -414,7 +414,7 @@ is `isAttempt(control)` (`internal/form/submission-attempt.ts`), the one of
 | The `invalid` event comes from | Test | What the Field does |
 | --- | --- | --- |
 | A submission (submit button, Enter, `requestSubmit()`) | `isSubmissionAttempt(form)` | cancels, shows the message, joins the collector (above) |
-| A check in the form's own `submit` event: a form with `noValidate` whose `onSubmit` calls `checkValidity()` or `reportValidity()` | the `submit` event of the form is being dispatched (`watchSubmits`) | the same as an attempt: this is how such a form validates. A check after an `await` in `onSubmit` is a script's check (limit) |
+| A check in the form's own `submit` event: a form with `noValidate` whose `onSubmit` calls `checkValidity()` or `reportValidity()` | the `submit` event of the form is being dispatched (`watchSubmissions`) | the same as an attempt: this is how such a form validates. A check after an `await` in `onSubmit` is a script's check (limit) |
 | The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
 | The check at a submission reporting a refusal of `validate` (2.1) | `reportAttempt(form)`, the same flag | the same as an attempt |
 | An app's `form.checkValidity()` or `control.checkValidity()` | neither | nothing: no cancel (there is no bubble to cancel), no focus, no announcement. The mirror is read as on any event, so a message that is already shown stays right |
@@ -427,8 +427,9 @@ the other parts that focus at an `invalid` event (Listbox's list, MultiSelect's 
 any attempt nothing changes: `isSubmissionAttempt` is false as soon as a control, valid or not, has no
 user validity (`:user-valid, :user-invalid`), without probing. The probe marks every control, so it must not
 run before: the errors of untouched fields would then show while the user types in them.
-Limit: if the page mounts a new control between two `invalid` events of one attempt, that control has no user validity,
-and the Fields after it leave their event to the platform in that attempt. Nothing wrong is saved.
+The controls are looked at in the first `invalid` event of a task, at the window or the shadow root, before the page hears
+it: a handler of the page can mount a control, which has no user validity. That every control had it is remembered until the
+next task; whether the form is being submitted is asked each time.
 
 The probe's `invalid` events are stopped at the window, or at the shadow root around the form, which they do not leave. A capturing
 `invalid` listener that the app added there earlier hears them.

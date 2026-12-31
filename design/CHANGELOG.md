@@ -27995,6 +27995,9 @@ point 1; the code is the same in the last release.
   After an edit left one field `:user-invalid`, a script's check then marked all others, and their errors showed while the user typed in them.
 - **From the review**: in a shadow root the test is made at that root, because `invalid` does not leave it (every script's check there was
   an attempt); a control named "elements" or "requestSubmit" no longer hides the members of the form that the test reads.
+- **A control mounted during an attempt**, from the page's own `invalid` handler, made the rest of that attempt look like a script's check:
+  with a Listbox or MultiSelect first, or a Field in a hidden panel, Save did nothing visible. Now the user validity is read at the first event, before the page's handlers.
+- **`isRendered`** goes on from the top of a shadow root to its host: a part with `display: contents` directly in one did not speak.
 - **jsdom** cannot tell the two apart after a first attempt; a script's check still moves the focus there.
 - **Cost** of a script's check after a refused submission, every Field invalid: about 0.5 ms with 10 Fields, 2 ms with 30, 15 ms with 100
   (Chromium; Firefox about twice as much). Each invalid Field asks once.

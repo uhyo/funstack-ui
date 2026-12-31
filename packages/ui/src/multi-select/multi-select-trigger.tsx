@@ -11,7 +11,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { useFieldControl, useNeedsValidityElement } from "../internal/form/use-field-control.js";
-import { isAttempt, watchSubmits } from "../internal/form/submission-attempt.js";
+import { isAttempt, watchSubmissions } from "../internal/form/submission-attempt.js";
 import { RESERVED_INVOKER_KEYS } from "../internal/overlay/use-popover-trigger.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -217,7 +217,7 @@ export function MultiSelectTrigger({
         }
       };
       select.addEventListener("invalid", onInvalid);
-      const unwatch = watchSubmits(select);
+      const unwatch = watchSubmissions(select);
       return () => {
         unwatch();
         select.removeEventListener("invalid", onInvalid);

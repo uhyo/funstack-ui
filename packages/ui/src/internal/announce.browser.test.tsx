@@ -64,6 +64,17 @@ describe("which elements speak", () => {
   });
 });
 
+it.each([false, true])("directly in a shadow root, its host hidden: %s", (hidden) => {
+  const host = document.body.appendChild(document.createElement("div"));
+  onTestFinished(() => host.remove());
+  host.hidden = hidden;
+  const list = document.createElement("ul");
+  list.style.display = "contents";
+  host.attachShadow({ mode: "open" }).append(list);
+  announce(list, "text");
+  expect(spoken).toEqual(hidden ? [] : ["text"]);
+});
+
 it("an open Combobox in a hidden panel of Tabs in a form: silent until its tab is selected", async () => {
   function App() {
     const [text, setText] = useState("");

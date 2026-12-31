@@ -28,26 +28,62 @@ const isDispatched = (event: Event): boolean => event.eventPhase !== Event.NONE;
 const onSubmit = (event: Event): void => {
   submits = [...submits.filter(isDispatched), event];
 };
+
+/**
+ * The forms whose controls all had user validity at an `invalid` event of this task. Asked at the first
+ * one, before the page hears it: its handler can mount a control, which has none, and the rest of the
+ * events of a submission would then look like a script's check.
+ */
+const marked = new Set<HTMLFormElement>();
+let probing = false;
+const onInvalid = (event: Event): void => {
+  const { form } = event.target as HTMLInputElement;
+  if (probing || form == null || marked.has(form) || !canProbe() || !isMarked(form)) return;
+  marked.add(form);
+  setTimeout(() => marked.delete(form), 0);
+};
+
 /** How many parts watch each window or shadow root. */
 const watched = new Map<Node | Window, number>();
 
 /**
- * Lets `isSubmissionAttempt` know the `submit` events around `element`, before the app's listeners hear
- * them. Called by every part that asks it. `submit` does not leave a shadow root.
+ * Lets `isSubmissionAttempt` know the `submit` and `invalid` events around `element`, before the app's
+ * listeners hear them. Called by every part that asks it. Neither event leaves a shadow root.
  */
-export function watchSubmits(element: Element): () => void {
+export function watchSubmissions(element: Element): () => void {
   const root = element.getRootNode();
   const target = root instanceof Document ? (root.defaultView ?? root) : root;
   const count = watched.get(target) ?? 0;
-  if (count === 0) target.addEventListener("submit", onSubmit, true);
+  if (count === 0) {
+    target.addEventListener("submit", onSubmit, true);
+    target.addEventListener("invalid", onInvalid, true);
+  }
   watched.set(target, count + 1);
   return () => {
     const left = watched.get(target)! - 1;
     if (left > 0) return void watched.set(target, left);
     target.removeEventListener("submit", onSubmit, true);
+    target.removeEventListener("invalid", onInvalid, true);
     watched.delete(target);
     submits = submits.filter(isDispatched);
   };
+}
+
+/**
+ * jsdom has neither `:user-invalid` in every version nor the rule about a submission inside another.
+ */
+const canProbe = (): boolean =>
+  supportsUserInvalid() && "checkVisibility" in HTMLFormElement.prototype;
+
+/** Whether every control of `form` has user validity: a submission marks them all first. */
+function isMarked(form: HTMLFormElement): boolean {
+  for (const element of elementsOf(form)) {
+    const { willValidate } = element as HTMLInputElement;
+    if (willValidate && element.matches(MARKED) && !element.matches(":user-valid, :user-invalid")) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Whether the `submit` event of `form` is being dispatched. */
@@ -71,34 +107,29 @@ const inSubmit = (form: HTMLFormElement): boolean =>
  */
 export function isSubmissionAttempt(form: HTMLFormElement): boolean {
   if (inSubmit(form)) return true;
-  // jsdom has neither `:user-invalid` in every version nor the rule about a submission inside
-  // another.
-  if (!supportsUserInvalid() || !("checkVisibility" in HTMLFormElement.prototype)) return true;
+  if (!canProbe()) return true;
   // A form that does not validate fires `invalid` for a script only, and would be submitted.
   const control = invalidControls(form).next().value;
   if (control === undefined || isNoValidate(form)) return false;
-  // An attempt marks every control first, the valid ones too. Without this, the call below would mark
-  // the ones the user has not touched: their errors would show while the user types in them.
-  for (const element of elementsOf(form)) {
-    const { willValidate } = element as HTMLInputElement;
-    if (willValidate && element.matches(MARKED) && !element.matches(":user-valid, :user-invalid")) {
-      return false;
-    }
-  }
+  // Without this, the call below would mark the ones the user has not touched: their errors would show
+  // while the user types in them.
+  if (!marked.has(form) && !isMarked(form)) return false;
   const root = control.getRootNode();
   const target = root instanceof ShadowRoot ? root : control.ownerDocument.defaultView;
   if (target === null) return false;
   let checked = false;
-  const onInvalid = (event: Event): void => {
+  const onProbe = (event: Event): void => {
     checked = true;
     event.stopImmediatePropagation();
     event.preventDefault();
   };
-  target.addEventListener("invalid", onInvalid, true);
+  target.addEventListener("invalid", onProbe, true);
+  probing = true;
   try {
     HTMLFormElement.prototype.requestSubmit.call(form);
   } finally {
-    target.removeEventListener("invalid", onInvalid, true);
+    probing = false;
+    target.removeEventListener("invalid", onProbe, true);
   }
   return !checked;
 }
