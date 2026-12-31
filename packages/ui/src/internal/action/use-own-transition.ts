@@ -1,5 +1,6 @@
 "use client";
 import { startTransition, useCallback, useState, useTransition } from "react";
+import { useRevealHold } from "./reveal-hold.js";
 
 /**
  * `useTransition` for an async function, whose pending state lasts until the commit of what the
@@ -13,8 +14,9 @@ export function useOwnTransition(): readonly [
   const [transitionPending, startOwn] = useTransition();
   /** The runs begun, less those over: both are updates of the transition, the second with its result. */
   const [running, setRunning] = useState(0);
+  const holdReveal = useRevealHold();
   const start = useCallback(
-    (run: () => Promise<void>): void =>
+    (run: () => Promise<void>): void => {
       startOwn(async () => {
         setRunning((count) => count + 1);
         try {
@@ -22,8 +24,10 @@ export function useOwnTransition(): readonly [
         } finally {
           startTransition(() => setRunning((count) => count - 1));
         }
-      }),
-    [startOwn],
+      });
+      holdReveal();
+    },
+    [startOwn, holdReveal],
   );
   return [transitionPending || running > 0, start];
 }

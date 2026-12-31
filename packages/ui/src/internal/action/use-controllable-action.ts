@@ -30,6 +30,7 @@ import type { KeepDraftRecord } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
 import { useConnected } from "./use-connected.js";
 import { useMounted } from "./use-mounted.js";
+import { useRevealHold } from "./reveal-hold.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { usePatches } from "./use-patches.js";
 import { useUndoRender } from "./use-undo-render.js";
@@ -527,6 +528,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
   );
   const connected = useConnected();
   const mounted = useMounted();
+  const holdReveal = useRevealHold();
   const reportError = useActionErrorReport(warn.component, connected);
   const turns = useTurns(warn.component, consumer.prop);
   const report = useCallback(
@@ -898,6 +900,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         if (begin !== null) await act(begin);
       };
       startInScope(() => startOwnTransition(run));
+      holdReveal();
     },
     [
       props,
@@ -913,6 +916,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       release,
       mounted,
       report,
+      holdReveal,
     ],
   );
 

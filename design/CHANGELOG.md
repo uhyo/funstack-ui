@@ -27582,3 +27582,27 @@ inside is not revealed); measured for Tabs on `dev/gaps` (`zz-gaps-pending`, `zz
   something in it is pending, cannot see the app's own transitions either, and would run the hidden panel's effects.
 - Rows: per kind of pending state, back to the panel during the action, in default and `keepMounted`; a library action
   started by a timer while hidden (after rule 2: immediate); an app transition started by a timer: held, nothing blank.
+
+## 2026-12-31: a hidden Field is validated, and rule 2 of `tabs.md` 5.7 as built
+
+Changed: `components/tabs.md` 5.4 (the `validate` row, a row for the server error) and 5.7 rule 2;
+`components/field-form.md` 2.6; `internal-hooks.md` 3.8 rule 12 and the 9.1 file listing. Corrects the two entries of
+this day on kept panels, which left a hidden Field's custom validity as it was.
+
+- **Why**: with `end` in tab A and `start` in tab B, a rule that compares them let a wrong pair be saved from B, and
+  after an error a corrected `start` did not save at the first Save.
+- **An insertion effect is the base**: its cleanup runs at the unmount and at no hide (measured: hide, hide of an outer
+  `<Activity>` while hidden, reveal, unmount while hidden, StrictMode). React does not document this, so
+  `use-hidden-slot.test.tsx` has a row that fails if it changes.
+- **Changes with no DOM event reach a hidden Field too** in a `Form.Root` (`watchFields`), which was going to be a limit.
+  With a plain `<form>` they reach neither a hidden Field nor one on screen.
+- **Never shown, `keepMounted`**: the control has no refs. It is found by a marker on the Field's element, only under
+  `Tabs.Panel`.
+- **Rule 2** works for `Button`, `Switch` and `Form.Root`, default, `keepMounted` and nested. A waiting act of the queue
+  needed no rule: its transition starts at the dispatch.
+- Rows: `use-hidden-slot.test.tsx`, `tabs-form.browser.test.tsx`, `pending-panel.browser.test.tsx`.
+
+## 2026-12-31: a paused `Toast.Viewport` that an `<Activity>` hides
+
+- **The pause by the pointer or the focus ends at the hide**, because no `pointerleave` or `blur` may follow; the
+  toasts otherwise never left after the reveal. This holds for any `<Activity>`, not only a Tabs panel.

@@ -71,3 +71,14 @@ Implementation of `design/components/tabs.md` on branch `worktree-agent-a7c499e7
 
 - `platform-attributes.d.ts` not shipped in `dist` (Tooltip developer converting it).
 - Example demo verified by `vite build` only, not clicked through in a browser.
+
+## Hidden Fields and pending actions in kept panels (2026-12-31)
+
+- `useHiddenSlot`, `useMounted` and rule 11 of `useFormOwnerEvent` depend on undocumented React behaviour: an insertion
+  effect's cleanup runs at the unmount only, not when `<Activity>` hides. At an unmount of visible content the insertion
+  cleanup runs before the layout cleanup. Pinned in `field/use-hidden-slot.test.tsx`; look there first after a React
+  upgrade.
+- A `keepMounted` panel that was never visited has no refs and no layout effects, but insertion effects run and its DOM is
+  in the form. A Field finds itself by `data-fsui-unseen`.
+- A row that types right after a hide must yield first: the mount's microtask otherwise does the work under test.
+- Settle an async action before its hidden `<Activity>` is unmounted (#331).

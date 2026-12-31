@@ -31,6 +31,7 @@ import { useFormReset } from "../internal/form/use-form-reset.js";
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
+import { useHiddenSlot } from "./use-hidden-slot.js";
 import { useServerErrorVisibility } from "./use-server-error-visibility.js";
 import {
   focusTargetOf,
@@ -174,6 +175,23 @@ function submitsForm(target: HTMLElement, key: KeyboardEvent): boolean {
  */
 function validityTarget(registration: FieldControlRegistration): ValidatableElement | null {
   return registration.validityElement?.() ?? validityElementOf(registration.element);
+}
+
+/**
+ * The control of a Field that was never shown, and so has not registered it: the element inside
+ * the Field that has its validity (field-form.md 2.6).
+ */
+function controlWithin(root: HTMLElement): FieldControlRegistration | null {
+  const element = validityElementOf(root);
+  if (element === null) return null;
+  return {
+    element,
+    labelable: true,
+    required: element.required,
+    disabled: element.disabled,
+    readOnly: root.querySelector("[data-readonly]") !== null,
+    validityElement: undefined,
+  };
 }
 
 /**
@@ -366,8 +384,7 @@ export function FieldRoot({
    * is safe in any listener; `null` when there is no control (or no element to validate).
    */
   const writeSlot = useCallback(
-    (options: RefreshOptions = {}): SlotRead | null => {
-      const registration = controlRef.current;
+    (options: RefreshOptions = {}, registration = controlRef.current): SlotRead | null => {
       if (registration === null) return null;
       // The element whose validity is real (field-form.md, `validityElement`) and the
       // element whose `:user-invalid` the user's interaction sets; the same for every control but
@@ -375,7 +392,8 @@ export function FieldRoot({
       const surface = validityElementOf(registration.element);
       const el = validityTarget(registration);
       if (el === null) return null;
-      const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
+      const { name, validate, serverMessages, serverShown } = latest.current;
+      const readOnly = latest.current.readOnly || registration.readOnly;
 
       const formData = formDataOf(el, rootRef.current ?? registration.element);
       const custom =
@@ -530,6 +548,25 @@ export function FieldRoot({
     },
     [],
   );
+
+  // While an `<Activity>` hides the Field, its control still blocks or lets through the submission.
+  const unseenProps = useHiddenSlot({
+    id,
+    control: () => {
+      const registration = controlRef.current;
+      if (registration?.validityElement === undefined) return registration;
+      // It reads a ref, which is empty while hidden.
+      const target = registration.validityElement();
+      return { ...registration, validityElement: () => target };
+    },
+    controlWithin,
+    write: (registration) => void writeSlot({}, registration),
+    release: () => {
+      released.current = true;
+    },
+    form,
+    rule: [name, validate, readOnly],
+  });
 
   // The control's own events (capture, so a group's members are seen on its fieldset).
   const element = control?.element ?? null;
@@ -813,7 +850,7 @@ export function FieldRoot({
     children,
     ref: rootRef,
     props: rest,
-    libraryProps: fieldDataAttributes(memoState),
+    libraryProps: { ...fieldDataAttributes(memoState), ...unseenProps },
   });
 
   return <FieldContext value={context}>{element$}</FieldContext>;

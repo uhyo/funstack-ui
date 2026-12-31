@@ -597,10 +597,22 @@ documented, and rare.
 A hidden control is still in its form (`design/components/tabs.md` 5.4). The Field's effects
 are stopped, so:
 
-- **The custom validity stays as it was.** The cleanup that clears the slot leaves a control
-  that is still in the document alone and clears one that left it. A `validate` message or a
-  blocking server error therefore still blocks the submission; nothing is recomputed until the
-  Field is shown, when everything is refreshed.
+- **The custom validity is kept up to date** (`useHiddenSlot`). From the hide to the reveal or the
+  unmount the Field listens to the form of its control (`input`, `change`, `submit`, `reset`),
+  and a `Form.Root` also calls it where it refreshes its registered Fields (a library control that
+  changes with no event, a submission attempt). `validate` runs with the current `FormData`, and a
+  blocking server error is released by the same events as on screen. A commit with another
+  `validate`, `name` or `readOnly` runs it again: at the low priority of hidden content, so a rule
+  that reads React state follows a moment later.
+- **Only the custom validity is written**: no state, no `Field.Error`, no announcement, no focus.
+  The reveal refreshes the Field.
+- **It ends at the unmount**, told apart from a hide by an insertion effect's cleanup
+  (`internal-hooks.md` 3.8 rule 12), and when the control has left the document.
+- **A Field that was never shown** (a `keepMounted` Tabs panel before its first visit) has no refs
+  and no registered control. `Tabs.Panel` provides `UnseenContentContext`, an element on screen
+  around it; the Field's element then has `data-fsui-unseen`, by which it is found after the
+  commit, and the control is the validatable element in it. Under a consumer's own `<Activity>`
+  there is no such element, and `validate` first runs when the Field is shown.
 - **The Field is not registered with the Form**: it takes no refresh and is not a candidate
   for the Form's focus until it is shown.
 

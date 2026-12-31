@@ -6,6 +6,7 @@ import { instanceTransitionType } from "../internal/transition-types.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
+import { UnseenContentContext } from "../internal/unseen-content.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
@@ -100,6 +101,7 @@ export function TabsPanel(props: TabsPanelProps) {
   const ctx = useTabsContext("Tabs.Panel");
   const { value, keepMounted } = props;
   const selected = ctx.deferred === value;
+  const outer = use(UnseenContentContext);
   const dropping = use(TabsPanelDropContext) && !selected;
   /** Selected once, and not dropped since: the default Panel stays mounted. */
   const [visited, setVisited] = useState(selected);
@@ -117,7 +119,9 @@ export function TabsPanel(props: TabsPanelProps) {
   // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
   return (
     <Activity mode={selected ? "visible" : "hidden"}>
-      <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+      <UnseenContentContext value={selected || visited ? outer : (outer ?? ctx.rootRef)}>
+        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+      </UnseenContentContext>
     </Activity>
   );
 }

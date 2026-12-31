@@ -456,7 +456,8 @@ rule of the part named):
 | --- | --- | --- |
 | Value in `FormData` | as it was when the panel was hidden | unchanged |
 | Native validity (`required`, `pattern`, ...) | blocks the submission | unchanged |
-| A Field's `validate` message and a server error that blocks | stay in the control's custom validity as they were (`field-form.md` 2.6); a rule that reads other fields is not run again | run again |
+| A Field's `validate` | runs on the same form events as on screen, also in a `keepMounted` panel that was never shown, and blocks or lets through the submission; nothing is shown or spoken (`field-form.md` 2.6) | the message is shown |
+| A server error that blocks | blocks until an edit in the form, as on screen | unchanged |
 | Server errors by name | none shown; a new error for a hidden Field does not block | shown, and blocks if it is to |
 | First-error focus after a settle | a hidden control is revealed first (5.5) | focused |
 | Form reset (also React's own after a successful action, and `autoReset`) | the hidden panels are dropped and start again (5.6): no control in them posts what it held | every control at its default |
@@ -553,11 +554,12 @@ that lane, because the render of the lane suspends there. Two rules give Tabs th
    started in the visible panel (`useTransition`, `useOptimistic`, `useActionState`, a
    `<form action>`, the app's own `startTransition`, a library Button), default and
    `keepMounted`, Chromium and Firefox: back on the panel in one frame, after 300 ms away.
-2. **A library action that starts while its owner is hidden** (a timer, a turn that was
-   waiting) tells the Panel around it, and the Root of that Panel makes a transition update
-   of its own in the same task, as does every Root further out. Not prototyped in the
-   library; in React alone a visible sibling's transition update in the same task made the
-   reveal immediate.
+2. **A library action that starts while its owner is hidden** (a timer) calls the hold of the
+   Tabs around it (`RevealHoldContext`, called when the owner's effects are disconnected). The
+   Root makes a transition update of its own in the same task and calls the hold of the Root
+   further out. The reveal is then immediate, also in nested Tabs. An act that waits for its
+   turn (conventions 2.5) needs nothing: its transition began at the dispatch, and its action
+   is called while the panel is hidden.
 
 **What remains**: an action of the app's own that starts while its panel is hidden (a
 debounced autosave whose timer fires after the switch). Coming back then waits on the other

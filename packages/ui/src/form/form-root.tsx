@@ -331,6 +331,8 @@ export function FormRoot({
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
   const fields = useRef(new Set<FormFieldRegistration>());
+  /** The Fields that an `<Activity>` hides (`watchFields`). */
+  const hiddenFields = useRef(new Set<(edit: boolean) => void>());
   const isFunction = typeof action === "function";
   const guards = isFunction && whilePending === "ignore";
 
@@ -434,6 +436,12 @@ export function FormRoot({
   );
   const refreshFields = useCallback((source: FormFieldRegistration | null, edit: boolean) => {
     for (const field of fields.current) if (field !== source) field.refresh(edit);
+    for (const listener of hiddenFields.current) listener(edit);
+  }, []);
+  const watchFields = useCallback((listener: (edit: boolean) => void) => {
+    const { current } = hiddenFields;
+    current.add(listener);
+    return () => void current.delete(listener);
   }, []);
   // The values that errors present at mount are about.
   const mountData = useRef<FormData | null>(null);
@@ -483,6 +491,7 @@ export function FormRoot({
         if ((from as HTMLInputElement | null)?.form !== form) return;
         if (!hasFieldErrors(latest.current.errors)) return;
         for (const field of fields.current) field.refreshAt(event);
+        for (const listener of hiddenFields.current) listener(false);
       };
       const document = form.ownerDocument;
       document.addEventListener("click", onAttempt, true);
@@ -685,6 +694,7 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      watchFields,
       changedSinceSent,
       failed,
       newestSubmission,
@@ -697,6 +707,7 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
+      watchFields,
       changedSinceSent,
       failed,
       newestSubmission,

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useMemo, useRef, useState } from "react";
+import { startTransition, use, useCallback, useId, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
@@ -14,6 +14,7 @@ import type {
   RenderProp,
   StateValue,
 } from "../internal/types.js";
+import { RevealHoldContext } from "../internal/action/reveal-hold.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useFormReset } from "../internal/form/use-form-reset.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -205,6 +206,7 @@ export function TabsRoot({
       activationMode,
       loop,
       disabled,
+      rootRef,
       select: (next, event, reason) => {
         // No-op rule against the optimistic value (conventions 2.3 item 7, design section 9.4).
         if (next === optimistic) return;
@@ -214,7 +216,7 @@ export function TabsRoot({
     [rootId, deferred, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
   );
 
-  useRevealPanel(rootRef, context);
+  useRevealPanel(context);
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
 
@@ -265,10 +267,19 @@ function TabsPanels({
     flushSync(() => setDropping(true));
     setDropping(false);
   });
+  // An action that starts in a hidden Panel (design 5.7 rule 2). Any update does.
+  const holdOuter = use(RevealHoldContext);
+  const [, setHolds] = useState(0);
+  const hold = useCallback(() => {
+    startTransition(() => setHolds((count) => count + 1));
+    holdOuter();
+  }, [holdOuter]);
   return (
     <TabsPanelRegisterContext value={register}>
       <TabsPanelPresenceContext value={has}>
-        <TabsPanelDropContext value={dropping}>{children}</TabsPanelDropContext>
+        <TabsPanelDropContext value={dropping}>
+          <RevealHoldContext value={hold}>{children}</RevealHoldContext>
+        </TabsPanelDropContext>
       </TabsPanelPresenceContext>
     </TabsPanelRegisterContext>
   );

@@ -523,6 +523,29 @@ describe("server errors", () => {
     await settle(() => expect(document.activeElement).toBe(byId("a")));
   });
 
+  it("the error of a hidden Field stops blocking when another tab is edited, as on screen", async () => {
+    render(
+      <Server answers={[{ a: "Taken" }, {}]}>
+        <Sections panels={{ A: field("a"), B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
+    await go("B");
+    await submit();
+    // The same values: the browser blocks them, and the tab is selected again.
+    await settle(() => expect(selected("A")).toBe(true));
+    await go("B");
+    await retype("b", "other");
+    expect(byId("a").validity.valid).toBe(true);
+    await submit();
+    await act(() => quietPeriod(150, "tab A is selected"));
+    expect(selected("B")).toBe(true);
+    await go("A");
+    expect(byId("a-error")).toBeNull();
+  });
+
   it("the first by document order gets the focus, on screen or not", async () => {
     render(
       <Server
@@ -608,6 +631,325 @@ describe("server errors", () => {
     await submit();
     await settle(() => expect(byId("a-error")?.textContent).toBe("Taken"));
     expect(document.activeElement).toBe(byId("a"));
+  });
+});
+
+describe("`validate` of a Field in a hidden panel", () => {
+  const LATE = "Ends before it starts";
+  const late = (end: unknown, start: unknown) => (Number(end) < Number(start) ? LATE : null);
+  function End({ children, defaultValue }: { children?: ReactNode; defaultValue?: string }) {
+    return (
+      <Field.Root name="end" validate={(v, data) => late(v, data.get("start"))}>
+        <Field.Label>end</Field.Label>
+        {children ?? <Field.Control data-testid="end" defaultValue={defaultValue} />}
+        <Field.Error data-testid="end-error" />
+      </Field.Root>
+    );
+  }
+  const onB = (
+    <>
+      <input name="start" data-testid="start" />
+      {save}
+    </>
+  );
+  const posting = (kind: string, posts: Record<string, string>[], children: ReactNode) =>
+    kind === "<form>" ? (
+      <Around posts={posts}>{children}</Around>
+    ) : (
+      <Form.Root
+        autoReset={false}
+        action={(data) => void posts.push(Object.fromEntries(data) as Record<string, string>)}
+      >
+        {children}
+      </Form.Root>
+    );
+
+  describe.each(["<form>", "Form.Root"])("%s", (kind) => {
+    it("refused by a value typed in another tab: its tab, its message, nothing posted; corrected there: posted at once", async () => {
+      const posts: Record<string, string>[] = [];
+      render(posting(kind, posts, <Sections panels={{ A: <End />, B: onB }} />));
+      await user.type(byId("end"), "5");
+      await go("B");
+      await user.type(byId("start"), "9");
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("end")));
+      expect(selected("A")).toBe(true);
+      expect(byId("end-error").textContent).toBe(LATE);
+      expect(posts).toEqual([]);
+
+      await go("B");
+      await retype("start", "3");
+      await submit();
+      await settle(() => expect(posts).toEqual([{ end: "5", start: "3" }]));
+      expect(selected("B")).toBe(true);
+      // The Field on screen again agrees.
+      await go("A");
+      expect(byId("end-error")).toBeNull();
+    });
+
+    it.each([true, "until-found"] as const)(
+      "a panel that was never shown (keepMounted: %s)",
+      async (keepMounted) => {
+        const posts: Record<string, string>[] = [];
+        render(
+          posting(
+            kind,
+            posts,
+            <Sections keepMounted={keepMounted} panels={{ B: onB, A: <End defaultValue="5" /> }} />,
+          ),
+        );
+        await settle(() => expect(byId("end")).not.toBeNull());
+        await user.type(byId("start"), "9");
+        await submit();
+        await settle(() => expect(document.activeElement).toBe(byId("end")));
+        expect(byId("end-error").textContent).toBe(LATE);
+        expect(posts).toEqual([]);
+        await go("B");
+        await retype("start", "3");
+        await submit();
+        await settle(() => expect(posts).toHaveLength(1));
+        expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
+      },
+    );
+  });
+
+  it("a rule that refuses the defaults of a panel that was never shown", async () => {
+    const posts: Record<string, string>[] = [];
+    render(
+      <Around posts={posts}>
+        <Sections
+          keepMounted
+          panels={{
+            B: save,
+            A: (
+              <Field.Root name="x" validate={(v) => (v === "" ? "Choose one" : null)}>
+                <Field.Control data-testid="x" />
+                <Field.Error data-testid="x-error" />
+              </Field.Root>
+            ),
+          }}
+        />
+      </Around>,
+    );
+    await settle(() => expect(byId("x").validity.valid).toBe(false));
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("x")));
+    expect(byId("x-error").textContent).toBe("Choose one");
+    expect(posts).toEqual([]);
+  });
+
+  it("Tabs inside a panel that was never shown", async () => {
+    const field = (name: string) => (
+      <Field.Root name={name} validate={(v) => (v === "" ? "Fill this in" : null)}>
+        <Field.Control data-testid={name} />
+      </Field.Root>
+    );
+    render(
+      <Around>
+        <Sections
+          keepMounted
+          panels={{
+            B: save,
+            A: <Sections keepMounted panels={{ X: field("x"), Y: field("y") }} />,
+          }}
+        />
+      </Around>,
+    );
+    await settle(() => {
+      expect(byId("x").validationMessage).toBe("Fill this in");
+      expect(byId("y").validationMessage).toBe("Fill this in");
+    });
+  });
+
+  /** Each posts `end` through an element of its own kind. */
+  const controls: [string, ReactNode][] = [
+    ["TextField", <TextField defaultValue="5" />],
+    [
+      "NumberField",
+      <NumberField.Root defaultValue={5}>
+        <NumberField.Input />
+      </NumberField.Root>,
+    ],
+    [
+      "Slider",
+      <Slider.Root defaultValue={5} max={10}>
+        <Slider.Track>
+          <Slider.Thumb />
+        </Slider.Track>
+      </Slider.Root>,
+    ],
+    [
+      "Select",
+      <Select.Root defaultValue="5">
+        <Select.Option value="5">5</Select.Option>
+      </Select.Root>,
+    ],
+    [
+      "Combobox",
+      <Combobox.Root defaultValue="5">
+        <Combobox.Input />
+        <Combobox.Popup>
+          <Combobox.List>
+            <Combobox.Option value="5">5</Combobox.Option>
+          </Combobox.List>
+        </Combobox.Popup>
+      </Combobox.Root>,
+    ],
+    [
+      "MultiSelect",
+      <MultiSelect.Root defaultValue={["5"]}>
+        <MultiSelect.Trigger>5</MultiSelect.Trigger>
+        <MultiSelect.Popup>
+          <MultiSelect.List>
+            <MultiSelect.Option value="5">5</MultiSelect.Option>
+          </MultiSelect.List>
+        </MultiSelect.Popup>
+      </MultiSelect.Root>,
+    ],
+    [
+      "CheckboxGroup",
+      <CheckboxGroup.Root defaultValue={["5"]}>
+        <CheckboxGroup.Item value="5" aria-label="5" />
+      </CheckboxGroup.Root>,
+    ],
+  ];
+  describe.each(["visited", "never shown"])("in a panel that was %s", (how) => {
+    it.each(controls)("%s", async (_name, control) => {
+      const posts: Record<string, string>[] = [];
+      const a = <End>{control}</End>;
+      const panels: Record<string, ReactNode> =
+        how === "visited" ? { A: a, B: onB } : { B: onB, A: a };
+      render(
+        <Around posts={posts}>
+          <Sections keepMounted panels={panels} />
+        </Around>,
+      );
+      await settle(() => expect(entries()["end"]).toBe("5"));
+      if (how === "visited") await go("B");
+      await user.type(byId("start"), "9");
+      await submit();
+      await settle(() => expect(selected("A")).toBe(true));
+      await settle(() => expect(byId("end-error")?.textContent).toBe(LATE));
+      expect(posts).toEqual([]);
+      await go("B");
+      await retype("start", "3");
+      await submit();
+      await settle(() => expect(posts).toHaveLength(1));
+    });
+  });
+
+  it("a library control in the other tab, which changes with no event (a step button)", async () => {
+    const posts: Record<string, string>[] = [];
+    render(
+      posting(
+        "Form.Root",
+        posts,
+        <Sections
+          panels={{
+            A: <End defaultValue="5" />,
+            B: (
+              <>
+                <NumberField.Root name="start" defaultValue={5}>
+                  <NumberField.Input aria-label="start" />
+                  <NumberField.Increment data-testid="inc" />
+                </NumberField.Root>
+                {save}
+              </>
+            ),
+          }}
+        />,
+      ),
+    );
+    await go("B");
+    await user.click(byId("inc"));
+    await settle(() => expect(entries()["start"]).toBe("6"));
+    await submit();
+    await settle(() => expect(selected("A")).toBe(true));
+    expect(posts).toEqual([]);
+  });
+
+  it("a rule that reads React state, changed from another tab and by the hidden panel itself", async () => {
+    const posts: Record<string, string>[] = [];
+    let setLimit!: (n: number) => void;
+    function Limited({ start }: { start: string }) {
+      const [limit, set] = useState(100);
+      setLimit = set;
+      return (
+        <Field.Root
+          name="end"
+          validate={(v) => late(v, start) ?? (Number(v) > limit ? "Too much" : null)}
+        >
+          <Field.Control data-testid="end" defaultValue="5" />
+          <Field.Error data-testid="end-error" />
+        </Field.Root>
+      );
+    }
+    function App() {
+      const [start, setStart] = useState("");
+      return (
+        <Around posts={posts}>
+          <Sections
+            panels={{
+              A: <Limited start={start} />,
+              B: (
+                <>
+                  <input
+                    data-testid="start"
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                  />
+                  {save}
+                </>
+              ),
+            }}
+          />
+        </Around>
+      );
+    }
+    render(<App />);
+    await go("B");
+    await user.type(byId("start"), "9");
+    await settle(() => expect(byId("end").validationMessage).toBe(LATE));
+    await submit();
+    await settle(() => expect(byId("end-error")?.textContent).toBe(LATE));
+    await go("B");
+    await retype("start", "3");
+    await settle(() => expect(byId("end").validationMessage).toBe(""));
+    await act(async () => setLimit(4));
+    await settle(() => expect(byId("end").validationMessage).toBe("Too much"));
+    await submit();
+    await settle(() => expect(selected("A")).toBe(true));
+    expect(posts).toEqual([]);
+  });
+
+  it("a read-only Field blocks nothing", async () => {
+    const posts: Record<string, string>[] = [];
+    const field = (name: string, own: boolean) => (
+      <Field.Root name={name} readOnly={!own} validate={() => "No"}>
+        <Select.Root aria-label={name} readOnly={own} defaultValue="1">
+          <Select.Option value="1">1</Select.Option>
+        </Select.Root>
+      </Field.Root>
+    );
+    for (const order of ["A,B", "B,A"]) {
+      const panels: Record<string, ReactNode> = {};
+      for (const name of order.split(","))
+        panels[name] =
+          name === "A"
+            ? [field("x", true), field("y", false)].map((f, i) => <p key={i}>{f}</p>)
+            : onB;
+      const { unmount } = render(
+        <Around posts={posts}>
+          <Sections keepMounted panels={panels} />
+        </Around>,
+      );
+      await settle(() => expect(entries()["y"]).toBe("1"));
+      if (order === "A,B") await go("B");
+      await user.type(byId("start"), "1");
+      await submit();
+      unmount();
+    }
+    expect(posts).toHaveLength(2);
   });
 });
 

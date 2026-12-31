@@ -191,6 +191,11 @@ export interface FormContextValue {
    */
   readonly refreshFields: (source: FormFieldRegistration | null, edit: boolean) => void;
   /**
+   * For a Field that an `<Activity>` hides, which is not registered: `listener` is called where the
+   * registered Fields are refreshed. Returns the function that ends it.
+   */
+  readonly watchFields: (listener: (edit: boolean) => void) => () => void;
+  /**
    * Whether `data` differs from what the newest submission sent, or from what the form held when it
    * mounted with errors: they are not about these values (design 3.4).
    */

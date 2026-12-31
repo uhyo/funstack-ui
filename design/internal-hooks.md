@@ -437,8 +437,9 @@ Rules, which component docs cite instead of restating:
      a value the platform changed, and is not saved again at the reveal;
    - **a gesture in progress ends at the hide** on its last value, as at a lost pointer capture
      (`useHideEffect`: Slider's drag and held key, NumberField's held button), because nobody
-     hears its end any more. It is saved if it is valid; a Field checks it against the control
-     that has just unregistered, and shows a refusal, unspoken, at the reveal. At an unmount
+     hears its end any more. It is saved (`valueCommitAction` is called) if it is valid; a Field
+     checks it against the control that has just unregistered, and shows a refusal, unspoken, at
+     the reveal. At an unmount
      nothing is saved, and under a Suspense fallback the gesture goes on.
 
 ## The files of `internal/` (conventions 9.1)
@@ -504,6 +505,7 @@ packages/ui/src/internal/
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   tag-removal.ts          # tagText (a tag's text without its remove button and aria-hidden content), defaultRemovedAnnouncement, removalCandidates (next, then previous nearest first): what TagGroup and Combobox's chips share (tag-group.md 10, combobox.md 15.6, 15.7); directive-free
+  unseen-content.ts       # UnseenContentContext: content in a hidden <Activity> that was never shown has no refs; an element on screen around it (field-form.md 2.6)
   popup-boundary.ts       # isFromPopup(owner, event) and popupSource: an event React delivered to an item or a container comes from a popup inside it, portalled or not, by the event's path; cancelItemClick (the `unavailable` of an item), keepFocusOnPress, textOutsidePopups, isInPopup (collection.md 17.12); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free
@@ -524,6 +526,7 @@ packages/ui/src/internal/
     use-hide-effect.ts    # section 3.8 rule 12: useHideEffect(onHide), called when an <Activity> hides the owner, not at its unmount
     use-own-transition.ts # section 3.4: useOwnTransition, useTransition whose pending state lasts until the commit of what the action wrote
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
+    reveal-hold.ts        # RevealHoldContext, useRevealHold: an action that starts in hidden content tells the Tabs around it (tabs.md 5.7 rule 2)
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { RefObject } from "react";
 import { supportsUserInvalid } from "../internal/form/validity.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -36,8 +35,8 @@ function isFirstInvalid(control: Element): boolean {
  * The Root listens, not the Panel: the effects of a Panel hidden by `<Activity>` are stopped, and
  * so are those of a Root inside one, which therefore does not take part before it is shown.
  */
-export function useRevealPanel(rootRef: RefObject<HTMLElement | null>, ctx: TabsContextValue) {
-  const { deferred, optimistic, pending } = ctx;
+export function useRevealPanel(ctx: TabsContextValue): void {
+  const { rootRef, deferred, optimistic, pending } = ctx;
   const latest = useLatest(ctx);
   const request = useRef<RevealInProgress | null>(null);
 
