@@ -96,11 +96,11 @@ export function endedInEvent(): boolean {
 /**
  * A write that belongs to the end of an action: with an awaited action it is a transition update,
  * which joins the action's transition and commits with its end; when the action was called in the
- * event and returned no promise there is no such transition, and a new one would be held by the
- * pending action, so it is an ordinary update of the event.
+ * event and returned no promise there is no such transition, so it is an ordinary update of the event.
+ * It is one too while another action is pending, for which React would hold the transition.
  */
 export function commitWithAction(update: () => void): void {
-  if (endedInEvent()) update();
+  if (endedInEvent() || takesEventPath()) update();
   else startTransition(update);
 }
 

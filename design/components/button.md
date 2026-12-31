@@ -437,9 +437,8 @@ when that promise settles (resolves or rejects). It is synchronous, so two activ
 value `false`.
 
 The rendered `pending` is **not** a guard source. There is a
-window after the promise settled but before the commit that ends the transition, which React
-holds for as long as any other async action in the app is pending (entanglement, conventions
-2.3 item 5) or while the resulting render suspends. In that window the button still shows
+window after the promise settled but before the commit that ends the transition, which React holds while an async action that the library cannot see is pending (conventions 2.3.1) or while the
+resulting render suspends. In that window the button still shows
 `data-pending`, but no `aria-disabled` (5.3), and a click starts a **new run**: the previous one has
 fully settled, so this is not a duplicate side effect, and the new run's commit joins the held
 one. The alternative, ignoring clicks whenever the button looks pending, silently dropped user
@@ -766,15 +765,13 @@ mount and unmount. Reduced motion is the consumer's CSS.
 4. **Rejection.** `action` rejects → the error is reported (conventions 2.4), pending ends, the
    Button keeps focus and the next click runs. Caught inside: the action resolves, pending ends,
    the next click runs.
-5. **Settled, commit held.** `action` resolved while another async action elsewhere is pending:
-   the commit that clears `data-pending` waits for it (entanglement). The counter is
-   already zero and `aria-disabled` is gone, so a click in that window starts a **new run** (the action runs at once; its
-   commit joins the held one); the button looks pending but accepts the click, which is the
-   lesser failure (5.2). When the other action settles, one commit clears everything.
+5. **Settled, another action pending.** `data-pending` and `aria-disabled` end with this Button's promise (conventions 2.3
+   item 5). With a `transition` the end follows in a deferred render, so it animates as at the end of a transition. Only an action that the
+   library cannot see holds the commit: the button then looks pending but accepts a click, which starts a **new run** (5.2).
 6. **Two Buttons.** A's action pending; B is clicked: B's handler runs at once (its own counter
    is zero), B's action runs immediately, B shows `data-pending` from the
-   sync `isPending` render; A and B clear in the same commit when both have settled. No Button
-   blocks another; only the commits are shared.
+   sync `isPending` render; Each clears when its own action has settled. No Button
+   blocks another.
 7. **Suspending content.** The action commits a value that makes sibling content suspend: the old
    content stays, `data-pending` stays until the content is ready (conventions 6). The action
    itself has settled, so a click meanwhile starts a new run (as 5); an action that must not run

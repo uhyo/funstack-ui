@@ -196,12 +196,15 @@ describe("a controlled owner whose parent sets the state in a transition, during
             </>,
           );
           click("Save");
+          const initial = scene.shown();
           for (const step of scene.steps.slice(0, clicks)) {
             click(step.name);
             expect(called).toHaveBeenLastCalledWith(step.asks);
             expect(scene.shown()).toEqual(step.shows);
-            // An ordinary `setState` is the answer: nothing is pending.
-            expect(scene.pending()).toBe(parent !== "setState");
+            // An ordinary `setState` is the answer: nothing is pending. Nor is a request that cancels the
+            // one before it: the parent's value is what is shown.
+            const back = JSON.stringify(scene.shown()) === JSON.stringify(initial);
+            expect(scene.pending()).toBe(parent !== "setState" && !back);
           }
           expect(called).toHaveBeenCalledTimes(clicks);
           expect(isActionPending()).toBe(true);

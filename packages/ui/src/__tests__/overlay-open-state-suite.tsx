@@ -1899,9 +1899,10 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         await user.click(trigger());
         await flushTasks(2);
         expect(action).toHaveBeenCalledTimes(1);
-        // Optimistic and pending at once (conventions 2.3 item 5).
+        // Optimistic at once, and pending while the popup is not shown (conventions 2.3 item 5).
         expect(trigger()).toHaveAttribute("data-open", "");
-        expectPending(trigger());
+        if (atOnce) expectNotPending(trigger());
+        else expectPending(trigger());
         expect(isOpen()).toBe(atOnce);
         await act(async () => unrelated.resolve());
         await flushTasks(2);

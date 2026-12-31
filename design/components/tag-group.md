@@ -253,7 +253,8 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
 No part has a `transition` prop, as no item of a collection has one (17.8). A consumer who wants
 tags animated wraps its own keyed `<ViewTransition>` around each `Tag`:
 
-- **A rolled-back removal** (the tag comes back in the transition that ends the action) and a
+- **A rolled-back removal** (the tag comes back in the transition that ends the action; while another action is pending or a
+  removal waits, at once and without an animation, conventions 2.5 rule 7) and a
   **new tag** animate: the consumer's boundary stays mounted while the Tag renders nothing, and
   the returning `<li>` gets a new image in it.
 - **The app dropping a tag in a transition** plays the boundary's exit.

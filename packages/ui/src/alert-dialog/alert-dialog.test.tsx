@@ -816,8 +816,7 @@ describe("AlertDialog", () => {
       );
       expect(popup().open).toBe(false);
       expect(close).toHaveBeenCalledTimes(1);
-      // The end of the request's transition is held (2.3 item 5).
-      expectPending(trigger());
+      expectNotPending(trigger());
       await act(async () => work.resolve());
       await flushTasks(2);
       // One close: the Action's own close found `false` already intended.

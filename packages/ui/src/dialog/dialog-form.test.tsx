@@ -596,7 +596,7 @@ describe("Dialog", () => {
     });
 
     renderBoth("Escape while a Form save runs, then a re-open", (mode) => {
-      it("the fact commits at once (not held by the save); the re-open is pending until the save settles, uncontrolled it shows at once; no extra close", async () => {
+      it("the fact commits at once (not held by the save); the re-open is pending until the save settles, uncontrolled it shows at once and is not pending; no extra close", async () => {
         const user = setupUser();
         const action = vi.fn<ActionFn>();
         const fact = vi.fn<ActionFn>();
@@ -630,13 +630,14 @@ describe("Dialog", () => {
         expectNotPending(trigger());
         expect(trigger()).not.toHaveAttribute("data-open");
         expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
-        // The user re-opens: a request, pending until the save settles. The library's own write of the
+        // The user re-opens: a request. The library's own write of the
         // uncontrolled state does not wait; the parent's transition does.
         await user.click(trigger());
         expect(action).toHaveBeenCalledTimes(2);
         expect(action.mock.calls[1]![0]).toBe(true);
         expect(trigger()).toHaveAttribute("data-open", "");
-        expectPending(trigger());
+        if (mode === "uncontrolled") expectNotPending(trigger());
+        else expectPending(trigger());
         expect(popup().open).toBe(mode === "uncontrolled");
         close.mockClear();
         await act(async () => saving.resolve());

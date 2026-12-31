@@ -59,7 +59,8 @@ export function PendingOptimisticPage() {
       </h3>
       <p>
         <code>data-pending</code> is on the trigger that the user is waiting for, and on the state
-        owner. It lasts from the click until the new content is on screen.
+        owner. It lasts from the click until the new content is on screen. The action of another
+        component does not make it longer.
       </p>
       <ul>
         <li>

@@ -27501,3 +27501,29 @@ waits for the unrelated action" (uncontrolled), in `overlay-event-log-suite.tsx`
 `alert-dialog.test.tsx` the Cancel on the awaited path, in `button.test.tsx` the Dialog.Trigger on the awaited path, in
 `dialog-form.test.tsx` the re-open while a Form saves (uncontrolled). `turns-model.test.tsx` checks the committed
 value too. New: `late-write.test.tsx`, `late-write.browser.test.tsx`.
+
+## 2026-12-31: `pending` is about the control's own work
+
+Decided by the product owner. Conventions 2.3 item 5, 2.5 rule 7, 4.3; internal-hooks.md 3.4, button.md 5.2 and walkthroughs 5 and 6,
+tag-group.md 8. On top of the entry before it, which made this visible for uncontrolled owners.
+
+The docs dim the old panel with `.tabs[data-pending] .panel`. While a Button saved elsewhere, a tab whose own action had settled kept `data-pending`, so
+the new panel was dimmed until the save ended (1.3 s of a 1.5 s save, Chromium and Firefox; controlled Tabs in beta.28 too).
+
+- **`data-pending`, the `pending` of the render props and what hangs on them end when the control's own action has settled and its value is there.** For every
+  value and open state, the steps and commits of Slider and NumberField, Button and the other pure triggers, TagGroup.
+- As before: pending while content loads from the new value, and while a newer change of the same control waits.
+- **Still longer**: a controlled parent that sets its state in a transition, or refuses; the library cannot tell the two apart.
+- **Not changed: Form.Root and Form.Submit.** Their settle (focus on the first error, announcement, reset) comes with React's form status, which
+  React holds. To end it earlier needs a settle of the library's own.
+- Two changes that cancel each other out (a Toggle pressed twice whose parent's updates are both held) leave nothing pending: the
+  value on screen is the parent's.
+- **TagGroup: a failed removal shows the tag again at once** while something else is pending. It was left out of the entry "every failed change is undone at
+  once". With nothing else pending it still comes back in the transition, so the app's boundary animates it.
+- **A kept text** becomes the field's draft at once while another action is pending, not when that ends.
+- A controlled value that the parent changes again after the answer shows, also while another action is pending; the settled change covered it.
+
+Rows changed: in the shared suites the uncontrolled event-path rows of the entry before it, now "not pending", and "keeps old content" in
+`checkable-input-suite.tsx`; `alert-dialog.test.tsx` and `dialog-form.test.tsx` as in that entry; `tag-group.test.tsx` "a removal waits behind another, which
+rejects"; `held-request.test.tsx` and `held-request.browser.test.tsx` (the second click of a Toggle and a Popover is not pending).
+`turns-model.test.tsx` checks `pending` after every step. New: `own-pending.test.tsx`, `own-pending.browser.test.tsx`.

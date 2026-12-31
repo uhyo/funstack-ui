@@ -171,6 +171,11 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
             .at(-1)?.change ?? "")
         : kept().reduce((value, { change }) => applyTo(kind, value, change), "");
     if (!mixed) expect(optimistic, at).toBe(expected);
+    // Pending is about the owner's own work (2.3 item 5): while the value is not there, and no longer.
+    if (!mixed && committed !== optimistic) expect(pending, at).toBe("true");
+    if (!mixed && saving && running === null) {
+      expect(pending, at).toBe(String(committed !== expected));
+    }
     // What the library writes itself does not wait for the Button (2.3).
     if (parent === "uncontrolled" && saving && running === null) {
       expect(committed, at).toBe(expected);
