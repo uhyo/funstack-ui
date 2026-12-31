@@ -129,7 +129,8 @@ describe("a controlled owner in the URL, during a save", () => {
       $("toggle").click();
       await sleep(80);
       expect($("toggle")).toHaveAttribute("aria-pressed", String(next));
-      expect(pending("toggle")).toBe(true);
+      // Pressed and released again, it shows the value that the URL still has.
+      expect(pending("toggle")).toBe(next);
     }
     expect(called.mock.calls).toEqual([[true], [false]]);
     endSave();

@@ -272,6 +272,8 @@ export function useStepCommit<T, V, S, F extends object>(
           const revert = (): void => {
             if (gestureStart.current !== null) startUndone.current = true;
             else if (keptRef.current === null) {
+              // The saved value can be on screen already: the undo is rendered at the end of the event.
+              if (liveRef.current !== null) shownRef.current = liveRef.current.value;
               step(toShown(resolvedValue()), null, "dismiss", undefined);
             }
           };

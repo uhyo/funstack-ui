@@ -6,6 +6,8 @@ import { callAction } from "../internal/action/call-action.js";
 import { useActionTrigger } from "../internal/action/use-action-trigger.js";
 import { useConnected } from "../internal/action/use-connected.js";
 import { isThenable } from "../internal/action/is-thenable.js";
+import { afterScope } from "../internal/action/action-scope.js";
+import { isActionPending } from "../internal/action/pending-actions.js";
 import { usePatches } from "../internal/action/use-patches.js";
 import { useTurns } from "../internal/action/use-turns.js";
 import { announce, canAnnounce } from "../internal/announce.js";
@@ -91,6 +93,15 @@ const TAG_SERVER_CONTENT: ServerContentSelectors = { item: ":scope > li", status
 
 const TYPES = transitionTypes("tag-group", "remove");
 
+/** A removal in flight: one press, so that a tag that failed can be removed again. */
+interface Removal {
+  readonly value: string;
+  /** Its action has settled. */
+  over?: boolean;
+  /** The app has rendered the Tag anew since the press: it took it away and put it back (Undo). */
+  back?: boolean;
+}
+
 /** A Remove that cannot take focus: natively disabled, or `aria-disabled` (a non-button render). */
 function isDisabledControl(element: HTMLElement): boolean {
   return (
@@ -121,7 +132,16 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   // --- Removing (tag-group.md 3) -------------------------------------------------------------
 
-  const { patches: removing, held, hold, release } = usePatches<string>();
+  /**
+   * The removals that hide nothing any more, while React holds their patches for another action:
+   * they failed, or the app has put the tag back.
+   */
+  const [ended, setEnded] = useState<readonly Removal[]>([]);
+  const { patches, hold, release } = usePatches<Removal>();
+  const removing = useMemo(
+    () => [...new Set(patches.filter((p) => !ended.includes(p)).map(({ value }) => value))],
+    [patches, ended],
+  );
   const turns = useTurns("TagGroup.Root", "removeAction");
   const trigger = useActionTrigger({
     part: "TagGroup.Root",
@@ -130,7 +150,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
   });
   // The end of a removal moves the settled snapshot in its transition (collection.md 17.11).
   const { epoch, settleAfter } = useSettling();
-  const pending = trigger.pending || held;
+  const { pending } = trigger;
 
   // --- Registry and focus (collection.md 17.3, 17.5, 17.9) -----------------------------------
 
@@ -191,7 +211,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
 
   // --- A press on a Remove (tag-group.md 3, 6) -----------------------------------------------
 
-  const latest = useLatest({ props, state, removing, disabled, trigger, settleAfter });
+  const latest = useLatest({ props, state, patches, removing, disabled, trigger, settleAfter });
   const remove = useCallback(
     (value: string, event: Event): void => {
       const { props: current, state: currentState, disabled: off } = latest.current;
@@ -219,27 +239,52 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       // action called in the event that returns no promise (conventions 2.3) hides nothing: what
       // it did to the consumer's list is on screen already.
       const details = createActionDetails(event, {}) as TagGroupRemoveDetails;
+      const removal: Removal = { value };
       latest.current.trigger.run(
         () => {
           const settling = latest.current.settleAfter(action, false)!;
-          const over = (): void => release(value);
+          // A tag that comes back does so now, also while something else is pending (conventions 2.5
+          // rule 7): then not with the end of the transition, which React would hold.
+          const end = (comesBack: boolean): void => {
+            removal.over = true;
+            if (comesBack && isActionPending()) {
+              afterScope(() => setEnded((prev) => [...prev, removal]));
+            }
+            release(removal);
+          };
+          const over = (): void => end(removal.back === true);
+          const failed = (): void => end(true);
           let result: unknown;
           try {
             result = callAction("TagGroup.Root", details, (d) => settling(value, d));
-          } finally {
-            if (isThenable(result)) result.then(over, over);
-            else over();
+          } catch (error) {
+            failed();
+            throw error;
           }
+          if (isThenable(result)) result.then(over, failed);
+          else over();
           return result;
         },
         undefined,
         () => {
           for (const type of TYPES) addTransitionType(type);
-          hold(value);
+          hold(removal);
         },
       );
     },
     [latest, registry.items, removes, hold, release],
+  );
+
+  // After a success the tag stays hidden until the app's own update is there, which React may hold:
+  // the library cannot see it coming. A Tag that mounts is a sign that it was there.
+  const tagMounted = useCallback(
+    (value: string): void => {
+      const returned = latest.current.patches.filter((removal) => removal.value === value);
+      for (const removal of returned) removal.back = true;
+      const over = returned.filter((removal) => removal.over === true);
+      if (over.length > 0) setEnded((prev) => [...prev, ...over]);
+    },
+    [latest],
   );
 
   // The item state in the store, and its settled copy in context (collection.md 17.11 rule 1);
@@ -271,6 +316,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       registerLabel,
       registerEmpty,
       remove,
+      tagMounted,
     }),
     [
       ids,
@@ -281,6 +327,7 @@ export function TagGroupRoot(props: TagGroupRootProps) {
       registerLabel,
       registerEmpty,
       remove,
+      tagMounted,
     ],
   );
 

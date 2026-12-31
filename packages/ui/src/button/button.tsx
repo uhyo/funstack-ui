@@ -3,6 +3,7 @@ import {
   addTransitionType,
   isValidElement,
   startTransition,
+  useDeferredValue,
   useId,
   useMemo,
   useRef,
@@ -227,7 +228,10 @@ export function Button({
   // Gated as a whole: a latch left from a function `formAction` that became a URL or `action`
   // must not keep the Button pending (a URL has no pending and no guard, 6.2).
   const formPending = typeof formAction === "function" && (named || (status.pending && submitted));
-  const pending = trigger.pending || formPending;
+  // With a `transition`, the end follows in a deferred render, which can animate also when it does not
+  // come with the end of a transition (another action is pending, conventions 2.3 item 5).
+  const lastPending = useDeferredValue(transition !== undefined && trigger.pending);
+  const pending = trigger.pending || lastPending || formPending;
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
   const { disabled } = avail;

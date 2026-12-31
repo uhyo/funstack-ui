@@ -1008,8 +1008,28 @@ What a consumer can rely on:
    **Still held**, as every transition is: a dispatch made while something the library cannot
    see is pending (2.3.1: the app's own async transition, a plain `<form action>`); the state
    an action sets in its synchronous part on the transition path, which commits with that
-   action; the app's own transitions (a router navigation); and the commit that ends the transition of an awaited dispatch: a Root can have `data-pending` until then,
-   although the value is there. An item without a change that is not committed has none (4.3).
+   action; the app's own transitions (a router navigation); and the end of a transition of the library's, which changes nothing on screen.
+
+   **When `pending` ends.** `pending` says that what the user asked of this owner is not done yet. It ends in the first
+   commit in which all of these hold, whatever else is pending:
+   - its action has settled, and no newer act of the owner runs or waits (2.5): there is no gap between two turns;
+   - the owner shows its value: uncontrolled, the write after the action is committed; controlled, the parent has answered (the
+     value equals the request, or a single value has changed to another one). Changes that cancel each other out need no answer;
+   - content that renders from the new value is on screen: a content region that follows in a deferred render keeps the owner
+     pending while it loads, and so does a transition write whose content suspends. A fallback that the new content brings
+     with it counts as on screen: it is the content's own pending display.
+
+   With nothing else pending this is the transition's own commit. While another action is pending it is earlier than the end of
+   React's transition, which the owner does not show; state that the app sets in a transition of its own is then held and shows
+   later. After a failure or `details.reject()` it ends in the commit that undoes the change, which nothing delays (2.5 rule 7). A pure
+   trigger has no value: its `pending` ends with its promise. `state.pending`, `data-pending` on the owner and on its parts
+   follow this one rule (4.3 says which part shows it).
+
+   **Longer than its own work**: a controlled parent that does not change the value. The library cannot tell a refusal from an update that
+   React holds, so the owner is pending until React ends the transition. And **a form**: `Form.Root` and `Form.Submit` follow React's form
+   status, which React holds; the focus on the first error, the announcement and the reset come with its end. For the usual form there is
+   nothing to do earlier: the result of a `useActionState` action is React's state, held as long, so its errors are not on screen
+   either. Errors that the app sets with an ordinary update after its `await` show at once, and only the rest waits (#345).
 
    Background work that the UI need not wait for should not be awaited:
    ```tsx
@@ -1619,7 +1639,7 @@ prop again.** What happens to an act of the user in that time depends on what th
    event, so no press is built on a refused value. It is made before the report but rendered after `onError` returns:
    what `onError` renders never shows before it, but an `alert()` opens over the refused value. **The exception is a text that is kept** (2.4.2: TextField and NumberField, a commit that threw,
    rejected or called `keepDraft()`): the field puts it back as its draft in the commit that ends the transition,
-   and shows the same text until then.
+   and shows the same text until then. While another action is pending it does so at once.
 8. **An owner that is gone still gets its calls.** Unmounting or hiding it drops nothing. A
    page that is closed does: a waiting call is never made, as a request in flight may never
    arrive.
@@ -3052,8 +3072,8 @@ alternative.
 
 ### 4.3 Where `data-pending` lands
 
-- The **owner** (`Root`, or the single component): while its transition is pending (an awaited
-  dispatch, 2.3), or while its content regions have not caught up with its value (`committed`
+- The **owner** (`Root`, or the single component): while its own work is pending (an awaited
+  dispatch, 2.3 item 5), or while its content regions have not caught up with its value (`committed`
   and `deferred` differ, 3.2: the deferred render after an urgent write is still running, or
   the new content suspends). The second half is what keeps `.root[data-pending] .panel` working
   on the urgent path. An owner does **not** show `data-pending` for an unrelated action that
@@ -3073,9 +3093,7 @@ alternative.
   acted on, and the Trigger, which shows the owner's `data-pending`, may be out of sight
   (under a modal dialog's backdrop). Mechanism, with an `action`: the activation runs in the
   part's own transition (`useActionTrigger`, 3.4) and the Root's request is made after the
-  action resolved, so the part's `pending` covers its `action`, the Root's awaited
-  `openChangeAction(false)`, and any pending async action the commit of that awaited close is
-  entangled with (2.3 item 5). A Close part without `action`, and a
+  action resolved, so the part's `pending` covers its `action`, and the Root's awaited `openChangeAction(false)`, without a gap between them. A Close part without `action`, and a
   closing `Menu.Item` without `action`, opens **no transition of its own**: it makes
   the request synchronously in the click, outside any transition scope, so
   `openChangeAction`'s synchronous prefix still runs during the event dispatch (2.3 item 3)

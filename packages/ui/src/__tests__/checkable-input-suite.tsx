@@ -33,6 +33,7 @@ import {
 import type { ControlMode, ErrorProbe } from "./helpers.js";
 import type { Rejectable } from "../internal/types.js";
 import { describeOnBothPaths } from "./dispatch-path.js";
+import type { DispatchPath } from "./dispatch-path.js";
 
 /** The props and state both components share (Checkbox's are a superset). */
 type ControlProps = SwitchProps;
@@ -50,10 +51,10 @@ export interface CheckableInputConfig {
 }
 
 export function describeCheckableInput(config: CheckableInputConfig): void {
-  describeOnBothPaths(() => describeCheckableInputRows(config));
+  describeOnBothPaths((path) => describeCheckableInputRows(config, path));
 }
 
-function describeCheckableInputRows(config: CheckableInputConfig): void {
+function describeCheckableInputRows(config: CheckableInputConfig, path: DispatchPath): void {
   const { name, Control, role } = config;
   const extraState = config.extraState ?? {};
   /** The full state object the component passes to its function props (`invalid`: no Field). */
@@ -617,7 +618,9 @@ function describeCheckableInputRows(config: CheckableInputConfig): void {
 
         await user.click(input());
         expect(input().checked).toBe(true);
-        expectPending(input());
+        // The value is there; the content loads from a transition of the app (conventions 2.3 item 5).
+        if (path === "event" && mode === "uncontrolled") expectNotPending(input());
+        else expectPending(input());
         expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
         expect(screen.getByTestId("suspender")).toHaveTextContent("false");
 

@@ -1,29 +1,41 @@
 "use client";
-import { startTransition, useCallback, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
+import { takesEventPath } from "./action-scope.js";
+import { usePatches } from "./use-patches.js";
+
+/** A run of the function. `over`: it has settled, and React holds its transition for another action. */
+interface Run {
+  over?: boolean;
+}
 
 /**
- * `useTransition` for an async function, whose pending state lasts until the commit of what the
- * function wrote. React's own can end one commit earlier, for the reason given at `usePatches`:
- * in a render that was under way when the function resolved (internal-hooks.md 3.4, "Patches").
+ * `useTransition` for an async function whose pending state is about its own work (conventions 2.3
+ * item 5). It lasts until the commit of what the function wrote, never a commit less (`usePatches`),
+ * and not until another pending action ends, for which React would hold that commit.
  */
 export function useOwnTransition(): readonly [
   pending: boolean,
   start: (run: () => Promise<void>) => void,
 ] {
-  const [transitionPending, startOwn] = useTransition();
-  /** The runs begun, less those over: both are updates of the transition, the second with its result. */
-  const [running, setRunning] = useState(0);
+  const [, startOwn] = useTransition();
+  const { patches: runs, hold, release } = usePatches<Run>();
+  const [, render] = useState(0);
   const start = useCallback(
     (run: () => Promise<void>): void =>
       startOwn(async () => {
-        setRunning((count) => count + 1);
+        const own: Run = {};
+        hold(own);
         try {
           await run();
         } finally {
-          startTransition(() => setRunning((count) => count - 1));
+          if (takesEventPath()) {
+            own.over = true;
+            render((count) => count + 1);
+          }
+          release(own);
         }
       }),
-    [startOwn],
+    [startOwn, hold, release],
   );
-  return [transitionPending || running > 0, start];
+  return [runs.some((run) => run.over !== true), start];
 }

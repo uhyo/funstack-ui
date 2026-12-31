@@ -78,9 +78,13 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   at its end, so the old value comes back on screen, until whatever that transition loads next has
   arrived, and the next change is made on it. `hold` therefore keeps the patch in a state of
   the same transition as well, and `release`, in the task of the write, takes it out: a render without
-  the write shows the patch. While a patch is `held` its owner is pending. The pending state of
-  `useTransition` ends early in the same render: `useActionTrigger` and `Form.Root` use
-  `useOwnTransition` (`use-own-transition.ts`), which counts the runs in the same way. A step of
+  the write shows the patch. The pending state of
+  `useTransition` ends early in the same render, and late while another action is pending, so none of the hooks reads it.
+  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run.
+- **`pending`** (conventions 2.3 item 5) is computed from the patches: one whose call has not settled (`settled`, set where the change
+  leaves `inFlight`), one that shows and is not written, or an unanswered request; or `deferred` lags. When a call settles
+  and `takesEventPath()` is true, the end is an ordinary update: a controlled change becomes a `request`, as one
+  whose action returned no promise, and a run is marked `over`. Otherwise it comes with the transition, as the value does. A step of
   Slider or NumberField is shown while its call is pending, so for them this is the value.
 - **Turns** (conventions 2.5): one module of `internal/action/` keeps, per owner, whether a
   call is unsettled and which dispatches wait (`"newest"`: a new one replaces the waiting one,

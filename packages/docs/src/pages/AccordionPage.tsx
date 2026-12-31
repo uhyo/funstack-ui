@@ -321,7 +321,7 @@ export function AccordionPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "In library mode, the Item and the Trigger show the optimistic state in `data-open`, and carry `data-pending` while it is changing. The Root carries `data-pending` while an action runs. If other actions are pending, the Root keeps it until they have settled too. The `<details>` element itself, and with it `:open`, follows the committed state.\n\nJS-free mode has no optimistic or pending state."
+          "In library mode, the Item and the Trigger show the optimistic state in `data-open`, and carry `data-pending` while it is changing. The Root carries `data-pending` while an action runs. The `<details>` element itself, and with it `:open`, follows the committed state.\n\nJS-free mode has no optimistic or pending state."
         }
       >
         <Example file="AccordionThreads.tsx" css="accordion.css">
