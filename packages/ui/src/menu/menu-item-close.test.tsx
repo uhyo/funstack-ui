@@ -2,7 +2,7 @@
 // Root is pending for the item's action, and the closed Popup keeps the item while its action is
 // unsettled. Focus and the top layer are in menu-item-close.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useOptimistic, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -19,7 +19,7 @@ import { Harness, isOpen, item, openMenu, popup, trigger } from "../__tests__/me
 import type { OpenAction } from "../__tests__/menu-harness.js";
 import { Menubar } from "../menubar/index.js";
 import { Menu } from "./index.js";
-import type { MenuItemProps, MenuRootProps, MenuRootState } from "./index.js";
+import type { MenuItemProps, MenuPopupProps, MenuRootProps, MenuRootState } from "./index.js";
 
 const saved = () => screen.queryByTestId("archive");
 
@@ -725,10 +725,12 @@ describe("checkable items with closeOnActivate", () => {
 describe("a context menu", () => {
   function ContextHarness({
     root,
+    popup,
     withTrigger = false,
     children,
   }: {
     root?: Partial<MenuRootProps>;
+    popup?: Partial<MenuPopupProps>;
     withTrigger?: boolean;
     children: ReactNode;
   }) {
@@ -738,7 +740,7 @@ describe("a context menu", () => {
           Rows
           {withTrigger && <Menu.Trigger data-testid="trigger">More</Menu.Trigger>}
         </Menu.ContextTrigger>
-        <Menu.Popup data-testid="popup" aria-label="Row">
+        <Menu.Popup data-testid="popup" aria-label="Row" {...popup}>
           {children}
         </Menu.Popup>
       </Menu.Root>
@@ -767,15 +769,89 @@ describe("a context menu", () => {
     return { saves, action: vi.fn(() => saves[call++]!.promise) };
   };
 
-  it("opened again during the save: pending, not aria-disabled, and it runs", async () => {
+  /** An uncontrolled checkable item and radio group, and what they show. */
+  function checkables(star: (next: boolean) => unknown, color: (next: string) => unknown) {
+    return (
+      <>
+        <Menu.CheckboxItem data-testid="star" checkedChangeAction={star as never}>
+          Star
+        </Menu.CheckboxItem>
+        <Menu.RadioGroup defaultValue="red" valueChangeAction={color as never}>
+          <Menu.RadioItem data-testid="red" value="red">
+            Red
+          </Menu.RadioItem>
+          <Menu.RadioItem data-testid="blue" value="blue">
+            Blue
+          </Menu.RadioItem>
+        </Menu.RadioGroup>
+      </>
+    );
+  }
+  const checked = (id: string) => item(id).getAttribute("aria-checked");
+
+  it.each([
+    ["opened again", false, false],
+    ["opened again", true, false],
+    ["moved", false, true],
+    ["moved", true, true],
+  ])(
+    "%s at another place during the saves: checkable items start anew (keepMounted: %s)",
+    async (_name, keepMounted, moved) => {
+      const saves = Array.from({ length: 4 }, () => deferred());
+      let call = 0;
+      const star = vi.fn(() => saves[call++]!.promise);
+      const color = vi.fn(() => saves[call++]!.promise);
+      render(
+        <ErrorWatch probe={errorProbe()}>
+          <ContextHarness popup={{ keepMounted }}>{checkables(star, color)}</ContextHarness>
+        </ErrorWatch>,
+      );
+      await rightClick(10);
+      await click("star");
+      await click("blue");
+      expect([checked("star"), checked("blue")]).toEqual(["true", "true"]);
+      if (!moved) {
+        await act(async () => popup().hidePopover());
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+      }
+      await rightClick(50);
+      expect([checked("star"), checked("red"), checked("blue")]).toEqual([
+        "false",
+        "true",
+        "false",
+      ]);
+      expectNotPending(item("star"));
+      expectNotPending(item("blue"));
+      expectPending(item("region"));
+      expect(item("star")).toHaveFocus();
+      await click("star");
+      await click("blue");
+      expect(star.mock.calls.map(([next]: unknown[]) => next)).toEqual([true, true]);
+      expect(color.mock.calls.map(([next]: unknown[]) => next)).toEqual(["blue", "blue"]);
+      // The saves of the first place change nothing here.
+      await act(async () => (saves[0]!.resolve(), saves[1]!.reject(new Error("offline"))));
+      await flushTasks(2);
+      expect([checked("star"), checked("blue")]).toEqual(["true", "true"]);
+      expectPending(item("star"));
+      await act(async () => (saves[2]!.resolve(), saves[3]!.resolve()));
+      await flushTasks(2);
+      expect([checked("star"), checked("blue")]).toEqual(["true", "true"]);
+      expectNotPending(item("region"));
+    },
+  );
+
+  it("opened again during the save: a new item, not pending, and it runs", async () => {
     const { saves, action } = setup();
     render(<ContextHarness>{rows(action)}</ContextHarness>);
     await rightClick(10);
     await click("archive");
     expect(isOpen()).toBe(false);
+    // Not kept: the next place gets its own.
+    expect(saved()).toBeNull();
     expectPending(item("region"));
     await rightClick(50);
-    expectPending(item("archive"));
+    expectNotPending(item("archive"));
     expect(item("archive")).not.toHaveAttribute("aria-disabled");
     await click("archive");
     expect(action).toHaveBeenCalledTimes(2);
@@ -787,7 +863,7 @@ describe("a context menu", () => {
     expectNotPending(item("region"));
   });
 
-  it("moved during a keep-open item's save, it runs for the new place, once", async () => {
+  it("moved during a keep-open item's save: a new item, which guards its own runs", async () => {
     const { saves, action } = setup();
     render(<ContextHarness>{rows(action, { closeOnActivate: false })}</ContextHarness>);
     await rightClick(10);
@@ -796,23 +872,63 @@ describe("a context menu", () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(item("archive")).toHaveAttribute("aria-disabled", "true");
     await rightClick(50);
-    expectPending(item("archive"));
+    expectNotPending(item("archive"));
     expect(item("archive")).not.toHaveAttribute("aria-disabled");
+    expect(item("archive")).toHaveFocus();
     await click("archive");
     await click("archive");
     expect(action).toHaveBeenCalledTimes(2);
-    expect(item("archive")).toHaveAttribute("aria-disabled", "true");
-    // The run of this place is over; the other place's does not count.
-    await act(async () => saves[1]!.resolve());
-    await flushTasks(2);
-    expect(item("archive")).not.toHaveAttribute("aria-disabled");
-    expectPending(item("archive"));
-    await click("archive");
-    expect(action).toHaveBeenCalledTimes(3);
     // The other place's run ends; this one's still ignores.
     await act(async () => saves[0]!.resolve());
     await flushTasks(2);
     expect(item("archive")).toHaveAttribute("aria-disabled", "true");
+    await act(async () => saves[1]!.resolve());
+    await flushTasks(2);
+    expect(item("archive")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it.each([false, true])(
+    "a run of a replaced item ends, and its failure is reported (keepMounted: %s)",
+    async (keepMounted) => {
+      const { saves, action } = setup();
+      const errors = errorProbe();
+      render(
+        <ErrorWatch probe={errors}>
+          <ContextHarness popup={{ keepMounted }}>
+            {rows(action, { closeOnActivate: false })}
+          </ContextHarness>
+        </ErrorWatch>,
+      );
+      await rightClick(10);
+      await click("archive");
+      await rightClick(50);
+      const error = new Error("offline");
+      await act(async () => saves[0]!.reject(error));
+      await flushTasks(2);
+      expectReported(errors, error);
+      expectNotPending(item("region"));
+      expect(isOpen()).toBe(true);
+    },
+  );
+
+  it("a move closes an open submenu, and tells it once", async () => {
+    const { action } = setup();
+    const facts = vi.fn();
+    render(
+      <ContextHarness>
+        <Menu.Root onOpenChange={(open, { reason }) => facts(open, reason)}>
+          <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
+          <Menu.Popup data-testid="sub">{rows(action)}</Menu.Popup>
+        </Menu.Root>
+      </ContextHarness>,
+    );
+    await rightClick(10);
+    await click("move");
+    expect(isOpen(item("sub"))).toBe(true);
+    await rightClick(50);
+    expect(isOpen(item("sub"))).toBe(false);
+    expect(item("move")).toHaveFocus();
+    expect(facts.mock.calls).toEqual([[false, "dismiss"]]);
   });
 
   it("an item of a submenu follows the place of its root menu", async () => {
@@ -834,15 +950,132 @@ describe("a context menu", () => {
     expect(action).toHaveBeenCalledTimes(2);
   });
 
-  it("opened by the Trigger, the guard holds", async () => {
+  it("opened by the Trigger, the guard holds, until the ContextTrigger opens the menu", async () => {
     const { action } = setup();
     render(<ContextHarness withTrigger>{rows(action)}</ContextHarness>);
-    await rightClick(10);
+    await reopen();
     await click("archive");
     expectPending(trigger());
     await reopen();
     expect(item("archive")).toHaveAttribute("aria-disabled", "true");
     await click("archive");
     expect(action).toHaveBeenCalledTimes(1);
+    await rightClick(10);
+    expect(item("archive")).not.toHaveAttribute("aria-disabled");
+    await click("archive");
+    expect(action).toHaveBeenCalledTimes(2);
   });
+});
+
+// An item serves one target; `key` tells the library that the target is another one.
+describe("a Trigger menu that acts on a selection (design/components/menu.md 2.3 rule 5)", () => {
+  function Selection({ save, keyed }: { save: (name: string) => Promise<void>; keyed: boolean }) {
+    const [selected, setSelected] = useState("a");
+    const [archived, setArchived] = useState<readonly string[]>([]);
+    const [shown, show] = useOptimistic(archived);
+    const isArchived = shown.includes(selected);
+    const next = isArchived ? shown.filter((id) => id !== selected) : [...shown, selected];
+    return (
+      <>
+        <button data-testid="select-b" onClick={() => setSelected("b")}>
+          B
+        </button>
+        <Harness
+          content={
+            <Menu.Item
+              key={keyed ? `${selected}-${isArchived}` : "same"}
+              data-testid="archive"
+              action={async () => {
+                show(next);
+                await save(`${isArchived ? "unarchive" : "archive"} ${selected}`);
+                startTransition(() => setArchived(next));
+              }}
+            >
+              {isArchived ? "Unarchive" : "Archive"}
+            </Menu.Item>
+          }
+        />
+      </>
+    );
+  }
+
+  it.each([false, true])("another selection during the save (keyed: %s)", async (keyed) => {
+    const saves = [deferred(), deferred(), deferred()];
+    let call = 0;
+    const save = vi.fn((_name: string) => saves[call++]!.promise);
+    render(<Selection save={save} keyed={keyed} />);
+    await reopen();
+    await click("archive");
+    expect(isOpen()).toBe(false);
+    expectPending(trigger());
+    // The same row again: "Unarchive" is another command.
+    await reopen();
+    expect(item("archive")).toHaveTextContent("Unarchive");
+    await click("archive");
+    if (isOpen()) await act(async () => popup().hidePopover());
+    await flushTasks(2);
+    await click("select-b");
+    await reopen();
+    await click("archive");
+    expect(save.mock.calls.flat()).toEqual(
+      keyed ? ["archive a", "unarchive a", "archive b"] : ["archive a"],
+    );
+    await act(async () => saves.forEach(({ resolve }) => resolve()));
+    await flushTasks(2);
+    expectNotPending(trigger());
+  });
+});
+
+it("a held Enter or Space activates once: the repeats do nothing on an item", async () => {
+  const action = vi.fn();
+  render(<Harness content={rows(action, { closeOnActivate: false })} />);
+  await reopen();
+  for (const key of ["Enter", " "]) {
+    action.mockClear();
+    for (const repeat of [false, true, true]) {
+      await act(async () => void fireEvent.keyDown(item("archive"), { key, repeat }));
+    }
+    expect(action).toHaveBeenCalledTimes(1);
+  }
+});
+
+it("the Menu page's recipe: closed from the action, but not in a later open", async () => {
+  const saves = [deferred(), deferred()];
+  let call = 0;
+  function Recipe() {
+    const [open, setOpen] = useState(false);
+    const opens = useRef(0);
+    return (
+      <Harness
+        root={{
+          open,
+          openChangeAction: (next) => {
+            if (next) opens.current++;
+            setOpen(next);
+          },
+        }}
+        content={rows(
+          async () => {
+            const thisOpen = opens.current;
+            await saves[call++]!.promise;
+            if (opens.current === thisOpen) setOpen(false);
+          },
+          { closeOnActivate: false },
+        )}
+      />
+    );
+  }
+  render(<Recipe />);
+  await reopen();
+  await click("archive");
+  await act(async () => popup().hidePopover());
+  await flushTasks(2);
+  await reopen();
+  await act(async () => saves[0]!.resolve());
+  await flushTasks(2);
+  expect(isOpen()).toBe(true);
+  await click("archive");
+  await act(async () => saves[1]!.resolve());
+  await flushTasks(2);
+  expect(isOpen()).toBe(false);
 });

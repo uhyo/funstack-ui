@@ -42,6 +42,14 @@ const emulateReducedMotion: BrowserCommand<[reduce: boolean]> = async (context, 
   await context.page.emulateMedia({ reducedMotion: reduce ? "reduce" : "no-preference" });
 };
 
+/**
+ * A key down or up, apart. A `down` of a key that is already down is its repeat (`event.repeat`):
+ * `userEvent.keyboard` releases a held key before it presses it again.
+ */
+const key: BrowserCommand<[action: "down" | "up", key: string]> = async (context, action, name) => {
+  await context.page.keyboard[action](name);
+};
+
 type MouseButton = "left" | "right" | "middle";
 
 /**
@@ -212,7 +220,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            commands: { emulateReducedMotion, mouse, mouseFlick, wheel },
+            commands: { emulateReducedMotion, key, mouse, mouseFlick, wheel },
             // Firefox runs its files one at a time: headless Firefox shares one mouse and one
             // pointer-capture state between the pages of the browser, so another file's
             // Playwright pointer input lands in a running drag or click (#62).

@@ -2,6 +2,7 @@
 import { useCallback, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { cancelKeyRepeat } from "../internal/key-repeat.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
@@ -236,7 +237,7 @@ export function useDialogTrigger(
     command: invoker ? "show-modal" : undefined,
     // Only owned when installed, so a render element keeps its own `onClick` in modal JS-free
     // mode (Accordion's rule).
-    ...(installClick && { onClick }),
+    ...(installClick && { onClick, onKeyDown: cancelKeyRepeat }),
     ...(installPress && { onPointerDown }),
     "data-open": dataAttr(state.open),
     "data-pending": dataAttr(state.pending),

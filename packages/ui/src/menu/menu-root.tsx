@@ -25,7 +25,7 @@ import type {
   MenuOpenFocus,
   MenuPlacement,
 } from "./menu-context.js";
-import { isRtl } from "./menu-dom.js";
+import { dismissSubmenus, isRtl } from "./menu-dom.js";
 import { useItemActions } from "./use-item-actions.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -204,7 +204,7 @@ export function MenuRoot({
     },
   });
 
-  const { itemsPending, trackAction } = useItemActions(parentMenu);
+  const { itemsPending, itemsKept, trackAction } = useItemActions(parentMenu);
 
   const { intended, requestOpen, popupRef } = popover;
   const openAt = useCallback(
@@ -214,6 +214,8 @@ export function MenuRoot({
       // 13.4): the popup element exists while closed and `direction` is inherited, so it
       // computes without a box. Stored, so the Popup's style stays a function of state.
       const popup = popupRef.current;
+      // A move replaces the items: an open submenu is told its close while it is still there.
+      if (popup !== null) dismissSubmenus(popup);
       setPlacement({
         kind: "point",
         x: point.x,
@@ -284,6 +286,7 @@ export function MenuRoot({
       takeOpenCause,
       timers,
       itemsPending,
+      itemsKept,
       trackAction,
       placement,
       openAt,
@@ -304,6 +307,7 @@ export function MenuRoot({
     takeOpenCause,
     timers,
     itemsPending,
+    itemsKept,
     trackAction,
     placement,
     openAt,

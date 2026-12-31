@@ -97,9 +97,12 @@ export interface MenuContextValue {
   readonly itemsPending: boolean;
   /**
    * Stable. An item passes what its action returned: a promise makes this menu and those around it
-   * `itemsPending` until it settles. Returns the promise to await, or a synchronous result as is.
+   * `itemsPending` until it settles, and `itemsKept` with `keep`. Returns the promise to await, or a
+   * synchronous result as is. Items call `trackItemAction`.
    */
-  readonly trackAction: (result: unknown) => unknown;
+  readonly trackAction: (result: unknown, keep: boolean) => unknown;
+  /** One of those actions belongs to content that the Trigger can show again (rule 4). */
+  readonly itemsKept: boolean;
   /** Placement of the current (or last) open (context-menu.md 3.1). */
   readonly placement: MenuPlacement;
   /**
@@ -198,12 +201,19 @@ export function closeStack(menu: MenuContextValue, event: Event): void {
 }
 
 /**
- * What an item of a context menu acts on (design 2.3 rule 5): the place the menu was opened at or
- * moved to. `undefined` for a menu opened by its Trigger, whose target is always the same.
+ * Which content the menu shows (design 2.3 rule 5), as a `key`: every open and move by a
+ * ContextTrigger is about another place, so it starts with fresh items. An open by the Trigger keeps
+ * them, unless a ContextTrigger opened the menu in between.
  */
-export function itemTarget(menu: MenuContextValue): number | undefined {
-  const { placement } = menu.root;
-  return placement.kind === "point" ? placement.generation : undefined;
+export function contentKey(menu: MenuContextValue): string {
+  const { placement } = menu;
+  return placement.kind === "point" ? `point-${placement.generation}` : "anchor";
+}
+
+/** What an item passes the result of its action to: `trackAction`, with whether it is kept. */
+export function trackItemAction(menu: MenuContextValue, result: unknown): unknown {
+  // Opened by a ContextTrigger, the content is not shown again: nothing to keep.
+  return menu.trackAction(result, menu.root.placement.kind !== "point");
 }
 
 export function useMenuContext(part: string): MenuContextValue {

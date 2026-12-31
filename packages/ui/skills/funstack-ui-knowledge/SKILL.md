@@ -99,7 +99,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 - `Dialog`: `Root`, `Trigger`, `Popup`, `Close`, `Form`, `Title`, `Description`. `Dialog.Form` closes after its action. For field errors, pass `render={<Form.Root errors={state.errors} error={state.error} />}`.
 - `AlertDialog`: `Root`, `Trigger`, `Popup`, `Title`, `Description`, `Cancel`, `Action`, `Form`. The `action` of `Action` does the work, and the dialog closes when it succeeds.
 - `Drawer`: the parts of Dialog, on an edge with a swipe. `Popup` takes `side`. Copy the swipe CSS of its page, and render a `Close`.
-- `Menu`: `Root`, `Trigger`, `Popup`, `Item`, `CheckboxItem`, `RadioGroup`, `RadioItem`, `Group`, `GroupLabel`, `Separator`, `SubmenuTrigger`, `ContextTrigger`. A `Root` in a `Popup` is a submenu. An uncontrolled `CheckboxItem` loses its state when the menu closes.
+- `Menu`: `Root`, `Trigger`, `Popup`, `Item`, `CheckboxItem`, `RadioGroup`, `RadioItem`, `Group`, `GroupLabel`, `Separator`, `SubmenuTrigger`, `ContextTrigger`. A `Root` in a `Popup` is a submenu. An uncontrolled `CheckboxItem` loses its state when the menu closes. The menu closes when an item is chosen, without waiting for its `action`; the `Trigger` has `data-pending` until the action settles, so style it.
 - `Menubar`: one element around `Menu.Root`s, for application menus. Needs an `aria-label`.
 - `Toast`: `toast()`, `toast.promise`, `toast.update`, `toast.dismiss`, `Viewport`, `Root`, `Title`, `Description`, `Action`, `Close`. Render the Viewport once.
 

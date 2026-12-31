@@ -27564,3 +27564,24 @@ while the menu is open. Checked with real input, for a plain Popup, one with `tr
   map keyed on `fsui-menu-close` starts a second, empty one at the settle: the known rule of conventions 5.3 ("A type can come
   back"), which a menu now meets because it closes during the action.
 - The React-only case is held in Firefox as in Chromium. To be reported to React by a human: #343.
+
+## 2026-12-31: a context menu starts anew at every opening, and a held key activates once
+
+Changed: `components/menu.md` decision 13, 2.3 rule 5 and the paragraph after the rules, 5.1, 12; `components/context-menu.md`
+decision 5, 4.3; `overlay-open-state.md` 3.9.20 (new); `conventions.md` 3.9. From the review of the entries "a menu closes at the choice".
+
+- **Rule 5 had compared the runs of one item by target, and only `Menu.Item` had that.** An uncontrolled checkable item showed
+  row A's optimistic value on row B: starred on A, opened on B during the save, B was checked and a click saved `false`; a radio
+  item already chosen for A did nothing on B. Now the content is replaced (a `key` from the placement's `generation`), so one rule
+  covers every item and the consumer's own state in the menu. The `target` of `useActionTrigger` is gone.
+- **What this costs**: an uncontrolled checkable item in a context menu loses its value at the next open, with `keepMounted` too.
+- **The pending mark of another place no longer shows on the item**, only on the `ContextTrigger` and the Trigger.
+- **A move tells an open submenu its close as before**: the submenu is hidden in the handler, since replacing it would unmount
+  it untold.
+- **Held keys**: measured with real repeats in Chromium and Firefox. Popover, Dialog and their Close parts looped in the same way.
+- Rows changed by this: "a move keeps a pending item action running" (the item no longer shows it), "a move restarts the
+  gesture from the new point" (the item is a new element), "opened again during the save", "moved during a keep-open item's save",
+  "opened by the Trigger, the guard holds" (now opened by the Trigger both times); browser: "a right-click elsewhere in the region
+  moves the menu" (an uncontrolled check is gone).
+- The React issue about a hidden `<Activity>` is #344 (#343, named in an entry above, is its duplicate). Tabs meets it too:
+  `components/tabs.md` 5.7, on `dev/gaps`.

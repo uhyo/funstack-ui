@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import type { ComponentPropsWithRef, DOMAttributes, MouseEvent } from "react";
 import { dataAttr } from "../data-attr.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { cancelKeyRepeat } from "../key-repeat.js";
 import { registerTrigger } from "./trigger-ref.js";
 import type { RenderProp } from "../types.js";
 import { useElementCheck } from "../use-element-check.js";
@@ -244,6 +245,12 @@ export function usePopoverTrigger<State>(
             extra(event);
             onClick(event);
           };
+    // A SubmenuTrigger's keys are its item's.
+    if (!submenuItem) {
+      merged.onKeyDown = (event) => {
+        if (!cancelKeyRepeat(event)) handlers?.onKeyDown?.(event);
+      };
+    }
   }
   // The click handler is installed in library mode only; in JS-free mode the activation needs
   // native `disabled` to stop it.

@@ -12,7 +12,7 @@ import type {
 } from "../internal/types.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { availability, rendersButton, useRender } from "../internal/use-render.js";
-import { closeStack, useMenuContext } from "./menu-context.js";
+import { closeStack, trackItemAction, useMenuContext } from "./menu-context.js";
 import type { MenuItemProps } from "./menu-item.js";
 import { useMenuItem } from "./use-menu-item.js";
 
@@ -110,7 +110,8 @@ export function MenuCheckboxItem({
     // Conventions 2.3, "Action prop means the consumer's": none without `checkedChangeAction`.
     action:
       checkedChangeAction &&
-      ((next, details) => menu.trackAction(checkedChangeAction(next, details)) as Promise<void>),
+      ((next, details) =>
+        trackItemAction(menu, checkedChangeAction(next, details)) as Promise<void>),
     consumer: { prop: "checkedChangeAction", action: checkedChangeAction },
     transitionTypes: (next) => transitionTypes("menu", next ? "check" : "uncheck"),
     warn: { component: "Menu.CheckboxItem", prop: "checked" },

@@ -63,7 +63,8 @@ export function useMenuItem(options: MenuItemBaseOptions): MenuItemBase {
     if (event.key === " " && list?.typingAhead()) return;
     // No page scroll for Space, no second native click.
     event.preventDefault();
-    if (unavailable) return;
+    // Held (also since before the menu opened): one press, one activation (conventions 3.9.20).
+    if (unavailable || event.repeat) return;
     // Activation is always the element's click: it runs `onClick` (and so `activate`) and the
     // element's own activation behaviour, which a link (navigation) and an item composed with
     // another trigger (`Dialog.Trigger render={<Menu.Item />}`: its command) depend on.

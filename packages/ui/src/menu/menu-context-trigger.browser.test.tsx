@@ -397,7 +397,7 @@ describe("Menu.ContextTrigger (browser)", () => {
   });
 
   describe("move", () => {
-    it("a right-click elsewhere in the region moves the menu; a checked item keeps its state", async () => {
+    it("a right-click elsewhere in the region moves the menu, with new items: an uncontrolled check is gone", async () => {
       const action = vi.fn<OpenAction>();
       render(
         <Harness
@@ -418,7 +418,7 @@ describe("Menu.ContextTrigger (browser)", () => {
       expect(isOpen()).toBe(true);
       await openAt(240, 220);
       expectTopLeftAtPoint();
-      expect(item("grid")).toHaveAttribute("aria-checked", "true");
+      expect(item("grid")).toHaveAttribute("aria-checked", "false");
       expect(item("rename")).toHaveFocus();
       expect(action).toHaveBeenCalledTimes(1);
     });

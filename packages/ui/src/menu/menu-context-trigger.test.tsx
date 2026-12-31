@@ -943,7 +943,7 @@ describe("Menu.ContextTrigger", () => {
       expect(action).toHaveBeenCalledTimes(1);
     });
 
-    it("a move keeps a pending item action running", async () => {
+    it("a move keeps a pending action running, and starts with new items", async () => {
       const work = deferred();
       render(
         <Harness
@@ -964,11 +964,10 @@ describe("Menu.ContextTrigger", () => {
       await rightClick(region(), 300, 250);
       expect(isOpen()).toBe(true);
       expect(pointStyle(popup()).x).toBe("300px");
-      expectPending(item("slow"));
+      expectNotPending(item("slow"));
       expectPending(region());
       await act(async () => work.resolve());
       await flushTasks(2);
-      expectNotPending(item("slow"));
       expectNotPending(region());
       expect(isOpen()).toBe(true);
     });
@@ -1774,6 +1773,8 @@ describe("Menu.ContextTrigger", () => {
       await flushTasks(2);
       expect(actions.archive).not.toHaveBeenCalled();
       await rightClick(region(), 100, 100);
+      // The move replaced the items (design/components/menu.md 2.3 rule 5).
+      hit = item("archive");
       captured("pointerup", 110, 100, { buttons: 0 });
       await flushTasks(2);
       expect(actions.archive).toHaveBeenCalledTimes(1);

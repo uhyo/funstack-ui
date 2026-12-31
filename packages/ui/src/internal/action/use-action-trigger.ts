@@ -37,12 +37,6 @@ export interface ActionTriggerOptions {
    */
   readonly ignoreWhilePending?: boolean | undefined;
   /**
-   * What the part acts on now, for a part that serves many targets (an item of a context menu,
-   * design/components/menu.md 2.3 rule 5): only an unsettled run for the same target ignores.
-   * `undefined`: every unsettled run does.
-   */
-  readonly target?: number | undefined;
-  /**
    * One call at a time (conventions 2.5): the owner's `useTurns`. `"newest"`: a run replaces the one
    * that waits, whose `work` is never called (the steps). `"all"`: every run waits for its turn, in
    * order (TagGroup's removals). `work` is called at the turn, with the action of the act. Absent
@@ -55,13 +49,14 @@ export interface ActionTrigger {
   /** A run started through this hook is in flight (the part's own transition). */
   readonly pending: boolean;
   /**
-   * A promise that `work` returned (for this `target`) is unsettled: the rendered form of the
-   * guard, for `aria-disabled` (conventions 2.5.1). An urgent state, so it does not wait for a held commit.
+   * A promise that `work` returned is unsettled: the rendered form of the guard, for
+   * `aria-disabled` (conventions 2.5.1). An urgent state, so it does not wait for a held commit.
    */
   readonly awaiting: boolean;
   /**
    * Runs `work` inside the part's own transition, or, while another action is pending, in the event
-   * (conventions 2.3, 2.3.1), and, once it resolves, `then` (a Close part's close). On the event path a `work` that returns no promise starts no transition and `then` runs
+   * (conventions 2.3, 2.3.1), and, once it resolves, `then` (a Close part's
+   * close). On the event path a `work` that returns no promise starts no transition and `then` runs
    * in the event. `own` runs inside the part's own transition whenever there is one: its transition
    * types and optimistic updates. `work` calls a consumer's action
    * through `callAction`, so an action that called `details.reject()` counts as rejected: `then`
@@ -82,10 +77,6 @@ export interface ActionTrigger {
   readonly ignoresNow: () => boolean;
 }
 
-/** The `target` of each unsettled run. */
-type Targets = readonly (number | undefined)[];
-const NO_TARGETS: Targets = [];
-
 /**
  * The transition of a pure-trigger part: an `action` with no state of its own (`Button`,
  * `Dialog.Close`, `Popover.Close`, `Menu.Item`, `Toast.Action`; conventions 3.4), and the steps
@@ -98,20 +89,17 @@ const NO_TARGETS: Targets = [];
  * resolves: no rejection reaches React.
  */
 export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
-  const { part, consumer, openGeneration, ignoreWhilePending = false, target, turns } = options;
+  const { part, consumer, openGeneration, ignoreWhilePending = false, turns } = options;
 
   const [pending, startOwnTransition] = useOwnTransition();
   const latest = useRef(0);
   // Runs whose work has not settled yet, a synchronous one's included (it settles a microtask
   // later): the burst that `resolvedThen` waits for.
   const inFlight = useRef(0);
-  // The guard: the targets of the promises returned by `work` that are unsettled. Updated synchronously, so a second
+  // The guard: promises returned by `work` that are unsettled. Updated synchronously, so a second
   // activation in the same task (every rendered value is still stale) is seen (conventions 2.5.1).
-  const unsettled = useRef<Targets>(NO_TARGETS);
-  const [awaited, setAwaited] = useState<Targets>(NO_TARGETS);
-  const holds = (targets: Targets): boolean =>
-    target === undefined ? targets.length > 0 : targets.includes(target);
-  const awaiting = holds(awaited);
+  const unsettled = useRef(0);
+  const [awaiting, setAwaiting] = useState(false);
   const reportError = useActionErrorReport(part, useConnected());
   const report = (error: unknown): void => {
     if (reportError(error)) turns?.of.lost();
@@ -134,7 +122,7 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
 
   // The own counter only, not the rendered `pending` (design/components/button.md 5.2): after the
   // promise settled, a commit held by entanglement must not drop a new activation.
-  const ignoresNow = () => ignoreWhilePending && holds(unsettled.current);
+  const ignoresNow = () => ignoreWhilePending && unsettled.current > 0;
 
   const run = (work: () => unknown, then?: () => void, own?: () => void): boolean => {
     if (ignoresNow()) return false;
@@ -145,11 +133,11 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
     const generation = openGeneration?.();
     resolvedThen.current = null;
     /** The call returned a promise: the turn is passed when that has settled. */
-    let takesTurn = false;
+    let holds = false;
     /** The run is over: the next one gets its turn, after this one's report. */
     const over = (): void => {
       settled();
-      if (takesTurn) turns?.of.pass();
+      if (holds) turns?.of.pass();
     };
     const failed = (error: unknown): void => {
       // `then` does not run; `details.reject()` is no failure to report (2.4, 2.4.1).
@@ -171,7 +159,7 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
     const call = (): unknown => {
       if (turns === undefined) return work();
       const result = turns.of.during(work);
-      takesTurn = isThenable(result);
+      holds = isThenable(result);
       return result;
     };
     /**
@@ -229,16 +217,13 @@ export function useActionTrigger(options: ActionTriggerOptions): ActionTrigger {
           result = call();
         }
         if (isThenable(result)) {
-          unsettled.current = [...unsettled.current, target];
-          afterScope(() => setAwaited(unsettled.current));
+          unsettled.current++;
+          afterScope(() => setAwaiting(true));
           try {
             await result;
           } finally {
             // After an `await`, so outside the transition scope: an ordinary update.
-            const left = [...unsettled.current];
-            left.splice(left.indexOf(target), 1);
-            unsettled.current = left.length === 0 ? NO_TARGETS : left;
-            setAwaited(unsettled.current);
+            if (--unsettled.current === 0) setAwaiting(false);
           }
         } else {
           await undefined;

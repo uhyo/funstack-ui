@@ -480,13 +480,15 @@ export function ContextMenuPage() {
       >
         <h4 id="pending-item">The same item for another target</h4>
         <p>
-          <strong>
-            An item runs again when the menu was opened again from the region, also while its action
-            is pending.
-          </strong>{" "}
-          The region can hold many rows, and the library does not know which one the menu is about.
-          The same is true when a second right-click moves the open menu. The item still has{" "}
-          <code>data-pending</code>, but no <code>aria-disabled</code>.
+          <strong>The menu starts with new items each time the region opens it.</strong> The region
+          can hold many rows, and the library does not know which one the menu is about. So nothing
+          of the last row shows: no pending state, and no state of an uncontrolled checkbox or radio
+          item. The same is true when a second right-click moves the open menu, and with{" "}
+          <code>keepMounted</code>. An action that is still running for the last row runs on.
+        </p>
+        <p>
+          Control the checkbox and radio items, so that they show the state of the row:{" "}
+          <code>{"checked={row.starred}"}</code>.
         </p>
         <p>
           The user can therefore choose the same item for the same row twice while the first save

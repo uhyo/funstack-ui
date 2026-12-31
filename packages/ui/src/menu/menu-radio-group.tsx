@@ -15,7 +15,12 @@ import type {
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
 import { useGroupLabel } from "../internal/use-group-label.js";
 import { useRender } from "../internal/use-render.js";
-import { MenuGroupContext, MenuRadioGroupContext, useMenuContext } from "./menu-context.js";
+import {
+  MenuGroupContext,
+  MenuRadioGroupContext,
+  trackItemAction,
+  useMenuContext,
+} from "./menu-context.js";
 import type { MenuRadioGroupContextValue } from "./menu-context.js";
 
 /**
@@ -107,7 +112,8 @@ export function MenuRadioGroup({
     // item's `value` is never `null`.
     action:
       valueChangeAction &&
-      ((next, details) => menu.trackAction(valueChangeAction(next!, details)) as Promise<void>),
+      ((next, details) =>
+        trackItemAction(menu, valueChangeAction(next!, details)) as Promise<void>),
     consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: () => transitionTypes("menu", "select"),
     warn: { component: "Menu.RadioGroup", prop: "value" },

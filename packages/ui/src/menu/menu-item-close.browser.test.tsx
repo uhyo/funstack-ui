@@ -14,8 +14,11 @@ import {
   spyViewTransitions,
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
+import { holdKey, releaseKey } from "../__tests__/browser-commands.js";
 import { deferred } from "../__tests__/helpers.js";
 import { Dialog } from "../dialog/index.js";
+import { Menubar } from "../menubar/index.js";
+import { Popover } from "../popover/index.js";
 import { Menu } from "./index.js";
 import type { MenuItemProps, MenuPopupProps } from "./index.js";
 
@@ -296,7 +299,8 @@ it("a context menu opened again at another place: the item runs for it", async (
     await userEvent.click(el("region"), { button: "right", position });
     await soon(() => expect(isOpen()).toBe(true));
     expect(el("archive")).not.toHaveAttribute("aria-disabled");
-    expect(el("archive").hasAttribute("data-pending")).toBe(run === 1);
+    // New items at every place: the other place's pending mark does not show.
+    expect(el("archive")).not.toHaveAttribute("data-pending");
     await userEvent.click(el("archive"));
     await soon(() => expect(isOpen()).toBe(false));
     expect(action).toHaveBeenCalledTimes(run + 1);
@@ -376,4 +380,134 @@ it("the action disables the Trigger: the focus is on it, aria-disabled, and a fa
   await vi.waitFor(() => expect(el("trigger")).not.toHaveAttribute("aria-disabled"));
   expect(el("trigger")).toHaveFocus();
   expect(isOpen()).toBe(false);
+});
+
+describe("a held key", () => {
+  const repeat = async (key: string) => {
+    await holdKey(key, 5);
+    await releaseKey();
+  };
+
+  it.each(["Enter", "Space"] as const)("%s on an item closes the menu once", async (key) => {
+    const save = deferred();
+    const first = vi.fn(() => save.promise);
+    const second = vi.fn();
+    render(<RowMenu action={first} rename={second} />);
+    await userEvent.click(el("trigger"));
+    await opened();
+    el("rename").focus();
+    const repeats: boolean[] = [];
+    el("trigger").addEventListener("keydown", (event) => repeats.push(event.repeat));
+    await holdKey(key);
+    await closed();
+    await vi.waitFor(() => expect(el("trigger")).toHaveFocus());
+    await repeat(key);
+    await quietPeriod(100, "the menu opens again");
+    expect(repeats).toEqual(Array<boolean>(5).fill(true));
+    expect(isOpen()).toBe(false);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    // A new press works.
+    await holdKey(key);
+    await releaseKey();
+    await opened();
+  });
+
+  it("Enter on the Trigger opens the menu, and does not choose the first item", async () => {
+    const first = vi.fn();
+    render(<RowMenu action={first} />);
+    el("trigger").focus();
+    await holdKey("Enter");
+    await opened();
+    await vi.waitFor(() => expect(el("archive")).toHaveFocus());
+    await repeat("Enter");
+    await quietPeriod(100, "an item runs");
+    expect(isOpen()).toBe(true);
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("a Space held on the Trigger opens the menu at its release", async () => {
+    render(<RowMenu action={vi.fn()} />);
+    el("trigger").focus();
+    await repeat("Space");
+    await opened();
+  });
+
+  it("ArrowDown goes on repeating", async () => {
+    render(<RowMenu action={vi.fn()} />);
+    el("trigger").focus();
+    await holdKey("ArrowDown");
+    await opened();
+    await vi.waitFor(() => expect(el("archive")).toHaveFocus());
+    await holdKey("ArrowDown");
+    await vi.waitFor(() => expect(el("rename")).toHaveFocus());
+  });
+
+  it("Enter in a Menubar, and on a SubmenuTrigger", async () => {
+    const first = vi.fn();
+    render(
+      <Menubar aria-label="App">
+        <Menu.Root>
+          <Menu.Trigger data-testid="trigger">File</Menu.Trigger>
+          <Menu.Popup data-testid="popup">
+            <Menu.Root>
+              <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
+              <Menu.Popup data-testid="sub">
+                <Menu.Item data-testid="inbox" action={first}>
+                  Inbox
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Root>
+          </Menu.Popup>
+        </Menu.Root>
+      </Menubar>,
+    );
+    el("trigger").focus();
+    await holdKey("Enter");
+    await opened();
+    await vi.waitFor(() => expect(el("move")).toHaveFocus());
+    await repeat("Enter");
+    await quietPeriod(100, "the submenu opens");
+    expect(screen.queryByTestId("inbox")).toBeNull();
+    await holdKey("Enter");
+    await vi.waitFor(() => expect(el("inbox")).toHaveFocus());
+    await repeat("Enter");
+    expect(first).not.toHaveBeenCalled();
+    await holdKey("Enter");
+    await closed();
+    await vi.waitFor(() => expect(el("trigger")).toHaveFocus());
+    await repeat("Enter");
+    await quietPeriod(100, "the menu opens again");
+    expect(isOpen()).toBe(false);
+    expect(first).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["Dialog", Dialog],
+    ["Popover", Popover],
+  ] as const)("Enter on %s.Close closes once; on its Trigger, opens once", async (_name, part) => {
+    const Part = part as typeof Popover;
+    const shown = () => el("panel").matches(":popover-open, [open]");
+    render(
+      <Part.Root defaultOpen={false}>
+        <Part.Trigger data-testid="trigger">Open</Part.Trigger>
+        <Part.Popup data-testid="panel" aria-label="Panel">
+          <Part.Close data-testid="close">Close</Part.Close>
+        </Part.Popup>
+      </Part.Root>,
+    );
+    el("trigger").focus();
+    await holdKey("Enter");
+    await vi.waitFor(() => expect(shown()).toBe(true));
+    await vi.waitFor(() => expect(el("close")).toHaveFocus());
+    await repeat("Enter");
+    await quietPeriod(100, "the panel closes");
+    expect(shown()).toBe(true);
+    await holdKey("Enter");
+    await vi.waitFor(() => expect(shown()).toBe(false));
+    await vi.waitFor(() => expect(el("trigger")).toHaveFocus());
+    await repeat("Enter");
+    await quietPeriod(100, "the panel opens again");
+    expect(shown()).toBe(false);
+  });
 });

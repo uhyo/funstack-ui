@@ -121,7 +121,8 @@ deterministic; it fails with the old count. 0/40 failures under CPU load; CI 390
 - Do not hide content with a pending `useTransition` / `useOptimistic` in an `<Activity>`: React
   does not reveal it before the action is over, and unmounting it hidden throws (#331). The kept
   content stays rendered (`keepContent`).
-  React-only repro and measurements: issue #343 (Chromium and Firefox; production build not tried).
+  React-only repro and measurements: issue #344 (Chromium, Firefox, also a production build); Tabs: `tabs.md` 5.7 on dev/gaps.
+  1.7 s held for a 2 s action, 16 of 16 ways to hide and show.
 - Test traps: a sync `act(() => click)` with an async action leaves React suspended (use an async
   one); a browser row that fails with a pending promise makes every later row of the file fail;
   a press during a view transition only ends it, so wait for `viewTransitionFinished()`.
@@ -129,3 +130,8 @@ deterministic; it fails with the old count. 0/40 failures under CPU load; CI 390
   `toggle` task ran, `hiddenBeforeToggle()` drops the press (three rows failed on a slow CI run).
 - Seen, not changed: a close adopted in the parent's own `startTransition` waits for the item's
   action, and so does an uncontrolled Root's awaited close (dev/late-write).
+- A context menu's content is keyed by the placement's `generation` (`contentKey`). Tried without a
+  failure: a pending item hidden in a `keepMounted` submenu during the CSS exit, then replaced (#331
+  did not show in Chromium or Firefox).
+- `userEvent.keyboard("{Enter>5/}")` releases a held key first; for real repeats across two calls use
+  `holdKey` of `browser-commands.ts`.

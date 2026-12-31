@@ -17,7 +17,8 @@ import { MenuTrigger } from "./menu-trigger.js";
  * (`button[aria-haspopup=menu]`) + `Popup` (`div[popover=auto][role=menu]`) > `Item`,
  * `CheckboxItem`, `RadioGroup` > `RadioItem`, `Group` > `GroupLabel`, `Separator`, and submenus
  * (a `Root` inside a `Popup`, opened by its `SubmenuTrigger`). An item's `action` runs in its own
- * transition with `data-pending` on the item, and the whole menu closes when it settles.
+ * transition; the whole menu closes at the activation, and the Trigger has `data-pending` until the
+ * action settles.
  * `ContextTrigger` is a region whose right-click (or Shift+F10, or a touch long-press) opens the
  * same `Popup` at the pointer; a Root may hold a `Trigger` and a `ContextTrigger`.
  *

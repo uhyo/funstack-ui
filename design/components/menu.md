@@ -47,7 +47,7 @@ with a view transition in every engine.
 | 10 | Closing the stack on Tab | A `focusout` listener on the **root** menu's Popup: when `relatedTarget` is outside the menu tree (the root Popup's subtree, which contains every submenu as a DOM descendant, since nothing portals), the root Popup hides itself (`hidePopover()`, the platform hides nested popovers) and every Root is notified with `reason: "dismiss"`. Without a `relatedTarget`, it does so one task later when the focus left the document (the window is blurred and the active element is outside: Tab past the last element, to the browser's UI, #340; `internal/focus-leave.ts`), and closes nothing for a window switch (which keeps the active element), a removed element or a script's `blur()`. A press on the Trigger of an open menu is not a focus-out: `Menu.Trigger` prevents the `mousedown` default while `intended()` is `true`, so focus stays on the current item in every engine and the click's library-owned close is the one source of the close (#110). Nor is a press on a **foreign invoker** of the root popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it): the root Popup prevents its primary `mousedown` while shown, so the click's native toggle closes the menu and #125 names it `"activate"` (#126). The Trigger is itself a `popovertarget` invoker of the root popup (#121), so that guard also covers it whenever the menu is shown, including a pending close where `intended()` is `false`: a second press then keeps focus on the item and the menu shown, and its click re-opens through `requestOpen` with no hide and re-show (#126 review). |
 | 11 | ARIA | Trigger: `aria-haspopup="menu"`, `aria-expanded` (shown: the Root's mirror of the Popup's `toggle`, #118), `id`. Popup: `role="menu"`, `aria-labelledby` → the Trigger (or SubmenuTrigger) id. Items: explicit `role`s, `aria-disabled`, `aria-checked` from optimistic state. `Menu.Group` / `Menu.RadioGroup`: `role="group"` + `aria-labelledby` → `GroupLabel`. `Separator`: `<hr role="separator">`. |
 | 12 | Pending UI | Trigger: `data-open`, `data-pending` (Root pending: open or close in flight, or an item's action unsettled). Item: `data-pending` while its action runs, seen in a keep-open menu and when the menu is opened again. CheckboxItem / RadioItem: `data-checked` (optimistic), `data-pending`; `RadioGroup`: `data-pending` (owner). Popup: nothing (`:popover-open`). |
-| 13 | Content mounting | Conventions 3.7 unchanged: Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">`. Items are read from the DOM at keydown time (no registration), so mounting strategy does not affect keyboard code. |
+| 13 | Content mounting | Conventions 3.7 unchanged, except that a `ContextTrigger` always opens with fresh items (2.3 rule 5): Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">`. Items are read from the DOM at keydown time (no registration), so mounting strategy does not affect keyboard code. |
 | 14 | Animation | As Popover: CSS for opens and dismissals; `transition` on Popup wraps the `<div popover>` and animates library-driven opens and closes (item activation, Close, ArrowLeft, hover close, controlled) in every engine. Types `fsui-menu`, `fsui-menu-open`, `fsui-menu-close`; item state types `fsui-menu-check` / `fsui-menu-uncheck` / `fsui-menu-select`. |
 | 15 | Out of scope | Menubars (`ArrowLeft` / `ArrowRight` between top-level menus), `interestfor`, the Open UI `<menulist>` elements (a future `experimental_` rendering), `Menu.Form`. |
 | 16 | Context menus (#45) | `Menu.ContextTrigger`: a plain region (no ARIA) whose `contextmenu` or long-press opens the same `Menu.Popup` at the pointer, with no anchor (`--menu-point-x` / `-y` and three shipped `@position-try` options), `source: region` for nesting, pointer capture on the hidden popup against the Firefox / WebKit `pointerup` light dismiss, and a move (no dispatch) on a second right-click. A Root may hold a `Trigger` and a `ContextTrigger`. Also for **every** menu: a right- or middle-click outside closes the stack at once (`"dismiss"`), and every `Menu.Popup` claims the `pointerdown`s inside it so that a long-press on an item never times an enclosing region's gesture (review M1). Implemented in 27c6c11, reviewed a8d09c7. Design: `design/components/context-menu.md`. |
@@ -339,17 +339,22 @@ The rules:
    again during the save, the item carries `data-pending` and, under `"ignore"`,
    `aria-disabled`, and its activation is dropped; every other item works. A checkable
    item's uncontrolled value is no longer lost when the menu closes during its action.
-5. **A context menu opened again is about another target.** The same item serves every place
-   the `ContextTrigger` is opened at, and the library cannot compare targets. A run that
-   began in an earlier open therefore does not make the item ignore or `aria-disabled` in an
-   open that came from a `ContextTrigger`. A move of the open menu to another place counts as
-   another target too (`context-menu.md` 4.3). The two are told apart by the `generation` of the root menu's
-   placement, which grows with every such open and move; it is render state, as `aria-disabled` needs.
-   `data-pending` stays, being true of the item's action. The cost: the same row, opened and
+5. **A context menu starts anew at every opening.** The same menu serves every place the
+   `ContextTrigger` is opened at, and the library cannot compare targets. So every open by a
+   `ContextTrigger`, and every move of the open menu (`context-menu.md` 4.3), mounts fresh items:
+   the content has a `key` made of the placement's `generation`, also with `keepMounted`. Nothing
+   of an earlier target shows: no optimistic or uncontrolled `checked` or `value`, no
+   `data-pending`, no guard. A replaced item's action runs to its end, keeps the Root pending
+   (rule 3) and reports its failure; its content is not kept (rule 4). An open by the `Trigger`
+   after one by the `ContextTrigger` starts anew too. The cost: the same row, opened and
    chosen again during its save, runs twice. An app that needs more shows the outcome at once
    with `useOptimistic` (the row is already moved or gone, so it cannot be chosen again), or
    keeps its own guard by the row's id and returns early from the action.
-   An open by the `Trigger` or a `SubmenuTrigger` keeps the guard: its target is the same.
+   **Opened by the `Trigger` or a `SubmenuTrigger`, the guard holds**, whatever the items act on:
+   in a menu that acts on a selection, "Archive" ignores a choice made for another selection
+   during the save, as a `Button` does. A `key` per target on the item
+   (``key={`${selected}-${archived}`}``) makes it another item, for a command that turns into
+   its opposite too.
 6. **Focus** returns to the Trigger with the close (6.3), before the action has done anything.
    An action that opens a dialog finds focus on the Trigger, so the dialog returns it there.
    An action that removes the Trigger (a deleted row) leaves the focus to the list, as any
@@ -357,7 +362,9 @@ The rules:
    reported after the Root is gone (conventions 2.4).
 
 A consumer who wants the menu to wait for the work keeps it open (`closeOnActivate={false}`)
-and closes it from the action through a controlled `open`.
+and closes it from the action through a controlled `open`. The library's guard for a superseded
+open (popover.md 3.4) does not cover the app's own `setOpen(false)`: the recipe on the Menu page
+counts the opens.
 
 `closeOnActivate` (boolean): `Item` defaults to `true`; `CheckboxItem` and `RadioItem` default to
 `false` (section 4). A `false` Item is a "keep open" action (a "Refresh" item, a zoom control):
@@ -856,8 +863,8 @@ another trigger (`<Dialog.Trigger render={<Menu.Item />} />`, the layering row i
 its native `command`, and a `render`ed link (`<Menu.Item render={<Link href />} />`) must
 navigate; activating from the keydown skipped both. A consumer who needs to tell the two apart
 reads `details.event.detail`: `0` for a keyboard activation (a synthetic click), `> 0` for a
-pointer one. A Space held on an item closes the menu once; the keyup lands on the Trigger and
-does not re-open it (probed in Chromium and Firefox at review).
+pointer one. **A held Enter or Space activates once**: the item ignores the repeats, and so does
+the Trigger that gets the focus back (conventions 3.9.20). Arrow keys go on repeating.
 
 ---
 
@@ -1263,7 +1270,7 @@ Every part is a client module, every prop is serialisable, and the Server Functi
 Covered by Popover 4.3 / 5 for the open and the Root's closes. Item-level: an item's `action` is
 awaited inside the item's own transition through the shared `useActionTrigger` (conventions
 3.4); a rejection is reported and does not touch the menu. Two runs of one `Item` overlap only
-under `whilePending="run"` (2.3) or in a context menu opened at another place (2.3 rule 5); a
+under `whilePending="run"` (2.3); a
 superseded rejection, there and for a `CheckboxItem` or
 `RadioGroup` dispatch, is reported too (conventions 2.4). No close is made after the activation,
 so none can meet a later open. Submenu content that suspends holds the submenu's open with

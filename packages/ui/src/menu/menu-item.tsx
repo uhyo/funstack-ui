@@ -13,7 +13,7 @@ import type {
 import { usePureTrigger } from "../internal/action/use-pure-trigger.js";
 import { useOwnerRequest } from "../internal/action/use-owner-request.js";
 import { availability, rendersButton, useRender } from "../internal/use-render.js";
-import { closeStack, itemTarget, useMenuContext } from "./menu-context.js";
+import { closeStack, trackItemAction, useMenuContext } from "./menu-context.js";
 import { useMenuItem } from "./use-menu-item.js";
 
 /** Details passed to `Menu.Item`'s `action`. */
@@ -68,8 +68,9 @@ export interface MenuItemProps extends Omit<
   /**
    * What a click, Enter or Space does while a promise this item's `action` returned is unsettled
    * (a synchronous action runs on every activation). `"ignore"`: nothing (the event is cancelled, `aria-disabled="true"` meanwhile). It holds
-   * when the menu was closed and opened again meanwhile, except by a `Menu.ContextTrigger`: that
-   * open is about another place, so the action runs. `"run"`: the action runs
+   * when the Trigger opened the menu again meanwhile. A `Menu.ContextTrigger` opens the menu with
+   * fresh items, so there the action runs. For a menu that acts on a selection, give the item a
+   * `key` per target. `"run"`: the action runs
    * again (`data-pending` until every run has settled). No effect without `action`: the item then shows
    * `data-pending` while the menu's close waits, without `aria-disabled`.
    *
@@ -100,7 +101,7 @@ export interface MenuItemProps extends Omit<
  * runs `action` in the item's own transition and closes the whole menu stack in the same event,
  * through the top-level Root (`openChangeAction(false, { reason: "activate" })` awaited, view
  * transition if set). While the action is unsettled the Trigger has `data-pending`, and the closed
- * Popup keeps its content, hidden: opened again, the item has `data-pending` and ignores a second
+ * Popup keeps its content: opened again by the Trigger, the item has `data-pending` and ignores a second
  * activation (`aria-disabled`), unless `whilePending` is `"run"`. Hovering the item focuses it.
  *
  * Owned keys (conventions 1.2), omitted from the props type: `type` (on a `<button>`), `role`,
@@ -131,8 +132,6 @@ export function MenuItem({
     part: "Menu.Item",
     action,
     whilePending: action === undefined ? "run" : whilePending,
-    // Opened at another place, a context menu is about something else (design 2.3 rule 5).
-    target: itemTarget(menu),
   });
   // The close it requested: the item shows the Root's `pending` for it (conventions 4.3), and does
   // not run its action again meanwhile (2.5.1).
@@ -165,7 +164,7 @@ export function MenuItem({
       const started = trigger.run(() =>
         action === undefined
           ? undefined
-          : menu.trackAction(callAction("Menu.Item", details, action)),
+          : trackItemAction(menu, callAction("Menu.Item", details, action)),
       );
       if (!started) {
         event.preventDefault();

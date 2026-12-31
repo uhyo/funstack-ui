@@ -1,6 +1,7 @@
 // DOM helpers shared by the Menu parts. Items are read from the DOM when they are needed (a key
 // press, an open), never registered (design/components/menu.md 13 and 14). No "use client"
 // directive: pure DOM reads (conventions 7.1).
+import { dismissShown } from "../internal/overlay/fact-hide.js";
 
 export const ITEM_SELECTOR = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
 
@@ -77,4 +78,11 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 
 export function hasModifier(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
   return event.altKey || event.ctrlKey || event.metaKey;
+}
+
+/** Closes the open submenus of `popup` as facts: each tells its Root. */
+export function dismissSubmenus(popup: HTMLElement): void {
+  for (const submenu of popup.querySelectorAll<HTMLElement>('[role="menu"][popover]')) {
+    dismissShown(submenu);
+  }
 }

@@ -133,6 +133,20 @@ export function MenuPage() {
         <code>{"closeOnActivate={false}"}</code> counts each one. To run an async action on every
         click too, set <code>{'whilePending="run"'}</code>.
       </p>
+      <p>
+        <strong>
+          If the items act on a selection, give each item a <code>key</code> per target.
+        </strong>{" "}
+        The library does not know what an item acts on. While "Archive" is pending for one message,
+        it ignores a click for another one too. With a <code>key</code>, it is a new item. The same
+        is true of an "Archive" that becomes "Unarchive":
+      </p>
+      <CodeBlock>{`<Menu.Item
+  key={\`\${message.id}-\${message.archived}\`}
+  action={() => setArchived(message.id, !message.archived)}
+>
+  {message.archived ? "Unarchive" : "Archive"}
+</Menu.Item>`}</CodeBlock>
       <ul>
         <li>
           <strong>To keep the menu open</strong>, for example for a "Refresh" item, use{" "}
@@ -210,7 +224,8 @@ export function MenuPage() {
         <p>
           By default, the items unmount when the menu closes, and the state of uncontrolled checkbox
           and radio items is lost. Control them, as above, or give the Popup{" "}
-          <code>keepMounted</code>.
+          <code>keepMounted</code>. In a <a href="/components/context-menu">context menu</a>,
+          control them: it starts with new items each time.
         </p>
       </Callout>
 
@@ -399,7 +414,7 @@ export function MenuPage() {
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a second activation does while the promise of this item\'s `action` has not settled. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. This is also so when the menu was closed and opened again, except from a [`Menu.ContextTrigger`](/components/context-menu#pending-item). With `"run"`, the action runs again. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
+              'What a second activation does while the promise of this item\'s `action` has not settled. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. This is also so when the Trigger opened the menu again. A [`Menu.ContextTrigger`](/components/context-menu#pending-item) opens it with new items. With `"run"`, the action runs again. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
           },
         ]}
       />
@@ -639,7 +654,7 @@ export function MenuPage() {
           [
             "Enter / Space",
             "item",
-            "Activates the item. While the user is typing a prefix, Space is a character.",
+            "Activates the item, once for a held key. While the user is typing a prefix, Space is a character.",
           ],
           [
             "ArrowRight",
@@ -887,15 +902,24 @@ useEffect(() => {
         action:
       </p>
       <CodeBlock>{`const [open, setOpen] = useState(false);
+const opens = useRef(0);
 
-<Menu.Root open={open} openChangeAction={setOpen}>
+<Menu.Root
+  open={open}
+  openChangeAction={(next) => {
+    if (next) opens.current++;
+    setOpen(next);
+  }}
+>
   <Menu.Trigger>Actions</Menu.Trigger>
   <Menu.Popup>
     <Menu.Item
       closeOnActivate={false}
       action={async () => {
+        const thisOpen = opens.current;
         await archive(id);   // rejected: the menu stays open
-        setOpen(false);
+        // Not if the user has closed the menu and opened it again.
+        if (opens.current === thisOpen) setOpen(false);
       }}
     >
       {({ pending }) => (pending ? "Archiving…" : "Archive")}
