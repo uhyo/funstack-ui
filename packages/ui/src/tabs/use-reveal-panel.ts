@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { gateHolds, gateRecheck } from "../internal/form/submit-gate.js";
 import { supportsUserInvalid } from "../internal/form/validity.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -58,11 +59,32 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       select(value, cause, "platform");
       return true;
     };
+    const inHiddenPanel = (event: Event): boolean => {
+      const { rootId, deferred } = latest.current;
+      let value: string | null = null;
+      for (const node of event.composedPath()) {
+        if (node === root) break;
+        if (node instanceof Element) value ??= panelValue(rootId, node.id);
+      }
+      return value !== null && value !== deferred;
+    };
     const onInvalid = (event: Event): void => {
       const control = event.composedPath()[0] as HTMLInputElement;
       // A submission attempt sets user validity before it validates; a script's `checkValidity()`
       // does not (field-form.md 2.5).
       if (supportsUserInvalid() && !control.matches(":user-invalid")) return;
+      // proto: a hidden panel may be behind, and this the complaint about a value that is gone:
+      // catch up first and let the browser validate again (design 5.9). Nobody else hears the
+      // complaints of hidden controls in the attempt that is held.
+      if (
+        (globalThis as { GATE_RECHECK?: boolean }).GATE_RECHECK !== false &&
+        inHiddenPanel(event)
+      ) {
+        if (gateHolds(control.form) || (isFirstInvalid(control) && gateRecheck(control.form))) {
+          event.stopImmediatePropagation();
+          return;
+        }
+      }
       if (!isFirstInvalid(control)) return;
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
       claim(event, (shown) => void (shown && control.reportValidity()), event);

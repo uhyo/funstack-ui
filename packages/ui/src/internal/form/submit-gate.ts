@@ -47,11 +47,14 @@ interface Held {
   tick: number;
   /** proto `GATE_NARROW`: what was revealed for `tick`. */
   revealed: Set<object> | null;
+  /** Held at an `invalid` event: the attempt is made again, validation included. */
+  readonly recheck: boolean;
 }
 
 const owners = new Set<GateOwner>();
 const held = new Map<HTMLFormElement, Held>();
 const passing = new WeakSet<HTMLFormElement>();
+const rechecking = new WeakSet<HTMLFormElement>();
 let tick = 0;
 let listening = false;
 let scheduled = false;
@@ -106,10 +109,12 @@ function check(): void {
     for (const owner of h.owners) owner.holding(false);
     if (!h.form.isConnected) continue;
     passing.add(h.form);
+    if (h.recheck) rechecking.add(h.form);
     try {
       const submitter = h.submitter !== null && h.submitter.isConnected ? h.submitter : undefined;
       h.form.requestSubmit(submitter);
     } finally {
+      rechecking.delete(h.form);
       passing.delete(h.form);
     }
   }
@@ -123,6 +128,39 @@ export function gateCommitted(): void {
   queueMicrotask(check);
 }
 
+/** Holds `form` until its hidden panels have caught up; `after` says when it may be passed on. */
+function hold(
+  form: HTMLFormElement,
+  submitter: HTMLElement | null,
+  mine: readonly GateOwner[],
+  after: (ready: () => void) => void,
+  recheck: boolean,
+): void {
+  tick += 1;
+  const revealed = narrow() ? new Set<object>() : null;
+  if (revealed !== null) {
+    for (const owner of mine) for (const key of toReveal(owner, form)) revealed.add(key);
+  }
+  const entry: Held = {
+    form,
+    submitter,
+    tick,
+    owners: mine,
+    dispatched: false,
+    revealed,
+    recheck,
+  };
+  held.set(form, entry);
+  after(() => {
+    entry.dispatched = true;
+    check();
+  });
+  for (const owner of mine) {
+    owner.holding(true, revealed === null ? null : new Set(revealed));
+    owner.bump(tick);
+  }
+}
+
 function onSubmit(event: SubmitEvent): void {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || passing.has(form)) return;
@@ -134,30 +172,46 @@ function onSubmit(event: SubmitEvent): void {
   }
   const mine = [...owners].filter((owner) => owner.form() === form);
   if (mine.length === 0) return;
-  tick += 1;
   event.preventDefault();
   event.stopImmediatePropagation();
-  const revealed = narrow() ? new Set<object>() : null;
-  if (revealed !== null) {
-    for (const owner of mine) for (const key of toReveal(owner, form)) revealed.add(key);
-  }
-  const entry: Held = {
-    form,
-    submitter: event.submitter,
-    tick,
-    owners: mine,
-    dispatched: false,
-    revealed,
-  };
-  held.set(form, entry);
-  afterDispatch(event, () => {
-    entry.dispatched = true;
-    check();
-  });
-  for (const owner of mine) {
-    owner.holding(true, revealed === null ? null : new Set(revealed));
-    owner.bump(tick);
-  }
+  hold(form, event.submitter, mine, (ready) => void afterDispatch(event, ready), false);
+}
+
+/** The submit button of the click being dispatched: an `invalid` event does not name it. */
+let clicked: { readonly form: HTMLFormElement; readonly submitter: HTMLElement } | null = null;
+function onClick(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest<HTMLButtonElement | HTMLInputElement>("button, input") ?? null;
+  if (button === null || button.form === null) return;
+  if (button.type !== "submit" && button.type !== "image") return;
+  const mine = { form: button.form, submitter: button };
+  clicked = mine;
+  setTimeout(() => {
+    if (clicked === mine) clicked = null;
+  }, 0);
+}
+
+/**
+ * The browser validates before it fires `submit`, so a hidden control that is behind may block
+ * with a value that is already gone. Called at the `invalid` event of a hidden control that
+ * blocks a submission attempt: when it returns true the attempt is held and made again once the
+ * panels have caught up, and the caller does nothing. It returns false for that second attempt,
+ * whose `invalid` events are the real ones.
+ */
+export function gateRecheck(form: HTMLFormElement | null): boolean {
+  if (form === null || rechecking.has(form)) return false;
+  if (held.has(form)) return true;
+  const mine = [...owners].filter((owner) => owner.form() === form);
+  if (mine.length === 0) return false;
+  const submitter = clicked !== null && clicked.form === form ? clicked.submitter : null;
+  // In a task: `requestSubmit()` does nothing while the attempt is still validating.
+  hold(form, submitter, mine, (ready) => void setTimeout(ready, 0), true);
+  return true;
+}
+
+/** A submission of `form` is held. */
+export function gateHolds(form: HTMLFormElement | null): boolean {
+  return form !== null && held.has(form);
 }
 
 export function registerGateOwner(owner: GateOwner): () => void {
@@ -165,6 +219,7 @@ export function registerGateOwner(owner: GateOwner): () => void {
   if (!listening) {
     listening = true;
     window.addEventListener("submit", onSubmit, true);
+    window.addEventListener("click", onClick, true);
   }
   return () => owners.delete(owner);
 }
