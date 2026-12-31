@@ -498,6 +498,12 @@ export function TabsPage() {
           <a href="/components/field">Form.Root</a>.
         </li>
         <li>
+          <strong>Only a submission does this.</strong> Your own code can call{" "}
+          <code>checkValidity()</code> at any time, and no tab changes. If it calls{" "}
+          <code>requestSubmit()</code> while the user is typing, for example to save automatically,
+          no tab changes either. The next press of the submit button shows the error.
+        </li>
+        <li>
           <strong>
             This calls <code>valueChangeAction</code>
           </strong>{" "}
