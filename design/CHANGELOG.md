@@ -27677,3 +27677,47 @@ Product-owner decision after the review of `dev/tabs-activity`. Changed: `compon
   hold on the Root, the Form and `Form.Submit`; a React form action and `Form.Root` see one submission; content that
   suspends with and without a boundary; a pending library action in a hidden panel; a form inside a panel and a form
   without Tabs are not held; the external-store row asserts the limit; no hold with `keepMounted={false}`.
+
+## 2026-12-31: the held submission renders the panels with controls as shown content, and comes before validation
+
+User decision ("basically yes" to refreshing hidden panels at a submission) and a gap found by the product owner.
+Changed: `components/tabs.md` 5.5 (last paragraph) and 5.9 (definition of a submission, points 1, 3, 4, 7, 9, "Not
+covered"), `components/field-form.md` 2.6 (last bullet). Prototype and measurements: branch `proto/tabs-submit`
+(`zz-submit-first`, `zz-submit-parts`, `zz-submit-narrow`, `zz-submit-invalid`, switches `GATE_SHOW`, `GATE_NARROW`,
+`GATE_CONCEAL`, `GATE_RECHECK`), Chromium and Firefox.
+
+- **A submission is defined** at the top of 5.9: what counts (submit button, `Form.Submit`, Enter, `requestSubmit()`,
+  and the attempt that validation blocks) and what does not.
+- **A bug of the first prototype**: with a real click and nothing behind, the hold ended inside the dispatch of the
+  stopped `submit` event, where `requestSubmit()` does nothing, and the submission was lost (6 of 6 rows; a scripted
+  `click()` hides it). The second submission is made after the dispatch.
+- **The reveal is in**, narrowed: only panels that contain an element of `form.elements` or have no element yet, with a
+  second round for a panel that gains a control. Measured: the store value is posted (+47 to 82 ms) and the effects of
+  a panel without controls do not run; a `keepMounted` panel pressed before its first hidden render is posted right; a
+  control that only the held render brings in is found in the second round.
+- **Why "has not committed the latest render" is not the test**: an update inside hidden content does not pass through
+  the Panel, so it cannot be seen from outside. The wait of point 2 for every panel covers it.
+- **Measured side effects of the reveal, and the rule against each**: 3 "server errors" rows of
+  `tabs-form.browser.test.tsx` fail (the concealed Field counted as shown) and a Popover open in state closed a popover
+  of the page: `ConcealedContext`. Author CSS over `hidden` showed the panel for 1 or 2 frames: the inline style.
+  `Toast.Viewport`, Field registration and announcements: no difference.
+- **Validation before `submit`**: with the hidden panel behind and its old value empty under `required`, Save selected
+  the tab, posted nothing and showed no message, native `<form>` and `Form.Root`. With the hold at the `invalid` event
+  the same press posts the new value and the tab does not change; the Tabs, Form and Field browser suites pass with it
+  (Chromium 383, Firefox `tabs-form`), after stopping the held attempt's `invalid` events of hidden controls (one row
+  counted three events instead of two).
+- **No time limit on the hold** (point 9); rejected: posting at a limit (unchecked), cancelling at a limit (drops the
+  Save), the reveal only as a fallback after a second (the store value would be wrong before it).
+- **Not prototyped**: `ConcealedContext` in Field and Popover, the report from a passive effect for a revealed panel
+  (the prototype reports from the insertion effect; to be pinned by a row with a store value and a blocked attempt),
+  the rule for the submitter when there is no click, the end of the reveal when the form leaves. Not measured: WebKit,
+  a form inside a panel.
+- Rows to add to those of the entry before: a real click with no tab visited, for `keepMounted` unset, `until-found`
+  and `false`; a store value in a hidden panel with a control, and one in a panel without (effects not run); a
+  `keepMounted` panel pressed in the task of the first render; a control that appears in the held render; the three
+  "server errors" rows and a hidden Field's `validate` during a hold; a Popover open in state in a panel, with a
+  popover of the page open; `.panel { display: block }` with a check in every frame; the old value invalid and the new
+  one valid, and the reverse, for a click, Enter and `requestSubmit()`, native and `Form.Root`; a blocked attempt
+  pressed twice; a form with a named submit button and `requestSubmit()`; an app `onInvalid` hears one event per
+  control for a truly invalid hidden control plus the report.
+

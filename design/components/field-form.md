@@ -618,6 +618,10 @@ are stopped, so:
   there is no such element, and `validate` first runs when the Field is shown.
 - **The Field is not among the Form's registered Fields**: it is no candidate for the Form's
   focus until it is shown. The Form reaches it for its validity only (first bullet).
+- **In a panel that a held submission renders concealed** (`design/components/tabs.md` 5.9
+  point 3; `ConcealedContext`) the Field's effects run, and it stays in this hidden state: the
+  listeners of the first bullet are kept, it does not register with the Form, a server error
+  stays armed, `data-fsui-unseen` stays, nothing is written to state and nothing is announced.
 
 ### 3.5 Focusing the first errored field
 
