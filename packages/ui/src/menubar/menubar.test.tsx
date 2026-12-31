@@ -941,24 +941,28 @@ describe("Menubar", () => {
       expect(isOpen("edit-popup")).toBe(false);
     });
 
-    it("a pending item action in the menu a switch leaves: its close is dropped", async () => {
+    it("an item's pending action does not hold a switch to another menu", async () => {
       const save = deferred();
       render(<Bar fileItemAction={() => save.promise} />);
       const user = setupUser();
       await openFile(user);
       await user.keyboard("{Enter}");
-      expectPending(el("new"));
-      fireEvent.pointerMove(el("edit"), { pointerType: "mouse" });
       await flushTasks(2);
       expect(isOpen("file-popup")).toBe(false);
+      expectPending(el("file"));
+      // The menu closed at the choice: the bar has none open, and Edit opens by a click.
+      await user.click(el("edit"));
+      await flushTasks(2);
+      expect(isOpen("edit-popup")).toBe(true);
+      expectNotPending(el("edit"));
       await act(async () => save.resolve());
       await flushTasks(2);
-      // Entangled with the item's transition, the switch's open commits once it settled.
+      expectNotPending(el("file"));
       expect(isOpen("edit-popup")).toBe(true);
       expect(isOpen("file-popup")).toBe(false);
     });
 
-    it("a rejected item action in the menu a switch left is reported", async () => {
+    it("a rejected item action is reported while another menu is open", async () => {
       const errors = errorProbe();
       const save = deferred();
       render(
@@ -969,8 +973,9 @@ describe("Menubar", () => {
       const user = setupUser();
       await openFile(user);
       await user.keyboard("{Enter}");
-      fireEvent.pointerMove(el("edit"), { pointerType: "mouse" });
+      await user.click(el("edit"));
       await flushTasks(2);
+      expect(isOpen("edit-popup")).toBe(true);
       await act(async () => save.reject(new Error("save failed")));
       await flushTasks(2);
       expectReported(errors, new Error("save failed"));

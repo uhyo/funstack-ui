@@ -44,9 +44,9 @@ export function MenuPage() {
         menu behaviour: arrow keys, Home and End, typeahead, submenus and closing.
       </p>
       <p>
-        An item can run an async <code>action</code>. The item then shows <code>data-pending</code>,
-        and the menu closes when the action has settled. The user sees the progress where they
-        clicked.
+        An item can run an async <code>action</code>. The menu closes when the user chooses the
+        item, and the action runs on. The Trigger shows <code>data-pending</code> until it has
+        settled.
       </p>
 
       <Example file="MenuRowActions.tsx" css="menu.css">
@@ -107,35 +107,57 @@ export function MenuPage() {
       <h3 id="how-it-works">How it works</h3>
       <h4>Items, actions and closing</h4>
       <p>
-        A click, Enter or Space on an <code>Item</code> runs its <code>action</code>. The menu{" "}
-        <strong>stays open while the action runs</strong>, and the item shows{" "}
-        <code>data-pending</code>. When the action has resolved, the menu closes. Without an{" "}
-        <code>action</code>, it closes at once.
+        A click, Enter or Space on an <code>Item</code> runs its <code>action</code> and{" "}
+        <strong>closes the menu at once</strong>. The menu does not wait for the action. The focus
+        returns to the Trigger, and the user can go on with the page.
       </p>
       <p>
-        If the action rejects, the menu stays open, and the error goes to the{" "}
+        While the promise of the action has not settled, the Trigger has <code>data-pending</code>.
+        In a context menu, the <code>Menu.ContextTrigger</code> has it too. Style it, because it is
+        the only sign that the work is running:
+      </p>
+      <CodeBlock language="css">{`.row-menu-button[data-pending] { background-image: var(--spinner); }`}</CodeBlock>
+      <p>
+        If the action rejects, the menu stays closed, and the error goes to the{" "}
         <a href="/concepts/action-errors">ActionErrorProvider</a>. To show your own message instead,
         call{" "}
         <a href="/concepts/action-errors#reject">
           <code>details.reject()</code>
         </a>{" "}
-        in the action. The menu then stays open too, and a CheckboxItem or RadioItem returns to its
-        old state.
+        in the action. In both cases, a CheckboxItem or RadioItem returns to its old state.
       </p>
       <p>
-        While the promise of the action has not settled, a second click on the item does nothing. A
-        synchronous action runs on every click, so a "Zoom in" item with{" "}
+        <strong>The action does not run twice.</strong> The user can open the menu again while the
+        action runs. The item then has <code>data-pending</code> and ignores a click, and the other
+        items work. A synchronous action runs on every click, so a "Zoom in" item with{" "}
         <code>{"closeOnActivate={false}"}</code> counts each one. To run an async action on every
         click too, set <code>{'whilePending="run"'}</code>.
       </p>
       <p>
-        To close the menu at once and work in the background, do not return the promise:{" "}
-        <code>{"action={() => { void archive(id); }}"}</code>.
+        <strong>
+          If the items act on a selection, give each item a <code>key</code> per target.
+        </strong>{" "}
+        The library does not know what an item acts on. While "Archive" is pending for one message,
+        it ignores a click for another one too. With a <code>key</code>, it is a new item. The same
+        is true of an "Archive" that becomes "Unarchive":
+      </p>
+      <CodeBlock>{`<Menu.Item
+  key={\`\${message.id}-\${message.archived}\`}
+  action={() => setArchived(message.id, !message.archived)}
+>
+  {message.archived ? "Unarchive" : "Archive"}
+</Menu.Item>`}</CodeBlock>
+      <p>
+        Do this only for items that close the menu. With <code>{"closeOnActivate={false}"}</code>, a{" "}
+        <code>key</code> that changes with the action replaces the item that has the focus, and the
+        focus is lost.
       </p>
       <ul>
         <li>
           <strong>To keep the menu open</strong>, for example for a "Refresh" item, use{" "}
-          <code>{"closeOnActivate={false}"}</code>.
+          <code>{"closeOnActivate={false}"}</code>. The item then shows the pending state in the
+          open menu. To <a href="#close-after-work">close the menu when the work has succeeded</a>,
+          control <code>open</code>.
         </li>
         <li>
           <strong>
@@ -161,12 +183,16 @@ export function MenuPage() {
           closes. See <a href="/components/popover#which-come-back">Which popups come back</a>.
         </li>
         <li>
+          <strong>The items stay mounted while an action runs</strong>, also when the menu is
+          closed. They unmount when the last action has settled.
+        </li>
+        <li>
           <strong>
-            A menu that is opened again while an action runs is not closed by that action.
-          </strong>{" "}
-          An uncontrolled Root without an <code>openChangeAction</code> opens again at once. Any
-          other Root shows the menu when the action has settled, and its Trigger has{" "}
-          <code>data-open</code> and <code>data-pending</code> until then.
+            Set your <code>open</code> state directly
+          </strong>
+          , as <code>{"openChangeAction={setOpen}"}</code> does. If you set it in{" "}
+          <code>startTransition</code>, React holds the update until the item's action has settled,
+          and the menu stays open that long.
         </li>
         <li>
           <strong>The keyboard activates an item through a click</strong>, so{" "}
@@ -189,8 +215,9 @@ export function MenuPage() {
       </p>
       <p>
         They <strong>keep the menu open</strong> by default, so that the user can change several
-        options. With <code>closeOnActivate</code>, the menu closes when the change has settled. A
-        click on the selected radio item changes nothing.
+        options. With <code>closeOnActivate</code>, the menu closes at once, as with an{" "}
+        <code>Item</code>, and the change runs on. A click on the selected radio item changes
+        nothing.
       </p>
       <Callout title="Coming from Radix">
         <p>
@@ -202,7 +229,8 @@ export function MenuPage() {
         <p>
           By default, the items unmount when the menu closes, and the state of uncontrolled checkbox
           and radio items is lost. Control them, as above, or give the Popup{" "}
-          <code>keepMounted</code>.
+          <code>keepMounted</code>. In a <a href="/components/context-menu">context menu</a>,
+          control them: it starts with new items each time.
         </p>
       </Callout>
 
@@ -278,7 +306,7 @@ export function MenuPage() {
       />
       <PartFacts
         state={
-          "`MenuRootState` is `{ open, pending, submenu, context }`. `open` is optimistic. `submenu` is `true` for a Root inside a `Menu.Popup`. `context` is `true` while the menu is open from a [`Menu.ContextTrigger`](/components/context-menu)."
+          "`MenuRootState` is `{ open, pending, submenu, context }`. `open` is optimistic. `pending` is `true` as long as the Trigger has `data-pending`. `submenu` is `true` for a Root inside a `Menu.Popup`. `context` is `true` while the menu is open from a [`Menu.ContextTrigger`](/components/context-menu)."
         }
         owned={"none: the Root renders no element (no `ref`, `className` or `style`)."}
       />
@@ -379,19 +407,19 @@ export function MenuPage() {
             name: "action",
             type: "Action<[details: MenuItemActionDetails & Rejectable]>",
             description:
-              "Runs when the user activates the item, which shows `data-pending`. The menu closes when the action has resolved, and stays open when it rejects or calls `details.reject()`. May be a Server Function.",
+              "Runs when the user activates the item. The menu closes at once and does not wait for it. While its promise has not settled, the Trigger has `data-pending`, and so has the item when the menu is opened again. May be a Server Function.",
           },
           ...itemRows(
             "MenuItemState",
             "true",
-            "Close the whole menu when the `action` has resolved.",
+            "Close the whole menu when the user activates the item, without waiting for the `action`.",
           ),
           {
             name: "whilePending",
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a second activation does while the promise of this item\'s `action` has not settled. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. With `"run"`, the action runs again, and the menu closes when the last run has settled, if the latest run resolved. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
+              'What a second activation does while the promise of this item\'s `action` has not settled. With `"ignore"`, nothing: the event is cancelled, and the item has `aria-disabled="true"`. This is also so when the Trigger opened the menu again. A [`Menu.ContextTrigger`](/components/context-menu#pending-item) opens it with new items. With `"run"`, the action runs again. No effect without an `action`. See [A second click while pending](/concepts/pending-and-optimistic#second-click).',
           },
         ]}
       />
@@ -428,7 +456,7 @@ export function MenuPage() {
           ...itemRows(
             "MenuCheckboxItemState",
             "false",
-            "Close the whole menu when the change has settled.",
+            "Close the whole menu when the user activates the item, without waiting for the change.",
           ),
         ]}
       />
@@ -492,7 +520,7 @@ export function MenuPage() {
           ...itemRows(
             "MenuRadioItemState",
             "false",
-            "Close the whole menu when the change has settled. Also when the item was already selected.",
+            "Close the whole menu when the user activates the item, without waiting for the change. Also when the item was already selected.",
           ),
         ]}
       />
@@ -569,12 +597,12 @@ export function MenuPage() {
           [
             "`data-pending`",
             "Trigger, SubmenuTrigger, ContextTrigger",
-            "An open or a close of the Root is pending. Also while items that suspend hold the open.",
+            "An open or a close of the Root is pending, or the `action` or change action of an item in the menu or a submenu is running. Also while items that suspend hold the open.",
           ],
           [
             "`data-pending`",
             "Item, CheckboxItem, RadioItem, RadioGroup",
-            "On an item, its `action` or change action is running. On an Item that closes the menu, it stays until the menu has closed. On the RadioGroup, a selection is pending.",
+            "On an item, its `action` or change action is running. On an Item that closes the menu, it also shows while a slow `openChangeAction` holds the close. On the RadioGroup, a selection is pending.",
           ],
           [
             "`aria-disabled`",
@@ -631,7 +659,7 @@ export function MenuPage() {
           [
             "Enter / Space",
             "item",
-            "Activates the item. While the user is typing a prefix, Space is a character.",
+            "Activates the item, once for a held key. While the user is typing a prefix, Space is a character.",
           ],
           [
             "ArrowRight",
@@ -728,7 +756,7 @@ export function MenuPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The `data-open` of the Trigger and the `data-checked` of the items are optimistic. The items themselves follow the committed open state.\n\nAn Item is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger). It has `data-pending` from the click until the menu has closed, and a second activation meanwhile is ignored. With `closeOnActivate={false}`, it has `data-pending` until its action has settled, and a second activation runs the action again."
+          "The `data-open` of the Trigger and the `data-checked` of the items are optimistic. The items themselves follow the committed open state.\n\nAn Item is a [pure trigger](/concepts/pending-and-optimistic#pure-trigger). It closes the menu at once. Until its action has settled, the Trigger and the item have `data-pending`, and the item ignores a second activation, also when the menu is opened again. The item of a submenu makes each `Menu.SubmenuTrigger` on its path pending too."
         }
       >
         <h4 id="slow-open-change-action">
@@ -872,18 +900,46 @@ useEffect(() => {
         </li>
       </ul>
 
-      <h4 id="background-save">Close now, save in the background</h4>
+      <h4 id="close-after-work">Close the menu when the work has succeeded</h4>
       <p>
-        An item whose action returns a promise keeps the menu open until the promise settles. That
-        is right when the user should see the result in the menu, such as a Delete that can fail.
+        A menu closes when the user has chosen. To keep it open until the work has succeeded, so
+        that the user sees the result in the menu, keep the item open and close the menu from its
+        action:
       </p>
+      <CodeBlock>{`const [open, setOpen] = useState(false);
+const opens = useRef(0);
+
+<Menu.Root
+  open={open}
+  openChangeAction={(next) => {
+    if (next) opens.current++;
+    setOpen(next);
+  }}
+>
+  <Menu.Trigger>Actions</Menu.Trigger>
+  <Menu.Popup>
+    <Menu.Item
+      closeOnActivate={false}
+      action={async () => {
+        const thisOpen = opens.current;
+        await archive(id);   // rejected: the menu stays open
+        // Not if the user has closed the menu and opened it again.
+        if (opens.current === thisOpen) setOpen(false);
+      }}
+    >
+      {({ pending }) => (pending ? "Archiving…" : "Archive")}
+    </Menu.Item>
+  </Menu.Popup>
+</Menu.Root>`}</CodeBlock>
+
+      <h4 id="background-save">Save in the background, without a pending state</h4>
       <p>
-        For a save that the user need not wait for, such as "Move to", start the promise and return
+        For a save whose progress you show yourself, such as "Move to", start the promise and return
         nothing (
         <a href="/concepts/action-props#await-only">
           Return the promise only when the UI must wait for it
         </a>
-        ). The menu then closes at once:
+        ). The Trigger is then not pending:
       </p>
       <CodeBlock>{`<Menu.Item
   action={() => {
@@ -948,7 +1004,10 @@ useEffect(() => {
 
 // A router's link: the link's own click navigates.
 <Menu.Item render={<Link to="/settings" />}>Settings</Menu.Item>`}</CodeBlock>
-      <p>If the action also awaits work, the dialog opens when that work is done.</p>
+      <p>
+        The focus returns to the Trigger when the menu closes, so it also returns there when the
+        dialog closes. If the action also awaits work, the dialog opens when that work is done.
+      </p>
       <p>
         A router that navigates in a transition waits for a pending save. React Router 8 does this
         unless it has <code>{"useTransitions={false}"}</code> (

@@ -773,7 +773,7 @@ const [confirming, setConfirming] = useState(false);
 ```
 
 **A close a part asks for** (`requestClose`: a Close part, `AlertDialog.Cancel`, `Action`
-after its `action`, a closing `Menu.Item`, a Trigger click while open, a `Dialog.Form`, a
+after its `action`, a closing `Menu.Item` in its activation, a Trigger click while open, a `Dialog.Form`, a
 Combobox pick, a routed foreign close command) on a Root with `open` set and no
 `openChangeAction`:
 
@@ -1454,3 +1454,21 @@ capture phase, only while a popup is shown.
 9. **Two copies of the library on one page** do not know each other's popups: a popup of one that
    sticks out of a `lightDismiss` Dialog of the other closes that Dialog when it is pressed there.
    Accepted: development warns about two copies.
+
+### 3.9.20 A held Enter or Space
+
+An overlay that opens or closes moves the focus while the key is still down, and the key's repeats
+go to the element that has it now. Enter held on a menu item closed the menu, opened it again
+through the Trigger, and ran the first item.
+
+1. **A repeat (`event.repeat`) of Enter or Space activates nothing** on a menu item of any kind, on
+   the Triggers of Popover, Menu, Menubar, NavigationMenu, Dialog, AlertDialog and Drawer, and on
+   the Close parts. The `keydown` is cancelled (`internal/key-repeat.ts`), so the browser does not
+   click either. A Space held on the element itself still clicks at its release.
+   In a text field (a Trigger rendered as an `<input>`) the repeats are the user's text and are left
+   alone.
+2. **Arrow keys go on repeating.**
+3. **Where the library installs the click handler**: not on a Trigger or Close in JS-free mode,
+   which stays the browser's.
+4. **Not covered**: a `Button`, a form field or any other control inside the overlay that takes the
+   focus while Enter is held. `MultiSelect.Trigger` keeps the focus itself and has its own keys.

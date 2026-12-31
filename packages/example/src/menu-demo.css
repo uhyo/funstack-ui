@@ -88,6 +88,7 @@
 }
 .menu-btn[data-pending] {
   cursor: progress;
+  opacity: 0.6;
 }
 .menu-log {
   font-size: 0.875rem;

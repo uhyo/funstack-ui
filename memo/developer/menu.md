@@ -111,3 +111,27 @@ Native opens were counted at the queued `toggle` task, so an action settling bet
 `showModal()` and that task closed the re-open. The count now happens in the synchronous
 `beforetoggle` (as Popover does). The row stops the `toggle` event so that order is
 deterministic; it fails with the old count. 0/40 failures under CPU load; CI 39023523252 green.
+
+## The menu closes at the choice, 2026-12-31 (dev/menu-close)
+
+- `use-item-actions.ts`: the Root counts the unsettled promises its items' actions returned
+  (`trackAction`), up the `parent` path. Written with `afterScope`: a plain `setState` in the
+  synchronous part of the item's transition is held until the action ends.
+- `closeStackLater` is gone: the close is in the event (`closeStack`).
+- Do not hide content with a pending `useTransition` / `useOptimistic` in an `<Activity>`: React
+  does not reveal it before the action is over, and unmounting it hidden throws (#331). The kept
+  content stays rendered (`keepContent`).
+  React-only repro and measurements: issue #344 (Chromium, Firefox, also a production build); Tabs: `tabs.md` 5.7 on dev/gaps.
+  1.7 s held for a 2 s action, 16 of 16 ways to hide and show.
+- Test traps: a sync `act(() => click)` with an async action leaves React suspended (use an async
+  one); a browser row that fails with a pending promise makes every later row of the file fail;
+  a press during a view transition only ends it, so wait for `viewTransitionFinished()`.
+  In jsdom, `flushTasks` between the click on an item and the next Trigger press: until the popup's
+  `toggle` task ran, `hiddenBeforeToggle()` drops the press (three rows failed on a slow CI run).
+- Seen, not changed: a close adopted in the parent's own `startTransition` waits for the item's
+  action. An uncontrolled Root's awaited close no longer does.
+- A context menu's content is keyed by the placement's `generation` (`contentKey`). Tried without a
+  failure: a pending item hidden in a `keepMounted` submenu during the CSS exit, then replaced (#331
+  did not show in Chromium or Firefox).
+- `userEvent.keyboard("{Enter>5/}")` releases a held key first; for real repeats across two calls use
+  `holdKey` of `browser-commands.ts`.

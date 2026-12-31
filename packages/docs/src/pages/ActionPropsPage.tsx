@@ -120,7 +120,7 @@ export function ActionPropsPage() {
       </p>
       <p>
         A part that performs a task has a prop named <code>action</code>. For example, the{" "}
-        <code>action</code> of a <code>Menu.Item</code> runs, and then the menu closes. A few
+        <code>action</code> of a <code>Dialog.Close</code> runs, and then the dialog closes. A few
         actions have a name of their own, such as <code>valueCommitAction</code> of a Slider, which
         runs when the user has finished a change.
       </p>

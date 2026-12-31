@@ -6,8 +6,8 @@ import { fakeSave, sleep } from "./fake-api.js";
 
 // An application menu: ordinary Menu.Roots inside a Menubar. Each menu keeps its own open state;
 // the bar gives one Tab stop and the arrow keys between the menus. "Open recent" reads its list
-// with use(): the submenu opens when the list has loaded. "Save" runs a fake server call with
-// data-pending on the item; the menu closes when it settles.
+// with use(): the submenu opens when the list has loaded. "Save" runs a fake server call: its menu
+// closes at once, and File shows data-pending until the call has settled.
 let recentFiles: Promise<string[]> | null = null;
 function loadRecentFiles(): Promise<string[]> {
   recentFiles ??= sleep(800).then(() => ["Quarterly report.txt", "Notes.md", "Budget.csv"]);

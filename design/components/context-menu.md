@@ -25,7 +25,7 @@ placing a popover at a point (anchor positioning anchors to elements), and in Fi
 WebKit it closes a menu opened between `pointerdown` and `pointerup` (whatwg/html#10905). The
 library fills those three gaps and nothing else. The Async React half is unchanged from Menu:
 the open is a transition (`data-pending` on the region while the items load), an item's action
-runs with `data-pending` on the item and the menu closes in the commit that ends it.
+runs on after the menu has closed, with `data-pending` on the region.
 
 ## Decisions at a glance
 
@@ -35,7 +35,7 @@ runs with `data-pending` on the item and the menu closes in the commit that ends
 | 2 | Mode | Library mode only, as Menu. `open` / `defaultOpen` / `openChangeAction` as Menu. Before hydration the browser's native menu shows; nothing is replayed. |
 | 3 | Opening | A `contextmenu` on the region that is not `defaultPrevented`, not on an editable target (section 2.3) and not `disabled` → `preventDefault()`, record the point and the modality, **`popup.setPointerCapture(pointerId)` now** if a button is down, then the library-owned open (`openChangeAction(true, { reason: "activate" })`, apply effect `showPopover({ source: region })`, first item focused: quiet after a pointer, ring after the keyboard). A library long-press (500 ms, touch and pen pointers, 10 px slop) opens the same way on every platform; a `contextmenu` during the gesture wins and cancels the timer. |
 | 4 | Placement | **At the point, with no anchor (research S4)**: the Popup renders inline `--menu-point-x` / `--menu-point-y`, `inset: auto; left: var(--menu-point-x); top: var(--menu-point-y); position-area: none` and `position-try-fallbacks` naming library `@position-try` rules that mirror the popup around the point (up, left, up-left; since wave 11 also right and up-right, for a right-to-left menu whose **right** edge sits at the point, read from the popup's computed `direction` once per open, #88). The rules are the library's **first shipped CSS**: a React 19 `<style href precedence>` rendered by the Popup on a point open, hoisted, deduplicated, functional only. `side={null}` opts out (no inline placement, no stylesheet; the point is still exposed as the two custom properties). **User decision (2026-10-22): positioning-only shipped CSS is allowed** (conventions 12); the virtual-anchor alternative S2 was rejected (4.5). |
-| 5 | Move | A `contextmenu` inside the region **while open** moves the menu: no `openChangeAction`, items keep their state, the first item is focused again. The Popup re-shows itself at the new point with the fallback list respelled, so the remembered flip is cleared (research: a same-task hide + show keeps the stale flip otherwise). |
+| 5 | Move | A `contextmenu` inside the region **while open** moves the menu: no `openChangeAction`, the items are new ones (menu.md 2.3 rule 5), the first item is focused again. The Popup re-shows itself at the new point with the fallback list respelled, so the remembered flip is cleared (research: a same-task hide + show keeps the stale flip otherwise). |
 | 6 | Closing | Everything in Menu 2.2. Added, for **every** menu (context-opened or not): a `contextmenu` or a middle-button `pointerdown` **outside** the menu tree closes the stack at once (`hidePopover()`, `"dismiss"`), as Tab does, since Chromium's click-based light dismiss ignores those buttons and native menus close on any click. A `contextmenu` inside the popup is `preventDefault()`ed and does nothing else. |
 | 7 | Editable targets | `input` (text-taking types), `textarea` and `contenteditable` targets keep the browser's menu by default (copy and paste); `editableTargets="menu"` overrides. Product-owner decision. |
 | 8 | Nesting | Inner region wins through `defaultPrevented`: a region opens only if the event is not already prevented, and opening prevents it. A `disabled` region does nothing and lets the event bubble to an outer region. A consumer handler deeper in the tree that calls `preventDefault()` keeps the native menu away and the region quiet; one that calls `stopPropagation()` gets the native menu (research 7). |
@@ -582,9 +582,12 @@ and **re-shows** the popup: `hidePopover()` + `showPopover({ source })` under th
 `opening` flag, with the focus resolver run again (first item, quiet or ring by the new
 modality). The platform coalesces the two toggles into one `toggle` with `oldState ===
 newState === "open"`, so nothing is reported (a move is neither a request nor a fact) and the `beforetoggle(closed)`
-bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A re-show does
-not advance the open generation** (the hook's `reshowing` flag skips `nextOpenGeneration()`): otherwise an item action pending across the move would drop its close through
-`closeStackLater`. Items keep their state (nothing unmounts), a pending item action keeps
+bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A move is
+about another target**: the content is keyed by the placement's `generation`, so the new point
+starts with fresh items (menu.md 2.3 rule 5). An open submenu is hidden first, in the handler, so
+its Root is told (`onOpenChange(false, "dismiss")`) while it is still mounted. The re-show does not
+advance the Root's open generation (the hook's `reshowing` flag skips `nextOpenGeneration()`): it
+is still the same open. An action of a replaced item keeps
 running, no `<ViewTransition>` runs (there is no React open or close), and the pointer capture
 is taken in the handler as for a fresh open and **re-taken after the re-show** with the
 `pointerId` kept in the placement (defensive, in case an engine drops capture on
@@ -725,7 +728,7 @@ The listeners join the `listenOutside` family of section 5 (installed in the roo
 
 ## 5. Closing
 
-Everything in Menu 2.2 applies (item activation through the root Root after its action, Escape,
+Everything in Menu 2.2 applies (item activation through the root Root, Escape,
 Tab, left-click light dismiss, another auto popover, controlled `open={false}`). Added, in
 `Menu.Popup` and therefore for **every** menu, not only context-opened ones:
 
@@ -786,7 +789,7 @@ No `aria-*` anywhere on the region; the Popup is `role="menu"` as Menu, named by
 ## 7. ViewTransition and Server Components
 
 - **`transition` on `Menu.Popup`** behaves as Menu 9: the open commit (`fsui-menu-open`) and
-  library-driven closes (`fsui-menu-close`: item activation after its action, a controlled
+  library-driven closes (`fsui-menu-close`: item activation, a controlled
   close, a Trigger click) run the view transition in every engine; dismissals, Tab and the
   outside right-click close are facts and start none (CSS exits only); a move is instant. With `transition` set, the page
   gets no pointer events during the animation (Menu 12): keep it short, a context-menu user is

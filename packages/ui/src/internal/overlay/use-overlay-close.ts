@@ -1,6 +1,7 @@
 "use client";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../data-attr.js";
+import { cancelKeyRepeat } from "../key-repeat.js";
 import type {
   Action,
   Rejectable,
@@ -148,7 +149,7 @@ export function useOverlayClose<Details extends ActionDetails>(
       nativeCommand && disabledProps.invoker && rendersButton(render) ? popupId : undefined,
     command: nativeCommand && disabledProps.invoker && rendersButton(render) ? command : undefined,
     ...options.ownProps,
-    ...(installClick && { onClick }),
+    ...(installClick && { onClick, onKeyDown: cancelKeyRepeat }),
     // `aria-disabled` when ignoring, while the own action's promise is unsettled and while the
     // close after it waits: a Close that will not act is unavailable to AT; one that runs again,
     // or that has no `action`, is not; native `disabled` wins. Owned, so an idle Close removes a

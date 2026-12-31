@@ -55,7 +55,7 @@ export interface ActionTrigger {
   readonly awaiting: boolean;
   /**
    * Runs `work` inside the part's own transition, or, while another action is pending, in the event
-   * (conventions 2.3, 2.3.1), and, once it resolves, `then` (a Close part's close, a menu item's
+   * (conventions 2.3, 2.3.1), and, once it resolves, `then` (a Close part's
    * close). On the event path a `work` that returns no promise starts no transition and `then` runs
    * in the event. `own` runs inside the part's own transition whenever there is one: its transition
    * types and optimistic updates. `work` calls a consumer's action

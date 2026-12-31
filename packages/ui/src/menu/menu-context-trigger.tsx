@@ -22,7 +22,7 @@ import {
   MenuRegionContext,
   useMenuContext,
 } from "./menu-context.js";
-import { isEditableTarget } from "./menu-dom.js";
+import { isEditableTarget } from "../internal/editable-target.js";
 import {
   armClickSwallow,
   DRAG_SLOP,
@@ -360,7 +360,7 @@ export function MenuContextTrigger({
 
   const state: MenuContextTriggerState = {
     open: popover.optimistic,
-    pending: popover.pending,
+    pending: popover.pending || menu.itemsPending,
     disabled,
   };
 

@@ -37,7 +37,7 @@ with a view transition in every engine.
 | --- | --- | --- |
 | 1 | Anatomy | `Menu.Root` (no DOM; a Root rendered inside a `Menu.Popup` is a **submenu**), `Menu.Trigger` (`button[popovertarget][aria-haspopup=menu]`, no `aria-expanded`, #121), `Menu.Popup` (`div[popover=auto][role=menu]`), `Menu.Item` (`button[role=menuitem]`), `Menu.CheckboxItem` (`role=menuitemcheckbox`), `Menu.RadioGroup` (`div[role=group]`) with `Menu.RadioItem` (`role=menuitemradio`), `Menu.Group` (`div[role=group]`) with `Menu.GroupLabel`, `Menu.Separator` (`hr`), `Menu.SubmenuTrigger` (`button[role=menuitem][aria-haspopup=menu]`). No Portal, Positioner, Arrow. |
 | 2 | Mode | **Always library mode.** A menu cannot be APG-conformant without JS, so there is no JS-free mode: `open` / `defaultOpen` / `openChangeAction` select controlled or uncontrolled, never a mode. The Trigger still renders `popovertarget` (#121; `commandfor` + `toggle-popover` before), so a pre-hydration click opens the (empty) menu natively and mount reconciliation fills it (Popover 2.4). |
-| 3 | Item activation and close (research Q1) | `Menu.Item action` runs in the item's own transition with `data-pending` on the item; **the menu stays open until the action settles, then the whole stack closes through the root Root's library-owned close** (`requestClose`, `openChangeAction(false)` awaited, `hidePopover()` in the apply effect, view transition if set). A sync action closes in the same tick, so the browser-feel is unchanged for the common case; a slow Server Function shows progress on the item and never leaves the user with a vanished menu and no feedback. A rejection leaves the menu open and is reported (conventions 2.4). |
+| 3 | Item activation and close (research Q1) | **A menu is finished when the user has chosen**: an item with `closeOnActivate` calls its `action` and asks the root Root to close in the same event (`requestClose`, `openChangeAction(false)` awaited, `hidePopover()` in the apply effect, view transition if set). The close does not wait for the action and a rejection does not undo it; the failure is reported (conventions 2.4). While the action is unsettled the Trigger shows `data-pending`, and the closed Popup keeps its content rendered as while it is open (not in a hidden `<Activity>`), so the item still ignores a second activation when the menu is opened again (2.3). |
 | 4 | Checkbox / radio items | `CheckboxItem` (`checked` / `defaultChecked` / `checkedChangeAction`) and `RadioGroup` (`value` / `defaultValue` / `valueChangeAction`) are state owners with `useOptimistic`: `aria-checked` and `data-checked` flip at once, `data-pending` while the action runs, rollback on rejection. **They keep the menu open by default** (APG: Space toggles without closing; toggling several options is the use case); `closeOnActivate` on every item kind overrides the default either way (`Item` defaults to `true`). |
 | 5 | Keyboard | APG Menu Button + Menu: Enter / Space / ArrowDown open with the first item focused, ArrowUp with the last; Up / Down move (wrap by default, `loop={false}` stops), Home / End, typeahead, Enter / Space activate, Escape closes the innermost menu, Tab / Shift+Tab close the whole stack and move on, ArrowRight / ArrowLeft open / close submenus (mirrored under `direction: rtl`). Disabled items are focusable (`aria-disabled`) and never activate. |
 | 6 | Focus model | Real DOM focus on items (roving: `tabindex="-1"` on every item, focus moved by script), never `aria-activedescendant`. On every open the first item is focused (last for ArrowUp) through the Popover hook's `autofocus` write; a hover-opened submenu keeps focus on its trigger. Pointer movement over an item focuses it, so keyboard and pointer always agree on the current item; pressing non-item space (padding, a separator) never moves focus off it. Whether the item shows a ring after a pointer open is the engine's `:focus-visible` heuristic (WebKit may show one; 6.1). |
@@ -46,8 +46,8 @@ with a view transition in every engine.
 | 9 | `experimental_focusGroup` | On `Menu.Popup`: renders `focusgroup="menu wrap|nowrap"` (`wrap` from `loop`), detected with `"focusGroup" in HTMLElement.prototype` through `useSyncExternalStore` (#43); on the native path items render **no** `tabindex` (Chromium leaves `tabindex="-1"` elements out of the group) and the JS Up / Down / Home / End branch steps aside. Typeahead, Enter / Space, submenu keys and Tab-closes-stack stay JS everywhere. |
 | 10 | Closing the stack on Tab | A `focusout` listener on the **root** menu's Popup: when `relatedTarget` is outside the menu tree (the root Popup's subtree, which contains every submenu as a DOM descendant, since nothing portals), the root Popup hides itself (`hidePopover()`, the platform hides nested popovers) and every Root is notified with `reason: "dismiss"`. Without a `relatedTarget`, it does so one task later when the focus left the document (the window is blurred and the active element is outside: Tab past the last element, to the browser's UI, #340; `internal/focus-leave.ts`), and closes nothing for a window switch (which keeps the active element), a removed element or a script's `blur()`. A press on the Trigger of an open menu is not a focus-out: `Menu.Trigger` prevents the `mousedown` default while `intended()` is `true`, so focus stays on the current item in every engine and the click's library-owned close is the one source of the close (#110). Nor is a press on a **foreign invoker** of the root popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it): the root Popup prevents its primary `mousedown` while shown, so the click's native toggle closes the menu and #125 names it `"activate"` (#126). The Trigger is itself a `popovertarget` invoker of the root popup (#121), so that guard also covers it whenever the menu is shown, including a pending close where `intended()` is `false`: a second press then keeps focus on the item and the menu shown, and its click re-opens through `requestOpen` with no hide and re-show (#126 review). |
 | 11 | ARIA | Trigger: `aria-haspopup="menu"`, `aria-expanded` (shown: the Root's mirror of the Popup's `toggle`, #118), `id`. Popup: `role="menu"`, `aria-labelledby` → the Trigger (or SubmenuTrigger) id. Items: explicit `role`s, `aria-disabled`, `aria-checked` from optimistic state. `Menu.Group` / `Menu.RadioGroup`: `role="group"` + `aria-labelledby` → `GroupLabel`. `Separator`: `<hr role="separator">`. |
-| 12 | Pending UI | Trigger: `data-open`, `data-pending` (Root pending: open or close in flight). Item: `data-pending` while its action runs. CheckboxItem / RadioItem: `data-checked` (optimistic), `data-pending`; `RadioGroup`: `data-pending` (owner). Popup: nothing (`:popover-open`). |
-| 13 | Content mounting | Conventions 3.7 unchanged: Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">`. Items are read from the DOM at keydown time (no registration), so mounting strategy does not affect keyboard code. |
+| 12 | Pending UI | Trigger: `data-open`, `data-pending` (Root pending: open or close in flight, or an item's action unsettled). Item: `data-pending` while its action runs, seen in a keep-open menu and when the menu is opened again. CheckboxItem / RadioItem: `data-checked` (optimistic), `data-pending`; `RadioGroup`: `data-pending` (owner). Popup: nothing (`:popover-open`). |
+| 13 | Content mounting | Conventions 3.7 unchanged, except that a `ContextTrigger` always opens with fresh items (2.3 rule 5): Popup children unmount when closed by default; `keepMounted` keeps them in `<Activity mode="hidden">`. Items are read from the DOM at keydown time (no registration), so mounting strategy does not affect keyboard code. |
 | 14 | Animation | As Popover: CSS for opens and dismissals; `transition` on Popup wraps the `<div popover>` and animates library-driven opens and closes (item activation, Close, ArrowLeft, hover close, controlled) in every engine. Types `fsui-menu`, `fsui-menu-open`, `fsui-menu-close`; item state types `fsui-menu-check` / `fsui-menu-uncheck` / `fsui-menu-select`. |
 | 15 | Out of scope | Menubars (`ArrowLeft` / `ArrowRight` between top-level menus), `interestfor`, the Open UI `<menulist>` elements (a future `experimental_` rendering), `Menu.Form`. |
 | 16 | Context menus (#45) | `Menu.ContextTrigger`: a plain region (no ARIA) whose `contextmenu` or long-press opens the same `Menu.Popup` at the pointer, with no anchor (`--menu-point-x` / `-y` and three shipped `@position-try` options), `source: region` for nesting, pointer capture on the hidden popup against the Firefox / WebKit `pointerup` light dismiss, and a move (no dispatch) on a second right-click. A Root may hold a `Trigger` and a `ContextTrigger`. Also for **every** menu: a right- or middle-click outside closes the stack at once (`"dismiss"`), and every `Menu.Popup` claims the `pointerdown`s inside it so that a long-press on an item never times an enclosing region's gesture (review M1). Implemented in 27c6c11, reviewed a8d09c7. Design: `design/components/context-menu.md`. |
@@ -212,7 +212,7 @@ menu whose pre-hydration experience matters is rare; it is recorded as question 
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| Item activation (after its `action` settles), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; every open submenu closes with it (section 7, "A menu closes its submenus"): each submenu Root gets its own `onOpenChange(false, { reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
+| Item activation (in the event, after the `action` was called), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; every open submenu closes with it (section 7, "A menu closes its submenus"): each submenu Root gets its own `onOpenChange(false, { reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
 | Trigger click while open | library | Popover 2.3: click cancelled; `requestClose(event, "activate")`; `openChangeAction(false)` awaited **with the menu still shown** and the Trigger without `data-open`, with `data-pending`, still exposed as expanded by the browser (the menu is shown); committed `false`; apply effect `hidePopover()` (view transition if set). The Trigger's `mousedown` is `preventDefault()`ed while `intended()` is `true`, so the press moves no focus and the `focusout` close below cannot pre-empt the click | `"activate"` |
 | ArrowLeft in a submenu, hover leaving a SubmenuTrigger to a sibling item | library, that submenu's Root | `requestClose` on the submenu's Root; `hidePopover()` in its apply effect; focus return to the SubmenuTrigger by Popover 6.2's rule (ArrowLeft) or no focus change (hover: focus was never inside) | `"activate"` (ArrowLeft) / `"dismiss"` (hover) |
 | Tab / Shift+Tab, focus leaving the tree | library-initiated, browser-shaped | the root Popup's `focusout` listener calls `rootPopup.hidePopover()` at once (no await: the focus has already moved and the menu must not linger over the page); a fact: every Root's `onOpenChange` is called from its closing `beforetoggle`, inside that call, submenus first (conventions 3.9.2.1), the root Root's with the `focusout` as `details.event` (the recorded cause, conventions 3.9.6); a submenu Root's with its own `ToggleEvent`: the browser hides the submenus with the root popup ("hide all popovers until"), a browser hide, so no cause is recorded for them (conventions 3.9.6) | `"dismiss"` |
@@ -252,8 +252,8 @@ its item focused until the action settled, then hid in the commit. **The WebKit 
 intended one**: it is Popover 2.3 (the Popup's visibility follows committed state in every
 overlay; optimistic feedback is the Trigger's `data-open` / `data-pending`, while its
 exposed expanded state follows the shown menu, the browser's own), and
-it is the item-activation timing of 2.3 applied to the Trigger (pending state shown where it can
-be seen, rejection leaves the menu open, exit animatable, controlled veto possible).
+it gives the Trigger's close what a request has (pending state shown where it can be seen, a
+rejection of `openChangeAction` leaves the menu open, exit animatable, controlled veto possible).
 
 So `Menu.Trigger` owns `onMouseDown` and calls `preventDefault()` for the primary button while
 `intended()` is `true`, the rule the Popup already applies to its non-item space (6.2) and
@@ -287,29 +287,85 @@ so Tab from the last item lands right after the Trigger), which is why ignoring 
 
 ```tsx
 // inside MenuItem (useActionTrigger is conventions 3.4)
-const { pending, run } = useActionTrigger({ openGeneration: rootMenu.openGeneration }); // the open this activation belongs to
+const { pending, run } = useActionTrigger({ ignoreWhilePending, target, ... });
 // A disabled item never gets here: the merge leaves `cancelClick` as its only `onClick`, so a
 // `render` element's `onClick` does not run either (conventions 3.6.2).
 const onClick = (event: MouseEvent) => {                             // Enter / Space arrive here too (5.3)
-  run(
-    () => action?.(createActionDetails(event.nativeEvent, {})),
-    () => { if (closeOnActivate) rootMenu.requestClose(event.nativeEvent, "activate"); },
-  ); // `then` is skipped when the menu was dismissed and re-opened meanwhile (Popover 3.4)
+  const started = run(() => action?.(createActionDetails(event.nativeEvent, {})));
+  if (!started) return event.preventDefault();                       // ignored: `whilePending`
+  if (closeOnActivate) rootMenu.requestClose(event.nativeEvent, "activate"); // in the event, not after the action
 };
 ```
 
-The three timings that were on the table, and why "stay open, then close in the commit" wins:
+**A menu is finished when the user has chosen; a dialog or a toast when the work has
+succeeded.** So an item closes its menu at the activation, and the Close parts,
+`AlertDialog.Action` and `Toast.Action` keep waiting for their action (conventions 4.3). The
+timings that were on the table:
 
 | Timing | Behaviour | Verdict |
 | --- | --- | --- |
-| Close at once, run the action detached | native feel; the item unmounts with the menu, so `data-pending` has nowhere to show; a slow Server Function leaves the user with no feedback and no error surface inside the menu | rejected: contradicts "pending state exposed" |
-| Close at once, show pending on the Trigger | feedback lands on the wrong element (the user clicked an item, not the button) and only while the Root's transition is pending; the item's action is not the Root's | rejected |
-| **Stay open with `data-pending` on the item; close when the action settles** | sync and fast actions close in the same tick (indistinguishable from "at once"); slow ones show progress where the user clicked; a rejection keeps the menu open and is reported; the close is library-driven, so `<ViewTransition>` animates the exit in every engine (the research's reason for making activation library-owned) | **chosen** |
+| Stay open with `data-pending` on the item; close when the action settles | progress where the user clicked, but for a second the menu is open with focus inside it, the page behind cannot be used, and a press outside dismisses the menu instead of reaching the page (trial 13 row 30; measured in Chromium and Firefox) | rejected |
+| Close at once, run the action detached | native feel; no pending state anywhere, and the item's guard dies with the unmounted item: opening the menu again and pressing the item ran the action twice (measured) | rejected |
+| **Close at the activation; pending on the Trigger; the item kept while its action runs** | native feel; the Trigger, where focus returns, shows `data-pending`; a failure is reported to the nearest `ActionErrorProvider` (conventions 2.4), which is where an app shows it; the guard survives the close | **chosen** |
 
-This is the Dialog.Close / Popover.Close idiom applied to items. A consumer who wants "close
-now, work later" writes `action={() => { void archive(id); }}` (not awaited; conventions 2.3
-item 5). `CheckboxItem` and `RadioItem` are state owners, not pure triggers: latest intent
-wins.
+The rules:
+
+1. **The close is requested in the activation's event**, after the action was called (so the
+   action's synchronous prefix runs first) and outside any transition scope: the synchronous
+   prefix of `openChangeAction(false)` runs during the event dispatch and a Root on the urgent
+   path closes in that event (conventions 2.3). The close is the Root's request like any other:
+   an `openChangeAction(false)` that returns a promise is awaited, and its rejection leaves
+   the menu open. Until that request is over, the item is `data-pending` and ignores a second
+   activation, whatever its own action did (conventions 2.5.1). A parent that adopts the close
+   in a `startTransition` of its own keeps the menu open until the item's action settles: React
+   holds that transition (conventions 2.3 item 5). `openChangeAction={setOpen}` is not held.
+2. **The action's outcome does not touch the menu.** A rejection does not reopen it; it is
+   reported (conventions 2.4). `details.reject()` reports nothing, as everywhere.
+3. **The Root is pending while an action of one of its items is unsettled**: `state.pending`,
+   and `data-pending` on the `Trigger` and the `ContextTrigger`. For an item in a submenu,
+   every Root on the path is pending, so the `SubmenuTrigger` carries it when the root menu
+   is opened again, and in a Menubar it is the Trigger of that menu, not the Menubar. Only a
+   returned promise counts (conventions 2.5.1), and checkable items count too.
+4. **The item is kept while its action is unsettled.** A closed Popup with an unsettled item
+   action renders its content as while it is open, as during a CSS exit: the closed popover hides
+   it. In the commit after the last such action settled, if the menu is still closed, the content
+   unmounts, or with `keepMounted` goes into the hidden `<Activity>`; its effects are cleaned up
+   then, not at the close. **Not in a hidden `<Activity>` before that**: React does not reveal one
+   while a component in it has a pending async transition, so the menu would open again only when
+   the action is over. The closed popover is `display: none`, so nothing in the kept content is
+   reachable: no focus, no accessibility tree, no find in page. A submenu in it is closed. The
+   exit does not depend on the unmount: a string `transition` runs once, at the close. The guard
+   therefore needs no identity for an item: it is the item's own state, per item. Opened
+   again during the save, the item carries `data-pending` and, under `"ignore"`,
+   `aria-disabled`, and its activation is dropped; every other item works. A checkable
+   item's uncontrolled value is no longer lost when the menu closes during its action.
+5. **A context menu starts anew at every opening.** The same menu serves every place the
+   `ContextTrigger` is opened at, and the library cannot compare targets. So every open by a
+   `ContextTrigger`, and every move of the open menu (`context-menu.md` 4.3), mounts fresh items:
+   the content has a `key` made of the placement's `generation`, also with `keepMounted`. Nothing
+   of an earlier target shows: no optimistic or uncontrolled `checked` or `value`, no
+   `data-pending`, no guard. A replaced item's action runs to its end, keeps the Root pending
+   (rule 3) and reports its failure; its content is not kept (rule 4). An open by the `Trigger`
+   after one by the `ContextTrigger` starts anew too. The cost: the same row, opened and
+   chosen again during its save, runs twice. An app that needs more shows the outcome at once
+   with `useOptimistic` (the row is already moved or gone, so it cannot be chosen again), or
+   keeps its own guard by the row's id and returns early from the action.
+   **Opened by the `Trigger` or a `SubmenuTrigger`, the guard holds**, whatever the items act on:
+   in a menu that acts on a selection, "Archive" ignores a choice made for another selection
+   during the save, as a `Button` does. A `key` per target on the item
+   (``key={`${selected}-${archived}`}``) makes it another item, for a command that turns into
+   its opposite too. Only on an item that closes the menu: with `closeOnActivate={false}` a `key`
+   that changes with the action replaces the focused item, and the focus is lost to `<body>`.
+6. **Focus** returns to the Trigger with the close (6.3), before the action has done anything.
+   An action that opens a dialog finds focus on the Trigger, so the dialog returns it there.
+   An action that removes the Trigger (a deleted row) leaves the focus to the list, as any
+   removal of a focused element does; the action still runs to its end and its failure is
+   reported after the Root is gone (conventions 2.4).
+
+A consumer who wants the menu to wait for the work keeps it open (`closeOnActivate={false}`)
+and closes it from the action through a controlled `open`. The library's guard for a superseded
+open (popover.md 3.4) does not cover the app's own `setOpen(false)`: the recipe on the Menu page
+counts the opens.
 
 `closeOnActivate` (boolean): `Item` defaults to `true`; `CheckboxItem` and `RadioItem` default to
 `false` (section 4). A `false` Item is a "keep open" action (a "Refresh" item, a zoom control):
@@ -317,7 +373,7 @@ the action runs with `data-pending` and the menu stays.
 
 **`whilePending`** (conventions 2.5.1) says what a second activation (click, Enter, Space)
 does while the item's own action is pending. The default is `"ignore"` (#329), whatever
-`closeOnActivate` says; it applies only while a promise the action returned, or the menu close after it, is unsettled, so a
+`closeOnActivate` says; it applies only while a promise the action returned is unsettled, so a
 synchronous keep-open item (a zoom step) runs on every activation. Under
 `"ignore"` the activation is dropped (the event is `preventDefault()`ed) and the item renders
 `aria-disabled="true"` meanwhile; `data-disabled` and `state.disabled` are
@@ -329,23 +385,19 @@ keys on **`data-disabled`** (the `disabled` prop), not on `aria-disabled`, so a 
 still an enabled item for the open focus.
 
 ```tsx
-<Menu.Item action={archive}>Archive</Menu.Item>                                 // one run, then the menu closes
+<Menu.Item action={archive}>Archive</Menu.Item>                                 // the menu closes, the Trigger is pending
 <Menu.Item closeOnActivate={false} action={zoomIn}>Zoom in</Menu.Item>          // synchronous: every activation counts
-<Menu.Item closeOnActivate={false} action={refresh}>Refresh</Menu.Item>        // one refresh at a time
-<Menu.Item action={log} whilePending="run">Log</Menu.Item>                      // runs again; the menu closes once
+<Menu.Item closeOnActivate={false} action={refresh}>Refresh</Menu.Item>        // one refresh at a time, the menu stays
+<Menu.Item action={log} whilePending="run">Log</Menu.Item>                      // opened again, it runs again
 ```
 
 - In `"run"` mode the item renders `data-pending` until every run has settled and **no**
-  `aria-disabled` from pending (`aria-disabled` is then the `disabled` prop alone); a closing
-  item requests the close once, when the last run in flight settles, and only if the latest run
-  resolved (product-owner decision on review F1, 2026-11-24; conventions 2.5.1; the
-  open-generation guard as before), so a rejection keeps the menu open in both modes; every
-  run's rejection is reported (conventions 2.4; `menu-items.test.tsx` "whilePending (#146)").
-- An Item without `action` only closes. It opens no transition of its own: the close request
-  is made synchronously in the activation, outside any transition scope (as a Close part
-  without `action`, conventions 4.3), so the synchronous prefix of `openChangeAction(false)`
-  runs during the event dispatch and a Root on the urgent path (conventions 2.3) closes in that
-  event; an Item with `action` requests in the continuation, after the action's `await`. It
+  `aria-disabled` from pending (`aria-disabled` is then the `disabled` prop alone); every
+  activation runs the action and, with `closeOnActivate`, closes the menu; every run's
+  rejection is reported (conventions 2.4).
+- `closeOnActivate={false}`: the menu stays and the item shows its `data-pending` in place. A
+  menu the user dismisses meanwhile keeps the item as in rule 4.
+- An Item without `action` only closes. It opens no transition of its own, and
   shows the Root's `data-pending` while the close it asked for waits (one deferred render on
   the urgent path; otherwise until a Root `openChangeAction(false)` that returned a promise has
   settled; conventions 4.3).
@@ -367,7 +419,7 @@ context-menu Root and each submenu Root have the same `openChangeAction` / `onOp
 | A foreign open by a consumer's invoker button (conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` |
 | A foreign open with no invoker behind it: script `showPopover()` | `openChangeAction` | `true` | `"platform"` |
 | Found open at hydration | `openChangeAction` | `true` | `"platform"` |
-| Item activation with `closeOnActivate`, after the item's `action` | `openChangeAction` (the **root** Root) | `false` | `"activate"` |
+| Item activation with `closeOnActivate`, in its event, after the item's `action` was called | `openChangeAction` (the **root** Root) | `false` | `"activate"` |
 | Trigger click while open | `openChangeAction` | `false` | `"activate"` |
 | ArrowLeft in a submenu | `openChangeAction` (that submenu's Root) | `false` | `"activate"` |
 | The pointer leaving a hover-opened submenu, after `closeDelay` (held by the library) | `openChangeAction` (that submenu's Root) | `false` | `"dismiss"` |
@@ -384,9 +436,9 @@ context-menu Root and each submenu Root have the same `openChangeAction` / `onOp
 Menu-specific:
 
 - **An item's action is pending and the user presses Escape.** The fact closes the menu at once.
-  Uncontrolled: committed `false`; the items unmount (after the CSS exit, `held`). The item's
-  action keeps running in the item's own transition; its continuation finds the menu closed
-  (open-generation guard) and requests nothing; its rejection is reported (conventions 2.4).
+  Uncontrolled: committed `false`; the items stay mounted until the action has settled (2.3
+  rule 4), and the Trigger is `data-pending`. The item's action keeps running in the item's own
+  transition; its rejection is reported (conventions 2.4).
 - **`details.event` of a submenu closed with its menu.** Whatever closed the root (Tab, a
   click or right-click outside, a scroll, a release, an item's activation), the submenus are
   hidden by the browser together with the root popup, so each submenu Root reports its own
@@ -429,7 +481,7 @@ export interface MenuOpenChangeDetails extends ActionDetails {
 
 export interface MenuRootState {
   readonly open: boolean;      // optimistic
-  readonly pending: boolean;   // the Root's transition (open or close in flight)
+  readonly pending: boolean;   // the Root's transition (open or close in flight, or an item's action unsettled)
   readonly submenu: boolean;   // this Root is nested in a Menu.Popup
 }
 
@@ -550,11 +602,11 @@ export interface MenuItemProps
   extends Omit<ComponentPropsWithRef<"button">, "onClick" | "onKeyDown" | "onPointerMove" | "disabled" | "className" | "style" | "children"> {
   /**
    * Runs inside this item's own transition (`data-pending` on the item). May be a Server
-   * Function (`details.event` is virtual, conventions 2.2). A rejection leaves the menu open and
-   * is reported (conventions 2.4). With no `action`, activation only closes.
+   * Function (`details.event` is virtual, conventions 2.2). A rejection is reported
+   * (conventions 2.4); the menu has closed by then. With no `action`, activation only closes.
    */
   action?: Action<[details: MenuItemActionDetails]>;
-  /** Close the whole menu once `action` settles. Default `true`. */
+  /** Close the whole menu at the activation, without waiting for `action`. Default `true`. */
   closeOnActivate?: boolean;
   /**
    * What an activation does while the promise of this item's `action` is unsettled. `"ignore"`:
@@ -716,9 +768,9 @@ reported (conventions 2.4). The menu **stays open** (`closeOnActivate` default `
 APG's keyboard section says Space on a `menuitemcheckbox` changes the state without closing, the
 Open UI explainer lists close-on-toggle as an open question, and the use case (toggle three view
 options) wants the menu to stay. Radix and Base UI close by default; macOS does too; consumers
-who want that pass `closeOnActivate`, which then closes the whole stack after the change action
-settles, through the root Root, as `Item` does (the item is the only surface of its pending
-action, so the menu waits for it: conventions 4.3).
+who want that pass `closeOnActivate`, which then closes the whole stack at the activation,
+through the root Root, as `Item` does (2.3); the item is kept while its action runs, so the
+value commits.
 
 **With no `checkedChangeAction` / `valueChangeAction` on an uncontrolled item or group** the
 dispatch is on the urgent path (conventions 2.3: the wrapper that adds the close is the
@@ -812,8 +864,8 @@ another trigger (`<Dialog.Trigger render={<Menu.Item />} />`, the layering row i
 its native `command`, and a `render`ed link (`<Menu.Item render={<Link href />} />`) must
 navigate; activating from the keydown skipped both. A consumer who needs to tell the two apart
 reads `details.event.detail`: `0` for a keyboard activation (a synthetic click), `> 0` for a
-pointer one. A Space held on an item closes the menu once; the keyup lands on the Trigger and
-does not re-open it (probed in Chromium and Firefox at review).
+pointer one. **A held Enter or Space activates once**: the item ignores the repeats, and so does
+the Trigger that gets the focus back (conventions 3.9.20). Arrow keys go on repeating.
 
 ---
 
@@ -1072,25 +1124,22 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
    finds the first enabled item, writes `autofocus`, `showPopover({ source: trigger })`: menu in
    the top layer under the Trigger, focus on the first item. `P=false`.
 2. **Activate "Archive" (Server Function).** Enter on the item → `preventDefault`; the item's
-   transition: `data-pending` on "Archive"; `await archive(id)` (round trip); resolves →
-   `rootMenu.requestClose(event, "activate")`: `O=false` (Trigger loses `data-open`), root
-   `openChangeAction(false)` (none here) → `C=false` commits: with `transition` set React starts
-   a view transition, children unmount, apply effect `hidePopover()` → the platform returns focus
-   to the Trigger; `toggle(closed)` → the hide carries the library's marker → echo. In Firefox the exit
-   animates too. Without `transition`: `held` keeps the items through the CSS fade (Chromium /
-   Safari) and they unmount after.
-3. **"Archive" rejects.** `data-pending` clears, the error is reported (conventions 2.4). The
-   menu stays open with focus on the item; `requestClose` never ran.
+   transition starts `archive(id)`; in the same event `rootMenu.requestClose(event, "activate")`:
+   `O=false` (Trigger loses `data-open`), root `openChangeAction(false)` (none here) →
+   `C=false` commits: with `transition` set React starts a view transition, the content stays
+   rendered (the item's action is unsettled), apply effect `hidePopover()` →
+   the platform returns focus to the Trigger, which carries `data-pending`; `toggle(closed)` →
+   the hide carries the library's marker → echo. The round trip ends: `data-pending` clears
+   and the content unmounts in that commit.
+3. **"Archive" rejects.** The menu is closed. `data-pending` clears and the error is reported
+   (conventions 2.4): the app's `ActionErrorProvider` shows it.
 4. **Toggle a CheckboxItem (slow action), then ArrowDown, then Escape.** Space → the item's
    dispatch: `aria-checked="true"`, `data-checked`, `data-pending`; menu open. ArrowDown moves
    focus (unaffected). Escape → the platform hides the menu → `onOpenChange(false, "dismiss")`
-   on the Root, committed `false` at once; the item unmounts with the menu while its action is
-   still pending; the action completes (the transition belongs to an unmounted component: its
-   post-await commit is dropped, the uncontrolled value is lost with the item; a controlled
-   parent's `setChecked` after the await still runs). Documented: checkable items in a menu that
-   unmounts should be controlled, or use `keepMounted`. Either way, if the action then rejects,
-   the item is gone (unmounted) or hidden (`keepMounted`: effects disconnected), and the
-   rejection is reported all the same (conventions 2.4).
+   on the Root, committed `false` at once; the content is kept while the item's action
+   is unsettled (2.3 rule 4), and the Trigger carries `data-pending`. The action completes: the
+   uncontrolled value commits, and the content unmounts in that commit. If the action rejects,
+   the value rolls back and the rejection is reported (conventions 2.4).
 5. **RadioItem switch, overlap.** "By date" then "By name" before the first settles: optimistic
    follows the latest; `data-pending` moves to "By name" and stays on the group; the first
    resolution is superseded; the final committed value is "name". If the first action rejects
@@ -1121,17 +1170,13 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
     `tabindex="-1"`, so Tab goes past them: the user presses ArrowDown on the Trigger, which, with
     the menu already open, focuses the first item). Documented as the progressive-enhancement
     limit.
-11. **Dismiss and re-open while an item action is pending.** Enter on "Archive" (slow Server
-    Function) → `data-pending`; Escape → the platform hides the menu, the `"dismiss"` fact,
-    the items unmount; click the Trigger → open dispatch. With no `openChangeAction` the
-    Root is uncontrolled on the urgent path (conventions 2.3): the
-    menu re-opens at once, first item focused, while `archive` is still running; when it
-    settles, the item's `then` finds the open generation changed and drops its close. A
-    controlled Root, or an `openChangeAction`, is on the event path and re-opens at once too.
-    Only if `openChangeAction(true)` returns a promise does the re-open commit after that promise
-    and `archive` have settled; until then the Trigger shows `data-open` and `data-pending`
-    (exposed collapsed, #121). The same
-    holds for `Popover.Close` (Popover 3.4) and `Dialog.Close`.
+11. **Open again while an item action is pending.** Enter on "Archive" (slow Server
+    Function) → the menu closes, the Trigger is pending; click the Trigger → open dispatch,
+    the popover is shown with the content it kept (nothing is mounted or revealed), first item
+    focused. "Archive" carries `data-pending` and
+    `aria-disabled`: Enter on it does nothing; "Rename" runs. When `archive` settles the
+    item is an ordinary item again, the menu still open. With a `ContextTrigger`, opened on
+    another row meanwhile: "Archive" carries `data-pending` only, and runs for that row.
 12. **Trigger click while open, slow action (#110).** Focus on "Archive". `mousedown` on the
     Trigger → `intended()` is `true` → `preventDefault()`: focus stays on "Archive" in every
     engine (WebKit would not have moved it anyway), no `focusout`. `click` → `preventDefault` →
@@ -1173,8 +1218,8 @@ export function RowMenu({ row }: { row: Row }) {
 ```
 
 Every part is a client module, every prop is serialisable, and the Server Functions receive
-`(details)` with `details.event` absent. The menu shows "Archiving…" on the item until the
-server responds, then closes.
+`(details)` with `details.event` absent. The menu closes at the choice and the Trigger carries
+`data-pending` until the server responds.
 
 ### 11.2 View options that stay open
 
@@ -1225,11 +1270,11 @@ server responds, then closes.
 
 Covered by Popover 4.3 / 5 for the open and the Root's closes. Item-level: an item's `action` is
 awaited inside the item's own transition through the shared `useActionTrigger` (conventions
-3.4); a rejection leaves the menu open and is reported. Two runs of one `Item` overlap only
-under `whilePending="run"` (2.3); a superseded rejection, there and for a `CheckboxItem` or
-`RadioGroup` dispatch, is reported too (conventions 2.4). A close that belongs to an earlier
-open is dropped (open-generation guard); this applies to `Item` and to `closeOnActivate` on
-`CheckboxItem` / `RadioItem` alike. Submenu content that suspends holds the submenu's open with
+3.4); a rejection is reported and does not touch the menu. Two runs of one `Item` overlap only
+under `whilePending="run"` (2.3); a
+superseded rejection, there and for a `CheckboxItem` or
+`RadioGroup` dispatch, is reported too (conventions 2.4). No close is made after the activation,
+so none can meet a later open. Submenu content that suspends holds the submenu's open with
 `data-pending` on the SubmenuTrigger.
 
 The menu opens and re-opens while an item's action is running, controlled or not (conventions

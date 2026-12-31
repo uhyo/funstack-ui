@@ -349,13 +349,12 @@ function GeneralForm({ displayName }: { displayName: string }) {
       </ul>
       <ConceptExample component="Menu" href="/components/menu">
         <p>
-          The user archives a row from the row's own menu. While the save runs, the row is marked as
-          busy and not removed, because removing it would unmount the open menu. The menu stays open
-          until the save succeeds. On a failure,{" "}
+          The user archives a row from the row's own menu, which closes at once. While the save
+          runs, the row is marked as busy. It is removed when the save has succeeded. On a failure,{" "}
           <a href="/concepts/action-errors#reject">
             <code>details.reject()</code>
           </a>{" "}
-          keeps it open, so the user can try again.
+          tells the library that the toast is the message.
         </p>
         <CodeBlock>{`import { startTransition, useOptimistic, useState } from "react";
 import { useRevalidator } from "react-router";

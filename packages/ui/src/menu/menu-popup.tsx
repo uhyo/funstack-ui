@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { Fragment, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -31,7 +31,7 @@ import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useAnchoredPlacement } from "../internal/overlay/use-resolved-placement.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { claimPress, MenuListContext, useMenuContext } from "./menu-context.js";
+import { claimPress, contentKey, MenuListContext, useMenuContext } from "./menu-context.js";
 import type { MenuListContextValue } from "./menu-context.js";
 import { edgeItem, hasModifier, ITEM_SELECTOR } from "./menu-dom.js";
 import { listenHover, scheduleHoverClose } from "./menu-hover.js";
@@ -277,6 +277,9 @@ export function MenuPopup({
       return pointer ? { element, focusVisible: false } : element;
     },
     keepMounted,
+    // The items whose action is unsettled stay, unless a ContextTrigger opened the menu: its next
+    // open replaces them (design 2.3 rules 4 and 5).
+    keepContent: menu.itemsKept,
     transition,
     // Focus in the menu tree holds a menu open (a Trigger's, a ContextTrigger's, a Menubar's, a
     // submenu), and a hide of what is around it takes focus away: it closes rather than step out
@@ -442,7 +445,9 @@ export function MenuPopup({
     const list = (
       <MenuListContext value={listContext}>
         {pointRules}
-        {renderContent(() => resolveStateValue(children, s))}
+        {renderContent(() => (
+          <Fragment key={contentKey(menu)}>{resolveStateValue(children, s)}</Fragment>
+        ))}
       </MenuListContext>
     );
     // The bar's context ends here: a Root inside is a submenu, not a menu of the bar.

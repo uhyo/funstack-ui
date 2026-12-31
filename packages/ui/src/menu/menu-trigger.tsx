@@ -222,6 +222,7 @@ export function MenuTrigger({
     ref: triggerRef,
   } = usePopoverTrigger(menu.popover, {
     part: "Menu.Trigger",
+    actionPending: menu.itemsPending,
     ...avail,
     render,
     // An item of a Menubar, or of a Toolbar (conventions 3.6): disabled stays focusable.

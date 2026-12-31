@@ -29,8 +29,8 @@ export function ContextMenuPage() {
       </Example>
       <p>
         A file list. Each row is a region with a ⋯ button in the same Root, so a right-click, a long
-        press and the button open the same menu. Archive is a slow action: the item shows{" "}
-        <code>data-pending</code>, and the menu closes when it has settled.
+        press and the button open the same menu. Archive is a slow action: the menu closes at once,
+        and the button shows <code>data-pending</code> until the action has settled.
       </p>
 
       <Example file="ContextMenuCanvas.tsx" css="context-menu.css">
@@ -475,9 +475,31 @@ export function ContextMenuPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "As for a Menu. The region has `data-open` at once, and loses it if the action rejects."
+          "As for a Menu. The region has `data-open` at once, and loses it if the action rejects. It has `data-pending` while the action of an item runs."
         }
-      />
+      >
+        <h4 id="pending-item">The same item for another target</h4>
+        <p>
+          <strong>The menu starts with new items each time the region opens it.</strong> The region
+          can hold many rows, and the library does not know which one the menu is about. So nothing
+          of the last row shows: no pending state, and no state of an uncontrolled checkbox or radio
+          item. The same is true when a second right-click moves the open menu, and with{" "}
+          <code>keepMounted</code>. An action that is still running for the last row runs on.
+        </p>
+        <p>
+          Control the checkbox and radio items, so that they show the state of the row:{" "}
+          <code>{"checked={row.starred}"}</code>.
+        </p>
+        <p>
+          The user can therefore choose the same item for the same row twice while the first save
+          runs. If that must not happen, show the outcome at once with{" "}
+          <a href="https://react.dev/reference/react/useOptimistic">
+            <code>useOptimistic</code>
+          </a>
+          , so that the row is already gone, or remember the row's id and return early from the
+          action. A menu that a <code>Menu.Trigger</code> opens always ignores the second one.
+        </p>
+      </BehaviourSection>
 
       <BehaviourSection
         id="suspense"

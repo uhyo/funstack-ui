@@ -6,8 +6,8 @@ import { fakeSave } from "./fake-api.js";
 
 // One promise feeds both the menu item and the toast: `toast.promise` shows "Archiving…" at once
 // (data-pending on the toast), swaps to the success or error toast when the fake server call
-// settles, and returns a promise that settles with it, so the item stays pending exactly as long
-// and the menu closes when it is done. The success toast's Undo is an action prop: pending while
+// settles, and returns a promise that settles with it, so the menu's Trigger is pending exactly as
+// long. The menu itself closes at the click. The success toast's Undo is an action prop: pending while
 // it runs, then the toast closes. With `error` given, a failure is the toast's to show: the
 // returned promise resolves and the ActionErrorProvider is not called.
 export function ToastArchive() {

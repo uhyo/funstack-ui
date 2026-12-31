@@ -165,15 +165,14 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
         );
       });
 
-    it("a move: the hide half steps the nested popup out, the show half brings it back", async () => {
+    it("a move: the content is new, and its nested popup opens anew, untold", async () => {
       const onOuter = vi.fn<OnOpenChange>();
       const onInner = vi.fn<OnOpenChange>();
       contextMenu(onOuter, onInner);
       await rightClick(100, 100);
       await settle(() => expect(shown("inner")).toBe(true));
-      // Focus on the menu, not in the popover (which took initial focus at its open): the row
-      // checks where the move leaves it.
       byId("rename").focus();
+      const inner = byId("inner");
       const before = byId("outer").getBoundingClientRect();
       await rightClick(240, 220);
       await settle(() => expect(byId("outer").getBoundingClientRect().left).not.toBe(before.left));
@@ -182,9 +181,10 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
       expect(onOuter).not.toHaveBeenCalled();
       expect(onInner).not.toHaveBeenCalled();
       expect(shown("inner")).toBe(true);
-      // The move's own focus stands (the menu's first item where the engine focuses it): the
-      // popup coming back takes none (review of #259, N5).
-      expect(byId("inner").contains(document.activeElement)).toBe(false);
+      expect(byId("inner")).not.toBe(inner);
+      // On the menu's first item, or in the popover, which takes the initial focus at an open as it
+      // did at the first one (WebKit).
+      expect(byId("outer").contains(document.activeElement)).toBe(true);
     });
 
     it("a scroll of the page closes a point menu", async () => {

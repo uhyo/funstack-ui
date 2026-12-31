@@ -939,7 +939,7 @@ a `Menu.Item` asks for is a request of the Root and follows this rule.
 **"Action prop" means the consumer's.** What the library wraps around it does not count. A
 part that passes its own function to the shared hook, to add a follow-up or a rollback of
 another state (Combobox's value: the text rollback; the commit of Slider and NumberField: the
-`"dismiss"` step; Menu's `CheckboxItem` and `RadioGroup`: the close of `closeOnActivate`),
+`"dismiss"` step),
 passes `undefined` when the owner is uncontrolled and the consumer passed no action for that
 dispatch, and does what its wrapper did after the action directly in the event. With no
 consumer action there is nothing to reject, so a wrapper has no rollback to run.
@@ -948,10 +948,11 @@ consumer action there is nothing to reject, so a wrapper has no rollback to run.
 library's own request on another (a pick, then the close of its listbox), the second is a
 separate request on its own owner, made in the event, on that owner's path. It is not chained
 behind the first state's action. The one exception is a popup that contains the only surface
-of the pending action: a pure trigger inside it (`Menu.Item`, a Close part or
-`AlertDialog.Action` with `action`) and a checkable Menu item with `closeOnActivate` keep the
-popup open until their action resolves, because their `data-pending` has nowhere else to show
-(4.3). A value whose owner surface is outside the popup (Combobox's Input, a Select's Trigger)
+of the pending action and that is finished only when the work has succeeded: a Close part or
+`AlertDialog.Action` with `action` keeps its dialog open until the action resolves, because
+its `data-pending` has nowhere else to show (4.3). A menu is finished when the user has
+chosen: its items close it at the activation and the Trigger shows the pending action
+(`design/components/menu.md` 2.3). A value whose owner surface is outside the popup (Combobox's Input, a Select's Trigger)
 shows the optimistic value and `data-pending` there, and the popup closes at once.
 
 What a consumer can rely on:
@@ -1248,8 +1249,9 @@ documents say about "a rejection" applies, minus the report (2.4):
 - the optimistic state reverts when the transition ends;
 - uncontrolled state is not written (3.3); in a set-valued component that change alone is
   undone (2.5);
-- a pure trigger's continuation does not run: `Menu.Item` and `Toast.Action` do not close their
-  container (`closeOnActivate`), a Close part and `AlertDialog.Action` do not close the dialog;
+- a pure trigger's continuation does not run: `Toast.Action` does not close its toast
+  (`closeOnActivate`), a Close part and `AlertDialog.Action` do not close the dialog (a
+  `Menu.Item` closed its menu at the activation, and the menu stays closed);
 - an overlay's `openChangeAction` leaves `open` as it was;
 - the view-transition, Field-notification and focus consequences of a rollback are those of a
   rejection.
@@ -1677,8 +1679,9 @@ every activation (a queue) says so: `whilePending="run"`.
 prop of every button-like part whose activation the library follows with a close of the
 container: `Menu.Item` and `Toast.Action` (default `true`), `Menu.CheckboxItem` and
 `Menu.RadioItem` (default `false`), `NavigationMenu.Link` (default `true`; no action, the close
-happens at the click). Where the part has an `action`, the close waits for it and happens only
-if the latest run resolved (below); the name states which activation closes, not the moment.
+happens at the click). The menu's items close at the activation, without waiting for their
+action; for `Toast.Action` the close waits for the `action` and happens only if the latest run
+resolved (below). The name states which activation closes, not the moment.
 **`closeOnSettle` is a different prop and exists on `Dialog.Form` (and its aliases) only**: a
 form has no activation of a part, and "settled" there means more than "the action resolved"
 (the submission did not throw **and** no `Form.Root` field error came back,
@@ -1690,7 +1693,7 @@ form has no activation of a part, and "settled" there means more than "the actio
 | `Button` with a function `formAction` | React submits the form with the consumer's function | `"ignore"` |
 | `Button` with neither (plain, URL `formAction`, `command`, link) | the native default action | nothing is ever pending: the prop has no effect |
 | `Dialog.Close`, `Popover.Close`, `Drawer.Close`, `AlertDialog.Cancel`, `AlertDialog.Action`, `Menu.Item` without `action` | the library closes the overlay | the prop has no effect: there is no run of the part's own to guard, and a repeated click is a no-op (2.3 item 8). The part still shows `data-pending` while the close it asked for waits (4.3), without `aria-disabled` |
-| the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`) | `"ignore"` |
+| the same parts with `action`, and `Toast.Action` | the consumer's `action`, then the library's close (with `closeOnActivate`). `Menu.Item`: the close in the same event (`design/components/menu.md` 2.3) | `"ignore"` |
 | `Form.Root`, and `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`, which render it (2.7) | a submission | `"ignore"`: a **duplicate** of the pending submission is cancelled; a submit with other data runs (2.7) |
 | `Form.Submit` | submits its form | no prop: the form's. Never `aria-disabled` from pending: with changed data it submits (3.6) |
 | `Menu.CheckboxItem`, `Menu.RadioItem` | a state change (`useControllableAction`) | no prop: the newest waits (2.5) |
@@ -1709,7 +1712,7 @@ part without an `action` of its own has nothing of its own in flight to ignore, 
 renders the pending `aria-disabled`.
 
 **`"ignore"`.** While a promise the part's action returned is unsettled, and while the close that a
-Close part or a closing `Menu.Item` requested after its action is pending, a click, Enter or Space:
+Close part requested after its action, or a `Menu.Item` with it, is pending, a click, Enter or Space:
 
 - starts nothing: no second run, no continuation;
 - is `preventDefault()`ed, which cancels the click's **default action**: a `render`ed link does
@@ -2151,7 +2154,7 @@ returned no promise, and so does an act that waited (2.5) when its action return
 - Nothing is rolled back: there is no action to reject.
 - **The write must not be made inside a transition scope**, or React makes it a transition
   update and a pending action holds it. A part that makes a request from inside its own
-  transition (a Close part with an `action`, a closing `Menu.Item` with one) makes it after
+  transition (a Close part with an `action`) makes it after
   that action's `await`, where React's scope has ended; a part with no `action` of its own
   opens no transition for the request (4.3).
 - Until a commit contains the write, `latestInFlight()` reports it as the in-flight intent
@@ -2879,7 +2882,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.19). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.20). In one line: an
 overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
 awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight).
@@ -3084,9 +3087,11 @@ alternative.
   superseded it, 3.9.5) ends the part's `pending` when the request settles. JS-free mode
   without `action` has no pending state: the browser closes at once.
 - **A popup is kept open for an action only when the action's `data-pending` is inside it**
-  (2.3, "One state's action holds one state"). A pure trigger in a popup (`Menu.Item`, a
-  Close part with `action`) has no other surface, so the popup stays until its action
-  resolved. A value control's owner surface is outside its popup (Combobox's Input, with the
+  (2.3, "One state's action holds one state") and the popup is finished only when the work
+  has succeeded. A Close part with `action` has no other surface, so the dialog stays until
+  its action resolved. A `Menu.Item` closes its menu at the activation: the Root is pending
+  for the item's action, shown on the Trigger, and the item is kept with its
+  `data-pending` (`design/components/menu.md` 2.3). A value control's owner surface is outside its popup (Combobox's Input, with the
   optimistic text; a Select's Trigger), so the popup closes with the pick and the surface
   outside shows `data-pending` for the save. The option the user picked still carries
   `data-pending` if the listbox is opened again while the save runs.

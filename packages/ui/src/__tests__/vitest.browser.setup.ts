@@ -1,9 +1,9 @@
 // Browser-project teardown, after the file's own hooks and before vitest.setup.ts's: release
-// every mouse button a row left down. A row failing between `mouse.down` and `mouse.up` would
+// every mouse button and key a row left down. A row failing between `mouse.down` and `mouse.up` would
 // otherwise leave it held for the next rows (in Firefox the files share one mouse, #62).
 // Before a file's rows, park the pointer in the corner of the empty frame.
 import { afterEach, beforeAll } from "vitest";
-import { mouse } from "./browser-commands.js";
+import { mouse, releaseKey } from "./browser-commands.js";
 
 // Firefox runs the files one after another in one page with one mouse (#62): the pointer stays
 // where the last file left it, and Firefox hovers an element that mounts under it with no
@@ -16,4 +16,5 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await mouse.releaseHeld();
+  await releaseKey();
 });

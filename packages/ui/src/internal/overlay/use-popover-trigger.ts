@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import type { ComponentPropsWithRef, DOMAttributes, MouseEvent } from "react";
 import { dataAttr } from "../data-attr.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { cancelKeyRepeat } from "../key-repeat.js";
 import { registerTrigger } from "./trigger-ref.js";
 import type { RenderProp } from "../types.js";
 import { useElementCheck } from "../use-element-check.js";
@@ -79,7 +80,10 @@ export function nonInvokerMessage(
 export interface PopoverTriggerHookState {
   /** Optimistic open state. A Popover in JS-free mode (the browser owns it) reports `false`. */
   readonly open: boolean;
-  /** The Root's transition is pending: an open or a part-initiated close (never a dismissal). */
+  /**
+   * The Root's transition is pending: an open or a part-initiated close (never a dismissal). For a
+   * Menu also while an item's action is unsettled.
+   */
   readonly pending: boolean;
   /** The `disabled` prop. */
   readonly disabled: boolean;
@@ -124,6 +128,11 @@ export interface UsePopoverTriggerOptions<State> {
    * it.
    */
   readonly submenuItem?: boolean;
+  /**
+   * Menu's Triggers: an item's action is unsettled, which makes the Trigger pending like the
+   * Root's own requests (design/components/menu.md 2.3 rule 3).
+   */
+  readonly actionPending?: boolean;
   /**
    * `Menu.Trigger` inside a `Menubar`, or any overlay Trigger inside a `Toolbar.Root`
    * (conventions 3.6): an item of the bar, so `disabled` renders `aria-disabled="true"` and the
@@ -175,7 +184,7 @@ export function usePopoverTrigger<State>(
     open: ctx.optimistic,
     // Opens and part-initiated closes belong to the Trigger (4.2); a dismissal is a fact and
     // pends nothing (conventions 3.9.7).
-    pending: ctx.pending,
+    pending: ctx.pending || options.actionPending === true,
     disabled,
   };
 
@@ -236,6 +245,12 @@ export function usePopoverTrigger<State>(
             extra(event);
             onClick(event);
           };
+    // A SubmenuTrigger's keys are its item's.
+    if (!submenuItem) {
+      merged.onKeyDown = (event) => {
+        if (!cancelKeyRepeat(event)) handlers?.onKeyDown?.(event);
+      };
+    }
   }
   // The click handler is installed in library mode only; in JS-free mode the activation needs
   // native `disabled` to stop it.

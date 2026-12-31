@@ -5,7 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { availability, rendersButton, useRender } from "../internal/use-render.js";
 import type { MenuCheckboxItemProps } from "./menu-checkbox-item.js";
-import { closeStackLater, MenuRadioGroupContext, useMenuContext } from "./menu-context.js";
+import { closeStack, MenuRadioGroupContext, useMenuContext } from "./menu-context.js";
 import { useMenuItem } from "./use-menu-item.js";
 
 /**
@@ -92,14 +92,10 @@ export function MenuRadioItem({
     unavailable: avail.unavailable,
     label,
     activate: (event) => {
-      const close = closeOnActivate ? closeStackLater(menu, event) : undefined;
       // Re-activating the selected item changes nothing (conventions 2.3 item 8); with
       // `closeOnActivate` it still closes the menu, as any activation does.
-      if (checked) {
-        close?.();
-        return;
-      }
-      group.select(value, event, close);
+      if (!checked) group.select(value, event);
+      if (closeOnActivate) closeStack(menu, event);
     },
   });
 

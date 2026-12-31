@@ -93,6 +93,16 @@ export interface MenuContextValue {
   readonly takeOpenCause: () => MenuOpenFocus;
   /** Submenu hover-intent timers, shared by the SubmenuTrigger and the Popup. */
   readonly timers: DelayedPair;
+  /** An action of an item in this menu or a submenu of it is unsettled (design 2.3 rule 3). */
+  readonly itemsPending: boolean;
+  /**
+   * Stable. An item passes what its action returned: a promise makes this menu and those around it
+   * `itemsPending` until it settles, and `itemsKept` with `keep`. Returns the promise to await, or a
+   * synchronous result as is. Items call `trackItemAction`.
+   */
+  readonly trackAction: (result: unknown, keep: boolean) => unknown;
+  /** One of those actions belongs to content that the Trigger can show again (rule 4). */
+  readonly itemsKept: boolean;
   /** Placement of the current (or last) open (context-menu.md 3.1). */
   readonly placement: MenuPlacement;
   /**
@@ -183,16 +193,27 @@ export function isHandledBy(event: Event, menu: MenuContextValue): boolean {
 }
 
 /**
- * The close an activated item runs once its action settled: the whole stack, through the
- * top-level Root (design 2.2). Recorded at activation: if the menu was dismissed and opened again
- * meanwhile, the close belongs to the previous opening and does nothing (as `useActionTrigger`).
+ * The close of an activated item: the whole stack, through the top-level Root (design 2.2). Called
+ * in the activation's event, after the item's action and outside its transition (2.3 rule 1).
  */
-export function closeStackLater(menu: MenuContextValue, event: Event): () => void {
-  const { popover } = menu.root;
-  const generation = popover.openGeneration();
-  return () => {
-    if (popover.openGeneration() === generation) popover.requestClose(event, "activate");
-  };
+export function closeStack(menu: MenuContextValue, event: Event): void {
+  menu.root.popover.requestClose(event, "activate");
+}
+
+/**
+ * Which content the menu shows (design 2.3 rule 5), as a `key`: every open and move by a
+ * ContextTrigger is about another place, so it starts with fresh items. An open by the Trigger keeps
+ * them, unless a ContextTrigger opened the menu in between.
+ */
+export function contentKey(menu: MenuContextValue): string {
+  const { placement } = menu;
+  return placement.kind === "point" ? `point-${placement.generation}` : "anchor";
+}
+
+/** What an item passes the result of its action to: `trackAction`, with whether it is kept. */
+export function trackItemAction(menu: MenuContextValue, result: unknown): unknown {
+  // Opened by a ContextTrigger, the content is not shown again: nothing to keep.
+  return menu.trackAction(result, menu.root.placement.kind !== "point");
 }
 
 export function useMenuContext(part: string): MenuContextValue {
@@ -232,11 +253,8 @@ export interface MenuRadioGroupContextValue {
   /** Optimistic value. */
   readonly value: string | null;
   readonly pending: boolean;
-  /**
-   * Dispatch `value` through the group's transition; `then` runs once the change action
-   * resolved (an item's `closeOnActivate`).
-   */
-  readonly select: (value: string, event: Event, then: (() => void) | undefined) => void;
+  /** Dispatch `value` through the group's transition. */
+  readonly select: (value: string, event: Event) => void;
 }
 
 export const MenuRadioGroupContext = createContext<MenuRadioGroupContextValue | null>(null);

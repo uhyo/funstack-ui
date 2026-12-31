@@ -67,8 +67,12 @@ export function PendingOptimisticPage() {
           owner.
         </li>
         <li>
-          <strong>A button that closes its popup</strong> has it from the click until the popup has
-          closed.
+          <strong>A button that closes its dialog or popover</strong> has it from the click until
+          the popup has closed.
+        </li>
+        <li>
+          <strong>A menu closes when the user chooses an item.</strong> The Trigger has it until the
+          item's action has settled, and so has the item when the menu is opened again.
         </li>
         <li>
           <strong>Escape is never pending</strong>, because the popup is closed at once.
