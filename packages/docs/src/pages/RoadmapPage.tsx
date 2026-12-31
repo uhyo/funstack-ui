@@ -96,6 +96,11 @@ export function RoadmapPage() {
           .
         </li>
         <li>
+          A <a href="/components/context-menu#pending-item">context menu</a> starts with new items
+          each time it opens or moves, also with <code>keepMounted</code>. An uncontrolled checkbox
+          or radio item then loses its value, so control it.
+        </li>
+        <li>
           One callback is enough: <code>{"openChangeAction={setOpen}"}</code> hears Escape too. If
           your action does work for every <code>false</code>, check <code>details.reason</code>. If
           you pass <code>onOpenChange</code> as well, it still gets the dismissals.

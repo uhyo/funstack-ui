@@ -1465,6 +1465,8 @@ through the Trigger, and ran the first item.
    the Triggers of Popover, Menu, Menubar, NavigationMenu, Dialog, AlertDialog and Drawer, and on
    the Close parts. The `keydown` is cancelled (`internal/key-repeat.ts`), so the browser does not
    click either. A Space held on the element itself still clicks at its release.
+   In a text field (a Trigger rendered as an `<input>`) the repeats are the user's text and are left
+   alone.
 2. **Arrow keys go on repeating.**
 3. **Where the library installs the click handler**: not on a Trigger or Close in JS-free mode,
    which stays the browser's.

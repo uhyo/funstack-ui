@@ -147,6 +147,11 @@ export function MenuPage() {
 >
   {message.archived ? "Unarchive" : "Archive"}
 </Menu.Item>`}</CodeBlock>
+      <p>
+        Do this only for items that close the menu. With <code>{"closeOnActivate={false}"}</code>, a{" "}
+        <code>key</code> that changes with the action replaces the item that has the focus, and the
+        focus is lost.
+      </p>
       <ul>
         <li>
           <strong>To keep the menu open</strong>, for example for a "Refresh" item, use{" "}

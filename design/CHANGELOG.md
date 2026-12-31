@@ -27617,3 +27617,11 @@ decision 5, 4.3; `overlay-open-state.md` 3.9.20 (new); `conventions.md` 3.9. Fro
 - **An uncontrolled Root whose `openChangeAction(false)` returns a promise** closes when that promise settles, and no longer waits
   for the item's action, as the entry "a menu closes at the choice, as implemented" says: the entry "the library's write after an
   async action does not wait for another action" ended that.
+
+## 2026-12-31: a held key in a Trigger that is a text field
+
+Changed: `overlay-open-state.md` 3.9.20 item 1, `internal-hooks.md` (`editable-target.ts`, `key-repeat.ts`), `components/menu.md`
+2.3 rule 5. From the second review.
+
+- A held Space in a Trigger rendered as an `<input>` typed one space only. The repeats in an editable target are left alone.
+- The `key` per target is for items that close the menu: on one that stays open it drops the focus.

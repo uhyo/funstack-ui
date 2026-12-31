@@ -433,6 +433,19 @@ describe("a held key", () => {
     await opened();
   });
 
+  it("a Space held in a Trigger that is a text field types all its spaces", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <Popover.Root defaultOpen={false}>
+        <Popover.Trigger render={<input data-testid="field" />} />
+        <Popover.Popup aria-label="Panel">Panel</Popover.Popup>
+      </Popover.Root>,
+    );
+    el("field").focus();
+    await repeat("Space");
+    expect(el("field")).toHaveValue(" ".repeat(5));
+  });
+
   it("ArrowDown goes on repeating", async () => {
     render(<RowMenu action={vi.fn()} />);
     el("trigger").focus();

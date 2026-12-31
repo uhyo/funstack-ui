@@ -354,7 +354,8 @@ The rules:
    in a menu that acts on a selection, "Archive" ignores a choice made for another selection
    during the save, as a `Button` does. A `key` per target on the item
    (``key={`${selected}-${archived}`}``) makes it another item, for a command that turns into
-   its opposite too.
+   its opposite too. Only on an item that closes the menu: with `closeOnActivate={false}` a `key`
+   that changes with the action replaces the focused item, and the focus is lost to `<body>`.
 6. **Focus** returns to the Trigger with the close (6.3), before the action has done anything.
    An action that opens a dialog finds focus on the Trigger, so the dialog returns it there.
    An action that removes the Trigger (a deleted row) leaves the focus to the list, as any
