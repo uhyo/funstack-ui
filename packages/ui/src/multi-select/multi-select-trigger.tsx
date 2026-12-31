@@ -11,7 +11,7 @@ import type {
 import { dataAttr } from "../internal/data-attr.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { useFieldControl, useNeedsValidityElement } from "../internal/form/use-field-control.js";
-import { supportsUserInvalid } from "../internal/form/validity.js";
+import { isAttempt, watchSubmissions } from "../internal/form/submission-attempt.js";
 import { RESERVED_INVOKER_KEYS } from "../internal/overlay/use-popover-trigger.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -212,12 +212,16 @@ export function MultiSelectTrigger({
         const handled = event.defaultPrevented;
         event.preventDefault();
         if (handled) return;
-        // A submission attempt sets user validity first; `checkValidity()` does not.
-        const attempt = supportsUserInvalid() ? select.matches(":user-invalid") : true;
-        if (attempt) collectInvalid(triggerRef.current, select.validationMessage, select);
+        if (isAttempt(select)) {
+          collectInvalid(triggerRef.current, select.validationMessage, select);
+        }
       };
       select.addEventListener("invalid", onInvalid);
-      return () => select.removeEventListener("invalid", onInvalid);
+      const unwatch = watchSubmissions(select);
+      return () => {
+        unwatch();
+        select.removeEventListener("invalid", onInvalid);
+      };
     },
     [triggerRef],
   );

@@ -505,6 +505,14 @@ export function TabsPage() {
         </li>
         <li>
           <strong>
+            In a native <code>{"<form>"}</code>, a check in an effect at mount can come too early.
+          </strong>{" "}
+          The fields of a hidden <code>keepMounted</code> panel are not in the page yet, so{" "}
+          <code>checkValidity()</code> may return <code>true</code>. In a{" "}
+          <a href="/components/field">Form.Root</a>, they are.
+        </li>
+        <li>
+          <strong>
             This calls <code>valueChangeAction</code>
           </strong>{" "}
           with <code>{'reason: "platform"'}</code>. A controlled Tabs must follow it. Otherwise the

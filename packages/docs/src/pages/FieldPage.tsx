@@ -141,8 +141,20 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>
             <code>form.checkValidity()</code> shows nothing
+          </strong>{" "}
+          and does not move the focus, so your code can call it while the user types. A call of{" "}
+          <code>reportValidity()</code> shows the bubble of the browser and moves the focus, as in a
+          plain form. The exceptions are Listbox and MultiSelect: for them,{" "}
+          <code>reportValidity()</code> returns <code>false</code> and shows nothing.
+        </li>
+        <li>
+          <strong>
+            In a form with <code>noValidate</code>
           </strong>
-          , and <code>reportValidity()</code> shows the bubble of the browser, as in a plain form.
+          , you can call <code>checkValidity()</code> in <code>onSubmit</code>. This is an attempt
+          to submit, so the first invalid control gets the focus. Call it before the first{" "}
+          <code>await</code>. After an <code>await</code>, the errors show too, but the focus does
+          not move.
         </li>
         <li>
           <strong>An error appears at once, not in a transition</strong>, so that it is there when
@@ -1192,10 +1204,20 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
       <h3 id="testing-in-jsdom">Testing in jsdom</h3>
       <p>
         In jsdom 31.1 and later, a test that clicks submit sees the <code>Field.Error</code> and the
-        focus move, as in a browser. One case does not work: typing an invalid value and leaving the
-        field shows no error in jsdom. Test that in a real browser, for example with Vitest browser
-        mode or Playwright.
+        focus move, as in a browser. Two cases differ:
       </p>
+      <ul>
+        <li>
+          <strong>Typing an invalid value and leaving the field</strong> shows no error.
+        </li>
+        <li>
+          <strong>
+            A call of <code>checkValidity()</code> after a refused submit
+          </strong>{" "}
+          moves the focus to the invalid field.
+        </li>
+      </ul>
+      <p>Test these in a real browser, for example with Vitest browser mode or Playwright.</p>
       <p>
         jsdom 30 and earlier have no <code>:user-invalid</code>. Jest's{" "}
         <code>jest-environment-jsdom</code> uses jsdom 26. The Field then shows an error after the

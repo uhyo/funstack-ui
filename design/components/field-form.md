@@ -44,7 +44,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 3 | When an error is shown | `invalid = userInvalid \|\| serverShown \|\| refusalShown` (`refusalShown`: a TextField or NumberField in the Field holds a message from `details.keepDraft(message)`, 2.2). `userInvalid` is read from the DOM (`control.matches(":user-invalid")`) on `input`, `change`, `focusout`, `invalid` and after `reset`: the platform's heuristic (changed-then-blurred, or a submission attempt; live afterwards; cleared by a reset). `serverShown` is the field's entry in `Form.Root errors` until the user edits the control, re-armed by the next settled submission (each Field re-arms itself on its own `useFormStatus` edge, in the settle commit, 3.4). |
 | 4 | The display state is urgent | `invalid`, `messages` and `validity` are a **mirror of a browser-owned fact**, written with plain `useState` from the DOM event (the urgent lane of conventions 2.6, like virtual focus): the DOM already holds the truth, and the error must be in the DOM when focus moves to the field. No `transition` prop on any Field or Form part; `Field.Error` animates with CSS. |
 | 5 | ARIA | `Field.Label` is `<label for>` (for a group control it renders no `for` and the group gets `aria-labelledby`). The control carries `aria-describedby` = consumer tokens + the description id + the error id while invalid, and a group's `aria-labelledby` the label id, each **only while its part is mounted** (registered from a layout effect; every part counts as mounted until the Field's first commit, so the server HTML references them all, 4.2), and an **explicit** `aria-invalid="true" \| "false"` (for a CheckboxGroup, on every Item: ARIA 1.2 does not support it on `group`, 5.1). `aria-errormessage` is **not rendered in v1** (VoiceOver ignores it, NVDA would read the error twice); if it is ever added it is only ever in addition to `aria-describedby`. No live region on the error: focus moving to the control reads it, and when focus is already there the message is spoken through `ariaNotify()` (2.5, 3.5). |
-| 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the control matches `:user-invalid`** (a submission attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
+| 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the form is being submitted** (2.5: not for a script's `checkValidity()` or `reportValidity()`, also after a first attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
 | 7 | Submission | `Form.Root` renders `<form action={action}>` **unwrapped** (progressive enhancement: the server HTML posts to the Server Function) and, after hydration, intercepts `submit`: `preventDefault()` and `await action(formData)` inside the Form's own `useTransition`. react-dom then skips its own action run (and its automatic reset) and still starts the form's pending status, so `useFormStatus` and `Form.Submit` work unchanged. A submitter with its own `formaction` and a string `action` are left to React / the browser. |
 | 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; they block a submission only until something in the form changes (3.4); the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
@@ -218,7 +218,7 @@ Fields with a `validate`:
 
 - **At the `submit` event**, in the capture phase of the root, each `validate` of the form runs on one `FormData` of the form. If
   a Field refuses now and nothing of it blocked before, the submission is cancelled before the form's and the app's own
-  listeners hear of it, and `form.reportValidity()` fires the `invalid` events. The attempt has set the user validity already,
+  listeners hear of it, and `reportAttempt(form)` (2.5) fires the `invalid` events. The attempt has set the user validity already,
   so the errors show, and focus moves, as in 2.5. This covers a click, Enter, `requestSubmit()`, and a value that the `onClick` of the
   submit button writes. `form.submit()` validates nothing, as in the platform.
 - **A `validate` that throws here** does not refuse: the form could never be sent, and no message would say why. The error goes to the global
@@ -372,9 +372,7 @@ time; the research's verdict is to avoid it as the error UI. After hydration the
 
 - a `Field.Error` is mounted in this Field (it registered from its layout effect), so the message
   will be visible somewhere; and
-- the control matches `:user-invalid` at that moment, which is true for a submission attempt
-  (the submit algorithm sets user validity before validating) and false for a bare
-  `form.checkValidity()` (no UI expected) or `reportValidity()` (the platform's UI is expected),
+- the form is being submitted (the test below),
 
 it calls `event.preventDefault()` (no bubble), updates the mirror (the error renders), and hands
 the control to the module-level **first-invalid collector**: every Field that cancelled an
@@ -403,6 +401,47 @@ decision (review M2).
 that commits invalid text and also submits the form speaks the message once. When the submission
 is certain to validate (an enabled submit button without `formnovalidate`, a form without
 `novalidate`) it is left to that attempt.
+
+**A submission attempt, not a script's check** (#352). `:user-invalid` alone does not tell them
+apart: it is false for a script's check before any attempt, but it stays after the first
+refused submission and also comes with an edit, and from then on a script's
+`form.checkValidity()` fires the same `invalid` event on the same control. Measured: an app that
+enables its Save button with `checkValidity()` in `onInput` had the focus moved to the invalid
+Field while the user typed in another one, and the rest of the text landed there. So the test
+is `isAttempt(control)` (`internal/form/submission-attempt.ts`), the one of
+`design/components/tabs.md` 5.5 point 1 plus the library's own reports:
+
+| The `invalid` event comes from | Test | What the Field does |
+| --- | --- | --- |
+| A submission (submit button, Enter, `requestSubmit()`) | `isSubmissionAttempt(form)` | cancels, shows the message, joins the collector (above) |
+| A check in the form's own `submit` event: a form with `noValidate` whose `onSubmit` calls `checkValidity()` or `reportValidity()` | the `submit` event of the form is being dispatched (`watchSubmissions`) | the same as an attempt: this is how such a form validates. A check after an `await` in `onSubmit` is a script's check (limit) |
+| The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
+| The check at a submission reporting a refusal of `validate` (2.1) | `reportAttempt(form)`, the same flag | the same as an attempt |
+| An app's `form.checkValidity()` or `control.checkValidity()` | neither | nothing: no cancel (there is no bubble to cancel), no focus, no announcement. The mirror is read as on any event, so a message that is already shown stays right |
+| An app's `reportValidity()` | neither | nothing either, so the platform does what the app asked for: its bubble and its focus. A Field that already shows its message shows both; an app that wants the Field's message only calls `checkValidity()` and focuses the control itself |
+
+**An autosave that calls `requestSubmit()` while the user types** is a submission that the app asked for, so the Field acts, as the
+browser focuses a plain invalid input then. Tabs does not (`design/components/tabs.md` 5.5 point 1), because opening
+a tab is something the library adds.
+
+The two script rows cannot be told from each other in the event, which is why both leave the
+event alone: cancelling a `checkValidity()` changes nothing, and not cancelling a
+`reportValidity()` gives the platform's UI. The same test replaces the `:user-invalid` test in
+the other parts that focus at an `invalid` event (Listbox's list, MultiSelect's trigger). Before
+any attempt nothing changes: `isSubmissionAttempt` is false as soon as a control, valid or not, has no
+user validity (`:user-valid, :user-invalid`), without probing. The probe marks every control, so it must not
+run before: the errors of untouched fields would then show while the user types in them.
+The controls are looked at in the first `invalid` event of a task, at the window or the shadow root, before the page hears
+it: a handler of the page can mount a control, which has no user validity. If the form is being submitted, that every control had it
+is remembered until the next task; whether the form is being submitted is asked each time. What is left: a required Field mounted
+during a refused Save can show its error at once if a script checks the form in the next frame.
+
+The probe's `invalid` events are stopped at the window, or at the shadow root around the form, which they do not leave. A capturing
+`invalid` listener that the app added there earlier hears them.
+
+The bubble of Listbox and MultiSelect stays cancelled for a script too, because their validity is on a hidden element: an
+app's `reportValidity()` returns `false` and shows nothing for them. jsdom has no way to tell a script's check after a first
+attempt, so there it still counts as an attempt.
 
 A Field with no `Field.Error` mounted leaves the event alone: the platform shows its bubble and
 focuses the control, as before. Before hydration no listener exists, so the bubble is the

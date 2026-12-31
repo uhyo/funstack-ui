@@ -651,8 +651,8 @@ No announcement is built in. Toggling changes `aria-selected` on the element
   `ref` goes to the button; the validity element takes no props.
 
   **The browser's bubble is not shown** (the fallback of the B.16 check). The validity
-  element's `invalid` event is cancelled, and on a submission attempt (the element matches
-  `:user-invalid`; `checkValidity()` and `reportValidity()` move nothing) the Trigger is
+  element's `invalid` event is cancelled, and on a submission attempt (`isAttempt`, field-form.md
+  2.5; a script's `checkValidity()` and `reportValidity()` move nothing) the Trigger is
   focused through the Field's first-invalid collector (`focus-first-invalid.ts`), so with
   several invalid controls the first in document order still takes focus. The attempt is
   reported **once**: inside a Field with a `Field.Error` the Field's capture listener on the

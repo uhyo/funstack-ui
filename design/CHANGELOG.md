@@ -27970,3 +27970,39 @@ From arch-329's check. Changed: `components/tabs.md` 5.5 point 1.
 - Written down: a script's check can make untouched valid controls match `:user-valid`, and a window listener for `invalid` that the
   app added earlier hears the events of the test.
 - Rows for #349 with Tabs: `validate` refuses a value that the app set in a hidden panel, with the switch accepted and refused.
+
+## 2027-01-01: a Field acts on an `invalid` event of a submission only (#352)
+
+Changed: `components/field-form.md` decision 6 and 2.5. Found by the developer while building `components/tabs.md` 5.5
+point 1; the code is the same in the last release.
+
+- **The defect**, measured in Chromium and Firefox: after one refused submission, `form.checkValidity()` in an app's
+  `onInput` moved the focus to the invalid Field at every keystroke; typing "hello" into another field left `a=h`,
+  `b=ello`. Cause: `:user-invalid` was the test for "a submission attempt", and it stays true after the first one.
+- **The test** is the one Tabs has (`isSubmissionAttempt`), plus a flag for the library's own `reportValidity()` calls
+  (`reportAttempt`), which stand for an attempt that could not show its control.
+- **An app's own `reportValidity()`** now gets the platform's bubble and focus also after a first attempt. Before, the
+  Field took it over then (and left it to the platform before the first attempt), which no app could rely on. Breaking
+  for an app that did: it calls `checkValidity()` and focuses the control itself.
+- **Breaking for Listbox and MultiSelect**: an app's `reportValidity()` returns `false` and shows nothing for them, because their
+  bubble is always cancelled. After a first attempt it moved the focus before.
+- **Breaking for a check after an `await` in `onSubmit`** (a form with `noValidate`): it is a script's check: the errors show, and the focus does not move. A check in
+  the `submit` event itself is part of the submission. Check first, then `await`.
+- **Rejected**: treating an app's `reportValidity()` as an attempt. In the `invalid` event it cannot be told from
+  `checkValidity()`, and treating both as attempts is the defect.
+- **Built.** The submission check of #349 reports through `reportAttempt` as well.
+- **`isSubmissionAttempt` probes only if every control has user validity, the valid ones too.** Before, it asked the invalid ones only.
+  After an edit left one field `:user-invalid`, a script's check then marked all others, and their errors showed while the user typed in them.
+- **From the review**: in a shadow root the test is made at that root, because `invalid` does not leave it (every script's check there was
+  an attempt); a control named "elements" or "requestSubmit" no longer hides the members of the form that the test reads.
+- **A control mounted during an attempt**, from the page's own `invalid` handler, made the rest of that attempt look like a script's check:
+  with a Listbox or MultiSelect first, or a Field in a hidden panel, Save did nothing visible. Now the user validity is read at the first event, before the page's handlers.
+- **`isRendered`** goes on from the top of a shadow root to its host: a part with `display: contents` directly in one did not speak.
+- **jsdom** cannot tell the two apart after a first attempt; a script's check still moves the focus there.
+- **Cost** of a script's check after a refused submission, every Field invalid: about 0.5 ms with 10 Fields, 2 ms with 30, 15 ms with 100
+  (Chromium; Firefox about twice as much). Each invalid Field asks once.
+- Rows, in `script-check.browser.test.tsx` and as planned: the repro of #352 (the text stays in its field, no focus move, no announcement), with
+  `checkValidity()` on the form and on a control, from `onInput`, from a timer and from the submit button's own click
+  handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
+  focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
+  a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.

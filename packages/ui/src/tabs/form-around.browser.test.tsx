@@ -28,6 +28,7 @@ import { Checkbox } from "../checkbox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
+import { Listbox } from "../listbox/index.js";
 import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "../toast/index.js";
 import { Tabs } from "./index.js";
@@ -904,6 +905,63 @@ describe("a check or a submission by a script", () => {
     expect(byId("untouched").matches(":user-invalid")).toBe(false);
   });
 
+  it.each([false, true])("in a shadow root, noValidate: %s", async (noValidate) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    onCleanup(() => host.remove());
+    const root = host.attachShadow({ mode: "open" });
+    const container = root.appendChild(document.createElement("div"));
+    const get = <E extends HTMLElement = HTMLInputElement>(selector: string) =>
+      root.querySelector<E>(selector)!;
+    const shown = (name: string) => get(`[data-tab=${name}]`).getAttribute("aria-selected");
+    render(
+      <form
+        noValidate={noValidate}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (noValidate) event.currentTarget.checkValidity();
+        }}
+        onInput={(event) => void event.currentTarget.checkValidity()}
+      >
+        <Tabs.Root defaultValue="A">
+          <Tabs.List aria-label="t">
+            {["A", "B"].map((name) => (
+              <Tabs.Tab key={name} value={name} data-tab={name}>
+                {name}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+          <Tabs.Panel value="A">
+            <input name="a" />
+            <Checkbox name="c" aria-label="c" />
+          </Tabs.Panel>
+          <Tabs.Panel value="B" keepMounted>
+            <input name="b" required />
+          </Tabs.Panel>
+        </Tabs.Root>
+        {save}
+        <button type="button" onClick={(event) => event.currentTarget.form!.checkValidity()} />
+      </form>,
+      { container },
+    );
+    await sleep(50);
+    for (let round = 0; round < 2; round++) {
+      await user.click(get("button[type=submit]"));
+      await expect.poll(() => shown("B")).toBe("true");
+      await expect.poll(() => root.activeElement).toBe(get("[name=b]"));
+      await user.click(get("[data-tab=A]"));
+      await expect.poll(() => get("[name=a]").checkVisibility()).toBe(true);
+      await user.click(get("[name=a]"));
+      await user.keyboard("hi");
+      await user.click(get("button[type=button]:not([role])"));
+      await sleep(50);
+      expect(shown("A")).toBe("true");
+      await user.click(get("[name=c]"));
+      await sleep(50);
+      expect(shown("A")).toBe("true");
+    }
+    expect([get("[name=a]").value, get("[name=b]").value]).toEqual(["hihi", ""]);
+  });
+
   it("the page hears the `invalid` events of its own check only", async () => {
     render(<Checked on={() => {}} />);
     await refused();
@@ -1544,5 +1602,134 @@ describe("a hidden panel throws for the next record", () => {
     setId(2);
     await expect.poll(() => byId("failed")?.checkVisibility()).toBe(true);
     expect(document.querySelector("form")).toBeNull();
+  });
+});
+
+// The page's own handler of the first `invalid` event mounts a control before the others hear theirs.
+describe("a control that is mounted while the form is validated", () => {
+  const first = {
+    "onInvalidCapture of the form": "form",
+    "onInvalid of a plain input": "input",
+  } as const;
+  const ways = {
+    "a click": () => user.click(screen.getByRole("button", { name: "Save" })),
+    Enter: async () => {
+      byId("text").focus();
+      await user.keyboard("{Enter}");
+    },
+    "requestSubmit()": () => user.click(byId("other")),
+  };
+  const cases = Object.keys(first).flatMap((who) => Object.keys(ways).map((way) => [who, way]));
+
+  function Mounting({ who, children }: { readonly who: string; readonly children: ReactNode }) {
+    const [mounted, setMounted] = useState(false);
+    const mount = () => flushSync(() => setMounted(true));
+    const by = first[who as keyof typeof first];
+    return (
+      <form
+        onInvalidCapture={by === "form" ? mount : undefined}
+        onInput={(event) => void event.currentTarget.checkValidity()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          posts.push({});
+        }}
+      >
+        {mounted && <input name="new" data-testid="new" />}
+        {by === "input" && (
+          <input
+            name="plain"
+            required
+            onInvalid={(event) => {
+              event.preventDefault();
+              mount();
+            }}
+          />
+        )}
+        <input name="text" data-testid="text" />
+        {children}
+        {save}
+        <button
+          type="button"
+          data-testid="other"
+          onClick={(event) => event.currentTarget.form!.requestSubmit()}
+        />
+      </form>
+    );
+  }
+
+  it.each(cases)("%s, a Listbox, %s", async (who, way) => {
+    render(
+      <Mounting who={who!}>
+        <Field.Root name="b" required>
+          <Listbox.Root>
+            <Listbox.List data-testid="list">
+              <Listbox.Option value="1">One</Listbox.Option>
+            </Listbox.List>
+          </Listbox.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Mounting>,
+    );
+    await sleep(50);
+    await ways[way as keyof typeof ways]();
+    await expect.poll(() => byId("list").contains(document.activeElement)).toBe(true);
+    expect(byId("new")).not.toBeNull();
+    expect(byId("error").textContent).not.toBe("");
+    // The check in `onInput` right after it is a script's.
+    await user.click(byId("text"));
+    await user.keyboard("hello");
+    await sleep(50);
+    expect(byId("text").value).toBe("hello");
+    expect(document.activeElement).toBe(byId("text"));
+    expect(posts).toEqual([]);
+  });
+
+  it.each(Object.keys(ways))(
+    "onInvalidCapture of the form, a Field in a hidden panel, %s",
+    async (way) => {
+      render(
+        <Mounting who="onInvalidCapture of the form">
+          <Tabs.Root defaultValue="A">
+            <Tabs.List aria-label="t">
+              <Tabs.Tab value="A">A</Tabs.Tab>
+              <Tabs.Tab value="B">B</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="A">A</Tabs.Panel>
+            <Tabs.Panel value="B" keepMounted>
+              <Field.Root name="b" required>
+                <Field.Control data-testid="b" />
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            </Tabs.Panel>
+          </Tabs.Root>
+        </Mounting>,
+      );
+      await sleep(50);
+      await ways[way as keyof typeof ways]();
+      await expect.poll(() => selected("B")).toBe(true);
+      await expect.poll(() => document.activeElement).toBe(byId("b"));
+      expect(byId("error").textContent).not.toBe("");
+      expect(posts).toEqual([]);
+    },
+  );
+
+  it("a check in the task of a refused submission is a script's", async () => {
+    render(
+      <Mounting who="onInvalidCapture of the form">
+        <Field.Root name="b" required>
+          <Field.Control data-testid="b" />
+          <Field.Error />
+        </Field.Root>
+      </Mounting>,
+    );
+    await sleep(50);
+    byId("text").focus();
+    const results: boolean[] = [];
+    const last = (event: Event) => void results.push(event.defaultPrevented);
+    byId("b").addEventListener("invalid", last);
+    form().requestSubmit();
+    form().checkValidity();
+    byId("b").removeEventListener("invalid", last);
+    expect(results).toEqual([true, false]);
   });
 });

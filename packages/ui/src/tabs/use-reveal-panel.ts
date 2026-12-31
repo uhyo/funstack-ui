@@ -1,6 +1,11 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { invalidControls, isSubmissionAttempt } from "../internal/form/submission-attempt.js";
+import {
+  invalidControls,
+  isSubmissionAttempt,
+  reportAttempt,
+  watchSubmissions,
+} from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -36,7 +41,7 @@ function isEditing(doc: Document): boolean {
 function reportOnScreen({ form }: HTMLInputElement): void {
   if (form == null) return;
   for (const control of invalidControls(form)) {
-    if (isRendered(control)) return void control.reportValidity();
+    if (isRendered(control)) return reportAttempt(control);
   }
 }
 
@@ -87,7 +92,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       const wanted = (): boolean =>
         form != null &&
         invalidControls(form).next().value === control &&
-        (input.last() === "press" || !isEditing(form.ownerDocument)) &&
+        (input.last() === "press" || !isEditing(control.ownerDocument)) &&
         isSubmissionAttempt(form);
       const focused = control.ownerDocument.activeElement;
       const edits = input.edits();
@@ -95,7 +100,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       const answered = (shown: boolean): void => {
         // The user went on typing while the action ran or the panel loaded: the tab is enough.
         if (input.edits() !== edits) return;
-        if (shown) control.reportValidity();
+        if (shown) reportAttempt(control);
         // Not when the user has moved on meanwhile: the answer can take as long as the action.
         else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
       };
@@ -103,9 +108,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
+    const unwatch = watchSubmissions(root);
     return () => {
       stop();
       input.release();
+      unwatch();
       root.removeEventListener("invalid", onInvalid, true);
       request.current = null;
     };

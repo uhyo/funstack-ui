@@ -573,12 +573,11 @@ control inside one of its hidden panels:
      a submission inside a submission does nothing, its validation included. So the listener
      calls `requestSubmit()`; if that validates again, nothing was being submitted
      (`isSubmissionAttempt`). The call cannot submit, because a control is invalid; its `invalid`
-     events are stopped at the window; and it is made only when every invalid control matches
-     `:user-invalid` already, so it marks no invalid field that the user has not touched.
-     Two effects are visible to the app. If no submission was tried yet, and the user's edits have
-     made every invalid control match `:user-invalid`, a script's check makes valid controls that
-     the user has not touched match `:user-valid`, which the app's CSS can show. And a capturing
-     `invalid` listener on the window that the app added before the call hears its events.
+     events are stopped at the window, or at the shadow root around the form, which they do not leave; and it
+     is made only when every control, a valid one too, has its user validity already (`:user-valid` or
+     `:user-invalid`), so it marks no field that the user has not touched. One effect is visible to the app:
+     a capturing `invalid` listener on that window or shadow root that the app added before the call hears its events.
+     A check in the form's own `submit` event is a submission too (`noValidate`, `field-form.md` 2.5).
    - **The user is not editing.** The submission belongs to a click, Enter or a shortcut with Ctrl or
      Cmd in the same task, or the focus is not in a control. Any other key is typing. An autosave that calls `requestSubmit()` in or after a
      `keydown`, `input` or `change` of the typing opens no tab while the user edits: the next press of Save does.

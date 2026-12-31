@@ -25,6 +25,7 @@ import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
+import { isAttempt, watchSubmissions } from "../internal/form/submission-attempt.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
@@ -543,12 +544,12 @@ export function FieldRoot({
     const onBlur = () => refresh();
     const onInvalid = (event: Event) => {
       const target = event.target as ValidatableElement;
-      // A submission attempt sets user validity before validating; `checkValidity()` and
-      // `reportValidity()` do not (design 2.5). The fallback cannot tell them apart.
-      const attempt = supportsUserInvalid() ? target.matches(":user-invalid") : true;
+      // Not for a script's `checkValidity()` or `reportValidity()` (design 2.5), which can come while
+      // the user types in another field. Asked last: it validates the form again.
+      const attempt = errorCount.current > 0 && !latest.current.readOnly && isAttempt(target);
       if (!supportsUserInvalid()) attempted.current = true;
       // A read-only control is skipped by the first-invalid focus (conventions 3.6.1 rule 5).
-      if (attempt && errorCount.current > 0 && !latest.current.readOnly) {
+      if (attempt) {
         event.preventDefault();
         const messages = refresh();
         collectInvalid(focusTargetOf(element), messages.join(" "), target);
@@ -560,6 +561,7 @@ export function FieldRoot({
     element.addEventListener("change", onEdit, true);
     element.addEventListener("focusout", onBlur, true);
     element.addEventListener("invalid", onInvalid, true);
+    const unwatch = watchSubmissions(element);
     // A control that cannot validate itself and keeps its validity on an element outside it
     // (MultiSelect's Trigger and its hidden validity `<select>`, multi-select.md B.10): the
     // `invalid` fires there. NumberField's surface validates itself (its hidden input's `invalid`
@@ -573,6 +575,7 @@ export function FieldRoot({
       element.removeEventListener("change", onEdit, true);
       element.removeEventListener("focusout", onBlur, true);
       element.removeEventListener("invalid", onInvalid, true);
+      unwatch();
       if (listenOutside) outside.removeEventListener("invalid", onInvalid, true);
     };
   }, [element, control, refresh, refreshAfterEdit, latest, errorCount]);
