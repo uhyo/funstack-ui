@@ -28,6 +28,7 @@ import {
 import { callAction, failureOf, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
+import { isActionPending } from "./pending-actions.js";
 import { useConnected } from "./use-connected.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { usePatches } from "./use-patches.js";
@@ -756,7 +757,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         inFlight.current = inFlight.current.filter(({ id }) => id !== change.id);
         change.settled = true;
         // Ordinary, so that the end of `pending` does not wait for the other action.
-        if (takesEventPath()) setTypeTick((tick) => tick + 1);
+        if (isActionPending()) afterScope(() => setTypeTick((tick) => tick + 1));
         if (holding) release(change);
       };
       inFlight.current = [...inFlight.current, change];
@@ -835,8 +836,10 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         inFlight.current.some(({ id }) => id !== change.id) || !takesEventPath();
       const writeLater = (): void => {
         if (isControlled) {
-          // The parent has set its state after its `await`, or in a transition that React holds.
-          if (takesEventPath()) {
+          // The parent has set its state after its `await`, or in a transition that React holds. Not
+          // `takesEventPath()`: with no action to ask (a Slider without `valueCommitAction`) this
+          // runs in the scope of the dispatch, whose transition is held all the same.
+          if (isActionPending()) {
             change.request = { from: props.current.committed, state: "open" };
           }
           return;

@@ -27521,6 +27521,11 @@ the new panel was dimmed until the save ended (1.3 s of a 1.5 s save, Chromium a
   value on screen is the parent's.
 - **TagGroup: a failed removal shows the tag again at once** while something else is pending. It was left out of the entry "every failed change is undone at
   once". With nothing else pending it still comes back in the transition, so the app's boundary animates it.
+- **TagGroup: a removed tag that the app puts back (Undo) shows at once** after the removal's action has settled, also during another action.
+  Before, it stayed hidden until that ended. The sign is a new mount of the `Tag`: without one the library cannot tell a tag that the app
+  keeps from one whose removal React still holds, so such a tag stays hidden as before.
+- **A controlled Slider or NumberField with only `valueChangeAction`** ends its pending with the parent's update too. Its commit asks
+  nobody and so runs in the scope of the transition; the request is recorded whenever an action is pending, not by the event-path test.
 - **A kept text** becomes the field's draft at once while another action is pending, not when that ends.
 - A controlled value that the parent changes again after the answer shows, also while another action is pending; the settled change covered it.
 

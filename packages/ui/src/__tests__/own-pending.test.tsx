@@ -13,9 +13,11 @@ import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { NumberField } from "../number-field/index.js";
 import { TagGroup } from "../tag-group/index.js";
+import { Slider } from "../slider/index.js";
 import { Tabs } from "../tabs/index.js";
 import { Toggle } from "../toggle/index.js";
 import { onCleanup } from "./cleanups.js";
+import { Parts, press, thumbInput } from "./drivers/slider.js";
 import { deferred, flushTasks } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
 
@@ -475,3 +477,160 @@ it.each(["useActionState", "useState"] as const)(
     expect(screen.getByLabelText("Name")).toHaveFocus();
   },
 );
+
+describe.each(["Slider", "NumberField"] as const)(
+  "a controlled %s that takes only the steps",
+  (kind) => {
+    const start = async (parent: "plain" | "transition" | "refuses") => {
+      const app = await setup(({ action }) => {
+        const [value, setValue] = useState(5);
+        const step = async (next: number | null) => {
+          await action(next);
+          if (parent === "plain") setValue(next!);
+          if (parent === "transition") startTransition(() => setValue(next!));
+        };
+        return kind === "Slider" ? (
+          <Slider.Root data-testid="root" value={value} valueChangeAction={step}>
+            <Parts count={1} />
+          </Slider.Root>
+        ) : (
+          <NumberField.Root data-testid="root" value={value} valueChangeAction={step}>
+            <NumberField.Input aria-label="N" />
+          </NumberField.Root>
+        );
+      });
+      const input = () =>
+        kind === "Slider" ? thumbInput() : screen.getByLabelText<HTMLInputElement>("N");
+      const look = () =>
+        `${input().value}${screen.getByTestId("root").hasAttribute("data-pending") ? " pending" : ""}`;
+      const change = () =>
+        app.settle(() => {
+          if (kind === "Slider") press(input(), 6);
+          else fireEvent.keyDown(input(), { key: "ArrowUp" });
+        });
+      return { ...app, look, change };
+    };
+
+    it("is pending until the parent has the value, not until the save ends", async () => {
+      const app = await start("plain");
+      await app.change();
+      expect(app.look()).toBe("6 pending");
+      await app.answer(0);
+      expect(app.saving()).toBe(true);
+      expect(app.look()).toBe("6");
+      await app.end();
+      expect(app.look()).toBe("6");
+    });
+
+    it("waits for a parent that sets it in a transition", async () => {
+      const app = await start("transition");
+      await app.change();
+      await app.answer(0);
+      expect(app.saving()).toBe(true);
+      expect(app.look()).toBe("6 pending");
+      await app.end();
+      expect(app.look()).toBe("6");
+    });
+
+    it("is pending during its own step, whichever ends first, and shows a refusal", async () => {
+      const app = await start("refuses");
+      await app.end();
+      await app.change();
+      expect(app.look()).toBe("6 pending");
+      await app.answer(0);
+      expect(app.look()).toBe("5");
+    });
+
+    it("with nothing else pending: its own step does not end it early", async () => {
+      const app = await start("plain");
+      await app.end();
+      await app.change();
+      expect(app.look()).toBe("6 pending");
+      await app.answer(0);
+      expect(app.look()).toBe("6");
+    });
+
+    it("the save ends during the step: pending until the step is done", async () => {
+      const app = await start("plain");
+      await app.change();
+      await app.end();
+      expect(app.look()).toBe("6 pending");
+      await app.answer(0);
+      expect(app.look()).toBe("6");
+    });
+  },
+);
+
+describe("a TagGroup whose app puts a removed tag back during the save", () => {
+  function start(parent: "plain" | "transition" | "before") {
+    return setup(({ action }) => {
+      const [tags, setTags] = useState(["x", "y"]);
+      const without = () => setTags((prev) => prev.filter((tag) => tag !== "x"));
+      return (
+        <>
+          <TagGroup.Root
+            removeAction={async (value) => {
+              if (parent === "before") without();
+              await action(value);
+              if (parent === "plain") without();
+              if (parent === "transition") startTransition(without);
+            }}
+          >
+            <TagGroup.List aria-label="T">
+              {tags.map((tag) => (
+                <TagGroup.Tag key={tag} value={tag}>
+                  {tag}
+                  <TagGroup.Remove>{`Remove ${tag}`}</TagGroup.Remove>
+                </TagGroup.Tag>
+              ))}
+            </TagGroup.List>
+          </TagGroup.Root>
+          <button onClick={() => setTags(["x", "y"])}>Undo</button>
+        </>
+      );
+    });
+  }
+
+  it("it shows at once, and can be removed again", async () => {
+    const app = await start("plain");
+    await app.click("Remove x");
+    await app.answer(0);
+    expect(screen.queryByText("Remove x")).toBeNull();
+    await app.click("Undo");
+    expect(app.saving()).toBe(true);
+    expect(screen.getByText("Remove x")).toBeInTheDocument();
+    await app.click("Remove x");
+    expect(app.calls).toHaveLength(2);
+    expect(screen.queryByText("Remove x")).toBeNull();
+    await app.answer(1);
+    await app.end();
+    expect(screen.queryByText("Remove x")).toBeNull();
+  });
+
+  it("put back while its own action runs: it shows when that has settled", async () => {
+    const app = await start("before");
+    await app.click("Remove x");
+    await app.click("Undo");
+    expect(screen.queryByText("Remove x")).toBeNull();
+    await app.answer(0);
+    expect(app.saving()).toBe(true);
+    expect(screen.getByText("Remove x")).toBeInTheDocument();
+    await app.end();
+    expect(screen.getByText("Remove x")).toBeInTheDocument();
+  });
+
+  it("a tag that the app removes in a transition does not flash", async () => {
+    const app = await start("transition");
+    await app.click("Remove x");
+    const seen: boolean[] = [];
+    const observer = new MutationObserver(() => seen.push(screen.queryByText("Remove x") !== null));
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    onCleanup(() => observer.disconnect());
+    await app.answer(0);
+    expect(app.saving()).toBe(true);
+    await app.end();
+    observer.disconnect();
+    expect(seen).not.toContain(true);
+    expect(screen.queryByText("Remove x")).toBeNull();
+  });
+});

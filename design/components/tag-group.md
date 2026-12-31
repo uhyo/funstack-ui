@@ -164,6 +164,9 @@ While a value is in the removing set its `Tag` renders nothing. So:
   setter in the action's transition, a Server Function that revalidates). If the consumer still
   renders the Tag, it shows again: the library does not own the list, exactly as a controlled
   parent that does not adopt a value (conventions 3.1).
+- **While another action is pending** React holds the end of the transition, and the tag stays hidden after a success: the app's own
+  update may be held as well, and the tag must not flash before it. A `Tag` with the value that mounts after the press shows that the app
+  has put the tag back (Undo): it shows as soon as the removal's action has settled.
 - **The action rejects.** The tag shows again, in its place, with its content remounted. The
   error is routed as every action's (conventions 2.4): every removal's error goes to the
   app's `ActionErrorProvider`, and `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
