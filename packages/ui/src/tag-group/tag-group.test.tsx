@@ -458,8 +458,9 @@ describe("TagGroup (jsdom)", () => {
       await user.click(rm("docs"));
       expect(shown()).toEqual(["ui"]);
       await act(async () => waits.get("bug")!.resolve(false));
-      // React holds the tag that comes back until the last removal has settled (tag-group.md 3).
-      expect(shown()).toEqual(["ui"]);
+      // At once, not when the last removal has settled (tag-group.md 3).
+      expect(shown()).toEqual(["bug", "ui"]);
+      expect(list()).toHaveAttribute("data-pending");
       await act(async () => waits.get("docs")!.resolve(true));
       expect(shown()).toEqual(["bug", "ui"]);
       expectNotPending(list());

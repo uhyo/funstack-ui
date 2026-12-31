@@ -55,9 +55,10 @@ export interface KeepDraftRecord {
 }
 
 /**
- * The promises `chainAction` returned: their action is counted already, by the call inside. A wrapper of the library around the consumer's action is itself called
- * through `callAction`; counting its promise too would keep the count up while the wrapper goes on
- * with a request of its own (the close after a checkable Menu item).
+ * The promises `chainAction` returned: their action is counted already, by the call inside. A
+ * wrapper of the library around the consumer's action is itself called through `callAction`;
+ * counting its promise too would keep the count up while the wrapper goes on with a request of its
+ * own.
  */
 const counted = new WeakSet<object>();
 

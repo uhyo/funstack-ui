@@ -472,7 +472,8 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
 });
 
 // #329: only an unrelated action does not hold a close. The part's own awaited action still comes
-// first: the popup stays open until it succeeds, and stays open when it fails.
+// first: the popup stays open until it succeeds, and stays open when it fails. A menu is the
+// exception: it closes at the choice, whatever the action does (menu.md 2.3).
 describe("#329: a part's own action comes before its close, with openChangeAction={setOpen}", () => {
   type Part = "Dialog.Close" | "AlertDialog.Action" | "Menu.Item";
   let own: { resolve: () => void; reject: (error: Error) => void };
@@ -527,7 +528,11 @@ describe("#329: a part's own action comes before its close, with openChangeActio
     for (const elsewhere of ["nothing else pending", "a save pending elsewhere"] as const) {
       const saving = elsewhere === "a save pending elsewhere";
       for (const outcome of ["succeeds", "fails"] as const) {
-        it(`${part}, ${elsewhere}: open while its action runs, ${outcome === "succeeds" ? "closed" : "still open"} when it ${outcome}`, async () => {
+        const name =
+          part === "Menu.Item"
+            ? `closed while its action runs, and still closed when it ${outcome}`
+            : `open while its action runs, ${outcome === "succeeds" ? "closed" : "still open"} when it ${outcome}`;
+        it(`${part}, ${elsewhere}: ${name}`, async () => {
           leaveActEnvironment();
           const reported = vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
           const view = render(<OwnActionScene part={part} />);
@@ -538,9 +543,19 @@ describe("#329: a part's own action comes before its close, with openChangeActio
           await sleep(50);
           $("close")!.click();
           onCleanup(() => own.resolve());
-          expect(await holds(isOpen, 400)).toBe(true);
+          if (part === "Menu.Item") {
+            expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
+            expect(await holds(() => !isOpen(), 300)).toBe(true);
+          } else {
+            expect(await holds(isOpen, 400)).toBe(true);
+          }
           expect($("close")).toHaveAttribute("data-pending", "");
-          if (outcome === "succeeds") {
+          if (part === "Menu.Item") {
+            if (outcome === "succeeds") own.resolve();
+            else own.reject(new Error("the action failed"));
+            expect(await holds(() => !isOpen(), 300)).toBe(true);
+            expect(reported).toHaveBeenCalledTimes(outcome === "succeeds" ? 0 : 1);
+          } else if (outcome === "succeeds") {
             own.resolve();
             expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
           } else {
@@ -550,7 +565,9 @@ describe("#329: a part's own action comes before its close, with openChangeActio
           }
           expect(savePending()).toBe(saving);
           if (saving) await settleSave();
-          expect(await holds(() => isOpen() === (outcome === "fails"), 200)).toBe(true);
+          expect(
+            await holds(() => isOpen() === (outcome === "fails" && part !== "Menu.Item"), 200),
+          ).toBe(true);
           view.unmount();
         });
       }

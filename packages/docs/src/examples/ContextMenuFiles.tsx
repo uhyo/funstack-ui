@@ -18,8 +18,8 @@ const initialFiles: readonly File[] = [
 // One Menu.Root per row with two ways in: the "⋯" button opens the menu anchored below it, a
 // right-click anywhere on the row (or Shift+F10 on the button, or a long-press on touch) opens
 // the same menu at the pointer. The button is also the required alternate path: a context menu
-// is never the only way to an action. Archive is a fake 1.2 s server call: the item shows
-// "Archiving…" (data-pending) and the menu closes when it settles.
+// is never the only way to an action. Archive is a fake 1.2 s server call: the menu closes at once,
+// and the button shows data-pending until the call has settled.
 export function ContextMenuFiles() {
   const [files, setFiles] = useState(initialFiles);
   const [log, setLog] = useState("Right-click a row, or use its ⋯ button.");

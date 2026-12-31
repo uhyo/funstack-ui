@@ -53,8 +53,9 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   A component that wraps the consumer's action passes `undefined` when the owner is
   uncontrolled and the consumer passed none (conventions 2.3, "Action prop means the
   consumer's"): Combobox's value, the commit of Slider and NumberField (`useStepCommit`),
-  Menu's `CheckboxItem` and `RadioGroup`. What the wrapper did after the action (the close of
-  `closeOnActivate`) the part then does directly in the event, after the dispatch. **A wrapper
+  Menu's `CheckboxItem` and `RadioGroup` (whose wrapper tells the menu of the promise, menu.md 2.3
+  rule 3). What a wrapper did after the action the part then does directly in the event, after the
+  dispatch. **A wrapper
   must stay synchronous when the consumer's action is**: an `async` wrapper would return a
   promise for every call and put a synchronous action on the awaited branch of the event
   path. A wrapper returns a promise only when the inner call did: `chainAction` (`call-action.ts`)
@@ -77,9 +78,13 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   at its end, so the old value comes back on screen, until whatever that transition loads next has
   arrived, and the next change is made on it. `hold` therefore keeps the patch in a state of
   the same transition as well, and `release`, in the task of the write, takes it out: a render without
-  the write shows the patch. While a patch is `held` its owner is pending. The pending state of
-  `useTransition` ends early in the same render: `useActionTrigger` and `Form.Root` use
-  `useOwnTransition` (`use-own-transition.ts`), which counts the runs in the same way. A step of
+  the write shows the patch. The pending state of
+  `useTransition` ends early in the same render, and late while another action is pending, so none of the hooks reads it.
+  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run.
+- **`pending`** (conventions 2.3 item 5) is computed from the patches: one whose call has not settled (`settled`, set where the change
+  leaves `inFlight`), one that shows and is not written, or an unanswered request; or `deferred` lags. When a call settles
+  and `takesEventPath()` is true, the end is an ordinary update: a controlled change becomes a `request`, as one
+  whose action returned no promise, and a run is marked `over`. Otherwise it comes with the transition, as the value does. A step of
   Slider or NumberField is shown while its call is pending, so for them this is the value.
 - **Turns** (conventions 2.5): one module of `internal/action/` keeps, per owner, whether a
   call is unsettled and which dispatches wait (`"newest"`: a new one replaces the waiting one,
@@ -251,7 +256,7 @@ a bare `action` and its own transition but no state (`Button`, `Dialog.Close`, `
 `internal/action/use-step-commit.ts`):
 
 ```ts
-const { pending, awaiting, run, ignoresNow } = useActionTrigger({ openGeneration, ignoreWhilePending, turns }); // all optional
+const { pending, awaiting, run, ignoresNow } = useActionTrigger({ openGeneration, ignoreWhilePending, target, turns }); // all optional
 const started = run(() => action(details), () => close());   // `then` runs once `work` resolved, after its `await`
 if (!started) event.preventDefault();                        // ignored while pending (2.5.1)
 ```
@@ -270,12 +275,14 @@ if (!started) event.preventDefault();                        // ignored while pe
 - `ignoreWhilePending` (default `false`: the hook's baseline is React's): `run` returns
   `false` and starts nothing while a promise that `work` returned is unsettled, judged by the
   hook's synchronous counter of such promises alone, not by a render value (2.5.1). A `work`
-  that returned no promise is never counted, whatever its transition is still loading. The
+  that returned no promise is never counted, whatever its transition is still loading. With
+  `target`, only an unsettled run for the same target counts: an item of a context menu (menu.md
+  2.3 rule 5). The
   hook also returns `awaiting`, an urgent state that is true while that counter is not zero
   (written in the event, after the transition callback returned (`afterScope`), where a
   `setState` is an ordinary update, and when the last promise settles); `aria-disabled` reads it. The option is internal; the
   public surface is the part's `whilePending` prop. The four kinds of part that have the prop
-  go through `usePureTrigger({ whilePending, openGeneration? })`
+  go through `usePureTrigger({ whilePending, openGeneration?, target? })`
   (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? "ignore") === "ignore"`
   per render, cancels an ignored activation (`runActivation`) and returns the owned pending
   keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). The continuous controls
@@ -484,6 +491,8 @@ packages/ui/src/internal/
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
+  editable-target.ts      # isEditableTarget(target): the user edits text in it (context-menu.md 2.3, conventions 3.9.20); directive-free
+  key-repeat.ts           # cancelKeyRepeat(event): the repeats of a held Enter or Space on a Trigger or Close (conventions 3.9.20); directive-free
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free

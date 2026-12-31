@@ -51,6 +51,13 @@ export interface UsePopoverPopupOptions {
     | undefined;
   /** The consumer's `keepMounted`: `renderContent` keeps the children in an `<Activity>`. */
   readonly keepMounted?: boolean | undefined;
+  /**
+   * Menu, while an item's action is unsettled (design/components/menu.md 2.3 rule 4): a closed
+   * popup keeps its children as they are, `keepMounted` or not. Not in a hidden `<Activity>`: React
+   * does not reveal a component whose async transition is pending until that has ended, so the
+   * menu would not open again during the action.
+   */
+  readonly keepContent?: boolean | undefined;
   /** The consumer's `transition`; decides how a library-driven close keeps its content (4.4). */
   readonly transition: ViewTransitionClass | undefined;
   /**
@@ -789,7 +796,13 @@ export function usePopoverPopup(
   const visible = ctx.deferred || exit.held;
   const renderContent = (children: () => ReactNode): ReactNode =>
     renderOverlayContent(
-      { isLibrary, keepMounted: options.keepMounted, visible, wrapContent, layer },
+      {
+        isLibrary,
+        keepMounted: options.keepMounted,
+        visible: visible || options.keepContent === true,
+        wrapContent,
+        layer,
+      },
       children,
     );
   return { setElement, visible, renderContent, reshow };

@@ -29,6 +29,7 @@
 
 .demo-menubar-trigger[data-pending] {
   cursor: progress;
+  opacity: 0.6;
 }
 
 .demo-menubar-trigger[aria-disabled="true"] {

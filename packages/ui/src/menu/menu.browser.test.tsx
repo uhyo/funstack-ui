@@ -994,7 +994,7 @@ describe("Menu (browser)", () => {
       await expectInvokerExpanded(trigger(), popup(), true);
     });
 
-    it("closeOnActivate closes after the change action", async () => {
+    it("closeOnActivate closes at the activation; the item is pending when opened again", async () => {
       let resolve!: () => void;
       render(
         <Basic>
@@ -1009,11 +1009,16 @@ describe("Menu (browser)", () => {
       );
       await openWithKeyboard();
       await user.keyboard(" ");
-      expect(isOpen()).toBe(true);
-      expect(item("dense")).toHaveAttribute("data-pending", "");
-      await act(async () => resolve());
       await settle(() => expect(isOpen()).toBe(false));
       expect(trigger()).toHaveFocus();
+      expect(trigger()).toHaveAttribute("data-pending", "");
+      await openWithKeyboard();
+      expect(item("dense")).toHaveAttribute("data-pending", "");
+      expect(item("dense")).toHaveAttribute("aria-checked", "true");
+      await act(async () => resolve());
+      await settle(() => expect(item("dense")).not.toHaveAttribute("data-pending"));
+      expect(item("dense")).toHaveAttribute("aria-checked", "true");
+      expect(isOpen()).toBe(true);
     });
   });
 

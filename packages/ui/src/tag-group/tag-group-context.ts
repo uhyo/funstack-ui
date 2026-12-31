@@ -69,6 +69,8 @@ export interface TagGroupContextValue {
    * dispatches; does nothing while disabled or without a `removeAction`.
    */
   readonly remove: (value: string, event: Event) => void;
+  /** Stable: the app has rendered a new Tag with `value`, which is hidden if it is being removed. */
+  readonly tagMounted: (value: string) => void;
 }
 
 export const TagGroupContext = createContext<TagGroupContextValue | null>(null);

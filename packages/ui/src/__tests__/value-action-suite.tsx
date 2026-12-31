@@ -660,8 +660,8 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
         await driver.gesture(setupUser(), 0);
         driver.expectShown(values[1]);
         const written = path === "event" && mode === "uncontrolled";
-        // An item is pending until its change is committed, a Root until the transition has ended.
-        if (!written) expectAllPending(0);
+        if (written) expectNonePending(0);
+        else expectAllPending(0);
         expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
         expect(screen.getByTestId("suspender").textContent).toBe(format(values[0]));
         // The content loads from a transition of the app. While another action is pending the
@@ -922,7 +922,7 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
 
     renderBoth("awaited path (with an action prop)", (mode) => {
       const written = path === "event" && mode === "uncontrolled";
-      it(`the gesture shows optimistically and is pending until the unrelated action settles${written ? "; the value is written at once" : ""}`, async () => {
+      it(`the gesture shows optimistically, ${written ? "is written at once and is not pending" : "and is pending until the unrelated action settles"}`, async () => {
         const user = setupUser();
         unrelatedWork = deferred();
         const action = vi.fn();
@@ -937,8 +937,8 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
         expect(action).toHaveBeenCalledTimes(1);
         driver.expectShown(values[1]);
         driver.expectCommitted?.(values[written ? 1 : 0]);
-        // An item is pending until its change is committed, a Root until the transition has ended.
-        if (!written) expectAllPending(0);
+        if (written) expectNonePending(0);
+        else expectAllPending(0);
         await act(async () => unrelated.resolve());
         driver.expectShown(values[1]);
         expectCommittedValue(values[1]);

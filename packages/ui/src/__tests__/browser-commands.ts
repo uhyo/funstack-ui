@@ -12,6 +12,7 @@ declare module "vitest" {
 declare module "vitest/browser" {
   interface BrowserCommands {
     emulateReducedMotion: (reduce: boolean) => Promise<void>;
+    key: (action: "down" | "up", key: string) => Promise<void>;
     mouse: (
       action: "move" | "down" | "up" | "click" | "dblclick",
       x: number,
@@ -48,6 +49,24 @@ export function toPagePoint(x: number, y: number): { x: number; y: number } {
     win = win.parent;
   }
   return { x: px, y: py };
+}
+
+/** The key that `holdKey` left down. */
+let heldKey: string | null = null;
+
+/** Presses `key` and keeps it down; again, `times` repeats of it (`event.repeat`). */
+export async function holdKey(key: string, times = 1): Promise<void> {
+  if (heldKey !== null && heldKey !== key) await releaseKey();
+  heldKey = key;
+  for (let i = 0; i < times; i++) await commands.key("down", key);
+}
+
+/** Releases the key that `holdKey` left down, if there is one. */
+export async function releaseKey(): Promise<void> {
+  if (heldKey === null) return;
+  const key = heldKey;
+  heldKey = null;
+  await commands.key("up", key);
 }
 
 type Button = "left" | "right" | "middle";

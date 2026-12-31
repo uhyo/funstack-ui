@@ -27502,6 +27502,162 @@ waits for the unrelated action" (uncontrolled), in `overlay-event-log-suite.tsx`
 `dialog-form.test.tsx` the re-open while a Form saves (uncontrolled). `turns-model.test.tsx` checks the committed
 value too. New: `late-write.test.tsx`, `late-write.browser.test.tsx`.
 
+## 2026-12-31: a menu closes at the choice (trial 13 row 30)
+
+Accepted by the user. Changed: `components/menu.md` decisions 3 and 12, 2.2, 2.3 (rewritten), 3.1, 3.4, 4, 10 (walkthroughs
+2, 3, 4, 11), 11.1; `components/menubar.md` walkthrough 3; `components/context-menu.md` 4.3, 5; conventions 2.3, 2.4, 2.5.1,
+3.4, 4.3. Proposal and measurements: `memo/architect/gaps-notes.md`; prototype on `dev/gaps` (`zz-gaps-menu`,
+`zz-gaps-menu2` browser tests, Chromium and Firefox).
+
+- **Breaking: `Menu.Item`, and a checkable item with `closeOnActivate`, close the menu at the activation.** Before, the menu
+  stayed open until the action resolved, and stayed open when it rejected. Measured with a 1-second action: the menu was
+  open with focus inside at 300 ms, and a press outside was spent on dismissing it. Now the menu closes in the event, focus
+  is on the Trigger, and a rejection is reported with the menu closed. To keep the old flow: `closeOnActivate={false}` and
+  a controlled `open` closed from the action.
+- **Breaking: `Menu.Root`'s `state.pending` and the Trigger's `data-pending` are true while an item's action is
+  unsettled**, not only for an open or close in flight.
+- **Breaking: a closed `Menu.Popup` keeps its content mounted, hidden, while an item's action is unsettled**, whatever
+  `keepMounted` says. Effects in the content are cleaned up at the close as with `keepMounted`; the unmount comes later.
+- **The guard is the item's own state, kept by keeping the item** (the user approved "the once-only guard on the Root").
+  A guard held by the Root would need an identity for an item after its unmount, and an item has none: no `value`, labels
+  repeat, an inline `action` is a new function on every render. Measured: with the content kept, the reopened item is
+  `data-pending` and `aria-disabled` and ignores the press; without it the action ran twice.
+- **A context menu's later open does not inherit the guard**: the same item instance serves every row. Accepted cost: the
+  same row chosen again during its save runs twice. A re-show (the move) now advances the open generation.
+- **No `"settled"` value for `closeOnActivate`** (the user's decision): one way to keep a menu open is enough.
+- **Unchanged**: the Close parts, `AlertDialog.Action` and `Toast.Action` wait for their action. A dialog or a toast is
+  finished when the work has succeeded.
+- **Not prototyped**: `data-pending` on the Trigger, the content kept by the Root (the measurement used `keepMounted`), the
+  context-menu rule. A note from the measurement: Playwright's click on an `aria-disabled` item is retried until it is
+  enabled, so the reopen rows click with `element.click()` or the keyboard. WebKit was not run.
+
+Test plan (jsdom unless noted):
+
+- Async action: the close is requested in the activation's event (`openChangeAction(false)` called before the action's
+  promise settles, `reason: "activate"`); focus on the Trigger; the action's rejection does not reopen and reaches `onError`;
+  `details.reject()` reports nothing; an `openChangeAction(false)` that rejects leaves the menu open.
+- Order: the action's synchronous prefix runs before `openChangeAction(false)`. A synchronous action closes as before.
+- Pending: `data-pending` on the Trigger, the `ContextTrigger`, a `SubmenuTrigger` on the path, and the Menubar's Trigger
+  of that menu, until the promise settles; absent for a synchronous action.
+- Kept item: reopened during the save, the item is `data-pending` and `aria-disabled` and a click, Enter and Space start
+  nothing; another item runs; after the settle the item runs again; the content unmounts after the settle when closed, and
+  not while open. `keepMounted` unchanged. Browser row: the same through the top layer, with `transition` set.
+- `whilePending="run"`: reopened, the item runs again and closes again; `data-pending` without `aria-disabled`.
+- `closeOnActivate={false}`: stays open, one run at a time; dismissed during the run and reopened, still ignoring.
+- Checkable item with `closeOnActivate`: closes at the activation; the uncontrolled value commits after the action, and
+  rolls back on a rejection, with the menu closed. Escape during a keep-open checkable item's action: the value commits.
+- Context menu: opened on a second target during the first's save, the item runs (no `aria-disabled`, `data-pending`
+  present); the same after a move of the open menu with a keep-open item pending.
+- An action that opens a Dialog: focus returns to the Trigger when the dialog closes. An action that unmounts the Root
+  (optimistic removal of the row): the action finishes and its rejection is reported.
+- Existing rows to rewrite: `menu-items`, `failed-change`, `while-pending`, `menu-context-trigger`, `menubar` (25 rows
+  failed under the prototype's switch), and the shared "Re-entry (pure trigger)" row's Menu case.
+
+## 2026-12-31: a menu closes at the choice, as implemented (trial 13 row 30)
+
+Changed: `components/menu.md` 2.3 rules 1, 4 and 5, 2.4, 10 (walkthroughs 2 and 4), 12; `components/context-menu.md` 4.3 and
+the introduction; `components/popover.md`, `components/toast.md`, `components/button.md`, `components/combobox.md`,
+`internal-hooks.md` 3.4, `testing.md` 10.1, conventions 2.3, 2.5.1, 4.3 (statements of the old timing). Corrects the entry "a
+menu closes at the choice".
+
+- **The kept content is not in a hidden `<Activity>`.** React does not reveal one while a component in it has a pending
+  async transition. Measured with React alone in Chromium (hidden and shown by an urgent and by a deferred value: held until the action ended in
+  all 16 combinations), and in Menu in Chromium and Firefox: a keep-open item dismissed during its action, the menu opened again
+  1.5 s later, when the action was over. A closing item was not held in the 18 scenes tried; the reason is not known, so
+  nothing relies on it. The content now stays rendered, as during a CSS exit, also with `keepMounted`, which had the same hang.
+  Effects are cleaned up at the settle.
+- **Rule 5 compares the placement's generation, not the Root's open generation.** `aria-disabled` needs render state,
+  and every open and move from a `ContextTrigger` already advances the placement's. So a re-show does not advance the open
+  generation, which stays "one open" for the other readers.
+- **An item with an action also waits for its own close**: while an `openChangeAction(false)` is awaited, a second activation is
+  ignored, as before. Without it a synchronous action would run twice on a double click.
+- **Seen**: a parent that adopts the close in its own `startTransition` keeps the menu open until the item's action settles. So
+  does, for now, an uncontrolled Root whose `openChangeAction(false)` returns a promise: its value is written in a transition
+  after the promise.
+- Rows: `menu-item-close.test.tsx` and `menu-item-close.browser.test.tsx`. The old rule was asserted by rows in
+  `menu-items`, `menu-checkable`, `menu-context-trigger`, `menubar`, `event-path-order`, `while-pending` (jsdom), `menu` and
+  `latest-intent` (browser).
+
+## 2026-12-31: a menu's kept content is out of reach, and the exit runs at the close
+
+Changed: `components/menu.md` decision 3, 2.3 rule 4, 10 (walkthrough 11): they say that the kept content stays rendered as
+while the menu is open. Checked with real input, for a plain Popup, one with `transition`, and one with `keepMounted`:
+
+- Nothing in the kept content of the closed popover can be focused or reached with Tab, is in the accessibility tree, is found
+  by a search in the page, is in the form data around the menu, or repeats an id.
+- A submenu open at the choice ends closed and tells it once, and the next open focuses the first item, with the submenu closed.
+- With a string `transition` the exit is one view transition, at the close; the unmount after the settle starts none. A type
+  map keyed on `fsui-menu-close` starts a second, empty one at the settle: the known rule of conventions 5.3 ("A type can come
+  back"), which a menu now meets because it closes during the action.
+- The React-only case is held in Firefox as in Chromium. To be reported to React by a human: #344.
+
+## 2026-12-31: a context menu starts anew at every opening, and a held key activates once
+
+Changed: `components/menu.md` decision 13, 2.3 rule 5 and the paragraph after the rules, 5.1, 12; `components/context-menu.md`
+decision 5, 4.3; `overlay-open-state.md` 3.9.20 (new); `conventions.md` 3.9. From the review of the entries "a menu closes at the choice".
+
+- **Rule 5 had compared the runs of one item by target, and only `Menu.Item` had that.** An uncontrolled checkable item showed
+  row A's optimistic value on row B: starred on A, opened on B during the save, B was checked and a click saved `false`; a radio
+  item already chosen for A did nothing on B. Now the content is replaced (a `key` from the placement's `generation`), so one rule
+  covers every item and the consumer's own state in the menu. The `target` of `useActionTrigger` is gone.
+- **What this costs**: an uncontrolled checkable item in a context menu loses its value at the next open, with `keepMounted` too.
+- **The pending mark of another place no longer shows on the item**, only on the `ContextTrigger` and the Trigger.
+- **A move tells an open submenu its close as before**: the submenu is hidden in the handler, since replacing it would unmount
+  it untold.
+- **Held keys**: measured with real repeats in Chromium and Firefox. Popover, Dialog and their Close parts looped in the same way.
+- Rows changed by this: "a move keeps a pending item action running" (the item no longer shows it), "a move restarts the
+  gesture from the new point" (the item is a new element), "opened again during the save", "moved during a keep-open item's save",
+  "opened by the Trigger, the guard holds" (now opened by the Trigger both times); browser: "a right-click elsewhere in the region
+  moves the menu" (an uncontrolled check is gone).
+- The React issue about a hidden `<Activity>` is #344. Tabs meets it too:
+  `components/tabs.md` 5.7, on `dev/gaps`.
+- **A popover shown in the menu's content** (not a submenu) is replaced with it at a move: it is not told a close, as when the
+  menu's content unmounts, and one with `defaultOpen` opens again. The focus is then on the first item in Chromium and Firefox and
+  in that popover in WebKit, as after the first open in every engine. Row changed: "a move: the hide half steps the nested popup out".
+- **An uncontrolled Root whose `openChangeAction(false)` returns a promise** closes when that promise settles, and no longer waits
+  for the item's action, as the entry "a menu closes at the choice, as implemented" says: the entry "the library's write after an
+  async action does not wait for another action" ended that.
+
+## 2026-12-31: a held key in a Trigger that is a text field
+
+Changed: `overlay-open-state.md` 3.9.20 item 1, `internal-hooks.md` (`editable-target.ts`, `key-repeat.ts`), `components/menu.md`
+2.3 rule 5. From the second review.
+
+- A held Space in a Trigger rendered as an `<input>` typed one space only. The repeats in an editable target are left alone.
+- The `key` per target is for items that close the menu: on one that stays open it drops the focus.
+
+## 2026-12-31: `pending` is about the control's own work
+
+Decided by the product owner. Conventions 2.3 item 5, 2.5 rule 7, 4.3; internal-hooks.md 3.4, button.md 5.2 and walkthroughs 5 and 6,
+tag-group.md 8. On top of the entry before it, which made this visible for uncontrolled owners.
+
+The docs dim the old panel with `.tabs[data-pending] .panel`. While a Button saved elsewhere, a tab whose own action had settled kept `data-pending`, so
+the new panel was dimmed until the save ended (1.3 s of a 1.5 s save, Chromium and Firefox; controlled Tabs in beta.28 too).
+
+- **`data-pending`, the `pending` of the render props and what hangs on them end when the control's own action has settled and its value is there.** For every
+  value and open state, the steps and commits of Slider and NumberField, Button and the other pure triggers, TagGroup.
+- As before: pending while content loads from the new value, and while a newer change of the same control waits.
+- **A fallback inside the new content counts as on screen**: `pending` ends when it shows. Only content that keeps the old one on screen holds it.
+- **Still longer**: a controlled parent that sets its state in a transition, or refuses; the library cannot tell the two apart.
+- **Not changed: Form.Root and Form.Submit.** Their settle (focus on the first error, announcement, reset) comes with React's form status, which
+  React holds. To end it earlier needs a settle of the library's own.
+- Two changes that cancel each other out (a Toggle pressed twice whose parent's updates are both held) leave nothing pending: the
+  value on screen is the parent's.
+- **TagGroup: a failed removal shows the tag again at once** while something else is pending. It was left out of the entry "every failed change is undone at
+  once". With nothing else pending it still comes back in the transition, so the app's boundary animates it.
+- **TagGroup: a removed tag that the app puts back (Undo) shows at once** after the removal's action has settled, also during another action.
+  Before, it stayed hidden until that ended. The sign is a new mount of the `Tag`: without one the library cannot tell a tag that the app
+  keeps from one whose removal React still holds, so such a tag stays hidden as before.
+- **A controlled Slider or NumberField with only `valueChangeAction`** ends its pending with the parent's update too. Its commit asks
+  nobody and so runs in the scope of the transition; the request is recorded whenever an action is pending, not by the event-path test.
+- **A kept text** becomes the field's draft at once while another action is pending, not when that ends.
+- A controlled value that the parent changes again after the answer shows, also while another action is pending; the settled change covered it.
+
+Rows changed: in the shared suites the uncontrolled event-path rows of the entry before it, now "not pending", and "keeps old content" in
+`checkable-input-suite.tsx`; `alert-dialog.test.tsx` and `dialog-form.test.tsx` as in that entry; `tag-group.test.tsx` "a removal waits behind another, which
+rejects"; `held-request.test.tsx` and `held-request.browser.test.tsx` (the second click of a Toggle and a Popover is not pending).
+`turns-model.test.tsx` checks `pending` after every step. New: `own-pending.test.tsx`, `own-pending.browser.test.tsx`.
+
 ## 2026-12-31: Tabs keeps a visited panel (trial 13 row 23)
 
 Accepted by the user. Changed: `components/tabs.md` decision 5, 3.4, 5.1, 5.2, new 5.4 and 5.5; conventions 3.7 and 2.4.2

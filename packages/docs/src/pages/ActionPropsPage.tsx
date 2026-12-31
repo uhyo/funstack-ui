@@ -120,7 +120,7 @@ export function ActionPropsPage() {
       </p>
       <p>
         A part that performs a task has a prop named <code>action</code>. For example, the{" "}
-        <code>action</code> of a <code>Menu.Item</code> runs, and then the menu closes. A few
+        <code>action</code> of a <code>Dialog.Close</code> runs, and then the dialog closes. A few
         actions have a name of their own, such as <code>valueCommitAction</code> of a Slider, which
         runs when the user has finished a change.
       </p>
@@ -336,11 +336,10 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           <code>{"<form action>"}</code>, and a Button with a <code>formAction</code>.
         </li>
         <li>
-          <strong>
-            <code>data-pending</code> can stay longer.
-          </strong>{" "}
-          A component can keep it after its own action has settled, until the other actions have
-          settled too. The new value or content is already there.
+          <strong>A form stays pending.</strong> <code>Form.Root</code> and <code>Form.Submit</code>{" "}
+          keep <code>data-pending</code> until the other actions have settled too, because React
+          holds the status of a form. A form that resets, or moves the focus to an error, also does
+          it then.
         </li>
       </ul>
       <OldAnchors ids={["request", "fact", "urgent-open", "urgent-from-part"]} />

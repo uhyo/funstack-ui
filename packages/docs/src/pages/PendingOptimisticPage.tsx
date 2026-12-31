@@ -59,16 +59,33 @@ export function PendingOptimisticPage() {
       </h3>
       <p>
         <code>data-pending</code> is on the trigger that the user is waiting for, and on the state
-        owner. It lasts from the click until the new content is on screen.
+        owner. It lasts from the click until the new content is on screen. The action of another
+        component does not make it longer, with two exceptions:
       </p>
+      <ul>
+        <li>
+          <strong>A controlled component whose value you do not change</strong> stays pending until
+          all pending actions have settled. If you refuse a change, call{" "}
+          <code>details.reject()</code>, and it goes back at once.
+        </li>
+        <li>
+          <strong>A form</strong> also waits for them: see{" "}
+          <a href="/components/field#form-root-other-actions">Field and Form</a>.
+        </li>
+      </ul>
+      <p>These rules say which parts have it:</p>
       <ul>
         <li>
           <strong>Content never has it.</strong> To dim the old content, select it through the state
           owner.
         </li>
         <li>
-          <strong>A button that closes its popup</strong> has it from the click until the popup has
-          closed.
+          <strong>A button that closes its dialog or popover</strong> has it from the click until
+          the popup has closed.
+        </li>
+        <li>
+          <strong>A menu closes when the user chooses an item.</strong> The Trigger has it until the
+          item's action has settled, and so has the item when the menu is opened again.
         </li>
         <li>
           <strong>Escape is never pending</strong>, because the popup is closed at once.

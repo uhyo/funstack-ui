@@ -28,6 +28,7 @@ import {
 import { callAction, failureOf, isKeptDraft } from "./call-action.js";
 import type { KeepDraftRecord } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
+import { isActionPending } from "./pending-actions.js";
 import { useConnected } from "./use-connected.js";
 import { useMounted } from "./use-mounted.js";
 import { useRevealHold } from "./reveal-hold.js";
@@ -124,8 +125,9 @@ export interface ControllableAction<T, Details extends ActionDetails> {
   /** Optimistic value; trigger parts render this. */
   readonly optimistic: T;
   /**
-   * An awaited dispatch is in flight (the hook's own transition), or the content regions have not
-   * caught up with the value (`committed` and `deferred` differ; conventions 4.3).
+   * An awaited dispatch is in flight or waits, its value is not there yet, or the content regions
+   * have not caught up with the value (`committed` and `deferred` differ; conventions 4.3). Another
+   * owner's action does not make it longer (2.3 item 5).
    */
   readonly pending: boolean;
   /**
@@ -279,8 +281,13 @@ interface Change<T, Details> {
    * from a later value, which can be that of another record.
    */
   onto?: { readonly value: T; readonly changes: readonly Change<T, Details>[] } | undefined;
-  /** A controlled owner's action was called in the event and returned no promise. */
+  /**
+   * A controlled owner's action is over, and React holds the transition for another one: it was called
+   * in the event and returned no promise, or its promise has settled.
+   */
   request?: Request<T>;
+  /** Its call has settled, or is not made any more. */
+  settled?: boolean;
 }
 
 /** The uncontrolled value, and what the optimistic value need not apply any more. */
@@ -293,7 +300,7 @@ interface Internal<T> {
 }
 
 /**
- * What a controlled owner asked for on the event path without getting a promise. The parent has
+ * What a controlled owner asked for when its action is over and another is pending. The parent has
  * adopted it already (an ordinary `setState`), or its update is a transition (a router), which
  * React holds for the pending action. The two look alike in the event, so the request is kept in a
  * transition of the owner, which React holds as long, and ends early in the commit that answers it.
@@ -320,7 +327,7 @@ function sameValue(a: unknown, b: unknown): boolean {
  * is answered by a commit that changes the value: the first one that contains it, or, for a single
  * value, any. Of several requests made in one task, it answers those the value contains, or all if
  * it contains none. The answer replaces a single value; in a set it is that change only, and the
- * older patches re-base. `waiting`: a request is unanswered. `answered`: the requests this render found
+ * older patches re-base. `waiting`: a request is unanswered, and shows. `answered`: the requests this render found
  * answered.
  */
 function showControlled<T, Details>(
@@ -371,7 +378,8 @@ function showControlled<T, Details>(
     value = next;
     if (reducer !== undefined) rebased = true;
   }
-  return { value, waiting, answered };
+  // Changes that cancel each other out leave nothing to wait for.
+  return { value, waiting: waiting && !sameValue(value, controlled), answered };
 }
 
 /** Applies `changes`, which are in dispatch order, to `base`. */
@@ -461,7 +469,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       : deferredCommitted;
   // The patches of the dispatches in flight, collected rather than reduced one by one: a patch
   // whose change is over (`through`, `out`) must be left out although React still holds it.
-  const { patches, held, add: addPatch, hold, release } = usePatches<Change<T, Details>>();
+  const { patches, add: addPatch, hold, release } = usePatches<Change<T, Details>>();
   const shown = patches.length === 0 ? patches : live(patches, internal.through);
   const requests =
     isControlled && shown.length > 0 ? showControlled(committed, shown, reducer) : null;
@@ -482,14 +490,20 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       request.from = committed;
     }
   });
-  const [transitionPending, startOwnTransition] = useTransition();
+  // Its own pending state is not read: it lasts as long as any action that is pending with it.
+  const [, startOwnTransition] = useTransition();
   // Written, an act that waited still counts until the deferred value has it, or what it has hidden
   // already would come back for that render.
   const last = shown.at(-1);
   const waited =
     (last === undefined && !Object.is(committed, deferred) ? internal.waited : last?.wait) ?? null;
+  // This owner's own work (conventions 2.3 item 5): a call that runs or waits, a value that is not
+  // written or answered yet, content that has not caught up.
   const pending =
-    transitionPending || held || requests?.waiting === true || !Object.is(committed, deferred);
+    patches.some((change) => change.settled !== true) ||
+    shown.some((change) => change.request === undefined) ||
+    requests?.waiting === true ||
+    !Object.is(committed, deferred);
   // The companion transition's state update (`internal-hooks.md` 3.4): no visible effect, it
   // gives the transition types of an urgent-path dispatch a transition to ride on.
   const [, setTypeTick] = useState(0);
@@ -746,6 +760,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       let holding = false;
       const leave = (): void => {
         inFlight.current = inFlight.current.filter(({ id }) => id !== change.id);
+        change.settled = true;
+        // Ordinary, so that the end of `pending` does not wait for the other action.
+        if (isActionPending()) afterScope(() => setTypeTick((tick) => tick + 1));
         if (holding) release(change);
       };
       inFlight.current = [...inFlight.current, change];
@@ -793,8 +810,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         // transition, which any other pending action holds: the next change is made on top of what
         // is shown. One that waits stays. The exception is a text that is kept: the field puts it
         // back as its draft when the transition ends, and the characters must not change between
-        // (2.4.2 item 4).
-        if (!keptDraft) takeOut(change);
+        // (2.4.2 item 4); while another action is pending, it has just done so (`commitWithAction`).
+        if (!keptDraft || takesEventPath()) takeOut(change);
         // What the acts before this one wrote has waited for its answer, and now only for another action.
         const written = lastWritten.current;
         if (
@@ -823,7 +840,15 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const writesInTransition = (): boolean =>
         inFlight.current.some(({ id }) => id !== change.id) || !takesEventPath();
       const writeLater = (): void => {
-        if (isControlled) return;
+        if (isControlled) {
+          // The parent has set its state after its `await`, or in a transition that React holds. Not
+          // `takesEventPath()`: with no action to ask (a Slider without `valueCommitAction`) this
+          // runs in the scope of the dispatch, whose transition is held all the same.
+          if (isActionPending()) {
+            change.request = { from: props.current.committed, state: "open" };
+          }
+          return;
+        }
         // Ordinary, the deferred commit has the dispatch's types all the same: React keeps those of
         // its transition while the other action holds that.
         if (writesInTransition()) startTransition(writeValue);

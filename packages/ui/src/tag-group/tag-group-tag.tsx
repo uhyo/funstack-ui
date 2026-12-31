@@ -111,6 +111,14 @@ export function TagGroupTag(props: TagGroupTagProps) {
   const bits = useTagGroupItemState(ctx, tagState, value);
   const removing = (bits & REMOVING) !== 0;
   const rootDisabled = (bits & DISABLED) !== 0;
+  // Once per Tag and value, not when a Suspense boundary or an Activity shows it again.
+  const mounted = useRef<string | null>(null);
+  const { tagMounted } = ctx;
+  useLayoutEffect(() => {
+    if (mounted.current === value) return;
+    mounted.current = value;
+    tagMounted(value);
+  }, [tagMounted, value]);
   if (removing) return null;
   return <TagView props={props} rootDisabled={rootDisabled} registerTag={ctx.registerTag} />;
 }

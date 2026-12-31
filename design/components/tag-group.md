@@ -164,6 +164,9 @@ While a value is in the removing set its `Tag` renders nothing. So:
   setter in the action's transition, a Server Function that revalidates). If the consumer still
   renders the Tag, it shows again: the library does not own the list, exactly as a controlled
   parent that does not adopt a value (conventions 3.1).
+- **While another action is pending** React holds the end of the transition, and the tag stays hidden after a success: the app's own
+  update may be held as well, and the tag must not flash before it. A `Tag` with the value that mounts after the press shows that the app
+  has put the tag back (Undo): it shows as soon as the removal's action has settled.
 - **The action rejects.** The tag shows again, in its place, with its content remounted. The
   error is routed as every action's (conventions 2.4): every removal's error goes to the
   app's `ActionErrorProvider`, and `details.reject()` routes nothing. Focus does not move back to it (17.5 rule 3).
@@ -253,7 +256,8 @@ Conventions 17.5, with the tag's Remove button as what takes focus:
 No part has a `transition` prop, as no item of a collection has one (17.8). A consumer who wants
 tags animated wraps its own keyed `<ViewTransition>` around each `Tag`:
 
-- **A rolled-back removal** (the tag comes back in the transition that ends the action) and a
+- **A rolled-back removal** (the tag comes back in the transition that ends the action; while another action is pending or a
+  removal waits, at once and without an animation, conventions 2.5 rule 7) and a
   **new tag** animate: the consumer's boundary stays mounted while the Tag renders nothing, and
   the returning `<li>` gets a new image in it.
 - **The app dropping a tag in a transition** plays the boundary's exit.
