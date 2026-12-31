@@ -2,6 +2,7 @@
 // proto: a submission waits until the hidden Tabs panels in its form have rendered what the
 // visible page was rendered from (design/components/tabs.md 5.9).
 import { createContext } from "react";
+import { afterDispatch } from "../after-dispatch.js";
 
 /** One per outermost Tabs.Root: which kept panels there are, and what each has committed. */
 export interface GateScope {
@@ -9,14 +10,22 @@ export interface GateScope {
   readonly expected: Map<object, number>;
   /** Panel key to the tick its content (inside the `<Activity>`) committed. */
   readonly done: Map<object, number>;
+  /** proto `GATE_NARROW`: panel key to its element, when it is in the document. */
+  readonly element: Map<object, () => HTMLElement | null>;
 }
-export const newGateScope = (): GateScope => ({ expected: new Map(), done: new Map() });
+export const newGateScope = (): GateScope => ({
+  expected: new Map(),
+  done: new Map(),
+  element: new Map(),
+});
 
 export interface GateValue {
   readonly scope: GateScope;
   readonly tick: number;
   /** A submission is held: with `GATE_SHOW`, hidden panels are rendered visible and concealed. */
   readonly holding: boolean;
+  /** proto `GATE_NARROW`: the panels to reveal while holding; `null` is all of them. */
+  readonly reveal: ReadonlySet<object> | null;
 }
 export const SubmitGateContext = createContext<GateValue | null>(null);
 
@@ -26,14 +35,18 @@ export interface GateOwner {
   /** Renders `tick` into the scope's context. */
   readonly bump: (tick: number) => void;
   /** Tells the owner that a submission of its form is held (pending). */
-  readonly holding: (held: boolean) => void;
+  readonly holding: (held: boolean, reveal?: ReadonlySet<object> | null) => void;
 }
 
 interface Held {
   readonly form: HTMLFormElement;
   readonly submitter: HTMLElement | null;
-  readonly tick: number;
   readonly owners: readonly GateOwner[];
+  /** The `submit` event that was stopped is fully dispatched: `requestSubmit()` works again. */
+  dispatched: boolean;
+  tick: number;
+  /** proto `GATE_NARROW`: what was revealed for `tick`. */
+  revealed: Set<object> | null;
 }
 
 const owners = new Set<GateOwner>();
@@ -50,10 +63,45 @@ const caughtUp = (scope: GateScope, at: number): boolean => {
   return true;
 };
 
+const narrow = (): boolean => (globalThis as { GATE_NARROW?: boolean }).GATE_NARROW === true;
+
+/**
+ * proto `GATE_NARROW`: the panels of `owner` to reveal for `form`: those with a control of the
+ * form inside, and those with no element yet (never committed: nothing is known about them).
+ */
+function toReveal(owner: GateOwner, form: HTMLFormElement): Set<object> {
+  const controls = [...form.elements];
+  const out = new Set<object>();
+  for (const key of owner.scope.expected.keys()) {
+    const el = owner.scope.element.get(key)?.() ?? null;
+    if (el === null || controls.some((control) => el.contains(control))) out.add(key);
+  }
+  return out;
+}
+
 function check(): void {
   scheduled = false;
   for (const h of [...held.values()]) {
+    // `requestSubmit()` does nothing while the form's own `submit` event is being dispatched.
+    if (!h.dispatched) continue;
     if (!h.owners.every((owner) => caughtUp(owner.scope, h.tick))) continue;
+    if (h.revealed !== null && h.form.isConnected) {
+      // The commit of the tick may have brought a control into a panel that had none: one more
+      // round with that panel revealed.
+      const now = new Set<object>();
+      for (const owner of h.owners) for (const key of toReveal(owner, h.form)) now.add(key);
+      const added = [...now].filter((key) => !h.revealed!.has(key));
+      if (added.length > 0) {
+        tick += 1;
+        h.tick = tick;
+        for (const key of added) h.revealed.add(key);
+        for (const owner of h.owners) {
+          owner.holding(true, new Set(h.revealed));
+          owner.bump(tick);
+        }
+        continue;
+      }
+    }
     held.delete(h.form);
     for (const owner of h.owners) owner.holding(false);
     if (!h.form.isConnected) continue;
@@ -89,9 +137,25 @@ function onSubmit(event: SubmitEvent): void {
   tick += 1;
   event.preventDefault();
   event.stopImmediatePropagation();
-  held.set(form, { form, submitter: event.submitter, tick, owners: mine });
+  const revealed = narrow() ? new Set<object>() : null;
+  if (revealed !== null) {
+    for (const owner of mine) for (const key of toReveal(owner, form)) revealed.add(key);
+  }
+  const entry: Held = {
+    form,
+    submitter: event.submitter,
+    tick,
+    owners: mine,
+    dispatched: false,
+    revealed,
+  };
+  held.set(form, entry);
+  afterDispatch(event, () => {
+    entry.dispatched = true;
+    check();
+  });
   for (const owner of mine) {
-    owner.holding(true);
+    owner.holding(true, revealed === null ? null : new Set(revealed));
     owner.bump(tick);
   }
 }

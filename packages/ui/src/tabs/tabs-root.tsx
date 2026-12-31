@@ -215,12 +215,14 @@ export function TabsRoot({
   const [ownScope] = useState(newGateScope);
   const [ownTick, setOwnTick] = useState(0);
   const [holding, setHolding] = useState(false);
+  const [ownReveal, setOwnReveal] = useState<ReadonlySet<object> | null>(null);
   const gateScope = gateParent?.scope ?? ownScope;
   const gateTick = Math.max(gateParent?.tick ?? 0, ownTick);
   const gateHolding = holding || (gateParent?.holding ?? false);
+  const gateReveal = gateParent === null ? ownReveal : gateParent.reveal;
   const gate = useMemo(
-    () => ({ scope: gateScope, tick: gateTick, holding: gateHolding }),
-    [gateScope, gateTick, gateHolding],
+    () => ({ scope: gateScope, tick: gateTick, holding: gateHolding, reveal: gateReveal }),
+    [gateScope, gateTick, gateHolding, gateReveal],
   );
   const isGateOwner = gateParent === null;
   useLayoutEffect(() => {
@@ -229,7 +231,10 @@ export function TabsRoot({
       scope: ownScope,
       form: () => rootRef.current?.closest("form") ?? null,
       bump: setOwnTick,
-      holding: setHolding,
+      holding: (value, reveal = null) => {
+        setHolding(value);
+        setOwnReveal(reveal);
+      },
     });
   }, [isGateOwner, ownScope]);
 

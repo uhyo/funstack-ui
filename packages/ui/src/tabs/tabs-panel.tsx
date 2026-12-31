@@ -128,6 +128,11 @@ export function TabsPanel(props: TabsPanelProps) {
     }
     gateCommitted();
   }, [gateScope, gateKey, kept, gateTick]);
+  const panelElementId = panelId(ctx.rootId, value);
+  useInsertionEffect(() => {
+    gateScope?.element.set(gateKey, () => document.getElementById(panelElementId));
+    return () => void gateScope?.element.delete(gateKey);
+  }, [gateScope, gateKey, panelElementId]);
   useInsertionEffect(
     () => () => {
       gateScope?.expected.delete(gateKey);
@@ -140,7 +145,10 @@ export function TabsPanel(props: TabsPanelProps) {
   // proto `GATE_SHOW`: while a submission is held the hidden panels are rendered as visible
   // content, concealed by the library, so that effects (store subscriptions, refs) run.
   const shownForCheck =
-    (gate?.holding ?? false) && (globalThis as { GATE_SHOW?: boolean }).GATE_SHOW === true;
+    (gate?.holding ?? false) &&
+    (gate?.reveal == null || gate.reveal.has(gateKey)) &&
+    ((globalThis as { GATE_SHOW?: boolean }).GATE_SHOW === true ||
+      (import.meta as { env?: Record<string, string> }).env?.VITE_GATE_SHOW === "1");
 
   if (keepMounted === "until-found") {
     return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
@@ -216,6 +224,17 @@ function PanelElement({
     active: untilFound && !selected && ctx.optimistic !== value,
     onMatch: (event) => ctx.select(value, event, "platform"),
   });
+
+  // proto `GATE_CONCEAL = "style"`: conceal as `<Activity>` does (inline `display: none
+  // !important`), which author CSS cannot override, instead of by the `hidden` attribute.
+  const byStyle =
+    concealed === true && (globalThis as { GATE_CONCEAL?: string }).GATE_CONCEAL === "style";
+  useLayoutEffect(() => {
+    if (!byStyle) return;
+    const el = document.getElementById(panelId(ctx.rootId, value));
+    el?.style.setProperty("display", "none", "important");
+    return () => void el?.style.removeProperty("display");
+  }, [byStyle, ctx.rootId, value]);
 
   const state: TabsPanelState = {
     value,
