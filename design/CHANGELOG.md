@@ -27585,3 +27585,6 @@ decision 5, 4.3; `overlay-open-state.md` 3.9.20 (new); `conventions.md` 3.9. Fro
   moves the menu" (an uncontrolled check is gone).
 - The React issue about a hidden `<Activity>` is #344 (#343, named in an entry above, is its duplicate). Tabs meets it too:
   `components/tabs.md` 5.7, on `dev/gaps`.
+- **A popover shown in the menu's content** (not a submenu) is replaced with it at a move: it is not told a close, as when the
+  menu's content unmounts, and one with `defaultOpen` opens again. The focus is then on the first item in Chromium and Firefox and
+  in that popover in WebKit, as after the first open in every engine. Row changed: "a move: the hide half steps the nested popup out".
