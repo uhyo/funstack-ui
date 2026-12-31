@@ -308,8 +308,10 @@ import { Form } from "@funstack/ui/form";
         </li>
         <li>
           <strong>Focus.</strong> After a submission with errors, the first field with an error gets
-          the focus. If it already has it, the message is announced. Errors that are there when the
-          form mounts are shown without moving the focus.
+          the focus. If it already has it, the message is announced. If it is in a hidden Tabs
+          panel, that tab is selected first (
+          <a href="/components/tabs#form-around">A form over several tabs</a>). Errors that are
+          there when the form mounts are shown without moving the focus.
         </li>
         <li>
           <strong>If the user edits a field during the submission</strong>, an error for that field

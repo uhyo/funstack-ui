@@ -2,6 +2,7 @@
 import { useEffect, useInsertionEffect, useLayoutEffect, useState } from "react";
 import type { FocusEvent, KeyboardEvent, PointerEvent, RefObject } from "react";
 import { focusWithRing, isPlainKey, resolveArrowKey } from "./arrow-keys.js";
+import { isRendered } from "./is-rendered.js";
 import type { Orientation } from "./types.js";
 
 // The roving-focus engine shared by `Toolbar.Root` and a standalone `ToggleGroup.Root`
@@ -46,12 +47,6 @@ const FOCUSABLE = [
   '[contenteditable]:not([contenteditable="false"])',
   "[tabindex]",
 ].join(",");
-
-function isVisible(el: HTMLElement): boolean {
-  // jsdom has no `checkVisibility`; `hidden` is the part of it a test can observe there.
-  if (typeof el.checkVisibility === "function") return el.checkVisibility();
-  return el.closest("[hidden]") === null;
-}
 
 /**
  * Whether `el` or an ancestor below `root` takes it out of `root`'s sequence: a nested toolbar
@@ -111,7 +106,7 @@ export function collectItems(
     if (el.closest("[inert]") !== null) continue;
     if (el.getAttribute("tabindex") === "-1" && !managed.has(el)) continue;
     if (isNestedOut(el, root)) continue;
-    if (!isVisible(el)) continue;
+    if (!isRendered(el)) continue;
     if (isRadio(el)) {
       // Same form owner assumed: a `form=` attribute that splits a `name` is not handled (v1).
       const unit = el.name === "" ? undefined : byName.get(el.name);

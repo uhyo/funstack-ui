@@ -112,8 +112,11 @@ export function useNativeChecked(options: UseNativeCheckedOptions): RefCallback<
     if (options.readOnly === true) el.checked = base;
     else report(el.checked, undefined);
   });
+  // Once per mount: a reset that an `<Activity>` hid from the control is handled below (4).
+  const mountReconciled = useRef(false);
   useLayoutEffect(() => {
-    reconcileMount();
+    if (!mountReconciled.current) reconcileMount();
+    mountReconciled.current = true;
   }, []);
 
   // 2b. Group members tell the Root they mounted; the Root reconciles the group again if its own

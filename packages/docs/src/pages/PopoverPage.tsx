@@ -281,10 +281,10 @@ export function PopoverPage() {
       </p>
       <p>
         <strong>The same rules hold when something else around the popup hides.</strong> Examples
-        are a <code>keepMounted</code> Tabs panel, an Accordion or Collapsible panel, a{" "}
-        <code>{"<Suspense>"}</code> that shows its fallback again, and an{" "}
-        <code>{"<Activity>"}</code>. An open popup leaves the screen with it, and comes back with it{" "}
-        <strong>without moving the focus</strong>. Only a modal Dialog takes the focus.
+        are a Tabs panel, an Accordion or Collapsible panel, a <code>{"<Suspense>"}</code> that
+        shows its fallback again, and an <code>{"<Activity>"}</code>. An open popup leaves the
+        screen with it, and comes back with it <strong>without moving the focus</strong>. Only a
+        modal Dialog takes the focus.
       </p>
       <p>
         There are two exceptions. A popup in JS-free mode is closed, and does not come back. Content

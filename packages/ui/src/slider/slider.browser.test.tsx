@@ -7,11 +7,15 @@
 import { act, render, screen } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
+import { mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { ActionErrorProvider } from "../action-error/index.js";
+import { Collapsible } from "../collapsible/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 
@@ -22,7 +26,7 @@ import type {
   SliderValueCommitDetails,
 } from "./index.js";
 import { flushMicrotasks, hydrateFromServer } from "../__tests__/helpers.js";
-import { spyViewTransitions } from "../__tests__/browser-helpers.js";
+import { leaveActEnvironment, settle, spyViewTransitions } from "../__tests__/browser-helpers.js";
 
 type Value = number | readonly number[];
 type ChangeFn = (next: Value, details: SliderValueChangeDetails) => unknown;
@@ -608,6 +612,118 @@ describe("Slider (browser)", () => {
   });
 });
 // Design 9.4.6 (issue #60): a Slider inside a Field, with real submit clicks and a real drag.
+// internal-hooks.md 3.8 rule 13: the effects run, and the hidden track has no size.
+describe("hidden during a gesture", () => {
+  const boxes = {
+    "<div hidden>": (off: boolean, children: ReactNode) => <div hidden={off}>{children}</div>,
+    "until-found": (off: boolean, children: ReactNode) => (
+      <div
+        ref={(el) =>
+          void (off ? el?.setAttribute("hidden", "until-found") : el?.removeAttribute("hidden"))
+        }
+      >
+        {children}
+      </div>
+    ),
+    "a closed Collapsible": (off: boolean, children: ReactNode) => (
+      <Collapsible.Root open={!off}>
+        <Collapsible.Trigger>more</Collapsible.Trigger>
+        <Collapsible.Panel>{children}</Collapsible.Panel>
+      </Collapsible.Root>
+    ),
+    "a closed <details>": (off: boolean, children: ReactNode) => (
+      <details open={!off}>{children}</details>
+    ),
+  };
+  // An `act` around the change holds back the deferred render that closes a Collapsible.
+  beforeEach(() => leaveActEnvironment());
+  afterEach(() => mouse.releaseHeld());
+  const calls: string[] = [];
+  let press!: PointerEvent;
+  function setup(box: keyof typeof boxes) {
+    calls.length = 0;
+    const ui = (off: boolean) =>
+      boxes[box](
+        off,
+        <Fixture
+          defaultValue={50}
+          valueChangeAction={(value) => void calls.push(`step ${String(value)}`)}
+          valueCommitAction={(value) => void calls.push(`commit ${String(value)}`)}
+        />,
+      );
+    let write!: (off: boolean) => void;
+    function App() {
+      const [off, setOff] = useState(false);
+      write = setOff;
+      return ui(off);
+    }
+    render(<App />);
+    return async (off: boolean) => {
+      write(off);
+      await expect.poll(() => screen.getByTestId("track").checkVisibility()).toBe(!off);
+    };
+  }
+  const dragging = () => screen.getByTestId("root").hasAttribute("data-dragging");
+  async function drag() {
+    const track = screen.getByTestId("track");
+    track.addEventListener("pointerdown", (event) => void (press = event), true);
+    const at = centre(track);
+    await mouse.down(at.x, at.y);
+    await mouse.move(at.x + 30, at.y);
+    await expect.poll(() => calls).toEqual(["step 65"]);
+    return at;
+  }
+
+  it.each(Object.keys(boxes) as (keyof typeof boxes)[])(
+    "%s: the next move ends the drag on its last value, and the release does nothing",
+    async (box) => {
+      const hide = setup(box);
+      const at = await drag();
+      await hide(true);
+      await mouse.move(at.x + 60, at.y);
+      await expect.poll(() => calls).toEqual(["step 65", "commit 65"]);
+      await expect.poll(dragging).toBe(false);
+      await mouse.move(at.x - 60, at.y);
+      await mouse.up(at.x - 60, at.y);
+      await settle(() => expect(calls).toEqual(["step 65", "commit 65"]));
+      await hide(false);
+      expect(input().value).toBe("65");
+      // The next one works.
+      await mouse.click(at.x - 30, at.y);
+      await expect.poll(() => calls.at(-1)).toBe("commit 35");
+    },
+  );
+
+  it.each(Object.keys(boxes) as (keyof typeof boxes)[])(
+    "%s: with no move, the release ends it on that value",
+    async (box) => {
+      const hide = setup(box);
+      const at = await drag();
+      await hide(true);
+      expect(calls).toEqual(["step 65"]);
+      // Only the release: real input puts a move before it.
+      const { pointerId } = press;
+      const init = { pointerId, bubbles: true, clientX: at.x + 30, clientY: at.y };
+      press.target!.dispatchEvent(new PointerEvent("pointerup", init));
+      await expect.poll(() => calls).toEqual(["step 65", "commit 65"]);
+      expect(dragging()).toBe(false);
+    },
+  );
+
+  it("a held key: the blur of what is hidden ends it", async () => {
+    const hide = setup("<div hidden>");
+    await focusThumb();
+    await userEvent.keyboard("{ArrowRight>}");
+    await expect.poll(() => calls[0]).toBe("step 51");
+    await hide(true);
+    await expect.poll(() => calls.at(-1)).toMatch(/^commit/);
+    const ended = [...calls];
+    await userEvent.keyboard("{/ArrowRight}");
+    await settle(() => expect(calls).toEqual(ended));
+    expect(ended.filter((call) => call.startsWith("commit"))).toEqual([`commit ${input().value}`]);
+  });
+});
+
 describe("Slider inside a Field (browser)", () => {
   it("a failing validate blocks the submit on the first thumb; a real drag fixes it and the next click submits", async () => {
     const action = vi.fn<(formData: FormData) => void>();

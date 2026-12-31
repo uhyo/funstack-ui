@@ -1260,8 +1260,9 @@ describe("Tabs Tab → Panel (conventions 1.1.1, tabs.md 6, #241)", () => {
       renders.length = 0;
       await act(async () => tabEl("B").click());
       await flushTasks(2);
-      // Function children re-run for the optimistic render, which re-renders the old Panel.
-      expect(renders).toEqual(asFunction ? ["a", "b"] : ["b"]);
+      // Function children re-run for the optimistic render, which re-renders the old Panel, and
+      // for the committed one, in which it is hidden and rendered last (tabs.md 5.1).
+      expect(renders).toEqual(asFunction ? ["a", "b", "a"] : ["b"]);
       expectControls(["B"]);
     },
   );

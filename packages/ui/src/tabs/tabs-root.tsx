@@ -1,6 +1,15 @@
 "use client";
-import { useId, useMemo, useRef } from "react";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import {
+  startTransition,
+  use,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { compareDocumentOrder } from "../internal/dom-order.js";
@@ -13,13 +22,22 @@ import type {
   RenderProp,
   StateValue,
 } from "../internal/types.js";
+import { RevealHoldContext } from "../internal/action/reveal-hold.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
+import { FormContext } from "../internal/form/field-context.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useHydratedMount } from "../internal/use-hydrated-mount.js";
 import { useKeyedPartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
-import { TabsContext, TabsPanelPresenceContext, TabsPanelRegisterContext } from "./tabs-context.js";
+import {
+  TabsContext,
+  TabsPanelPresenceContext,
+  TabsPanelRegisterContext,
+  TabsPlainHidingContext,
+} from "./tabs-context.js";
 import type { TabsActivationMode, TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { tabId } from "./tabs-ids.js";
+import { useRevealPanel } from "./use-reveal-panel.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -31,7 +49,9 @@ export interface TabsValueChangeDetails extends ActionDetails {
    * The shared vocabulary (conventions 2.2); Tabs dispatches two of its values.
    * `"activate"`: the user selected the tab (click, Enter/Space, or focus in automatic mode).
    * `"platform"`: the browser revealed a `keepMounted="until-found"` panel through find-in-page or a
-   * text fragment (`details.event` is the `beforematch` event).
+   * text fragment (`details.event` is the `beforematch` event), or a submission found its first
+   * invalid control in an unselected panel (`details.event` is the `invalid` event, `undefined`
+   * for an error from the server).
    */
   readonly reason: ChangeReason;
 }
@@ -195,6 +215,7 @@ export function TabsRoot({
       activationMode,
       loop,
       disabled,
+      rootRef,
       select: (next, event, reason) => {
         // No-op rule against the optimistic value (conventions 2.3 item 7, design section 9.4).
         if (next === optimistic) return;
@@ -203,6 +224,8 @@ export function TabsRoot({
     }),
     [rootId, deferred, optimistic, pending, orientation, activationMode, loop, disabled, dispatch],
   );
+
+  useRevealPanel(context);
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
 
@@ -224,7 +247,7 @@ export function TabsRoot({
 
   return (
     <TabsContext value={context}>
-      <TabsPanelPresence>{element}</TabsPanelPresence>
+      <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
     </TabsContext>
   );
 }
@@ -232,16 +255,44 @@ export function TabsRoot({
 TabsRoot.displayName = "TabsRoot";
 
 /**
- * Holds which Panels are mounted, for the Tabs' `aria-controls` (design 6, conventions 1.1.1).
- * A component of its own below the Root's render: a presence change re-renders this component,
- * which bails out on the unchanged `children` element, and the Tabs that read `has`. The Root's
- * `children`, `render`, `className` and `style` functions do not run again, so no Panel does.
+ * What the Root holds for its Panels and does not render from: which are mounted, for the Tabs'
+ * `aria-controls` (design 6, conventions 1.1.1), and how the kept ones are hidden (design 5.4). A
+ * component of its own below the Root's render: a change of either re-renders this component, which
+ * bails out on the unchanged `children` element, and the parts that read it. The Root's `children`,
+ * `render`, `className` and `style` functions do not run again.
  */
-function TabsPanelPresence({ children }: { children: ReactNode }) {
+function TabsPanels({
+  rootRef,
+  children,
+}: {
+  rootRef: RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
   const { has, register } = useKeyedPartPresence();
+  // A submission reads the DOM, and what an `<Activity>` hides is not up to date there. The DOM has
+  // the answer too, for a native form and for a Tabs in a portal; a `Form.Root` around is the first
+  // guess. Read at every commit of the Root, and corrected before the paint.
+  const [inForm, setInForm] = useState(use(FormContext) !== null);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a DOM read at every commit; the same answer ends it
+  useLayoutEffect(() => {
+    setInForm((rootRef.current?.closest("form") ?? null) !== null);
+  });
+  // The server cannot see a native form: its HTML has the fields of every kept Panel.
+  const hydrating = useHydratedMount();
+  // An action that starts in a hidden Panel (design 5.7 rule 2). Any update does.
+  const holdOuter = use(RevealHoldContext);
+  const [, setHolds] = useState(0);
+  const hold = useCallback(() => {
+    startTransition(() => setHolds((count) => count + 1));
+    holdOuter();
+  }, [holdOuter]);
   return (
     <TabsPanelRegisterContext value={register}>
-      <TabsPanelPresenceContext value={has}>{children}</TabsPanelPresenceContext>
+      <TabsPanelPresenceContext value={has}>
+        <TabsPlainHidingContext value={inForm || hydrating}>
+          <RevealHoldContext value={hold}>{children}</RevealHoldContext>
+        </TabsPlainHidingContext>
+      </TabsPanelPresenceContext>
     </TabsPanelRegisterContext>
   );
 }

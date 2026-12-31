@@ -30,6 +30,8 @@ import type { KeepDraftRecord } from "./call-action.js";
 import { isThenable } from "./is-thenable.js";
 import { isActionPending } from "./pending-actions.js";
 import { useConnected } from "./use-connected.js";
+import { useMounted } from "./use-mounted.js";
+import { useRevealHold } from "./reveal-hold.js";
 import { useDispatchCheck } from "./use-dispatch-check.js";
 import { usePatches } from "./use-patches.js";
 import { useUndoRender } from "./use-undo-render.js";
@@ -243,11 +245,12 @@ export interface Refusal {
   /** No later dispatch (or fact) has superseded this one. */
   readonly latest: boolean;
   /**
-   * The owner's effects are connected at the settle: not unmounted, not hidden by an
-   * `<Activity>`. A `keepDraft()` that settles after the owner left has no effect (conventions
-   * 2.4.2 items 2 and 12): its message must not reach a Field the control is no longer in.
+   * The owner is still mounted at the settle; also `true` while an `<Activity>` hides it (a panel
+   * of Tabs the user left during the save). A `keepDraft()` that settles after the unmount has
+   * no effect (conventions 2.4.2 items 2, 5 and 12): its message must not reach a Field the
+   * control is no longer in.
    */
-  readonly connected: boolean;
+  readonly mounted: boolean;
 }
 
 /**
@@ -540,6 +543,8 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     [committed],
   );
   const connected = useConnected();
+  const mounted = useMounted();
+  const holdReveal = useRevealHold();
   const reportError = useActionErrorReport(warn.component, connected);
   const turns = useTurns(warn.component, consumer.prop);
   const report = useCallback(
@@ -799,7 +804,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
           keptDraft,
           message: keptDraft ? keepDraft?.message : undefined,
           latest: change.id === latest.current,
-          connected: connected.current,
+          mounted: mounted.current,
         });
         // A failed change leaves the screen now (conventions 2.5 rule 7), not when React ends the
         // transition, which any other pending action holds: the next change is made on top of what
@@ -945,6 +950,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         if (begin !== null) await act(begin);
       };
       startInScope(() => startOwnTransition(run));
+      holdReveal();
     },
     [
       props,
@@ -958,8 +964,9 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       addPatch,
       hold,
       release,
-      connected,
+      mounted,
       report,
+      holdReveal,
     ],
   );
 

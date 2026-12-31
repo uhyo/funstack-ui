@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { use, useCallback, useInsertionEffect, useLayoutEffect, useRef } from "react";
 import type { RefCallback } from "react";
 import { dataAttr } from "../data-attr.js";
 import { mergeTokenLists } from "../merge-props.js";
@@ -156,8 +156,10 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
   const registerControl = field?.registerControl;
   const reportRefusal = field?.reportRefusal ?? ignoreRefusal;
   const showCommitError = field?.showCommitError ?? ignoreRefusal;
-  // A control that leaves its Field takes its refusal message with it.
-  useEffect(() => () => reportRefusal(undefined), [reportRefusal]);
+  // A control that leaves its Field takes its refusal message with it; one that an `<Activity>`
+  // hides does not (an insertion effect's cleanup runs at the unmount only, and may not write
+  // state itself).
+  useInsertionEffect(() => () => queueMicrotask(() => reportRefusal(undefined)), [reportRefusal]);
   // Registered resolved: the Field bars the control from validation whichever of the two set it.
   const resolvedReadOnly = readOnly || (field?.readOnly ?? false);
 

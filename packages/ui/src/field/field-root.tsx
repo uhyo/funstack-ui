@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -254,6 +255,11 @@ export function FieldRoot({
   // --- Registration -------------------------------------------------------------------------
 
   const controlRef = useRef<FieldControlRegistration | null>(null);
+  /**
+   * The control that unregistered last. A gesture an `<Activity>` interrupts ends after that
+   * (internal-hooks.md 3.8 rule 12), and its value is still to be checked.
+   */
+  const leftControl = useRef<FieldControlRegistration | null>(null);
   /** The Field's own element; `null` if a function `render` drops the ref. */
   const rootRef = useRef<HTMLElement | null>(null);
   const [control, setControl] = useState<FieldControlRegistration | null>(null);
@@ -271,10 +277,12 @@ export function FieldRoot({
       return () => {};
     }
     controlRef.current = registration;
+    leftControl.current = null;
     setControl(registration);
     return () => {
       if (controlRef.current !== registration) return;
       controlRef.current = null;
+      leftControl.current = registration;
       setControl(null);
     };
   }, []);
@@ -501,6 +509,7 @@ export function FieldRoot({
     () => () => {
       cancelEditRefresh.current?.();
       cancelEditRefresh.current = null;
+      pendingEdit.current = null;
     },
     [],
   );
@@ -513,8 +522,10 @@ export function FieldRoot({
     refresh();
   }, [refresh, control, serverShown, serverKey, settles, validate, stateReadOnly]);
 
-  // Clear the slot when the control goes away (it may be reused outside the Field).
-  useLayoutEffect(
+  // Clear the slot when the Field goes away (the element may be reused outside it). An insertion
+  // effect: its cleanup does not run when an `<Activity>` hides the Field, whose control is still in
+  // its form and has to block as it did (field-form.md 2.6).
+  useInsertionEffect(
     () => () => {
       slotElement.current?.setCustomValidity("");
       slotElement.current = null;
@@ -642,6 +653,7 @@ export function FieldRoot({
   useLayoutEffect(() => {
     if (registerField === undefined) return;
     const registration: FormFieldRegistration = {
+      name: () => latest.current.name,
       // A read-only control is not focused for a server error: there is nothing to correct.
       getFocusTarget: () =>
         latest.current.readOnly ? null : focusTargetOf(controlRef.current?.element ?? null),
@@ -674,7 +686,7 @@ export function FieldRoot({
   // `details.valid`'s custom half (design 7.5): `validate` for the requested value, from a handler.
   const validator = useCallback((): ReturnType<FieldContextValue["validator"]> => {
     const { name, validate, readOnly } = latest.current;
-    const registration = controlRef.current;
+    const registration = controlRef.current ?? leftControl.current;
     // Not run while read-only (4.1), as the slot is not written then.
     if (validate === undefined || readOnly || registration === null) return () => true;
     const formData = formDataOf(
@@ -707,7 +719,13 @@ export function FieldRoot({
   const showCommitError = useCallback(
     (speak: KeyboardEvent | boolean) => {
       const registration = controlRef.current;
-      if (registration === null) return;
+      if (registration === null) {
+        // Hidden: shown, and not spoken, once the control is back.
+        if (leftControl.current !== null) {
+          commitAttempted.current = validityTarget(leftControl.current);
+        }
+        return;
+      }
       commitAttempted.current = validityTarget(registration);
       const messages = refresh();
       if (speak === false || errorCount.current === 0) return;
@@ -742,10 +760,11 @@ export function FieldRoot({
           : [...new Set([...ownMessages, ...serverMessages])],
     [serverShown, serverMessages, ownMessages],
   );
-  const invalid = userInvalid || serverShown || refusal !== undefined;
+  const shownRefusal = control === null ? undefined : refusal;
+  const invalid = userInvalid || serverShown || shownRefusal !== undefined;
   const messages = useMemo(
-    () => (refusal === undefined ? constraintMessages : [refusal, ...constraintMessages]),
-    [refusal, constraintMessages],
+    () => (shownRefusal === undefined ? constraintMessages : [shownRefusal, ...constraintMessages]),
+    [shownRefusal, constraintMessages],
   );
   const validity = mirror.validity;
   const stateDisabled = disabled || (control?.disabled ?? false);

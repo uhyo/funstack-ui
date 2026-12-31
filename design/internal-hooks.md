@@ -189,11 +189,11 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   and the message of the last call is in the dispatch's own record. **With the opt-in a real
   throw or rejection becomes a kept-draft refusal that carries the error** (conventions 2.4.2:
   a failed commit keeps the text); the hook reads the error back and reports it. `onReject` is told `{ keptDraft, message, latest,
-  connected }`: `latest` is whether no later dispatch or fact superseded this one (only the
-  latest one's `keepDraft()` acts, 2.4.2 item 5), `connected` whether the owner's effects are
-  connected at the settle (`useConnected`): a `keepDraft()` that settles after the control
-  unmounted or an `<Activity>` hid it has no effect (items 2 and 12), so its message never
-  reaches a Field the control has left. `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
+  mounted }`: `latest` is whether no later dispatch or fact superseded this one (only the
+  latest one's `keepDraft()` acts, 2.4.2 item 5), `mounted` whether the owner is still
+  mounted at the settle, hidden or not (`useMounted`): a `keepDraft()` that settles after the
+  control unmounted has no effect (items 2 and 12), so its message never reaches a Field the
+  control has left; one that settles while an `<Activity>` hides it is kept (item 5). `useStepCommit` checks the same in its kept branches. A caller that restores a draft in `onReject` does so in a `startTransition`: the
   update is entangled with the action's transition and commits with its end, so the restored
   draft, `data-unsaved` and the optimistic revert are one commit. A wrapper that calls the
   consumer's action through `callAction` again passes its own record (`useStepCommit`'s
@@ -432,6 +432,37 @@ Rules, which component docs cite instead of restating:
    change. The reset path of rules 4 to 7 is unchanged, because a form reset resets a native
    read-only input too. One rule for every caller, the text controls included.
 
+11. **A reset missed while hidden is handled at the reveal.** The effect of `useFormOwnerEvent`
+   is cleaned up while an `<Activity>` hides its caller. For `reset`, and for no other type, the
+   hook then watches the form itself, with a listener that ends at the unmount (an insertion
+   effect's cleanup, which a hide does not run). When its effect runs again for the same form
+   after a reset that was not cancelled, it calls the handler with that event. The DOM is then in
+   the state the handler expects (the reset algorithm has run), so every caller behaves as after
+   an ordinary reset, later. A missed `submit` or `input` is over: replaying one would release a
+   server error that is to block. Until the reveal the control posts its old value, which is one
+   reason why a Tabs in a form does not hide with `<Activity>` (`design/components/tabs.md`
+   5.4); it is what content hidden by a consumer's `<Activity>` gets.
+12. **A reveal is not a mount, and a hide is not an unmount.** `<Activity>` runs layout and
+   passive effects again, so a hook that must tell the two apart does it with an insertion
+   effect, whose cleanup runs at the unmount only (`useMounted`):
+   - the mount reconciliation of rule 3 runs once per mount: a draft kept in the control is not
+     a value the platform changed, and is not saved again at the reveal;
+   - **a gesture in progress ends at the hide** on its last value, as at a lost pointer capture
+     (`useHideEffect`: Slider's drag and held key, NumberField's held button), because nobody
+     hears its end any more. It is saved (`valueCommitAction` is called) if it is valid; a Field
+     checks it against the control that has just unregistered, and shows a refusal, unspoken, at
+     the reveal. At an unmount
+     nothing is saved, and under a Suspense fallback the gesture goes on.
+13. **A gesture whose element is no longer rendered ends on its last value** and commits it once,
+   as at a hide by `<Activity>` (rule 12). "Not rendered" is `isRendered()`: `checkVisibility()`
+   is `false` on the part's own element, so a `hidden` attribute, `hidden="until-found"`, a
+   closed Accordion or Collapsible and a Tabs in a form (`tabs.md` 5.4) are one case. The effects
+   run there, so the part checks for itself at its next event, with no observer: Slider at a
+   pointer move and at the release, before it computes anything from the track, which has no size
+   then; NumberField at each repeat of a held button. A Slider hidden with no further move
+   commits at the release. A held key needs no check: the platform blurs what is hidden, and the
+   blur ends the gesture.
+
 ## The files of `internal/` (conventions 9.1)
 
 One line per file of `packages/ui/src/internal/` (not exported): the flat helpers first, then
@@ -464,6 +495,9 @@ packages/ui/src/internal/
   use-item-order.ts       # section 3.8: the Items' document order in state (CheckboxGroup, ToggleGroup)
   value-set.ts            # set / order arithmetic of the set-valued components; directive-free
   dom-order.ts            # compareDocumentOrder, sortByDocumentOrder; directive-free
+  is-rendered.ts          # isRendered(element): checkVisibility(), and the parent's answer for `display: contents`, with a jsdom fallback (section 3.8 rule 13); directive-free
+  user-input.ts           # watchUserInput(view): whether a press or an edit is under way in this task, and the number of edits (tabs.md 5.5 point 1); directive-free
+  reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
@@ -473,7 +507,7 @@ packages/ui/src/internal/
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free
-  announce.ts             # announce(target, message, priority?), canAnnounce(target) (section 8, number-field.md 8.3); directive-free
+  announce.ts             # announce(target, message, priority?), silent for an element that is not on screen; canAnnounce(target) (section 8, number-field.md 8.3); directive-free
   shipped-styles.ts       # FSUI_PRECEDENCE, FSUI_INLINE_PRECEDENCE, INLINE_STYLES_HREF, FSUI_VALUES_PRECEDENCE (section 12, placement.md 12.1); directive-free
   inline-style-recipes.ts # StyleRecipe, the constant recipes, recipeStyle, the CSS serialiser and valueRule (the per-instance rule, its character guard) (placement.md 12.1); directive-free
   use-inline-style.tsx    # useStyleWithheld (the after-hydration decision), withheldStyle (tokens and value rule), useInlineStyle (an element a part renders itself), useWithheld (placement.md 12.1)
@@ -512,8 +546,11 @@ packages/ui/src/internal/
     is-thenable.ts        # isThenable; directive-free
     report-dropped.ts     # section 2.4: reportDropped(error) -> global reportError, console.error fallback: `on*` handler errors, and action errors without a provider; directive-free
     use-connected.ts      # section 2.4: useConnected(), whether the owner's effects are connected; both hooks and Form.Root call it
+    use-mounted.ts        # section 3.8 rule 12: useMounted(), whether the owner is mounted, hidden or not
+    use-hide-effect.ts    # section 3.8 rule 12: useHideEffect(onHide), called when an <Activity> hides the owner, not at its unmount
     use-own-transition.ts # section 3.4: useOwnTransition, useTransition whose pending state lasts until the commit of what the action wrote
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
+    reveal-hold.ts        # RevealHoldContext, useRevealHold: an action that starts in hidden content tells the Tabs around it (tabs.md 5.7 rule 2)
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` / `onOpenChange` is or would be called, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
@@ -534,6 +571,7 @@ packages/ui/src/internal/
     field-context.ts      # FieldContext, FormContext, fieldDataAttributes (7.1)
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
     validity.ts, focus-first-invalid.ts, submission-check.ts # Field helpers; directive-free
+    submission-attempt.ts   # isSubmissionAttempt(form), in an `invalid` event: submitted, or checked by a script (tabs.md 5.5 point 1); invalidControls(form); directive-free
     form-status-watcher.tsx # the useFormStatus edge watcher of Form.Root and Dialog.Form
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free
   overlay/                # open state, popups, placement, the modal stack (3.9, 13); imports action/ and flat modules

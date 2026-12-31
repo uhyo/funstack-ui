@@ -882,7 +882,7 @@ describe("TextField: keepDraft(message) after the control left its Field (#300)"
       expect(host()).not.toHaveAttribute("data-invalid");
     });
 
-    it(`${name}: hidden by an Activity before the settle, no message, nothing kept on reveal`, async () => {
+    it(`${name}: hidden by an Activity before the settle, no message, kept on reveal`, async () => {
       const gate = deferred();
       const action: Fn = async (_n, details) => {
         await gate.promise;
@@ -898,10 +898,27 @@ describe("TextField: keepDraft(message) after the control left its Field (#300)"
       expect(host()).not.toHaveAttribute("data-invalid");
       rerender(<Host action={action} required={required} />);
       await flushMicrotasks(2);
-      expect(screen.queryByTestId("error")).toBeNull();
-      expect(field()).not.toHaveAttribute("data-unsaved");
+      // Kept for the user who comes back (conventions 2.4.2 rule 5).
+      expect(screen.getByTestId("error")).toHaveTextContent("Not saved");
+      expect(field()).toHaveAttribute("data-unsaved");
+      expect(field()).toHaveValue(text);
     });
   }
+
+  it("a message already shown is there again when an Activity shows the control again", async () => {
+    const action: Fn = async (_n, details) => details.keepDraft("Not saved");
+    const { rerender } = render(<Host action={action} />);
+    typeText("Report");
+    blur();
+    await flushMicrotasks(3);
+    rerender(<Host action={action} hidden />);
+    await flushMicrotasks(3);
+    expect(host()).not.toHaveAttribute("data-invalid");
+    rerender(<Host action={action} />);
+    await flushMicrotasks(3);
+    expect(screen.getByTestId("error")).toHaveTextContent("Not saved");
+    expect(field()).toHaveAttribute("data-unsaved");
+  });
 
   it("a message already shown leaves when the control unmounts", async () => {
     const action: Fn = async (_n, details) => details.keepDraft("Not saved");

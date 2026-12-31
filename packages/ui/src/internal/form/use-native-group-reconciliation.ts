@@ -107,6 +107,11 @@ export function useNativeGroupReconciliation<T>(
 
   /** The Root's own mount reconciliation has run (reset by its cleanup, StrictMode included). */
   const rootReconciled = useRef(false);
+  /**
+   * Once per mount: when an `<Activity>` shows the Root again, what the DOM holds and the state
+   * does not is the library's own (a draft that was kept, a reset that is handled as a reset).
+   */
+  const mountReconciled = useRef(false);
   /** A late reconciliation is queued; members mounting in the same commit share it. */
   const lateQueued = useRef(false);
 
@@ -115,7 +120,8 @@ export function useNativeGroupReconciliation<T>(
     reconcile(options, options.readCurrent(), "mount");
   });
   useLayoutEffect(() => {
-    reconcileMount();
+    if (!mountReconciled.current) reconcileMount();
+    mountReconciled.current = true;
     rootReconciled.current = true;
     return () => {
       rootReconciled.current = false;

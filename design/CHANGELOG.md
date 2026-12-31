@@ -27658,6 +27658,288 @@ Rows changed: in the shared suites the uncontrolled event-path rows of the entry
 rejects"; `held-request.test.tsx` and `held-request.browser.test.tsx` (the second click of a Toggle and a Popover is not pending).
 `turns-model.test.tsx` checks `pending` after every step. New: `own-pending.test.tsx`, `own-pending.browser.test.tsx`.
 
+## 2026-12-31: Tabs keeps a visited panel (trial 13 row 23)
+
+Accepted by the user. Changed: `components/tabs.md` decision 5, 3.4, 5.1, 5.2, new 5.4 and 5.5; conventions 3.7 and 2.4.2
+rule 5; `components/field-form.md` new 2.6, 3.5; `internal-hooks.md` 3.8 rule 11. Proposal and measurements:
+`memo/architect/gaps-notes.md`; prototype on `dev/gaps` (`zz-gaps-tabs`, `zz-gaps-form` browser tests, Chromium and Firefox).
+
+- **Breaking: `Tabs.Panel` without `keepMounted` keeps a panel that was selected once**, hidden in `<Activity>`. Before, a
+  deselected panel was unmounted: its state and what the user typed were lost, and the trial's reader lost a refused draft.
+  `keepMounted={false}` is the old behaviour. Consequences to name in the release notes: effects of a deselected panel are
+  cleaned up and run again (not a fresh mount: state initialisers and `use()` requests do not run again); a form around
+  the Tabs now validates and submits every visited panel's controls, not only the selected one's.
+- **React's `<Activity>` only** (the user's decision): no hiding mechanism of our own; `"until-found"` stays the separate mode.
+- **A submission attempt selects the tab of the first invalid control in a hidden panel** and reports it there. Without
+  this the kept panels would make a form silently refuse to submit (measured: `checkValidity()` false, nothing shown).
+- **Three rules follow from `<Activity>` stopping effects**, each measured before and after: a hidden Field's custom
+  validity was cleared (a `validate` error stopped blocking), a refusal that arrived after the panel was hidden dropped the
+  draft (the trial's loss again, by another route), and a library control missed a form reset.
+- **Known limit**: a reset reaches a hidden library control when its panel shows. One that posts through a hidden input
+  (Select, Combobox, Slider, NumberField, Listbox, MultiSelect) posts its old value until then; `autoReset` after a
+  successful submission is such a reset. Making each control's reset run without refs and effects was judged too much for
+  this step. A rule that reads other fields is likewise not re-run while its Field is hidden.
+- **Rejected**: keeping only panels that hold unsaved work (the library cannot see a plain `<input>`'s text); a prop on the
+  Root; our own `hidden` attribute (effects of a hidden panel would run, and the user asked for `<Activity>`).
+- **Not prototyped**: the Form's reveal request for a server error; `requestReveal` as a shared function (the prototype
+  inlines the `invalid` path in `Tabs.Root`). WebKit was not run.
+
+Test plan (browser rows need a real `display: none`; the rest in jsdom):
+
+- Default: a never-selected panel is not rendered; a deselected one stays in the DOM, hidden, with its input text, a
+  TextField's kept draft and `data-unsaved`; `keepMounted={false}` unmounts; `keepMounted` renders unvisited panels;
+  the initial selection counts as visited; `aria-controls` per the table of section 6; no server HTML for hidden panels.
+- Effects of a hidden panel are cleaned up and re-run; `use()` in a visited panel does not request again.
+- `<ViewTransition>`: `exit` / `enter` on a switch between kept panels; no boundary without `transition`.
+- Form around the Tabs (browser): `FormData` holds visited panels' fields; a hidden `required` control and a hidden
+  Field's `validate` error block; the attempt selects the tab, focuses the first invalid control in document order, shows
+  the Field's message; a native control without a Field gets the browser's bubble; `form.checkValidity()` selects nothing.
+- Several invalid panels: the first in document order; an invalid Field in the visible panel does not keep the focus.
+- Nested Tabs: outer and inner tab selected, control focused. A controlled `value` that does not follow, and an action
+  that rejects: no selection, no focus move, the next attempt asks again. `details.reason` is `"platform"`.
+- Server errors: an error for a Field in a hidden panel selects its tab and focuses it after the settle; one in the
+  visible panel that comes first keeps the focus there.
+- Late refusal: commit by blur through a click on another tab, `keepDraft()` 300 ms later: draft, `data-unsaved` and the
+  Field's message are there on return. A pending action in a hidden panel settles; its rejection reaches `onError`.
+- Reset while hidden: a native input is reset at once; a TextField and a control with a hidden input reset on return
+  (`autoReset` and a reset button); a cancelled reset does nothing on return.
+- A Popover open in a visited panel leaves the top layer when the panel is deselected (existing rows, now the default).
+
+## 2026-12-31: Tabs keeps a visited panel, as built
+
+Changed: `components/tabs.md` 5.5 (the request, a refusal), new 5.8, the order of 5.3 to 5.6; `internal-hooks.md` 3.4
+(`onReject`'s `mounted`), 3.8 rule 11 and new rule 12, the 9.1 file listing. Rows: `tabs-form.browser.test.tsx`,
+`kept-panel.browser.test.tsx`, `kept-panel.test.tsx`.
+
+- **Rule 11's mechanism.** Built with a listener per hidden control on its own form instead of a counter per event type on
+  the document, and for `reset` only: a replayed `submit` or `input` released a server error, which then did not block.
+- **`mounted` replaces `connected`** in a refusal: a draft refused while hidden is kept. `useConnected` stays the test for
+  rethrowing an `onError`'s throw.
+- **Mount reconciliation once per mount.** At a reveal it read a kept draft as a platform change and saved it again.
+- **A settle missed while hidden** is counted at the reveal: the same server error, answered again after an edit, was not
+  shown.
+- **The Form's request**: only for a control whose value has not changed since it was sent; `done(false)` for a refusal, so
+  that the Form can focus an error on screen.
+- **Audit of the parts in a hidden panel** (real `display: none`, Chromium and Firefox). Unchanged on return: every value
+  part, Listbox, Tree and Grid with their active item, Combobox and MultiSelect. Three found stuck and fixed: a Slider drag
+  (`data-dragging` for ever, nothing saved), a held NumberField button (stepped value never saved), a `Toast.Viewport`
+  paused by the pointer (its toasts never left).
+- **Known limit**: `form.checkValidity()` in a script, after an earlier attempt, matches `:user-invalid` and can select a
+  tab (the limit of `field-form.md` 2.5).
+- **Corrected**: a `<video>` in a hidden `<Activity>` is not paused by React; an effect's cleanup has to do it (5.1, 5.2).
+
+## 2026-12-31: coming back to a kept panel during a pending action
+
+Changed: `components/tabs.md` 5.4, new 5.7. Found by the Menu's developer (a hidden `<Activity>` with a pending transition
+inside is not revealed); measured for Tabs on `dev/gaps` (`zz-gaps-pending`, `zz-gaps-activity`, Chromium and Firefox).
+
+- **Tabs is not hit in the usual case**, an action started in the visible panel: 14 of 14 rows back in one frame. The
+  Root's own transition at every dispatch is what protects it: in React alone the same reveal waited for the action
+  (8 of 8), and was immediate with a visible sibling's transition update (4 of 4).
+- **Hit**: an action that starts while its panel is hidden (a timer): the return waited about 1300 ms of a 1500 ms action,
+  for a `useTransition` and for a library Button, default and `keepMounted`. Rule 2 of 5.7 covers the library's actions;
+  the app's own remain, with a held switch as the outcome.
+- **The cause is read from React's source and fits every row**; it was not confirmed with a debugger.
+- **`<Activity>` stays** (the user's wish). The alternative, a panel rendered normally and hidden by an attribute while
+  something in it is pending, cannot see the app's own transitions either, and would run the hidden panel's effects.
+- Rows: per kind of pending state, back to the panel during the action, in default and `keepMounted`; a library action
+  started by a timer while hidden (after rule 2: immediate); an app transition started by a timer: held, nothing blank.
+
+## 2026-12-31: a hidden Field is validated, and rule 2 of `tabs.md` 5.7 as built
+
+Changed: `components/tabs.md` 5.4 (the `validate` row, a row for the server error) and 5.7 rule 2;
+`components/field-form.md` 2.6; `internal-hooks.md` 3.8 rule 12 and the 9.1 file listing. Corrects the two entries of
+this day on kept panels, which left a hidden Field's custom validity as it was.
+
+- **Why**: with `end` in tab A and `start` in tab B, a rule that compares them let a wrong pair be saved from B, and
+  after an error a corrected `start` did not save at the first Save.
+- **An insertion effect is the base**: its cleanup runs at the unmount and at no hide (measured: hide, hide of an outer
+  `<Activity>` while hidden, reveal, unmount while hidden, StrictMode). React does not document this, so
+  `use-hidden-slot.test.tsx` has a row that fails if it changes.
+- **Changes with no DOM event reach a hidden Field too** in a `Form.Root` (`watchFields`), which was going to be a limit.
+  With a plain `<form>` they reach neither a hidden Field nor one on screen.
+- **Never shown, `keepMounted`**: the control has no refs. It is found by a marker on the Field's element, only under
+  `Tabs.Panel`.
+- **Rule 2** works for `Button`, `Switch` and `Form.Root`, default, `keepMounted` and nested. A waiting act of the queue
+  needed no rule: its transition starts at the dispatch.
+- Rows: `use-hidden-slot.test.tsx`, `tabs-form.browser.test.tsx`, `pending-panel.browser.test.tsx`.
+
+## 2026-12-31: a paused `Toast.Viewport` that an `<Activity>` hides
+
+- **The pause by the pointer or the focus ends at the hide**, because no `pointerleave` or `blur` may follow; the
+  toasts otherwise never left after the reveal. This holds for any `<Activity>`, not only a Tabs panel.
+
+## 2026-12-31: wording of `tabs.md` 5.4 to 5.7 and `field-form.md` 2.6 and 3.5; when #331 is met
+
+Changed: `components/tabs.md` 5.4 (names of the two server-error rows), 5.5 (points 1 and 5), 5.7 (what remains);
+`components/field-form.md` 2.6 (last two bullets), 3.5 (the answer of a reveal request). No behaviour changed.
+
+- **`data-fsui-unseen` is internal**: only on a Field in a panel that was never shown, never in server HTML.
+- **The uncaught `_retryCache` TypeError of #331**, measured with production and development builds of React 19.3.1 in
+  Chromium and Firefox. An action started in the visible panel, then another tab, then the page left: **not thrown** (six
+  kinds of action), because of 5.7 rule 1; nor for a library action started while hidden (rule 2). Thrown when content is
+  unmounted while it is suspended in the hidden panel: a `keepMounted` preload that has not loaded (as before kept
+  panels), data requested while hidden, an app's own transition started while hidden.
+- **Tried and dropped**: a `<Suspense>` of ours around the panel's content whose fallback suspends while the panel is
+  selected. It ends the error, but the app's own boundary then stays on its fallback for ever, because React retries it
+  for our fallback's promise only; a fallback that asks again every 50 ms renders the loading content up to ten times as
+  often.
+
+## 2026-12-31: review of kept panels: hidden Fields, focus, and the submit gate as built
+
+Changed: `components/tabs.md` 5.9 (points 1, 2 and 4, a limit), `components/field-form.md` 2.6 and 3.5, the
+`internal-hooks.md` 9.1 file listing.
+
+- **A Field that mounts while its panel is hidden** (added, or remounted by a `key`) was never validated: its element was
+  found only in a panel that had never been shown. `UnseenContentContext` is now set while the panel is hidden, and
+  `data-fsui-unseen` means "not shown since it mounted".
+- **A server error of a control that no panel hides** (`type="hidden"`) stopped the reveal: it is passed over.
+- **An answer that came while the form was hidden** no longer moves the focus at the reveal, nor speaks.
+- **The gate, against the prototype**: every Root is an owner and the outermost ones in the submitted form are asked (a
+  form with its own Tabs inside a panel was not gated); `validate` of the hidden Fields runs again before the second
+  submission; a dropped `keepMounted` panel counts as behind; nothing hidden, no hold; the shadow tree. `Form.Root`,
+  `Form.Submit`, the Fields and `Dialog.Form` are pending without a gap.
+- **New limit**: a stale value that is *invalid* refuses the first Save, before there is a submission to hold.
+- Rows: `submit-gate.browser.test.tsx`, `submit-gate.test.ts`, `tabs-form.browser.test.tsx`.
+
+## 2026-12-31: a Tabs in a form hides its panels with the `hidden` attribute
+
+User decision, after the second review of the held submission. Changed: `components/tabs.md` decision 5, 5.1 (two rows),
+5.2, 5.4 (rewritten), 5.5 point 4, 5.6 (rewritten), 5.7 and 5.8 (scope), 5.9 (removed); `components/field-form.md` 2.6
+(rewritten), 3.2, 3.5; `internal-hooks.md` 3.8 rule 11 and the file list. Prototype and measurements: branch
+`proto/tabs-formmode` (`zz-formmode`, `zz-formmode2`), Chromium and Firefox.
+
+- **What was tried first, and withdrawn**: a submission that waits until the hidden `<Activity>` panels of its form have
+  rendered (a gate on `submit`, the panels with controls rendered as shown, concealed content, a second attempt for a
+  value that validation blocked). Seven entries of this file described it and are removed with it; it was never
+  released. It was built (`dev/tabs-activity` up to `809549c0`) and was wrong in ways that only rows showed, three times
+  while it was built (a submission lost inside the dispatch of the stopped event; the app's fallback over the page when
+  a panel was revealed at once; the old store value posted when the reveal made the panel load), and four more in
+  review: `pending` set before the data is read, so `<fieldset disabled={pending}>` posted nothing; a page that updates
+  faster than a hidden panel renders never posted (measured: nothing in 3 s in Firefox); `requestSubmit()` followed by
+  an unmount posted nothing; `requestSubmit()` followed by a record change posted the next record. These are properties
+  of an asynchronous submission, not faults in it, so patching was not continued.
+- **Rejected again: bringing the panels up to date synchronously at the submit.** It cannot be done for content that
+  loads, and a reveal waits for a pending action (#344).
+- **The rule**, measured against the built hold on the same rows: all of the above post the right fields in the event;
+  a reset resets a hidden field instead of dropping its panel; a `key` change and the first load have the `keepMounted`
+  fields with the first commit; coming back to a tab during an action that started while hidden takes 7 to 12 ms
+  instead of 1406 ms; leaving the page during a save in a hidden panel throws no `_retryCache` TypeError (#331).
+- **The price**, measured: keystroke to commit with 1 / 2 / 3 / 4 visited panels of 30 ms is 33 / 63 / 94 / 124 ms
+  against 3 ms; a hidden panel that loads in an ordinary update puts the app's fallback over the page; effects keep
+  running; a toast in a `Toast.Viewport` inside a hidden panel runs out unseen.
+- **Server HTML**: every Tabs renders its kept panels the plain way on the server and while hydrating. Rejected: only
+  under `Form.Root` (a native form's `keepMounted` fields would be missing from a submission before hydration, as they
+  were before). Measured for a native form, `Form.Root` and no form: fields in the HTML and at every moment after,
+  no hydration error, one effect run and cleanup in the panels of a Tabs without a form.
+  Confirmed by the product owner as a breaking change for every `keepMounted` Tabs. A `keepMounted` panel that suspends
+  on the server (`zz-formmode3`, a 400 ms request): no boundary holds the shell for 400 ms; the app's boundary around
+  the Tabs sends nothing of the visible tab until then; a boundary inside the panel sends the page at once and the field
+  later.
+- **Goes with the hold**: the gate and its hooks, `ConcealedContext` and `data-fsui-concealed`, the pending of a held
+  submission in `Form.Root`, `Form.Submit` and `Dialog.Form`, the drop of hidden panels at a reset
+  (`TabsPanelDropContext`).
+- **Goes as well**: the validation of Fields hidden by `<Activity>` (`useHiddenSlot`, `UnseenContentContext`,
+  `data-fsui-unseen`, the Form's calls into it) and the count of a settle missed while hidden
+  (`use-server-error-visibility.ts`). Their only remaining user would be a Field under an app's own `<Activity>` in a
+  form, where they never covered a Field that was not shown yet; that case is a documented limit again, as in the last
+  release. The parts of the entries "a hidden Field is validated, and rule 2 of `tabs.md` 5.7 as built" and "review of
+  kept panels: hidden Fields, focus, and the submit gate as built" that describe them are superseded; rule 2 and the
+  two focus fixes for server errors stay.
+- **Stays**: 5.5 (a submission attempt and a server error select the tab), 5.7 and 5.8 for a Tabs without a form,
+  `internal-hooks.md` 3.8 rules 11 and 12 (general rules for content under `<Activity>`, not about Tabs), the pause of
+  a `Toast.Viewport` that an `<Activity>` hides.
+- **Limits**: a control tied to the form by the `form` attribute in a Tabs outside it; content under the app's own
+  `<Activity>` in a form; a `Toast.Viewport` in a hidden panel of a Tabs in a form.
+- **Not measured**: WebKit; a gesture (a Slider drag, a held NumberField button) open when a panel in a form is
+  hidden by a switch that is not the user's; a form that appears around a mounted Tabs without a remount.
+- Rows: the rows of `zz-formmode` and `zz-formmode2` as assertions (the four review cases, record change while typing,
+  store, reset, `key`, first load, the old invalid value, server HTML and hydration for the three shapes, a Dialog form,
+  a portal out of a native form and out of a `Form.Root`, a view transition at a switch, a Popover open in state); the
+  existing `tabs-form` rows for `validate`, server errors and nested Tabs, now with live Fields; the reset rows
+  rewritten (the field is at its default, the panel is not dropped); author CSS over `hidden` checked in every frame;
+  the same Tabs with and without a form around it differ only as 5.4 point 5 says; the gesture rows inside a form.
+
+## 2026-12-31: Tabs in a form, as built
+
+Built to `components/tabs.md` 5.4; no rule changed. Notes on the implementation:
+
+- **The panel layer** (`usePanelLayer`) wrapped its children in a Provider only while enabled. With an answer that can
+  change (a native form is found after the first render; a Tabs without a form after its hydration) that would have
+  mounted the content again, against 5.4 point 2. The Provider is always there now, with the enclosing layer's gate as
+  its value while not enabled.
+- **`display: none !important`** is written by the Panel's layout effect; a plain `display: none` is in the `style` too,
+  so that the server HTML and the layout effects of the content find the panel hidden.
+- **Kept in the Field, for content under an `<Activity>`**, each pinned by rows (`field-activity.test.tsx`,
+  `kept-panel.browser.test.tsx`): the custom validity stays at a hide (an insertion effect clears it at the unmount), an
+  edit pending at the hide is forgotten, a gesture that ends at the hide is checked and its message shown on return, and
+  a refusal message (`keepDraft`) is withheld while the control is hidden and there again with it.
+- **On the server**, with the app's `<Suspense>` around the Tabs and a panel that loads, the visible tab is in the
+  stream, in a hidden piece that React puts in place later; the user sees the fallback until then.
+- Rows: `form-around.browser.test.tsx` (what is posted, what blocks, which Tabs, what goes on in a hidden panel, hidden
+  for the user), `tabs-server.browser.test.tsx` (HTML, hydration, streaming), `kept-panel.browser.test.tsx` (in a form
+  and not). `submit-gate.browser.test.tsx`, `submit-gate.test.ts` and `use-hidden-slot.test.tsx` are gone.
+
+**Breaking, for the release notes** (with the entry on `Tabs.Panel` without `keepMounted`):
+
+- **A `keepMounted` panel is in the server HTML**, hidden, for every Tabs. Before, only the selected panel and
+  `"until-found"` panels were. A panel that loads data on the server now holds the page until the data is there: give
+  its content a `<Suspense>`.
+- **In a form around the Tabs, hidden panels stay active.** They are hidden with the `hidden` attribute and not with
+  `<Activity>`: they render with every update, and their effects go on. Their fields are submitted, validated and reset
+  as if they were on screen. Before, a panel without `keepMounted` was unmounted.
+
+## 2026-12-31: a gesture in content that is no longer rendered; a refused reveal reports what is on screen
+
+Found while building `components/tabs.md` 5.4; rules by the architect. Changed: `internal-hooks.md` 3.8 (new rule 13) and the
+file list; `components/tabs.md` 5.4 points 2 and 4 (wording), 5.5 point 5, 5.8 (scope sentence).
+
+- **Rule 13.** Measured with a plain `<div hidden>` in Chromium and Firefox: a Slider hidden during a drag computed the
+  next pointer move against a track of zero size and saved 0, and a held step button of a NumberField went on stepping.
+  This is not Tabs' own; it was the same in `"until-found"` content and a closed `<details>`. An observer was not
+  needed: the next event is early enough, and nothing is computed before it.
+- **Refused reveal.** The entry "Tabs in a form, as built" of the same day kept "nothing more happens" for an `invalid`
+  event. Save then did nothing that the user could see, although a visible field was invalid too.
+- Rows: `slider.browser.test.tsx`, `number-field.browser.test.tsx`, `kept-panel.browser.test.tsx` (the gesture rows now
+  also in a form), `form-around.browser.test.tsx`.
+
+## 2027-01-01: hidden content does not speak; two more costs of Tabs in a form
+
+From the full review. Changed: `conventions.md` 8 (`announce()`), `components/tabs.md` 3 (`keepMounted`), 5.3 (SSR note),
+5.4 (the price).
+
+- **`announce()` is silent for an element that is not on screen.** Found with an open Combobox in a never-shown
+  `keepMounted` panel of a form: it said "2 results" while the user typed in another tab. The check is in the shared function,
+  so it covers every part; Toast speaks on the document and is not covered. `checkVisibility()` is `false` for
+  `display: contents`, which apps put on a `<form>`: there the parent decides. A Combobox remembers a count only when it was
+  spoken, so it says the count once its tab is selected.
+- **Breaking, for the release notes** (adds to the entry "Tabs in a form, as built"): in a form around the Tabs,
+  - **effects do not run again when the user comes back to a tab, and cleanups do not run when it is left.** Content that
+    measures itself when it mounts gets width 0 in a hidden panel: use a `ResizeObserver`, or `keepMounted={false}` for a panel
+    without fields. The same prop stops a `<video>`.
+  - **a hidden panel that loads needs a `<Suspense>` inside it, or a transition.** Without any `<Suspense>`, an ordinary
+    update that makes it load freezes the page until the data is there, and text typed meanwhile into a visible
+    controlled field can be lost. The same happens at the first load with a `keepMounted` panel that loads.
+
+## 2027-01-01: a tab opens for a submission only, and never under the user's typing
+
+From the review; the rule is the team lead's. Changed: `components/tabs.md` 5.5 points 1, 3 and 5; the file list of
+`internal-hooks.md`.
+
+- **What was wrong.** After a refused submission, an app that calls `form.checkValidity()` in `onInput` (to enable Save when
+  the form is valid) opened the tab of the invalid field at the user's next keystroke: "hello" became `a=h`, `b=ello`. Point 1
+  had named it as a limit, because `:user-invalid` stays after the first attempt.
+- **The test**: `requestSubmit()` called in the `invalid` event is ignored while the form is being submitted, and validates again
+  otherwise. Measured in Chromium and Firefox for a click, Enter with and without a submit button, `requestSubmit()`, and the three
+  checks a script can make (form and control `checkValidity()`, `reportValidity()`). Rejected: guessing from the event at hand
+  alone, which would let a check after a click open a tab.
+- **A real submission by a script while the user edits** (an autosave) is told by the event at hand, because the platform has no
+  difference to offer there.
+- **Same flaw, not fixed here**: a Field with a `Field.Error` moves the focus to itself for such a check, without any Tabs (it is in
+  the released versions too). See #352.
+- Rows: `form-around.browser.test.tsx` ("a check or a submission by a script"). Two older rows called `requestSubmit()` from no
+  event with the focus in a field; they now do it with the focus elsewhere.
+
 ## 2027-01-01: `validate` judges the values that are posted (#349)
 
 field-form.md 2.1. The design said that `validate` runs on a submission attempt, but it did so only through the `invalid` event,
@@ -27676,3 +27958,15 @@ that was set in the event that submits.
 - The controls of the library were right already: they tell their Field about a change.
 
 No row changed. New: `validate-at-submission.test.tsx`, `validate-at-submission.browser.test.tsx`.
+
+## 2027-01-01: a tab opens for a submission only: WebKit, keys, visible effects
+
+From arch-329's check. Changed: `components/tabs.md` 5.5 point 1.
+
+- **WebKit** ignores a submission inside a submission as Chromium and Firefox do: the rows of "a check or a submission by a script"
+  pass there in CI.
+- **A key counts as a press only if it is Enter or has Ctrl or Cmd.** An autosave in a `keydown` handler opened the tab under the
+  user's typing. Ctrl with Alt is typing (AltGr on Windows).
+- Written down: a script's check can make untouched valid controls match `:user-valid`, and a window listener for `invalid` that the
+  app added earlier hears the events of the test.
+- Rows for #349 with Tabs: `validate` refuses a value that the app set in a hidden panel, with the switch accepted and refused.

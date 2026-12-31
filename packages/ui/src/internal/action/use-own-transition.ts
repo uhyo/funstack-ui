@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useState, useTransition } from "react";
 import { takesEventPath } from "./action-scope.js";
+import { useRevealHold } from "./reveal-hold.js";
 import { usePatches } from "./use-patches.js";
 
 /** A run of the function. `over`: it has settled, and React holds its transition for another action. */
@@ -20,8 +21,9 @@ export function useOwnTransition(): readonly [
   const [, startOwn] = useTransition();
   const { patches: runs, hold, release } = usePatches<Run>();
   const [, render] = useState(0);
+  const holdReveal = useRevealHold();
   const start = useCallback(
-    (run: () => Promise<void>): void =>
+    (run: () => Promise<void>): void => {
       startOwn(async () => {
         const own: Run = {};
         hold(own);
@@ -34,8 +36,10 @@ export function useOwnTransition(): readonly [
           }
           release(own);
         }
-      }),
-    [startOwn, hold, release],
+      });
+      holdReveal();
+    },
+    [startOwn, hold, release, holdReveal],
   );
   return [runs.some((run) => run.over !== true), start];
 }

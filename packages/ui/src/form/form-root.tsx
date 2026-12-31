@@ -24,6 +24,7 @@ import { attemptedForm } from "../internal/form/submission-check.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
+import { useHideEffect } from "../internal/action/use-hide-effect.js";
 import { useOwnTransition } from "../internal/action/use-own-transition.js";
 import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
@@ -32,6 +33,8 @@ import type { RenderProp, StateValue, WhilePending } from "../internal/types.js"
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
+import { isRendered } from "../internal/is-rendered.js";
+import { claimReveal } from "../internal/reveal.js";
 import { hasFormError, normaliseErrorValue } from "../internal/form/validity.js";
 import type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
 
@@ -209,6 +212,72 @@ function leftBehind(result: FormResult, action: unknown): FormResult | null {
   const key = resultKey(result, action);
   const left = key === null ? undefined : leftWith.get(key);
   return left !== undefined && sameResult(left, result) ? left : null;
+}
+
+interface ShownError {
+  readonly field: FormFieldRegistration;
+  readonly target: HTMLElement;
+}
+
+/** The Fields that show a server error and have something to focus. */
+function shownErrors(fields: ReadonlySet<FormFieldRegistration>): ShownError[] {
+  const shown: ShownError[] = [];
+  for (const field of fields) {
+    const target = field.showsServerError() ? field.getFocusTarget() : null;
+    if (target?.isConnected) shown.push({ field, target });
+  }
+  return shown;
+}
+
+/**
+ * The controls of the errors that no Field shows because `<Activity>` hides it: such a Field is not
+ * registered, and its control still is in the form (field-form.md 3.5). Not one whose value the
+ * user changed since `sent`: its Field will not show the error either (3.4).
+ */
+function hiddenErrors(
+  form: HTMLFormElement,
+  errors: FormErrors | undefined,
+  fields: ReadonlySet<FormFieldRegistration>,
+  sent: FormData | null | undefined,
+): Element[] {
+  if (errors === undefined) return [];
+  const names = new Set(
+    Object.keys(errors).filter((name) => normaliseErrorValue(errors[name]).length > 0),
+  );
+  for (const field of fields) names.delete(field.name() ?? "");
+  if (names.size === 0) return [];
+  const data = new FormData(form);
+  const controls: Element[] = [];
+  for (const element of form.elements) {
+    const { name } = element as HTMLInputElement;
+    if (!names.has(name) || isRendered(element)) continue;
+    if (sent != null && String(sent.getAll(name)) !== String(data.getAll(name))) continue;
+    controls.push(element);
+  }
+  return controls;
+}
+
+/** Focuses the first Field on screen that shows a server error, and announces the form's. */
+function focusFirstError(
+  form: HTMLFormElement,
+  fields: ReadonlySet<FormFieldRegistration>,
+  formMessages: string,
+): void {
+  const shown = shownErrors(fields);
+  const visible = shown.filter(({ target }) => isRendered(target));
+  const [first] = sortByDocumentOrder(visible, ({ target }) => target);
+  // Focus already there (the user pressed Enter in that field): `focus()` does nothing and
+  // nothing reads the new description, so the message is announced instead (design 5.3).
+  // The form-level messages come first, in the same announcement (3.7 rule 3).
+  if (first !== undefined && first.target.ownerDocument.activeElement === first.target) {
+    const fieldMessages = first.field.serverMessages().join(" ");
+    announce(first.target, [formMessages, fieldMessages].filter((m) => m !== "").join(" "));
+    return;
+  }
+  // Focus first: a focus change flushes the screen reader's speech queue, and a normal
+  // `ariaNotify` queues behind the focus announcement.
+  first?.target.focus();
+  announce(form, formMessages);
 }
 
 /**
@@ -509,6 +578,17 @@ export function FormRoot({
     startInScope(() => startOwnTransition(run));
   };
 
+  // The answer came while an `<Activity>` hid the form: seen at the reveal, when the user is doing
+  // something else (selecting its tab). The messages are there; no focus move, nothing spoken. The
+  // watcher is a child, so its effect runs before this one.
+  const wasHidden = useRef(false);
+  useHideEffect(() => {
+    wasHidden.current = true;
+  });
+  useEffect(() => {
+    wasHidden.current = false;
+  }, []);
+
   const registerField = useCallback((registration: FormFieldRegistration) => {
     fields.current.add(registration);
     return () => {
@@ -527,31 +607,34 @@ export function FormRoot({
     if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
     const formMessages = formErrorCount.current > 0 ? normaliseErrorValue(error).join(" ") : "";
-    const shown = [...fields.current]
-      .filter((field) => field.showsServerError())
-      .map((field) => ({ field, target: field.getFocusTarget() }))
-      .filter(
-        (entry): entry is { field: FormFieldRegistration; target: HTMLElement } =>
-          entry.target !== null && entry.target.isConnected,
+    const inTime = !wasHidden.current;
+    const shown = shownErrors(fields.current);
+    const hidden = hiddenErrors(form, errors, fields.current, submission.current?.formData);
+    if (shown.length > 0 || hidden.length > 0) {
+      if (!inTime) return;
+      const settled = submission.current;
+      const focused = form.ownerDocument.activeElement;
+      const focusFirst = (): void => focusFirstError(form, fields.current, formMessages);
+      const controls = sortByDocumentOrder(
+        [...shown.map(({ target }) => target), ...hidden],
+        (element) => element,
       );
-    if (shown.length > 0) {
-      const first = sortByDocumentOrder(shown, (entry) => entry.target)[0]!;
-      // Focus already there (the user pressed Enter in that field): `focus()` does nothing and
-      // nothing reads the new description, so the message is announced instead (design 5.3).
-      // The form-level messages come first, in the same announcement (3.7 rule 3).
-      if (first.target.ownerDocument.activeElement === first.target) {
-        const fieldMessages = first.field.serverMessages().join(" ");
-        announce(first.target, [formMessages, fieldMessages].filter((m) => m !== "").join(" "));
-      } else {
-        // Focus first: a focus change flushes the screen reader's speech queue, and a normal
-        // `ariaNotify` queues behind the focus announcement.
-        first.target.focus();
-        announce(form, formMessages);
+      // Hidden content comes on screen first (tabs.md 5.5). If it does not, the first error that
+      // is on screen gets the focus, unless the user has moved it meanwhile. A control that nothing
+      // will show (`type="hidden"`, the app's own CSS) is passed over.
+      const answered = (revealed: boolean): void => {
+        if (submission.current !== settled || !form.isConnected) return;
+        if (revealed || form.ownerDocument.activeElement === focused) focusFirst();
+      };
+      for (const control of controls) {
+        if (isRendered(control)) break;
+        if (claimReveal(control, answered)) return;
       }
+      focusFirst();
       return;
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
-    announce(form, formMessages);
+    if (inTime) announce(form, formMessages);
     if (autoReset && submission.current?.intercepted === true && !hasFormError(errors, error)) {
       form.reset();
       const run = pendingRun.current;

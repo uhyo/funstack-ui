@@ -57,7 +57,7 @@ export interface NumberFieldContextValue {
   /** One tick of the hold; `false` when the hold ended (the bound was reached). */
   readonly tickHold: (direction: StepDirection, event: Event | undefined) => boolean;
   /** The hold's release (or cancel): one commit. */
-  readonly endHold: (direction: StepDirection, event: Event) => void;
+  readonly endHold: (direction: StepDirection, event: Event | undefined) => void;
   /** A click with no pointer gesture (assistive technology): step + commit. */
   readonly activate: (direction: StepDirection, event: Event) => void;
   /**

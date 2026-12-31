@@ -116,5 +116,7 @@
 <span data-sweep="tabs-indicator" style="position-anchor:--fsui-tab-_R_i_-tab-one" aria-hidden="true" data-selected="" data-orientation="horizontal">
 </span>
 </div>
+<!--&-->
 <div tabindex="0" role="tabpanel" id="_R_i_-panel-one" aria-labelledby="_R_i_-tab-one" data-selected="" data-orientation="horizontal">One panel</div>
+<!--/&-->
 </div>

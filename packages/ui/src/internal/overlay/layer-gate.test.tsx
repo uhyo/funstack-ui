@@ -16,7 +16,12 @@ import { Popover } from "../../popover/index.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createLayerGate, createPanelGate, hideLayer, UNTIL_FOUND_PANEL } from "./layer-gate.js";
+import {
+  createLayerGate,
+  createPanelGate,
+  hideLayer,
+  HIDDEN_ATTRIBUTE_PANEL,
+} from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
@@ -731,7 +736,9 @@ describe("the gate of a panel layer (#259)", () => {
     document.body.append(node);
     onCleanup(() => node.remove());
     const walks: boolean[] = [];
-    const stop = UNTIL_FOUND_PANEL.watch(node, () => walks.push(UNTIL_FOUND_PANEL.isOpen(node)));
+    const stop = HIDDEN_ATTRIBUTE_PANEL.watch(node, () =>
+      walks.push(HIDDEN_ATTRIBUTE_PANEL.isOpen(node)),
+    );
     onCleanup(stop);
     // The browser's order: the event first (its listeners run, microtasks included), then the
     // attribute is removed.

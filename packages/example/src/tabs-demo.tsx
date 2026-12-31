@@ -179,10 +179,11 @@ function KeepMountedDemo() {
         <code>keepMounted</code>, vertical
       </h3>
       <p>
-        The Editor panel is kept in <code>&lt;Activity mode="hidden"&gt;</code>, so the draft
-        survives a round trip. The Changelog panel uses <code>keepMounted="until-found"</code>: use
-        the browser's find-in-page for "zebra" while another tab is selected and the Changelog tab
-        gets selected.
+        The Editor panel keeps its draft, as every panel that was visited does. The Preview panel
+        has
+        <code>keepMounted={"{false}"}</code> and is unmounted. The Changelog panel uses{" "}
+        <code>keepMounted="until-found"</code>: use the browser's find-in-page for "zebra" while
+        another tab is selected and the Changelog tab gets selected.
       </p>
       <Tabs.Root className="tabs-root tabs-vertical" defaultValue="editor" orientation="vertical">
         <Tabs.List className="tabs-list" aria-label="Document">
@@ -197,10 +198,10 @@ function KeepMountedDemo() {
           </Tabs.Tab>
           <Tabs.Indicator className="tabs-indicator" />
         </Tabs.List>
-        <Tabs.Panel value="editor" className="tabs-panel" keepMounted>
+        <Tabs.Panel value="editor" className="tabs-panel">
           <Draft />
         </Tabs.Panel>
-        <Tabs.Panel value="preview" className="tabs-panel">
+        <Tabs.Panel value="preview" className="tabs-panel" keepMounted={false}>
           Preview (unmounted when inactive).
         </Tabs.Panel>
         <Tabs.Panel value="changelog" className="tabs-panel" keepMounted="until-found">

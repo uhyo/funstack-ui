@@ -1,5 +1,6 @@
 "use client";
 import { createContext, use } from "react";
+import type { RefObject } from "react";
 import type { ChangeReason, Orientation } from "../internal/types.js";
 
 /** The layout and arrow-key axis of a Tabs. */
@@ -21,6 +22,8 @@ export interface TabsContextValue {
   readonly activationMode: TabsActivationMode;
   readonly loop: boolean;
   readonly disabled: boolean;
+  /** The Root's element. */
+  readonly rootRef: RefObject<HTMLElement | null>;
   /** Dispatches a change. No-op if `value` is the optimistic value. Never checks `disabled`. */
   readonly select: (value: string, event: Event | undefined, reason: ChangeReason) => void;
 }
@@ -42,6 +45,12 @@ export const TabsPanelPresenceContext = createContext<(value: string) => boolean
 export const TabsPanelRegisterContext = createContext<(value: string) => () => void>(
   () => () => {},
 );
+
+/**
+ * `true` in a Tabs that hides its kept Panels with the `hidden` attribute and not with `<Activity>`
+ * (design 5.4): one in a form, and any on the server and while it hydrates. Read by the Panels only.
+ */
+export const TabsPlainHidingContext = createContext(false);
 
 /** What a Tabs.List tells its Tabs about `experimental_focusGroup`. */
 export interface TabsListContextValue {

@@ -37,6 +37,7 @@ import { useRegisterCount } from "../internal/use-register-count.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
+import { useHideEffect } from "../internal/action/use-hide-effect.js";
 import { useStepCommit } from "../internal/action/use-step-commit.js";
 import { keyStep, stepValue } from "./number-field-arithmetic.js";
 import type { StepBounds } from "./number-field-arithmetic.js";
@@ -1017,6 +1018,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     largeStepValid,
     formatter,
     locale,
+  });
+
+  // Hidden mid-hold (tabs.md 5.8): the button hears no release any more, so the hold ends here.
+  useHideEffect(() => {
+    if (holdRef.current !== null) endHold(holdRef.current, undefined);
   });
 
   // An unmount mid-hold leaves nothing behind (the buttons detach their own listeners).

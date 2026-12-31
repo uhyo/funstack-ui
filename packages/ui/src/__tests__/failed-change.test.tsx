@@ -146,9 +146,16 @@ const controls: readonly Control[] = [
             C
           </Tabs.Tab>
         </Tabs.List>
-        <Tabs.Panel value="a">Panel A</Tabs.Panel>
-        <Tabs.Panel value="b">Panel B</Tabs.Panel>
-        <Tabs.Panel value="c">Panel C</Tabs.Panel>
+        {/* As one rendered with the value, which has no panel of a tab that was visited before. */}
+        <Tabs.Panel value="a" keepMounted={false}>
+          Panel A
+        </Tabs.Panel>
+        <Tabs.Panel value="b" keepMounted={false}>
+          Panel B
+        </Tabs.Panel>
+        <Tabs.Panel value="c" keepMounted={false}>
+          Panel C
+        </Tabs.Panel>
       </Tabs.Root>
     ),
     pressOther: click("c"),

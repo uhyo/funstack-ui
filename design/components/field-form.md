@@ -612,6 +612,24 @@ change that did **not** come from a submission through this Form (a consumer upd
 from elsewhere after the user dismissed the error) is not re-shown until the next settle;
 documented, and rare.
 
+### 2.6 A Field in hidden content
+
+A hidden control is still in its form: it is validated and posted. What the Field does depends
+on how it is hidden.
+
+- **In a panel of a Tabs inside the form** the panel is hidden by the `hidden` attribute and
+  the Field's effects run (`design/components/tabs.md` 5.4): `validate`, the registration with
+  the Form, a server error and a reset all work as on screen. The message is in the DOM and
+  not visible, and the control cannot be focused, so a submission attempt and a server error
+  select its tab first (tabs.md 5.5, and 3.5 below).
+- **Under an `<Activity mode="hidden">`** (the app's own, or a Tabs outside the form whose
+  control names the form with the `form` attribute) the Field's effects are stopped, and the
+  Field does nothing until it is shown: the control keeps the custom validity it had at the
+  hide, so an error corrected elsewhere still blocks and a rule broken since does not;
+  `validate` and the server errors are read again when the Field is shown; a reset is heard
+  then (`internal-hooks.md` 3.8 rule 11). A Field that was never shown has not validated at
+  all. This is a documented limit: a form split over hidden parts is hidden the plain way.
+
 ### 3.5 Focusing the first errored field
 
 After a settle with errors (3.2) the Form focuses the first Field, in document order, that shows a
@@ -626,6 +644,20 @@ rejected it), `focus()` does nothing and a changed `aria-describedby` on the foc
 not announced by NVDA or VoiceOver. The Form then speaks the Field's server messages through
 `target.ariaNotify()` instead (the same fallback as the collector's, 2.5; review M2,
 product-owner decision). Nothing is announced when focus moved: the description is read at focus.
+
+**A control in hidden content.** Before focusing, the Form looks for errors whose control is
+not rendered (`checkVisibility()` is `false`): the control of a Field in a hidden panel, which
+is registered and shows its error there (2.6), and, for an error without a registered Field,
+the first control of that name in `form.elements`. If one of them precedes every shown candidate in
+document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5). The
+request is answered with `true` when the control is shown or nothing claimed it, with `false` when
+the reveal was refused. The Form then focuses the first errored Field that is shown: the revealed
+one if the reveal worked, otherwise the first shown candidate as before. A control that is not
+rendered and that no panel hides (`type="hidden"`, the app's own CSS) is passed over.
+
+**An answer that came while the form itself was hidden** (a form inside a panel the user has left)
+is handled at the reveal without a focus move and without an announcement: the user is doing
+something else then. The messages are there, and `autoReset` applies.
 
 No focus on mount, even with initial errors: focusing on page load is the kind of focus move
 assistive-technology users complain about, and a progressive-enhancement post-back lands on a

@@ -35,6 +35,8 @@ import { sortByDocumentOrder } from "../internal/dom-order.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
+import { useHideEffect } from "../internal/action/use-hide-effect.js";
+import { isRendered } from "../internal/is-rendered.js";
 import { useStepCommit } from "../internal/action/use-step-commit.js";
 import {
   clampToNeighbours,
@@ -354,6 +356,7 @@ function writeValues(
 /** A pointer captured on a Thumb or the Track (design 4.1). */
 interface ActiveGesture {
   readonly pointerId: number;
+  readonly thumb: number;
   /** Detaches the gesture's listeners. */
   readonly detach: () => void;
 }
@@ -421,6 +424,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   const enclosingField = use(FieldContext);
   const adviseRefusal = useRefusalAdvice("Slider.Root");
   const activeGesture = useRef<ActiveGesture | null>(null);
+  /** The Thumb of the latest key step. */
+  const steppedThumb = useRef<number | null>(null);
   const trackRef = useRef<HTMLElement | null>(null);
 
   // Each action call gets its own copy of an array value (design 3.1): the value inside is also
@@ -644,6 +649,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       // A key press is a one-step gesture: it starts at the value shown before it.
       if (stepTo(replaceAt(before, index, raw), index, "activate", event)) {
         markGestureStart(before);
+        steppedThumb.current = index;
       }
     },
     [markGestureStart, shownRef, stepTo],
@@ -801,19 +807,27 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
         if (decide(raw)) moveTo(thumb, raw, pointerEvent);
       };
 
+      // Hidden with its effects running (a `hidden` attribute, a closed `<details>`): the track has
+      // no size to compute a value from, so the gesture ends on its last one (internal-hooks.md
+      // 3.8 rule 13).
+      const onScreen = (): boolean => isRendered(trackRef.current ?? track);
       const onMove = (moveEvent: PointerEvent): void => {
         if (moveEvent.pointerId !== pointerId) return;
-        follow(moveEvent);
+        if (onScreen()) follow(moveEvent);
+        else end(moveEvent);
+      };
+      const end = (cause: Event): void => {
+        detach();
+        activeGesture.current = null;
+        setGestureThumb(null);
+        commitGesture(thumb, "activate", cause);
       };
       const onEnd = (endEvent: PointerEvent): void => {
         if (endEvent.pointerId !== pointerId) return;
-        detach();
         // The release position is the gesture's last (an engine may coalesce the final move
         // into the `pointerup`); a cancel or a lost capture keeps the last move's value.
-        if (endEvent.type === "pointerup") follow(endEvent);
-        activeGesture.current = null;
-        setGestureThumb(null);
-        commitGesture(thumb, "activate", endEvent);
+        if (endEvent.type === "pointerup" && onScreen()) follow(endEvent);
+        end(endEvent);
       };
       const detach = (): void => {
         element.removeEventListener("pointermove", onMove);
@@ -826,7 +840,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       element.addEventListener("pointercancel", onEnd);
       element.addEventListener("lostpointercapture", onEnd);
 
-      activeGesture.current = { pointerId, detach };
+      activeGesture.current = { pointerId, thumb, detach };
       setGestureThumb(thumb);
       // A capture alone holds `live` on screen, from what is shown (a press exactly on the
       // current value steps nothing).
@@ -837,6 +851,18 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     },
     [captureGesture, commitGesture, latest, registry, shownRef, stepTo],
   );
+
+  // Hidden mid-gesture (tabs.md 5.8): no `pointerup` or `keyup` is heard any more, so the gesture
+  // ends as at a lost capture, on its last value. Before the effect below, which drops it.
+  useHideEffect(() => {
+    const drag = activeGesture.current;
+    if (drag !== null) {
+      drag.detach();
+      activeGesture.current = null;
+      setGestureThumb(null);
+    }
+    commitGesture(drag?.thumb ?? steppedThumb.current, "activate", undefined);
+  });
 
   // An unmount mid-gesture leaves no listener behind.
   useEffect(

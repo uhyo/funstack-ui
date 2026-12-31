@@ -99,7 +99,8 @@ function tabs(parent: Parent, panel: (value: string) => ReactNode = (value) => v
     const selected = document.querySelector("[role=tab][aria-selected=true]")!.textContent!.at(-1);
     const shown = ["a", "b", "c"].find((v) => {
       const element = screen.queryByTestId(`panel-${v}`);
-      return element !== null && element.closest("[hidden]") === null;
+      // A panel that was shown before stays mounted with `display: none` (tabs.md 5.1).
+      return element !== null && getComputedStyle(element).display !== "none";
     });
     const pending = screen.getByTestId("root").hasAttribute("data-pending");
     return `${selected}${shown}${pending ? " pending" : ""}`;

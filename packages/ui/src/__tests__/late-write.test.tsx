@@ -68,7 +68,8 @@ const tabs = (action: (next: unknown) => Promise<void>, panel = (v: string): Rea
 const panel = () =>
   ["a", "b", "c"].filter((v) => {
     const element = screen.queryByTestId(`panel-${v}`);
-    return element !== null && element.closest("[hidden]") === null;
+    // A panel that was shown before stays mounted with `display: none` (tabs.md 5.1).
+    return element !== null && getComputedStyle(element).display !== "none";
   });
 
 describe("a value whose async action has settled, while a Button saves", () => {
