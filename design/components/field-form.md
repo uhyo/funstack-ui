@@ -451,10 +451,7 @@ fires, so an invalid form never reaches the handler on either path.
 
 `Form.Root`'s `pending` is `isPending` of its own transition **or** the form's status seen by a
 `FormStatusWatcher` child (the Dialog.Form component, reused), so it is true on both paths and
-covers the Suspense wait of whatever the result re-renders. It is also true while a submission
-is held for the hidden panels of a Tabs in the form (`design/components/tabs.md` 5.9): the
-Form's own `submit` handling starts with the second submission, and a submit during the hold
-is the gate's to drop, not a second submission of the Form. `data-pending` goes on the form and
+covers the Suspense wait of whatever the result re-renders. `data-pending` goes on the form and
 `state.pending` into `children(state)`. The settle is the status's `true → false` edge. It is
 seen twice, on purpose:
 
@@ -595,35 +592,23 @@ change that did **not** come from a submission through this Form (a consumer upd
 from elsewhere after the user dismissed the error) is not re-shown until the next settle;
 documented, and rare.
 
-### 2.6 A Field hidden by `<Activity>`
+### 2.6 A Field in hidden content
 
-A hidden control is still in its form (`design/components/tabs.md` 5.4). The Field's effects
-are stopped, so:
+A hidden control is still in its form: it is validated and posted. What the Field does depends
+on how it is hidden.
 
-- **The custom validity is kept up to date** (`useHiddenSlot`). From the hide to the reveal or the
-  unmount the Field listens to the form of its control (`input`, `change`, `submit`, `reset`),
-  and a `Form.Root` also calls it where it refreshes its registered Fields (a library control that
-  changes with no event, a submission attempt). `validate` runs with the current `FormData`, and a
-  blocking server error is released by the same events as on screen. A commit with another
-  `validate`, `name` or `readOnly` runs it again: at the low priority of hidden content, so a rule
-  that reads React state follows a moment later.
-- **Only the custom validity is written**: no state, no `Field.Error`, no announcement, no focus.
-  The reveal refreshes the Field.
-- **It ends at the unmount**, told apart from a hide by an insertion effect's cleanup
-  (`internal-hooks.md` 3.8 rule 12), and when the control has left the document.
-- **A Field that was not shown since it mounted** (a `keepMounted` Tabs panel before its first
-  visit, a Field added or remounted while its panel is hidden) has no refs and no registered control. `Tabs.Panel` provides `UnseenContentContext`, an element on screen
-  around it; the Field's element then has `data-fsui-unseen` (internal, gone once shown), by which it is found after the
-  commit, and the control is the validatable element in it. Under a consumer's own `<Activity>`
-  there is no such element, and `validate` first runs when the Field is shown.
-- **The Field is not among the Form's registered Fields**: it is no candidate for the Form's
-  focus until it is shown. The Form reaches it for its validity only (first bullet).
-- **In a panel that a held submission renders concealed** (`design/components/tabs.md` 5.9
-  point 3; `ConcealedContext`) the Field's effects run, and it stays in this hidden state. Three
-  effects return at once there: the one that ends the listeners of the first bullet, the
-  registration with the Form, and the one that compares the Form's newest submission with the
-  one known at the hide (3.4), which keeps what it knew, so the settle of the held submission
-  is counted when the Field is really shown.
+- **In a panel of a Tabs inside the form** the panel is hidden by the `hidden` attribute and
+  the Field's effects run (`design/components/tabs.md` 5.4): `validate`, the registration with
+  the Form, a server error and a reset all work as on screen. The message is in the DOM and
+  not visible, and the control cannot be focused, so a submission attempt and a server error
+  select its tab first (tabs.md 5.5, and 3.5 below).
+- **Under an `<Activity mode="hidden">`** (the app's own, or a Tabs outside the form whose
+  control names the form with the `form` attribute) the Field's effects are stopped, and the
+  Field does nothing until it is shown: the control keeps the custom validity it had at the
+  hide, so an error corrected elsewhere still blocks and a rule broken since does not;
+  `validate` and the server errors are read again when the Field is shown; a reset is heard
+  then (`internal-hooks.md` 3.8 rule 11). A Field that was never shown has not validated at
+  all. This is a documented limit: a form split over hidden parts is hidden the plain way.
 
 ### 3.5 Focusing the first errored field
 
@@ -640,9 +625,10 @@ not announced by NVDA or VoiceOver. The Form then speaks the Field's server mess
 `target.ariaNotify()` instead (the same fallback as the collector's, 2.5; review M2,
 product-owner decision). Nothing is announced when focus moved: the description is read at focus.
 
-**A control in hidden content.** Before focusing, the Form looks for errors without a shown
-Field: for each such name, the first control of that name in `form.elements` that is not
-rendered (`checkVisibility()` is `false`). If one of them precedes every shown candidate in
+**A control in hidden content.** Before focusing, the Form looks for errors whose control is
+not rendered (`checkVisibility()` is `false`): the control of a Field in a hidden panel, which
+is registered and shows its error there (2.6), and, for an error without a registered Field,
+the first control of that name in `form.elements`. If one of them precedes every shown candidate in
 document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5). The
 request is answered with `true` when the control is shown or nothing claimed it, with `false` when
 the reveal was refused. The Form then focuses the first errored Field that is shown: the revealed

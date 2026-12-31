@@ -439,9 +439,9 @@ Rules, which component docs cite instead of restating:
    after a reset that was not cancelled, it calls the handler with that event. The DOM is then in
    the state the handler expects (the reset algorithm has run), so every caller behaves as after
    an ordinary reset, later. A missed `submit` or `input` is over: replaying one would release a
-   server error that is to block. Until the reveal the control posts its old value, which is why
-   `Tabs.Root` does not rely on this rule for its own panels (`design/components/tabs.md` 5.6);
-   it is what content hidden by a consumer's `<Activity>` gets.
+   server error that is to block. Until the reveal the control posts its old value, which is one
+   reason why a Tabs in a form does not hide with `<Activity>` (`design/components/tabs.md`
+   5.4); it is what content hidden by a consumer's `<Activity>` gets.
 12. **A reveal is not a mount, and a hide is not an unmount.** `<Activity>` runs layout and
    passive effects again, so a hook that must tell the two apart does it with an insertion
    effect, whose cleanup runs at the unmount only (`useMounted`):
@@ -519,8 +519,6 @@ packages/ui/src/internal/
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   tag-removal.ts          # tagText (a tag's text without its remove button and aria-hidden content), defaultRemovedAnnouncement, removalCandidates (next, then previous nearest first): what TagGroup and Combobox's chips share (tag-group.md 10, combobox.md 15.6, 15.7); directive-free
-  concealed.ts            # CONCEALED, isConcealed(): content rendered as shown but not seen while a submission is held (tabs.md 5.9 point 3), for DOM code
-  unseen-content.ts       # UnseenContentContext: content in a hidden <Activity> that was never shown has no refs; an element on screen around it (field-form.md 2.6). ConcealedContext: concealed.ts for React code
   popup-boundary.ts       # isFromPopup(owner, event) and popupSource: an event React delivered to an item or a container comes from a popup inside it, portalled or not, by the event's path; cancelItemClick (the `unavailable` of an item), keepFocusOnPress, textOutsidePopups, isInPopup (collection.md 17.12); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free
@@ -561,7 +559,6 @@ packages/ui/src/internal/
     sync-value-tracker.ts # react-dom's value tracker brought up to the DOM value after a reset (3.8 rule 6)
     field-context.ts      # FieldContext, FormContext, fieldDataAttributes (7.1)
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
-    submit-gate.ts        # the submit gate of tabs.md 5.9: holds a submission until the hidden panels in its form have rendered; HOLD_EVENT (Form.Root is pending) and RECHECK_EVENT (useHiddenSlot); directive-free
     validity.ts, focus-first-invalid.ts # Field helpers; directive-free
     form-status-watcher.tsx # the useFormStatus edge watcher of Form.Root and Dialog.Form
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free
