@@ -1026,7 +1026,9 @@ What a consumer can rely on:
 
    **Longer than its own work**: a controlled parent that does not change the value. The library cannot tell a refusal from an update that
    React holds, so the owner is pending until React ends the transition. And **a form**: `Form.Root` and `Form.Submit` follow React's form
-   status, which React holds; the focus on the first error, the announcement and the reset come with its end.
+   status, which React holds; the focus on the first error, the announcement and the reset come with its end. For the usual form there is
+   nothing to do earlier: the result of a `useActionState` action is React's state, held as long, so its errors are not on screen
+   either. Errors that the app sets with an ordinary update after its `await` show at once, and only the rest waits (#345).
 
    Background work that the UI need not wait for should not be awaited:
    ```tsx

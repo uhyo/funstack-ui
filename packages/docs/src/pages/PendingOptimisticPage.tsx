@@ -60,8 +60,20 @@ export function PendingOptimisticPage() {
       <p>
         <code>data-pending</code> is on the trigger that the user is waiting for, and on the state
         owner. It lasts from the click until the new content is on screen. The action of another
-        component does not make it longer.
+        component does not make it longer, with two exceptions:
       </p>
+      <ul>
+        <li>
+          <strong>A controlled component whose value you do not change</strong> stays pending until
+          all pending actions have settled. If you refuse a change, call{" "}
+          <code>details.reject()</code>, and it goes back at once.
+        </li>
+        <li>
+          <strong>A form</strong> also waits for them: see{" "}
+          <a href="/components/field#form-root-other-actions">Field and Form</a>.
+        </li>
+      </ul>
+      <p>These rules say which parts have it:</p>
       <ul>
         <li>
           <strong>Content never has it.</strong> To dim the old content, select it through the state

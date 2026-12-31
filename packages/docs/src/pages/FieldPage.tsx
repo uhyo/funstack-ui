@@ -320,6 +320,13 @@ import { Form } from "@funstack/ui/form";
           <a href="/concepts/action-errors">ActionErrorProvider</a>. For a failure that you expect,
           return an error instead, so that the form can show it.
         </li>
+        <li id="form-root-other-actions">
+          <strong>A form waits for other actions.</strong> If an action of another component is
+          pending when the submission has settled, the form keeps <code>data-pending</code> until
+          that action has settled too. Only then does it move the focus to an error, or reset. The
+          errors of a <code>useActionState</code> action also show only then, because React holds
+          its result.
+        </li>
         <li id="form-root-while-pending">
           <strong>A double click submits once.</strong> While a submission is pending, a second
           submit with the same data is ignored, whether it comes from a click, from Enter in a field

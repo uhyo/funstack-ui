@@ -2,16 +2,19 @@
 // and its value is there, not when another pending action ends, and no render shows an old value
 // without it.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { startTransition, Suspense, use, useState } from "react";
+import { startTransition, Suspense, use, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Accordion } from "../accordion/index.js";
 import { ActionErrorProvider } from "../action-error/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
 import { NumberField } from "../number-field/index.js";
 import { TagGroup } from "../tag-group/index.js";
 import { Tabs } from "../tabs/index.js";
+import { Toggle } from "../toggle/index.js";
 import { onCleanup } from "./cleanups.js";
 import { deferred, flushTasks } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
@@ -389,3 +392,86 @@ it("an Accordion item is pending with its Root while the content of its panel lo
   expect(pending()).toEqual([false, false]);
   await app.end();
 });
+
+it("two changes that cancel out, both held by the parent: their commit shows no pending", async () => {
+  let updates = 0;
+  function App() {
+    const [state, setState] = useState({ on: false, updates: 0 });
+    updates = state.updates;
+    return (
+      <Toggle
+        pressed={state.on}
+        pressedChangeAction={(on) => {
+          startTransition(() => setState((prev) => ({ on, updates: prev.updates + 1 })));
+        }}
+      >
+        Bold
+      </Toggle>
+    );
+  }
+  const app = await setup(App);
+  const toggle = screen.getByText("Bold");
+  await app.click("Bold");
+  expect(toggle).toHaveAttribute("data-pending");
+  await app.click("Bold");
+  expect(toggle).not.toHaveAttribute("data-pending");
+  expect(updates).toBe(0);
+  const changed: (string | null)[] = [];
+  const observer = new MutationObserver((records) =>
+    changed.push(...records.map((record) => record.attributeName)),
+  );
+  observer.observe(toggle, { attributes: true });
+  onCleanup(() => observer.disconnect());
+  await app.end();
+  expect(updates).toBe(2);
+  expect(changed).toEqual([]);
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+});
+
+// The exception (2.3 item 5): the form's status is React's, which holds it until the save ends.
+it.each(["useActionState", "useState"] as const)(
+  "a Form with its errors in %s, while a Button saves",
+  async (kind) => {
+    type Errors = Record<string, string>;
+    function App({ action }: { readonly action: Action }) {
+      const [state, setState] = useState<Errors>({});
+      const [result, dispatch] = useActionState(async (): Promise<Errors> => {
+        await action(null);
+        return { name: "Taken" };
+      }, {});
+      return (
+        <Form.Root
+          data-testid="form"
+          errors={kind === "useState" ? state : result}
+          action={
+            kind === "useState"
+              ? async () => {
+                  await action(null);
+                  setState({ name: "Taken" });
+                }
+              : dispatch
+          }
+        >
+          <Field.Root name="name">
+            <Field.Label>Name</Field.Label>
+            <Field.Control />
+            <Field.Error />
+          </Field.Root>
+          <Form.Submit>Send</Form.Submit>
+        </Form.Root>
+      );
+    }
+    const app = await setup(App);
+    await app.click("Send");
+    await app.answer(0);
+    expect(app.saving()).toBe(true);
+    // An ordinary update shows the message now; the result of `useActionState` is held.
+    expect(screen.queryByText("Taken") !== null).toBe(kind === "useState");
+    expect(screen.getByTestId("form")).toHaveAttribute("data-pending");
+    expect(screen.getByLabelText("Name")).not.toHaveFocus();
+    await app.end();
+    expect(screen.getByText("Taken")).toBeInTheDocument();
+    expect(screen.getByTestId("form")).not.toHaveAttribute("data-pending");
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+  },
+);
