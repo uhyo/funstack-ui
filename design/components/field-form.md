@@ -414,7 +414,8 @@ is `isAttempt(control)` (`internal/form/submission-attempt.ts`), the one of
 | The `invalid` event comes from | Test | What the Field does |
 | --- | --- | --- |
 | A submission (submit button, Enter, `requestSubmit()`) | `isSubmissionAttempt(form)` | cancels, shows the message, joins the collector (above) |
-| The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there; and the form whose `validate` refused at the `submit` event, 2.1) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
+| The library reporting a control it has just made visible or wants seen (`reportAttempt(control)`: Tabs after it opened the panel, 5.5 point 3 and point 5 there) | a module flag set for the length of that synchronous `reportValidity()` call | the same: the call stands for the attempt that could not show the control |
+| The check at a submission reporting a refusal of `validate` (2.1) | `reportAttempt(form)`, the same flag | the same as an attempt |
 | An app's `form.checkValidity()` or `control.checkValidity()` | neither | nothing: no cancel (there is no bubble to cancel), no focus, no announcement. The mirror is read as on any event, so a message that is already shown stays right |
 | An app's `reportValidity()` | neither | nothing either, so the platform does what the app asked for: its bubble and its focus. A Field that already shows its message shows both; an app that wants the Field's message only calls `checkValidity()` and focuses the control itself |
 

@@ -300,3 +300,36 @@ it("several invalid Fields: a submission focuses the first once, a check none", 
   expect(byId("a").value).toBe("hello");
   expect(moves).toBe(1);
 });
+
+it.each(["elsewhere", "in the field"])(
+  "refused only by `validate` at the submission, focus %s: one focus or one announcement",
+  async (focus) => {
+    const input: { current: HTMLInputElement | null } = { current: null };
+    await start(
+      <form data-testid="form" onSubmit={() => posts++}>
+        <Field.Root
+          name="b"
+          data-field="b"
+          validate={(value) => (value === "bad" ? "Refused" : null)}
+        >
+          <Field.Control data-testid="b" ref={input} defaultValue="good" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <input data-testid="a" />
+        <button data-testid="save">Save</button>
+      </form>,
+    );
+    byId(focus === "elsewhere" ? "a" : "b").focus();
+    await sleep(10);
+    input.current!.value = "bad"; // no event: the browser finds nothing wrong
+    moves = 0;
+    await userEvent.keyboard("{Enter}");
+    await sleep(50);
+    expect(posts).toBe(0);
+    expect(byId("error").textContent).toBe("Refused");
+    expect(inB()).toBe(true);
+    expect(cancelled).toEqual([true]);
+    expect(moves).toBe(focus === "elsewhere" ? 1 : 0);
+    if ("ariaNotify" in Element.prototype) expect(spoken).toBe(focus === "elsewhere" ? 0 : 1);
+  },
+);
