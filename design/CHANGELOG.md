@@ -27958,3 +27958,25 @@ From the review; the rule is the team lead's. Changed: `components/tabs.md` 5.5 
   the released versions too). See #352.
 - Rows: `form-around.browser.test.tsx` ("a check or a submission by a script"). Two older rows called `requestSubmit()` from no
   event with the focus in a field; they now do it with the focus elsewhere.
+
+## 2027-01-01: a Field acts on an `invalid` event of a submission only (#352)
+
+Changed: `components/field-form.md` decision 6 and 2.5. Found by the developer while building `components/tabs.md` 5.5
+point 1; the code is the same in the last release.
+
+- **The defect**, measured in Chromium and Firefox: after one refused submission, `form.checkValidity()` in an app's
+  `onInput` moved the focus to the invalid Field at every keystroke; typing "hello" into another field left `a=h`,
+  `b=ello`. Cause: `:user-invalid` was the test for "a submission attempt", and it stays true after the first one.
+- **The test** is the one Tabs has (`isSubmissionAttempt`), plus a flag for the library's own `reportValidity()` calls
+  (`reportAttempt`), which stand for an attempt that could not show its control.
+- **An app's own `reportValidity()`** now gets the platform's bubble and focus also after a first attempt. Before, the
+  Field took it over then (and left it to the platform before the first attempt), which no app could rely on. Breaking
+  for an app that did: it calls `checkValidity()` and focuses the control itself.
+- **Rejected**: treating an app's `reportValidity()` as an attempt. In the `invalid` event it cannot be told from
+  `checkValidity()`, and treating both as attempts is the defect.
+- **Not prototyped.** Rows: the repro of #352 (the text stays in its field, no focus move, no announcement), with
+  `checkValidity()` on the form and on a control, from `onInput`, from a timer and from the submit button's own click
+  handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
+  focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
+  a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
