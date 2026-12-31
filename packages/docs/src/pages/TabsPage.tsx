@@ -417,6 +417,12 @@ export function TabsPage() {
           and the message are there when the user comes back.
         </li>
         <li>
+          <strong>An action goes on while its panel is hidden</strong>, and the user can come back
+          at any time. The exception is a transition that your own code starts in a hidden panel,
+          for example from a timer: the other panel then stays until that transition ends. Pass{" "}
+          <code>{"keepMounted={false}"}</code> to avoid this.
+        </li>
+        <li>
           <strong>A popup leaves the screen with its panel.</strong> Which popups come back depends
           on the kind of popup (
           <a href="/components/popover#which-come-back">Which popups come back</a>).
@@ -451,6 +457,12 @@ export function TabsPage() {
           <strong>A panel that was never mounted has no controls.</strong> Its fields are not
           submitted, and its <code>required</code> fields do not block. Pass{" "}
           <code>keepMounted</code> to every panel if the form needs all of them.
+        </li>
+        <li>
+          <strong>
+            The <code>validate</code> of a hidden Field runs too.
+          </strong>{" "}
+          It can compare fields of different tabs.
         </li>
         <li>
           <strong>An error brings its tab back.</strong> If the user submits and the first invalid
