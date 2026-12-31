@@ -608,8 +608,8 @@ are stopped, so:
   The reveal refreshes the Field.
 - **It ends at the unmount**, told apart from a hide by an insertion effect's cleanup
   (`internal-hooks.md` 3.8 rule 12), and when the control has left the document.
-- **A Field that was never shown** (a `keepMounted` Tabs panel before its first visit) has no refs
-  and no registered control. `Tabs.Panel` provides `UnseenContentContext`, an element on screen
+- **A Field that was not shown since it mounted** (a `keepMounted` Tabs panel before its first
+  visit, a Field added or remounted while its panel is hidden) has no refs and no registered control. `Tabs.Panel` provides `UnseenContentContext`, an element on screen
   around it; the Field's element then has `data-fsui-unseen` (internal, gone once shown), by which it is found after the
   commit, and the control is the validatable element in it. Under a consumer's own `<Activity>`
   there is no such element, and `validate` first runs when the Field is shown.
@@ -637,7 +637,12 @@ rendered (`checkVisibility()` is `false`). If one of them precedes every shown c
 document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5). The
 request is answered with `true` when the control is shown or nothing claimed it, with `false` when
 the reveal was refused. The Form then focuses the first errored Field that is shown: the revealed
-one if the reveal worked, otherwise the first shown candidate as before.
+one if the reveal worked, otherwise the first shown candidate as before. A control that is not
+rendered and that no panel hides (`type="hidden"`, the app's own CSS) is passed over.
+
+**An answer that came while the form itself was hidden** (a form inside a panel the user has left)
+is handled at the reveal without a focus move and without an announcement: the user is doing
+something else then. The messages are there, and `autoReset` applies.
 
 No focus on mount, even with initial errors: focusing on page load is the kind of focus move
 assistive-technology users complain about, and a progressive-enhancement post-back lands on a

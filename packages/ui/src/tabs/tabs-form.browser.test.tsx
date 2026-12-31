@@ -4,7 +4,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { startTransition, StrictMode, useActionState, useState } from "react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { quietPeriod, settle, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import {
@@ -632,9 +632,146 @@ describe("server errors", () => {
     await settle(() => expect(byId("a-error")?.textContent).toBe("Taken"));
     expect(document.activeElement).toBe(byId("a"));
   });
+
+  // Its control is not on screen either, and no panel hides it (`type="hidden"`, or the app's CSS).
+  it.each<[string, ReactNode, ReactNode]>([
+    ["before the Tabs", <input type="hidden" name="id" defaultValue="1" />, null],
+    ["in the selected panel", null, <input type="hidden" name="id" defaultValue="1" />],
+    ["hidden by a style", <input name="id" defaultValue="1" style={{ display: "none" }} />, null],
+  ])(
+    "an error of a control that no panel hides does not stop the reveal: %s",
+    async (_, before, inside) => {
+      render(
+        <Server answers={[{ id: "Gone", a: "Taken" }]}>
+          {before}
+          <Sections panels={{ C: onB(inside), A: field("a") }} />
+        </Server>,
+      );
+      await go("A");
+      await go("C");
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("a")));
+      expect(byId("a-error").textContent).toBe("Taken");
+    },
+  );
+
+  it("only such an error: the first one on screen gets the focus", async () => {
+    render(
+      <Server answers={[{ id: "Gone", b: "Taken" }]}>
+        <input type="hidden" name="id" defaultValue="1" />
+        <Sections panels={{ B: onB(), A: field("a") }} />
+      </Server>,
+    );
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("b")));
+  });
+
+  describe("a form inside a panel", () => {
+    let answer = deferred();
+    function Inside() {
+      const [errors, setErrors] = useState<FormErrors>({});
+      const action = async () => {
+        await answer.promise;
+        setErrors((before) => ({ a: before["a"] === "Taken" ? "Taken again" : "Taken" }));
+      };
+      const a = (
+        <Form.Root action={action} errors={errors} autoReset={false}>
+          {field("a")}
+          {save}
+        </Form.Root>
+      );
+      return <Sections panels={{ A: a, B: <p>b</p> }} />;
+    }
+    const pending = () => form().hasAttribute("data-pending");
+    beforeEach(() => void (answer = deferred()));
+
+    it("answered while another tab is on screen, back with the arrow keys: the focus stays on the tab, and the message is there", async () => {
+      render(<Inside />);
+      await submit();
+      await user.click(tab("B"));
+      await settle(() => expect(form().checkVisibility()).toBe(false));
+      await act(async () => answer.resolve());
+      await act(() => sleep(100));
+      await user.keyboard("{ArrowLeft}");
+      await settle(() => expect(byId("a-error")?.textContent).toBe("Taken"));
+      await settle(() => expect(pending()).toBe(false));
+      await act(() => quietPeriod(100, "the focus moves"));
+      expect(document.activeElement).toBe(tab("A"));
+
+      // The next answer finds the form on screen.
+      await retype("a", "other");
+      await submit();
+      await settle(() => expect(byId("a-error")?.textContent).toBe("Taken again"));
+      await settle(() => expect(document.activeElement).toBe(byId("a")));
+    });
+
+    it("back before the answer: the field gets the focus", async () => {
+      render(<Inside />);
+      await submit();
+      await user.click(tab("B"));
+      await settle(() => expect(form().checkVisibility()).toBe(false));
+      await user.click(tab("A"));
+      await settle(() => expect(form().checkVisibility()).toBe(true));
+      expect(pending()).toBe(true);
+      await act(async () => answer.resolve());
+      await settle(() => expect(document.activeElement).toBe(byId("a")));
+      expect(byId("a-error").textContent).toBe("Taken");
+    });
+  });
 });
 
 describe("`validate` of a Field in a hidden panel", () => {
+  describe("a Field that mounts while its panel is hidden", () => {
+    const Extra = ({ name = "extra" }) => (
+      <Field.Root name={name} validate={(v) => (v === "" ? "Fill this in" : null)}>
+        <Field.Control data-testid="extra" />
+        <Field.Error data-testid="extra-error" />
+      </Field.Root>
+    );
+    it.each(["added from the other tab", "remounted by a `key`"])("%s", async (how) => {
+      const posts: Record<string, string>[] = [];
+      function App() {
+        const [on, setOn] = useState(false);
+        const b = how.startsWith("added") ? on && <Extra /> : <Extra key={String(on)} />;
+        return (
+          <Around posts={posts}>
+            <Sections
+              panels={{
+                A: (
+                  <>
+                    <input
+                      type="checkbox"
+                      data-testid="on"
+                      checked={on}
+                      onChange={(event) => setOn(event.target.checked)}
+                    />
+                    {save}
+                  </>
+                ),
+                B: <>{b}</>,
+              }}
+            />
+          </Around>
+        );
+      }
+      render(<App />);
+      await go("B");
+      if (!how.startsWith("added")) await user.type(byId("extra"), "x");
+      await go("A");
+      await user.click(byId("on"));
+      await settle(() => expect(entries()["extra"]).toBe(""));
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(byId("extra")));
+      expect(byId("extra-error").textContent).toBe("Fill this in");
+      expect(posts).toEqual([]);
+      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
+      await user.type(byId("extra"), "1");
+      await go("A");
+      await submit();
+      await settle(() => expect(posts).toHaveLength(1));
+    });
+  });
+
   const LATE = "Ends before it starts";
   const late = (end: unknown, start: unknown) => (Number(end) < Number(start) ? LATE : null);
   function End({ children, defaultValue }: { children?: ReactNode; defaultValue?: string }) {

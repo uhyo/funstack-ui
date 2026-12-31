@@ -119,7 +119,7 @@ export function TabsPanel(props: TabsPanelProps) {
   // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
   return (
     <Activity mode={selected ? "visible" : "hidden"}>
-      <UnseenContentContext value={selected || visited ? outer : (outer ?? ctx.rootRef)}>
+      <UnseenContentContext value={selected ? outer : (outer ?? ctx.rootRef)}>
         <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
       </UnseenContentContext>
     </Activity>

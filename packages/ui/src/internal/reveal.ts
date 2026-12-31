@@ -17,11 +17,16 @@ interface RevealDetail {
  * A request that a newer one replaced, or whose hider went away, is never answered.
  */
 export function requestReveal(control: Element, done: (shown: boolean) => void): void {
+  if (!claimReveal(control, done)) done(true);
+}
+
+/** `requestReveal` that returns `false`, with no answer, when no hider is around `control`. */
+export function claimReveal(control: Element, done: (shown: boolean) => void): boolean {
   const detail: RevealDetail = { claimed: false, done };
   control.dispatchEvent(
     new CustomEvent<RevealDetail>(REVEAL_EVENT, { bubbles: true, composed: true, detail }),
   );
-  if (!detail.claimed) done(true);
+  return detail.claimed;
 }
 
 /**

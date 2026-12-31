@@ -1,5 +1,5 @@
 "use client";
-import { use, useInsertionEffect, useLayoutEffect, useRef } from "react";
+import { use, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import type { FormContextValue } from "../internal/form/field-context.js";
 import { UnseenContentContext } from "../internal/unseen-content.js";
@@ -36,6 +36,9 @@ export function useHiddenSlot<C extends { readonly element: HTMLElement }>(
   options: UseHiddenSlotOptions<C>,
 ): { readonly "data-fsui-unseen"?: string } {
   const unseen = use(UnseenContentContext);
+  /** Not shown since it mounted. */
+  const [neverShown, setNeverShown] = useState(unseen !== null);
+  if (neverShown && unseen === null) setNeverShown(false);
   const latest = useLatest({ ...options, unseen });
   const stop = useRef<(() => void) | null>(null);
   const write = useRef<(() => void) | null>(null);
@@ -121,7 +124,7 @@ export function useHiddenSlot<C extends { readonly element: HTMLElement }>(
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, options.rule);
 
-  return unseen === null ? {} : { "data-fsui-unseen": options.id };
+  return !neverShown || unseen === null ? {} : { "data-fsui-unseen": options.id };
 }
 
 function ownerForm(element: HTMLElement): HTMLFormElement | null {

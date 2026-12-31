@@ -23,6 +23,7 @@ import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
+import { useHideEffect } from "../internal/action/use-hide-effect.js";
 import { useOwnTransition } from "../internal/action/use-own-transition.js";
 import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
@@ -31,7 +32,7 @@ import type { RenderProp, StateValue, WhilePending } from "../internal/types.js"
 import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
-import { requestReveal } from "../internal/reveal.js";
+import { claimReveal } from "../internal/reveal.js";
 import { hasFormError, normaliseErrorValue } from "../internal/form/validity.js";
 import type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
 
@@ -602,6 +603,17 @@ export function FormRoot({
     startInScope(() => startOwnTransition(run));
   };
 
+  // The answer came while an `<Activity>` hid the form: seen at the reveal, when the user is doing
+  // something else (selecting its tab). The messages are there; no focus move, nothing spoken. The
+  // watcher is a child, so its effect runs before this one.
+  const wasHidden = useRef(false);
+  useHideEffect(() => {
+    wasHidden.current = true;
+  });
+  useEffect(() => {
+    wasHidden.current = false;
+  }, []);
+
   const registerField = useCallback((registration: FormFieldRegistration) => {
     fields.current.add(registration);
     return () => {
@@ -620,29 +632,34 @@ export function FormRoot({
     if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
     const formMessages = formErrorCount.current > 0 ? normaliseErrorValue(error).join(" ") : "";
+    const inTime = !wasHidden.current;
     const shown = shownErrors(fields.current);
     const hidden = hiddenErrors(form, errors, fields.current, submission.current?.formData);
     if (shown.length > 0 || hidden.length > 0) {
+      if (!inTime) return;
       const settled = submission.current;
       const focused = form.ownerDocument.activeElement;
       const focusFirst = (): void => focusFirstError(form, fields.current, formMessages);
-      const [first] = sortByDocumentOrder(
+      const controls = sortByDocumentOrder(
         [...shown.map(({ target }) => target), ...hidden],
         (element) => element,
       );
       // Hidden content comes on screen first (tabs.md 5.5). If it does not, the first error that
-      // is on screen gets the focus, unless the user has moved it meanwhile.
-      if (isRendered(first!)) focusFirst();
-      else {
-        requestReveal(first!, (revealed) => {
-          if (submission.current !== settled || !form.isConnected) return;
-          if (revealed || form.ownerDocument.activeElement === focused) focusFirst();
-        });
+      // is on screen gets the focus, unless the user has moved it meanwhile. A control that nothing
+      // will show (`type="hidden"`, the app's own CSS) is passed over.
+      const answered = (revealed: boolean): void => {
+        if (submission.current !== settled || !form.isConnected) return;
+        if (revealed || form.ownerDocument.activeElement === focused) focusFirst();
+      };
+      for (const control of controls) {
+        if (isRendered(control)) break;
+        if (claimReveal(control, answered)) return;
       }
+      focusFirst();
       return;
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
-    announce(form, formMessages);
+    if (inTime) announce(form, formMessages);
     if (autoReset && submission.current?.intercepted === true && !hasFormError(errors, error)) {
       form.reset();
       const run = pendingRun.current;
