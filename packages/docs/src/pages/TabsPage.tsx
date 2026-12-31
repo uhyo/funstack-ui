@@ -366,6 +366,11 @@ export function TabsPage() {
         A controlled <code>value</code> may match no tab, for example on a sub-route without one.
         Nothing is then selected, and a warning is logged in development.
       </p>
+      <p>
+        If every Panel renders the <code>{"<Outlet />"}</code> of your router, pass{" "}
+        <code>{"keepMounted={false}"}</code> to them. A hidden Panel would otherwise render the new
+        route a second time.
+      </p>
       <p>Whether a switch animates depends on how your router renders a navigation.</p>
       <p>
         <strong>React Router</strong> renders it in a transition. The Tab changes at once with{" "}
