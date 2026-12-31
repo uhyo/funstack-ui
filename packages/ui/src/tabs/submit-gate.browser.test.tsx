@@ -24,6 +24,7 @@ import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
+import { HOLD_EVENT } from "../internal/form/submit-gate.js";
 import { Popover } from "../popover/index.js";
 import { Tabs } from "./index.js";
 import type { TabsPanelProps } from "./index.js";
@@ -398,28 +399,40 @@ describe("the old value blocks, the new one does not", () => {
     expect(posts).toEqual([]);
   });
 
-  it("a click that a handler cancelled submits nothing", async () => {
-    render(
-      <Record
-        field={field}
-        b={
-          <button
-            data-testid="cancel"
-            onClick={(event) => {
-              event.preventDefault();
-              event.currentTarget.form!.reportValidity();
-            }}
-          />
-        }
-      />,
-    );
-    await loaded();
-    show("2");
-    await onScreen("2");
-    await user.click(byId("cancel"));
-    await sleep(400);
-    expect(posts).toEqual([]);
-  });
+  it.each(["checkValidity", "reportValidity"] as const)(
+    "`%s()` in the button's own handler, which cancels the click, submits nothing",
+    async (method) => {
+      const { field, ready } = late("", "a2");
+      const asked = vi.fn();
+      const check = (
+        <button
+          data-testid="check"
+          onClick={(event) => {
+            event.preventDefault();
+            asked(event.currentTarget.form![method](), byId("a").matches(":user-invalid"));
+          }}
+        />
+      );
+      render(<Record field={field} b={check} />);
+      await loaded();
+      // A refused Save first: the control looks like one of a submission attempt from then on.
+      press();
+      await expect.poll(() => selected("A")).toBe(true);
+      await user.click(tab("B"));
+      await expect.poll(() => selected("B")).toBe(true);
+      await sleep(100);
+      show("2");
+      await onScreen("2");
+      const hold = vi.fn();
+      document.querySelector("form")!.addEventListener(HOLD_EVENT, hold);
+      await user.click(byId("check"));
+      expect(asked.mock.calls).toEqual([[false, true]]);
+      expect(hold).not.toHaveBeenCalled();
+      ready();
+      await sleep(400);
+      expect(posts).toEqual([]);
+    },
+  );
 });
 
 describe("the old value does not block, the new one does", () => {
@@ -1050,6 +1063,68 @@ describe("a value from an external store", () => {
     await posted();
     expect(document.querySelectorAll("[name=a]")).toHaveLength(2);
     expect(posts[0]!["a"]).toBe("new");
+  });
+
+  // 5.9 "Not covered": shown content that suspends reaches the boundaries outside.
+  it.each(["around the form", "nowhere"])(
+    "the limit: the new value makes the panel load something, with a boundary %s",
+    async (where) => {
+      const data = deferred<string>();
+      function Loads() {
+        const shown = useSyncExternalStore(subscribe, () => value);
+        return <input name="a" value={shown === "new" ? use(data.promise) : shown} readOnly />;
+      }
+      const field = <Loads />;
+      const record = <Record field={() => field} />;
+      render(
+        where === "nowhere" ? (
+          record
+        ) : (
+          <Suspense fallback={<p data-testid="fallback">loading</p>}>{record}</Suspense>
+        ),
+      );
+      await loaded();
+      await sleep(100);
+      set("new");
+      press();
+      await sleep(400);
+      expect(posts).toEqual([]);
+      // The boundary's fallback instead of the page; with none, the page as it was.
+      expect(byId("fallback") !== null).toBe(where !== "nowhere");
+      expect(byId("b").checkVisibility()).toBe(where === "nowhere");
+      data.resolve("loaded");
+      await posted();
+      expect(posts[0]!["a"]).toBe("loaded");
+      await expect.poll(() => byId("b").checkVisibility()).toBe(true);
+      await expect.poll(() => document.querySelector("[data-pending]")).toBeNull();
+    },
+  );
+
+  it("the same with a boundary in the panel: what it showed before, as on screen (point 8)", async () => {
+    const data = deferred<string>();
+    function Loads() {
+      const shown = useSyncExternalStore(subscribe, () => value);
+      return <input name="a" value={shown === "new" ? use(data.promise) : shown} readOnly />;
+    }
+    const field = (
+      <Suspense fallback="loading">
+        <Loads />
+      </Suspense>
+    );
+    render(
+      <Suspense fallback={<p data-testid="fallback">loading</p>}>
+        <Record field={() => field} />
+      </Suspense>,
+    );
+    await loaded();
+    await sleep(100);
+    set("new");
+    press();
+    await posted();
+    expect(posts[0]!["a"]).toBe("old");
+    expect(byId("fallback")).toBeNull();
+    data.resolve("loaded");
+    await sleep(50);
   });
 
   it("the limit: text in a panel without controls stays old, and its effects do not run", async () => {

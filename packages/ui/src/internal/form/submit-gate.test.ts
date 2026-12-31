@@ -116,8 +116,9 @@ it("what gains a control when it is revealed is revealed too, before the submiss
     event.preventDefault();
     log.push("submitted");
   });
-  for (let i = 0; i < 3; i++) await settle();
-  expect(log).toEqual([[], [a], [a, b], "submitted", []]);
+  for (let i = 0; i < 4; i++) await settle();
+  // Asked once more after the last: it may have begun to load something.
+  expect(log).toEqual([[], [a], [a, b], [a, b], "submitted", []]);
 });
 
 describe("an attempt that a hidden control blocks", () => {
@@ -184,6 +185,17 @@ describe("an attempt that a hidden control blocks", () => {
     button.click();
     form.checkValidity();
     expect(answers).toEqual(["hidden false", "hidden false"]);
+    expect(setHeld).not.toHaveBeenCalled();
+  });
+
+  it("is not held during the click, whatever comes of it", () => {
+    const { form, button, answers } = blocked();
+    button.addEventListener("click", (event) => {
+      form.checkValidity();
+      event.preventDefault();
+    });
+    button.click();
+    expect(answers).toEqual(["hidden false"]);
     expect(setHeld).not.toHaveBeenCalled();
   });
 

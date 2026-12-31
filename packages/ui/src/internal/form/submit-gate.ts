@@ -30,7 +30,8 @@ export interface GateOwner {
   readonly parent: GateOwner | null;
   /**
    * Renders the owner again with `tick`, which `scope` then follows, and with `revealed` rendered
-   * as shown content that is concealed.
+   * as shown content that is concealed. In React's sync lane, as the updates that external
+   * stores cause: a render in another lane would commit without the ones that suspend.
    */
   readonly request: (tick: number, revealed: ReadonlySet<object>) => void;
   /** The owner's submission is held: it is pending. */
@@ -51,6 +52,8 @@ interface Held {
   readonly submitter: HTMLElement | null;
   tick: number;
   revealed: ReadonlySet<object>;
+  /** The last round revealed something. */
+  revealing: boolean;
   /** The event that was stopped is over: `requestSubmit()` does nothing during it. */
   over: boolean;
   readonly owners: readonly GateOwner[];
@@ -86,6 +89,7 @@ function hold(
     submitter,
     tick,
     revealed: NONE,
+    revealing: false,
     over: false,
     owners: found,
     timer: isDev ? setTimeout(() => warnLongHold(found), LONG_HOLD) : undefined,
@@ -195,11 +199,15 @@ function check(): void {
 
 /**
  * After the hidden content has caught up as far as hidden content does: what has a control is
- * rendered as shown content. Again for what gets one by that. Returns whether there is more to do.
+ * rendered as shown content. Again for what gets one by that, and once more after the last: a store
+ * that is read again can make the content suspend, which then does not answer before it is ready.
+ * Returns whether there is more to do.
  */
 function revealMore(form: HTMLFormElement, entry: Held): boolean {
   const wanted = entry.owners.flatMap(({ scope }) => scope.toReveal(form));
-  if (wanted.every((key) => entry.revealed.has(key))) return false;
+  const more = wanted.some((key) => !entry.revealed.has(key));
+  if (!more && !entry.revealing) return false;
+  entry.revealing = more;
   entry.revealed = new Set([...entry.revealed, ...wanted]);
   entry.tick = tick += 1;
   for (const owner of entry.owners) owner.request(entry.tick, entry.revealed);

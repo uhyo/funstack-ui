@@ -27946,3 +27946,16 @@ focusable" for a Save that then went through. Found by the console row of `numbe
 the messages of earlier files in the same page; it clears the log first now, because an attempt that is really refused
 still logs one. The rows for a blocked attempt hold the panel back with a promise: with a timed render the panel had
 often caught up before a real click arrived, and the attempt was not blocked.
+
+## 2026-12-31: a round after the last reveal, and what stays uncovered
+
+arch-329 agreed to both changes of "the reveal comes after the panels have caught up". Changed: `components/tabs.md` 5.9
+point 3 ("Which panels"), point 9 (wording), "Not covered" (two items).
+
+- **Found by the rows for "content that suspends only when it is revealed"**: the *old* value was posted. The panel
+  answered from its passive effect, then the store's update suspended, and the DOM kept the old value. One more round
+  after the last reveal: suspended content does not commit it.
+- **In the sync lane**: with no boundary React rendered that round without the suspended store update, committed it, and
+  the old value was posted again. `useSyncLaneState` and not `flushSync`, which drops a view transition in preparation.
+- Rows: that case with a boundary around the form and with none; `checkValidity()` and `reportValidity()` in the click
+  handler of a submit button that cancels the click, after a refused Save.

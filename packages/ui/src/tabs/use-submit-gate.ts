@@ -12,6 +12,7 @@ import {
 import type { RefObject } from "react";
 import { gateCommitted, registerGateOwner } from "../internal/form/submit-gate.js";
 import type { GateOwner, GateScope } from "../internal/form/submit-gate.js";
+import { useSyncLaneState } from "../internal/use-sync-lane-state.js";
 
 /** A kept Panel of a Root, or of a Root inside it. */
 interface PanelRecord {
@@ -83,7 +84,7 @@ export function useSubmitGate(rootRef: RefObject<HTMLElement | null>): {
   readonly held: boolean;
 } {
   const outer = use(GateContext);
-  const [own, setOwn] = useState<Pick<Gate, "tick" | "revealed">>(NO_REQUEST);
+  const [own, setOwn] = useSyncLaneState<Pick<Gate, "tick" | "revealed">>(NO_REQUEST);
   const [held, setHeld] = useState(false);
   const [scope] = useState(() => new PanelScope());
   const parent = outer?.owner ?? null;
@@ -96,7 +97,7 @@ export function useSubmitGate(rootRef: RefObject<HTMLElement | null>): {
       setHeld,
       name: "Tabs.Root",
     }),
-    [scope, rootRef, parent],
+    [scope, rootRef, parent, setOwn],
   );
   const outerScopes = outer?.scopes;
   const scopes = useMemo(() => [scope, ...(outerScopes ?? [])], [scope, outerScopes]);

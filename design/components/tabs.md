@@ -636,6 +636,10 @@ rendered from.**
      element by then. When these have caught up in turn the test runs again; a panel that has
      gained a control is added and the hold goes one more round. What is behind inside a hidden
      panel cannot be seen from outside it, which is why point 2 stays for every panel.
+     When none has, there is one round more: a store that is read again can make a panel suspend
+     right after it answered, with its old value still in the DOM, and it answers again only when
+     it is ready. The requests are in React's sync lane (`useSyncLaneState`), as the store's
+     update is: a render in another lane would commit without that update.
    - **Not before point 2.** Shown content that suspends reaches the boundaries outside the
      Tabs: a panel revealed at once while it waits for data or for an action would put the app's
      fallback over the page, and with no boundary the Root would not even get `data-pending`.
@@ -703,9 +707,9 @@ rendered from.**
 8. **Content that is loading.** A panel that suspends without a boundary of its own has no
    commit, so the submission waits, pending, and goes out when the data is there. Content
    behind its own `<Suspense>` boundary posts what it showed before, as on screen.
-9. **An action pending in a panel.** Any kept panel waits for it, revealed or not, from the
-   commit of its pending state on, and whether it started while the panel was visible or hidden
-   (React, #344). There is no time limit that posts or cancels: posting earlier would post
+9. **An action pending in a panel.** Any action pending in a kept panel holds the submission
+   until it settles, whether it started while the panel was visible or hidden (React, #344; from
+   the commit of its pending state on): the panel has to catch up hidden first (point 3). There is no time limit that posts or cancels: posting earlier would post
    something unchecked, and cancelling would drop the user's Save. The hold ends when the action
    settles. With a React form action or `Form.Root` the result of the post waits for that action
    anyway (conventions 2.3), so the user sees pending until the same moment either way.
@@ -720,7 +724,12 @@ rendered from.**
   form**: such a panel is not revealed, so text there stays old until the tab is selected.
   Nothing of it is posted.
 - **Content that suspends only when it is revealed**, because the value its store has now makes it
-  load something: that shows the nearest boundary's fallback, as in point 3 "Not before point 2".
+  load something. The submission waits and nothing wrong is posted, but it is shown content: the
+  app's `<Suspense>` around the Tabs shows its fallback during that Save, and with no boundary
+  the page stays as it is until the data is there. With a `<Suspense>` inside the panel neither
+  happens, and the field is posted with the value it showed before (point 8).
+- **`requestSubmit()`, and Enter in a form with no submit button**, can be refused once for an old
+  invalid value in a hidden panel (point 4): its tab opens, and nothing wrong is posted.
 - **A control tied to the form by the `form` attribute** in a Tabs outside the form, and a Tabs
   under a consumer's own hidden `<Activity>`: as in 5.6.
 - **An app effect that opens something** (its own `showPopover()`, a toast from an effect) in a
