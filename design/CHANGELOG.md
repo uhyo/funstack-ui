@@ -27573,3 +27573,23 @@ Test plan (jsdom unless noted):
   (optimistic removal of the row): the action finishes and its rejection is reported.
 - Existing rows to rewrite: `menu-items`, `failed-change`, `while-pending`, `menu-context-trigger`, `menubar` (25 rows
   failed under the prototype's switch), and the shared "Re-entry (pure trigger)" row's Menu case.
+
+## 2026-12-31: a reset of the form around Tabs drops the hidden panels
+
+Product-owner decision; corrects the "Known limit" of the entry "Tabs keeps a visited panel". Changed: `components/tabs.md`
+5.4 and new 5.6, `internal-hooks.md` 3.8 rule 11. Measured in Chromium and Firefox (`zz-gaps-reset` on `dev/gaps`).
+
+- **The limit was a wrong save**: two tabs, submit (`autoReset`), fill the visible tab, submit: the hidden tab's Slider
+  posted the previous record's value. With this rule the second post holds the default (measured with a React form action).
+- **Drop, not only a new key**: with a key alone the old content stayed until `<Activity>`'s low-priority render (12 to 19 ms
+  idle, more under load). Dropped synchronously in the microtask after the reset, the old value is gone before any later
+  task; a `keepMounted` panel's fields are then missing for about 10 ms.
+- **A default panel is "never selected" again** rather than remounted hidden: it posts nothing until visited, as on load.
+- **Accepted loss**: local state of the hidden panels. The visible panel keeps its own, as without Tabs.
+- **Accordion and Collapsible need nothing**: their content is mounted without `<Activity>`, so effects run; a Slider in a
+  closed Collapsible was reset with its form (measured).
+- Rule 11 of `internal-hooks.md` 3.8 stays for content hidden by a consumer's `<Activity>`, with the limit there.
+- Rows: a script reset, a reset button, React's reset after a form action and `autoReset`: the old value is not in
+  `FormData` a microtask later; default panel gone, `keepMounted` panel back with defaults; a controlled value and a
+  changed `defaultValue`; a cancelled reset; a form inside a panel resets nothing else; nested Tabs; an action pending
+  in a dropped panel reports its failure; no `flushSync` warning from React's own reset.

@@ -425,8 +425,9 @@ Rules, which component docs cite instead of restating:
    events of each type per form; at its cleanup the hook notes its form's count, and when its
    effect runs again for the same form with another count, it calls the handler with the
    latest event. The DOM is then in the state the handler expects (the reset algorithm has
-   run), so every caller behaves as after an ordinary reset, later. Until then a control that
-   posts through a hidden input posts its old value (`design/components/tabs.md` 5.4).
+   run), so every caller behaves as after an ordinary reset, later. Until then the control
+   posts its old value, which is why `Tabs.Root` does not rely on this rule for its own panels
+   (`design/components/tabs.md` 5.6); it is what content hidden by a consumer's `<Activity>` gets.
 
 ## The files of `internal/` (conventions 9.1)
 
