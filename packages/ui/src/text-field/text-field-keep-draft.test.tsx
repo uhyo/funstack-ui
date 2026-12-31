@@ -905,6 +905,21 @@ describe("TextField: keepDraft(message) after the control left its Field (#300)"
     });
   }
 
+  it("a message already shown is there again when an Activity shows the control again", async () => {
+    const action: Fn = async (_n, details) => details.keepDraft("Not saved");
+    const { rerender } = render(<Host action={action} />);
+    typeText("Report");
+    blur();
+    await flushMicrotasks(3);
+    rerender(<Host action={action} hidden />);
+    await flushMicrotasks(3);
+    expect(host()).not.toHaveAttribute("data-invalid");
+    rerender(<Host action={action} />);
+    await flushMicrotasks(3);
+    expect(screen.getByTestId("error")).toHaveTextContent("Not saved");
+    expect(field()).toHaveAttribute("data-unsaved");
+  });
+
   it("a message already shown leaves when the control unmounts", async () => {
     const action: Fn = async (_n, details) => details.keepDraft("Not saved");
     const { rerender } = render(<Host action={action} />);

@@ -64,9 +64,12 @@ function Sections({
         ))}
       </Tabs.List>
       {names.map((name) => (
-        <Tabs.Panel key={name} value={name} keepMounted={keepMounted}>
-          {panels[name]}
-        </Tabs.Panel>
+        // Not a direct child of the Root's element.
+        <div key={name}>
+          <Tabs.Panel value={name} keepMounted={keepMounted}>
+            {panels[name]}
+          </Tabs.Panel>
+        </div>
       ))}
     </Tabs.Root>
   );
@@ -506,6 +509,18 @@ describe("server errors", () => {
     expect(onChange).toHaveBeenLastCalledWith("A", expect.objectContaining({ reason: "platform" }));
     expect(onChange.mock.lastCall![1].event).toBeUndefined();
     expect(byId("a").validity.customError).toBe(true);
+  });
+
+  it("an error by the name of a control without a Field, on screen, does not stop it", async () => {
+    render(
+      <Server answers={[{ plain: "Nobody shows this", a: "Taken" }]}>
+        <input name="plain" />
+        <Sections panels={{ A: field("a"), B: onB() }} />
+      </Server>,
+    );
+    await go("B");
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("a")));
   });
 
   it("the first by document order gets the focus, on screen or not", async () => {

@@ -5,7 +5,7 @@ import { Activity, StrictMode, Suspense, use, useEffect, useLayoutEffect, useSta
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { createSuspender, setupUser, flushTasks } from "../__tests__/helpers.js";
+import { createSuspender, deferred, setupUser, flushTasks } from "../__tests__/helpers.js";
 import { NumberField } from "../number-field/index.js";
 import { Slider } from "../slider/index.js";
 import { Tabs } from "./index.js";
@@ -212,6 +212,30 @@ describe("a gesture an <Activity> interrupts (internal-hooks.md 3.8 rule 12)", (
     rerender(<Host commit={commit} />);
     await flushTasks(3);
     expect(commit).toHaveBeenCalledTimes(2);
+  });
+
+  it("the Thumb that was moved is the pending one", async () => {
+    const save = deferred();
+    const app = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Slider.Root defaultValue={[20, 50]} valueCommitAction={() => save.promise}>
+          <Slider.Track>
+            <Slider.Thumb index={0} aria-label="From" data-testid="from" />
+            <Slider.Thumb index={1} aria-label="To" data-testid="to" />
+          </Slider.Track>
+        </Slider.Root>
+      </Activity>
+    );
+    const { rerender } = render(app("visible"));
+    fireEvent.input(screen.getByRole("slider", { name: "To" }), { target: { value: "51" } });
+    rerender(app("hidden"));
+    await flushTasks(2);
+    rerender(app("visible"));
+    await flushTasks(2);
+    expect(screen.getByTestId("to")).toHaveAttribute("data-pending");
+    expect(screen.getByTestId("from")).not.toHaveAttribute("data-pending");
+    // Before the unmount: React throws for an action that outlives a hidden boundary (#331).
+    await act(async () => save.resolve());
   });
 
   it.each(["visible", "hidden"] as const)("unmounted while %s: saves nothing", async (mode) => {

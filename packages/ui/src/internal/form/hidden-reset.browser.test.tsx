@@ -1,6 +1,6 @@
 // A reset of the form while a consumer's `<Activity>` hides the control (internal-hooks.md 3.8
 // rule 11): handled when the control is shown again.
-import { render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { Activity, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -210,14 +210,44 @@ describe.each(rows)("%s", (_name, ui, edit, edited) => {
     try {
       render(<App>{ui}</App>);
       await sleep(30);
-      expect(listeners.size).toBeGreaterThan(0);
+      const shown = listeners.size;
+      expect(shown).toBeGreaterThan(0);
       await hide();
       expect(listeners.size).toBeGreaterThan(0);
+      await reveal();
+      expect(listeners.size).toBe(shown);
+      await hide();
       show("gone");
       await expect.poll(() => listeners.size).toBe(0);
+      await reveal();
+      expect(listeners.size).toBe(shown);
+      cleanup();
+      expect(listeners.size).toBe(0);
     } finally {
       add.mockRestore();
       remove.mockRestore();
     }
   });
+});
+
+it("the action is told of the reset once", async () => {
+  const calls: unknown[] = [];
+  render(
+    <App>
+      <Checkbox
+        name="x"
+        aria-label="x"
+        data-testid="x"
+        checkedChangeAction={(next, details) => void calls.push([next, details.reason])}
+      />
+    </App>,
+  );
+  await userEvent.click(query("[data-testid=x]"));
+  await hide();
+  query<HTMLFormElement>("form").reset();
+  await reveal();
+  expect(calls).toEqual([
+    [true, "activate"],
+    [false, "platform"],
+  ]);
 });
