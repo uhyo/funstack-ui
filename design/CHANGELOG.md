@@ -27513,6 +27513,7 @@ the new panel was dimmed until the save ended (1.3 s of a 1.5 s save, Chromium a
 - **`data-pending`, the `pending` of the render props and what hangs on them end when the control's own action has settled and its value is there.** For every
   value and open state, the steps and commits of Slider and NumberField, Button and the other pure triggers, TagGroup.
 - As before: pending while content loads from the new value, and while a newer change of the same control waits.
+- **A fallback inside the new content counts as on screen**: `pending` ends when it shows. Only content that keeps the old one on screen holds it.
 - **Still longer**: a controlled parent that sets its state in a transition, or refuses; the library cannot tell the two apart.
 - **Not changed: Form.Root and Form.Submit.** Their settle (focus on the first error, announcement, reset) comes with React's form status, which
   React holds. To end it earlier needs a settle of the library's own.

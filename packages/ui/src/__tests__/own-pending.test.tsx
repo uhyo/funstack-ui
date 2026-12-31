@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, Suspense, use, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Accordion } from "../accordion/index.js";
 import { ActionErrorProvider } from "../action-error/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
@@ -183,6 +184,32 @@ describe("a value, while a Button saves", () => {
     },
   );
 
+  it.each(["uncontrolled", "plain"] as const)(
+    "%s: new content with a fallback of its own is there when the fallback is",
+    async (parent) => {
+      const page = deferred<string>();
+      const Page = () => use(page.promise);
+      const { App, look } = tabs(parent, (v) =>
+        v === "b" ? (
+          <Suspense fallback={<i data-testid="own-fallback" />}>
+            <Page />
+          </Suspense>
+        ) : (
+          v
+        ),
+      );
+      const app = await setup(App);
+      await app.click("Tab b");
+      await app.answer(0);
+      expect(app.saving()).toBe(true);
+      expect(screen.getByTestId("own-fallback")).toBeInTheDocument();
+      expect(look()).toBe("bb");
+      await app.settle(() => page.resolve("loaded"));
+      expect(look()).toBe("bb");
+      await app.end();
+    },
+  );
+
   it.each(PARENTS)("%s: a failure ends it, with the undo", async (parent) => {
     const { App, look, watch, seen } = tabs(parent);
     const app = await setup(App);
@@ -332,5 +359,33 @@ it("a tag whose removal failed is removed again, still during the save", async (
   expect(screen.queryByText("Remove x")).toBeNull();
   await app.answer(1, new Error("offline"));
   expect(screen.getByText("Remove x")).toBeInTheDocument();
+  await app.end();
+});
+
+it("an Accordion item is pending with its Root while the content of its panel loads", async () => {
+  const page = deferred<string>();
+  const Page = () => use(page.promise);
+  const app = await setup(({ action }) => (
+    <Suspense fallback={<i data-testid="fallback" />}>
+      <Accordion.Root data-testid="root" defaultValue={[]} valueChangeAction={action}>
+        <Accordion.Item value="x" data-testid="item">
+          <Accordion.Trigger>Section</Accordion.Trigger>
+          <Accordion.Panel>{({ open }) => open && <Page />}</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+    </Suspense>
+  ));
+  const pending = () =>
+    ["root", "item"].map((id) => screen.getByTestId(id).hasAttribute("data-pending"));
+  await app.click("Section");
+  expect(pending()).toEqual([true, true]);
+  await app.answer(0);
+  expect(screen.queryByTestId("fallback")).toBeNull();
+  expect(screen.getByTestId("item")).not.toHaveAttribute("open");
+  expect(pending()).toEqual([true, true]);
+  await app.settle(() => page.resolve("loaded"));
+  expect(app.saving()).toBe(true);
+  expect(screen.getByTestId("item")).toHaveAttribute("open");
+  expect(pending()).toEqual([false, false]);
   await app.end();
 });

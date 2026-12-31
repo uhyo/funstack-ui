@@ -1009,15 +1009,24 @@ What a consumer can rely on:
    an action sets in its synchronous part on the transition path, which commits with that
    action; the app's own transitions (a router navigation); and the end of a transition of the library's, which changes nothing on screen.
 
-   **`pending` is about the control's own work.** It ends when the control's action has settled and what it was for is there, controlled and
-   uncontrolled, whatever else is pending. It lasts while a call of the control runs or waits for its turn (no gap between two), while its value is not
-   written, and while content still loads from that value (4.3). A controlled value that the parent has not
-   changed is pending until React ends the transition: the library cannot tell a refusal from an update that React holds.
-   Changes that cancel each other out are no reason. A pure trigger has no value: its `pending` ends with
-   its promise. With nothing else pending the end is one commit with what the action set in a transition. While something else is, it cannot be:
-   state that the app sets in a transition of its own is then held and shows later.
-   **The exception is a form.** `Form.Root` and `Form.Submit` follow React's form status, which React holds; the focus on
-   the first error, the announcement and the reset come with its end.
+   **When `pending` ends.** `pending` says that what the user asked of this owner is not done yet. It ends in the first
+   commit in which all of these hold, whatever else is pending:
+   - its action has settled, and no newer act of the owner runs or waits (2.5): there is no gap between two turns;
+   - the owner shows its value: uncontrolled, the write after the action is committed; controlled, the parent has answered (the
+     value equals the request, or a single value has changed to another one). Changes that cancel each other out need no answer;
+   - content that renders from the new value is on screen: a content region that follows in a deferred render keeps the owner
+     pending while it loads, and so does a transition write whose content suspends. A fallback that the new content brings
+     with it counts as on screen: it is the content's own pending display.
+
+   With nothing else pending this is the transition's own commit. While another action is pending it is earlier than the end of
+   React's transition, which the owner does not show; state that the app sets in a transition of its own is then held and shows
+   later. After a failure or `details.reject()` it ends in the commit that undoes the change, which nothing delays (2.5 rule 7). A pure
+   trigger has no value: its `pending` ends with its promise. `state.pending`, `data-pending` on the owner and on its parts
+   follow this one rule (4.3 says which part shows it).
+
+   **Longer than its own work**: a controlled parent that does not change the value. The library cannot tell a refusal from an update that
+   React holds, so the owner is pending until React ends the transition. And **a form**: `Form.Root` and `Form.Submit` follow React's form
+   status, which React holds; the focus on the first error, the announcement and the reset come with its end.
 
    Background work that the UI need not wait for should not be awaited:
    ```tsx
