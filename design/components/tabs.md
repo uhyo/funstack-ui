@@ -454,7 +454,7 @@ rule of the part named):
 
 | Duty | While hidden | When the panel shows again |
 | --- | --- | --- |
-| Value in `FormData` | as it was when the panel was hidden | unchanged |
+| Value in `FormData` | what the panel's content last rendered; a submission waits until that is what the page shows (5.9) | unchanged |
 | Native validity (`required`, `pattern`, ...) | blocks the submission | unchanged |
 | A Field's `validate` | runs on the same form events as on screen, also in a `keepMounted` panel that was never shown, and blocks or lets through the submission; nothing is shown or spoken (`field-form.md` 2.6) | the message is shown |
 | A server error shown before the hide | blocks until an edit in the form, as on screen | unchanged |
@@ -584,6 +584,65 @@ open items. The exceptions are what cannot go on without effects:
 | A Slider drag or held key, a held NumberField button | The gesture ends on its last value and is saved (`internal-hooks.md` 3.8 rule 12); the late release does nothing |
 | A popup open inside | 5.1, last row |
 | A `Toast.Viewport` inside | Its toasts wait, with their timers stopped; a pause by the pointer or the focus ends, so the time runs again when the panel is shown |
+
+### 5.9 A submission waits for the hidden panels
+
+React renders hidden content last and starts again at every update, so a hidden panel can be
+behind the page: measured, after a record change with the state above the Tabs, Save posted the
+new id with the previous record's value from the hidden panel, for as long as the user typed;
+and a `keepMounted` panel's fields were missing after the first load, a `key` change and a
+reset, so their `required` did not block.
+
+**The rule: a submission never reads a kept panel that has not rendered what the page was
+rendered from.**
+
+1. **The gate.** One capturing `submit` listener on the window. For a form that has a
+   `Tabs.Root` whose nearest `<form>` ancestor it is, the event is stopped
+   (`preventDefault()`, `stopImmediatePropagation()`): no `onSubmit`, no React form action and
+   no `Form.Root` sees it. The outermost Root in that form then asks its kept panels to catch
+   up, and when they have, the gate calls `form.requestSubmit(submitter)`. That second
+   submission is the real one: it validates again, so 5.5 acts on what the panels now hold, and
+   it passes the gate.
+2. **Caught up** means: every kept panel of the Root, and of every Tabs inside it, has
+   committed a render made after the submission started. The Root passes a number through
+   context; a marker inside each `<Activity>` reports it from an insertion effect, which runs
+   in hidden content too (`internal-hooks.md` 3.8). So the test does not depend on what
+   changed: props, state above or inside the panel and context are all covered, and so is a
+   panel that is not in the DOM yet. The selected panel passes in the commit of the request.
+3. **One submission.** While one is held, another `submit` of the same form is stopped and
+   dropped, whatever its submitter. The held one keeps its submitter; if that has left the
+   document, the form is submitted without one; if the form has left, nothing is submitted.
+4. **Pending.** From the stopped event to the second submission the Root has `data-pending`
+   and `state.pending`, and a `Form.Root` around it is pending as during a submission
+   (`data-pending`, `state.pending`, `Form.Submit`), so `whilePending` applies to a second
+   press. Nothing is announced and no focus moves.
+5. **How long.** With nothing behind, one low-priority render: measured 20 to 65 ms. Behind:
+   the time React needs to render the hidden content, about 230 ms for a 200 ms panel.
+6. **Content that is loading.** A hidden panel that suspends without a boundary of its own
+   has no commit, so the submission waits, pending, and goes out when the data is there. Content
+   behind its own `<Suspense>` boundary posts what it showed before, as on screen.
+7. **An action pending in a hidden panel** holds that panel's hidden render, so the
+   submission waits for it: measured about 1160 ms of a 1500 ms action, for a library Button
+   and an app's `useTransition`. Nothing wrong is posted.
+8. **A hold that lasts** 10 seconds logs one development warning naming the Root.
+9. **The event log** has no entry for the hold; the submission is logged when it is made.
+
+**Not covered**, and said on the Tabs and Form pages:
+
+- **Code that reads the form outside a submission**: `new FormData(form)`, `form.elements`,
+  `form.submit()` (which fires no event). It reads the DOM as it is.
+- **A value that hidden content reads from an external store** (`useSyncExternalStore`, and
+  the state libraries built on it). React stops the subscription of hidden content, so the
+  value stays as it was for as long as the panel is hidden, whatever the gate waits for. It is
+  right when something above the panel reads the same store, because the panel then renders
+  again (measured both ways).
+- **A control tied to the form by the `form` attribute** from outside it, and a Tabs under a
+  consumer's own hidden `<Activity>`: as in 5.6.
+- A panel with `keepMounted={false}` or `"until-found"` has nothing hidden to wait for.
+
+`key={record.id}` on the form is still the simple way to start every panel again for a new
+record: default panels are then not rendered until visited, and the gate covers the
+`keepMounted` ones while they mount.
 
 ## 6. ARIA and DOM output
 
