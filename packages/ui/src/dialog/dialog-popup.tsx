@@ -17,6 +17,7 @@ import type {
 } from "react";
 import { useContentFocusProbe } from "../internal/overlay/content-focus-probe.js";
 import { withCssTransitionCut } from "../internal/overlay/css-transition-cut.js";
+import { isConcealed } from "../internal/overlay/popover-show.js";
 import {
   commandOf,
   renderOverlayContent,
@@ -385,6 +386,8 @@ export function useDialogPopup(
 
   // `false`: held, not shown (conventions 3.9.2.3).
   const openDialog = (element: HTMLDialogElement): boolean => {
+    // proto: concealed for a held submission (tabs.md 5.9): not shown, nothing hidden for it.
+    if (isConcealed(element)) return false;
     // Not inside a library popover part's hide: `showModal()` / `show()` would hide that popover
     // again, its hide would end with no `toggle` and no focus return, and this dialog would
     // remember an element inside the hidden popover. The Popup commits again a timer task later

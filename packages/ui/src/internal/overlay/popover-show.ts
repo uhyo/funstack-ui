@@ -83,6 +83,14 @@ export function createBlockedShowRetry(
   };
 }
 
+/** proto: inside content rendered as shown but concealed (tabs.md 5.9 point 3). */
+export function isConcealed(element: Element): boolean {
+  return (
+    (globalThis as { GATE_QUIET?: boolean }).GATE_QUIET !== false &&
+    element.closest("[data-fsui-concealed]") !== null
+  );
+}
+
 /**
  * The library's `showPopover()` (conventions 3.9.2.3): `true` when it returned, `false` when
  * the platform blocked it (another popover's show or hide is running), so that the caller makes
@@ -94,6 +102,8 @@ export function tryShowPopover(
   options?: Parameters<HTMLElement["showPopover"]>[0],
   retry?: BlockedShowRetry,
 ): boolean {
+  // proto: in a panel that a held submission renders concealed (tabs.md 5.9) nothing is shown.
+  if (isConcealed(element)) return false;
   try {
     element.showPopover(options);
   } catch (error) {

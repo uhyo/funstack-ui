@@ -2,7 +2,7 @@
 import { use, useInsertionEffect, useLayoutEffect, useRef } from "react";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import type { FormContextValue } from "../internal/form/field-context.js";
-import { UnseenContentContext } from "../internal/unseen-content.js";
+import { ConcealedContext, UnseenContentContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 
 export interface UseHiddenSlotOptions<C extends { readonly element: HTMLElement }> {
@@ -100,10 +100,13 @@ export function useHiddenSlot<C extends { readonly element: HTMLElement }>(
     const control = mounted.current ? latest.current.control() : null;
     if (control !== null) enter(control);
   }).current;
+  const concealed = use(ConcealedContext) && quietFields();
   useLayoutEffect(() => {
+    // proto: concealed for a held submission: still hidden, the listeners stay.
+    if (concealed) return;
     leave();
     return hide;
-  }, [hide, leave]);
+  }, [hide, leave, concealed]);
 
   // In a microtask: the whole commit is in the DOM then. Nothing to do for a Field on screen, which
   // has no `write` and no `unseen`.
@@ -126,4 +129,9 @@ export function useHiddenSlot<C extends { readonly element: HTMLElement }>(
 
 function ownerForm(element: HTMLElement): HTMLFormElement | null {
   return "form" in element ? ((element as HTMLInputElement).form ?? null) : element.closest("form");
+}
+
+/** proto switch. */
+export function quietFields(): boolean {
+  return (globalThis as { GATE_QUIET?: boolean }).GATE_QUIET !== false;
 }

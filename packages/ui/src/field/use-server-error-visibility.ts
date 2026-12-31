@@ -1,5 +1,7 @@
 "use client";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { use, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { ConcealedContext } from "../internal/unseen-content.js";
+import { quietFields } from "./use-hidden-slot.js";
 import type { FormSubmission } from "../internal/form/field-context.js";
 import { useLatest } from "../internal/use-latest.js";
 
@@ -85,7 +87,10 @@ export function useServerErrorVisibility(
     readonly settles: number;
     readonly submission: FormSubmission | null | undefined;
   } | null>(null);
+  const concealed = use(ConcealedContext) && quietFields();
   useLayoutEffect(() => {
+    // proto: concealed for a held submission: not shown, what was known at the hide stays.
+    if (concealed) return;
     const hidden = hiddenAt.current;
     const { formPending, failed, suppressNext, newestSubmission } = latest.current;
     if (
@@ -106,7 +111,7 @@ export function useServerErrorVisibility(
     return () => {
       hiddenAt.current = now();
     };
-  }, [latest]);
+  }, [latest, concealed]);
   const recordEdit = useCallback(() => {
     const at = committedSettles.current;
     return () => setEditedAt(at);

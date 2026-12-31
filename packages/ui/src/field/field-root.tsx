@@ -31,7 +31,8 @@ import { useFormReset } from "../internal/form/use-form-reset.js";
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
-import { useHiddenSlot } from "./use-hidden-slot.js";
+import { quietFields, useHiddenSlot } from "./use-hidden-slot.js";
+import { ConcealedContext } from "../internal/unseen-content.js";
 import { useServerErrorVisibility } from "./use-server-error-visibility.js";
 import {
   focusTargetOf,
@@ -649,8 +650,10 @@ export function FieldRoot({
   // refresh of the other Fields on a change no DOM event carried.
   const registerField = form?.registerField;
   const formRegistration = useRef<FormFieldRegistration | null>(null);
+  const concealed = use(ConcealedContext) && quietFields();
   useLayoutEffect(() => {
-    if (registerField === undefined) return;
+    // proto: concealed for a held submission: not among the Form's Fields.
+    if (registerField === undefined || concealed) return;
     const registration: FormFieldRegistration = {
       name: () => latest.current.name,
       // A read-only control is not focused for a server error: there is nothing to correct.
@@ -671,7 +674,7 @@ export function FieldRoot({
       unregister();
       if (formRegistration.current === registration) formRegistration.current = null;
     };
-  }, [registerField, latest, refresh, refreshAfterEdit]);
+  }, [registerField, latest, refresh, refreshAfterEdit, concealed]);
 
   const notifyChange = useCallback(
     (edit: boolean) => {

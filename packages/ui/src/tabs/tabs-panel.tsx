@@ -6,7 +6,7 @@ import { instanceTransitionType } from "../internal/transition-types.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
-import { UnseenContentContext } from "../internal/unseen-content.js";
+import { ConcealedContext, UnseenContentContext } from "../internal/unseen-content.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { useUntilFound } from "./use-until-found.js";
@@ -162,14 +162,16 @@ export function TabsPanel(props: TabsPanelProps) {
   return (
     <Activity mode={selected || shownForCheck ? "visible" : "hidden"}>
       <UnseenContentContext value={selected || visited ? outer : (outer ?? ctx.rootRef)}>
-        <GateMark gateKey={gateKey} />
-        <PanelElement
-          {...props}
-          ctx={ctx}
-          selected={selected}
-          untilFound={false}
-          concealed={shownForCheck && !selected}
-        />
+        <ConcealedContext value={shownForCheck && !selected}>
+          <GateMark gateKey={gateKey} />
+          <PanelElement
+            {...props}
+            ctx={ctx}
+            selected={selected}
+            untilFound={false}
+            concealed={shownForCheck && !selected}
+          />
+        </ConcealedContext>
       </UnseenContentContext>
     </Activity>
   );
@@ -267,6 +269,7 @@ function PanelElement({
       "data-disabled": dataAttr(ctx.disabled),
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
       hidden: untilFound ? !selected : concealed ? true : undefined,
+      "data-fsui-concealed": concealed ? "" : undefined,
     },
     ref: untilFound ? untilFoundRefs : undefined,
   });
