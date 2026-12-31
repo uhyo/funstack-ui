@@ -12,7 +12,12 @@ import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { GateMark, useGatedPanel } from "./use-submit-gate.js";
 import { useUntilFound } from "./use-until-found.js";
-import { TabsPanelDropContext, TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
+import {
+  TabsFormModeContext,
+  TabsPanelDropContext,
+  TabsPanelRegisterContext,
+  useTabsContext,
+} from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
@@ -110,12 +115,13 @@ export function TabsPanel(props: TabsPanelProps) {
   if (selected && !visited) setVisited(true);
   if (dropping && visited) setVisited(false);
 
+  const formMode = use(TabsFormModeContext);
   const kept =
     keepMounted !== "until-found" &&
     keepMounted !== false &&
     (selected || visited || keepMounted === true);
   // Also while it is dropped: a submission waits until its content is there again.
-  const gate = useGatedPanel(kept, !selected, panelId(ctx.rootId, value));
+  const gate = useGatedPanel(kept && !formMode, !selected, panelId(ctx.rootId, value));
   const { concealed } = gate;
   const inConcealed = use(ConcealedContext);
 
@@ -129,8 +135,8 @@ export function TabsPanel(props: TabsPanelProps) {
   // The mode only changes when `deferred` does, i.e. in the Root's transition or in the deferred
   // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
   return (
-    <Activity mode={selected || concealed ? "visible" : "hidden"}>
-      <UnseenContentContext value={selected ? outer : (outer ?? ctx.rootRef)}>
+    <Activity mode={selected || concealed || formMode ? "visible" : "hidden"}>
+      <UnseenContentContext value={selected || formMode ? outer : (outer ?? ctx.rootRef)}>
         <ConcealedContext value={concealed || inConcealed}>
           <PanelElement
             {...props}
@@ -138,6 +144,7 @@ export function TabsPanel(props: TabsPanelProps) {
             selected={selected}
             untilFound={false}
             concealed={concealed}
+            plainHidden={formMode && !selected}
           />
           <GateMark panel={gate.key} concealed={concealed} />
         </ConcealedContext>
@@ -154,6 +161,8 @@ interface PanelElementProps extends TabsPanelProps {
   untilFound: boolean;
   /** Rendered as shown content for a submission, and not to be seen (design 5.9 point 3). */
   concealed?: boolean;
+  /** proto: hidden by the attribute, with the content's effects running (a form around). */
+  plainHidden?: boolean;
 }
 
 /** Split out so that an unrendered panel resolves none of its function props. */
@@ -162,6 +171,7 @@ function PanelElement({
   selected,
   untilFound,
   concealed = false,
+  plainHidden = false,
   value,
   keepMounted: _keepMounted,
   transition,
@@ -182,8 +192,9 @@ function PanelElement({
   // before the effects of the content.
   const elementId = panelId(ctx.rootId, value);
   const { rootRef } = ctx;
+  const noBox = concealed || plainHidden;
   useLayoutEffect(() => {
-    if (!concealed) return;
+    if (!noBox) return;
     const root = rootRef.current?.getRootNode() as Document | ShadowRoot | undefined;
     const style = (root ?? document).getElementById(elementId)?.style;
     style?.setProperty("display", "none", "important");
@@ -191,7 +202,7 @@ function PanelElement({
       // Unless React has written the Panel's own by now.
       if (style?.getPropertyPriority("display") === "important") style.removeProperty("display");
     };
-  }, [concealed, elementId, rootRef]);
+  }, [noBox, elementId, rootRef]);
 
   const untilFoundRef = useUntilFound<HTMLDivElement>({
     // Not while this panel is the optimistic target: the browser has revealed it (or the user
@@ -211,7 +222,9 @@ function PanelElement({
   // `hidden="until-found"` hides the content with its effects running: the Panel is a layer for
   // the popups inside (conventions 3.9.16, design 5.1). An `<Activity>` panel needs none: the
   // Popups inside notice it themselves (nested-popups.md 3).
-  const layer = usePanelLayer(UNTIL_FOUND_PANEL, untilFound);
+  const inFormMode = use(TabsFormModeContext);
+  const layered = untilFound || inFormMode;
+  const layer = usePanelLayer(UNTIL_FOUND_PANEL, layered);
   const untilFoundRefs = useMergedRefs<HTMLDivElement>(untilFoundRef, layer.ref);
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsPanelState>({
@@ -219,7 +232,7 @@ function PanelElement({
     render,
     state,
     className,
-    style: concealed ? (s) => ({ ...resolveStateValue(style, s), display: "none" }) : style,
+    style: noBox ? (s) => ({ ...resolveStateValue(style, s), display: "none" }) : style,
     children: (s) => layer.provide(resolveStateValue(children, s)),
     // `tabIndex` defaults to 0 (APG: the panel is a tab stop) and passes through.
     props: { tabIndex: 0, ...rest },
@@ -231,10 +244,10 @@ function PanelElement({
       "data-orientation": ctx.orientation,
       "data-disabled": dataAttr(ctx.disabled),
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
-      hidden: untilFound ? !selected : concealed || undefined,
+      hidden: untilFound ? !selected : noBox || undefined,
       [CONCEALED]: concealed ? "" : undefined,
     },
-    ref: untilFound ? untilFoundRefs : undefined,
+    ref: untilFound ? untilFoundRefs : layered ? layer.ref : undefined,
   });
 
   return useTransitionBoundary(

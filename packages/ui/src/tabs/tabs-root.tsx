@@ -1,5 +1,14 @@
 "use client";
-import { startTransition, use, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  use,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useLayoutEffect,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
@@ -22,6 +31,8 @@ import { useKeyedPartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import {
   TabsContext,
+  TabsFormModeContext,
+  formModeOn,
   TabsPanelDropContext,
   TabsPanelPresenceContext,
   TabsPanelRegisterContext,
@@ -283,11 +294,19 @@ function TabsPanels({
     startTransition(() => setHolds((count) => count + 1));
     holdOuter();
   }, [holdOuter]);
+  // proto: is the Tabs inside a `<form>`? Read from the DOM (a native form too), before paint.
+  const [inForm, setInForm] = useState(false);
+  useLayoutEffect(() => {
+    const now = formModeOn() && (rootRef.current?.closest("form") ?? null) !== null;
+    if (now !== inForm) setInForm(now);
+  });
   return (
     <TabsPanelRegisterContext value={register}>
       <TabsPanelPresenceContext value={has}>
-        <TabsPanelDropContext value={dropping}>
-          <RevealHoldContext value={hold}>{children}</RevealHoldContext>
+        <TabsPanelDropContext value={dropping && !inForm}>
+          <TabsFormModeContext value={inForm}>
+            <RevealHoldContext value={hold}>{children}</RevealHoldContext>
+          </TabsFormModeContext>
         </TabsPanelDropContext>
       </TabsPanelPresenceContext>
     </TabsPanelRegisterContext>

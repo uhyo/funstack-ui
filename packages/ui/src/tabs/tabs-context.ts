@@ -73,3 +73,16 @@ export function useTabsContext(part: string): TabsContextValue {
   }
   return context;
 }
+
+/**
+ * proto: a `<form>` surrounds the Tabs: kept panels are hidden by the `hidden` attribute, with
+ * their `<Activity>` visible, so that their content renders with the page.
+ */
+export const TabsFormModeContext = createContext(false);
+
+/** proto switch: on unless `FORM_MODE === false`; `VITE_FORM_MODE=0` turns it off for a run. */
+export function formModeOn(): boolean {
+  const g = (globalThis as { FORM_MODE?: boolean }).FORM_MODE;
+  if (g !== undefined) return g;
+  return (import.meta as { env?: Record<string, string> }).env?.VITE_FORM_MODE === "1";
+}
