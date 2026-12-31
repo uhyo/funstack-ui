@@ -523,24 +523,31 @@ describe("what blocks", () => {
     expect(posts).toEqual([]);
   });
 
-  it.each(["<form onSubmit>", "Form.Root"] as const)(
-    "%s: `validate` for the value of this record, as on screen",
-    async (kind) => {
-      const field = (id: string) => (
-        <Field.Root name="a" validate={(value) => (value === "a2" ? "Not this one" : null)}>
-          <Field.Control data-testid="a" value={`a${id}`} onChange={() => {}} />
-          <Field.Error data-testid="a-error" />
-        </Field.Root>
-      );
-      render(<Record kind={kind} field={field} />);
-      show("2");
-      await onScreen("2");
-      await clickSave();
-      await expect.poll(() => selected("A")).toBe(true);
-      await expect.poll(() => byId("a-error")?.textContent).toBe("Not this one");
-      expect(posts).toEqual([]);
-    },
-  );
+  // A rule with one identity is asked at the `submit` event (#349), and reports from there.
+  const refusesA2 = (value: string) => (value === "a2" ? "Not this one" : null);
+  it.each(
+    (["<form onSubmit>", "Form.Root"] as const).flatMap((kind) =>
+      ["inline", "one function"].flatMap((rule) =>
+        attempts.map(([how, attempt]) => [kind, rule, how, attempt] as const),
+      ),
+    ),
+  )("%s: `validate` (%s) for the value of this record, by %s", async (kind, rule, _, attempt) => {
+    const field = (id: string) => (
+      <Field.Root name="a" validate={rule === "inline" ? (value) => refusesA2(value) : refusesA2}>
+        <Field.Control data-testid="a" value={`a${id}`} onChange={() => {}} />
+        <Field.Error data-testid="a-error" />
+      </Field.Root>
+    );
+    render(<Record kind={kind} field={field} />);
+    await user.click(byId("b"));
+    show("2");
+    await onScreen("2");
+    await attempt();
+    await expect.poll(() => selected("A")).toBe(true);
+    await expect.poll(() => byId("a-error")?.textContent).toBe("Not this one");
+    await expect.poll(() => document.activeElement).toBe(byId("a"));
+    expect(posts).toEqual([]);
+  });
 
   it("`validate` of a panel that was never shown, pressed in the task of the first commit", async () => {
     await mount(

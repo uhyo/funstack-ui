@@ -27939,3 +27939,22 @@ From the review; the rule is the team lead's. Changed: `components/tabs.md` 5.5 
   the released versions too). See #352.
 - Rows: `form-around.browser.test.tsx` ("a check or a submission by a script"). Two older rows called `requestSubmit()` from no
   event with the focus in a field; they now do it with the focus elsewhere.
+
+## 2027-01-01: `validate` judges the values that are posted (#349)
+
+field-form.md 2.1. The design said that `validate` runs on a submission attempt, but it did so only through the `invalid` event,
+which a control that is still valid for the browser does not get. So a refused value that the app set in a controlled native `Field.Control` was
+posted if the function kept its identity. The same with a write through a ref, with a rule that reads another native control, and with a value
+that was set in the event that submits.
+
+- **The check is at the `submit` event**, after the browser's own, because only there every value is final: an earlier event (the click, Enter)
+  comes before the app's click handler, and `requestSubmit()` has none.
+- **The other way round**: a value that the app corrected was blocked once by the old answer. A click or Enter re-reads it first, a click
+  also after the app's handlers.
+- **A `validate` that throws at the submission** is reported and does not block, as before; the other Fields are still checked.
+- **Rejected: to read the slot again at the commit that changes the value.** With a stable `validate` it costs one call per Field for each
+  keystroke in a controlled form, `:user-invalid` would match earlier than today, and a ref write has no commit.
+- **Cost**: one more call of each `validate` per submission, and one `FormData` for the whole form.
+- The controls of the library were right already: they tell their Field about a change.
+
+No row changed. New: `validate-at-submission.test.tsx`, `validate-at-submission.browser.test.tsx`.
