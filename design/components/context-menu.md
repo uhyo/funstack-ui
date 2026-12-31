@@ -582,9 +582,9 @@ and **re-shows** the popup: `hidePopover()` + `showPopover({ source })` under th
 `opening` flag, with the focus resolver run again (first item, quiet or ring by the new
 modality). The platform coalesces the two toggles into one `toggle` with `oldState ===
 newState === "open"`, so nothing is reported (a move is neither a request nor a fact) and the `beforetoggle(closed)`
-bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A re-show does
-not advance the open generation** (the hook's `reshowing` flag skips `nextOpenGeneration()`): otherwise an item action pending across the move would drop its close through
-`closeStackLater`. Items keep their state (nothing unmounts), a pending item action keeps
+bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A re-show
+advances the open generation**: the menu is now about another target, so an item's run that began before the move does not make the
+item ignore an activation after it (menu.md 2.3 rule 5).`closeStackLater`. Items keep their state (nothing unmounts), a pending item action keeps
 running, no `<ViewTransition>` runs (there is no React open or close), and the pointer capture
 is taken in the handler as for a fresh open and **re-taken after the re-show** with the
 `pointerId` kept in the placement (defensive, in case an engine drops capture on
@@ -725,7 +725,7 @@ The listeners join the `listenOutside` family of section 5 (installed in the roo
 
 ## 5. Closing
 
-Everything in Menu 2.2 applies (item activation through the root Root after its action, Escape,
+Everything in Menu 2.2 applies (item activation through the root Root, Escape,
 Tab, left-click light dismiss, another auto popover, controlled `open={false}`). Added, in
 `Menu.Popup` and therefore for **every** menu, not only context-opened ones:
 
@@ -786,7 +786,7 @@ No `aria-*` anywhere on the region; the Popup is `role="menu"` as Menu, named by
 ## 7. ViewTransition and Server Components
 
 - **`transition` on `Menu.Popup`** behaves as Menu 9: the open commit (`fsui-menu-open`) and
-  library-driven closes (`fsui-menu-close`: item activation after its action, a controlled
+  library-driven closes (`fsui-menu-close`: item activation, a controlled
   close, a Trigger click) run the view transition in every engine; dismissals, Tab and the
   outside right-click close are facts and start none (CSS exits only); a move is instant. With `transition` set, the page
   gets no pointer events during the animation (Menu 12): keep it short, a context-menu user is
