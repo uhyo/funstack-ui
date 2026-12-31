@@ -513,8 +513,11 @@ export function FieldRoot({
   // Clear the slot when the control goes away (it may be reused outside the Field).
   useLayoutEffect(
     () => () => {
-      slotElement.current?.setCustomValidity("");
+      // proto dev/gaps: a control hidden by an `<Activity>` keeps what it said; one that left
+      // the document is cleared.
+      const el = slotElement.current;
       slotElement.current = null;
+      if (el !== null) queueMicrotask(() => !el.isConnected && el.setCustomValidity(""));
     },
     [],
   );

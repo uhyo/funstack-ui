@@ -9,6 +9,27 @@ export type FormAssociatedElement =
   | HTMLSelectElement
   | HTMLTextAreaElement;
 
+// proto dev/gaps: events a form dispatched, counted for the subscribers whose effects were
+// disconnected then (hidden by an `<Activity>`): they get the latest one when shown again.
+const counts = new WeakMap<HTMLFormElement, Map<string, { n: number; event: Event }>>();
+const counted = new Set<string>();
+function countEvents(type: string): void {
+  if (counted.has(type) || typeof document === "undefined") return;
+  counted.add(type);
+  document.addEventListener(
+    type,
+    (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      let byType = counts.get(form);
+      if (byType === undefined) counts.set(form, (byType = new Map()));
+      byType.set(type, { n: (byType.get(type)?.n ?? 0) + 1, event });
+    },
+    true,
+  );
+}
+const countOf = (form: HTMLFormElement, type: string) => counts.get(form)?.get(type);
+
 interface Subscription {
   readonly form: HTMLFormElement;
   readonly listener: (event: Event) => void;
@@ -37,6 +58,7 @@ export function useFormOwnerEvent(
     handler(event, form);
   });
   const subscription = useRef<Subscription | null>(null);
+  const missed = useRef<{ form: HTMLFormElement; n: number } | null>(null);
 
   // No deps on purpose: follows the form owner after every commit (a changed `form` attribute, the
   // element moved to another form), but re-subscribes only when the owner actually changed.
@@ -48,6 +70,13 @@ export function useFormOwnerEvent(
         : "form" in element
           ? ((element as FormAssociatedElement).form ?? null)
           : element.closest("form");
+    countEvents(type);
+    const hiddenAt = missed.current;
+    missed.current = null;
+    if (hiddenAt !== null && form !== null && hiddenAt.form === form) {
+      const now = countOf(form, type);
+      if (now !== undefined && now.n !== hiddenAt.n) handle(now.event, form);
+    }
     const current = subscription.current;
     if (current !== null && current.form === form) return;
     if (current !== null) current.form.removeEventListener(type, current.listener);
@@ -63,7 +92,10 @@ export function useFormOwnerEvent(
   useLayoutEffect(
     () => () => {
       const current = subscription.current;
-      if (current !== null) current.form.removeEventListener(type, current.listener);
+      if (current !== null) {
+        current.form.removeEventListener(type, current.listener);
+        missed.current = { form: current.form, n: countOf(current.form, type)?.n ?? 0 };
+      }
       subscription.current = null;
     },
     [type],

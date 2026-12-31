@@ -218,9 +218,14 @@ export function TabsRoot({
     if (root === null) return;
     const onInvalid = (event: Event): void => {
       const control = event.target as HTMLInputElement;
-      const panel = control.closest<HTMLElement>("[data-fsui-panel]");
-      if (panel === null || panel.closest("[data-fsui-tabs-root]") !== root) return;
-      if (panel.checkVisibility()) return;
+      // This Root's own panel around the control (an inner Tabs has its own listener).
+      let panel = control.closest<HTMLElement>("[data-fsui-panel]");
+      while (panel !== null && panel.closest("[data-fsui-tabs-root]") !== root) {
+        panel = panel.parentElement?.closest<HTMLElement>("[data-fsui-panel]") ?? null;
+      }
+      if (panel === null || panel.dataset.selected !== undefined) return;
+      // A submission attempt, not a script's `checkValidity()` (field-form.md 2.5).
+      if (!control.matches(":user-invalid")) return;
       const form = control.form;
       const first =
         form === null
@@ -246,7 +251,8 @@ export function TabsRoot({
       return;
     }
     reveal.current = null;
-    if (wanted.control.checkVisibility()) wanted.control.reportValidity();
+    // Still hidden by a Tabs inside this panel: its Root, connected again, takes the report.
+    wanted.control.reportValidity();
   }, [deferred, pending, optimistic]);
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsRootState>({

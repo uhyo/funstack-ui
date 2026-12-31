@@ -339,7 +339,8 @@ export function TextField(props: TextFieldProps) {
    */
   const keepOnRefusal = useCallback(
     (text: string, reason: ChangeReason) => (refusal: Refusal) => {
-      if (!refusal.keptDraft || !refusal.latest || !refusal.connected) return;
+      // proto dev/gaps: a hidden owner keeps the draft too (an unmounted one's updates are no-ops).
+      if (!refusal.keptDraft || !refusal.latest) return;
       if (draftRef.current !== null) return;
       keepDraft({ text, kind: "refused", reason }, refusal.message);
     },
