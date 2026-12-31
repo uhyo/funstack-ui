@@ -329,11 +329,6 @@ import { Form } from "@funstack/ui/form";
           errors of a <code>useActionState</code> action also show only then, because React holds
           its result.
         </li>
-        <li>
-          <strong>If a Tabs in the form has hidden panels</strong>, a submission waits until they
-          are up to date. The form is pending meanwhile (
-          <a href="/components/tabs#submission-waits">A submission waits for the hidden panels</a>).
-        </li>
         <li id="form-root-while-pending">
           <strong>A double click submits once.</strong> While a submission is pending, a second
           submit with the same data is ignored, whether it comes from a click, from Enter in a field

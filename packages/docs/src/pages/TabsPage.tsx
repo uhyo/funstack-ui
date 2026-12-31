@@ -188,7 +188,7 @@ export function TabsPage() {
             name: "keepMounted",
             type: 'boolean | "until-found"',
             description:
-              'What happens to the panel while its tab is not selected. Without this prop, the panel is mounted when its tab is first selected, and then stays mounted in a hidden `<Activity>`, with its state ([Panels keep their content](#kept-panels)). With `true`, it is also mounted before its tab is selected. With `false`, it is unmounted each time. With `"until-found"`, it is in the server HTML, its effects stay active, and the browser\'s find-in-page can select its tab.',
+              'What happens to the panel while its tab is not selected. Without this prop, the panel is mounted when its tab is first selected, and then stays mounted in a hidden `<Activity>`, with its state ([Panels keep their content](#kept-panels)). With `true`, it is also mounted before its tab is selected, and it is in the server HTML. With `false`, it is unmounted each time. With `"until-found"`, it is in the server HTML, its effects stay active, and the browser\'s find-in-page can select its tab.',
           },
           {
             name: "transition",
@@ -399,7 +399,8 @@ export function TabsPage() {
         <li>
           <strong>Your effects stop.</strong> The cleanup of each effect runs when the tab is left,
           and the effect runs again when the user comes back. The state stays, so a data request
-          that was made once is not made again.
+          that was made once is not made again. The exception is a Tabs in a form, whose effects go
+          on (<a href="#form-price">What a form around the Tabs costs</a>).
         </li>
         <li>
           <strong>
@@ -408,8 +409,8 @@ export function TabsPage() {
           Pause it in the cleanup of a layout effect, or pass <code>{"keepMounted={false}"}</code>.
         </li>
         <li>
-          <strong>The server HTML has only the selected panel</strong>, except for panels with{" "}
-          <code>{'keepMounted="until-found"'}</code>.
+          <strong>The server HTML has the selected panel</strong>, and every panel with{" "}
+          <code>keepMounted</code> or <code>{'keepMounted="until-found"'}</code>.
         </li>
         <li>
           <strong>Typed text is saved as usual.</strong> A click on another tab moves the focus out
@@ -502,84 +503,86 @@ export function TabsPage() {
           form is blocked and the user does not see why.
         </li>
         <li>
-          <strong>A reset starts the hidden panels again</strong>, because it unmounts them. This
-          includes the reset of a <code>Form.Root</code> after a success. All state in them is lost,
-          not only the values of the controls.
+          <strong>A reset puts the controls of the hidden panels back to their defaults</strong>, as
+          on screen. This includes the reset of a <code>Form.Root</code> after a success. Other
+          state in the panels stays.
         </li>
         <li>
           <strong>
-            A control that is tied to the form by its <code>form</code> attribute is not reset
+            <code>keepMounted</code> fields are in the server HTML.
           </strong>{" "}
-          while its panel is hidden, if the Tabs is outside that form. It is submitted with its old
-          value until the user comes back to its tab.
+          A form that is submitted before hydration has them.
         </li>
         <li>
           <strong>
-            <code>keepMounted</code> fields are not in the server HTML.
+            A control that is tied to the form by its <code>form</code> attribute
           </strong>{" "}
-          If the form must work before hydration, pass <code>{'keepMounted="until-found"'}</code>.
+          is not covered if the Tabs is outside that form. While its panel is hidden, it can be
+          submitted with an old value, and a reset does not reach it. Put the Tabs inside the form,
+          or pass <code>{"keepMounted={false}"}</code>.
         </li>
       </ul>
-      <h4 id="submission-waits">A submission waits for the hidden panels</h4>
+
+      <h4 id="form-price">What a form around the Tabs costs</h4>
       <p>
-        <strong>React updates a hidden panel later than the rest of the page.</strong> So that the
-        form never sends the fields of the previous record, the Tabs holds a submission until its
-        hidden panels are up to date. Usually this takes less than a tenth of a second. The Tabs and
-        a <code>Form.Root</code> around it have <code>data-pending</code> meanwhile.
+        <strong>
+          In a form, the hidden panels stay active: the Tabs hides them with the <code>hidden</code>{" "}
+          attribute and not with <code>{"<Activity>"}</code>.
+        </strong>{" "}
+        So a submission always sends what the page shows. The Tabs does this if a{" "}
+        <code>{"<form>"}</code> or a <code>Form.Root</code> is around it. A form inside a panel does
+        not count.
       </p>
       <p>
-        <strong>A submission is what the browser calls one:</strong> a press of a submit button,
-        Enter in a field, or <code>form.requestSubmit()</code>. It does not matter whether the form
-        is a <code>Form.Root</code> or a <code>{"<form>"}</code>. A <code>Button</code> with an{" "}
-        <code>action</code> and <code>form.submit()</code> are not submissions, and they do not
-        wait.
+        <strong>
+          The same can happen in any app that puts part of a form inside a hidden{" "}
+          <code>{"<Activity>"}</code>
+        </strong>
+        , because React updates hidden content last and stops its store subscriptions, while the
+        browser posts every field in the page.
       </p>
+      <p>Active panels have a price:</p>
       <ul>
         <li>
-          <strong>
-            <code>onSubmit</code> and the form's action run a little after the click.
-          </strong>{" "}
-          Further presses during the wait are ignored. If the Tabs has no hidden panel, nothing
-          waits.
+          <strong>Rendering.</strong> Every visited panel renders again with each update of state
+          above the Tabs. For example, if the state of a text field is above a Tabs with four
+          visited panels that take 30 ms each, every keystroke takes about 120 ms.
         </li>
         <li>
-          <strong>A hidden panel that is loading delays the submission</strong> until the data is
-          there. The same is true for an action that is still running in it. To submit without the
-          loading fields, wrap them in a <code>{"<Suspense>"}</code>.
+          <strong>Effects keep running</strong> in the panels the user has left: timers,
+          subscriptions and observers.
         </li>
         <li>
-          <strong>Code that reads the form at another time does not wait.</strong> For example,{" "}
-          <code>new FormData(form)</code> in a click handler can see old values in a hidden panel.
+          <strong>Loading.</strong> A hidden panel that starts to load, for example for a new record
+          id, is shown content to React. In an ordinary update, the nearest{" "}
+          <code>{"<Suspense>"}</code> fallback replaces what it wraps, which can be the whole page.
+          In a transition, the page stays as it is until every visited panel has its data.
         </li>
         <li>
-          <strong>The effects of a hidden panel run once at each submission</strong> if the panel
-          has controls of the form. They are cleaned up right after it, and nothing of the panel is
-          seen. An effect of your own that opens something, such as a toast, does so then. Popups of
-          this library stay closed.
+          <strong>Loading on the server.</strong> A <code>keepMounted</code> panel that loads holds
+          the page, the visible tab included, until its data is there. This is true for every Tabs,
+          also without a form.
         </li>
         <li>
-          <strong>
-            Text from an external store can stay old in a hidden panel without controls
-          </strong>{" "}
-          until the user comes back to its tab. An external store is one that is read with{" "}
-          <code>useSyncExternalStore</code>. Controls that show its values are submitted with the
-          current ones.
+          <strong>Toasts.</strong> The toasts of a <code>Toast.Viewport</code> in a hidden panel run
+          out unseen.
+        </li>
+      </ul>
+      <p>To avoid it:</p>
+      <ul>
+        <li>Keep the state that changes while typing inside the panel that shows it.</li>
+        <li>
+          Wrap heavy panel content in <code>memo</code>.
         </li>
         <li>
-          <strong>
-            <code>form.requestSubmit()</code> can be refused for an old value
-          </strong>{" "}
-          if a field in a hidden panel was invalid and has just become valid. Its tab opens, and the
-          next submission works. The same is true for Enter in a form without a submit button. A
-          press of a submit button does not have this limit.
+          Change records in a transition, or give a panel that loads its own{" "}
+          <code>{"<Suspense>"}</code>. The second also helps on the server.
         </li>
         <li>
-          <strong>
-            A <code>{"<Suspense>"}</code> around the Tabs can show its fallback during a submission
-          </strong>{" "}
-          if the new value of an external store makes a hidden panel load data. With a{" "}
-          <code>{"<Suspense>"}</code> inside the panel, the submission does not wait for that data:
-          a field that is loading again is sent with the value it had before.
+          Pass <code>{"keepMounted={false}"}</code> to a heavy panel without fields.
+        </li>
+        <li>
+          Put a <code>Toast.Viewport</code> outside the Tabs.
         </li>
       </ul>
     </DocPage>

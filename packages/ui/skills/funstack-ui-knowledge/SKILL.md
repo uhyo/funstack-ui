@@ -86,7 +86,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 
 **Disclosure**
 
-- `Tabs`: `Root`, `List`, `Tab`, `Panel`, `Indicator`. `value` / `valueChangeAction`. Size the Indicator with `anchor-size(width)`. A Panel stays mounted, hidden, after its first visit; `keepMounted={false}` unmounts it. In a form around the Tabs, hidden panels are validated and submitted: pass `keepMounted` to every Panel if the form needs the unvisited ones. A submission first waits until the hidden panels are up to date, so `onSubmit` runs after the click.
+- `Tabs`: `Root`, `List`, `Tab`, `Panel`, `Indicator`. `value` / `valueChangeAction`. Size the Indicator with `anchor-size(width)`. A Panel stays mounted, hidden, after its first visit; `keepMounted={false}` unmounts it. In a form around the Tabs, hidden panels are validated and submitted: pass `keepMounted` to every Panel if the form needs the unvisited ones. Hidden panels of a Tabs in a form stay active: they render with every update and their effects run, so keep state that changes while typing inside its panel, and give a panel that loads its own `<Suspense>`. A `keepMounted` Panel is in the server HTML.
 - `Accordion`: `Root`, `Item`, `Trigger`, `Panel`. `value` / `valueChangeAction`, `exclusive`. In JS-free mode, style `:open`.
 - `Collapsible`: `Root`, `Trigger`, `Panel`. `open` / `openChangeAction`. For a single disclosure.
 - `NavigationMenu`: `Root`, `List`, `Item`, `Trigger`, `Popup`, `Link`. Site navigation, without menu roles. The open props are on `Item`. Set `aria-current="page"` yourself.
