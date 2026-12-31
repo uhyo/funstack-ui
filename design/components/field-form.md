@@ -199,7 +199,7 @@ other field changes), after a commit in which a FUNSTACK control inside **any** 
 `Form.Root` changed its value without an event (a Combobox selection, a CheckboxGroup Parent
 checking its Items, a controlled change, a rolled-back optimistic value; the control's
 `useFieldValueChange` tells its Field, and the Field asks the Form to refresh the others, 7.1),
-on blur and on a submission attempt (the mirror's reads recompute the slot too), after a `reset`
+on blur, at a submission (below), after a `reset`
 (`useFormReset`, when the values are the reset values), and after a commit in which the `validate`
 prop changed (by identity: keep it stable with `useCallback` or a module-level function, see the
 note under 4.1). `value` is `formData.get(name)` when it is a string, else `""`; `formData` is
@@ -210,6 +210,26 @@ function `render` drops the Field's `ref`, only the registered control is read. 
 there is no entry in either case, `value` is always `""`, and a development error says so (which
 element holds the value is known by its name only). `validate` is
 **sync in v1**; an async or debounced validator is a v2 question (section 12).
+
+**At a submission `validate` has judged the values that are posted**, whoever changed them: a value can change with no event that
+the Field hears (the state of a controlled native control, a write through a ref, a native control that a rule of another Field
+reads). `internal/form/submission-check.ts` has one set of listeners per document or shadow root, for the
+Fields with a `validate`:
+
+- **At the `submit` event**, in the capture phase of the root, each `validate` of the form runs on one `FormData` of the form. If
+  a Field refuses now and nothing of it blocked before, the submission is cancelled before the form's and the app's own
+  listeners hear of it, and `form.reportValidity()` fires the `invalid` events. The attempt has set the user validity already,
+  so the errors show, and focus moves, as in 2.5. This covers a click, Enter, `requestSubmit()`, and a value that the `onClick` of the
+  submit button writes. `form.submit()` validates nothing, as in the platform.
+- **A `validate` that throws here** does not refuse: the form could never be sent, and no message would say why. The error goes to the global
+  `reportError`, and the other Fields are asked.
+- **Before the browser validates** (a click on a submit button, Enter in an input), a Field whose slot holds a custom message runs
+  its `validate`: one that accepts the value now, or throws, does not block. A click is heard twice, on the way down and, after the app's
+  handlers, on the way up: an `onClick` can correct the value (trim it), or stop the event. A `requestSubmit()` has no such event: a stale refusal cancels
+  it once, and that attempt re-reads the slot.
+
+Not checked, as before: a read-only Field, a form with `novalidate`, a submitter with `formnovalidate`, and a Field in an
+`<Activity>` that is hidden, whose effects are stopped. A change with no event shows no message before the submission.
 
 **`setCustomValidity` is cleared on the control's next edit**, which is the research's finding
 2: a custom message persists until cleared and would block the next submission even after the
@@ -854,7 +874,7 @@ export interface FieldRootProps
    * form's `FormData`, so a cross-field rule can read the other field (outside a form: this field's
    * entries only). Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
-   * reset, on a submission attempt, and when this prop changes (by identity: keep it stable with
+   * reset, at a submission (on the values that are posted, whoever changed them), and when this prop changes (by identity: keep it stable with
    * `useCallback` or a module-level function). Return a string or strings for an error,
    * `null` / `undefined` / `""` for none. Shown when the platform's `:user-invalid` heuristic
    * says so, like a native constraint. Not serialisable: a Field with `validate` is rendered
