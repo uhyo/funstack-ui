@@ -27721,3 +27721,25 @@ covered"), `components/field-form.md` 2.6 (last bullet). Prototype and measureme
   pressed twice; a form with a named submit button and `requestSubmit()`; an app `onInvalid` hears one event per
   control for a truly invalid hidden control plus the report.
 
+## 2026-12-31: what a concealed panel means for overlays and Fields
+
+Product-owner decision: the side effects of the reveal go at the shared places, not part by part. Changed:
+`components/tabs.md` 5.9 point 3 (last bullet), `components/field-form.md` 2.6 (last bullet). Prototype:
+`proto/tabs-submit` (`zz-submit-quiet`, switch `GATE_QUIET`), Chromium and Firefox.
+
+- **Contained, measured**: every `showPopover()` of the library goes through `tryShowPopover`
+  (`internal/overlay/popover-show.ts`) and every library dialog open through one function in `dialog/dialog-popup.tsx`;
+  Field needs three effects to return early (`field/use-hidden-slot.ts`, `field/use-server-error-visibility.ts`, the
+  registration in `field/field-root.tsx`). Five files with `tabs/tabs-panel.tsx`.
+- **Rows**: a Popover, a modal Dialog and a non-modal Dialog open in state in a hidden panel with a control; Save pressed
+  inside an open popover of the page. Without the check the page's popover closes and the focus moves to its trigger;
+  with it the popover stays, the focus stays on Save, no `toggle` fires, one post, and the part is open again when the
+  tab is selected. The three "server errors" rows pass.
+- **Why a DOM attribute next to the context**: `tryShowPopover` is a DOM helper with four callers; the attribute keeps
+  the fact out of each of them. The library renders its popups in place, so `closest()` finds the panel.
+- **Suites with every hidden panel revealed at every submission** (wider than the design): Tabs, Form and Field browser
+  suites pass in Chromium (380), `tabs-form` in Firefox (63); the jsdom suites of Tabs, Form, Field, Dialog, Popover and
+  `internal/overlay` pass (2831).
+- **Documented limit** (product owner): an app's own effect that calls `showPopover()`, `showModal()` or similar runs at
+  a submission, as at a return to the tab.
+

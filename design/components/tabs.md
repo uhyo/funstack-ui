@@ -646,13 +646,21 @@ rendered from.**
      cleaned up once per submission; insertion effects do not run again; state, typed text and
      uncontrolled values are kept; nothing is painted; `focus()` from an effect does nothing;
      no view transition runs (the Panel's `<ViewTransition>` is not told of a change).
-   - **Library parts in a concealed panel** read `ConcealedContext` (internal, `true` there)
-     and act as in hidden content for everything a user could notice and for everything that
-     counts a part as shown: no top layer (`showPopover()`, `showModal()`), no focus, no
-     announcement, no timer started, and a Field stays in its hidden state (`field-form.md`
-     2.6). Measured without it: a Popover open in state inside the panel closed an open popover
-     of the visible page and moved the focus, and a hidden Field's server error stopped
-     blocking. `Toast.Viewport` needs nothing.
+   - **Library parts in a concealed panel act as in hidden content**, through one fact read at
+     two shared places. The Panel provides `ConcealedContext` (internal, `true` there) and
+     writes `data-fsui-concealed` (internal) on the panel element in the same commit.
+     **Overlays**: `tryShowPopover` (every popover the library shows: the popover parts,
+     Tooltip, `Toast.Viewport`) and the Dialog's open return "held, not shown" (conventions
+     3.9.2.3) for an element under that attribute, with no retry: nothing enters the top layer,
+     nothing else is closed for it, no focus moves, no event fires. What is open in state shows
+     again when the tab is selected (`nested-popups.md` 3). **Field** reads the context
+     (`field-form.md` 2.6). A concealed element cannot be focused, and `Toast.Viewport` and
+     Field were measured to announce nothing and start no timer there; a part that would do
+     either from a mount effect reads the context too. Measured without it: a Popover,
+     a modal and a non-modal Dialog open in state inside the panel each closed an open popover
+     of the visible page and moved the focus to its trigger, and a hidden Field's server error
+     stopped blocking (3 rows); with it none of that, and the Tabs, Form and Field suites pass
+     with every hidden panel revealed at every submission.
 4. **Validation comes before `submit`.** The browser validates first, so a hidden control that
    is behind can block with a value that is already gone: measured, Save selected the tab of a
    field that was valid when it showed, posted nothing and said nothing. Therefore, at the
