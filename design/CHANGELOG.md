@@ -27564,3 +27564,4 @@ Changed: `components/tabs.md` 5.5 (the request, a refusal), new 5.7, the order o
   paused by the pointer (its toasts never left).
 - **Known limit**: `form.checkValidity()` in a script, after an earlier attempt, matches `:user-invalid` and can select a
   tab (the limit of `field-form.md` 2.5).
+- **Corrected**: a `<video>` in a hidden `<Activity>` is not paused by React; an effect's cleanup has to do it (5.1, 5.2).

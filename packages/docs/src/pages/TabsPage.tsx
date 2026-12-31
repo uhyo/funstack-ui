@@ -4,6 +4,7 @@ import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { TabsForm } from "../examples/TabsForm.js";
 import { TabsSaved } from "../examples/TabsSaved.js";
 import { TabsSuspending } from "../examples/TabsSuspending.js";
 import { ACTION_WAITS, functionProps, renderProp } from "./shared-props.js";
@@ -77,7 +78,7 @@ export function TabsPage() {
             name: "valueChangeAction",
             type: "ChangeAction<V, TabsValueChangeDetails>",
             description:
-              'Runs in the Root\'s transition when another tab is selected. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click, a key, or the focus in automatic mode. It is `"platform"` when the browser\'s find-in-page showed a panel with `keepMounted="until-found"`. ' +
+              'Runs in the Root\'s transition when another tab is selected. If it rejects, the change is undone, and the error goes to the [ActionErrorProvider](/concepts/action-errors). `details.reason` is `"activate"` for a click, a key, or the focus in automatic mode. It is `"platform"` when the browser\'s find-in-page showed a panel with `keepMounted="until-found"`, and when [an error is in a hidden panel](#form-around). ' +
               ACTION_WAITS,
           },
           {
@@ -186,9 +187,8 @@ export function TabsPage() {
           {
             name: "keepMounted",
             type: 'boolean | "until-found"',
-            default: "false",
             description:
-              'With `false`, only the selected panel is mounted. With `true`, the others stay mounted in a hidden `<Activity>`: their state is kept, and they are not in the server HTML. With `"until-found"`, the others are in the server HTML too, their effects stay active, and the browser\'s find-in-page can select their tab. A popup inside a panel is hidden together with it. Which popups come back depends on the kind of popup ([Which popups come back](/components/popover#which-come-back)).',
+              'What happens to the panel while its tab is not selected. Without this prop, the panel is mounted when its tab is first selected, and then stays mounted in a hidden `<Activity>`, with its state ([Panels keep their content](#kept-panels)). With `true`, it is also mounted before its tab is selected. With `false`, it is unmounted each time. With `"until-found"`, it is in the server HTML, its effects stay active, and the browser\'s find-in-page can select its tab.',
           },
           {
             name: "transition",
@@ -238,7 +238,7 @@ export function TabsPage() {
           ["`data-pending`", "Tab", "This tab is the one the user is waiting on."],
           ["`data-pending`", "Indicator", "Mirrors the Root."],
           ["`data-selected`", "Tab, Indicator", "Optimistic selection (immediate)."],
-          ["`data-selected`", "Panel", "Committed selection (relevant with `keepMounted`)."],
+          ["`data-selected`", "Panel", "Committed selection. A hidden panel does not have it."],
           ["`data-disabled`", "Root, List, Tab, Panel", "Disabled by prop or by the Root."],
           ["`data-orientation`", "every part", '`"horizontal"` or `"vertical"`.'],
           ["`aria-selected`", "Tab", "Optimistic selection."],
@@ -384,16 +384,88 @@ export function TabsPage() {
 
       <h4>Tabs as links</h4>
       <CodeBlock>{`<Tabs.Tab value="docs" render={<a href="/docs" />}>Docs</Tabs.Tab>`}</CodeBlock>
-      <h4>Preserved panels and find-in-page</h4>
-      <CodeBlock>{`{/* The draft survives switching tabs. */}
-<Tabs.Panel value="editor" keepMounted>
-  <DraftEditor />
+      <h4 id="kept-panels">Panels keep their content</h4>
+      <p>
+        <strong>A panel stays mounted after its tab was selected once.</strong> When the user comes
+        back, they find what they left: typed text, unsaved changes and the state of your
+        components. React hides the panel with an <code>{"<Activity>"}</code>:
+      </p>
+      <ul>
+        <li>
+          <strong>Your effects stop.</strong> The cleanup of each effect runs when the tab is left,
+          and the effect runs again when the user comes back. The state stays, so a data request
+          that was made once is not made again.
+        </li>
+        <li>
+          <strong>
+            A <code>{"<video>"}</code> goes on playing.
+          </strong>{" "}
+          Pause it in the cleanup of a layout effect, or pass <code>{"keepMounted={false}"}</code>.
+        </li>
+        <li>
+          <strong>The server HTML has only the selected panel</strong>, except for panels with{" "}
+          <code>{'keepMounted="until-found"'}</code>.
+        </li>
+        <li>
+          <strong>Typed text is saved as usual.</strong> A click on another tab moves the focus out
+          of a TextField, which then saves. If that save fails after the panel is hidden, the text
+          and the message are there when the user comes back.
+        </li>
+        <li>
+          <strong>A popup leaves the screen with its panel.</strong> Which popups come back depends
+          on the kind of popup (
+          <a href="/components/popover#which-come-back">Which popups come back</a>).
+        </li>
+      </ul>
+      <p>The prop is for the panels that need something else:</p>
+      <CodeBlock>{`{/* Starts from nothing at each visit. */}
+<Tabs.Panel value="wizard" keepMounted={false}>
+  <Wizard />
+</Tabs.Panel>
+
+{/* Loads before the first visit. */}
+<Tabs.Panel value="comments" keepMounted>
+  <Comments />
 </Tabs.Panel>
 
 {/* In the server HTML and found by Ctrl+F; finding text selects the tab. */}
 <Tabs.Panel value="changelog" keepMounted="until-found">
   <Changelog />
 </Tabs.Panel>`}</CodeBlock>
+
+      <h4 id="form-around">A form over several tabs</h4>
+      <Example file="TabsForm.tsx" css="tabs.css">
+        <TabsForm />
+      </Example>
+      <p>
+        <strong>The controls of a hidden panel are part of the form around the Tabs.</strong> They
+        are submitted, and they are validated:
+      </p>
+      <ul>
+        <li>
+          <strong>A panel that was never mounted has no controls.</strong> Its fields are not
+          submitted, and its <code>required</code> fields do not block. Pass{" "}
+          <code>keepMounted</code> to every panel if the form needs all of them.
+        </li>
+        <li>
+          <strong>An error brings its tab back.</strong> If the user submits and the first invalid
+          control is in a hidden panel, the Tabs selects that tab and the control gets the focus.
+          The same happens for the first field with an error in the <code>errors</code> of a{" "}
+          <a href="/components/field">Form.Root</a>.
+        </li>
+        <li>
+          <strong>
+            This calls <code>valueChangeAction</code>
+          </strong>{" "}
+          with <code>{'reason: "platform"'}</code>. A controlled Tabs must follow it. Otherwise the
+          form is blocked and the user does not see why.
+        </li>
+        <li>
+          <strong>A reset starts the hidden panels again</strong>, because it unmounts them. This
+          includes the reset of a <code>Form.Root</code> after a success. All state in them is lost,
+          not only the values of the controls.
+        </li>
+      </ul>
     </DocPage>
   );
 }

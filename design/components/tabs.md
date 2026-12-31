@@ -382,7 +382,7 @@ not change selection, so focus and selection diverge until the next enabled tab.
 | A panel that was never selected | Not rendered | Default: not rendered. `keepMounted`: rendered inside `<Activity mode="hidden">` | Rendered with `hidden="until-found"` |
 | A panel that was selected before | Not rendered | Rendered inside `<Activity mode="hidden">` (`display: none`) | Rendered with `hidden="until-found"` (`content-visibility: hidden`) |
 | React state of children | Lost on deselect | Preserved | Preserved |
-| Effects while inactive | None | Stopped (`useLayoutEffect` cleanup runs; `<video>` pauses) | Running |
+| Effects while inactive | None | Stopped (`useLayoutEffect` cleanup runs; a `<video>` plays on unless that cleanup pauses it) | Running |
 | `use()` data fetch | Starts when selected, inside the transition | Default: the same, once. `keepMounted`: starts at mount, at low priority; does not block the visible panel | Starts at mount, **blocks the initial render** of the whole Tabs until every such panel resolves |
 | Server-rendered HTML | Selected panel only | Selected panel only (a hidden Activity emits nothing) | All panels, with `hidden=""` until hydration upgrades it |
 | Find-in-page / text fragments | No | No | Yes, selects the tab via `beforematch` |
@@ -408,8 +408,7 @@ committed selection and never cleared, so a panel that was the initial selection
 - A panel's data is still requested when, and only when, the user first asks for it, inside
   the transition: the Suspense-native story is unchanged. Coming back to a visited panel
   suspends on nothing and requests nothing.
-- The hiding is React's `<Activity>`, not a mechanism of the library: effects stop (a hidden
-  `<video>` pauses), the state stays, and a reveal is an `enter` for `<ViewTransition>`.
+- The hiding is React's `<Activity>`, not a mechanism of the library: effects stop, the state stays, and a reveal is an `enter` for `<ViewTransition>`.
   `"until-found"` exists only because `<Activity>` cannot do find-in-page (it sets
   `display: none`).
 - `keepMounted={false}` is for a panel whose content must start again each time (a player, a
