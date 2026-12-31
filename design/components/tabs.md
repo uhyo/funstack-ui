@@ -487,7 +487,11 @@ rendered from. Every other Tabs hides with `<Activity mode="hidden">`.**
    for a native form, a `Form.Root` and no form: no hydration error, the same elements, no
    moment without the fields). The price is paid by every `keepMounted` panel: its content is
    in the server render, as with `"until-found"`. A default panel is not rendered until
-   selected, on the server too.
+   selected, on the server too. A `keepMounted` panel that suspends on the server is shown
+   content there (measured with a 400 ms request): with no boundary it holds the shell for
+   those 400 ms; with the app's `<Suspense>` around the Tabs the visible tab is not sent until
+   then; with a `<Suspense>` inside the panel the page is sent at once with that fallback and
+   the field follows in the stream, so a submission before it arrives is without it.
 5. **What changes for the content**, against `<Activity mode="hidden">` (the last column of
    5.1 says the same):
 
@@ -514,7 +518,10 @@ rendered from. Every other Tabs hides with `<Activity mode="hidden">`.**
    unmount, and a page that updates faster than a panel renders are no special cases, since
    nothing is asynchronous.
 
-**The price**, said on the Tabs page in these words:
+**The price**, said on the Tabs page in these words, after this sentence: the same can happen
+in any app that puts part of a form inside a hidden `<Activity>`, because React updates hidden
+content last and stops its store subscriptions, while the browser posts every field in the
+page.
 
 - **Rendering.** Every visited panel renders again with each update of state above the Tabs.
   Measured: a keystroke in a field whose state is above a Tabs with 1 / 2 / 3 / 4 visited
@@ -524,10 +531,11 @@ rendered from. Every other Tabs hides with `<Activity mode="hidden">`.**
 - **Loading.** A hidden panel that starts to load (a new record id) is shown content to React:
   in an ordinary update the nearest `<Suspense>` fallback replaces what it wraps, which can be
   the whole page; in a transition the page stays as it is until every visited panel has its
-  data.
+  data. On the server a `keepMounted` panel that loads holds the page, the visible tab
+  included, until its data is there.
 - **Remedies**: keep the state that changes while typing inside the panel that shows it;
   wrap heavy panel content in `memo`; change records in a transition, or give a panel that
-  loads its own `<Suspense>`; `keepMounted={false}` for a heavy panel without fields; a
+  loads its own `<Suspense>` (on the server too); `keepMounted={false}` for a heavy panel without fields; a
   `Toast.Viewport` belongs outside the Tabs.
 
 **Not covered:**
