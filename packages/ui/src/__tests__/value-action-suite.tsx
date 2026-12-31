@@ -659,10 +659,15 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
 
         await driver.gesture(setupUser(), 0);
         driver.expectShown(values[1]);
-        expectAllPending(0);
+        const written = path === "event" && mode === "uncontrolled";
+        // An item is pending until its change is committed, a Root until the transition has ended.
+        if (!written) expectAllPending(0);
         expect(screen.queryByTestId("fallback")).not.toBeInTheDocument();
         expect(screen.getByTestId("suspender").textContent).toBe(format(values[0]));
-        expectCommittedValue(values[0]);
+        // The content loads from a transition of the app. While another action is pending the
+        // uncontrolled value does not wait with it (conventions 2.3).
+        expect(committed().textContent).toBe(format(values[0]));
+        driver.expectCommitted?.(values[written ? 1 : 0]);
 
         await act(async () => {
           suspender.resolve(format(values[1]));
@@ -872,7 +877,8 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
 
   // #206, testing.md 10.1 "Not held": with an unrelated async action pending, an uncontrolled
   // owner with no action prop (the urgent path, conventions 2.3) commits gesture 0 at once; one
-  // with an action, or a controlled one, waits for the unrelated action (the awaited path).
+  // with an action, or a controlled one, waits for the unrelated action (the awaited path), except
+  // an uncontrolled one while the library knows of a pending action: its value is written at once.
   describe(`${driver.label ?? driver.name}: not held by an unrelated pending action (#206)`, () => {
     async function startUnrelated(user: UserEvent): Promise<Deferred<void>> {
       await user.click(screen.getByTestId("unrelated"));
@@ -915,7 +921,8 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
     });
 
     renderBoth("awaited path (with an action prop)", (mode) => {
-      it("the gesture shows optimistically and is pending until the unrelated action settles", async () => {
+      const written = path === "event" && mode === "uncontrolled";
+      it(`the gesture shows optimistically and is pending until the unrelated action settles${written ? "; the value is written at once" : ""}`, async () => {
         const user = setupUser();
         unrelatedWork = deferred();
         const action = vi.fn();
@@ -929,8 +936,9 @@ function describeValueActionRows<V, D extends { readonly event: Event | undefine
         await driver.gesture(user, 0);
         expect(action).toHaveBeenCalledTimes(1);
         driver.expectShown(values[1]);
-        driver.expectCommitted?.(values[0]);
-        expectAllPending(0);
+        driver.expectCommitted?.(values[written ? 1 : 0]);
+        // An item is pending until its change is committed, a Root until the transition has ended.
+        if (!written) expectAllPending(0);
         await act(async () => unrelated.resolve());
         driver.expectShown(values[1]);
         expectCommittedValue(values[1]);

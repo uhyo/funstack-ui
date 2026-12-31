@@ -423,7 +423,7 @@ export function CheckboxGroupPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The Items and the Parent show the optimistic set. `data-pending` is on the Root while `valueChangeAction` runs, and on each Item or Parent whose state is changing."
+          "The Items and the Parent show the optimistic set. `data-pending` is on the Root while `valueChangeAction` runs, and on each Item or Parent whose state is changing. If other actions are pending, the Root keeps it until they have settled too."
         }
       >
         <p>

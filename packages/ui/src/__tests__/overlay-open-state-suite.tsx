@@ -1844,7 +1844,8 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
   });
   // #206, testing.md 10.1 "Not held": with an unrelated async action pending, an uncontrolled Root
   // with no `openChangeAction` (the urgent path, conventions 2.3) opens and closes at once; a Root
-  // with an action, or a controlled one, waits for the unrelated action (the awaited path).
+  // with an action, or a controlled one, waits for the unrelated action (the awaited path), except
+  // an uncontrolled one while the library knows of a pending action: it opens at once.
   describe(`${config.name} open state: not held by an unrelated pending action (#206)`, () => {
     /** Renders the harness with the unrelated action next to it and starts that action. */
     async function renderBusy(
@@ -1889,23 +1890,25 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(false);
       });
 
-    for (const mode of ["uncontrolled", "controlled"] as const)
-      it(`awaited path (${mode}, with openChangeAction): the open waits for the unrelated action`, async () => {
+    for (const mode of ["uncontrolled", "controlled"] as const) {
+      const atOnce = path === "event" && mode === "uncontrolled";
+      it(`awaited path (${mode}, with openChangeAction): the open ${atOnce ? "does not wait" : "waits"} for the unrelated action`, async () => {
         const user = setupUser();
         const action = vi.fn<Action>();
         const unrelated = await renderBusy(user, { mode, action });
         await user.click(trigger());
         await flushTasks(2);
         expect(action).toHaveBeenCalledTimes(1);
-        // Optimistic and pending at once; the popup waits (conventions 2.3 item 5).
+        // Optimistic and pending at once (conventions 2.3 item 5).
         expect(trigger()).toHaveAttribute("data-open", "");
         expectPending(trigger());
-        expect(isOpen()).toBe(false);
+        expect(isOpen()).toBe(atOnce);
         await act(async () => unrelated.resolve());
         await flushTasks(2);
         expect(isOpen()).toBe(true);
         expectNotPending(trigger());
       });
+    }
 
     it("controlled, opened with a plain setState: content that suspends keeps the popup closed and the Trigger pending, with no fallback", async () => {
       const user = setupUser();
@@ -2265,5 +2268,5 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
   });
   describeOverlayOneCallback(config, path);
   describeOverlayForeignOpen(config);
-  describeOverlayEventLog(config);
+  describeOverlayEventLog(config, path);
 }

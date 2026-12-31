@@ -787,7 +787,7 @@ describe("AlertDialog", () => {
       expect(close).toHaveBeenCalledTimes(1);
     });
 
-    it("library mode, awaited path: the Cancel stays active; its close is entangled with the pending action and commits when it settles", async () => {
+    it("library mode, awaited path: the Cancel stays active, and closes the dialog without waiting for the action", async () => {
       const user = setupUser();
       const work = deferred();
       const request = vi.fn<AlertActionFn>(async () => {});
@@ -808,19 +808,16 @@ describe("AlertDialog", () => {
       expect(cancel()).not.toBeDisabled();
       await user.click(cancel());
       await flushTasks(2);
-      // The Cancel's request ran, but its commit waits for the Action's transition
-      // (conventions 2.3 item 5): still open, the Trigger shows the pending close.
+      // The Cancel's request ran, and its write does not wait for the Action (conventions 2.3).
       expect(request).toHaveBeenCalledTimes(1);
       expect(request).toHaveBeenCalledWith(
         false,
         expect.objectContaining({ reason: "activate", returnValue: "" }),
       );
-      expect(popup().open).toBe(true);
+      expect(popup().open).toBe(false);
+      expect(close).toHaveBeenCalledTimes(1);
+      // The end of the request's transition is held (2.3 item 5).
       expectPending(trigger());
-      // The Cancel shows that its click was taken (walkthrough 4, conventions 4.3): pending
-      // until its close commits, without aria-disabled.
-      expectPending(cancel());
-      expect(cancel()).not.toHaveAttribute("aria-disabled");
       await act(async () => work.resolve());
       await flushTasks(2);
       // One close: the Action's own close found `false` already intended.
