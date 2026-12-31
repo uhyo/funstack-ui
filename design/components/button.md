@@ -642,11 +642,9 @@ What the user sees depends on the Root (conventions 2.3). On the urgent path (un
 `openChangeAction`) the dialog opens at once, whatever `a`
 does: the Button shows `data-pending` while `a` runs, and a second click while `a` pends is
 ignored and does not reach the Trigger. On the awaited path
-(a controlled Root, or an `openChangeAction`) the open is a Root
-transition entangled with the Button's pending action, so with an **awaited** `a` the Trigger
-shows `data-open` and `data-pending`, the Button shows `data-pending`, and `showModal()` runs
-in the commit that follows `a`'s settlement; with a **non-awaiting** `a` the dialog opens at
-once. The docs example uses the non-awaiting form and names the awaited behaviour.
+(a controlled Root, or an `openChangeAction`) the open waits for the promise of
+`openChangeAction` only, not for `a`: until then the Trigger shows `data-open` and `data-pending`. The Button
+shows `data-pending` while `a` runs. The exception is a parent that sets `open` in a transition: React holds that until `a` has settled.
 
 The reverse, `<Button render={<Dialog.Trigger />}>`, also works (the Button's `onClick` becomes
 the Trigger's pass-through and runs first; the Trigger's handler runs last and opens), but the

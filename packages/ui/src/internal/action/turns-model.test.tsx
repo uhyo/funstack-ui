@@ -159,7 +159,7 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
   const saving = random() < 0.5;
   const check = (at: string) => {
     if (running === null && !saving) mixed = false;
-    const [, optimistic, pending] = text();
+    const [committed, optimistic, pending] = text();
     if (running !== null) expect(pending, at).toBe("true");
     // A failure undoes its own act at once, also while the Button is saving. A single value then
     // shows the last one that was called and did not fail: a replaced act never happened.
@@ -171,6 +171,10 @@ async function run(kind: Kind, parent: Parent, seed: number): Promise<void> {
             .at(-1)?.change ?? "")
         : kept().reduce((value, { change }) => applyTo(kind, value, change), "");
     if (!mixed) expect(optimistic, at).toBe(expected);
+    // What the library writes itself does not wait for the Button (2.3).
+    if (parent === "uncontrolled" && saving && running === null) {
+      expect(committed, at).toBe(expected);
+    }
   };
 
   if (saving) act(() => void fireEvent.click(screen.getByTestId("save")));

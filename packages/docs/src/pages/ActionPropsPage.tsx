@@ -312,7 +312,7 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
       <h3 id="pending-actions-hold-transitions">While another action is pending</h3>
       <p>
         A pending action in one component does not delay another component. But React holds every
-        transition in the app until all pending actions have settled. You notice this in three
+        transition in the app until all pending actions have settled. You notice this in four
         places:
       </p>
       <ul>
@@ -334,6 +334,13 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           <strong>A component waits for actions that the library cannot see</strong>: your own{" "}
           <code>startTransition</code> with an async function, a plain{" "}
           <code>{"<form action>"}</code>, and a Button with a <code>formAction</code>.
+        </li>
+        <li>
+          <strong>
+            <code>data-pending</code> can stay longer.
+          </strong>{" "}
+          A component can keep it after its own action has settled, until the other actions have
+          settled too. The new value or content is already there.
         </li>
       </ul>
       <OldAnchors ids={["request", "fact", "urgent-open", "urgent-from-part"]} />

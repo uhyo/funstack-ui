@@ -271,7 +271,7 @@ export function ToggleGroupPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The Items show the optimistic set, in `aria-pressed` and `data-pressed`. `data-pending` is on the Root while an action runs, and on each Item whose state is changing."
+          "The Items show the optimistic set, in `aria-pressed` and `data-pressed`. `data-pending` is on the Root while an action runs, and on each Item whose state is changing. If other actions are pending, the Root keeps it until they have settled too."
         }
       />
 

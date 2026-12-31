@@ -96,6 +96,11 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   with `next` rebuilt: controlled, from the value and the changes shown at the act, without those
   that failed since; uncontrolled, from the value, which has the changes that resolved.
   `adoptFact` resolves every waiting dispatch as replaced.
+- **The write after the `await`** (uncontrolled; conventions 2.3, "The write after the action"): `takesEventPath()` is asked again at
+  the write, when the call's own count is gone. True: a plain `setState`. False, or another
+  change of the owner is in `inFlight` (it waits): `startTransition`. A failure looks for a write that such a change held back
+  (`lastWritten` is newer than the committed `through` and than the last fact) and makes it
+  again. No transition types are added: React keeps those of the dispatch while its transition is held.
   The module is `useTurns` (`use-turns.ts`): `during` around a call, which passes the turn at once
   when no promise came back, `pass` when that has settled, `wait` for an act,
   `drop` for a fact, and `lost` for an owner whose render throws from now on

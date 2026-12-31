@@ -1079,3 +1079,24 @@ it("the Menu page's recipe: closed from the action, but not in a later open", as
   await flushTasks(2);
   expect(isOpen()).toBe(false);
 });
+
+it("an uncontrolled Root's awaited close does not wait for the item's action", async () => {
+  const leave = deferred();
+  const save = deferred();
+  render(
+    <Harness
+      root={{ openChangeAction: (next) => (next ? undefined : leave.promise) }}
+      content={rows(() => save.promise)}
+    />,
+  );
+  await reopen();
+  await click("archive");
+  expect(isOpen()).toBe(true);
+  await act(async () => leave.resolve());
+  await flushTasks(2);
+  expect(isOpen()).toBe(false);
+  expectPending(trigger());
+  await act(async () => save.resolve());
+  await flushTasks(2);
+  expectNotPending(trigger());
+});

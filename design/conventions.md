@@ -889,6 +889,14 @@ submits in its own transition, also a second submission (2.7). Where this docume
 transition path and the event path together: the dispatch has something to await. What such
 a passage says about being held applies to the transition path only.
 
+**The write after the action.** What the library writes itself when a promise has settled, the value
+or open state of an uncontrolled owner, follows the same test, made at that time. With nothing else pending it is a
+transition update, in one commit with the end of `data-pending`. While another action is pending it is an ordinary
+update, whichever path the dispatch took: the content regions follow in a deferred render, so the library's old content still stays
+while new content loads. The exception is an owner with a newer act that waits for its turn (2.5): the
+write stays a transition update and shows with the answer to that act, so a value the user has already left is
+not shown in between. If that act then fails, the write is made again under the same test.
+
 **What is the same on the transition path and the event path**, and is the contract of items 1
 to 9: the action is called once, during the DOM event, with the same arguments; a promise it
 returns is awaited, with the optimistic value and `pending` until it settles; the commit, the
@@ -905,7 +913,8 @@ rollback and the error route (2.4) are the same.
 | The library's own `<ViewTransition>` (5) | runs | runs: the content regions follow in a deferred render |
 | The app's own `<ViewTransition>` around state the action sets | runs | does not run |
 
-`setState` after an `await` is the same on both: an ordinary update (item 4).
+`setState` after an `await` is the same on both: an ordinary update (item 4). The library's own write after an
+`await` is not: see "The write after the action" above.
 
 **A request that is not answered yet.** A synchronous action on the event path need not have set
 the state: a router, a `startTransition` in the action and a `useActionState` dispatch update it in
@@ -990,7 +999,8 @@ What a consumer can rely on:
    React lifts the limitation.
 
    **Not held:** every dispatch of the library while something the library knows of is pending
-   (2.3.1 says what it knows of), every fact (3.9), every urgent state (2.6), every optimistic
+   (2.3.1 says what it knows of), the library's own write after an action while something it knows of is
+   pending (above), every fact (3.9), every urgent state (2.6), every optimistic
    value and every deferred render (the content regions, Combobox's results). A controlled
    value written urgently by the parent is applied to the DOM at once even while a request of
    the same owner is still held (3.9.15).
@@ -998,8 +1008,8 @@ What a consumer can rely on:
    **Still held**, as every transition is: a dispatch made while something the library cannot
    see is pending (2.3.1: the app's own async transition, a plain `<form action>`); the state
    an action sets in its synchronous part on the transition path, which commits with that
-   action; the app's own transitions (a router navigation); and the commit that clears
-   `data-pending` of an awaited dispatch.
+   action; the app's own transitions (a router navigation); and the commit that ends the transition of an awaited dispatch: a Root can have `data-pending` until then,
+   although the value is there. An item without a change that is not committed has none (4.3).
 
    Background work that the UI need not wait for should not be awaited:
    ```tsx

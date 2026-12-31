@@ -129,7 +129,7 @@ deterministic; it fails with the old count. 0/40 failures under CPU load; CI 390
   In jsdom, `flushTasks` between the click on an item and the next Trigger press: until the popup's
   `toggle` task ran, `hiddenBeforeToggle()` drops the press (three rows failed on a slow CI run).
 - Seen, not changed: a close adopted in the parent's own `startTransition` waits for the item's
-  action, and so does an uncontrolled Root's awaited close (dev/late-write).
+  action. An uncontrolled Root's awaited close no longer does.
 - A context menu's content is keyed by the placement's `generation` (`contentKey`). Tried without a
   failure: a pending item hidden in a `keepMounted` submenu during the CSS exit, then replaced (#331
   did not show in Chromium or Firefox).
