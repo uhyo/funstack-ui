@@ -193,9 +193,17 @@ import { Form } from "@funstack/ui/form";
       </ul>
       <p>
         It runs when anything in the form changes, so a rule can compare two fields. It also runs
-        after a reset, before a submit, and when the function itself changes. An inline function
-        changes with every render, so a rule that reads your state is always up to date. If the rule
-        is expensive, wrap it in <code>useCallback</code>.
+        after a reset and when the function itself changes. An inline function changes with every
+        render, so a rule that reads your state is always up to date. If the rule is expensive, wrap
+        it in <code>useCallback</code>.
+      </p>
+      <p>
+        <strong>
+          At every submit, <code>validate</code> checks the values that are submitted
+        </strong>
+        , also a value that your own code has just changed. The function can run more than once for
+        one submit, so it must be pure: it only reads its arguments and your state, changes nothing,
+        and does not throw.
       </p>
       <p>
         A field with <code>validate</code> must be rendered from a Client Component, because it

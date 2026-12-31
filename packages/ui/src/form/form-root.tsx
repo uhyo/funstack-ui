@@ -20,6 +20,7 @@ import type {
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
+import { attemptedForm } from "../internal/form/submission-check.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
@@ -462,22 +463,9 @@ export function FormRoot({
         if (!name || owner !== form) editedUnnamed.current = true;
       };
       // Before the browser validates: a value may have changed with no event, and then no server
-      // error blocks (design 3.4). A click on a submit button, or Enter, which clicks one if there
-      // is one. Not a click on a checkbox or radio: it is toggled already, and React has not seen
-      // it yet.
+      // error blocks (design 3.4).
       const onAttempt = (event: Event) => {
-        const target = event.composedPath()[0];
-        if (!(target instanceof Element)) return;
-        let from: Element | null;
-        if (event.type === "click") {
-          from = target.closest("button, input");
-          if (!/^(submit|image)$/.test((from as HTMLButtonElement | null)?.type ?? "")) return;
-        } else {
-          const { key, isComposing } = event as KeyboardEvent;
-          if (key !== "Enter" || isComposing) return;
-          from = target.closest("input");
-        }
-        if ((from as HTMLInputElement | null)?.form !== form) return;
+        if (attemptedForm(event) !== form) return;
         if (!hasFieldErrors(latest.current.errors)) return;
         for (const field of fields.current) field.refreshAt(event);
       };
