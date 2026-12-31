@@ -27648,3 +27648,32 @@ Changed: `components/tabs.md` 5.4 (names of the two server-error rows), 5.5 (poi
   selected. It ends the error, but the app's own boundary then stays on its fallback for ever, because React retries it
   for our fallback's promise only; a fallback that asks again every 50 ms renders the loading content up to ten times as
   often.
+
+## 2026-12-31: a submission waits for the hidden Tabs panels
+
+Product-owner decision after the review of `dev/tabs-activity`. Changed: `components/tabs.md` 5.4 and new 5.9,
+`components/field-form.md` 3.2. Prototype and measurements: branch `proto/tabs-submit` (`zz-submit-gap`, `zz-submit-gap2`,
+`zz-submit-gate`, `zz-submit-show` browser tests, Chromium and Firefox).
+
+- **The finding**: Save posted `id=2&a=a2&b=b1`, the previous record's value from a hidden panel, for as long as the
+  user typed (every keystroke restarts React's hidden render); and `keepMounted` fields were missing after the first
+  load, a `key` change and a reset. Shipping it as a documented limit was refused.
+- **Chosen: hold the submission** until the hidden panels have rendered. Measured: the case above posts `b=b2`; missing
+  `keepMounted` fields are posted, and an empty `required` one blocks and selects its tab; nested Tabs, a native form, a
+  React form action and `Form.Root`; context and local state inside the panel.
+- **Rejected: bringing the panels up to date synchronously at the submit without a hold**: a reveal can wait for a pending
+  action (#344) and cannot be synchronous for content that loads.
+- **Breaking**: in a form with Tabs, `submit` listeners, `onSubmit` and form actions run in a later task than the click,
+  and code that counted on a `submit` event per press sees one per submission.
+- **Known limits**, each measured: a value read from an external store in a hidden panel stays old (React stops the
+  subscription); an action pending in a hidden panel holds the submission until it ends; content behind its own
+  Suspense boundary posts what it showed before.
+- **Under decision by the user, not in the design**: rendering the hidden panels as visible, concealed content while the
+  submission is held. Measured, it posts the store value and is not held by an action that started while the panel was
+  visible (14 to 56 ms instead of about 1160 ms); each effect in the panel runs and is cleaned up once per submission.
+- **Not prototyped**: pending on `Form.Root`, the development warning, a submitter or form that has left.
+- Rows: the stale record value while typing every 50 ms; first load, `key`, reset, with and without nested Tabs; an
+  empty `required` field in a panel that is not there yet; two presses in one task post once; `data-pending` during the
+  hold on the Root, the Form and `Form.Submit`; a React form action and `Form.Root` see one submission; content that
+  suspends with and without a boundary; a pending library action in a hidden panel; a form inside a panel and a form
+  without Tabs are not held; the external-store row asserts the limit; no hold with `keepMounted={false}`.

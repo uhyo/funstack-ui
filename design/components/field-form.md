@@ -451,7 +451,10 @@ fires, so an invalid form never reaches the handler on either path.
 
 `Form.Root`'s `pending` is `isPending` of its own transition **or** the form's status seen by a
 `FormStatusWatcher` child (the Dialog.Form component, reused), so it is true on both paths and
-covers the Suspense wait of whatever the result re-renders. `data-pending` goes on the form and
+covers the Suspense wait of whatever the result re-renders. It is also true while a submission
+is held for the hidden panels of a Tabs in the form (`design/components/tabs.md` 5.9): the
+Form's own `submit` handling starts with the second submission, and a submit during the hold
+is the gate's to drop, not a second submission of the Form. `data-pending` goes on the form and
 `state.pending` into `children(state)`. The settle is the status's `true → false` edge. It is
 seen twice, on purpose:
 
