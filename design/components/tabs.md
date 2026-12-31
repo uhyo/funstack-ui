@@ -506,6 +506,9 @@ runs synchronously; a refusal (point 5) calls `done(false)`. Callers: `Tabs.Root
 `invalid` event (`done(true)` is `control.reportValidity()`) and `Form.Root` for a server error.
 The Root listens from a layout effect, so a Root that is itself hidden does not claim.
 
+For an `invalid` event the request is made in the attempt that follows the hold of 5.9 point 4,
+when the form has one: the first attempt only brings the hidden panels up to date.
+
 ### 5.6 A reset of the form around the Tabs
 
 A library control hears a reset through an effect, and a hidden panel has none: measured, a
@@ -588,11 +591,20 @@ open items. The exceptions are what cannot go on without effects:
 
 ### 5.9 A submission waits for the hidden panels
 
-React renders hidden content last and starts again at every update, so a hidden panel can be
-behind the page: measured, after a record change with the state above the Tabs, Save posted the
-new id with the previous record's value from the hidden panel, for as long as the user typed;
-and a `keepMounted` panel's fields were missing after the first load, a `key` change and a
-reset, so their `required` did not block.
+**A submission**, here and on the Tabs page, is a `submit` event of the form that is the nearest
+`<form>` ancestor of the `Tabs.Root`, and the attempt at one that the browser's validation
+blocks. It starts from a submit button (`Form.Submit` is one), Enter in a field, or
+`form.requestSubmit()`, and the form may be a native `<form>`, one with a React form action, or
+a `Form.Root`. These are not submissions: a `Button` with an `action`, a control's own change
+action, `form.submit()` (which fires no event), a script's `checkValidity()` or
+`reportValidity()`, and code that reads `new FormData(form)` or `form.elements`.
+
+React renders hidden content last and starts again at every update, and it stops the store
+subscriptions of hidden content, so a hidden panel can be behind the page: measured, after a
+record change with the state above the Tabs, Save posted the new id with the previous record's
+value from the hidden panel, for as long as the user typed; a `keepMounted` panel's fields were
+missing after the first load, a `key` change and a reset, so their `required` did not block; and
+a value read with `useSyncExternalStore` stayed as it was at the hide.
 
 **The rule: a submission never reads a kept panel that has not rendered what the page was
 rendered from.**
@@ -601,51 +613,110 @@ rendered from.**
    or on the shadow root that the Tabs is in. For a form that is the nearest `<form>` ancestor of
    a `Tabs.Root` which hides a kept panel, the event is stopped (`preventDefault()`,
    `stopImmediatePropagation()`): no `onSubmit`, no React form action and no `Form.Root` sees it.
-   The outermost Roots **in that form** (a form in a panel can have Tabs of its own) then ask
-   their kept panels to catch up, and when they have, the gate has the hidden Fields run
-   `validate` (React changed their values with no event) and calls
+   The outermost Roots **in that form** (a form in a panel can have Tabs of its own) then bring
+   their kept panels up to date (points 2 and 3), and when they are, the gate has the hidden
+   Fields run `validate` (React changed their values with no event) and calls
    `form.requestSubmit(submitter)`. That second submission is the real one: it validates again,
    so 5.5 acts on what the panels now hold, and it passes the gate. Where nothing is hidden, the
-   submission is not held and stays in the click.
+   submission is not held and stays in the click. The second submission is made only after the stopped event has been fully
+   dispatched (`afterDispatch`): `requestSubmit()` does nothing during the dispatch of the
+   form's own `submit` event, and after a real click every panel can have caught up inside it
+   (a revealed panel commits in the event's own render).
 2. **Caught up** means: every kept panel of the Root, and of every Tabs inside it, has
    committed a render made after the submission started. The Root passes a number through
    context; a marker inside each `<Activity>` reports it from an insertion effect, which runs
    in hidden content too (`internal-hooks.md` 3.8). So the test does not depend on what
    changed: props, state above or inside the panel and context are all covered, and so is a
    panel that is not in the DOM yet or was dropped by a reset (5.6). The selected panel passes in the commit of the request.
-3. **One submission.** While one is held, another `submit` of the same form is stopped and
-   dropped, whatever its submitter. The held one keeps its submitter; if that has left the
-   document, the form is submitted without one; if the form has left, nothing is submitted.
-4. **Pending.** From the stopped event to the second submission the Root has `data-pending`
+3. **Panels with controls of the form are rendered as shown content, concealed, for the
+   hold.** A hidden render does not start a store subscription again, so for the panels that
+   matter the hold uses the reveal:
+   - **Which panels.** At the start of the hold: every kept, unselected panel whose element
+     contains an element of `form.elements`, and every one that has no element in the document
+     yet. When all panels have caught up (point 2) the test runs again; a panel that has gained
+     a control is added and the hold goes one more round. What is behind inside a hidden panel
+     cannot be seen from outside it, which is why point 2 stays for every panel.
+   - **How.** Its `<Activity>` gets `mode="visible"` and the panel element is concealed: the
+     `hidden` attribute in the same commit, and `display: none !important` inline from the
+     Panel's layout effect, as `<Activity>` writes it, because author CSS such as
+     `.panel { display: block }` overrides the attribute (measured: visible for one or two
+     frames without the inline style, none with it). `data-selected`, `aria-*` and the Tab are
+     unchanged. A revealed panel has caught up when its marker reports the number from a
+     passive effect, and the gate checks in a microtask after it: a store whose value changed
+     has re-rendered the content by then.
+   - **When it ends.** In the commit after the second submission was made, or when the hold is
+     given up (the form left the document): `mode="hidden"` again.
+   - **What the app sees.** Each layout and passive effect in such a panel runs once and is
+     cleaned up once per submission; insertion effects do not run again; state, typed text and
+     uncontrolled values are kept; nothing is painted; `focus()` from an effect does nothing;
+     no view transition runs (the Panel's `<ViewTransition>` is not told of a change).
+   - **Library parts in a concealed panel act as in hidden content**, through one fact read at
+     two shared places. The Panel provides `ConcealedContext` (internal, `true` there) and
+     writes `data-fsui-concealed` (internal) on the panel element in the same commit.
+     **Overlays**: `tryShowPopover` (every popover the library shows: the popover parts,
+     Tooltip, `Toast.Viewport`) and the Dialog's open return "held, not shown" (conventions
+     3.9.2.3) for an element under that attribute, with no retry: nothing enters the top layer,
+     nothing else is closed for it, no focus moves, no event fires. What is open in state shows
+     again when the tab is selected (`nested-popups.md` 3). **Field** reads the context
+     (`field-form.md` 2.6). A concealed element cannot be focused, and `Toast.Viewport` and
+     Field were measured to announce nothing and start no timer there; a part that would do
+     either from a mount effect reads the context too. Measured without it: a Popover,
+     a modal and a non-modal Dialog open in state inside the panel each closed an open popover
+     of the visible page and moved the focus to its trigger, and a hidden Field's server error
+     stopped blocking (3 rows); with it none of that, and the Tabs, Form and Field suites pass
+     with every hidden panel revealed at every submission.
+4. **Validation comes before `submit`.** The browser validates first, so a hidden control that
+   is behind can block with a value that is already gone: measured, Save selected the tab of a
+   field that was valid when it showed, posted nothing and said nothing. Therefore, at the
+   `invalid` event of 5.5 point 1 from a control in an unselected kept panel, the Root does not
+   select the tab: the attempt is held as in point 1, in a task (the attempt is still
+   validating), and made again when the panels have caught up. In the held attempt the `invalid`
+   events of controls in hidden panels are stopped at the Root, so neither a Field nor the app
+   hears a complaint about a value that may be gone. The second attempt is the real one: its
+   `invalid` events are answered by 5.5. The submitter is the submit button of the click being
+   dispatched (a capturing `click` listener next to the `submit` one notes it; Enter in a field clicks the
+   default button). With no click (`requestSubmit()`, or Enter in a form without a submit
+   button) the attempt is made again without a submitter, unless the form has a submit button
+   with `name`, `formaction`, `formmethod`, `formenctype`, `formtarget` or `formnovalidate`:
+   then the submitter could change what is posted and is not known, so nothing is held and 5.5
+   answers at once.
+5. **One submission.** While one is held, another `submit` of the same form is stopped and
+   dropped, whatever its submitter, and so is another blocked attempt. The held one keeps its
+   submitter; if that has left the document, the form is submitted without one; if the form
+   has left, nothing is submitted.
+6. **Pending.** From the stopped event to the second submission the Root has `data-pending`
    and `state.pending`, and a `Form.Root` around it is pending as during a submission
    (`data-pending`, `state.pending`, `Form.Submit`, its Fields, a `Dialog.Form`'s `pending`),
-   with no gap between the hold and the submission. A second press is point 3's, not
+   with no gap between the hold and the submission. A second press is point 5's, not
    `whilePending`'s. Nothing is announced and no focus moves.
-5. **How long.** With nothing behind, one low-priority render: measured 20 to 65 ms. Behind:
-   the time React needs to render the hidden content, about 230 ms for a 200 ms panel.
-6. **Content that is loading.** A hidden panel that suspends without a boundary of its own
-   has no commit, so the submission waits, pending, and goes out when the data is there. Content
+7. **How long.** With nothing behind, one render: measured 20 to 65 ms, 12 to 82 ms with the
+   reveal. Behind: the time React needs to render the hidden content, about 230 ms for a 200 ms
+   panel. A blocked attempt (point 4) adds one task.
+8. **Content that is loading.** A panel that suspends without a boundary of its own has no
+   commit, so the submission waits, pending, and goes out when the data is there. Content
    behind its own `<Suspense>` boundary posts what it showed before, as on screen.
-7. **An action pending in a hidden panel** holds that panel's hidden render, so the
-   submission waits for it: measured about 1160 ms of a 1500 ms action, for a library Button
-   and an app's `useTransition`. Nothing wrong is posted.
-8. **A hold that lasts** 10 seconds logs one development warning naming the Root.
-9. **The event log** has no entry for the hold; the submission is logged when it is made.
+9. **An action pending in a panel.** A revealed panel is not held by an action that started
+   while it was visible (measured 14 to 56 ms). A panel that is not revealed waits for it
+   (about 1160 ms of a 1500 ms action), and so does any panel for an action that started while
+   it was hidden (about 1310 ms; React, #344). There is no time limit that posts or cancels:
+   posting earlier would post something unchecked, and cancelling would drop the user's Save.
+   The hold ends when the action settles. With a React form action or `Form.Root` the result of
+   the post waits for that action anyway (conventions 2.3), so the user sees pending until the
+   same moment either way.
+10. **A hold that lasts** 10 seconds logs one development warning naming the Root.
+11. **The event log** has no entry for the hold; the submission is logged when it is made.
 
 **Not covered**, and said on the Tabs and Form pages:
 
-- **Code that reads the form outside a submission**: `new FormData(form)`, `form.elements`,
-  `form.submit()` (which fires no event). It reads the DOM as it is.
-- **A value that hidden content reads from an external store** (`useSyncExternalStore`, and
-  the state libraries built on it). React stops the subscription of hidden content, so the
-  value stays as it was for as long as the panel is hidden, whatever the gate waits for. It is
-  right when something above the panel reads the same store, because the panel then renders
-  again (measured both ways).
-- **A stale value that is invalid.** The browser validates before there is a `submit` event, so
-  the previous record's empty `required` field refuses the first Save: its tab opens, where the
-  field is right by then, and the next Save goes out. Nothing wrong is posted (a row).
-- **A control tied to the form by the `form` attribute** from outside it, and a Tabs under a
-  consumer's own hidden `<Activity>`: as in 5.6.
+- **Code that reads the form outside a submission** (the list at the top). It reads the DOM as
+  it is.
+- **A value from an external store that is shown in a hidden panel without a control of the
+  form**: such a panel is not revealed, so text there stays old until the tab is selected.
+  Nothing of it is posted.
+- **A control tied to the form by the `form` attribute** in a Tabs outside the form, and a Tabs
+  under a consumer's own hidden `<Activity>`: as in 5.6.
+- **An app effect that opens something** (its own `showPopover()`, a toast from an effect) in a
+  panel with controls runs at a submission, as it would when the tab is selected.
 - A panel with `keepMounted={false}` or `"until-found"` has nothing hidden to wait for.
 
 `key={record.id}` on the form is still the simple way to start every panel again for a new

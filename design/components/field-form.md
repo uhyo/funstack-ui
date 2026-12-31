@@ -618,6 +618,12 @@ are stopped, so:
   there is no such element, and `validate` first runs when the Field is shown.
 - **The Field is not among the Form's registered Fields**: it is no candidate for the Form's
   focus until it is shown. The Form reaches it for its validity only (first bullet).
+- **In a panel that a held submission renders concealed** (`design/components/tabs.md` 5.9
+  point 3; `ConcealedContext`) the Field's effects run, and it stays in this hidden state. Three
+  effects return at once there: the one that ends the listeners of the first bullet, the
+  registration with the Form, and the one that compares the Form's newest submission with the
+  one known at the hide (3.4), which keeps what it knew, so the settle of the held submission
+  is counted when the Field is really shown.
 
 ### 3.5 Focusing the first errored field
 
