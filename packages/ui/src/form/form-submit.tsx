@@ -1,8 +1,6 @@
 "use client";
-import { use } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { useFormStatus } from "react-dom";
-import { FormHeldContext } from "../internal/form/field-context.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -75,8 +73,7 @@ export function FormSubmit({
   render,
   ...rest
 }: FormSubmitProps) {
-  const { pending: submitting } = useFormStatus();
-  const pending = use(FormHeldContext) || submitting;
+  const { pending } = useFormStatus();
   const ref = useElementCheck(
     isDev &&
       ((el) => {

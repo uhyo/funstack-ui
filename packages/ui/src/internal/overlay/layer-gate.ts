@@ -570,13 +570,14 @@ export const DETAILS_PANEL: PanelKind = {
 };
 
 /**
- * A `Tabs.Panel` with `keepMounted="until-found"`: open while it has no `hidden` attribute.
+ * A `Tabs.Panel` that is hidden by the `hidden` attribute (`keepMounted="until-found"`, or in a
+ * form: tabs.md 5.4): open while it does not have it.
  * Watched on the attribute itself: find-in-page fires `beforematch` and removes `hidden` after
  * the listeners returned (HTML's ancestor revealing algorithm), so a walk from the event would
  * still see it (review of #259, N1). The mutation record comes after the removal, whatever
  * commit Tabs makes for the reveal.
  */
-export const UNTIL_FOUND_PANEL: PanelKind = {
+export const HIDDEN_ATTRIBUTE_PANEL: PanelKind = {
   isOpen: (element) => !element.hasAttribute("hidden"),
   watch: (element, changed) => {
     const view = element.ownerDocument.defaultView;
@@ -591,7 +592,7 @@ export const UNTIL_FOUND_PANEL: PanelKind = {
 export interface PanelLayer {
   /** The callback ref for the panel element. */
   readonly ref: (element: HTMLElement | null) => (() => void) | undefined;
-  /** Wraps the panel's children: they see its gate (unchanged when not `enabled`). */
+  /** Wraps the panel's children: they see its gate (the enclosing layer's when not `enabled`). */
   readonly provide: (children: ReactNode) => ReactNode;
 }
 
@@ -599,8 +600,9 @@ export interface PanelLayer {
  * The panel layer of a panel part (#259; nested-popups.md 4), in both modes:
  * a gate for its content, registered on the enclosing layer, walking after every commit of the
  * panel (a layout effect: after the popups inside, whose effects run first) and on the changes
- * `kind` watches (the browser's own). `enabled: false` (a `Tabs.Panel` without
- * `keepMounted="until-found"`, which is hidden by an `<Activity>` or unmounted) provides nothing.
+ * `kind` watches (the browser's own). `enabled: false` (a `Tabs.Panel` that is hidden by an
+ * `<Activity>` or unmounted): the popups inside are the enclosing layer's. It can change (tabs.md
+ * 5.4 points 2 and 4): the wrapper is there either way, so the content is not mounted again.
  */
 export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
   const outer = use(LayerGateContext);
@@ -620,6 +622,6 @@ export function usePanelLayer(kind: PanelKind, enabled = true): PanelLayer {
     gate.sync();
   });
   const provide = (children: ReactNode): ReactNode =>
-    enabled ? createElement(LayerGateContext.Provider, { value: gate }, children) : children;
+    createElement(LayerGateContext.Provider, { value: enabled ? gate : outer }, children);
   return { ref, provide };
 }

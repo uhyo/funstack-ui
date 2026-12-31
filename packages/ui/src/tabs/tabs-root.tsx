@@ -1,7 +1,15 @@
 "use client";
-import { startTransition, use, useCallback, useId, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  use,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
-import { flushSync } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { compareDocumentOrder } from "../internal/dom-order.js";
@@ -16,20 +24,20 @@ import type {
 } from "../internal/types.js";
 import { RevealHoldContext } from "../internal/action/reveal-hold.js";
 import { useControllableAction } from "../internal/action/use-controllable-action.js";
-import { useFormReset } from "../internal/form/use-form-reset.js";
+import { FormContext } from "../internal/form/field-context.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useHydratedMount } from "../internal/use-hydrated-mount.js";
 import { useKeyedPartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import {
   TabsContext,
-  TabsPanelDropContext,
   TabsPanelPresenceContext,
   TabsPanelRegisterContext,
+  TabsPlainHidingContext,
 } from "./tabs-context.js";
 import type { TabsActivationMode, TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { tabId } from "./tabs-ids.js";
 import { useRevealPanel } from "./use-reveal-panel.js";
-import { TabsGateProvider, useSubmitGate } from "./use-submit-gate.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -218,14 +226,8 @@ export function TabsRoot({
   );
 
   useRevealPanel(context);
-  const { gate, held } = useSubmitGate(rootRef);
 
-  const state: TabsRootState = {
-    value: optimistic,
-    pending: pending || held,
-    orientation,
-    disabled,
-  };
+  const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsRootState>({
     defaultElement: "div",
@@ -236,7 +238,7 @@ export function TabsRoot({
     children,
     props: rest,
     libraryProps: {
-      "data-pending": dataAttr(state.pending),
+      "data-pending": dataAttr(pending),
       "data-orientation": orientation,
       "data-disabled": dataAttr(disabled),
     },
@@ -245,9 +247,7 @@ export function TabsRoot({
 
   return (
     <TabsContext value={context}>
-      <TabsGateProvider value={gate}>
-        <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
-      </TabsGateProvider>
+      <TabsPanels rootRef={rootRef}>{element}</TabsPanels>
     </TabsContext>
   );
 }
@@ -256,10 +256,10 @@ TabsRoot.displayName = "TabsRoot";
 
 /**
  * What the Root holds for its Panels and does not render from: which are mounted, for the Tabs'
- * `aria-controls` (design 6, conventions 1.1.1), and that the hidden ones start again (design
- * 5.6). A component of its own below the Root's render: a presence change re-renders this component,
- * which bails out on the unchanged `children` element, and the Tabs that read `has`. The Root's
- * `children`, `render`, `className` and `style` functions do not run again, so no Panel does.
+ * `aria-controls` (design 6, conventions 1.1.1), and how the kept ones are hidden (design 5.4). A
+ * component of its own below the Root's render: a change of either re-renders this component, which
+ * bails out on the unchanged `children` element, and the parts that read it. The Root's `children`,
+ * `render`, `className` and `style` functions do not run again.
  */
 function TabsPanels({
   rootRef,
@@ -269,13 +269,16 @@ function TabsPanels({
   children: ReactNode;
 }) {
   const { has, register } = useKeyedPartPresence();
-  // A control hidden by `<Activity>` does not hear the reset of its form, and would post what it
-  // held. Synchronously, so that no later task can read the old values.
-  const [dropping, setDropping] = useState(false);
-  useFormReset(rootRef, () => {
-    flushSync(() => setDropping(true));
-    setDropping(false);
+  // A submission reads the DOM, and what an `<Activity>` hides is not up to date there. The DOM has
+  // the answer too, for a native form and for a Tabs in a portal; a `Form.Root` around is the first
+  // guess. Read at every commit of the Root, and corrected before the paint.
+  const [inForm, setInForm] = useState(use(FormContext) !== null);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a DOM read at every commit; the same answer ends it
+  useLayoutEffect(() => {
+    setInForm((rootRef.current?.closest("form") ?? null) !== null);
   });
+  // The server cannot see a native form: its HTML has the fields of every kept Panel.
+  const hydrating = useHydratedMount();
   // An action that starts in a hidden Panel (design 5.7 rule 2). Any update does.
   const holdOuter = use(RevealHoldContext);
   const [, setHolds] = useState(0);
@@ -286,9 +289,9 @@ function TabsPanels({
   return (
     <TabsPanelRegisterContext value={register}>
       <TabsPanelPresenceContext value={has}>
-        <TabsPanelDropContext value={dropping}>
+        <TabsPlainHidingContext value={inForm || hydrating}>
           <RevealHoldContext value={hold}>{children}</RevealHoldContext>
-        </TabsPanelDropContext>
+        </TabsPlainHidingContext>
       </TabsPanelPresenceContext>
     </TabsPanelRegisterContext>
   );

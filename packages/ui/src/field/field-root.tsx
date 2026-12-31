@@ -12,12 +12,7 @@ import {
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
 import { useFormStatus } from "react-dom";
-import {
-  FieldContext,
-  fieldDataAttributes,
-  FormContext,
-  FormHeldContext,
-} from "../internal/form/field-context.js";
+import { FieldContext, fieldDataAttributes, FormContext } from "../internal/form/field-context.js";
 import type {
   FieldContextValue,
   FieldControlRegistration,
@@ -33,11 +28,9 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import { useFormReset } from "../internal/form/use-form-reset.js";
-import { ConcealedContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
-import { useHiddenSlot } from "./use-hidden-slot.js";
 import { useServerErrorVisibility } from "./use-server-error-visibility.js";
 import {
   focusTargetOf,
@@ -184,23 +177,6 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 }
 
 /**
- * The control of a Field that was never shown, and so has not registered it: the element inside
- * the Field that has its validity (field-form.md 2.6).
- */
-function controlWithin(root: HTMLElement): FieldControlRegistration | null {
-  const element = validityElementOf(root);
-  if (element === null) return null;
-  return {
-    element,
-    labelable: true,
-    required: element.required,
-    disabled: element.disabled,
-    readOnly: root.querySelector("[data-readonly]") !== null,
-    validityElement: undefined,
-  };
-}
-
-/**
  * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
  * the Field, without one).
  */
@@ -272,7 +248,6 @@ export function FieldRoot({
   );
 
   const { pending: formPending } = useFormStatus();
-  const shownPending = use(FormHeldContext) || formPending;
 
   // --- Registration -------------------------------------------------------------------------
 
@@ -342,7 +317,6 @@ export function FieldRoot({
     formPending,
     serverMessages,
     form?.failed ?? false,
-    form?.newestSubmission,
   );
 
   // --- The mirror -----------------------------------------------------------------------------
@@ -391,7 +365,8 @@ export function FieldRoot({
    * is safe in any listener; `null` when there is no control (or no element to validate).
    */
   const writeSlot = useCallback(
-    (options: RefreshOptions = {}, registration = controlRef.current): SlotRead | null => {
+    (options: RefreshOptions = {}): SlotRead | null => {
+      const registration = controlRef.current;
       if (registration === null) return null;
       // The element whose validity is real (field-form.md, `validityElement`) and the
       // element whose `:user-invalid` the user's interaction sets; the same for every control but
@@ -399,8 +374,7 @@ export function FieldRoot({
       const surface = validityElementOf(registration.element);
       const el = validityTarget(registration);
       if (el === null) return null;
-      const { name, validate, serverMessages, serverShown } = latest.current;
-      const readOnly = latest.current.readOnly || registration.readOnly;
+      const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
       const formData = formDataOf(el, rootRef.current ?? registration.element);
       const custom =
@@ -556,25 +530,6 @@ export function FieldRoot({
     [],
   );
 
-  // While an `<Activity>` hides the Field, its control still blocks or lets through the submission.
-  const unseenProps = useHiddenSlot({
-    id,
-    control: () => {
-      const registration = controlRef.current;
-      if (registration?.validityElement === undefined) return registration;
-      // It reads a ref, which is empty while hidden.
-      const target = registration.validityElement();
-      return { ...registration, validityElement: () => target };
-    },
-    controlWithin,
-    write: (registration) => void writeSlot({}, registration),
-    release: () => {
-      released.current = true;
-    },
-    form,
-    rule: [name, validate, readOnly],
-  });
-
   // The control's own events (capture, so a group's members are seen on its fieldset).
   const element = control?.element ?? null;
   useLayoutEffect(() => {
@@ -656,10 +611,8 @@ export function FieldRoot({
   // refresh of the other Fields on a change no DOM event carried.
   const registerField = form?.registerField;
   const formRegistration = useRef<FormFieldRegistration | null>(null);
-  // Rendered for a submission and not seen (tabs.md 5.9 point 3): as while it was hidden.
-  const concealed = use(ConcealedContext);
   useLayoutEffect(() => {
-    if (registerField === undefined || concealed) return;
+    if (registerField === undefined) return;
     const registration: FormFieldRegistration = {
       name: () => latest.current.name,
       // A read-only control is not focused for a server error: there is nothing to correct.
@@ -680,7 +633,7 @@ export function FieldRoot({
       unregister();
       if (formRegistration.current === registration) formRegistration.current = null;
     };
-  }, [registerField, latest, refresh, refreshAfterEdit, concealed]);
+  }, [registerField, latest, refresh, refreshAfterEdit]);
 
   const notifyChange = useCallback(
     (edit: boolean) => {
@@ -786,9 +739,9 @@ export function FieldRoot({
       disabled: stateDisabled,
       required: stateRequired,
       readOnly: stateReadOnly,
-      pending: shownPending,
+      pending: formPending,
     }),
-    [invalid, messages, validity, stateDisabled, stateRequired, stateReadOnly, shownPending],
+    [invalid, messages, validity, stateDisabled, stateRequired, stateReadOnly, formPending],
   );
 
   const labelId = labelPresent ? ids.label : undefined;
@@ -859,7 +812,7 @@ export function FieldRoot({
     children,
     ref: rootRef,
     props: rest,
-    libraryProps: { ...fieldDataAttributes(memoState), ...unseenProps },
+    libraryProps: fieldDataAttributes(memoState),
   });
 
   return <FieldContext value={context}>{element$}</FieldContext>;

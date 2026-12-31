@@ -1,5 +1,4 @@
 // No directive: a DOM helper (conventions 7.1).
-import { isConcealed } from "../concealed.js";
 import { isPopoverOpen } from "./popover-open.js";
 
 /** The blocked retry thrown instead: three in a row is a `showPopover()` that always fails. */
@@ -95,8 +94,6 @@ export function tryShowPopover(
   options?: Parameters<HTMLElement["showPopover"]>[0],
   retry?: BlockedShowRetry,
 ): boolean {
-  // Shown when the content around it is (tabs.md 5.9 point 3); no retry before that.
-  if (isConcealed(element)) return false;
   try {
     element.showPopover(options);
   } catch (error) {

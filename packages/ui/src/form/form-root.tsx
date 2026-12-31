@@ -12,8 +12,7 @@ import {
 import type { ComponentPropsWithRef, CSSProperties, FormEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
-import { FormActionContext, FormContext, FormHeldContext } from "../internal/form/field-context.js";
-import { HOLD_EVENT } from "../internal/form/submit-gate.js";
+import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import type {
   FormContextValue,
   FormFieldRegistration,
@@ -320,9 +319,7 @@ export function FormRoot({
 }: FormRootProps) {
   const [isPending, startOwnTransition] = useOwnTransition();
   const [statusPending, setStatusPending] = useState(false);
-  /** The submission waits for hidden Tabs panels (tabs.md 5.9). */
-  const [held, setHeld] = useState(false);
-  const pending = isPending || statusPending || held;
+  const pending = isPending || statusPending;
   // The newest submission the Form ran: only its failure is the form's (design 3.6).
   const latestRun = useRef(0);
   // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
@@ -335,8 +332,6 @@ export function FormRoot({
   const formRef = useRef<HTMLFormElement | null>(null);
   const submission = useRef<Submission | null>(null);
   const fields = useRef(new Set<FormFieldRegistration>());
-  /** The Fields that an `<Activity>` hides (`watchFields`). */
-  const hiddenFields = useRef(new Set<(edit: boolean) => void>());
   const isFunction = typeof action === "function";
   const guards = isFunction && whilePending === "ignore";
 
@@ -440,12 +435,6 @@ export function FormRoot({
   );
   const refreshFields = useCallback((source: FormFieldRegistration | null, edit: boolean) => {
     for (const field of fields.current) if (field !== source) field.refresh(edit);
-    for (const listener of hiddenFields.current) listener(edit);
-  }, []);
-  const watchFields = useCallback((listener: (edit: boolean) => void) => {
-    const { current } = hiddenFields;
-    current.add(listener);
-    return () => void current.delete(listener);
   }, []);
   // The values that errors present at mount are about.
   const mountData = useRef<FormData | null>(null);
@@ -495,19 +484,15 @@ export function FormRoot({
         if ((from as HTMLInputElement | null)?.form !== form) return;
         if (!hasFieldErrors(latest.current.errors)) return;
         for (const field of fields.current) field.refreshAt(event);
-        for (const listener of hiddenFields.current) listener(false);
       };
       const document = form.ownerDocument;
       document.addEventListener("click", onAttempt, true);
       document.addEventListener("keydown", onAttempt, true);
-      const onHold = (event: Event) => setHeld((event as CustomEvent<boolean>).detail);
-      form.addEventListener(HOLD_EVENT, onHold);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
       return () => {
         document.removeEventListener("click", onAttempt, true);
         document.removeEventListener("keydown", onAttempt, true);
-        form.removeEventListener(HOLD_EVENT, onHold);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
         if (formRef.current === form) formRef.current = null;
@@ -717,7 +702,6 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
-      watchFields,
       changedSinceSent,
       failed,
       newestSubmission,
@@ -730,7 +714,6 @@ export function FormRoot({
       registerField,
       submittedData,
       refreshFields,
-      watchFields,
       changedSinceSent,
       failed,
       newestSubmission,
@@ -771,7 +754,7 @@ export function FormRoot({
   return (
     <FormContext value={context}>
       <FormActionContext value={typeof action === "function" ? action : null}>
-        <FormHeldContext value={held}>{element}</FormHeldContext>
+        {element}
       </FormActionContext>
     </FormContext>
   );

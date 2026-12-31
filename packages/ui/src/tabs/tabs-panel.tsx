@@ -1,18 +1,19 @@
 "use client";
-import { Activity, use, useLayoutEffect, useState } from "react";
+import { Activity, use, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
-import { UNTIL_FOUND_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
-import { CONCEALED } from "../internal/concealed.js";
-import { ConcealedContext, UnseenContentContext } from "../internal/unseen-content.js";
+import { HIDDEN_ATTRIBUTE_PANEL, usePanelLayer } from "../internal/overlay/layer-gate.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
-import { GateMark, useGatedPanel } from "./use-submit-gate.js";
 import { useUntilFound } from "./use-until-found.js";
-import { TabsPanelDropContext, TabsPanelRegisterContext, useTabsContext } from "./tabs-context.js";
+import {
+  TabsPanelRegisterContext,
+  TabsPlainHidingContext,
+  useTabsContext,
+} from "./tabs-context.js";
 import type { TabsContextValue, TabsOrientation } from "./tabs-context.js";
 import { panelId, tabId } from "./tabs-ids.js";
 
@@ -49,16 +50,16 @@ export interface TabsPanelProps<V extends string = string> extends Omit<
    * What happens while this panel is not the committed selection.
    * - absent (default): the panel is not rendered until it is first selected. From then on it
    *   stays mounted, hidden by `<Activity mode="hidden">`: DOM and state are preserved, effects
-   *   are stopped.
+   *   are stopped. In a form around the Tabs it is hidden by the `hidden` attribute instead, and
+   *   its effects run, so that a submission posts what the page shows.
    * - `false`: the panel is not rendered, and its state is lost when another tab is selected.
-   * - `true`: as the default, and also rendered before its first selection, at low priority. Not
-   *   part of server-rendered HTML.
+   * - `true`: as the default, and also rendered before its first selection and in
+   *   server-rendered HTML. Content that suspends there holds the page, so give it a `<Suspense>`.
    * - `"until-found"`: rendered with `hidden="until-found"`: DOM, state and effects stay live,
    *   the content is in server-rendered HTML, and find-in-page or a text fragment selects the
    *   tab (`details.reason === "platform"`).
    *
-   * In a form, the controls of every mounted panel are validated and submitted. A reset of the
-   * form starts the panels hidden by `<Activity>` again.
+   * In a form, the controls of every mounted panel are validated, submitted and reset.
    */
   keepMounted?: boolean | "until-found";
   /**
@@ -103,21 +104,10 @@ export function TabsPanel(props: TabsPanelProps) {
   const ctx = useTabsContext("Tabs.Panel");
   const { value, keepMounted } = props;
   const selected = ctx.deferred === value;
-  const outer = use(UnseenContentContext);
-  const dropping = use(TabsPanelDropContext) && !selected;
-  /** Selected once, and not dropped since: the default Panel stays mounted. */
+  const plain = use(TabsPlainHidingContext);
+  /** Selected once: the default Panel stays mounted. */
   const [visited, setVisited] = useState(selected);
   if (selected && !visited) setVisited(true);
-  if (dropping && visited) setVisited(false);
-
-  const kept =
-    keepMounted !== "until-found" &&
-    keepMounted !== false &&
-    (selected || visited || keepMounted === true);
-  // Also while it is dropped: a submission waits until its content is there again.
-  const gate = useGatedPanel(kept, !selected, panelId(ctx.rootId, value));
-  const { concealed } = gate;
-  const inConcealed = use(ConcealedContext);
 
   if (keepMounted === "until-found") {
     return <PanelElement {...props} ctx={ctx} selected={selected} untilFound />;
@@ -125,23 +115,14 @@ export function TabsPanel(props: TabsPanelProps) {
   if (keepMounted === false) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
   }
-  if (dropping || !kept) return null;
-  // The mode only changes when `deferred` does, i.e. in the Root's transition or in the deferred
-  // render, so the nested `<ViewTransition>` gets enter / exit (conventions 5.5).
+  if (!selected && !visited && keepMounted !== true) return null;
+  // Hidden by the `<Activity>`, the mode only changes when `deferred` does, i.e. in the Root's
+  // transition or in the deferred render, so the nested `<ViewTransition>` gets enter / exit
+  // (conventions 5.5). The `<Activity>` is there with plain hiding too: the way of hiding can change
+  // (design 5.4 points 2 and 4), and nothing is mounted again.
   return (
-    <Activity mode={selected || concealed ? "visible" : "hidden"}>
-      <UnseenContentContext value={selected ? outer : (outer ?? ctx.rootRef)}>
-        <ConcealedContext value={concealed || inConcealed}>
-          <PanelElement
-            {...props}
-            ctx={ctx}
-            selected={selected}
-            untilFound={false}
-            concealed={concealed}
-          />
-          <GateMark panel={gate.key} concealed={concealed} />
-        </ConcealedContext>
-      </UnseenContentContext>
+    <Activity mode={selected || plain ? "visible" : "hidden"}>
+      <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} plain={plain} />
     </Activity>
   );
 }
@@ -152,8 +133,8 @@ interface PanelElementProps extends TabsPanelProps {
   ctx: TabsContextValue;
   selected: boolean;
   untilFound: boolean;
-  /** Rendered as shown content for a submission, and not to be seen (design 5.9 point 3). */
-  concealed?: boolean;
+  /** Hidden by the `hidden` attribute with `display: none` (design 5.4), its effects running. */
+  plain?: boolean;
 }
 
 /** Split out so that an unrendered panel resolves none of its function props. */
@@ -161,7 +142,7 @@ function PanelElement({
   ctx,
   selected,
   untilFound,
-  concealed = false,
+  plain = false,
   value,
   keepMounted: _keepMounted,
   transition,
@@ -175,23 +156,20 @@ function PanelElement({
   // unrendered default Panel never registers; a hidden `<Activity>` disconnects the effect
   // (conventions 1.1.1 "Hidden content").
   const registerPanel = use(TabsPanelRegisterContext);
+  useLayoutEffect(() => registerPanel(value), [registerPanel, value]);
+  // Author CSS overrides the attribute. The `style` below is enough against most of it, and it is
+  // there before the effects of the content and in the server HTML; this is for `!important`.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const plainHidden = plain && !selected;
   useLayoutEffect(() => {
-    if (!concealed) return registerPanel(value);
-  }, [registerPanel, value, concealed]);
-  // Over author CSS with `!important`. Over any other, the `style` below is enough, and it is there
-  // before the effects of the content.
-  const elementId = panelId(ctx.rootId, value);
-  const { rootRef } = ctx;
-  useLayoutEffect(() => {
-    if (!concealed) return;
-    const root = rootRef.current?.getRootNode() as Document | ShadowRoot | undefined;
-    const style = (root ?? document).getElementById(elementId)?.style;
+    if (!plainHidden) return;
+    const style = panelRef.current?.style;
     style?.setProperty("display", "none", "important");
     return () => {
       // Unless React has written the Panel's own by now.
       if (style?.getPropertyPriority("display") === "important") style.removeProperty("display");
     };
-  }, [concealed, elementId, rootRef]);
+  }, [plainHidden]);
 
   const untilFoundRef = useUntilFound<HTMLDivElement>({
     // Not while this panel is the optimistic target: the browser has revealed it (or the user
@@ -208,18 +186,22 @@ function PanelElement({
     disabled: ctx.disabled,
   };
 
-  // `hidden="until-found"` hides the content with its effects running: the Panel is a layer for
-  // the popups inside (conventions 3.9.16, design 5.1). An `<Activity>` panel needs none: the
-  // Popups inside notice it themselves (nested-popups.md 3).
-  const layer = usePanelLayer(UNTIL_FOUND_PANEL, untilFound);
-  const untilFoundRefs = useMergedRefs<HTMLDivElement>(untilFoundRef, layer.ref);
+  // The `hidden` attribute hides the content with its effects running: the Panel is a layer for the
+  // popups inside (conventions 3.9.16, design 5.1). An `<Activity>` panel needs none: the Popups
+  // inside notice it themselves (nested-popups.md 3).
+  const layer = usePanelLayer(HIDDEN_ATTRIBUTE_PANEL, untilFound || plain);
+  const refs = useMergedRefs<HTMLDivElement>(
+    panelRef,
+    untilFound ? untilFoundRef : undefined,
+    layer.ref,
+  );
 
   const element = useRender<ComponentPropsWithRef<"div">, TabsPanelState>({
     defaultElement: "div",
     render,
     state,
     className,
-    style: concealed ? (s) => ({ ...resolveStateValue(style, s), display: "none" }) : style,
+    style: plainHidden ? (s) => ({ ...resolveStateValue(style, s), display: "none" }) : style,
     children: (s) => layer.provide(resolveStateValue(children, s)),
     // `tabIndex` defaults to 0 (APG: the panel is a tab stop) and passes through.
     props: { tabIndex: 0, ...rest },
@@ -231,10 +213,9 @@ function PanelElement({
       "data-orientation": ctx.orientation,
       "data-disabled": dataAttr(ctx.disabled),
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
-      hidden: untilFound ? !selected : concealed || undefined,
-      [CONCEALED]: concealed ? "" : undefined,
+      hidden: untilFound ? !selected : plainHidden || undefined,
     },
-    ref: untilFound ? untilFoundRefs : undefined,
+    ref: refs,
   });
 
   return useTransitionBoundary(

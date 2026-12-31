@@ -26,22 +26,28 @@ import { Tree } from "../tree/index.js";
 import { Tabs } from "./index.js";
 
 let select!: (value: string) => void;
+/** The Tabs is in a form, and hides its panels the plain way (design 5.4). */
+let inForm = false;
+beforeEach(() => void (inForm = false));
 function App({ children }: { children: ReactNode }) {
   const [value, setValue] = useState("a");
   select = setValue;
+  const tabs = (
+    <Tabs.Root value={value} valueChangeAction={(next) => setValue(next)}>
+      <Tabs.List aria-label="t">
+        <Tabs.Tab value="a">A</Tabs.Tab>
+        <Tabs.Tab value="b">B</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="a" data-testid="panel">
+        {children}
+      </Tabs.Panel>
+      <Tabs.Panel value="b">b</Tabs.Panel>
+    </Tabs.Root>
+  );
   return (
     <>
       <button data-testid="outside">outside</button>
-      <Tabs.Root value={value} valueChangeAction={(next) => setValue(next)}>
-        <Tabs.List aria-label="t">
-          <Tabs.Tab value="a">A</Tabs.Tab>
-          <Tabs.Tab value="b">B</Tabs.Tab>
-        </Tabs.List>
-        <Tabs.Panel value="a" data-testid="panel">
-          {children}
-        </Tabs.Panel>
-        <Tabs.Panel value="b">b</Tabs.Panel>
-      </Tabs.Root>
+      {inForm ? <form>{tabs}</form> : tabs}
     </>
   );
 }
@@ -247,7 +253,8 @@ const say = (name: string) => (value: unknown) => void calls.push(`${name} ${Str
 beforeEach(() => void (calls.length = 0));
 afterEach(() => mouse.releaseHeld());
 
-describe("a part comes back as it was left", () => {
+describe.each([false, true])("a part comes back as it was left (in a form: %s)", (form) => {
+  beforeEach(() => void (inForm = form));
   it.each(Object.keys(parts))("%s: values, active item and tab stops", async (name) => {
     const [ui, act] = parts[name]!;
     render(<App>{ui}</App>);
@@ -263,116 +270,121 @@ describe("a part comes back as it was left", () => {
   });
 });
 
-describe("a gesture open at the switch ends on its last value", () => {
-  const range = () => panel().querySelector<HTMLInputElement>("input[type=range]")!;
-  const slider = (
-    <Slider.Root
-      defaultValue={50}
-      valueChangeAction={say("step")}
-      valueCommitAction={say("commit")}
-      data-testid="slider"
-    >
-      <Slider.Track
-        data-testid="track"
-        style={{ width: 200, height: 20, position: "relative", margin: 20 }}
+describe.each([false])(
+  "a gesture open at the switch ends on its last value (in a form: %s)",
+  (form) => {
+    beforeEach(() => void (inForm = form));
+    const range = () => panel().querySelector<HTMLInputElement>("input[type=range]")!;
+    const slider = (
+      <Slider.Root
+        defaultValue={50}
+        valueChangeAction={say("step")}
+        valueCommitAction={say("commit")}
+        data-testid="slider"
       >
-        <Slider.Thumb aria-label="Volume" />
-      </Slider.Track>
-    </Slider.Root>
-  );
-  const drag = async () => {
-    const at = centre(el("track"));
-    await mouse.down(at.x, at.y);
-    await mouse.move(at.x + 30, at.y);
-    await expect.poll(() => range().value).toBe("65");
-    expect(el("slider")).toHaveAttribute("data-dragging");
-  };
-
-  it("a Slider drag: one commit, and the late release changes nothing", async () => {
-    render(<App>{slider}</App>);
-    await drag();
-    await away();
-    expect(calls).toEqual(["step 65", "commit 65"]);
-    expect(el("slider")).not.toHaveAttribute("data-dragging");
-    await mouse.up(5, 5);
-    await back();
-    expect(range().value).toBe("65");
-    expect(calls).toEqual(["step 65", "commit 65"]);
-    // The next drag works.
-    const at = centre(el("track"));
-    await mouse.down(at.x - 30, at.y);
-    await mouse.up(at.x - 30, at.y);
-    await expect.poll(() => calls.at(-1)).toBe("commit 35");
-  });
-
-  it("a Slider drag on a value `validate` refuses: not saved, and told on return", async () => {
-    render(
-      <App>
-        <Field.Root name="v" validate={(value) => (Number(value) > 60 ? "Too loud" : null)}>
-          {slider}
-          <Field.Error data-testid="error" />
-        </Field.Root>
-      </App>,
-    );
-    await drag();
-    await away();
-    await back();
-    expect(calls).toEqual(["step 65"]);
-    expect(range().value).toBe("65");
-    expect(el("slider")).toHaveAttribute("data-unsaved");
-    expect(el("error")).toHaveTextContent("Too loud");
-  });
-
-  it("a held step button of a NumberField: one commit, no more steps", async () => {
-    render(
-      <App>
-        <NumberField.Root
-          defaultValue={5}
-          valueChangeAction={say("step")}
-          valueCommitAction={say("commit")}
+        <Slider.Track
+          data-testid="track"
+          style={{ width: 200, height: 20, position: "relative", margin: 20 }}
         >
-          <NumberField.Input aria-label="n" data-testid="n" />
-          <NumberField.Increment data-testid="inc">+</NumberField.Increment>
-        </NumberField.Root>
-      </App>,
+          <Slider.Thumb aria-label="Volume" />
+        </Slider.Track>
+      </Slider.Root>
     );
-    const at = centre(el("inc"));
-    await mouse.down(at.x, at.y);
-    await expect.poll(() => calls.length).toBeGreaterThan(1);
-    await away();
-    const ended = [...calls];
-    expect(ended.at(-1)).toBe(ended.at(-2)!.replace("step", "commit"));
-    await sleep(500);
-    await mouse.up(5, 5);
-    await back();
-    expect(calls).toEqual(ended);
-    expect(el("n").value).toBe(ended.at(-1)!.slice("commit ".length));
-    const next = centre(el("inc"));
-    await mouse.click(next.x, next.y);
-    await expect.poll(() => calls.length).toBe(ended.length + 2);
-  });
+    const drag = async () => {
+      const at = centre(el("track"));
+      await mouse.down(at.x, at.y);
+      await mouse.move(at.x + 30, at.y);
+      await expect.poll(() => range().value).toBe("65");
+      expect(el("slider")).toHaveAttribute("data-dragging");
+    };
 
-  it("typed text with the focus in it is saved by the blur, as on any other way out", async () => {
-    render(
-      <App>
-        <TextField aria-label="t" data-testid="t" valueCommitAction={say("text")} />
-        <NumberField.Root valueCommitAction={say("number")}>
-          <NumberField.Input aria-label="n" data-testid="n" />
-        </NumberField.Root>
-      </App>,
-    );
-    await userEvent.fill(el("t"), "typed");
-    await away();
-    await expect.poll(() => calls).toEqual(["text typed"]);
-    await back();
-    expect(el("t").value).toBe("typed");
-    await userEvent.fill(el("n"), "8");
-    await away();
-    await expect.poll(() => calls).toEqual(["text typed", "number 8"]);
-  });
-});
+    it("a Slider drag: one commit, and the late release changes nothing", async () => {
+      render(<App>{slider}</App>);
+      await drag();
+      await away();
+      expect(calls).toEqual(["step 65", "commit 65"]);
+      expect(el("slider")).not.toHaveAttribute("data-dragging");
+      await mouse.up(5, 5);
+      await back();
+      expect(range().value).toBe("65");
+      expect(calls).toEqual(["step 65", "commit 65"]);
+      // The next drag works.
+      const at = centre(el("track"));
+      await mouse.down(at.x - 30, at.y);
+      await mouse.up(at.x - 30, at.y);
+      await expect.poll(() => calls.at(-1)).toBe("commit 35");
+    });
 
-describe("what was open or waiting", () => {
+    it("a Slider drag on a value `validate` refuses: not saved, and told on return", async () => {
+      render(
+        <App>
+          <Field.Root name="v" validate={(value) => (Number(value) > 60 ? "Too loud" : null)}>
+            {slider}
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </App>,
+      );
+      await drag();
+      await away();
+      await back();
+      expect(calls).toEqual(["step 65"]);
+      expect(range().value).toBe("65");
+      expect(el("slider")).toHaveAttribute("data-unsaved");
+      expect(el("error")).toHaveTextContent("Too loud");
+    });
+
+    it("a held step button of a NumberField: one commit, no more steps", async () => {
+      render(
+        <App>
+          <NumberField.Root
+            defaultValue={5}
+            valueChangeAction={say("step")}
+            valueCommitAction={say("commit")}
+          >
+            <NumberField.Input aria-label="n" data-testid="n" />
+            <NumberField.Increment data-testid="inc">+</NumberField.Increment>
+          </NumberField.Root>
+        </App>,
+      );
+      const at = centre(el("inc"));
+      await mouse.down(at.x, at.y);
+      await expect.poll(() => calls.length).toBeGreaterThan(1);
+      await away();
+      const ended = [...calls];
+      expect(ended.at(-1)).toBe(ended.at(-2)!.replace("step", "commit"));
+      await sleep(500);
+      await mouse.up(5, 5);
+      await back();
+      expect(calls).toEqual(ended);
+      expect(el("n").value).toBe(ended.at(-1)!.slice("commit ".length));
+      const next = centre(el("inc"));
+      await mouse.click(next.x, next.y);
+      await expect.poll(() => calls.length).toBe(ended.length + 2);
+    });
+
+    it("typed text with the focus in it is saved by the blur, as on any other way out", async () => {
+      render(
+        <App>
+          <TextField aria-label="t" data-testid="t" valueCommitAction={say("text")} />
+          <NumberField.Root valueCommitAction={say("number")}>
+            <NumberField.Input aria-label="n" data-testid="n" />
+          </NumberField.Root>
+        </App>,
+      );
+      await userEvent.fill(el("t"), "typed");
+      await away();
+      await expect.poll(() => calls).toEqual(["text typed"]);
+      await back();
+      expect(el("t").value).toBe("typed");
+      await userEvent.fill(el("n"), "8");
+      await away();
+      await expect.poll(() => calls).toEqual(["text typed", "number 8"]);
+    });
+  },
+);
+
+describe.each([false, true])("what was open (in a form: %s)", (form) => {
+  beforeEach(() => void (inForm = form));
   it("a Combobox keeps the typed text and comes back closed", async () => {
     render(
       <App>
@@ -395,7 +407,8 @@ describe("what was open or waiting", () => {
     await away();
     await back();
     expect(document.querySelector(":popover-open")).toBeNull();
-    expect(el("cb").value).toBe("2");
+    // In a form its effects run, so the blur ends the search as on screen.
+    expect(el("cb").value).toBe(form ? "" : "2");
     expect(el("cb")).toHaveAttribute("aria-expanded", "false");
     expect(el("cb")).not.toHaveAttribute("aria-activedescendant");
     await userEvent.click(el("cb"));
@@ -421,7 +434,9 @@ describe("what was open or waiting", () => {
     expect(el("o").value).toBe("12");
     expect(el("otp").querySelector("[data-active]")).toBeNull();
   });
+});
 
+describe("what was waiting", () => {
   it.each(["the pointer over it", "the focus in it"])(
     "a toast paused by %s: it waits while hidden, and its time runs on return",
     async (how) => {
@@ -458,40 +473,51 @@ describe("what was open or waiting", () => {
 });
 
 describe("view transitions", () => {
-  const form = (
-    <form data-testid="form">
-      <Tabs.Root defaultValue="a">
-        <Tabs.List aria-label="t">
-          <Tabs.Tab value="a">A</Tabs.Tab>
-          <Tabs.Tab value="b">B</Tabs.Tab>
-        </Tabs.List>
-        {["a", "b"].map((value) => (
-          <Tabs.Panel key={value} value={value} transition="auto" data-testid={`panel-${value}`}>
-            <input name={value} defaultValue="0" data-testid={`in-${value}`} />
-          </Tabs.Panel>
-        ))}
-      </Tabs.Root>
-      <button type="reset" data-testid="reset">
-        reset
-      </button>
-    </form>
+  const tabs = (
+    <Tabs.Root defaultValue="a">
+      <Tabs.List aria-label="t">
+        <Tabs.Tab value="a">A</Tabs.Tab>
+        <Tabs.Tab value="b">B</Tabs.Tab>
+      </Tabs.List>
+      {["a", "b"].map((value) => (
+        <Tabs.Panel key={value} value={value} transition="auto" data-testid={`panel-${value}`}>
+          <input name={value} defaultValue="0" data-testid={`in-${value}`} />
+        </Tabs.Panel>
+      ))}
+    </Tabs.Root>
   );
+  const form = <form data-testid="form">{tabs}</form>;
   const shown = (value: string) => el(`panel-${value}`)?.checkVisibility() ?? false;
 
-  it("a switch back to a kept panel starts one, as the first visit does", async () => {
-    const vt = spyViewTransitions();
-    render(form);
-    for (const [at, name] of ["B", "A", "B"].entries()) {
-      await userEvent.click(screen.getByRole("tab", { name }));
-      await expect.poll(() => shown(name.toLowerCase())).toBe(true);
-      expect(vt.transitions).toHaveLength(at + 1);
-      await vt.transitions[at]!.finished;
-    }
-    expect(errors.mock.calls.map((call: unknown[]) => call[0])).toEqual([]);
-  });
+  /** The pseudo-elements that animate, without the page's own. */
+  const animated = () =>
+    document
+      .getAnimations()
+      .map(({ effect }) => (effect as KeyframeEffect).pseudoElement ?? "")
+      .filter((pseudo) => pseudo.startsWith("::view-transition") && !pseudo.includes("(root)"))
+      .join(" ");
+
+  it.each([true, false])(
+    "a switch back to a kept panel starts one, as the first visit does (in a form: %s)",
+    async (inForm) => {
+      const vt = spyViewTransitions();
+      render(inForm ? form : tabs);
+      for (const [at, name] of ["B", "A", "B"].entries()) {
+        await userEvent.click(screen.getByRole("tab", { name }));
+        await expect.poll(() => shown(name.toLowerCase())).toBe(true);
+        expect(vt.transitions).toHaveLength(at + 1);
+        await vt.transitions[at]!.ready;
+        // The panel that goes, and the one that comes.
+        expect(animated()).toContain("::view-transition-old(");
+        expect(animated()).toContain("::view-transition-new(");
+        await vt.transitions[at]!.finished;
+      }
+      expect(errors.mock.calls.map((call: unknown[]) => call[0])).toEqual([]);
+    },
+  );
 
   it.each(["being prepared", "running"])(
-    "a reset while one is %s drops the hidden panel",
+    "a reset while one is %s: the hidden panel is at its default",
     async (when) => {
       const element = () => el<HTMLFormElement>("form");
       let posted: unknown = null;
@@ -509,7 +535,10 @@ describe("view transitions", () => {
       if (when === "running") await vt.transitions[0]!.ready;
       else await vt.transitions[0]!.updateCallbackDone;
       await reset();
-      expect(posted).toEqual([["b", "0"]]);
+      expect(posted).toEqual([
+        ["a", "0"],
+        ["b", "0"],
+      ]);
       await vt.transitions[0]!.finished.catch(() => {});
       expect(errors.mock.calls.map((call: unknown[]) => call[0])).toEqual([]);
     },

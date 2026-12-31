@@ -1,9 +1,7 @@
 "use client";
-import { use, useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { supportsUserInvalid } from "../internal/form/validity.js";
-import { holdInvalid } from "../internal/form/submit-gate.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
-import { ConcealedContext } from "../internal/unseen-content.js";
 import { useLatest } from "../internal/use-latest.js";
 import type { TabsContextValue } from "./tabs-context.js";
 import { panelValue } from "./tabs-ids.js";
@@ -40,13 +38,11 @@ function isFirstInvalid(control: Element): boolean {
 export function useRevealPanel(ctx: TabsContextValue): void {
   const { rootRef, deferred, optimistic, pending } = ctx;
   const latest = useLatest(ctx);
-  const concealed = use(ConcealedContext);
   const request = useRef<RevealInProgress | null>(null);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    // A Root in a concealed Panel acts as in a hidden one.
-    if (root === null || concealed) return;
+    if (root === null) return;
     const claim = (event: Event, done: (shown: boolean) => void, cause?: Event): boolean => {
       const { rootId, deferred, optimistic, select } = latest.current;
       const path = event.composedPath();
@@ -67,15 +63,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       // A submission attempt sets user validity before it validates; a script's `checkValidity()`
       // does not (field-form.md 2.5).
       if (supportsUserInvalid() && !control.matches(":user-invalid")) return;
-      const first = isFirstInvalid(control);
-      // The panel may be behind (design 5.9 point 4).
-      if (holdInvalid(control, first)) {
-        // Also for the browser, which logs an error for a control that it cannot focus.
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      if (!first) return;
+      if (!isFirstInvalid(control)) return;
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
       claim(event, (shown) => void (shown && control.reportValidity()), event);
     };
@@ -86,7 +74,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       root.removeEventListener("invalid", onInvalid, true);
       request.current = null;
     };
-  }, [rootRef, latest, concealed]);
+  }, [rootRef, latest]);
 
   useEffect(() => {
     const wanted = request.current;

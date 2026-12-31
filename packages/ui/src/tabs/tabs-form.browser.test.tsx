@@ -780,7 +780,6 @@ describe("`validate` of a Field in a hidden panel", () => {
       await settle(() => expect(document.activeElement).toBe(byId("extra")));
       expect(byId("extra-error").textContent).toBe("Fill this in");
       expect(posts).toEqual([]);
-      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
       await user.type(byId("extra"), "1");
       await go("A");
       await submit();
@@ -861,7 +860,6 @@ describe("`validate` of a Field in a hidden panel", () => {
         await retype("start", "3");
         await submit();
         await settle(() => expect(posts).toHaveLength(1));
-        expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
       },
     );
   });
@@ -1218,7 +1216,7 @@ describe("a reset of the form around the Tabs", () => {
   }
 
   it.each([undefined, true])(
-    "keepMounted=%s: no later microtask reads what a hidden panel held",
+    "keepMounted=%s: the hidden panels are at their defaults a microtask later",
     async (keepMounted) => {
       let setDefault!: (value: number) => void;
       function App() {
@@ -1257,6 +1255,8 @@ describe("a reset of the form around the Tabs", () => {
       await user.type(byId("b"), "!");
       const held = { vol: "11", controlled: "70", plain: "p!", b: "b!", seen: "" };
       expect(entries()).toEqual(held);
+      const fresh = { vol: "40", controlled: "70", plain: "p", b: "b", seen: "" };
+      const element = byId("plain");
 
       // Cancelled: nothing changes.
       const cancel = (event: Event) => event.preventDefault();
@@ -1268,22 +1268,20 @@ describe("a reset of the form around the Tabs", () => {
         form().reset();
         await Promise.resolve();
         await Promise.resolve();
-        const { vol, controlled, plain } = entries();
-        expect([undefined, "40"]).toContain(vol);
-        expect([undefined, "70"]).toContain(controlled);
-        expect([undefined, "p"]).toContain(plain);
+        expect(entries()).toEqual(fresh);
       });
-      const rest = { b: "b", seen: "" };
-      const fresh = { vol: "40", controlled: "70", plain: "p", ...rest };
-      await settle(() => expect(entries()).toEqual(keepMounted ? fresh : rest));
+      await sleep(50);
+      expect(entries()).toEqual(fresh);
       await go("A");
       expect(entries()).toEqual(fresh);
-      expect(byId("local").textContent).toBe("0");
+      // As on screen: nothing was mounted again.
+      expect(byId("plain")).toBe(element);
+      expect(byId("local").textContent).toBe("1");
     },
   );
 
   it.each(["validate", "required"])(
-    "a visited `keepMounted` panel is as before its first visit, and `%s` blocks again",
+    "a field in a hidden panel is empty again, and `%s` blocks",
     async (rule) => {
       const posts: Record<string, string>[] = [];
       const props = rule === "required" ? { required: true } : {};
@@ -1300,20 +1298,16 @@ describe("a reset of the form around the Tabs", () => {
         </Around>,
       );
       await user.type(byId("x"), "1");
-      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
       await go("B");
       expect(byId("x").validity.valid).toBe(true);
-      const before = byId("x");
       await act(async () => form().reset());
       await settle(() => {
-        expect(byId("x")).not.toBeNull();
-        expect(byId("x")).not.toBe(before);
+        expect(byId("x").value).toBe("");
         expect(byId("x").validity.valid).toBe(false);
       });
       await submit();
       await settle(() => expect(document.activeElement).toBe(byId("x")));
       expect(byId("x-error").textContent).not.toBe("");
-      expect(document.querySelector("[data-fsui-unseen]")).toBeNull();
       expect(posts).toEqual([]);
     },
   );
@@ -1332,9 +1326,9 @@ describe("a reset of the form around the Tabs", () => {
     await increase("vol");
     await go("B");
     await user.click(screen.getByRole("button", { name: "Reset" }));
-    await settle(() => expect(entries()).toEqual({}));
+    await settle(() => expect(entries()).toEqual({ vol: "10" }));
     await go("A");
-    expect(entries()).toEqual({ vol: "10" });
+    expect(slider("vol").value).toBe("10");
   });
 
   it.each(["<form action>", "Form.Root autoReset"])(
@@ -1382,7 +1376,7 @@ describe("a reset of the form around the Tabs", () => {
     },
   );
 
-  it("a form inside a panel resets nothing outside; nested Tabs reset their own hidden panels", async () => {
+  it("a form inside a panel resets nothing outside; Tabs in it reset their hidden panels", async () => {
     render(
       <Sections
         panels={{
@@ -1405,21 +1399,23 @@ describe("a reset of the form around the Tabs", () => {
     await increase("inside");
     await go("B2");
     await user.click(screen.getByRole("button", { name: "Reset" }));
-    await settle(() => expect(slider("inside")).toBeNull());
+    await settle(() => expect(slider("inside").value).toBe("10"));
     expect(slider("outside").value).toBe("11");
   });
 
-  it("an action pending in a dropped panel reports its failure", async () => {
+  it("an action pending in a hidden panel reports its failure after a reset", async () => {
     const answer = deferred();
     const errors = errorProbe();
     const failure = new Error("offline");
+    // The reset is a change too, with an action of its own.
+    const action = vi.fn(async () => {}).mockImplementationOnce(() => answer.promise);
     silenceErrors();
     render(
       <ErrorWatch probe={errors}>
         <Around>
           <Sections
             panels={{
-              A: <Checkbox aria-label="x" checkedChangeAction={() => answer.promise} />,
+              A: <Checkbox aria-label="x" checkedChangeAction={action} />,
               B: "b",
             }}
           />

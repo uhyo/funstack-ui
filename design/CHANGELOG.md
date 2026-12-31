@@ -27859,3 +27859,32 @@ User decision, after the second review of the held submission. Changed: `compone
   existing `tabs-form` rows for `validate`, server errors and nested Tabs, now with live Fields; the reset rows
   rewritten (the field is at its default, the panel is not dropped); author CSS over `hidden` checked in every frame;
   the same Tabs with and without a form around it differ only as 5.4 point 5 says; the gesture rows inside a form.
+
+## 2026-12-31: Tabs in a form, as built
+
+Built to `components/tabs.md` 5.4; no rule changed. Notes on the implementation:
+
+- **The panel layer** (`usePanelLayer`) wrapped its children in a Provider only while enabled. With an answer that can
+  change (a native form is found after the first render; a Tabs without a form after its hydration) that would have
+  mounted the content again, against 5.4 point 2. The Provider is always there now, with the enclosing layer's gate as
+  its value while not enabled.
+- **`display: none !important`** is written by the Panel's layout effect; a plain `display: none` is in the `style` too,
+  so that the server HTML and the layout effects of the content find the panel hidden.
+- **Kept in the Field, for content under an `<Activity>`**, each pinned by rows (`field-activity.test.tsx`,
+  `kept-panel.browser.test.tsx`): the custom validity stays at a hide (an insertion effect clears it at the unmount), an
+  edit pending at the hide is forgotten, a gesture that ends at the hide is checked and its message shown on return, and
+  a refusal message (`keepDraft`) is withheld while the control is hidden and there again with it.
+- **On the server**, with the app's `<Suspense>` around the Tabs and a panel that loads, the visible tab is in the
+  stream, in a hidden piece that React puts in place later; the user sees the fallback until then.
+- Rows: `form-around.browser.test.tsx` (what is posted, what blocks, which Tabs, what goes on in a hidden panel, hidden
+  for the user), `tabs-server.browser.test.tsx` (HTML, hydration, streaming), `kept-panel.browser.test.tsx` (in a form
+  and not). `submit-gate.browser.test.tsx`, `submit-gate.test.ts` and `use-hidden-slot.test.tsx` are gone.
+
+**Breaking, for the release notes** (with the entry on `Tabs.Panel` without `keepMounted`):
+
+- **A `keepMounted` panel is in the server HTML**, hidden, for every Tabs. Before, only the selected panel and
+  `"until-found"` panels were. A panel that loads data on the server now holds the page until the data is there: give
+  its content a `<Suspense>`.
+- **In a form around the Tabs, hidden panels stay active.** They are hidden with the `hidden` attribute and not with
+  `<Activity>`: they render with every update, and their effects go on. Their fields are submitted, validated and reset
+  as if they were on screen. Before, a panel without `keepMounted` was unmounted.

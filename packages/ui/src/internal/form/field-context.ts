@@ -191,11 +191,6 @@ export interface FormContextValue {
    */
   readonly refreshFields: (source: FormFieldRegistration | null, edit: boolean) => void;
   /**
-   * For a Field that an `<Activity>` hides, which is not registered: `listener` is called where the
-   * registered Fields are refreshed. Returns the function that ends it.
-   */
-  readonly watchFields: (listener: (edit: boolean) => void) => () => void;
-  /**
    * Whether `data` differs from what the newest submission sent, or from what the form held when it
    * mounted with errors: they are not about these values (design 3.4).
    */
@@ -226,12 +221,6 @@ export const FormContext = createContext<FormContextValue | null>(null);
  * (`<Form.Root render={<Dialog.Form />}>`) and renders no second `Form.Root`. A context of its own: an inline `action` must not re-render the Fields.
  */
 export const FormActionContext = createContext<((formData: FormData) => unknown) | null>(null);
-
-/**
- * `true` while a submission of the enclosing `Form.Root` waits for hidden Tabs panels (tabs.md
- * 5.9): pending for the user, and not yet a submission. `useFormStatus` does not have it.
- */
-export const FormHeldContext = createContext(false);
 
 /** The five state attributes every Field part renders (design 6.1). */
 export function fieldDataAttributes(state: FieldState) {

@@ -1,17 +1,40 @@
-// What a form around a Tabs posts from its hidden panels (tabs.md 5.9): what the page showed at the
-// press, in the task of the press. Real scheduling: `act` would hide a late render.
+// A form around a Tabs: its hidden panels render with the page (tabs.md 5.4), so a submission posts
+// what the page shows, in the press. Real scheduling: `act` would hide a late render.
 import { render, screen } from "@testing-library/react";
-import { Component, useActionState, useEffect, useState } from "react";
+import {
+  Component,
+  StrictMode,
+  Suspense,
+  startTransition,
+  use,
+  useActionState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPortal } from "react-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveActEnvironment, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { onCleanup } from "../__tests__/cleanups.js";
+import { deferred } from "../__tests__/helpers.js";
+import { Button } from "../button/index.js";
+import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
+import { Popover } from "../popover/index.js";
+import { createToastManager, Toast } from "../toast/index.js";
 import { Tabs } from "./index.js";
+import type { TabsPanelProps } from "./index.js";
 
 beforeEach(() => leaveActEnvironment());
+// Closes the browser's validation bubble: Firefox keeps it when its control is gone, and it takes
+// the clicks of the next rows.
+afterEach(() => (document.activeElement as HTMLElement | null)?.blur());
 
 type Post = Record<string, string>;
 let posts: Post[] = [];
@@ -37,9 +60,11 @@ function Slow({ ms }: { ms: number }) {
 
 function Sections({
   a,
+  keepMounted,
   children,
 }: {
   a: ReactNode;
+  keepMounted?: TabsPanelProps["keepMounted"];
   children?: ReactNode | ((pending: boolean) => ReactNode);
 }) {
   return (
@@ -50,7 +75,9 @@ function Sections({
             <Tabs.Tab value="A">A</Tabs.Tab>
             <Tabs.Tab value="B">B</Tabs.Tab>
           </Tabs.List>
-          <Tabs.Panel value="A">{a}</Tabs.Panel>
+          <Tabs.Panel value="A" keepMounted={keepMounted} data-testid="panel-A">
+            {a}
+          </Tabs.Panel>
           <Tabs.Panel value="B">
             <input name="b" data-testid="b" defaultValue="b" />
             {typeof children === "function" ? children(pending) : children}
@@ -275,6 +302,758 @@ describe("the page changes right after the submission: what it showed is posted,
     await sleep(200);
     expect(posts).toEqual([record(1), record(2)]);
   });
+});
+
+/** Renders in a task of its own, and returns in the microtask after the first commit. */
+async function mount(ui: ReactNode) {
+  let start!: () => void;
+  function Later() {
+    const [on, setOn] = useState(false);
+    start = () => setOn(true);
+    return on && ui;
+  }
+  const result = render(<Later />);
+  const committed = new Promise<void>((resolve) => {
+    const observer = new MutationObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  start();
+  await committed;
+  return result;
+}
+
+type FormKind = "<form onSubmit>" | "<form action>" | "Form.Root" | "useActionState";
+function InForm({ kind, children }: { kind: FormKind; children: ReactNode }) {
+  const [, action] = useActionState((_: null, data: FormData) => (post(data), null), null);
+  if (kind === "Form.Root") {
+    return (
+      <Form.Root action={post} autoReset={false}>
+        {children}
+      </Form.Root>
+    );
+  }
+  if (kind === "<form onSubmit>") {
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          post(new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter));
+        }}
+      >
+        {children}
+      </form>
+    );
+  }
+  return <form action={kind === "useActionState" ? action : post}>{children}</form>;
+}
+const kinds: FormKind[] = ["<form onSubmit>", "<form action>", "Form.Root", "useActionState"];
+
+/** Record "1" or "2", with the fields of hidden panel A made from it. */
+let show: (id: string) => void;
+function Record({
+  kind = "<form onSubmit>",
+  field = (id: string): ReactNode => <input name="a" data-testid="a" value={`a${id}`} readOnly />,
+  keepMounted = true,
+  b,
+}: {
+  kind?: FormKind;
+  field?: (id: string) => ReactNode;
+  keepMounted?: TabsPanelProps["keepMounted"];
+  b?: ReactNode;
+}) {
+  const [id, writeId] = useState("1");
+  show = writeId;
+  return (
+    <InForm kind={kind}>
+      <input type="hidden" name="id" value={id} />
+      <Sections a={field(id)} keepMounted={keepMounted}>
+        {b}
+      </Sections>
+      {save}
+    </InForm>
+  );
+}
+const onScreen = (id: string) =>
+  expect
+    .poll(() => document.querySelector<HTMLInputElement>("[name=id]")!.value, { interval: 1 })
+    .toBe(id);
+const posted = (...expected: Post[]) => expect.poll(() => posts).toEqual(expected);
+const clickSave = () => user.click(screen.getByRole("button", { name: "Save" }));
+
+describe.each(kinds)("%s", (kind) => {
+  it("another record, saved at once: every field is of that record", async () => {
+    render(<Record kind={kind} />);
+    show("2");
+    await onScreen("2");
+    pressSave();
+    await posted({ id: "2", a: "a2", b: "b" });
+  });
+
+  it("while the user goes on typing", async () => {
+    let type!: (text: string) => void;
+    function App() {
+      const [text, setText] = useState("");
+      type = setText;
+      return (
+        <InForm kind={kind}>
+          <Sections
+            keepMounted
+            a={
+              <>
+                <input name="a" value={`a${text}`} readOnly />
+                <Slow ms={40} />
+              </>
+            }
+          >
+            <input name="text" value={text} readOnly />
+          </Sections>
+          {save}
+        </InForm>
+      );
+    }
+    render(<App />);
+    let text = "";
+    const typing = setInterval(() => type((text += "x")), 50);
+    onCleanup(() => clearInterval(typing));
+    await sleep(180);
+    pressSave();
+    await expect.poll(() => posts.length).toBe(1);
+    // Both are of one moment.
+    expect(posts[0]!["text"]).not.toBe("");
+    expect(posts[0]!["a"]).toBe(`a${posts[0]!["text"]}`);
+  });
+
+  it("the fields of a `keepMounted` panel are there with the first commit", async () => {
+    await mount(<Record kind={kind} />);
+    pressSave();
+    await posted({ id: "1", a: "a1", b: "b" });
+  });
+
+  it("a value from an external store", async () => {
+    let value = "old";
+    const listeners = new Set<() => void>();
+    const subscribe = (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    function Store() {
+      return (
+        <input name="a" value={useSyncExternalStore(subscribe, () => value)} required readOnly />
+      );
+    }
+    // Rendered by nothing above it when the store changes.
+    const field = <Store />;
+    render(<Record kind={kind} field={() => field} />);
+    await sleep(50);
+    value = "new";
+    for (const listener of listeners) listener();
+    await clickSave();
+    await posted({ id: "1", a: "new", b: "b" });
+  });
+});
+
+describe("what blocks", () => {
+  const a = (id: string, before: string, after: string) => (
+    <input
+      name="a"
+      data-testid="a"
+      required
+      value={id === "1" ? before : after}
+      onChange={() => {}}
+    />
+  );
+  const attempts: [string, () => unknown][] = [
+    ["a click", clickSave],
+    ["Enter", () => user.keyboard("{Enter}")],
+    ["requestSubmit()", () => form().requestSubmit()],
+  ];
+
+  it.each(attempts)("%s: not the value of the previous record", async (_, attempt) => {
+    render(<Record field={(id) => a(id, "", "a2")} />);
+    await user.click(byId("b"));
+    show("2");
+    await onScreen("2");
+    await attempt();
+    await posted({ id: "2", a: "a2", b: "b" });
+    expect(selected("B")).toBe(true);
+  });
+
+  it.each(attempts)("%s: the value of this one, and its tab opens", async (_, attempt) => {
+    render(<Record field={(id) => a(id, "a1", "")} />);
+    await user.click(byId("b"));
+    show("2");
+    await onScreen("2");
+    await attempt();
+    await expect.poll(() => document.activeElement).toBe(byId("a"));
+    expect(selected("A")).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it("an empty `required` field, pressed in the task of the first commit", async () => {
+    await mount(<Record field={(id) => a(id, "", "")} />);
+    pressSave();
+    await expect.poll(() => document.activeElement).toBe(byId("a"));
+    expect(selected("A")).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it.each(["<form onSubmit>", "Form.Root"] as const)(
+    "%s: `validate` for the value of this record, as on screen",
+    async (kind) => {
+      const field = (id: string) => (
+        <Field.Root name="a" validate={(value) => (value === "a2" ? "Not this one" : null)}>
+          <Field.Control data-testid="a" value={`a${id}`} onChange={() => {}} />
+          <Field.Error data-testid="a-error" />
+        </Field.Root>
+      );
+      render(<Record kind={kind} field={field} />);
+      show("2");
+      await onScreen("2");
+      await clickSave();
+      await expect.poll(() => selected("A")).toBe(true);
+      await expect.poll(() => byId("a-error")?.textContent).toBe("Not this one");
+      expect(posts).toEqual([]);
+    },
+  );
+
+  it("`validate` of a panel that was never shown, pressed in the task of the first commit", async () => {
+    await mount(
+      <Record
+        field={() => (
+          <Field.Root name="a" validate={(value) => (value === "" ? "Fill this in" : null)}>
+            <Field.Control data-testid="a" />
+            <Field.Error data-testid="a-error" />
+          </Field.Root>
+        )}
+      />,
+    );
+    pressSave();
+    await expect.poll(() => byId("a-error")?.textContent).toBe("Fill this in");
+    expect(selected("A")).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it("the panel is refused: nothing is posted, and the error on screen has its message", async () => {
+    const required = (name: string) => (
+      <Field.Root name={name}>
+        <Field.Control data-testid={name} required />
+        <Field.Error data-testid={`${name}-error`} />
+      </Field.Root>
+    );
+    render(
+      <InForm kind="<form onSubmit>">
+        <Tabs.Root
+          defaultValue="B"
+          valueChangeAction={async (_, details) => details.reject()}
+          data-testid="root"
+        >
+          <Tabs.List aria-label="t">
+            <Tabs.Tab value="A">A</Tabs.Tab>
+            <Tabs.Tab value="B">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="A" keepMounted>
+            <Tabs.Root defaultValue="A1">
+              <Tabs.List aria-label="inner">
+                <Tabs.Tab value="A1">A1</Tabs.Tab>
+                <Tabs.Tab value="A2">A2</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="A1">1</Tabs.Panel>
+              <Tabs.Panel value="A2" keepMounted>
+                {required("a")}
+              </Tabs.Panel>
+            </Tabs.Root>
+          </Tabs.Panel>
+          <Tabs.Panel value="B">{required("b")}</Tabs.Panel>
+        </Tabs.Root>
+        {save}
+      </InForm>,
+    );
+    await expect.poll(() => byId("a")).not.toBeNull();
+    await sleep(100);
+    await clickSave();
+    await expect.poll(() => byId("b-error").textContent).not.toBe("");
+    await sleep(200);
+    expect(posts).toEqual([]);
+    // 5.5 point 5: nothing more happens for an `invalid` event.
+    expect(byId("a").contains(document.activeElement)).toBe(false);
+    // The Tabs inside answers for itself (5.5 point 4): its own tab is ready for the next time.
+    expect(selected("B")).toBe(true);
+    const inner = screen.getByRole("tab", { name: "A2", hidden: true });
+    expect(inner.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("the `invalid` events: one for the attempt, one for the report on screen", async () => {
+    const heard = vi.fn();
+    render(
+      <Record
+        field={() => (
+          <Field.Root name="a">
+            <Field.Control data-testid="a" required onInvalid={heard} />
+          </Field.Root>
+        )}
+      />,
+    );
+    await clickSave();
+    await expect.poll(() => document.activeElement).toBe(byId("a"));
+    await sleep(50);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("which Tabs", () => {
+  const shown = (id: string) => byId(id).checkVisibility();
+  /** Hidden by the `hidden` attribute; `false` for an `<Activity>`. */
+  const plain = (id: string) => {
+    expect(shown(id)).toBe(false);
+    return byId(id).closest("[role=tabpanel][hidden]") !== null;
+  };
+  const input = (id: string) => <input name={id} data-testid={id} defaultValue={id} />;
+
+  it("one without a form, one with a form in its panel, and the Tabs in that form", async () => {
+    render(
+      <Tabs.Root defaultValue="1">
+        <Tabs.Panel value="1">
+          <Native>
+            <Sections a={input("inner")} keepMounted />
+            {save}
+          </Native>
+        </Tabs.Panel>
+        <Tabs.Panel value="2" keepMounted>
+          {input("outer")}
+        </Tabs.Panel>
+      </Tabs.Root>,
+    );
+    await expect.poll(() => byId("outer")).not.toBeNull();
+    expect(plain("outer")).toBe(false);
+    expect(plain("inner")).toBe(true);
+    pressSave();
+    expect(posts).toEqual([{ inner: "inner", b: "b" }]);
+  });
+
+  it("Tabs in a hidden panel, and in the visible one", async () => {
+    const inner = (id: string) => (
+      <Tabs.Root defaultValue="x">
+        <Tabs.Panel value="x">{input(`${id}1`)}</Tabs.Panel>
+        <Tabs.Panel value="y" keepMounted>
+          {input(`${id}2`)}
+        </Tabs.Panel>
+      </Tabs.Root>
+    );
+    render(
+      <Native>
+        <Sections a={inner("p")} keepMounted>
+          {inner("q")}
+        </Sections>
+        {save}
+      </Native>,
+    );
+    for (const id of ["p1", "p2", "q2"]) expect(plain(id)).toBe(true);
+    pressSave();
+    expect(posts).toEqual([{ p1: "p1", p2: "p2", b: "b", q1: "q1", q2: "q2" }]);
+  });
+
+  it.each(["<form>", "Form.Root"])("one in a portal out of a %s", async (kind) => {
+    const target = document.body.appendChild(document.createElement("div"));
+    onCleanup(() => target.remove());
+    const children = (
+      <>
+        {createPortal(<Sections a={input("a")} keepMounted />, target)}
+        <input name="in" defaultValue="in" />
+        {save}
+      </>
+    );
+    render(
+      kind === "<form>" ? (
+        <Native>{children}</Native>
+      ) : (
+        <Form.Root action={post} autoReset={false}>
+          {children}
+        </Form.Root>
+      ),
+    );
+    await expect.poll(() => byId("a")).not.toBeNull();
+    expect(plain("a")).toBe(false);
+    pressSave();
+    await posted({ in: "in" });
+  });
+
+  it("one in a Dialog.Form", async () => {
+    render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Popup aria-label="d">
+          <Dialog.Form action={post} closeOnSettle={false}>
+            <Sections a={input("a")} keepMounted />
+            {save}
+          </Dialog.Form>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    await expect.poll(() => shown("b")).toBe(true);
+    expect(plain("a")).toBe(true);
+    pressSave();
+    await posted({ a: "a", b: "b" });
+  });
+
+  it("one in a shadow tree, with a form in it", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const container = host
+      .attachShadow({ mode: "open" })
+      .appendChild(document.createElement("div"));
+    const { unmount } = render(<Record />, { container });
+    onCleanup(() => host.remove());
+    onCleanup(unmount);
+    container.querySelector<HTMLElement>("button[type=submit]")!.click();
+    expect(posts).toEqual([{ id: "1", a: "a1", b: "b" }]);
+  });
+
+  it.each([false, true])(
+    "the form is found after the first render: nothing mounts twice (StrictMode: %s)",
+    async (strict) => {
+      const mounts: string[] = [];
+      function Mount({ id }: { id: string }) {
+        useState(() => void mounts.push(id));
+        return null;
+      }
+      const ui = (
+        <Native>
+          <Sections a={<Mount id="a" />} keepMounted>
+            <Mount id="b" />
+          </Sections>
+        </Native>
+      );
+      render(strict ? <StrictMode>{ui}</StrictMode> : ui);
+      await sleep(50);
+      expect(mounts.toSorted()).toEqual(strict ? ["a", "a", "b", "b"] : ["a", "b"]);
+    },
+  );
+});
+
+describe("what goes on in a hidden panel", () => {
+  it.each([true, false])("effects, in a form: %s", async (inForm) => {
+    const log: string[] = [];
+    function Effects() {
+      useEffect(() => {
+        log.push("on");
+        return () => void log.push("off");
+      }, []);
+      return a;
+    }
+    const tabs = <Sections a={<Effects />} />;
+    render(inForm ? <Native>{tabs}</Native> : tabs);
+    await visit();
+    expect(log).toEqual(inForm ? ["on"] : ["on", "off"]);
+  });
+
+  it.each(["Button", "useTransition"])(
+    "an action pending in it (%s) holds neither a submission nor the way back",
+    async (how) => {
+      const action = deferred();
+      onCleanup(() => action.resolve());
+      function Own() {
+        const [pending, start] = useTransition();
+        return (
+          <button type="button" data-testid="go" onClick={() => start(() => action.promise)}>
+            {String(pending)}
+          </button>
+        );
+      }
+      const button = (
+        <Button data-testid="go" action={() => action.promise}>
+          go
+        </Button>
+      );
+      render(
+        <Native>
+          <Sections
+            a={
+              <>
+                {a}
+                {how === "Button" ? button : <Own />}
+              </>
+            }
+          />
+          {save}
+        </Native>,
+      );
+      await visit();
+      // While it is hidden, as by a timer.
+      byId("go").click();
+      await sleep(50);
+      pressSave();
+      expect(posts).toEqual([{ a: "a", b: "b" }]);
+      tab("A").click();
+      await expect.poll(() => byId("a").checkVisibility()).toBe(true);
+    },
+  );
+
+  // The price (5.4): it is shown content for React.
+  describe("it loads something", () => {
+    function setup(where: "around the page" | "in the panel") {
+      const data = deferred<string>();
+      onCleanup(() => data.resolve("a2"));
+      const Loads = ({ id }: { id: string }) => (
+        <input name="a" data-testid="a" value={id === "1" ? "a1" : use(data.promise)} readOnly />
+      );
+      const field = (id: string) =>
+        where === "in the panel" ? (
+          <Suspense fallback={<p data-testid="inside">loading</p>}>
+            <Loads id={id} />
+          </Suspense>
+        ) : (
+          <Loads id={id} />
+        );
+      render(
+        <Suspense fallback={<p data-testid="outside">loading</p>}>
+          <Record field={field} />
+        </Suspense>,
+      );
+      return data;
+    }
+    const page = () => byId("b").checkVisibility();
+
+    it("in an ordinary update: the fallback around the page", async () => {
+      const data = setup("around the page");
+      show("2");
+      await expect.poll(() => byId("outside")).not.toBeNull();
+      expect(page()).toBe(false);
+      data.resolve("a2");
+      await expect.poll(page).toBe(true);
+      pressSave();
+      expect(posts).toEqual([{ id: "2", a: "a2", b: "b" }]);
+    });
+
+    it("in a transition: the page stays as it is, and so does what it posts", async () => {
+      const data = setup("around the page");
+      startTransition(() => show("2"));
+      await sleep(100);
+      expect(byId("outside")).toBeNull();
+      expect(page()).toBe(true);
+      pressSave();
+      data.resolve("a2");
+      await onScreen("2");
+      pressSave();
+      expect(posts).toEqual([
+        { id: "1", a: "a1", b: "b" },
+        { id: "2", a: "a2", b: "b" },
+      ]);
+    });
+
+    it("with a boundary in the panel: the page goes on", async () => {
+      const data = setup("in the panel");
+      show("2");
+      await onScreen("2");
+      expect(byId("inside").checkVisibility()).toBe(false);
+      expect(page()).toBe(true);
+      data.resolve("a2");
+      await expect.poll(() => byId("a").value).toBe("a2");
+      pressSave();
+      expect(posts).toEqual([{ id: "2", a: "a2", b: "b" }]);
+    });
+  });
+
+  // The limit of 5.4 point 5: a Viewport belongs outside the Tabs.
+  it("a toast in it runs out unseen", async () => {
+    const manager = createToastManager();
+    render(
+      <Native>
+        <Sections
+          a={
+            <>
+              {a}
+              <Toast.Viewport manager={manager}>
+                {({ toasts }) =>
+                  toasts.map((toast) => (
+                    <Toast.Root key={toast.id} toast={toast} data-testid="toast">
+                      <Toast.Title />
+                    </Toast.Root>
+                  ))
+                }
+              </Toast.Viewport>
+            </>
+          }
+        />
+      </Native>,
+    );
+    await visit();
+    manager.add({ title: "Saved", duration: 200 });
+    await expect.poll(() => byId("toast")).not.toBeNull();
+    expect(byId("toast").checkVisibility()).toBe(false);
+    await expect.poll(() => byId("toast")).toBeNull();
+  });
+});
+
+describe("hidden for the user", () => {
+  /** What is on screen in every frame, and at every change. */
+  function watch(ids: string[]) {
+    const seen = new Set<string>();
+    let on = true;
+    const look = () => seen.add(ids.filter((id) => byId(id)?.checkVisibility() === true).join(" "));
+    const frame = () => {
+      if (!on) return;
+      look();
+      requestAnimationFrame(frame);
+    };
+    frame();
+    const observer = new MutationObserver(look);
+    observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+    return () => {
+      on = false;
+      observer.disconnect();
+      return [...seen];
+    };
+  }
+
+  it.each(["block", "block !important"])(
+    "with author CSS of `display: %s`, from the first commit on",
+    async (css) => {
+      const stop = watch(["a"]);
+      render(
+        <>
+          <style>{`[role=tabpanel] { display: ${css}; }`}</style>
+          <Record />
+        </>,
+      );
+      show("2");
+      await onScreen("2");
+      await clickSave();
+      await sleep(50);
+      expect(stop()).toEqual([""]);
+      // Its own style again.
+      await user.click(tab("A"));
+      await expect.poll(() => byId("a").checkVisibility()).toBe(true);
+      expect(byId("panel-A").style.display).toBe("");
+      const later = watch(["a"]);
+      await user.click(tab("B"));
+      await expect.poll(() => byId("a").checkVisibility()).toBe(false);
+      await sleep(50);
+      expect(later().at(-1)).toBe("");
+      expect(later()).toHaveLength(2);
+    },
+  );
+
+  it("the panel's own `style` comes back with it", async () => {
+    render(
+      <Native>
+        <Tabs.Root defaultValue="B">
+          <Tabs.List aria-label="t">
+            <Tabs.Tab value="A">A</Tabs.Tab>
+            <Tabs.Tab value="B">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="A" keepMounted style={{ display: "flex" }} data-testid="panel-A" />
+          <Tabs.Panel value="B">b</Tabs.Panel>
+        </Tabs.Root>
+      </Native>,
+    );
+    for (let i = 0; i < 2; i++) {
+      expect(byId("panel-A").checkVisibility()).toBe(false);
+      expect(byId("panel-A").hidden).toBe(true);
+      await user.click(tab("A"));
+      await expect.poll(() => byId("panel-A").style.display).toBe("flex");
+      expect(byId("panel-A").hidden).toBe(false);
+      await user.click(tab("B"));
+      await expect.poll(() => byId("panel-A").style.display).toBe("none");
+    }
+  });
+
+  it("an effect in it cannot take the focus", async () => {
+    function Focus() {
+      const ref = useRef<HTMLInputElement>(null);
+      useLayoutEffect(() => ref.current!.focus(), []);
+      return <input name="a" ref={ref} />;
+    }
+    const focused = vi.fn();
+    document.addEventListener("focusin", focused);
+    onCleanup(() => document.removeEventListener("focusin", focused));
+    render(
+      <>
+        <style>{`[role=tabpanel] { display: block; }`}</style>
+        <Record field={() => <Focus />} />
+      </>,
+    );
+    await sleep(50);
+    expect(focused).not.toHaveBeenCalled();
+  });
+});
+
+describe("what is open in state in the hidden panel stays closed", () => {
+  const inside = {
+    "a Popover": (
+      <Popover.Root defaultOpen>
+        <Popover.Trigger>in</Popover.Trigger>
+        <Popover.Popup data-testid="in">
+          <Popover.Title>in</Popover.Title>
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+    "a modal Dialog": dialog(true),
+    "a non-modal Dialog": dialog(false),
+  };
+  function dialog(modal: boolean) {
+    return (
+      <Dialog.Root defaultOpen modal={modal}>
+        <Dialog.Trigger>in</Dialog.Trigger>
+        <Dialog.Popup data-testid="in">
+          <Dialog.Title>in</Dialog.Title>
+          <button type="button">ok</button>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+  }
+  const isOpen = (id: string) => byId(id).matches(":popover-open, dialog[open]");
+
+  it.each(Object.keys(inside) as (keyof typeof inside)[])(
+    "%s, with Save in a popover of the page",
+    async (kind) => {
+      render(
+        <InForm kind="<form onSubmit>">
+          <Tabs.Root defaultValue="A">
+            <Tabs.List aria-label="t">
+              <Tabs.Tab value="A">A</Tabs.Tab>
+              <Tabs.Tab value="B">B</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="A">
+              <input name="a" defaultValue="a" />
+              {inside[kind]}
+            </Tabs.Panel>
+            <Tabs.Panel value="B">b</Tabs.Panel>
+          </Tabs.Root>
+          <Popover.Root>
+            <Popover.Trigger data-testid="out-trigger">out</Popover.Trigger>
+            <Popover.Popup data-testid="out">
+              <Popover.Title>out</Popover.Title>
+              {save}
+            </Popover.Popup>
+          </Popover.Root>
+        </InForm>,
+      );
+      await expect.poll(() => isOpen("in")).toBe(true);
+      // Scripted: a modal Dialog makes the tabs inert.
+      tab("B").click();
+      await expect.poll(() => selected("B")).toBe(true);
+      await expect.poll(() => byId("in").checkVisibility()).toBe(false);
+      await user.click(byId("out-trigger"));
+      await expect.poll(() => isOpen("out")).toBe(true);
+      const toggles = vi.fn();
+      document.addEventListener("toggle", toggles, true);
+      await sleep(50);
+      toggles.mockClear();
+      await clickSave();
+      await posted({ a: "a" });
+      await sleep(200);
+      document.removeEventListener("toggle", toggles, true);
+      expect(toggles).not.toHaveBeenCalled();
+      expect(isOpen("out")).toBe(true);
+      expect(byId("out").contains(document.activeElement)).toBe(true);
+      // And it is open again with its tab.
+      await user.keyboard("{Escape}");
+      await expect.poll(() => isOpen("out")).toBe(false);
+      tab("A").click();
+      await expect.poll(() => isOpen("in")).toBe(true);
+    },
+  );
 });
 
 describe("a hidden panel throws for the next record", () => {

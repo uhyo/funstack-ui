@@ -7,6 +7,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { createSuspender, deferred, setupUser, flushTasks } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
 import { NumberField } from "../number-field/index.js";
 import { Slider } from "../slider/index.js";
 import { Tabs } from "./index.js";
@@ -82,33 +83,35 @@ describe("which panels are mounted", () => {
     expect(panel("c")).not.toBeVisible();
   });
 
-  it.each([undefined, true, false])("keepMounted %s: the server renders the selected one", (k) => {
-    const html = renderToString(<App panels={{ keepMounted: k }} />);
+  // The hidden fields are for a submission before the hydration (design 5.4 point 4).
+  it.each([undefined, true, false])("keepMounted %s: the server HTML", (keepMounted) => {
+    const html = renderToString(<App panels={{ keepMounted }} />);
     expect(html).toContain("input a");
-    expect(html).not.toContain("input b");
+    expect(html.includes("input b")).toBe(keepMounted === true);
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const [a, ...others] = page.querySelectorAll<HTMLElement>("[role=tabpanel]");
+    expect(a!.hasAttribute("hidden")).toBe(false);
+    expect(a!.style.display).toBe("");
+    expect(others.map((other) => [other.getAttribute("hidden"), other.style.display])).toEqual(
+      others.map(() => ["", "none"]),
+    );
   });
 
-  it("the internal marker of a Field that was never shown is not in the server HTML", async () => {
-    const app = (
-      <App panels={{ keepMounted: true }}>
-        {(value) => (
-          <Field.Root name={value}>
-            <Field.Control aria-label={`input ${value}`} />
-          </Field.Root>
-        )}
-      </App>
+  // Design 5.4 point 2: under a `Form.Root` the first render is right already.
+  it("in a Form.Root the fields of a hidden panel are there with the first commit", () => {
+    const seen: string[][] = [];
+    function Page() {
+      useLayoutEffect(() => {
+        seen.push([...document.querySelectorAll("form input")].map((el) => el.ariaLabel!));
+      }, []);
+      return <App panels={{ keepMounted: true }} />;
+    }
+    render(
+      <Form.Root action={() => {}}>
+        <Page />
+      </Form.Root>,
     );
-    expect(renderToString(app)).not.toContain("unseen");
-    // On the client: on the panels that were not shown, until they are.
-    render(app);
-    const marked = () =>
-      ["a", "b", "c"]
-        .filter((v) => panel(v)!.querySelector("[data-fsui-unseen]") !== null)
-        .join("");
-    expect(marked()).toBe("bc");
-    await setupUser().click(tab("b"));
-    await setupUser().click(tab("a"));
-    expect(marked()).toBe("c");
+    expect(seen).toEqual([["input a", "input b", "input c"]]);
   });
 
   it("a panel selected and left before it was on screen was not visited", async () => {
