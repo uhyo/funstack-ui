@@ -159,6 +159,18 @@ export function MenuItem({
         menu.root.popover.requestClose(event, "activate");
         return;
       }
+      // proto dev/gaps, gap 2: the menu closes at the activation; the action runs on.
+      if (closeOnActivate && (globalThis as { GAPS_MENU?: boolean }).GAPS_MENU !== false) {
+        const started = trigger.run(() =>
+          action === undefined ? undefined : callAction("Menu.Item", details, action),
+        );
+        if (!started) event.preventDefault();
+        else {
+          request.requested();
+          menu.root.popover.requestClose(event, "activate");
+        }
+        return;
+      }
       trigger.runActivation(
         event,
         () => (action === undefined ? undefined : callAction("Menu.Item", details, action)),

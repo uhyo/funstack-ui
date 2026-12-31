@@ -1,5 +1,7 @@
 "use client";
-import { Activity, use, useLayoutEffect } from "react";
+import { Activity, use, useLayoutEffect, useState } from "react";
+
+const GAPS_VISITED = (globalThis as { GAPS_VISITED?: boolean }).GAPS_VISITED !== false;
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { instanceTransitionType } from "../internal/transition-types.js";
@@ -97,8 +99,20 @@ export function TabsPanel(props: TabsPanelProps) {
   const { value, keepMounted = false } = props;
   const selected = ctx.deferred === value;
 
-  if (keepMounted === false) {
+  // proto dev/gaps: a panel that was shown stays mounted, hidden, unless `keepMounted={false}`
+  // is written out (`GAPS_VISITED`, the prototype's switch for the default).
+  const [visited, setVisited] = useState(selected);
+  if (selected && !visited) setVisited(true);
+  if (keepMounted === false && !(GAPS_VISITED && props.keepMounted === undefined)) {
     return selected ? <PanelElement {...props} ctx={ctx} selected untilFound={false} /> : null;
+  }
+  if (keepMounted === false) {
+    if (!selected && !visited) return null;
+    return (
+      <Activity mode={selected ? "visible" : "hidden"}>
+        <PanelElement {...props} ctx={ctx} selected={selected} untilFound={false} />
+      </Activity>
+    );
   }
   if (keepMounted === true) {
     // The mode only changes when `deferred` does, i.e. in the Root's transition or in the
