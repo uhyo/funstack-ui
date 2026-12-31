@@ -27832,6 +27832,10 @@ User decision, after the second review of the held submission. Changed: `compone
   under `Form.Root` (a native form's `keepMounted` fields would be missing from a submission before hydration, as they
   were before). Measured for a native form, `Form.Root` and no form: fields in the HTML and at every moment after,
   no hydration error, one effect run and cleanup in the panels of a Tabs without a form.
+  Confirmed by the product owner as a breaking change for every `keepMounted` Tabs. A `keepMounted` panel that suspends
+  on the server (`zz-formmode3`, a 400 ms request): no boundary holds the shell for 400 ms; the app's boundary around
+  the Tabs sends nothing of the visible tab until then; a boundary inside the panel sends the page at once and the field
+  later.
 - **Goes with the hold**: the gate and its hooks, `ConcealedContext` and `data-fsui-concealed`, the pending of a held
   submission in `Form.Root`, `Form.Submit` and `Dialog.Form`, the drop of hidden panels at a reset
   (`TabsPanelDropContext`).
