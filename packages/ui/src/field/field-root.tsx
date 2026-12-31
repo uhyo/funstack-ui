@@ -23,6 +23,7 @@ import { afterDispatch } from "../internal/after-dispatch.js";
 import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
+import { checkAtSubmission } from "../internal/form/submission-check.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
@@ -98,7 +99,7 @@ export interface FieldRootProps extends Omit<
    * form's `FormData`, so a cross-field rule can read the other field. Outside a form it receives the
    * same value, and a `FormData` with the entries of this field only. Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
-   * reset, on a submission attempt, and in every commit in which this prop changed identity, so
+   * reset, at a submission (on the values that are posted, whoever changed them), and in every commit in which this prop changed identity, so
    * a rule that reads outside state (a list that loads, a sibling value in React state) updates
    * on render. An inline function therefore re-runs on every render of the Field; wrap it in
    * `useCallback` to re-run only when its inputs change. Return a string
@@ -132,6 +133,8 @@ interface RefreshOptions {
   readonly dismiss?: boolean;
   /** After a form reset: the user-validity flag is clear again. */
   readonly reset?: boolean;
+  /** The form's data, if the caller has just read it. */
+  readonly formData?: FormData;
 }
 
 /** What `writeSlot` computed, for the mirror read that follows it. */
@@ -368,7 +371,7 @@ export function FieldRoot({
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
-      const formData = formDataOf(el, rootRef.current ?? registration.element);
+      const formData = options.formData ?? formDataOf(el, rootRef.current ?? registration.element);
       const custom =
         validate === undefined || readOnly
           ? NONE
@@ -562,6 +565,33 @@ export function FieldRoot({
       if (listenOutside) outside.removeEventListener("invalid", onInvalid, true);
     };
   }, [element, control, refresh, refreshAfterEdit, latest, errorCount]);
+
+  // `validate` judges the values that are posted, also those that changed with no event. Only the
+  // slot is written: the error shows when the refused submission's `invalid` event comes.
+  const validates = validate !== undefined;
+  useLayoutEffect(() => {
+    if (!validates || control === null) return;
+    const target = () => validityTarget(control);
+    const blocks = () =>
+      [target(), validityElementOf(control.element)].some(
+        (el) => el !== null && el.willValidate && !el.validity.valid,
+      );
+    return checkAtSubmission(control.element, {
+      form: () => target()?.form ?? null,
+      refuses: (formData) => {
+        if (blocks()) return false;
+        writeSlot({ formData });
+        return blocks();
+      },
+      beforeAttempt: (event, formData) => {
+        const { name, validate, readOnly } = latest.current;
+        if (validate === undefined || readOnly || target()?.validity.customError !== true) return;
+        const data = formData();
+        if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
+        refreshAfterEdit(event, false);
+      },
+    });
+  }, [validates, control, latest, writeSlot, refreshAfterEdit]);
 
   // The form owner's events: another field's edit re-runs `validate` (cross-field rules); a reset
   // clears the user-validity flag, re-read when the controls hold their reset values.
