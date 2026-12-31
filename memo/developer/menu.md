@@ -121,6 +121,7 @@ deterministic; it fails with the old count. 0/40 failures under CPU load; CI 390
 - Do not hide content with a pending `useTransition` / `useOptimistic` in an `<Activity>`: React
   does not reveal it before the action is over, and unmounting it hidden throws (#331). The kept
   content stays rendered (`keepContent`).
+  React-only repro and measurements: issue #343 (Chromium and Firefox; production build not tried).
 - Test traps: a sync `act(() => click)` with an async action leaves React suspended (use an async
   one); a browser row that fails with a pending promise makes every later row of the file fail;
   a press during a view transition only ends it, so wait for `viewTransitionFinished()`.

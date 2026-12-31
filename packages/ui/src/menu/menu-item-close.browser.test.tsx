@@ -8,8 +8,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { server, userEvent } from "vitest/browser";
 import { ActionErrorProvider } from "../action-error/index.js";
 import {
+  imageGenerated,
   leaveActEnvironment,
   quietPeriod,
+  spyViewTransitions,
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
@@ -153,6 +155,123 @@ describe.each(popups)("an item with a pending action (%s)", (_name, popup) => {
     await userEvent.click(el("archive"), { force: true });
     expect(action).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("the content kept in a closed menu", () => {
+  it.each(popups)(
+    "is out of reach: the focus, the accessibility tree, form data and ids (%s)",
+    async (_name, popup) => {
+      const save = deferred();
+      render(
+        <form data-testid="form">
+          <input data-testid="before" name="before" defaultValue="1" />
+          <RowMenu action={() => save.promise} popup={popup} />
+          <input data-testid="after" name="after" defaultValue="2" />
+        </form>,
+      );
+      await userEvent.click(el("trigger"));
+      await opened();
+      await viewTransitionFinished();
+      await userEvent.click(el("archive"));
+      await closed();
+      await viewTransitionFinished();
+      await vi.waitFor(() => expect(el("trigger")).toHaveFocus());
+      // Kept, but not rendered: not in the accessibility tree, not found by a search in the page.
+      expect(el("archive").getClientRects()).toHaveLength(0);
+      expect(el("archive").checkVisibility()).toBe(false);
+      expect(screen.queryByRole("menuitem")).toBeNull();
+      const { find } = window as unknown as { find: (text: string) => boolean };
+      expect(find.call(window, "Actions")).toBe(true);
+      getSelection()?.removeAllRanges();
+      expect(find.call(window, "Archive")).toBe(false);
+      el("archive").focus();
+      expect(el("trigger")).toHaveFocus();
+      const data = new FormData(el("form") as HTMLFormElement);
+      expect([...data.keys()]).toEqual(["before", "after"]);
+      const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
+      expect(new Set(ids).size).toBe(ids.length);
+      // Tab does not stop in the closed menu (WebKit's Tab skips buttons, here too).
+      el("before").focus();
+      const stops: (string | undefined)[] = [];
+      for (let i = 0; i < 4 && document.activeElement !== el("after"); i++) {
+        await userEvent.tab();
+        stops.push((document.activeElement as HTMLElement).dataset["testid"]);
+      }
+      expect(stops.at(-1)).toBe("after");
+      expect(stops).not.toContain("archive");
+      expect(stops).not.toContain("rename");
+    },
+  );
+
+  it.each(popups)(
+    "a submenu in it is closed, and the next open focuses the first item (%s)",
+    async (_name, popup) => {
+      const save = deferred();
+      const facts = vi.fn();
+      render(
+        <Menu.Root>
+          <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
+          <Menu.Popup data-testid="popup" {...popup}>
+            <Menu.Item data-testid="first">First</Menu.Item>
+            <Menu.Root onOpenChange={(open, { reason }) => facts(open, reason)}>
+              <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
+              <Menu.Popup data-testid="sub">
+                <Menu.Item data-testid="archive" action={() => save.promise}>
+                  Archive
+                </Menu.Item>
+              </Menu.Popup>
+            </Menu.Root>
+          </Menu.Popup>
+        </Menu.Root>,
+      );
+      await userEvent.click(el("trigger"));
+      await opened();
+      await viewTransitionFinished();
+      await userEvent.click(el("move"));
+      await vi.waitFor(() => expect(isOpen("sub")).toBe(true));
+      await userEvent.click(el("archive"));
+      await closed();
+      await vi.waitFor(() => expect(isOpen("sub")).toBe(false));
+      await vi.waitFor(() => expect(el("trigger")).toHaveFocus());
+      expect(el("move")).not.toHaveAttribute("data-open");
+      expect(facts.mock.calls).toEqual([[false, "dismiss"]]);
+      await viewTransitionFinished();
+      await userEvent.click(el("trigger"));
+      await soon(() => expect(isOpen()).toBe(true));
+      await vi.waitFor(() => expect(el("first")).toHaveFocus());
+      await quietPeriod(100, "the submenu opens again");
+      expect(isOpen("sub")).toBe(false);
+      expect(facts).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  // The content does not unmount at the close, and the exit must not depend on that.
+  it.each([false, true])(
+    "the exit is one view transition, at the close and not at the settle (keepMounted: %s)",
+    async (keepMounted) => {
+      const save = deferred();
+      render(<RowMenu action={() => save.promise} popup={{ transition: "auto", keepMounted }} />);
+      await userEvent.click(el("trigger"));
+      await opened();
+      await viewTransitionFinished();
+      let name = "";
+      const spy = spyViewTransitions(() => {
+        name = el("popup").style.viewTransitionName;
+      });
+      await userEvent.click(el("archive"));
+      await vi.waitFor(() => expect(spy.calls()).toBe(1));
+      await spy.transitions[0]!.ready;
+      expect(name).not.toBe("");
+      expect(imageGenerated(`::view-transition-old(${name})`)).toBe(true);
+      await closed();
+      await viewTransitionFinished();
+      save.resolve();
+      await vi.waitFor(() => expect(el("trigger")).not.toHaveAttribute("data-pending"));
+      if (!keepMounted) await vi.waitFor(() => expect(screen.queryByTestId("archive")).toBeNull());
+      await quietPeriod(100, "a view transition starts after the settle");
+      expect(spy.calls()).toBe(1);
+    },
+  );
 });
 
 it("a context menu opened again at another place: the item runs for it", async () => {

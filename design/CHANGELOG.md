@@ -27551,3 +27551,16 @@ menu closes at the choice".
 - Rows: `menu-item-close.test.tsx` and `menu-item-close.browser.test.tsx`. The old rule was asserted by rows in
   `menu-items`, `menu-checkable`, `menu-context-trigger`, `menubar`, `event-path-order`, `while-pending` (jsdom), `menu` and
   `latest-intent` (browser).
+
+## 2026-12-31: a menu's kept content is out of reach, and the exit runs at the close
+
+Changed: `components/menu.md` decision 3, 2.3 rule 4, 10 (walkthrough 11): they say that the kept content stays rendered as
+while the menu is open. Checked with real input, for a plain Popup, one with `transition`, and one with `keepMounted`:
+
+- Nothing in the kept content of the closed popover can be focused or reached with Tab, is in the accessibility tree, is found
+  by a search in the page, is in the form data around the menu, or repeats an id.
+- A submenu open at the choice ends closed and tells it once, and the next open focuses the first item, with the submenu closed.
+- With a string `transition` the exit is one view transition, at the close; the unmount after the settle starts none. A type
+  map keyed on `fsui-menu-close` starts a second, empty one at the settle: the known rule of conventions 5.3 ("A type can come
+  back"), which a menu now meets because it closes during the action.
+- The React-only case is held in Firefox as in Chromium. To be reported to React by a human: #343.
