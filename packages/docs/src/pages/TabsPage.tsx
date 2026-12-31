@@ -504,8 +504,9 @@ export function TabsPage() {
         </li>
         <li>
           <strong>A reset puts the controls of the hidden panels back to their defaults</strong>, as
-          on screen. This includes the reset of a <code>Form.Root</code> after a success. Other
-          state in the panels stays.
+          on screen. This includes the reset of a <code>Form.Root</code> after a success. The React
+          state of your components stays, in hidden panels as in the visible one. To start over with
+          another record, pass <code>{"key={record.id}"}</code> to the form.
         </li>
         <li>
           <strong>
@@ -562,6 +563,10 @@ export function TabsPage() {
           <strong>Loading on the server.</strong> A <code>keepMounted</code> panel that loads holds
           the page, the visible tab included, until its data is there. This is true for every Tabs,
           also without a form.
+        </li>
+        <li>
+          <strong>Combobox text.</strong> Text that the user typed into a Combobox without choosing
+          an option is gone when they come back, as after any other way out of the field.
         </li>
         <li>
           <strong>Toasts.</strong> The toasts of a <code>Toast.Viewport</code> in a hidden panel run
