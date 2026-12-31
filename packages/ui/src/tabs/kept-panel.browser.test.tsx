@@ -1,4 +1,4 @@
-// What a part keeps while its Tabs.Panel is hidden (tabs.md 5.7). A real `display: none`, real input.
+// What a part keeps while its Tabs.Panel is hidden (tabs.md 5.8). A real `display: none`, real input.
 import { render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";

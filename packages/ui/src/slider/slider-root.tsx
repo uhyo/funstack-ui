@@ -843,7 +843,7 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     [captureGesture, commitGesture, latest, registry, shownRef, stepTo],
   );
 
-  // Hidden mid-gesture (tabs.md 5.7): no `pointerup` or `keyup` is heard any more, so the gesture
+  // Hidden mid-gesture (tabs.md 5.8): no `pointerup` or `keyup` is heard any more, so the gesture
   // ends as at a lost capture, on its last value. Before the effect below, which drops it.
   useHideEffect(() => {
     const drag = activeGesture.current;

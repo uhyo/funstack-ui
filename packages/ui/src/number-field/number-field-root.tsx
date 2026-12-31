@@ -1020,7 +1020,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     locale,
   });
 
-  // Hidden mid-hold (tabs.md 5.7): the button hears no release any more, so the hold ends here.
+  // Hidden mid-hold (tabs.md 5.8): the button hears no release any more, so the hold ends here.
   useHideEffect(() => {
     if (holdRef.current !== null) endHold(holdRef.current, undefined);
   });
