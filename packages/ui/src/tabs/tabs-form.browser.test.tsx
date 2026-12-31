@@ -190,9 +190,11 @@ describe("a submission from another tab", () => {
       </Around>,
     );
     await go("B");
-    await user.click(byId("b"));
-    if (how === "{Enter}") await user.keyboard(how);
-    else await act(async () => form().requestSubmit());
+    // `requestSubmit()` by a script opens no tab while the user edits a field.
+    if (how === "{Enter}") {
+      await user.click(byId("b"));
+      await user.keyboard(how);
+    } else await act(async () => form().requestSubmit());
     await settle(() => expect(document.activeElement).toBe(byId("a")));
   });
 

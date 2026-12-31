@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { supportsUserInvalid } from "../internal/form/validity.js";
+import { invalidControls, isSubmissionAttempt } from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
+import { watchUserInput } from "../internal/user-input.js";
 import type { TabsContextValue } from "./tabs-context.js";
 import { panelValue } from "./tabs-ids.js";
 
@@ -16,17 +17,19 @@ interface RevealInProgress {
   started: boolean;
 }
 
-/** The controls of `form` that block the submission, in document order. */
-function* invalidControls(form: HTMLFormElement): Generator<HTMLInputElement> {
-  for (const element of form.elements) {
-    const { willValidate, validity } = element as HTMLInputElement;
-    if (willValidate && !validity.valid) yield element as HTMLInputElement;
-  }
-}
-
-function isFirstInvalid(control: HTMLInputElement): boolean {
-  const { form } = control;
-  return form == null || invalidControls(form).next().value === control;
+/**
+ * Whether the focus is in a control that the user may be editing: a tab that opens now would take
+ * what they type to another field.
+ */
+function isEditing(doc: Document): boolean {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return (
+    active !== null &&
+    (active.matches("input:not([type=submit], [type=button], [type=reset], [type=image])") ||
+      active.matches("select, textarea") ||
+      (active as HTMLElement).isContentEditable)
+  );
 }
 
 /** The panel was refused: the first invalid control that can be seen, so that Save answers. */
@@ -54,7 +57,13 @@ export function useRevealPanel(ctx: TabsContextValue): void {
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (root === null) return;
-    const claim = (event: Event, done: (shown: boolean) => void, cause?: Event): boolean => {
+    const input = watchUserInput(root.ownerDocument.defaultView ?? window);
+    const claim = (
+      event: Event,
+      done: (shown: boolean) => void,
+      cause?: Event,
+      wanted?: () => boolean,
+    ): boolean => {
       const { rootId, deferred, optimistic, select } = latest.current;
       const path = event.composedPath();
       let value: string | null = null;
@@ -63,7 +72,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
         // This Root's own Panel, not the nearest one: that may belong to a Tabs inside.
         if (node instanceof Element) value ??= panelValue(rootId, node.id);
       }
-      if (value === null || value === deferred) return false;
+      if (value === null || value === deferred || wanted?.() === false) return false;
       const control = path[0] as Element;
       request.current = { control, value, done, started: optimistic === value };
       select(value, cause, "platform");
@@ -71,23 +80,32 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     };
     const onInvalid = (event: Event): void => {
       const control = event.composedPath()[0] as HTMLInputElement;
-      // A submission attempt sets user validity before it validates; a script's `checkValidity()`
-      // does not (field-form.md 2.5).
-      if (supportsUserInvalid() && !control.matches(":user-invalid")) return;
-      if (!isFirstInvalid(control)) return;
-      // Reported again where it can be seen: focus, and the bubble or the Field's message.
+      const { form } = control;
+      // A tab changes only for a submission of the user's. Not for a script's check, however often
+      // it runs, and not for a submission that a script makes while the user edits (an autosave):
+      // the next press of Save shows the tab.
+      const wanted = (): boolean =>
+        form != null &&
+        invalidControls(form).next().value === control &&
+        (input.last() === "press" || !isEditing(form.ownerDocument)) &&
+        isSubmissionAttempt(form);
       const focused = control.ownerDocument.activeElement;
+      const edits = input.edits();
+      // Reported again where it can be seen: focus, and the bubble or the Field's message.
       const answered = (shown: boolean): void => {
+        // The user went on typing while the action ran or the panel loaded: the tab is enough.
+        if (input.edits() !== edits) return;
         if (shown) control.reportValidity();
         // Not when the user has moved on meanwhile: the answer can take as long as the action.
         else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
       };
-      claim(event, answered, event);
+      claim(event, answered, event, wanted);
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
     return () => {
       stop();
+      input.release();
       root.removeEventListener("invalid", onInvalid, true);
       request.current = null;
     };

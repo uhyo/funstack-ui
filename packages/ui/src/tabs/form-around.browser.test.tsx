@@ -18,11 +18,13 @@ import {
 import type { ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { leaveActEnvironment, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import { onCleanup } from "../__tests__/cleanups.js";
 import { deferred } from "../__tests__/helpers.js";
 import { Button } from "../button/index.js";
+import { Checkbox } from "../checkbox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
@@ -482,7 +484,14 @@ describe("what blocks", () => {
   const attempts: [string, () => unknown][] = [
     ["a click", clickSave],
     ["Enter", () => user.keyboard("{Enter}")],
-    ["requestSubmit()", () => form().requestSubmit()],
+    [
+      "requestSubmit()",
+      () => {
+        // Not while the user edits a field (5.5 point 1).
+        (document.activeElement as HTMLElement).blur();
+        form().requestSubmit();
+      },
+    ],
   ];
 
   it.each(attempts)("%s: not the value of the previous record", async (_, attempt) => {
@@ -655,6 +664,285 @@ describe("what blocks", () => {
     await expect.poll(() => document.activeElement).toBe(byId("a"));
     await sleep(50);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
+// 5.5 point 1: what the user types never lands in another field, and only a submission opens a tab.
+describe("a check or a submission by a script", () => {
+  const typing = "hello";
+  function Checked({
+    on,
+    children,
+    bare = false,
+  }: {
+    on: (form: HTMLFormElement, when: "input" | "keydown" | "button") => void;
+    children?: ReactNode;
+    /** No submit button. */
+    bare?: boolean;
+  }) {
+    const [text, setText] = useState("");
+    const ref = useRef<HTMLFormElement>(null);
+    theForm = () => ref.current!;
+    useLayoutEffect(() => {
+      if (text !== "") inEffect(ref.current!);
+    }, [text]);
+    return (
+      <form
+        ref={ref}
+        onSubmit={(event) => {
+          event.preventDefault();
+          posts.push(Object.fromEntries(new FormData(event.currentTarget)) as Post);
+        }}
+        onInput={(event) => {
+          setText((event.target as HTMLInputElement).value || "x");
+          on(event.currentTarget, "input");
+        }}
+        onKeyDown={(event) => {
+          if (event.ctrlKey && event.key === "Enter") on(event.currentTarget, "keydown");
+        }}
+      >
+        <Tabs.Root defaultValue="A">
+          <Tabs.List aria-label="t">
+            <Tabs.Tab value="A">A</Tabs.Tab>
+            <Tabs.Tab value="B">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="A">
+            <input name="a" data-testid="a" />
+            <input type="checkbox" name="c" data-testid="c" />
+            <Checkbox name="lc" aria-label="lc" />
+            <select name="s" data-testid="s">
+              <option>1</option>
+              <option>2</option>
+            </select>
+            <button type="button" data-testid="other" onClick={() => on(ref.current!, "button")} />
+          </Tabs.Panel>
+          <Tabs.Panel value="B" keepMounted>
+            <input name="b" data-testid="b" required />
+          </Tabs.Panel>
+        </Tabs.Root>
+        {children}
+        {!bare && save}
+      </form>
+    );
+  }
+  let theForm: () => HTMLFormElement;
+  let inEffect: (form: HTMLFormElement) => void = () => {};
+  beforeEach(() => void (inEffect = () => {}));
+  /** Saves with `b` empty, and goes back to A. */
+  async function refused() {
+    await clickSave();
+    await expect.poll(() => selected("B")).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byId("b"));
+    await user.click(tab("A"));
+    await expect.poll(() => byId("a").checkVisibility()).toBe(true);
+  }
+  async function typesInA() {
+    await user.click(byId("a"));
+    await user.keyboard(typing);
+    await sleep(80);
+    expect(selected("A")).toBe(true);
+    expect([byId("a").value, byId("b").value]).toEqual([typing, ""]);
+    expect(document.activeElement).toBe(byId("a"));
+  }
+  async function saves() {
+    await clickSave();
+    await expect.poll(() => selected("B")).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byId("b"));
+    expect(posts).toEqual([]);
+  }
+
+  const later: Record<string, (act: (form: HTMLFormElement) => unknown) => ReactNode> = {
+    "in the handler": (act) => <Checked on={(form, when) => when === "input" && act(form)} />,
+    "in an effect": (act) => {
+      inEffect = act;
+      return <Checked on={() => {}} />;
+    },
+    "in a timer": (act) => (
+      <Checked on={(form, when) => when === "input" && setTimeout(() => act(form), 20)} />
+    ),
+    "in a promise": (act) => (
+      <Checked
+        on={(form, when) => when === "input" && void Promise.resolve().then(() => act(form))}
+      />
+    ),
+  };
+  const acts = {
+    "checkValidity()": (form: HTMLFormElement) => form.checkValidity(),
+    "a control's checkValidity()": () => byId("b").checkValidity(),
+    "requestSubmit()": (form: HTMLFormElement) => form.requestSubmit(),
+  };
+  const cases = Object.keys(later).flatMap((when) =>
+    Object.keys(acts).map((what) => [what, when] as const),
+  );
+
+  it.each(cases)("%s %s: the user types on, and Save opens the tab", async (what, when) => {
+    render(later[when]!(acts[what as keyof typeof acts]));
+    await refused();
+    await typesInA();
+    await saves();
+  });
+
+  it.each(cases)("%s %s: after a checkbox and a select", async (what, when) => {
+    render(later[when]!(acts[what as keyof typeof acts]));
+    await refused();
+    await user.click(byId("c"));
+    await user.click(screen.getByRole("checkbox", { name: "lc" }));
+    await userEvent.selectOptions(byId("s"), "2");
+    await sleep(80);
+    expect(selected("A")).toBe(true);
+    await saves();
+  });
+
+  it.each(["a click", "a timer"])("checkValidity() after %s on something else", async (how) => {
+    render(
+      <Checked
+        on={(form, when) => {
+          if (when !== "button") return;
+          if (how === "a click") form.checkValidity();
+          else setTimeout(() => form.checkValidity(), 20);
+        }}
+      />,
+    );
+    await refused();
+    await user.click(byId("other"));
+    await sleep(80);
+    expect(selected("A")).toBe(true);
+  });
+
+  it("a check of a field that the user has left invalid, before any submission", async () => {
+    render(
+      <Checked on={(form) => void form.checkValidity()}>
+        <input data-testid="untouched" required />
+      </Checked>,
+    );
+    await user.click(tab("B"));
+    await user.type(byId("b"), "x{Backspace}");
+    await user.click(tab("A"));
+    await expect.poll(() => byId("a").checkVisibility()).toBe(true);
+    await typesInA();
+    await user.click(byId("other"));
+    await sleep(50);
+    expect(selected("A")).toBe(true);
+    // Nothing is marked that the user has not touched.
+    expect(byId("untouched").matches(":user-invalid")).toBe(false);
+  });
+
+  it("the page hears the `invalid` events of its own check only", async () => {
+    render(<Checked on={() => {}} />);
+    await refused();
+    const heard = vi.fn();
+    byId("b").addEventListener("invalid", heard);
+    theForm().checkValidity();
+    expect(heard).toHaveBeenCalledOnce();
+    expect(selected("A")).toBe(true);
+    expect(posts).toEqual([]);
+  });
+
+  it.each(["noValidate", "a control named requestSubmit"])("%s", async (what) => {
+    render(
+      <Checked on={(form, when) => when !== "keydown" && form.checkValidity()}>
+        {what !== "noValidate" && <input name="requestSubmit" type="hidden" />}
+      </Checked>,
+    );
+    await refused();
+    if (what === "noValidate") theForm().noValidate = true;
+    await typesInA();
+    await user.click(byId("other"));
+    await sleep(50);
+    expect(selected("A")).toBe(true);
+    expect(posts).toEqual([]);
+    if (what !== "noValidate") await saves();
+  });
+
+  const submissions: Record<string, () => Promise<unknown>> = {
+    "Enter in a field": () => user.keyboard("{Enter}"),
+    "Ctrl+Enter that calls requestSubmit()": () => user.keyboard("{Control>}{Enter}{/Control}"),
+    "a button that calls requestSubmit()": () => user.click(byId("other")),
+  };
+  it.each(
+    Object.keys(submissions).flatMap((how) =>
+      // Browsers submit with Enter and no button only a form with one text field: the next row.
+      how === "Enter in a field"
+        ? [[how, false]]
+        : [
+            [how, false],
+            [how, true],
+          ],
+    ),
+  )("%s, right after typing: its tab (no submit button: %s)", async (how, bare) => {
+    render(
+      <Checked
+        bare={bare as boolean}
+        on={(form, when) => when !== "input" && form.requestSubmit()}
+      />,
+    );
+    await user.click(byId("a"));
+    await user.keyboard(typing);
+    await submissions[how as string]!();
+    await expect.poll(() => selected("B")).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byId("b"));
+    expect(posts).toEqual([]);
+  });
+
+  it("Enter right after typing, in a form with one text field and no button", async () => {
+    render(
+      <Native>
+        <input name="top" data-testid="top" />
+        <Tabs.Root defaultValue="A">
+          <Tabs.List aria-label="t">
+            <Tabs.Tab value="A">A</Tabs.Tab>
+            <Tabs.Tab value="B">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="A">a</Tabs.Panel>
+          <Tabs.Panel value="B" keepMounted>
+            <input type="checkbox" name="b" data-testid="b" required />
+          </Tabs.Panel>
+        </Tabs.Root>
+      </Native>,
+    );
+    await user.type(byId("top"), `${typing}{Enter}`);
+    await expect.poll(() => selected("B")).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byId("b"));
+  });
+
+  it("requestSubmit() some time after the click", async () => {
+    render(
+      <Checked
+        on={(form, when) => when === "button" && setTimeout(() => form.requestSubmit(), 50)}
+      />,
+    );
+    await user.click(byId("other"));
+    await expect.poll(() => selected("B")).toBe(true);
+  });
+
+  it("typing that goes on while the tab is on its way stays in its field", async () => {
+    const answer = deferred();
+    onCleanup(() => answer.resolve());
+    render(
+      <Native>
+        <input name="top" data-testid="top" />
+        <Tabs.Root defaultValue="A" valueChangeAction={() => answer.promise} data-testid="root">
+          <Tabs.List aria-label="t">
+            <Tabs.Tab value="A">A</Tabs.Tab>
+            <Tabs.Tab value="B">B</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="A">a</Tabs.Panel>
+          <Tabs.Panel value="B" keepMounted>
+            <input name="b" data-testid="b" required />
+          </Tabs.Panel>
+        </Tabs.Root>
+        {save}
+      </Native>,
+    );
+    await user.click(byId("top"));
+    await user.keyboard("{Enter}");
+    await expect.poll(() => byId("root").hasAttribute("data-pending")).toBe(true);
+    await user.keyboard("hel");
+    answer.resolve();
+    await expect.poll(() => byId("b").checkVisibility()).toBe(true);
+    await sleep(50);
+    await user.keyboard("lo");
+    expect([byId("top").value, byId("b").value]).toEqual([typing, ""]);
   });
 });
 

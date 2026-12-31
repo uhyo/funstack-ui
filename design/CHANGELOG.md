@@ -27920,3 +27920,22 @@ From the full review. Changed: `conventions.md` 8 (`announce()`), `components/ta
   - **a hidden panel that loads needs a `<Suspense>` inside it, or a transition.** Without any `<Suspense>`, an ordinary
     update that makes it load freezes the page until the data is there, and text typed meanwhile into a visible
     controlled field can be lost. The same happens at the first load with a `keepMounted` panel that loads.
+
+## 2027-01-01: a tab opens for a submission only, and never under the user's typing
+
+From the review; the rule is the team lead's. Changed: `components/tabs.md` 5.5 points 1, 3 and 5; the file list of
+`internal-hooks.md`.
+
+- **What was wrong.** After a refused submission, an app that calls `form.checkValidity()` in `onInput` (to enable Save when
+  the form is valid) opened the tab of the invalid field at the user's next keystroke: "hello" became `a=h`, `b=ello`. Point 1
+  had named it as a limit, because `:user-invalid` stays after the first attempt.
+- **The test**: `requestSubmit()` called in the `invalid` event is ignored while the form is being submitted, and validates again
+  otherwise. Measured in Chromium and Firefox for a click, Enter with and without a submit button, `requestSubmit()`, and the three
+  checks a script can make (form and control `checkValidity()`, `reportValidity()`). Rejected: guessing from the event at hand
+  alone, which would let a check after a click open a tab.
+- **A real submission by a script while the user edits** (an autosave) is told by the event at hand, because the platform has no
+  difference to offer there.
+- **Same flaw, not fixed here**: a Field with a `Field.Error` moves the focus to itself for such a check, without any Tabs (it is in
+  the released versions too). See #352.
+- Rows: `form-around.browser.test.tsx` ("a check or a submission by a script"). Two older rows called `requestSubmit()` from no
+  event with the focus in a field; they now do it with the focus elsewhere.

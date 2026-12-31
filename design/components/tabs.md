@@ -563,11 +563,21 @@ The browser cannot focus an invalid control in a hidden panel: it fires `invalid
 the submission silently does nothing. `Tabs.Root` therefore answers a **reveal request** for a
 control inside one of its hidden panels:
 
-1. **What asks.** An `invalid` event on a control that matches `:user-invalid` (a submission
-   attempt, not a script's `checkValidity()`; the test of `field-form.md` 2.5) and is the first
-   invalid control of its form in document order (after an earlier attempt the control matches
-   already, so a later `checkValidity()` in a script can select a tab); and the Form, after a settle whose first
-   server error in document order belongs to a control in a hidden panel (`field-form.md` 3.5).
+1. **What asks.** The Form, after a settle whose first server error in document order belongs to
+   a control in a hidden panel (`field-form.md` 3.5); and an `invalid` event on the first invalid
+   control of its form in document order, if all of this holds. The rule behind it: text the user
+   types never lands in another field, and no tab changes without a submission.
+   - **The form is being submitted** (a submit button, Enter, `requestSubmit()`), and not only
+     checked by a script (`checkValidity()`, `reportValidity()`: "enable Save when valid"), whenever
+     the script runs. `:user-invalid` does not tell: it stays after the first attempt. HTML does:
+     a submission inside a submission does nothing, its validation included. So the listener
+     calls `requestSubmit()`; if that validates again, nothing was being submitted
+     (`isSubmissionAttempt`). The call cannot submit, because a control is invalid; its `invalid`
+     events are stopped at the window; and it is made only when every invalid control matches
+     `:user-invalid` already, so it marks no invalid field that the user has not touched.
+   - **The user is not editing.** The submission belongs to a click or a key in the same task, or
+     the focus is not in a control. An autosave that calls `requestSubmit()` in or after an
+     `input` or `change` opens no tab while the user edits: the next press of Save does.
    Native controls and library controls are the same case: the request is about the element.
 2. **What the Root does.** It finds its own panel around the control (not the nearest panel:
    that may belong to a Tabs inside) and, if that panel is not selected, selects its tab
@@ -578,7 +588,8 @@ control inside one of its hidden panels:
    the request on. With no hidden panel left around the control it is answered: an invalid
    control is reported again with `reportValidity()`, which focuses it and shows the browser's
    bubble or, in a Field with a `Field.Error`, the Field's message (`field-form.md` 2.5); a
-   server error's control is focused by the Form.
+   server error's control is focused by the Form. Not if the user has typed since the attempt (a
+   slow action, a panel that loads): the tab opens, and the focus is not moved.
 4. **Nested Tabs.** In a form every Root has its effects, hidden panel or not, so each Root
    around the control selects its own tab for the same `invalid` event, and the report waits
    until no hidden panel is left around the control. A Root in a panel hidden by `<Activity>`
@@ -587,8 +598,8 @@ control inside one of its hidden panels:
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
    calls `details.reject()`: the request is dropped when the selection has settled on another
    value. For an `invalid` event the Root then reports the first invalid control of the form
-   that is rendered (`reportValidity()`), if there is one and the focus has not moved since the
-   attempt, so that Save is not silent. For a server error the Form focuses the first errored
+   that is rendered (`reportValidity()`), if there is one and the focus has not moved and
+   nothing was typed since the attempt, so that Save is not silent. For a server error the Form focuses the first errored
    control on screen instead (`field-form.md` 3.5). The next attempt asks again.
 6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
    invalid too shows its message as always, and the focus ends on the revealed control.

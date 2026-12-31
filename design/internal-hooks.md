@@ -496,6 +496,7 @@ packages/ui/src/internal/
   value-set.ts            # set / order arithmetic of the set-valued components; directive-free
   dom-order.ts            # compareDocumentOrder, sortByDocumentOrder; directive-free
   is-rendered.ts          # isRendered(element): checkVisibility(), and the parent's answer for `display: contents`, with a jsdom fallback (section 3.8 rule 13); directive-free
+  user-input.ts           # watchUserInput(view): whether a press or an edit is under way in this task, and the number of edits (tabs.md 5.5 point 1); directive-free
   reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
@@ -570,6 +571,7 @@ packages/ui/src/internal/
     field-context.ts      # FieldContext, FormContext, fieldDataAttributes (7.1)
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
     validity.ts, focus-first-invalid.ts # Field helpers; directive-free
+    submission-attempt.ts   # isSubmissionAttempt(form), in an `invalid` event: submitted, or checked by a script (tabs.md 5.5 point 1); invalidControls(form); directive-free
     form-status-watcher.tsx # the useFormStatus edge watcher of Form.Root and Dialog.Form
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free
   overlay/                # open state, popups, placement, the modal stack (3.9, 13); imports action/ and flat modules
