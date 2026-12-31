@@ -336,7 +336,9 @@ The rules:
    open that came from a `ContextTrigger` (`openGeneration` at the run against the open's; a
    move of the open menu to another place is a new open, `context-menu.md` 4.3);
    `data-pending` stays, being true of the item's action. The cost: the same row, opened and
-   chosen again during its save, runs twice; a consumer who needs that guard has the row's id.
+   chosen again during its save, runs twice. An app that needs more shows the outcome at once
+   with `useOptimistic` (the row is already moved or gone, so it cannot be chosen again), or
+   keeps its own guard by the row's id and returns early from the action.
    An open by the `Trigger` or a `SubmenuTrigger` keeps the guard: its target is the same.
 6. **Focus** returns to the Trigger with the close (6.3), before the action has done anything.
    An action that opens a dialog finds focus on the Trigger, so the dialog returns it there.
