@@ -4,6 +4,7 @@ import {
   invalidControls,
   isSubmissionAttempt,
   reportAttempt,
+  watchSubmits,
 } from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
@@ -91,7 +92,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       const wanted = (): boolean =>
         form != null &&
         invalidControls(form).next().value === control &&
-        (input.last() === "press" || !isEditing(form.ownerDocument)) &&
+        (input.last() === "press" || !isEditing(control.ownerDocument)) &&
         isSubmissionAttempt(form);
       const focused = control.ownerDocument.activeElement;
       const edits = input.edits();
@@ -107,9 +108,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
+    const unwatch = watchSubmits(root);
     return () => {
       stop();
       input.release();
+      unwatch();
       root.removeEventListener("invalid", onInvalid, true);
       request.current = null;
     };

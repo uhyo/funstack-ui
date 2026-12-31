@@ -12,7 +12,7 @@ import {
   useFieldValueChange,
   useNeedsValidityElement,
 } from "../internal/form/use-field-control.js";
-import { isAttempt } from "../internal/form/submission-attempt.js";
+import { isAttempt, watchSubmits } from "../internal/form/submission-attempt.js";
 import { VISUALLY_HIDDEN } from "../internal/inline-style-recipes.js";
 import type { StyleRecipe } from "../internal/inline-style-recipes.js";
 import type { Orientation, RenderProp, StateValue } from "../internal/types.js";
@@ -181,7 +181,11 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
         }
       };
       select.addEventListener("invalid", onInvalid);
-      return () => select.removeEventListener("invalid", onInvalid);
+      const unwatch = watchSubmits(select);
+      return () => {
+        unwatch();
+        select.removeEventListener("invalid", onInvalid);
+      };
     },
     [containerRef],
   );

@@ -333,3 +333,154 @@ it.each(["elsewhere", "in the field"])(
     if ("ariaNotify" in Element.prototype) expect(spoken).toBe(focus === "elsewhere" ? 0 : 1);
   },
 );
+
+describe("in a shadow root", () => {
+  /** Renders `ui` in a shadow root; returns the lookup by test id in it. */
+  async function shadow(ui: ReactNode) {
+    const host = document.body.appendChild(document.createElement("div"));
+    onCleanup(() => host.remove());
+    const root = host.attachShadow({ mode: "open" });
+    const container = root.appendChild(document.createElement("div"));
+    render(ui, { container });
+    await sleep(50);
+    return {
+      root,
+      get: (id: string) => root.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!,
+    };
+  }
+
+  it("a check while the user types leaves the text in its field; Save moves the focus", async () => {
+    const { root, get } = await shadow(<App control="Field.Control" on={["input"]} />);
+    for (let round = 0; round < 2; round++) {
+      await userEvent.click(get("save"));
+      await expect.poll(() => root.activeElement).toBe(get("b"));
+      expect(get("error").textContent).not.toBe("");
+      await userEvent.click(get("a"));
+      await userEvent.keyboard("hello");
+      await sleep(30);
+      expect(root.activeElement).toBe(get("a"));
+      expect(get("b").value).toBe("");
+    }
+    expect(get("a").value).toBe("hellohello");
+    expect(posts).toBe(0);
+  });
+
+  it("a `noValidate` form that checks in its `onSubmit`", async () => {
+    const { root, get } = await shadow(<NoValidate check="checkValidity" />);
+    await userEvent.click(get("save"));
+    await expect.poll(() => root.activeElement).toBe(get("b"));
+    expect(get("error").textContent).not.toBe("");
+  });
+});
+
+/** A form that the browser does not check: its `onSubmit` does. */
+function NoValidate({
+  check,
+  onCheck,
+}: {
+  readonly check: "checkValidity" | "reportValidity";
+  readonly onCheck?: (valid: boolean) => void;
+}) {
+  return (
+    <form
+      noValidate
+      data-testid="form"
+      onInput={(event) => void event.currentTarget[check]()}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const valid = event.currentTarget[check]();
+        onCheck?.(valid);
+        if (valid) posts++;
+      }}
+    >
+      {["b", "b2"].map((name) => (
+        <Field.Root key={name} name={name} required data-field="b">
+          <Field.Control data-testid={name} />
+          <Field.Error data-testid={name === "b" ? "error" : undefined} />
+        </Field.Root>
+      ))}
+      <input data-testid="a" />
+      <button data-testid="save">Save</button>
+    </form>
+  );
+}
+
+describe("a `noValidate` form", () => {
+  it.each(["checkValidity", "reportValidity"] as const)(
+    "%s() in its `onSubmit` is a submission, each time",
+    async (check) => {
+      const results: boolean[] = [];
+      await start(<NoValidate check={check} onCheck={(valid) => results.push(valid)} />);
+      for (const from of ["a", "b"]) {
+        byId(from).focus();
+        moves = spoken = 0;
+        cancelled = [];
+        await userEvent.keyboard("{Enter}");
+        await sleep(50);
+        expect(document.activeElement).toBe(byId("b"));
+        expect(byId("error").textContent).not.toBe("");
+        expect(moves).toBe(from === "a" ? 1 : 0);
+        expect(cancelled).toEqual([true, true]);
+        if ("ariaNotify" in Element.prototype) expect(spoken).toBe(from === "a" ? 0 : 1);
+      }
+      expect(results).toEqual([false, false]);
+      expect(posts).toBe(0);
+    },
+  );
+
+  it("checkValidity() while the user types is a script's check", async () => {
+    await start(<NoValidate check="checkValidity" />);
+    await userEvent.click(byId("save"));
+    await expect.poll(inB).toBe(true);
+    await userEvent.click(byId("a"));
+    await userEvent.keyboard("hello");
+    await sleep(30);
+    expect(byId("a").value).toBe("hello");
+  });
+});
+
+it.each([
+  "elements",
+  "requestSubmit",
+  "noValidate",
+  "reportValidity",
+  "ownerDocument",
+  "getRootNode",
+])("a control named %s", async (name) => {
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent) => void errors.push(event.message);
+  window.addEventListener("error", onError);
+  onCleanup(() => window.removeEventListener("error", onError));
+  await start(
+    <form data-testid="form" onInput={(event) => void event.currentTarget.checkValidity()}>
+      <Field.Root name="b" data-field="b" validate={(value) => (value === "" ? "Refused" : null)}>
+        <Field.Control data-testid="b" />
+        <Field.Error data-testid="error" />
+      </Field.Root>
+      <input data-testid="a" name="a" />
+      <input name={name} type="hidden" />
+      <button data-testid="save">Save</button>
+    </form>,
+  );
+  await userEvent.click(byId("save"));
+  await expect.poll(inB).toBe(true);
+  await sleep(30);
+  expect(cancelled).toEqual([true]);
+  expect(byId("error").textContent).toBe("Refused");
+  await userEvent.click(byId("a"));
+  await userEvent.keyboard("hello");
+  await sleep(30);
+  expect(byId("a").value).toBe("hello");
+  // Refused by the check at the submission, which reports by itself.
+  byId("b").value = "x";
+  byId("b").dispatchEvent(new Event("input", { bubbles: true }));
+  await sleep(30);
+  byId("b").value = "";
+  cancelled = [];
+  await userEvent.click(byId("save"));
+  await expect.poll(inB).toBe(true);
+  expect(byId("error").textContent).toBe("Refused");
+  await sleep(30);
+  expect(cancelled).toEqual([true]);
+  expect(errors).toEqual([]);
+});

@@ -573,11 +573,14 @@ control inside one of its hidden panels:
      a submission inside a submission does nothing, its validation included. So the listener
      calls `requestSubmit()`; if that validates again, nothing was being submitted
      (`isSubmissionAttempt`). The call cannot submit, because a control is invalid; its `invalid`
-     events are stopped at the window; and it is made only when every control, a valid one too, has its
-     user validity already (`:user-valid` or `:user-invalid`), so it marks no field that the user has not touched.
-   - **The user is not editing.** The submission belongs to a click or a key in the same task, or
-     the focus is not in a control. An autosave that calls `requestSubmit()` in or after an
-     `input` or `change` opens no tab while the user edits: the next press of Save does.
+     events are stopped at the window, or at the shadow root around the form, which they do not leave; and it
+     is made only when every control, a valid one too, has its user validity already (`:user-valid` or
+     `:user-invalid`), so it marks no field that the user has not touched. One effect is visible to the app:
+     a capturing `invalid` listener on that window or shadow root that the app added before the call hears its events.
+     A check in the form's own `submit` event is a submission too (`noValidate`, `field-form.md` 2.5).
+   - **The user is not editing.** The submission belongs to a click, Enter or a shortcut with Ctrl or
+     Cmd in the same task, or the focus is not in a control. Any other key is typing. An autosave that calls `requestSubmit()` in or after a
+     `keydown`, `input` or `change` of the typing opens no tab while the user edits: the next press of Save does.
    Native controls and library controls are the same case: the request is about the element.
 2. **What the Root does.** It finds its own panel around the control (not the nearest panel:
    that may belong to a Tabs inside) and, if that panel is not selected, selects its tab

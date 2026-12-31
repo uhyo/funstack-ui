@@ -144,7 +144,17 @@ import { Form } from "@funstack/ui/form";
           </strong>{" "}
           and does not move the focus, so your code can call it while the user types. A call of{" "}
           <code>reportValidity()</code> shows the bubble of the browser and moves the focus, as in a
-          plain form. The exceptions are Listbox and MultiSelect, which have no bubble.
+          plain form. The exceptions are Listbox and MultiSelect: for them,{" "}
+          <code>reportValidity()</code> returns <code>false</code> and shows nothing.
+        </li>
+        <li>
+          <strong>
+            In a form with <code>noValidate</code>
+          </strong>
+          , you can call <code>checkValidity()</code> in <code>onSubmit</code>. This is an attempt
+          to submit, so the first invalid control gets the focus. Call it before the first{" "}
+          <code>await</code>. After an <code>await</code>, the errors show too, but the focus does
+          not move.
         </li>
         <li>
           <strong>An error appears at once, not in a transition</strong>, so that it is there when

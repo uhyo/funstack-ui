@@ -3,7 +3,7 @@
 // another value than the one that is posted.
 
 import { reportDropped } from "../action/report-dropped.js";
-import { reportAttempt } from "./submission-attempt.js";
+import { isNoValidate, reportAttempt } from "./submission-attempt.js";
 
 /** One Field with a `validate`. */
 export interface SubmissionCheck {
@@ -60,7 +60,7 @@ function watch(root: Node): Watch {
   const onSubmit = (event: Event): void => {
     const form = event.target as HTMLFormElement;
     const { submitter } = event as SubmitEvent;
-    if (event.defaultPrevented || form.noValidate || submitter?.hasAttribute("formnovalidate")) {
+    if (event.defaultPrevented || isNoValidate(form) || submitter?.hasAttribute("formnovalidate")) {
       return;
     }
     let formData: FormData | undefined;

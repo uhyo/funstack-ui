@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -615,6 +615,73 @@ describe("what blocks", () => {
     expect(inner.getAttribute("aria-selected")).toBe("true");
   });
 
+  it.each(
+    ["inline", "one function"].flatMap((rule) =>
+      [false, true].map((onScreenToo) => [rule, onScreenToo] as const),
+    ),
+  )(
+    "`validate` (%s) refuses what the app set, and the panel is refused (an error on screen: %s)",
+    async (rule, onScreenToo) => {
+      let refuse = true;
+      const asked: string[] = [];
+      let set!: (value: string) => void;
+      function App() {
+        const [value, setValue] = useState("a1");
+        set = setValue;
+        return (
+          <Native>
+            <Tabs.Root
+              defaultValue="B"
+              valueChangeAction={async (next, details) => {
+                asked.push(next);
+                if (refuse) details.reject();
+              }}
+            >
+              <Tabs.List aria-label="t">
+                <Tabs.Tab value="A">A</Tabs.Tab>
+                <Tabs.Tab value="B">B</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="A" keepMounted>
+                <Field.Root name="a" validate={rule === "inline" ? (v) => refusesA2(v) : refusesA2}>
+                  <Field.Control data-testid="a" value={value} onChange={() => {}} />
+                  <Field.Error data-testid="a-error" />
+                </Field.Root>
+              </Tabs.Panel>
+              <Tabs.Panel value="B">
+                <input name="b" data-testid="b" required={onScreenToo} />
+              </Tabs.Panel>
+            </Tabs.Root>
+            {save}
+          </Native>
+        );
+      }
+      render(<App />);
+      set("a2");
+      await expect.poll(() => byId("a").value).toBe("a2");
+      await clickSave();
+      // The browser stops at the empty field: a rule with one identity is not asked yet (#349).
+      const later = onScreenToo && rule === "one function";
+      if (!later) await expect.poll(() => asked).toEqual(["A"]);
+      await sleep(100);
+      expect(asked).toEqual(later ? [] : ["A"]);
+      expect(selected("B")).toBe(true);
+      const button = screen.getByRole("button", { name: "Save" });
+      // Safari does not focus a button that is clicked.
+      if (onScreenToo) expect(document.activeElement).toBe(byId("b"));
+      else expect([button, document.body]).toContain(document.activeElement);
+      expect(posts).toEqual([]);
+      // Accepted at the next attempt. Firefox's bubble at the field takes the next click.
+      refuse = false;
+      if (onScreenToo) await user.keyboard("filled");
+      byId("b").blur();
+      await clickSave();
+      await expect.poll(() => selected("A")).toBe(true);
+      await expect.poll(() => document.activeElement).toBe(byId("a"));
+      expect(byId("a-error").textContent).toBe("Not this one");
+      expect(posts).toEqual([]);
+    },
+  );
+
   it.each(["the focus stays", "the user moves it"])(
     "refused after a while, a control without a Field on screen: %s",
     async (what) => {
@@ -679,9 +746,11 @@ describe("a check or a submission by a script", () => {
   const typing = "hello";
   function Checked({
     on,
+    onKey,
     children,
     bare = false,
   }: {
+    onKey?: (event: KeyboardEvent<HTMLFormElement>) => void;
     on: (form: HTMLFormElement, when: "input" | "keydown" | "button") => void;
     children?: ReactNode;
     /** No submit button. */
@@ -705,6 +774,7 @@ describe("a check or a submission by a script", () => {
           on(event.currentTarget, "input");
         }}
         onKeyDown={(event) => {
+          onKey?.(event);
           if (event.ctrlKey && event.key === "Enter") on(event.currentTarget, "keydown");
         }}
       >
@@ -834,6 +904,59 @@ describe("a check or a submission by a script", () => {
     expect(byId("untouched").matches(":user-invalid")).toBe(false);
   });
 
+  it.each([false, true])("in a shadow root, noValidate: %s", async (noValidate) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    onCleanup(() => host.remove());
+    const root = host.attachShadow({ mode: "open" });
+    const container = root.appendChild(document.createElement("div"));
+    const get = <E extends HTMLElement = HTMLInputElement>(selector: string) =>
+      root.querySelector<E>(selector)!;
+    const shown = (name: string) => get(`[data-tab=${name}]`).getAttribute("aria-selected");
+    render(
+      <form
+        noValidate={noValidate}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (noValidate) event.currentTarget.checkValidity();
+        }}
+        onInput={(event) => void event.currentTarget.checkValidity()}
+      >
+        <Tabs.Root defaultValue="A">
+          <Tabs.List aria-label="t">
+            {["A", "B"].map((name) => (
+              <Tabs.Tab key={name} value={name} data-tab={name}>
+                {name}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+          <Tabs.Panel value="A">
+            <input name="a" />
+          </Tabs.Panel>
+          <Tabs.Panel value="B" keepMounted>
+            <input name="b" required />
+          </Tabs.Panel>
+        </Tabs.Root>
+        {save}
+        <button type="button" onClick={(event) => event.currentTarget.form!.checkValidity()} />
+      </form>,
+      { container },
+    );
+    await sleep(50);
+    for (let round = 0; round < 2; round++) {
+      await user.click(get("button[type=submit]"));
+      await expect.poll(() => shown("B")).toBe("true");
+      await expect.poll(() => root.activeElement).toBe(get("[name=b]"));
+      await user.click(get("[data-tab=A]"));
+      await expect.poll(() => get("[name=a]").checkVisibility()).toBe(true);
+      await user.click(get("[name=a]"));
+      await user.keyboard("hi");
+      await user.click(get("button[type=button]:not([role])"));
+      await sleep(50);
+      expect(shown("A")).toBe("true");
+    }
+    expect([get("[name=a]").value, get("[name=b]").value]).toEqual(["hihi", ""]);
+  });
+
   it("the page hears the `invalid` events of its own check only", async () => {
     render(<Checked on={() => {}} />);
     await refused();
@@ -888,6 +1011,26 @@ describe("a check or a submission by a script", () => {
     await submissions[how as string]!();
     await expect.poll(() => selected("B")).toBe(true);
     await expect.poll(() => document.activeElement).toBe(byId("b"));
+    expect(posts).toEqual([]);
+  });
+
+  it("requestSubmit() in a `keydown` of the user's typing, and of a shortcut", async () => {
+    render(
+      <Checked
+        on={() => {}}
+        onKey={(event) => {
+          if (event.key === "Control") return;
+          if (event.ctrlKey) event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }}
+      />,
+    );
+    await refused();
+    await typesInA();
+    await user.keyboard("{Control>}s{/Control}");
+    await expect.poll(() => selected("B")).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byId("b"));
+    expect([byId("a").value, byId("b").value]).toEqual([typing, ""]);
     expect(posts).toEqual([]);
   });
 

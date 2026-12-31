@@ -27959,6 +27959,18 @@ that was set in the event that submits.
 
 No row changed. New: `validate-at-submission.test.tsx`, `validate-at-submission.browser.test.tsx`.
 
+## 2027-01-01: a tab opens for a submission only: WebKit, keys, visible effects
+
+From arch-329's check. Changed: `components/tabs.md` 5.5 point 1.
+
+- **WebKit** ignores a submission inside a submission as Chromium and Firefox do: the rows of "a check or a submission by a script"
+  pass there in CI.
+- **A key counts as a press only if it is Enter or has Ctrl or Cmd.** An autosave in a `keydown` handler opened the tab under the
+  user's typing. Ctrl with Alt is typing (AltGr on Windows).
+- Written down: a script's check can make untouched valid controls match `:user-valid`, and a window listener for `invalid` that the
+  app added earlier hears the events of the test.
+- Rows for #349 with Tabs: `validate` refuses a value that the app set in a hidden panel, with the switch accepted and refused.
+
 ## 2027-01-01: a Field acts on an `invalid` event of a submission only (#352)
 
 Changed: `components/field-form.md` decision 6 and 2.5. Found by the developer while building `components/tabs.md` 5.5
@@ -27972,12 +27984,17 @@ point 1; the code is the same in the last release.
 - **An app's own `reportValidity()`** now gets the platform's bubble and focus also after a first attempt. Before, the
   Field took it over then (and left it to the platform before the first attempt), which no app could rely on. Breaking
   for an app that did: it calls `checkValidity()` and focuses the control itself.
+- **Breaking for Listbox and MultiSelect**: an app's `reportValidity()` returns `false` and shows nothing for them, because their
+  bubble is always cancelled. After a first attempt it moved the focus before.
+- **Breaking for a check after an `await` in `onSubmit`** (a form with `noValidate`): it is a script's check: the errors show, and the focus does not move. A check in
+  the `submit` event itself is part of the submission. Check first, then `await`.
 - **Rejected**: treating an app's `reportValidity()` as an attempt. In the `invalid` event it cannot be told from
   `checkValidity()`, and treating both as attempts is the defect.
 - **Built.** The submission check of #349 reports through `reportAttempt` as well.
 - **`isSubmissionAttempt` probes only if every control has user validity, the valid ones too.** Before, it asked the invalid ones only.
   After an edit left one field `:user-invalid`, a script's check then marked all others, and their errors showed while the user typed in them.
-- **Listbox and MultiSelect**: an app's `reportValidity()` shows nothing for them, since their bubble is cancelled always. After a first attempt it moved the focus.
+- **From the review**: in a shadow root the test is made at that root, because `invalid` does not leave it (every script's check there was
+  an attempt); a control named "elements" or "requestSubmit" no longer hides the members of the form that the test reads.
 - **jsdom** cannot tell the two apart after a first attempt; a script's check still moves the focus there.
 - **Cost** of a script's check after a refused submission, every Field invalid: about 0.5 ms with 10 Fields, 2 ms with 30, 15 ms with 100
   (Chromium; Firefox about twice as much). Each invalid Field asks once.

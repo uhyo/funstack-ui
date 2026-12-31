@@ -25,7 +25,7 @@ import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
-import { isAttempt } from "../internal/form/submission-attempt.js";
+import { isAttempt, watchSubmits } from "../internal/form/submission-attempt.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
@@ -561,6 +561,7 @@ export function FieldRoot({
     element.addEventListener("change", onEdit, true);
     element.addEventListener("focusout", onBlur, true);
     element.addEventListener("invalid", onInvalid, true);
+    const unwatch = watchSubmits(element);
     // A control that cannot validate itself and keeps its validity on an element outside it
     // (MultiSelect's Trigger and its hidden validity `<select>`, multi-select.md B.10): the
     // `invalid` fires there. NumberField's surface validates itself (its hidden input's `invalid`
@@ -574,6 +575,7 @@ export function FieldRoot({
       element.removeEventListener("change", onEdit, true);
       element.removeEventListener("focusout", onBlur, true);
       element.removeEventListener("invalid", onInvalid, true);
+      unwatch();
       if (listenOutside) outside.removeEventListener("invalid", onInvalid, true);
     };
   }, [element, control, refresh, refreshAfterEdit, latest, errorCount]);

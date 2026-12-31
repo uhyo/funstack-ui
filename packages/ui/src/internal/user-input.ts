@@ -3,7 +3,8 @@
 /** What the user did last in the running task, and how often they have edited; see {@link watchUserInput}. */
 export interface UserInput {
   /**
-   * `"press"`: a click, or a key that has edited nothing. `"edit"`: an `input` or `change`.
+   * `"press"`: a click, Enter, or a shortcut with Ctrl or Cmd. `"edit"`: any other key, an
+   * `input` or a `change`.
    * `null`: nothing in this task (a timer, a promise).
    */
   readonly last: () => "press" | "edit" | null;
@@ -23,11 +24,12 @@ export function watchUserInput(view: Window): UserInput {
     const { type } = event;
     if (type === "input") edits++;
     if (type === "keydown" || type === "keypress") {
-      const target = event.composedPath()[0];
-      enter = (event as KeyboardEvent).key === "Enter" && target instanceof HTMLInputElement;
-    }
-    if (type === "input" || (type === "change" && !enter)) last = "edit";
-    else if (type !== "change") last = "press";
+      const { key, ctrlKey, metaKey, altKey } = event as KeyboardEvent;
+      enter = key === "Enter" && event.composedPath()[0] instanceof HTMLInputElement;
+      // Ctrl with Alt is AltGr on Windows, which types.
+      last = key === "Enter" || ((ctrlKey || metaKey) && !altKey) ? "press" : "edit";
+    } else if (type === "click") last = "press";
+    else if (type === "input" || !enter) last = "edit";
     clearTimeout(timer);
     // What the browser does after the event is in the same task.
     timer = setTimeout(() => {
