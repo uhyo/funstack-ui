@@ -1,5 +1,5 @@
 "use client";
-import { useId, useMemo, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -206,6 +206,49 @@ export function TabsRoot({
 
   const state: TabsRootState = { value: optimistic, pending, orientation, disabled };
 
+  // proto dev/gaps: a submit attempt whose first invalid control is in a hidden panel of this
+  // Root selects that panel's tab, and reports the control again once the panel shows.
+  const reveal = useRef<{ control: HTMLInputElement; value: string } | null>(null);
+  const selectRef = useRef(context.select);
+  useLayoutEffect(() => {
+    selectRef.current = context.select;
+  });
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    const onInvalid = (event: Event): void => {
+      const control = event.target as HTMLInputElement;
+      const panel = control.closest<HTMLElement>("[data-fsui-panel]");
+      if (panel === null || panel.closest("[data-fsui-tabs-root]") !== root) return;
+      if (panel.checkVisibility()) return;
+      const form = control.form;
+      const first =
+        form === null
+          ? control
+          : [...form.elements].find(
+              (el) => (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).validity.valid,
+            );
+      // An outer hidden panel hides the first control too: then this Root's panel holds it.
+      if (first !== control && !(first instanceof Element && panel.contains(first))) return;
+      if (reveal.current !== null) return;
+      reveal.current = { control: first as HTMLInputElement, value: panel.dataset.fsuiPanel! };
+      selectRef.current(panel.dataset.fsuiPanel!, event, "platform");
+    };
+    root.addEventListener("invalid", onInvalid, true);
+    return () => root.removeEventListener("invalid", onInvalid, true);
+  }, []);
+  useEffect(() => {
+    const wanted = reveal.current;
+    if (wanted === null) return;
+    if (deferred !== wanted.value) {
+      // Refused, or still loading: given up when nothing is pending any more.
+      if (!pending && optimistic !== wanted.value) reveal.current = null;
+      return;
+    }
+    reveal.current = null;
+    if (wanted.control.checkVisibility()) wanted.control.reportValidity();
+  }, [deferred, pending, optimistic]);
+
   const element = useRender<ComponentPropsWithRef<"div">, TabsRootState>({
     defaultElement: "div",
     render,
@@ -216,6 +259,7 @@ export function TabsRoot({
     props: rest,
     libraryProps: {
       "data-pending": dataAttr(pending),
+      "data-fsui-tabs-root": "",
       "data-orientation": orientation,
       "data-disabled": dataAttr(disabled),
     },

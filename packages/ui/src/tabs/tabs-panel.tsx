@@ -189,6 +189,8 @@ function PanelElement({
       id: panelId(ctx.rootId, value),
       "aria-labelledby": tabId(ctx.rootId, value),
       "data-selected": dataAttr(selected),
+      // proto dev/gaps: the Root finds the panel of an invalid control by this.
+      "data-fsui-panel": value,
       "data-orientation": ctx.orientation,
       "data-disabled": dataAttr(ctx.disabled),
       // Boolean form for SSR; `useUntilFound` upgrades it to "until-found" (conventions 7.4).
