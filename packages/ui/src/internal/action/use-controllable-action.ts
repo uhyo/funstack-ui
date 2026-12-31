@@ -796,8 +796,13 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
         if (change.id <= superseded.current) return;
         write();
       };
+      // proto dev/gaps: on the event path the value is an ordinary update after the promise too
+      // (`GAPS_LATE`, off unless set: six shared rows assert the wait), as a controlled parent's `setState` after its `await` is.
+      let viaEvent = false;
       const writeLater = (): void => {
-        if (!isControlled) startTransition(writeValue);
+        if (isControlled) return;
+        if (viaEvent && (globalThis as { GAPS_LATE?: boolean }).GAPS_LATE === true) writeValue();
+        else startTransition(writeValue);
       };
       const succeeded = (): void => {
         leave();
@@ -830,6 +835,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       let called: Promise<void> | undefined;
       if (!waits && made.asks && takesEventPath()) {
         const close = openActionScope();
+        viaEvent = true;
         called = callInEvent();
         if (called === undefined) {
           close();
@@ -863,6 +869,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
             change.wait = { from: prev, for: "answer" };
             begin();
             if (props.current.asks && takesEventPath()) {
+              viaEvent = true;
               called = callInEvent();
               if (called === undefined) return;
             } else {
