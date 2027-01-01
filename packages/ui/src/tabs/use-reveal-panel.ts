@@ -1,8 +1,6 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { announce } from "../internal/announce.js";
-import { adviseOnce } from "../internal/dev-warn.js";
-import { labelTextOf } from "../internal/form/field-label.js";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { announceHidden, placeAfterRefusal } from "../internal/form/refused-reveal.js";
 import {
   invalidControls,
   isSubmissionAttempt,
@@ -17,16 +15,17 @@ import { watchUserInput } from "../internal/user-input.js";
 import type { TabsContextValue } from "./tabs-context.js";
 import { panelValue, tabId } from "./tabs-ids.js";
 
-const isDev = process.env.NODE_ENV !== "production";
-
 interface RevealInProgress {
   readonly control: Element;
   /** The value of the panel around it. */
   readonly value: string;
   /** `null`: a Root further out has the request, and asks this one again once its panel shows. */
   readonly done: RevealAnswer | null;
-  /** The selection has been on its way to `value`: from now on, elsewhere means refused. */
-  started: boolean;
+  /**
+   * A commit has had the request: from now on, a selection that is elsewhere and not pending means
+   * refused. Not seen from the optimistic value: a refusal in the event itself leaves no trace of it.
+   */
+  readonly id: number;
 }
 
 /**
@@ -70,24 +69,9 @@ function answerRefusal(
   focused: Element | null,
   tab: HTMLElement | null,
 ): void {
-  const { body, activeElement: active } = control.ownerDocument;
-  // The selection of an outer tab has hidden the button that was pressed.
-  const lost =
-    focused !== null && !isRendered(focused) && [null, body, focused].includes(active as never);
-  // Not when the user has moved on meanwhile: the answer can take as long as the action.
-  if ((active !== focused && !lost) || reportOnScreen(control)) return;
-  if (lost) tab?.focus();
-  const name = labelTextOf(control);
-  const message = control.validationMessage;
-  announce((lost ? tab : focused) ?? body, name === "" ? message : `${name}: ${message}`);
-  if (isDev) {
-    adviseOnce(
-      `tabs-refused:${tab?.id}`,
-      "Tabs.Root: a submission was refused because of a field in a hidden Panel, and the change to " +
-        'its tab (`reason: "platform"`) was refused too. The user sees nothing of this. Let that ' +
-        "change through, or show a message that says why the tab cannot open.",
-    );
-  }
+  const place = placeAfterRefusal(control.ownerDocument, focused, tab);
+  if (place === null || reportOnScreen(control)) return;
+  announceHidden(control, control.validationMessage, place);
 }
 
 /**
@@ -103,6 +87,8 @@ export function useRevealPanel(ctx: TabsContextValue): void {
   const { rootRef, deferred, optimistic, pending } = ctx;
   const latest = useLatest(ctx);
   const request = useRef<RevealInProgress | null>(null);
+  const lastId = useRef(0);
+  const [committedId, setCommittedId] = useState(0);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -114,7 +100,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       cause?: Event,
       wanted?: () => boolean,
     ): boolean => {
-      const { rootId, deferred, optimistic, select } = latest.current;
+      const { rootId, deferred, select } = latest.current;
       const path = event.composedPath();
       let value: string | null = null;
       for (const node of path) {
@@ -124,8 +110,10 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       }
       if (value === null || value === deferred || wanted?.() === false) return false;
       const control = path[0] as Element;
-      request.current = { control, value, done, started: optimistic === value };
+      const id = ++lastId.current;
+      request.current = { control, value, done, id };
       select(value, cause, "platform");
+      setCommittedId(id);
       return true;
     };
     const onInvalid = (event: Event): void => {
@@ -166,7 +154,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
   useEffect(() => {
     const wanted = request.current;
     if (wanted === null) return;
-    const { control, value, done } = wanted;
+    const { control, value, done, id } = wanted;
     if (deferred === value) {
       request.current = null;
       if (done === null) return;
@@ -175,13 +163,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       queueMicrotask(() => {
         if (control.isConnected) requestReveal(control, done);
       });
-    } else if (optimistic === value) {
-      wanted.started = true;
-    } else if (wanted.started && !pending) {
+    } else if (committedId >= id && optimistic !== value && !pending) {
       request.current = null;
       const { rootId } = latest.current;
       const doc = control.ownerDocument;
       done?.(false, optimistic === null ? null : doc.getElementById(tabId(rootId, optimistic)));
     }
-  }, [deferred, optimistic, pending, latest]);
+  }, [deferred, optimistic, pending, committedId, latest]);
 }

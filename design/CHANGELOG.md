@@ -28770,3 +28770,10 @@ at their Label part.
 `overlay-open-state.md` 3.9.2.5. Found by rev-329-2, measured in Chromium and Firefox: with `Combobox.Clear` before the Input inside
 the `<label>`, `valueChangeAction` was called with the option and then with `null`. The parts tell the helper that they belong to the
 popup (`belongsToPopup`).
+
+## A refusal in the event itself, and after a server error (2027-01-01)
+
+`tabs.md` 5.5 point 5 and `field-form.md` 3.5. Found by rev-329-2: the Root noticed a refusal only after a commit with the
+optimistic value, which a synchronous `details.reject()` never has. The request now has a number that is committed with it. For a
+server error the focus was not lost in any measured case, as the inner Root is asked before the outer one, but nothing was
+announced: the same answer as for a refused submission, with the server's message.
