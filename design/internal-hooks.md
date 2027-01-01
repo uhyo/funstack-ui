@@ -179,7 +179,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - `latestInFlight()` is the base of the residual paths (3.8 rule 1, `intendedValue`);
   `adopt(next)` takes a browser default without a dispatch (uncontrolled Select, 3.8).
 - **Every dispatch writes.** An invalid typed draft is not dispatched at all (conventions
-  3.3.1): TextField and NumberField keep it and mark it unsaved themselves, in the event.
+  3.3.1): TextField, NumberField and DateField keep it and mark it unsaved themselves, in the event.
   `onReject` (any dispatch) runs when the action rejects, before the error is reported.
 - `dispatch(next, details, { keepDraft: true, onReject })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
@@ -492,7 +492,7 @@ packages/ui/src/internal/
   use-dev-warning.ts      # useDevWarning(condition, isDev && message) (7.2), console.error; useDevAdvice, the same with console.warn (9.5); useModeWarnings(controlled, hasDefault, name): the both-set and mode-switch warnings of every controllable state, urgent ones included (conventions 3.1)
   use-element-check.ts    # useElementCheck(isDev && (el) => ...): the rendered-element dev check, once per instance (7.2)
   use-name-warning.ts     # useNameWarning / useShownNameWarning: the accessible-name dev checks; BUTTON_NAME / TEXT_NAME (7.2); useShownDescriptionWarning (AlertDialog's missing Description, judged over the first showing)
-  use-locale-warning.ts   # useLocaleWarning(component, locale, resolved): the warning that no `locale` was given and the runtime's differs from `<html lang>` (NumberField, Calendar)
+  use-locale-warning.ts   # useLocaleWarning(component, locale, resolved): the warning that no `locale` was given and the runtime's differs from `<html lang>` (NumberField, Calendar, DateField)
   dev-warn.ts             # warnOnce (console.error) and adviseOnce (console.warn) for directive-free parts
   paragraph-break.ts      # paragraphBrokenBy(element) / paragraphBreakMessage(part, element, span): the Popup-inside-<p> dev check (conventions 9.5, #221); directive-free
   use-copy-check.ts       # useCopyCheck(): the two-copies warning, registered by useRender (conventions 9.5, #219); registerMountedCopy / resetCopyCheck for the tests
@@ -625,6 +625,8 @@ packages/ui/src/internal/
   date/                   # dates (dates.md 18); imports flat modules only
     date-like.ts          # DateLike, MonthLike: the public input types (18.2), in a file of their own so that the other declarations do not name Temporal (18.7)
     calendar-date.ts      # all date arithmetic, on ISO strings (18.2 rule 4, 18.4): parseDate, parseMonth, addToDate, addToMonth, weeksOfMonth, limits; createDateObjects (18.3 rule 2); requireTemporal (18.1 rule 4); directive-free
-    format-date.ts        # formatDate, formatDayNumber, weekInfoOf: the only text of a date (18.5); directive-free
+    format-date.ts        # formatDate, formatDateToParts, formatDayNumber, formatPattern (`day/month/year`), weekInfoOf: the only text of a date (18.5); directive-free
+    read-date.ts          # readDate(text, { locale, format, today, min, max }): the day a typed text means, null, or undefined for no date (date-field.md 4); isReadable (the development check of a `format`); directive-free
+    date-input-value.ts   # dateInputValue(date): an ISO date as the value of `<input type="date">`; directive-free
     use-today.ts          # useToday(prop): the browser's today as a store that the server render does not know (18.6)
 ```

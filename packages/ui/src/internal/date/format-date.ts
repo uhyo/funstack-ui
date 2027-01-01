@@ -38,6 +38,27 @@ export function formatDate(
   return formatterFor(locale, options).format(instantOf(date));
 }
 
+/** The parts of `formatDate`'s text. */
+export function formatDateToParts(
+  date: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatPart[] {
+  return formatterFor(locale, options).formatToParts(instantOf(date));
+}
+
+/** `options` as text with each field's name in the locale (`day/month/year`, `年/月/日`). */
+export function formatPattern(locale: Locale, options: Intl.DateTimeFormatOptions): string {
+  const names = new Intl.DisplayNames(resolvedLocale(locale), { type: "dateTimeField" });
+  return formatDateToParts("2026-11-25", locale, options)
+    .map(({ type, value }) =>
+      type === "year" || type === "month" || type === "day" || type === "weekday" || type === "era"
+        ? (names.of(type) ?? value)
+        : value,
+    )
+    .join("");
+}
+
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric" };
 
 /** The day's number in the locale's digits, without a word (`15`, where Japanese writes `15日`). */

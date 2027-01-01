@@ -245,7 +245,7 @@ commitAttempted = the user committed an invalid value on this element, since the
 userInvalid = control.matches(":user-invalid") || (commitAttempted && !validity.valid)
                                                     // read on: input, change, focusout, invalid, after reset
 serverShown = serverMessages.length > 0 && !dismissed && !suppressed   // section 3.4
-refusal     = the message the control last passed to reportRefusal   // 7.1; TextField and NumberField only
+refusal     = the message the control last passed to reportRefusal   // 7.1; TextField, NumberField and DateField only
 refusalShown = refusal !== undefined                // reported only while the control is unsaved
 invalid     = userInvalid || serverShown || refusalShown
 own         = userInvalid && !serverBlocks ? [validationMessage, or validate's strings] : []
@@ -1430,7 +1430,7 @@ export function useFieldControl(options: {
   /** Owned attributes, empty outside a Field: `id` (labelable), `aria-labelledby` (groups: the Label id), `aria-describedby` (description + error while invalid; token-merged by the part; each id only while its part is mounted, a key omitted when it has none, 4.2), `aria-invalid` ("true" | "false"), `data-invalid`. */
   readonly attributes: FieldControlAttributes;
   readonly state: FieldState | undefined;
-  /** TextField and NumberField: hand the Field the message of `details.keepDraft(message)` (`undefined` withdraws it; 2.2). Called in the same batch as the control's own state write. A no-op outside a Field. */
+  /** TextField, NumberField and DateField: hand the Field the message of `details.keepDraft(message)` (`undefined` withdraws it; 2.2). Called in the same batch as the control's own state write. A no-op outside a Field. */
   readonly reportRefusal: (message: string | undefined) => void;
   /** The controls with a commit action: the user committed an invalid value, which no action hears (2.2). Shows the error; with `speak` also says it, on the control and without moving focus, when a `Field.Error` is mounted. `false`: a blur, or a value that already shows the error. A commit key passes its event (2.5). A no-op outside a Field. */
   readonly showCommitError: (speak: KeyboardEvent | boolean) => void;
@@ -1471,6 +1471,14 @@ after writing its slot the Field mirrors `validityElement.validationMessage` int
 registered element's `setCustomValidity`, so its own `:user-invalid` read in the same handler
 sees the new state. Controls that register no `validityElement` are unchanged. See the
 `design/components/number-field.md` 7.1 and conventions 3.6 / 3.8.
+
+**A constraint of the control's own** (`ownMessage?: () => string` in the registration; DateField).
+No native constraint says "this text is not a date", and the Field owns the custom-validity slot,
+so a message the control wrote there would be gone at the next refresh. The Field asks for the
+message at every refresh. While it is not `""`, the Field writes it into the slot, before the
+strings of `validate` and the server's, and does not run `validate`: the control has no value to
+judge. Everything else is as for a native constraint: it blocks a submission, shows at the commit
+or the attempt, is spoken, and is `validity.customError`.
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
@@ -1703,6 +1711,7 @@ server error shown, `details.valid` equals `validityElement.validity.valid`.
 | --- | --- | --- | --- |
 | `TextField` | not dispatched; the text stays a draft | the draft, untouched, with its error | the saved text |
 | `NumberField` | not dispatched; the text or the stepped number stays a draft, and the hidden input keeps the draft's number | the draft, with its error | the saved number |
+| `DateField` | not dispatched; the text stays a draft, and the hidden input keeps the day that was read (empty for a text that is not a date) | the draft, with its error | the saved day |
 | `Slider` | not dispatched; the thumbs keep it | the value, with its error | the saved value |
 | `Checkbox`, `Switch`, `RadioGroup`, `Select`, `Combobox` | dispatched; written when it resolves | what the user chose, with its error | that state |
 | `CheckboxGroup`, `MultiSelect`, `Combobox` with `multiple` | dispatched; the change is kept when it resolves | the set the user made, with its error | the set without the rejected change |

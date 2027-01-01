@@ -381,6 +381,21 @@ export type {
   TreeEmptyState,
 } from "./tree/index.js";
 export { Calendar } from "./calendar/index.js";
+export { DateField } from "./date-field/index.js";
+export type {
+  DateFieldRootProps,
+  DateFieldState,
+  DateFieldRootState,
+  DateFieldValueChangeDetails,
+  DateFieldLabelProps,
+  DateFieldLabelState,
+  DateFieldInputProps,
+  DateFieldInputState,
+  DateFieldFormatProps,
+  DateFieldFormatState,
+  DateFieldValueProps,
+  DateFieldValueState,
+} from "./date-field/index.js";
 export type {
   CalendarRootProps,
   CalendarRootState,

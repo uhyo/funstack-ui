@@ -5,7 +5,7 @@ stub. Same status and rank as that document, and the same rule for history
 (`design/CHANGELOG.md`).
 
 Status: **accepted** (#356; decided by the user on 2027-01-01); implemented for
-`Calendar`. The decisions of the user that it starts from are in the changelog entry.
+`Calendar` and `DateField`. The decisions of the user that it starts from are in the changelog entry.
 
 Inputs: `docs/research/date-temporal.md` (the research; "research N" below is a section of it),
 `docs/vision.md`, `design/components/calendar.md`.

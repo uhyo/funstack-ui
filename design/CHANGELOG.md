@@ -28451,3 +28451,18 @@ Changed: `components/date-field.md`, `components/date-picker.md` (status, 2.1), 
   made as a request on a Root with `openChangeAction` waited for the pick's save (about 800 ms of 800); as a fact it took
   0 ms. So the pick hides the popup itself and tells `openChangeAction` with `kind: "fact"`.
 - **Stated in both documents** why a text that cannot be read reverts in NumberField and stays in DateField.
+
+## 2027-01-01: DateField, as built (#356)
+
+Changed: `components/date-field.md` (1, 4, 5, 8, 10), `components/field-form.md` (2.2, 7.1, 7.5), `conventions.md`
+(1.1, 2.4, 2.4.2, 3.3.1, 3.6, 5.3, 16.5, 16.7: DateField beside TextField and NumberField), `dates.md` (status).
+
+- **A text that is not a date, inside a Field** (`date-field.md` 5): the design passed it through `reportRefusal`, which
+  is no constraint and is not spoken, and the Field rewrites the custom-validity slot at every blur and edit, so the
+  form would have gone out without the day. The control now hands the Field a message of its own (`field-form.md` 7.1).
+- **The parser** read back 62 locales in 7 formats (20,832 texts) in Node 26 and the three engines, after two rules were
+  added: a word that is a weekday and a month (`mar`), and the order of the numbers from the field's own numeric format.
+- **Node's texts equal the three engines'** for the numeric and the long formats of the locales in
+  `internal/date/read-date-round-trip.ts` (and of 18 tried once), so a server-rendered field hydrates there.
+- **A day kept for `min` or `max` keeps its reading**: the late commit does not read the text again, because a new
+  `locale` would find another day in it.

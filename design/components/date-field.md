@@ -1,6 +1,6 @@
 # DateField
 
-Status: **accepted** (#356; decided by the user on 2027-01-01). The second date component; `design/dates.md` (conventions 18)
+Status: **accepted** (#356; decided by the user on 2027-01-01); implemented. The second date component; `design/dates.md` (conventions 18)
 holds the rules it shares with `Calendar` and `DatePicker`.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.4.2, 3.3.1, 11), `design/dates.md`,
@@ -49,7 +49,7 @@ import { DateField } from "@funstack/ui/date-field";
 | `Label` | `label` | `for` → the visible input. Inside a Field, `Field.Label` does it. |
 | `Input` | `input type="text"`, followed by a hidden `input type="date"` | The visible input shows the draft while one is open, else the formatted value. The hidden one carries `name`, `form`, `min`, `max`, `required`, `disabled` and the ISO date; `aria-hidden`, `tabindex="-1"`, its `invalid` cancelled, its message mirrored onto the visible input (number-field.md 6). |
 | `Format` | `span` | The expected format as text (section 6). The Input lists it in `aria-describedby` while it is mounted. |
-| `Value` | `span` | The shown value in another format, default `{ dateStyle: "full" }`; empty when there is none. Not a live region: the announcement of section 6 speaks. |
+| `Value` | `span` | The shown value in another format (`format`, default `{ dateStyle: "full" }`); function `children` receive `{ date, text }`; empty when there is none. Not a live region: the announcement of section 6 speaks. |
 
 ```ts
 // DateField.Root
@@ -107,9 +107,10 @@ it and consumes the key.
 
 ## 4. Reading the text
 
-One internal function, `(text, locale, { today, min, max }) → a day | null | "not a date"`,
-with no DOM in it. It takes the order of day, month and year from the locale (`formatToParts`),
-and the month and weekday names and the words of the long formats from `Intl`.
+One internal function, `(text, { locale, format, today, min, max }) → a day | null | "not a date"`,
+with no DOM in it (`internal/date/read-date.ts`). It takes the order of day, month and year from
+the field's `format` when that is numeric, else from the default format in the locale (`en-CA`
+writes the year first, but last with an era), and the month and weekday names and the words of the long formats from `Intl`.
 
 1. **Clean.** Trim; NFKC (full-width digits and `／` become ASCII); remove direction marks;
    lower-case; every Unicode decimal digit becomes its ASCII digit (Arabic-Indic, Persian,
@@ -126,6 +127,9 @@ and the month and weekday names and the words of the long formats from `Intl`.
      the first three or more letters of exactly one month) is the month. A weekday name and the
      words of the locale's long formats (`de`, `г`, `日`) are ignored. **Any other word: not a
      date.**
+   - Two month names: not a date. A word can be a weekday and a month (`mar` is Tuesday and March
+     in Spanish and Italian): it is the weekday when another word is the month (`mar 28 abr
+     2026`), else the month (`28 mar 2026`).
    - **The year** is the number with four to six digits, at the start or at the end. With none,
      it is the number in the locale's year position, and must have two digits (rule 6).
    - **Year first: month, then day**, in every locale (`2026-09-05`, `2026/9/5`).
@@ -140,7 +144,8 @@ and the month and weekday names and the words of the long formats from `Intl`.
    browser's; a commit happens in the browser).
 7. **The three numbers must be a date** (`Temporal.PlainDate.from` with `overflow: "reject"`).
    31 February is not a date and is not moved to the 28th. A month of 13 is not a date and the
-   two numbers are not swapped.
+   two numbers are not swapped. A date that the hidden input cannot hold (the year 0) is not a
+   date either: it could not be posted.
 
 What the prototype returned (Node 26, today 2027-01-01):
 
@@ -170,13 +175,19 @@ the format is shown before the user types, and the day that was understood is sh
   `state.unsaved`; conventions 3.3.1 rules 5 and 9 say what ends it). Nothing is requested and
   the value is unchanged.
 - **The message** is the browser's own for a text that does not match a format (`"Please match
-  the requested format."` in Chromium and Firefox, localised by the browser), followed by the
-  text of `DateField.Format`. The library ships no string for it (conventions 11). It is read
+  the requested format."` in Chromium and Firefox, `"Match the requested format"` in WebKit,
+  localised by the browser), followed by the text of the mounted `DateField.Format` (without one,
+  the format's field names). The library ships no string for it (conventions 11). It is read
   from a `pattern` input that is never in the document.
+- **Another locale or limit** does not read the text again: the next blur or Enter does. (A day
+  kept because of `min` or `max` is committed when it becomes valid, and it is the day that was
+  read, not the text in the new locale.)
 - **A form does not submit**: the message is custom validity on the hidden input, mirrored onto
   the visible one, and the hidden input is empty meanwhile.
-- **Inside a Field** it is the field's error (`reportRefusal`, field-form.md 2.2), shown at the
-  commit and spoken as a commit attempt is (conventions 3.3.1 rule 4). `Field.Error`'s function
+- **Inside a Field** the Field owns that slot, so the field hands it the message as its own
+  constraint (`ownMessage`, field-form.md 7.1): the error is shown at the commit, spoken as a
+  commit attempt is (conventions 3.3.1 rule 4), and blocks as `min` does. `validate` does not run
+  for it, since there is no day to judge. `Field.Error`'s function
   form replaces the text.
 - **Outside a Field**: `:user-invalid` after the blur, `data-unsaved`, and the browser's bubble
   at a submission attempt. In development the first such refusal that nobody can see is logged
@@ -230,7 +241,9 @@ the format is shown before the user types, and the day that was understood is sh
 The server HTML has the formatted text (18.5), the Format and Value texts and the hidden input
 with the ISO date. Before hydration typing works and a submission posts the default date; at
 mount the library reads text that differs from the formatted value as a draft and commits it
-(`reason: "platform"`), as NumberField 4.5.
+(`reason: "platform"`), as NumberField 4.5. Text that is not a date stays as an unsaved draft.
+Text that the user has not touched is never read, also when the server formatted it in another
+locale than the browser does: react-dom writes the client's text into an untouched input.
 
 ## 9. Not in the first version
 
@@ -240,12 +253,13 @@ mount the library reads text that differs from the formatted value as a draft an
 - Stepping with the arrow keys; segments.
 - A range: two inputs in one Root (`date-picker.md` 5), after the single day.
 
-## 10. To verify at implementation
+## 10. Not verified
 
-- The parser against a locale matrix (the prototype's ten, plus `fa-IR`, `th-TH`, `hi-IN`,
-  `zh-TW`) in Node and the three engines: round trips of every `format`.
-- The browser's format message in WebKit (it did not launch on the design machine).
-- A real IME composition: full-width digits typed with the IME on, Enter that confirms the
-  composition does not commit.
+Needs a device or a person:
+
 - Phones: the keyboard with and without `inputMode="numeric"`, autofill of `bday`.
 - A screen reader: the description, the announcement after a commit, the error.
+- Safari itself: the browser tests run Playwright's WebKit, which has its own locale data, where
+  Safari takes the operating system's (18.5 rule 7).
+- An IME composition in Firefox and WebKit: real only in Chromium, the others get the composing
+  `keydown`.

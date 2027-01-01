@@ -10,6 +10,8 @@ import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { Menu } from "../menu/index.js";
 import { Menubar } from "../menubar/index.js";
 import { NumberField } from "../number-field/index.js";
+import { DateField } from "../date-field/index.js";
+import { hasTemporal } from "./temporal.js";
 import { TextField } from "../text-field/index.js";
 import { createToastManager, Toast } from "../toast/index.js";
 import { Tooltip } from "../tooltip/index.js";
@@ -150,6 +152,27 @@ describeEscapeLayer({
     return { target: () => input, acted: () => input.value === "Groceries" };
   },
 });
+
+if (hasTemporal) {
+  describeEscapeLayer({
+    name: "DateField",
+    does: "reverts the draft",
+    consumes: true,
+    setup: async (wrap) => {
+      render(
+        wrap(
+          <DateField.Root locale="en-US" defaultValue="2027-01-15">
+            <DateField.Input aria-label="Due" data-testid="date" />
+          </DateField.Root>,
+        ),
+      );
+      const input = byId("date") as HTMLInputElement;
+      typeInto(input, "01/16");
+      expect(input.value).toBe("01/16");
+      return { target: () => input, acted: () => input.value === "01/15/2027" };
+    },
+  });
+}
 
 describeEscapeLayer({
   name: "NumberField",

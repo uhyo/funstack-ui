@@ -29,6 +29,8 @@ export interface UseFieldControlOptions {
    * number input; field-form.md `validityElement`). Keep its identity stable.
    */
   readonly validityElement?: (() => ValidatableElement | null) | undefined;
+  /** `FieldControlRegistration.ownMessage`. Keep its identity stable. */
+  readonly ownMessage?: (() => string) | undefined;
 }
 
 /** The ARIA and state attributes a part spreads into its owned layer. */
@@ -68,7 +70,7 @@ export interface FieldControlBinding {
   /** The Field's state, `undefined` outside a Field. */
   readonly state: FieldState | undefined;
   /**
-   * TextField and NumberField: hand the Field the `message` of `details.keepDraft(message)`, or
+   * TextField, NumberField and DateField: hand the Field the `message` of `details.keepDraft(message)`, or
    * `undefined` to withdraw it (field-form.md 2.1, 2.2, 7.1). Call it in the same batch as the
    * control's own state write (the kept draft, the edit, the clear), so the error, its id in
    * `aria-describedby` and `data-unsaved` change in one commit. A no-op outside a Field: there
@@ -151,6 +153,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     id,
     component,
     validityElement,
+    ownMessage,
   } = options;
   const field = use(FieldContext);
   const registerControl = field?.registerControl;
@@ -173,9 +176,10 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
         disabled,
         readOnly: resolvedReadOnly,
         validityElement,
+        ownMessage,
       });
     },
-    [registerControl, labelable, required, disabled, resolvedReadOnly, validityElement],
+    [registerControl, labelable, required, disabled, resolvedReadOnly, validityElement, ownMessage],
   );
 
   useDevAdvice(

@@ -1,8 +1,8 @@
 // Type rows of `details.keepDraft()` (#300, conventions 2.4.2 item 1): it is on the commit action
-// of TextField and NumberField only. Checked by `pnpm typecheck`; the `it` bodies only make the
+// of TextField and NumberField, and the change action of DateField, only. Checked by `pnpm typecheck`; the `it` bodies only make the
 // rows show up in the test report.
 import { describe, expectTypeOf, it } from "vitest";
-import { NumberField, Slider, Switch, TextField } from "../index.js";
+import { Calendar, DateField, NumberField, Slider, Switch, TextField } from "../index.js";
 
 describe("details.keepDraft exists on the draft controls' commit action only", () => {
   it("TextField and NumberField: valueCommitAction has it", () => {
@@ -18,6 +18,24 @@ describe("details.keepDraft exists on the draft controls' commit action only", (
       <NumberField.Root
         valueCommitAction={(_next, details) => {
           expectTypeOf(details.keepDraft).toEqualTypeOf<(message?: string) => void>();
+        }}
+      />
+    );
+  });
+
+  it("DateField: valueChangeAction has it", () => {
+    void (
+      <DateField.Root
+        valueChangeAction={(_next, details) => {
+          expectTypeOf(details.keepDraft).toEqualTypeOf<(message?: string) => void>();
+        }}
+      />
+    );
+    void (
+      <Calendar.Root
+        valueChangeAction={(_next, details) => {
+          // @ts-expect-error -- a pick has no draft
+          details.keepDraft();
         }}
       />
     );

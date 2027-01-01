@@ -11,6 +11,7 @@ import { Button } from "../button/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
 import { Calendar } from "../calendar/index.js";
+import { DateField } from "../date-field/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Grid } from "../grid/index.js";
 import type { GridSort } from "../grid/index.js";
@@ -426,6 +427,22 @@ const controls: readonly Control[] = [
     pressOther: type("c"),
     keepsText: true,
   },
+  ...(hasTemporal
+    ? [
+        {
+          name: "DateField",
+          initial: "2027-01-10",
+          ui: (value, action) => (
+            <DateField.Root locale="en-US" {...value} valueChangeAction={action}>
+              <DateField.Input data-testid="part" aria-label="N" />
+            </DateField.Root>
+          ),
+          press: type("01/15/2027"),
+          pressOther: type("01/20/2027"),
+          keepsText: true,
+        } satisfies Control,
+      ]
+    : []),
 ];
 
 /**

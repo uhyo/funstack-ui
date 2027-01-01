@@ -37,8 +37,8 @@ export interface Rejectable {
 }
 
 /**
- * What the commit action of a draft control (TextField, NumberField) has besides `reject`
- * (conventions 2.4.2). Only `valueCommitAction` of those two is typed
+ * What the commit action of a draft control (TextField, NumberField, DateField) has besides `reject`
+ * (conventions 2.4.2). Only `valueCommitAction` of the first two and DateField's `valueChangeAction` are typed
  * `<Details> & Rejectable & DraftKeepable`; on every other action the property is `undefined`.
  */
 export interface DraftKeepable {
@@ -135,7 +135,7 @@ export interface EventLogEntry {
   /**
    * The value asked for or reported, as the state's action receives it: `true` / `false`, an
    * item's value or `null`, an array of them, a number. **Absent when it is withheld**: the text
-   * the user typed (a `TextField`, a `NumberField`, a `Combobox` with `allowCustomValue`) is in
+   * the user typed (a `TextField`, a `NumberField`, a `DateField`, a `Combobox` with `allowCustomValue`) is in
    * an entry only under a provider with `typedValues`, and never when the
    * field's input has `type="password"`, or an `autocomplete` token of a password, a one-time
    * code or a payment card (conventions 16.7). Also absent for a JS-free Accordion, which has only

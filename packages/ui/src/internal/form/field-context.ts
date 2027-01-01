@@ -50,6 +50,13 @@ export interface FieldControlRegistration {
    * (design/components/field-form.md, `validityElement`). Resolved on every read.
    */
   readonly validityElement?: (() => ValidatableElement | null) | undefined;
+  /**
+   * A constraint of the control's own that no native one expresses (DateField: a text that is not a
+   * date): its message, `""` while it is met. The Field owns the custom-validity slot, so it writes
+   * this there, before the message of `validate` (not run then: the control has no value to judge)
+   * and the server's. Read at every refresh.
+   */
+  readonly ownMessage?: (() => string) | undefined;
 }
 
 /**

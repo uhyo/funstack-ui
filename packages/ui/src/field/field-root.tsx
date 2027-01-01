@@ -381,8 +381,9 @@ export function FieldRoot({
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
       const formData = options.formData ?? formDataOf(el, rootRef.current ?? registration.element);
+      const own = readOnly ? "" : (registration.ownMessage?.() ?? "");
       const custom =
-        validate === undefined || readOnly
+        validate === undefined || readOnly || own !== ""
           ? NONE
           : normaliseErrorValue(validate(entryOf(formData, name), formData));
 
@@ -392,13 +393,18 @@ export function FieldRoot({
       const showServer = serverShown && options.dismiss !== true && pendingEdit.current === null;
       // It blocks only the values it is about (design 3.4).
       const blocks =
-        showServer && !released.current && latest.current.form?.changedSinceSent(formData) !== true;
+        own === "" &&
+        showServer &&
+        !released.current &&
+        latest.current.form?.changedSinceSent(formData) !== true;
       if (slotElement.current !== null && slotElement.current !== el) {
         slotElement.current.setCustomValidity("");
       }
       slotElement.current = el;
       // Read-only: nothing in the slot, so neither `validate` nor a server error blocks.
-      el.setCustomValidity(readOnly ? "" : blocks ? serverMessages.join("\n") : custom.join("\n"));
+      el.setCustomValidity(
+        readOnly ? "" : own !== "" ? own : blocks ? serverMessages.join("\n") : custom.join("\n"),
+      );
       // Mirror onto the surface so its `:user-invalid` read below sees the new state (the control
       // writes the same derived value after each of its own writes).
       if (
@@ -600,6 +606,7 @@ export function FieldRoot({
       beforeAttempt: (event, formData) => {
         const { name, validate, readOnly } = latest.current;
         if (validate === undefined || readOnly || target()?.validity.customError !== true) return;
+        if ((control.ownMessage?.() ?? "") !== "") return;
         const data = formData();
         try {
           if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
@@ -708,7 +715,7 @@ export function FieldRoot({
     console.error(
       "Field.Root: no form control registered. Render a Field.Control or a FUNSTACK form " +
         "control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, MultiSelect, " +
-        "Slider, NumberField, OTPField, TextField) inside it.",
+        "Slider, NumberField, OTPField, TextField, DateField) inside it.",
     );
   }, []);
 
