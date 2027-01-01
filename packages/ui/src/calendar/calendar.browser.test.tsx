@@ -119,8 +119,14 @@ const look = () => {
   return `${bodies.length} ${screen.getByTestId("heading").textContent} ${month}${busy} @ ${at()}`;
 };
 
-/** Every distinct frame while `body` runs and until `until` holds. */
-async function frames(body: () => Promise<void>, until: () => boolean): Promise<string[]> {
+/**
+ * Every distinct frame while `body` runs and until `until` holds. `body` gets the list, to wait for a frame
+ * in it: a poll of `look()` can see a state that no frame has recorded yet.
+ */
+async function frames(
+  body: (seen: readonly string[]) => Promise<void>,
+  until: () => boolean,
+): Promise<string[]> {
   const seen: string[] = [];
   let on = true;
   const tick = () => {
@@ -130,7 +136,7 @@ async function frames(body: () => Promise<void>, until: () => boolean): Promise<
     requestAnimationFrame(tick);
   };
   tick();
-  await body();
+  await body(seen);
   await eventually(until).toBe(true);
   await nextFrame();
   await nextFrame();
@@ -186,15 +192,17 @@ describe("Calendar in the browser", () => {
       await eventually(() => data.asked().length).toBe(1);
       data.open("2027-01");
       await enterGrid();
+      let took = Infinity;
       const seen = await frames(
-        async () => {
+        async (recorded) => {
           await user.keyboard("{PageDown}");
-          await eventually(look).toBe(FEB_BUSY);
+          await eventually(() => recorded.at(-1)).toBe(FEB_BUSY);
           data.open("2027-02");
+          await eventually(look).toBe(FEB);
+          took = performance.now() - data.loadedAt.get("2027-02")!;
         },
         () => look() === FEB,
       );
-      const took = performance.now() - data.loadedAt.get("2027-02")!;
       expect(seen.filter((frame) => frame !== JAN)).toEqual([FEB_BUSY, FEB]);
       if (inject("strictInputTiming")) expect(took).toBeLessThan(250);
     },
@@ -400,10 +408,10 @@ describe("Calendar in the browser", () => {
       const button = screen.getByText("Retry");
       if (way !== "click") await user.tab();
       const seen = await frames(
-        async () => {
+        async (recorded) => {
           if (way === "click") await user.click(button);
           else await user.keyboard(way);
-          await eventually(look).toBe(FEB_BUSY);
+          await eventually(() => recorded.at(-1)).toBe(FEB_BUSY);
           data.open("2027-02");
         },
         () => look() === FEB,
@@ -503,16 +511,23 @@ describe("Calendar in the browser", () => {
   });
 
   it("`transition` on a month that loads: the busy days at once, the loaded ones animate in", async () => {
-    await started(<App data={monthData(400)} transition="slide" />);
+    const data = monthData(null);
+    mount(<App data={data} transition="slide" />);
+    await eventually(() => data.asked().length).toBe(1);
+    data.open("2027-01");
+    await enterGrid();
     await viewTransitionFinished();
     const calls: string[] = [];
     spyViewTransitions((arg) => {
       const types = typeof arg === "object" && arg !== null ? [...(arg.types ?? [])] : [];
       calls.push(`${look()} ${types.includes("fsui-calendar-next")}`);
     });
-    const seen = await frames(() => user.keyboard("{PageDown}"), shows("February 2027"));
+    await frames(async (recorded) => {
+      await user.keyboard("{PageDown}");
+      await eventually(() => recorded.at(-1)).toBe(FEB_BUSY);
+      data.open("2027-02");
+    }, shows("February 2027"));
     await viewTransitionFinished();
-    expect(seen).toContain(FEB_BUSY);
     expect(calls).toEqual([`${FEB_BUSY} true`]);
   });
 
