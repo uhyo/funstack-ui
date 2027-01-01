@@ -412,9 +412,9 @@ export function NumberFieldPage() {
             description: 'A ref to the hidden `<input type="number">`. `ref` is the visible input.',
           },
           {
-            name: "inputMode, autoComplete, autoCorrect, spellCheck",
-            type: "string, string, string, boolean",
-            default: '"numeric" or "decimal", "off", "off", false',
+            name: "inputMode, autoComplete, autoCorrect, spellCheck, aria-required",
+            type: "string, string, string, boolean, boolean",
+            default: '"numeric" or "decimal", "off", "off", false, required',
             description:
               'Defaults that you can replace. `inputMode` is `"decimal"` if the format has fractions, or else `"numeric"`.',
           },

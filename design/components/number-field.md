@@ -1072,7 +1072,7 @@ the next click submits with `quantity=12` in `FormData`.
 | --- | --- |
 | Root `div` | `role="group"`, no name (a consumer's `aria-label` / `aria-labelledby` passes through) |
 | Label | `for` → the visible input |
-| Visible input | `type="text"`, `id`, `inputmode`, `aria-describedby` / `aria-invalid` (Field), `readonly`, `disabled`; **no `role`**, no `aria-valuenow` / `-min` / `-max` / `-valuetext`, no `aria-roledescription` (8.2) |
+| Visible input | `type="text"`, `id`, `inputmode`, `aria-describedby` / `aria-invalid` (Field), `aria-required` (the native `required` is on the hidden input; a default, the consumer's own replaces it), `readonly`, `disabled`; **no `role`**, no `aria-valuenow` / `-min` / `-max` / `-valuetext`, no `aria-roledescription` (8.2) |
 | Hidden input | `aria-hidden="true"`, `tabindex="-1"` |
 | Buttons | `type="button"`, `tabindex="-1"`, `id`, `aria-label` `"Increase"` / `"Decrease"`, `aria-labelledby` → the button itself, then the label (8.4), `aria-controls` → the visible input, `disabled` at the bound |
 
