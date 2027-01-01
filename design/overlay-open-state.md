@@ -796,8 +796,8 @@ This is React's `value` without `onChange`, and the Root behaves as that pair do
 or close is a dispatch on a controlled owner with no action (conventions 2.3), so nothing is
 called and nothing changes; a dismissal hides the popup and the library shows it again (3.9.4).
 The popup never moves for a part. While another action is pending, the Trigger shows a part's
-close as a request for that time (no `data-open`, `data-pending`) and then goes back, as every
-controlled owner without its action does (conventions 2.3). A `returnValue` of a Close part
+open or close as a request for that time (`data-pending`, and `data-open` as asked for) and then
+goes back, as every controlled owner without its action does (conventions 2.3). A `returnValue` of a Close part
 that changed nothing is not used by a later close.
 There is **no runtime heuristic** for late adoption
 (an action that sets state later without returning a promise, such as a `history.back()`, 3.9.4): at runtime it
