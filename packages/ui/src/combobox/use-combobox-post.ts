@@ -29,7 +29,7 @@ export interface ComboboxPost {
   /** A search that no submission was refused for yet: no error shows (field-form.md 7.1). */
   readonly isUnfinished: () => boolean;
   /** The Input's `input` event, before every listener of the form: brings the form in step. */
-  readonly edited: (event: Event) => void;
+  readonly edited: (text: string, event: Event) => void;
   /** Writes the text of an `input` event that React's `onChange` has not brought yet. */
   readonly adopt: () => void;
   /** React's `onChange`: writes the text, unless `adopt` did for this event. */
@@ -120,7 +120,7 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   }, [latest, ownMessage]);
 
   const edited = useCallback(
-    (event: Event) => {
+    (_text: string, event: Event) => {
       unseen.current = event;
       if (latest.current.locked) return;
       wasRefused.current = false;

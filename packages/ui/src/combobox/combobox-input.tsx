@@ -13,6 +13,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { registerTrigger } from "../internal/overlay/trigger-ref.js";
 import { useElementCheck } from "../internal/use-element-check.js";
+import { listenToDraft } from "../internal/form/draft-input.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { resolveRender, useRender } from "../internal/use-render.js";
@@ -135,15 +136,13 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
       inputRef.current = element as HTMLInputElement;
       // Before every listener of the form, and React's: one that submits must find the hidden input
       // right (design 11.1.1).
-      element.addEventListener("input", edited, true);
-      element.addEventListener("invalid", refused, true);
+      const unlisten = listenToDraft(element as HTMLInputElement, edited, refused);
       // The popover's "trigger" is the input: `showPopover({ source: input })` anchors the
       // listbox to it and stacks a nested listbox under its popover (design 5.1). It does not
       // exempt presses on the input from light dismiss; `onPointerDown` does that.
       const unregister = registerTrigger(triggerRef, element, "Combobox.Input");
       return () => {
-        element.removeEventListener("input", edited, true);
-        element.removeEventListener("invalid", refused, true);
+        unlisten();
         if (inputRef.current === element) inputRef.current = null;
         unregister();
       };
