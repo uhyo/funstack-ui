@@ -4768,6 +4768,10 @@ result-count announcement through `ariaNotify`). Rules:
   `DatePicker.Trigger`), overridden through `aria-label` / `aria-labelledby`. DateField adds
   none: its format message is the browser's and its announcement is `Intl`'s
   (`design/components/date-field.md` 5, 6).
+- Combobox adds one **fallback**: `"Select an option from the list."`, the message of a search
+  text that refuses a form (`design/components/combobox.md` 11.1.1). The message is the
+  browser's own for an empty required `<select>`, in its language; the fallback is only for a
+  browser that gives none, and has no prop. A Field replaces either through `Field.Error`.
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,

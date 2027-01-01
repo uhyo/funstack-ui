@@ -1619,7 +1619,7 @@ registered element's `setCustomValidity`, so its own `:user-invalid` read in the
 sees the new state. Controls that register no `validityElement` are unchanged. See the
 `design/components/number-field.md` 7.1 and conventions 3.6 / 3.8.
 
-**A constraint of the control's own** (`ownMessage?: () => string` in the registration; DateField).
+**A constraint of the control's own** (`ownMessage?: () => string` in the registration; DateField, and Combobox for a search text).
 No native constraint says "this text is not a date", and the Field owns the custom-validity slot,
 so a message the control wrote there would be gone at the next refresh. The Field asks for the
 message at every refresh. While it is not `""`, the Field writes it into the slot, before the
@@ -1630,9 +1630,9 @@ or the attempt, and is spoken. In the `validity` that the Field hands out (a sna
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
-**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField). While it is `true`, `ownMessage`
+**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, Combobox). While it is `true`, `ownMessage`
 blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
-year, 7.6). With the error shown, the blur of a press on the submit button would take it away, the
+year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). With the error shown, the blur of a press on the submit button would take it away, the
 button would move from under the pointer, and the click would be lost. A refused submission ends it: then the error
 shows, until the next edit.
 
@@ -1888,7 +1888,7 @@ comparison row above reads, for a kept draft, "after the dispatch has settled".
 is not yet its value while the user types (a draft, conventions 3.3.1), with or without a Field.
 
 - **A control that posts its own input** (TextField) posts the draft: nothing to do.
-- **A control that posts through a hidden input** (DateField; NumberField once #362 is built) keeps that input
+- **A control that posts through a hidden input** (DateField; Combobox, `combobox.md` 11.1.1; NumberField once #362 is built) keeps that input
   in step with the draft at every `input` event: a text it can read writes its value there, so
   the native constraints speak for what is on screen; a text it cannot read empties it and sets
   the control's own message (7.1), so the form is refused. Nothing is requested by this: the
