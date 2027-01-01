@@ -19,6 +19,7 @@ import {
 import { user } from "../__tests__/browser-user.js";
 import { supportsFocusVisibleOption } from "../__tests__/engine.js";
 import { deferred } from "../__tests__/helpers.js";
+import { ActionErrorProvider } from "../action-error/index.js";
 import { TagGroup } from "./index.js";
 
 const byId = (id: string) => screen.getByTestId(id);
@@ -217,6 +218,8 @@ describe("TagGroup (browser)", () => {
       );
     }
 
+    type Deferred = ReturnType<typeof deferred<boolean>>;
+
     /** Records the `view-transition-name` React gives the `<li>` of `value` (cleared after the start). */
     function recordName(value: string): { readonly names: Set<string>; stop(): void } {
       const names = new Set<string>();
@@ -247,26 +250,39 @@ describe("TagGroup (browser)", () => {
       vt.restore();
     });
 
-    it("a rejected removal: the consumer's boundary brings the tag back with a new image", async () => {
-      const d = deferred<boolean>();
-      render(<Animated action={() => d.promise} />);
-      leaveActEnvironment();
-      rm("docs").click();
-      await expect.poll(() => tag("docs")).toBeNull();
-      const recorded = recordName("docs");
-      const vt = spyViewTransitions();
-      d.resolve(false);
-      await expect.poll(() => tag("docs")).not.toBeNull();
-      await expect.poll(() => vt.calls()).toBe(1);
-      const transition = vt.transitions[0]!;
-      await transition.ready.catch(() => {});
-      recorded.stop();
-      expect(recorded.names.size).toBe(1);
-      const newImage = imageGenerated(`::view-transition-new(${[...recorded.names][0]})`);
-      await transition.finished.catch(() => {});
-      vt.restore();
-      expect(newImage).toBe(true);
-    });
+    it.each([
+      ["rejected", (d: Deferred) => d.resolve(false)],
+      ["failed", (d: Deferred) => d.reject(new Error("offline"))],
+    ])(
+      "a %s removal: the consumer's boundary brings the tag back with a new image",
+      async (_how, end) => {
+        const d = deferred<boolean>();
+        render(
+          <ActionErrorProvider onError={() => {}}>
+            <Animated action={() => d.promise} />
+          </ActionErrorProvider>,
+        );
+        leaveActEnvironment();
+        rm("docs").click();
+        await expect.poll(() => tag("docs")).toBeNull();
+        const recorded = recordName("docs");
+        // The tag is not back yet when the transition starts: it returns in the transition's commit.
+        const backAtStart: boolean[] = [];
+        const vt = spyViewTransitions(() => backAtStart.push(tag("docs") !== null));
+        end(d);
+        await expect.poll(() => tag("docs")).not.toBeNull();
+        await expect.poll(() => vt.calls()).toBe(1);
+        expect(backAtStart).toEqual([false]);
+        const transition = vt.transitions[0]!;
+        await transition.ready.catch(() => {});
+        recorded.stop();
+        expect(recorded.names.size).toBe(1);
+        const newImage = imageGenerated(`::view-transition-new(${[...recorded.names][0]})`);
+        await transition.finished.catch(() => {});
+        vt.restore();
+        expect(newImage).toBe(true);
+      },
+    );
 
     it("an app-side removal in a transition: the consumer's boundary plays the exit", async () => {
       function Dropping(): ReactNode {
