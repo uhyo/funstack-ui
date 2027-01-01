@@ -23,12 +23,18 @@ import {
   formatDate,
   formatDateInput,
   formatPattern,
-  isKnownLocale,
   resolvedLocale,
 } from "../internal/date/format-date.js";
 import { isReadable, NUMERIC_DATE, readDate } from "../internal/date/read-date.js";
 import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
-import { focusHasLeft } from "../internal/focus-leave.js";
+import {
+  formatMismatchMessage,
+  hasLeft,
+  isKnownLocale,
+  LOCALE_ATTRIBUTE,
+  syncValidity,
+} from "../internal/form/draft-input.js";
+import type { Typing } from "../internal/form/draft-input.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -53,7 +59,7 @@ import { useLocaleWarning } from "../internal/use-locale-warning.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { DateFieldContext, LOCALE_ATTRIBUTE } from "./date-field-context.js";
+import { DateFieldContext } from "./date-field-context.js";
 import type { DateFieldContextValue } from "./date-field-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -227,20 +233,6 @@ interface KeptDraft {
   readonly isLost?: boolean;
 }
 
-/** An open draft that no commit left in the field: its day without a guess. */
-interface Typing {
-  /** `null` for an empty text, and for one that is not a date (yet). */
-  readonly value: string | null;
-  readonly isRead: boolean;
-  /** Not read yet, but the commit will read it: a two-digit year. */
-  readonly isUnfinished: boolean;
-  /**
-   * A submission requested the day while the user was in the field (field-form.md 7.6). The text is as
-   * typed until the blur, which requests nothing more.
-   */
-  readonly isCommitted?: boolean;
-}
-
 function parseLimit(value: DateLike | undefined, prop: string): string | null {
   return value === undefined ? null : parseDate(value, `DateField.Root ${prop}`);
 }
@@ -250,18 +242,10 @@ function parseValue(value: DateLike | null | undefined, prop: string): string | 
   return value === undefined || value === null ? value : parseDate(value, `DateField.Root ${prop}`);
 }
 
-/** The user is not in the field: no blur will follow. */
-function hasLeft(visible: HTMLInputElement | null): boolean {
-  return visible !== null && focusHasLeft(visible, (node) => node === visible);
-}
-
 /** The browser's own message for a text in the wrong format, in its language, and the format. */
 function formatMessage(doc: Document, format: string): string {
-  const input = doc.createElement("input");
-  input.pattern = "(?!)";
-  input.value = "-";
-  // Firefox's own form for a `title`. WebKit's message has no full stop.
-  const message = input.validationMessage.replace(/[.。]\s*$/, "");
+  // Firefox's own form for a `title`.
+  const message = formatMismatchMessage(doc);
   return message === "" ? format : `${message}: ${format}`;
 }
 
@@ -383,8 +367,8 @@ export function DateFieldRoot({
   );
 
   /** What an uncommitted draft says so far: the form posts it, or is refused (field-form.md 7.6). */
-  const [typing, setTyping] = useState<Typing | null>(null);
-  const typingRef = useRef<Typing | null>(null);
+  const [typing, setTyping] = useState<Typing<string> | null>(null);
+  const typingRef = useRef<Typing<string> | null>(null);
   /** The locale the open draft was begun in, when the server wrote the field in another one. */
   const draftLocale = useRef<string | null>(null);
 
@@ -443,17 +427,7 @@ export function DateFieldRoot({
       if (hidden === null) return;
       const next = dateInputValue(date);
       if (hidden.value !== next) hidden.value = next;
-      const own = ownMessage();
-      if (writtenMessage.current !== own) {
-        writtenMessage.current = own;
-        hidden.setCustomValidity(own);
-      }
-      // The visible input is invalid exactly when the hidden one is, and gets the browser's report.
-      const visible = visibleRef.current;
-      const message = hidden.validationMessage;
-      if (visible !== null && visible.validationMessage !== message) {
-        visible.setCustomValidity(message);
-      }
+      syncValidity(hidden, visibleRef.current, ownMessage(), writtenMessage);
     },
     [ownMessage],
   );
@@ -479,7 +453,7 @@ export function DateFieldRoot({
     setKept(next);
   }, []);
 
-  const setTypingDay = useCallback((next: Typing | null) => {
+  const setTypingDay = useCallback((next: Typing<string> | null) => {
     typingRef.current = next;
     setTyping(next);
   }, []);
@@ -638,6 +612,8 @@ export function DateFieldRoot({
       const open = draftRef.current;
       if (open === null) return;
       const { optimistic: shown, disabled: off, readOnly: ro, textOf: toText } = latest.current;
+      // While pending, a refused day is still the shown one: the rollback has not committed.
+      if (keptRef.current?.kind === "refused" && !byKey && latest.current.state.pending) return;
       // An autosave or Ctrl+S does not touch the text under the caret.
       const stays = event.type === "submit" && !hasLeft(visibleRef.current);
       const isCommitted = typingRef.current?.isCommitted === true;

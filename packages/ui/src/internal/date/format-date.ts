@@ -109,15 +109,6 @@ export function resolvedLocale(locale: Locale): string {
   return formatterFor(locale, DAY).resolvedOptions().locale;
 }
 
-/** `Intl` has data for `tag`, so its texts are not those of another locale. */
-export function isKnownLocale(tag: string | null): tag is string {
-  try {
-    return tag !== null && Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 const weekInfos = new Map<string, Intl.WeekInfo>();
 
 /** The locale's week (18.5 rule 6): `firstDay` and `weekend` in `1` (Monday) to `7` (Sunday). */

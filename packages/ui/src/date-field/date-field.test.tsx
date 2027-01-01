@@ -720,6 +720,25 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(action).toHaveBeenCalledTimes(2);
     });
 
+    it("a blur between the refusal and the commit of its rollback leaves the draft", async () => {
+      let settle!: () => void;
+      const action = vi.fn<Fn>(async (_next, details) => {
+        await new Promise<void>((resolve) => (settle = resolve));
+        details.keepDraft();
+        return false;
+      });
+      render(<Harness action={action} />);
+      typeText("5/9/2026");
+      key("Enter");
+      await act(async () => {
+        settle();
+        await flushMicrotasks(5);
+        fireEvent.blur(field());
+      });
+      await flushMicrotasks();
+      expectUnsaved("05/09/2026", "2026-05-09");
+    });
+
     it("details.reject() of a submission's day goes back to the saved text", async () => {
       const action = vi.fn<Fn>((_next, details) => (details.reject(), false));
       render(<Harness action={action} />);
