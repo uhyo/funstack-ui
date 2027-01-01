@@ -15,6 +15,14 @@ import { afterDispatch } from "../internal/after-dispatch.js";
 import { announce as speak } from "../internal/announce.js";
 import { dataAttr } from "../internal/data-attr.js";
 import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
+import {
+  formatMismatchMessage,
+  hasLeft,
+  isKnownLocale,
+  LOCALE_ATTRIBUTE,
+  syncValidity,
+} from "../internal/form/draft-input.js";
+import type { Typing } from "../internal/form/draft-input.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { mergeTokenLists } from "../internal/merge-props.js";
 import { transitionTypes } from "../internal/transition-types.js";
@@ -27,6 +35,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
+import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useLatest } from "../internal/use-latest.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
@@ -299,28 +308,40 @@ function countStepsFromZero(hidden: HTMLInputElement): void {
   if (hidden.value !== value) hidden.value = value;
 }
 
+type Parse = NumberFormatter["parse"];
+
 /**
  * Mount reconciliation's read of the visible input (design 4.5): the value the hydrated text
- * means. The client's own formatting of `current` is `current`. Focused text is still being typed
- * (even a partial `12,` or `-`): handed to `adoptDraft`, never overwritten under the caret; the
- * blur commits or reverts it by the ordinary rule. Otherwise the parsed text, or, for another
- * locale's formatting of the same value or text that is no number, `current` with the client's
- * text written back (react-dom kept the hydrated DOM value).
+ * means, read in the locale that the server wrote it in (field-form.md 7.6). The client's own
+ * formatting of `current` is `current`. Focused text is still being typed (even a partial `12,` or
+ * `-`): handed to `adoptDraft`, never overwritten under the caret; the blur commits or reverts it by
+ * the ordinary rule. Otherwise the parsed text, or, for another locale's formatting of the same
+ * value or text that is no number, `current` with the client's text written back (react-dom kept the
+ * hydrated DOM value). A text in a locale that is not known is no number.
  */
 function readVisible(
   visible: HTMLInputElement | null,
   current: number | null,
   formatter: NumberFormatter,
-  adoptDraft: (text: string) => void,
+  format: Intl.NumberFormatOptions | undefined,
+  adoptDraft: (text: string, parse: Parse) => void,
 ): number | null {
   if (visible === null) return current;
   const domText = visible.value;
+  const written = visible.getAttribute(LOCALE_ATTRIBUTE);
+  visible.setAttribute(LOCALE_ATTRIBUTE, formatter.locale);
   if (domText === formatter.format(current)) return current;
-  if (visible.ownerDocument.activeElement === visible) {
-    adoptDraft(domText);
+  const parse: Parse =
+    written === formatter.locale
+      ? formatter.parse
+      : isKnownLocale(written)
+        ? createNumberFormatter(written, format).parse
+        : () => undefined;
+  if (!hasLeft(visible)) {
+    adoptDraft(domText, parse);
     return current;
   }
-  const parsed = formatter.parse(domText);
+  const parsed = parse(domText);
   if (parsed === undefined || Object.is(parsed, current)) {
     visible.value = formatter.format(current);
     return current;
@@ -424,6 +445,13 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const refusalRef = useRef<string | undefined>(undefined);
   const reportRefusal = fieldContext?.reportRefusal;
   const showCommitError = fieldContext?.showCommitError;
+  /** What an uncommitted draft says so far: the form posts it, or is refused (field-form.md 7.6). */
+  const [typing, setTyping] = useState<Typing<number> | null>(null);
+  const typingRef = useRef<Typing<number> | null>(null);
+  /** The open draft was begun in the server's locale, which is another one. */
+  const draftParse = useRef<Parse | null>(null);
+  /** A submission with the focus in the field is being committed: its step leaves the text. */
+  const isLeaving = useRef(false);
   const [hold, setHold] = useState<StepDirection | null>(null);
   /** The value the next tick of a hold steps from. */
   const holdBase = useRef<number | null>(null);
@@ -468,32 +496,62 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
 
   /** `valueChangeAction` heard a number that a refused commit left unsaved (design 4.1). */
   const previewed = useRef(false);
+  const setTypingNumber = useCallback((next: Typing<number> | null) => {
+    typingRef.current = next;
+    setTyping(next);
+  }, []);
   const clearDraft = useCallback(() => {
     previewed.current = false;
+    draftParse.current = null;
+    setTypingNumber(null);
     markUnsaved(false);
     dropKept();
     if (draftRef.current === null) return;
     draftRef.current = null;
     setDraft(null);
-  }, [dropKept, markUnsaved]);
+  }, [dropKept, markUnsaved, setTypingNumber]);
+  /** The text stays as it is, and its number is requested. */
+  const leave = useCallback(
+    (next: number | null) => {
+      previewed.current = false;
+      markUnsaved(false);
+      dropKept();
+      setTypingNumber({ value: next, isRead: true, isUnfinished: false, isCommitted: true });
+    },
+    [dropKept, markUnsaved, setTypingNumber],
+  );
 
+  const ownMessage = useCallback((): string => {
+    const visible = visibleRef.current;
+    if (typingRef.current?.isRead !== false || readOnly || visible === null) return "";
+    return formatMismatchMessage(visible.ownerDocument);
+  }, [readOnly]);
+  const isUnfinished = useCallback(() => typingRef.current?.isUnfinished === true, []);
+  /** A submission was refused: from now on the error of an unfinished text shows, until an edit. */
+  const refuse = useCallback(() => {
+    if (typingRef.current !== null) {
+      typingRef.current = { ...typingRef.current, isUnfinished: false };
+    }
+  }, []);
+
+  /** What this field wrote into the hidden input's custom validity (the Field owns the rest). */
+  const writtenMessage = useRef("");
   /**
    * Writes `next` into the hidden input, then mirrors its validity onto the visible input, which
    * is invalid exactly when the hidden one is (6.2).
    */
   const resetting = useRef(false);
-  const syncHidden = useCallback((next: number | null) => {
-    const hidden = hiddenRef.current;
-    if (hidden !== null) {
+  const syncHidden = useCallback(
+    (next: number | null) => {
+      const hidden = hiddenRef.current;
+      if (hidden === null) return;
       if (!resetting.current) countStepsFromZero(hidden);
       const text = hiddenText(next);
       if (hidden.value !== text) hidden.value = text;
-    }
-    const visible = visibleRef.current;
-    if (hidden === null || visible === null) return;
-    const message = hidden.validationMessage;
-    if (visible.validationMessage !== message) visible.setCustomValidity(message);
-  }, []);
+      syncValidity(hidden, visibleRef.current, ownMessage(), writtenMessage);
+    },
+    [ownMessage],
+  );
 
   // The step and commit core (design 2.4), shared with Slider.
   const {
@@ -560,14 +618,15 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     normalize: (next) => (next === null ? next : formatter.round(next)),
     // A step clears the draft and writes the hidden input synchronously (section 6).
     onStep: (next, reason) => {
-      if (reason === "dismiss" && draftRef.current !== null) {
+      const isOwnText = typingRef.current?.isCommitted === true;
+      if (reason === "dismiss" && draftRef.current !== null && !isOwnText) {
         // A refused commit's revert: the text typed meanwhile stays (design, walkthrough 5), and
-        // the hidden input keeps the number of a kept one.
+        // the hidden input keeps its number.
         previewed.current = false;
-        if (keptRef.current === null) syncHidden(next);
         return;
       }
-      clearDraft();
+      if (isLeaving.current) leave(next);
+      else clearDraft();
       syncHidden(next);
     },
     // `announceValue` is declared below; this runs in an event, long after the render.
@@ -592,8 +651,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   }, [unsavedMark, unsaved, showRefusal]);
 
   // The value a button press steps from (4.3 step 3): the parsed draft while one is open.
-  const parsedDraft = draft === null ? undefined : formatter.parse(draft);
-  const stepBase = parsedDraft === undefined ? shown : parsedDraft;
+  const textValue = kept !== null ? kept.value : typing !== null ? typing.value : shown;
+  const stepBase = kept === null && typing?.isRead === false ? shown : textValue;
 
   const invalid = fieldInvalid === true;
   const state = useMemo<NumberFieldState>(
@@ -630,19 +689,22 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     [latest],
   );
 
+  /** The number of the open draft; `undefined` without one, and for a text that is no number. */
+  const readDraft = useCallback((): number | null | undefined => {
+    const open = draftRef.current;
+    if (open === null) return undefined;
+    return (draftParse.current ?? latest.current.formatter.parse)(open);
+  }, [latest]);
+
   /** Set by `resolveBase`, read by `settleBase`. */
   const owesDismiss = useRef(false);
   /** The value a key or a button steps from: the parsed draft if one is open, else the shown value. */
   const resolveBase = useCallback((): number | null => {
-    const open = draftRef.current;
+    const parsed = readDraft();
     owesDismiss.current = previewed.current;
-    if (open !== null) {
-      const parsed = latest.current.formatter.parse(open);
-      clearDraft();
-      if (parsed !== undefined) return parsed;
-    }
-    return shownRef.current;
-  }, [clearDraft, latest, shownRef]);
+    if (draftRef.current !== null) clearDraft();
+    return parsed === undefined ? shownRef.current : parsed;
+  }, [clearDraft, readDraft, shownRef]);
 
   /**
    * A gesture from a kept draft whose first step lands on the shown value is no step: the draft
@@ -652,9 +714,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     (stepped: boolean) => {
       const owed = owesDismiss.current;
       owesDismiss.current = false;
-      if (stepped || !owed) return;
+      if (stepped) return;
       syncHidden(shownRef.current);
-      notifyDismiss();
+      if (owed) notifyDismiss();
     },
     [notifyDismiss, shownRef, syncHidden],
   );
@@ -675,15 +737,24 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
 
   // --- Typing (design 4.1) ----------------------------------------------------------------------
 
+  /**
+   * An edit, in the `input` event itself: the hidden input has the number of the text when the event
+   * reaches a form that submits from it.
+   */
   const typed = useCallback(
     (next: string) => {
+      if (draftRef.current === next) return;
       draftRef.current = next;
       setDraft(next);
       // An edit makes a kept draft an ordinary one again (conventions 3.3.1 rule 5); it stays
       // unsaved (rule 9).
       dropKept();
+      const parsed = readDraft();
+      const isRead = parsed !== undefined;
+      setTypingNumber({ value: parsed ?? null, isRead, isUnfinished: !isRead });
+      syncHidden(parsed ?? null);
     },
-    [dropKept],
+    [dropKept, readDraft, setTypingNumber, syncHidden],
   );
 
   /**
@@ -699,19 +770,23 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     message: string | undefined,
   ): void => {
     previewed.current = true;
-    if (draftRef.current !== null) return;
+    // A submission's own text, not edited since.
+    const left = typingRef.current?.isCommitted === true ? draftRef.current : null;
+    if (draftRef.current !== null && left === null) return;
     // `format(next)` for every gesture, typed text included: the text the commit showed while it
     // was pending, so nothing on screen changes (conventions 2.4.2 item 4).
-    const text = formatter.format(next);
+    const text = left ?? formatter.format(next);
     // The reason is only used for an invalid one.
     const token: KeptDraft = { text, value: next, kind: "refused", source, reason: "activate" };
     draftRef.current = text;
     keptRef.current = token;
+    typingRef.current = null;
     unsavedRef.current = true;
     refusalRef.current = message;
     commitWithAction(() => {
       setDraft(text);
       setKept(token);
+      setTyping(null);
       setUnsavedMark(true);
       reportRefusal?.(message);
     });
@@ -725,12 +800,13 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     (token: KeptDraft) => {
       draftRef.current = token.text;
       setDraft(token.text);
+      setTypingNumber(null);
       keptRef.current = token;
       setKept(token);
       showRefusal(undefined);
       markUnsaved(true);
     },
-    [markUnsaved, showRefusal],
+    [markUnsaved, setTypingNumber, showRefusal],
   );
 
   const commitDraft = useCallback(
@@ -738,22 +814,32 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       const open = draftRef.current;
       if (open === null) return;
       const { formatter: f, disabled: off, readOnly: ro } = latest.current;
-      if (off || ro) {
-        clearDraft();
-        return;
-      }
-      const parsed = f.parse(open);
-      // Unparsable: revert to the committed value's text, no dispatch, no error.
-      if (parsed === undefined || Object.is(parsed, shownRef.current)) {
-        clearDraft();
-        return;
-      }
+      // An autosave or Ctrl+S does not touch the text under the caret (field-form.md 7.6).
+      const stays = event.type === "submit" && !hasLeft(visibleRef.current);
+      const isCommitted = typingRef.current?.isCommitted === true;
+      if (isCommitted && stays) return;
       // A draft refused by `keepDraft()` and unchanged since: a blur leaves it, Enter tries again
-      // (conventions 2.4.2 item 7).
-      if (keptRef.current?.kind === "refused" && !byKey) return;
+      // (conventions 2.4.2 item 7). While pending, the refused number is still the shown one: the
+      // rollback has not committed.
+      const isRefused = keptRef.current?.kind === "refused" && !byKey;
+      if (isRefused && latest.current.state.pending) return;
+      const parsed = readDraft();
+      const isShown = Object.is(parsed, shownRef.current);
+      if (stays && !off && !ro && (parsed === undefined || isShown)) {
+        if (isShown) leave(shownRef.current);
+        return;
+      }
+      // Unparsable: revert to the committed value's text, no dispatch, no error.
+      if (off || ro || parsed === undefined || isShown || (isCommitted && !byKey)) {
+        clearDraft();
+        syncHidden(shownRef.current);
+        return;
+      }
+      if (isRefused) return;
       // An invalid typed value stays a draft and neither action is called (conventions 3.3.1; design
       // 4.1). The hidden input is written first: its validity is the field's (field-form.md 7.5).
       const next = parsed === null ? parsed : f.round(parsed);
+      typingRef.current = null;
       if (!Object.is(next, shownRef.current)) {
         syncHidden(next);
         if (!nextValidity.native(hiddenRef.current)) {
@@ -772,8 +858,13 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
         }
       }
       openGesture();
-      step(parsed, "input", "activate", event);
-      commit("input", "activate", event);
+      isLeaving.current = stays;
+      try {
+        step(parsed, "input", "activate", event);
+        commit("input", "activate", event);
+      } finally {
+        isLeaving.current = false;
+      }
     },
     [
       adviseUnseen,
@@ -782,13 +873,28 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       showCommitError,
       keepInvalid,
       latest,
+      leave,
       nextValidity,
       openGesture,
+      readDraft,
       shownRef,
       step,
       syncHidden,
     ],
   );
+
+  /** Text that arrives without the focus (autofill, a script): no blur will follow. */
+  const commitUnfocused = useCallback(
+    (event: Event) => {
+      if (hasLeft(visibleRef.current)) commitDraft(event, false);
+    },
+    [commitDraft],
+  );
+
+  // A submission is a commit. Only of a draft that no commit has seen: a kept one is as it was.
+  useFormOwnerEvent(hiddenRef, "submit", (event) => {
+    if (keptRef.current === null) commitDraft(event, false);
+  });
 
   // A kept invalid number that became valid with no edit (conventions 3.3.1 rule 6): one gesture, as
   // Enter on it would be, but nothing is announced: the user is elsewhere.
@@ -859,7 +965,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
         const open = draftRef.current;
         if (!isEscapeRequest(event) || open === null) return;
         if (open === latest.current.formatter.format(shownRef.current)) return;
-        if (!endKept()) clearDraft();
+        const { isCommitted = false, value } = typingRef.current ?? {};
+        if (isCommitted && Object.is(value, shownRef.current)) return;
+        if (!endKept()) {
+          clearDraft();
+          syncHidden(shownRef.current);
+        }
         consumeEscape(event);
         return;
       }
@@ -869,7 +980,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       event.preventDefault();
       oneStep(compute, "keyboard", event);
     },
-    [clearDraft, commitDraft, endKept, latest, oneStep, shownRef],
+    [clearDraft, commitDraft, endKept, latest, oneStep, shownRef, syncHidden],
   );
 
   const wheel = useCallback(
@@ -960,9 +1071,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const { onItemMounted } = useNativeGroupReconciliation<number | null>({
     element: hiddenRef as RefObject<FormAssociatedElement | null>,
     readCurrent: () =>
-      readVisible(visibleRef.current, shownRef.current, formatter, (text) => {
-        draftRef.current = text;
-        setDraft(text);
+      readVisible(visibleRef.current, shownRef.current, formatter, format, (text, parse) => {
+        draftParse.current = parse === formatter.parse ? null : parse;
+        typed(text);
       }),
     readDefault: () => {
       // The reset algorithm wrote the text past react-dom's value tracker (rule 6).
@@ -1062,7 +1173,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       endHold,
       activate,
       syncHidden,
-      hiddenValue: kept === null ? shown : kept.value,
+      hiddenValue: textValue,
+      textLocale: formatter.locale,
+      ownMessage,
+      isUnfinished,
+      refuse,
+      commitUnfocused,
       registerLabel,
       onItemMounted,
     }),
@@ -1092,8 +1208,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       endHold,
       activate,
       syncHidden,
-      kept,
-      shown,
+      textValue,
+      ownMessage,
+      isUnfinished,
+      refuse,
+      commitUnfocused,
       registerLabel,
       onItemMounted,
     ],

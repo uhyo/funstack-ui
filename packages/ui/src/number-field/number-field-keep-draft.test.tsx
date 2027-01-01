@@ -1,7 +1,7 @@
 // NumberField `details.keepDraft()` (#300; design/components/number-field.md 2.4 and 4.1, "A
 // refused commit that keeps the draft"; the test plan of the CHANGELOG entry "#300:
 // `details.keepDraft()`"). Browser rows are in number-field.browser.test.tsx.
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Activity, startTransition, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -227,16 +227,39 @@ renderBoth("NumberField: details.keepDraft() (#300)", (mode) => {
     expect(dismissals(change)).toEqual([1]);
   });
 
-  it("an edit sends no dismiss, moves the hidden input back and keeps data-unsaved", async () => {
+  it("an edit sends no dismiss, the hidden input follows it and data-unsaved stays", async () => {
     const change = vi.fn<Change>();
     render(<Line mode={mode} commit={keep} change={change} />);
     typeText("12");
     blur();
     await flushMicrotasks(3);
     typeText("13");
-    expect(hidden().value).toBe("1");
+    expect(hidden().value).toBe("13");
     expectUnsaved(true);
     expect(dismissals(change)).toEqual([]);
+  });
+
+  // The browser blurs a focused input that is hidden, for example.
+  it("a blur between the refusal and the commit of its rollback leaves the draft", async () => {
+    const d = deferred();
+    render(
+      <Line
+        mode={mode}
+        commit={async (_next, details) => {
+          await d.promise;
+          details.keepDraft();
+        }}
+      />,
+    );
+    typeText("12");
+    key("Enter");
+    await act(async () => {
+      d.resolve();
+      await flushMicrotasks(5);
+      fireEvent.blur(input());
+    });
+    expect(input().value).toBe("12");
+    expectUnsaved(true);
   });
 
   it("a draft opened before the settle stays and is not data-unsaved; a superseded commit: nothing", async () => {

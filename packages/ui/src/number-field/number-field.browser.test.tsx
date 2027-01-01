@@ -17,6 +17,7 @@ import { flushMicrotasks, errorProbe, ErrorWatch, expectReported } from "../__te
 import { mouse } from "../__tests__/browser-commands.js";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
+import { ActionErrorProvider } from "../action-error/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { NumberField } from "./index.js";
@@ -523,8 +524,8 @@ describe("NumberField (browser)", () => {
         await flushMicrotasks();
         expect(onCommit).not.toHaveBeenCalled();
         expect(input().value).toBe("１２");
-        // Nothing committed: the hidden input still holds the value before the edit.
-        expect(hidden().value).toBe("1");
+        // Nothing committed, but a form would post what is on screen (field-form.md 7.6).
+        expect(hidden().value).toBe("12");
       } else {
         // Without an IME driver: the composing keydown shapes the library ignores.
         await user.type(input(), "12");
@@ -671,6 +672,110 @@ describe("NumberField (browser)", () => {
       expect(live.some((n) => n.role?.value === "spinbutton")).toBe(false);
     },
   );
+
+  // field-form.md 7.6.
+  it.each([
+    ["at once", 0, false],
+    ["a slow save", 120, false],
+    ["a slow save whose first call fails", 120, true],
+  ])(
+    "an autosave by requestSubmit() at every key, %s: what is on screen or nothing, and no key is lost",
+    async (_name, delay, fails) => {
+      const posted: string[] = [];
+      const saved: unknown[] = [];
+      const onError = vi.fn();
+      render(
+        <ActionErrorProvider onError={onError}>
+          <Form.Root
+            autoReset={false}
+            action={(data) => void posted.push(`${String(data.get("n"))} under ${input().value}`)}
+            onInput={(event) => event.currentTarget.requestSubmit()}
+          >
+            <Field.Root name="n">
+              <Fixture
+                defaultValue={7}
+                valueCommitAction={async (next) => {
+                  saved.push(next);
+                  const isFirst = saved.length === 1;
+                  if (delay > 0) await sleep(delay);
+                  if (fails && isFirst) throw new Error("offline");
+                }}
+              />
+              {/* Without it Firefox shows a bubble, which takes the next click. */}
+              <Field.Error />
+            </Field.Root>
+          </Form.Root>
+        </ActionErrorProvider>,
+      );
+      await focusInput();
+      input().select();
+      for (const k of "-1.50") {
+        await userEvent.keyboard(k);
+        await flushMicrotasks();
+      }
+      await vi.waitFor(() => {
+        expect(saved.at(-1)).toBe(-1.5);
+        expect(posted.at(-1)).toBe("-1.5 under -1.50");
+        expect(input()).not.toHaveAttribute("data-pending");
+      });
+      // "-" is no number; "-1." is the -1 that was saved.
+      expect(posted).not.toContain("7 under -");
+      expect(input().value).toBe("-1.50");
+      expect(input().selectionStart).toBe(5);
+      expect(onError).toHaveBeenCalledTimes(fails ? 1 : 0);
+      await userEvent.tab();
+      expect(input().value).toBe("-1.5");
+      expect(hidden().value).toBe("-1.5");
+      expect(saved.at(-1)).toBe(-1.5);
+    },
+  );
+
+  it("text put in by a script or an autofill, then a click on Send", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root autoReset={false} action={(data) => void sent.push(data.get("n"))}>
+        <Fixture name="n" required />
+        <button>Send</button>
+      </Form.Root>,
+    );
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(input(), "1234");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+      input().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(input().value).toBe("1,234");
+    await user.click(screen.getByText("Send"));
+    await vi.waitFor(() => expect(sent).toEqual(["1234"]));
+  });
+
+  it("a text that is no number, refused by a script's submission, then corrected and sent by one click", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root
+        autoReset={false}
+        data-testid="form"
+        action={(data) => void sent.push(data.get("n"))}
+      >
+        <Field.Root name="n">
+          <Fixture defaultValue={7} />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button>Send</button>
+      </Form.Root>,
+    );
+    await focusInput();
+    input().select();
+    await userEvent.keyboard("1x");
+    expect(screen.queryByTestId("error")).toBeNull();
+    await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+    await vi.waitFor(() => expect(screen.getByTestId("error")).not.toBeEmptyDOMElement());
+    expect(document.activeElement).toBe(input());
+    await userEvent.keyboard("{Backspace}2");
+    await vi.waitFor(() => expect(screen.queryByTestId("error")).toBeNull());
+    await user.click(screen.getByText("Send"));
+    await vi.waitFor(() => expect(sent).toEqual(["12"]));
+  });
 
   it("text typed before hydration is adopted once with platform", async () => {
     const onCommit = vi.fn<Fn>();

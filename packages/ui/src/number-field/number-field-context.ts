@@ -43,8 +43,19 @@ export interface NumberFieldContextValue {
   readonly visibleRef: RefObject<HTMLInputElement | null>;
   readonly hiddenRef: RefObject<HTMLInputElement | null>;
 
-  /** `input` on the visible input: the urgent draft. */
+  /** The locale the texts are in, for the visible input's attribute. */
+  readonly textLocale: string;
+  /** The message of a draft that is no number, `""` without one (for the Field). */
+  readonly ownMessage: () => string;
+  /** The next commit will settle the draft: no error shows for it (for the Field). */
+  readonly isUnfinished: () => boolean;
+  /** `invalid` on the visible input: a submission was refused. */
+  readonly refuse: () => void;
+
+  /** `input` on the visible input: the urgent draft. Twice for one event does nothing more. */
   readonly typed: (text: string) => void;
+  /** After `typed`: commits a text that arrived while the input does not have the focus. */
+  readonly commitUnfocused: (event: Event) => void;
   /** `focusout` on the visible input: commit the draft (4.1). */
   /** `byKey`: Enter, which retries a draft kept by `details.keepDraft()`; else a blur. */
   readonly commitDraft: (event: Event, byKey: boolean) => void;
@@ -66,8 +77,8 @@ export interface NumberFieldContextValue {
    */
   readonly syncHidden: (value: number | null) => void;
   /**
-   * The number the hidden input holds after every commit: the kept draft's while one is kept
-   * (conventions 3.3.1), else the shown value.
+   * The number the hidden input holds after every commit: the one the text on screen says, `null`
+   * for none (field-form.md 7.6).
    */
   readonly hiddenValue: number | null;
   /** Called by the Label from a layout effect; returns the unregistration. */

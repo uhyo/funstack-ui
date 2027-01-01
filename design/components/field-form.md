@@ -1630,11 +1630,11 @@ or the attempt, and is spoken. In the `validity` that the Field hands out (a sna
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
-**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField). While it is `true`, `ownMessage`
-blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
-year, 7.6). With the error shown, the blur of a press on the submit button would take it away, the
-button would move from under the pointer, and the click would be lost. A refused submission ends it: then the error
-shows, until the next edit.
+**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, NumberField). While it is `true`,
+`ownMessage` blocks a submission and the Field shows no error: the next commit settles the text without one
+(DateField reads a two-digit year, 7.6; NumberField puts the saved number back for a text that is none). With the
+error shown, the blur of a press on the submit button would take it away, the button would move from under the
+pointer, and the click would be lost. A refused submission ends it: then the error shows, until the next edit.
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
@@ -1888,7 +1888,7 @@ comparison row above reads, for a kept draft, "after the dispatch has settled".
 is not yet its value while the user types (a draft, conventions 3.3.1), with or without a Field.
 
 - **A control that posts its own input** (TextField) posts the draft: nothing to do.
-- **A control that posts through a hidden input** (DateField; NumberField once #362 is built) keeps that input
+- **A control that posts through a hidden input** (DateField, NumberField) keeps that input
   in step with the draft at every `input` event: a text it can read writes its value there, so
   the native constraints speak for what is on screen; a text it cannot read empties it and sets
   the control's own message (7.1), so the form is refused. Nothing is requested by this: the
@@ -1905,8 +1905,8 @@ is not yet its value while the user types (a draft, conventions 3.3.1), with or 
   text that cannot be read. A text that is a value already is posted as it stands, also when the user is on the way to
   another one (`2026/9/1` before `2026/9/15`); only what would need a guess is held back.
 - **Text typed before hydration** is read by the format the user saw: the control renders the
-  locale it formatted with, and reads text found at mount with the locale in the DOM. Without
-  one the text stays an unsaved draft.
+  locale it formatted with, and reads text found at mount with the locale in the DOM. Without one the text is not read: an unsaved draft in a DateField, the saved number
+  again in a NumberField.
 
 ## 8. Server rendering, progressive enhancement, before hydration
 

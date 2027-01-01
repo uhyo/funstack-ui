@@ -28742,3 +28742,14 @@ every year with four digits: a slip that makes `2047` into `0247` is far more co
 - **The input writes the year with four digits** (`05/09/0206`), asked for by the architect: the text of `Intl`, `05/09/206`, was refused once
   its day was edited.
 - Written down: what the blur shows when a controlled parent did not adopt the day of a submission.
+
+## 2027-01-01: NumberField, the form posts what the field shows (#362)
+
+Changed: `components/number-field.md` 2.2, 4.1, 4.5, 6.2, 7.3, 10, 13, `components/field-form.md` 7.1, 7.6, `conventions.md` 2.4.2 item 7. The rule is
+field-form.md 7.6, decided with DateField (#356); the code that both share is `internal/form/draft-input.ts`.
+
+- **The open question of 6.2 is settled**: validity follows the draft, which the rule needs.
+- **Not as in DateField**: a text that is no number still goes back to the saved one at the blur and at Enter (4.1). So it never has an
+  error that stays, and its message has no format text.
+- **Found on the way, in both fields and in TextField**: after a save that failed, a blur before React had committed the rollback dropped the typed text and the
+  message of `details.keepDraft()`. An `<Activity>` that hides the focused field does this.

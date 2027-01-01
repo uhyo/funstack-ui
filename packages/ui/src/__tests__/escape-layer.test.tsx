@@ -23,6 +23,7 @@ const byId = (id: string) => screen.getByTestId(id);
 /** Types `text` as one `input` event (the draft of a text-like part). */
 function typeInto(element: Element, text: string): void {
   act(() => {
+    (element as HTMLElement).focus();
     fireEvent.change(element, { target: { value: text } });
   });
 }
