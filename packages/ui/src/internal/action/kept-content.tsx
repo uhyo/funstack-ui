@@ -1,6 +1,6 @@
 "use client";
-import { Activity, startTransition, use, useCallback, useReducer } from "react";
-import type { ReactNode } from "react";
+import { Activity, startTransition, use, useCallback, useInsertionEffect, useReducer } from "react";
+import type { ReactNode, RefObject } from "react";
 import { RevealHoldContext } from "./reveal-hold.js";
 
 /**
@@ -9,13 +9,26 @@ import { RevealHoldContext } from "./reveal-hold.js";
  */
 export function KeptContent({
   visible,
+  holdRef,
   children,
 }: {
   readonly visible: boolean;
+  /**
+   * Gets the hold of this content alone, for an owner that hides it in an event with no transition
+   * of its own. It covers the app's own actions inside too.
+   */
+  readonly holdRef?: RefObject<(() => void) | null>;
   readonly children: ReactNode;
 }) {
   const holdOuter = use(RevealHoldContext);
   const [, update] = useReducer((count: number) => count + 1, 0);
+  useInsertionEffect(() => {
+    if (holdRef === undefined) return;
+    holdRef.current = () => startTransition(update);
+    return () => {
+      holdRef.current = null;
+    };
+  }, [holdRef]);
   const hold = useCallback(() => {
     startTransition(update);
     holdOuter();

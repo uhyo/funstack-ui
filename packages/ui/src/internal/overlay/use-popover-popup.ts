@@ -808,6 +808,7 @@ export function usePopoverPopup(
         keepMounted: options.keepMounted,
         visible: visible || options.keepContent === true,
         wrapContent,
+        holdRef: ctx.holdKept,
         layer,
       },
       children,

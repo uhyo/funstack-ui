@@ -25,6 +25,8 @@ export interface OverlayContentOptions {
   /** Committed open, or held while the exit animates (design/components/popover.md 4.4). */
   readonly visible: boolean;
   readonly wrapContent: (children: ReactNode) => ReactNode;
+  /** The Root's `holdKept`. */
+  readonly holdRef: RefObject<(() => void) | null>;
   /**
    * The popup's own layer gate (`useApplyOpenState`'s result): popups inside show after this one
    * (#247). `null` in JS-free mode.
@@ -41,14 +43,18 @@ export interface OverlayContentOptions {
  * called only when rendered.
  */
 export function renderOverlayContent(
-  { isLibrary, keepMounted, visible, wrapContent, layer }: OverlayContentOptions,
+  { isLibrary, keepMounted, visible, wrapContent, holdRef, layer }: OverlayContentOptions,
   children: () => ReactNode,
 ): ReactNode {
   let node: ReactNode;
   if (!isLibrary) {
     node = children();
   } else if (keepMounted === true) {
-    node = <KeptContent visible={visible}>{wrapContent(children())}</KeptContent>;
+    node = (
+      <KeptContent visible={visible} holdRef={holdRef}>
+        {wrapContent(children())}
+      </KeptContent>
+    );
   } else {
     node = visible ? wrapContent(children()) : null;
   }

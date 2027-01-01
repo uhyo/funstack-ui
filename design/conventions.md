@@ -3924,9 +3924,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   do that by itself (`components/tabs.md` 5.7 has the mechanism): the reveal waits for the action. So every library action, when it
   starts, calls the hold of the parts around it that keep content (`RevealHoldContext`), and each makes a transition update
   outside its `<Activity>`. The overlays' Popups and `Tree.Group` do it in `KeptContent` (`internal/action/kept-content.tsx`), Tabs in
-  its Root. Not in an effect at the hide: an effect that starts a transition can leave React
-  stuck in a test that uses `act` without `await`. **The limit**: an action of the app's own
-  (`useTransition`, a plain `<form action>`) in an overlay or a Tree: the open waits for it. Tabs has fewer such cases.
+  its Root. A part without `keepMounted` does nothing; the cost is one render of the
+  part that keeps content for each action, with no DOM change. **For an action of the app's own** (`useTransition`, a plain
+  `<form action>`), which calls no hold, the update is made in the event of the library's close: the dispatch of a part
+  runs the Root's transition anyway, and a fact (Escape, a light dismiss) calls the hold of the kept content (`holdKept`). Not in an effect at
+  the hide: an effect that starts a transition can leave React stuck in a test that uses `act` without `await`.
+  **The limit**: with an action of the app's own pending, the open waits for it after a close by a controlled parent, which
+  the library hears only in the commit, and when that action started while the content was hidden. 
 
 ---
 

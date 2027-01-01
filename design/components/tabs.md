@@ -659,7 +659,7 @@ that lane, because the render of the lane suspends there. Two rules give Tabs th
    `<form action>`, the app's own `startTransition`, a library Button), default and
    `keepMounted`, Chromium and Firefox: back on the panel in one frame, after 300 ms away.
 2. **Every library action calls the hold** of the Tabs around it (`RevealHoldContext`) when it
-   starts, hidden (a timer) or not: the panel can be hidden with no dispatch. The
+   starts (conventions 5.5, for every part that keeps content), hidden (a timer) or not: the panel can be hidden with no dispatch. The
    Root makes a transition update of its own in the same task and calls the hold of the Root
    further out. The reveal is then immediate, also in nested Tabs. An act that waits for its
    turn (conventions 2.5) needs nothing: its transition began at the dispatch, and its action

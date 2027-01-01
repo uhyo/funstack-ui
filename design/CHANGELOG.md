@@ -29053,3 +29053,15 @@ Changed: `conventions.md` 5.5, `components/tabs.md` 5.7 rule 2, `components/fiel
   async transition, an `act` without `await` drops what such an effect schedules, and React renders nothing any more in that test file.
 - **Consequence for forms**: a dialog that is opened again by its Trigger during the save is open at the success, so it stays open and an edited form is kept
   (field-form.md 3.2). Before, it opened after the success, with the form reset.
+
+## 2027-01-02: `keepMounted` content and an action of the app's own (#372)
+
+Changed: `conventions.md` 5.5. Proposed by the architect, against the limit of the entry "`keepMounted` content is shown again during an action inside".
+
+- **A fact calls the hold too**, in its event. Measured in Chromium and Firefox with `useTransition`, a plain `<form action>` and `useActionState` inside Dialog, and
+  `useTransition` inside AlertDialog, Drawer and Popover: after Escape the content is back 7 to 46 ms after the next open (1.2 s without it).
+  After a close by a part it was so already: the dispatch runs the Root's transition.
+- **What is left**: a close by a controlled parent (1.2 s), and an action that starts while the content is hidden.
+- No jsdom test hangs: the update is made in the event, not in an effect.
+- **The outcome of a dialog opened again during its form's save has changed** with #372: it is open at the success and stays open; an edited form is
+  kept, an unedited one is reset. Rows for both.
