@@ -262,6 +262,7 @@ export function TextField(props: TextFieldProps) {
   useFieldValueChange(text);
 
   const latest = useLatest({
+    pending,
     optimistic,
     disabled,
     readOnly,
@@ -379,6 +380,8 @@ export function TextField(props: TextFieldProps) {
       const open = draftRef.current;
       if (open === null) return;
       const { optimistic: shown, disabled: off, readOnly: ro } = latest.current;
+      // While pending, a refused text is still the shown one: the rollback has not committed.
+      if (keptRef.current?.kind === "refused" && !byKey && latest.current.pending) return;
       // Disabled or read-only, or nothing changed (conventions 2.3 item 8): no dispatch.
       if (off || ro || open === shown) {
         clearDraft();

@@ -720,12 +720,42 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(action).toHaveBeenCalledTimes(2);
     });
 
-    it("details.reject() of a submission's day goes back to the saved text", async () => {
-      const action = vi.fn<Fn>((_next, details) => (details.reject(), false));
+    it("a blur between the refusal and the commit of its rollback leaves the draft", async () => {
+      let settle!: () => void;
+      const action = vi.fn<Fn>(async (_next, details) => {
+        await new Promise<void>((resolve) => (settle = resolve));
+        details.keepDraft();
+        return false;
+      });
       render(<Harness action={action} />);
       typeText("5/9/2026");
-      await submitted();
-      expectSaved("01/10/2027", DAY);
+      key("Enter");
+      await act(async () => {
+        settle();
+        await flushMicrotasks(5);
+        fireEvent.blur(field());
+      });
+      await flushMicrotasks();
+      expectUnsaved("05/09/2026", "2026-05-09");
+    });
+
+    renderBoth("details.reject() of a submission's day", (mode) => {
+      it.each([false, true])(
+        "goes back to the saved text, which is posted next (slow: %s)",
+        async (slow) => {
+          const action = vi.fn<Fn>((_next, details) => {
+            if (!slow) return (details.reject(), false);
+            return Promise.resolve().then(() => (details.reject(), false));
+          });
+          render(<Harness mode={mode} action={action} />);
+          typeText("5/9/2026");
+          expect(await submitted()).toBe("2026-05-09");
+          await flushMicrotasks(3);
+          expectSaved("01/10/2027", DAY);
+          expect(await submitted()).toBe(DAY);
+          expect(action).toHaveBeenCalledTimes(1);
+        },
+      );
     });
 
     it("a submission's day that fails after another key leaves the new text alone", async () => {
@@ -911,6 +941,28 @@ describe.runIf(hasTemporal)("DateField", () => {
       await submit();
       expect(onSubmit.mock.calls[0]![0].get("due")).toBe("2028-02-01");
     });
+
+    it.each(["abc", "01/01/2030", "13/01/2027"])(
+      "the error of a refused %s goes with the text at Escape",
+      async (text) => {
+        render(
+          <InField
+            max="2028-01-01"
+            validate={(value) => (value === "2027-01-13" ? "Not the 13th" : null)}
+          />,
+        );
+        await flushMicrotasks();
+        typeText(text);
+        await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+        await flushMicrotasks(3);
+        expect(error()).not.toBeNull();
+        key("Escape");
+        await flushMicrotasks();
+        expect(field().value).toBe("10/01/2027");
+        expect(error()).toBeNull();
+        expect(field()).toHaveAttribute("aria-invalid", "false");
+      },
+    );
 
     it("is `badInput` for Field.Error's function, not `customError` or `valueMissing`", async () => {
       const flags = vi.fn((_validity: FieldValidity) => null);

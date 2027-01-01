@@ -99,6 +99,11 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   readonly onKeptDraft?:
     | ((next: V, source: S | null, message: string | undefined) => void)
     | undefined;
+  /**
+   * Controlled: a failed value has given way to the parent's, `shown`. There is no `"dismiss"` step
+   * then.
+   */
+  readonly onDropped?: ((shown: V) => void) | undefined;
 }
 
 export interface StepCommit<T, V, S> {
@@ -348,6 +353,7 @@ export function useStepCommit<T, V, S, F extends object>(
     normalize: options.normalize,
     onStep: options.onStep,
     onCommit: options.onCommit,
+    onDropped: options.onDropped,
     optimisticShown,
     toShown,
     runStep,
@@ -366,6 +372,7 @@ export function useStepCommit<T, V, S, F extends object>(
     setLive(null);
     setStepHeld(false);
     shownRef.current = latest.current.toShown(committedRef.current);
+    latest.current.onDropped?.(shownRef.current);
   }, [latest, shownRef, committedRef]);
 
   /** Calls the step action, or lets the step wait for its turn. Built in the event. */

@@ -415,7 +415,8 @@ describe("NumberField", () => {
       await user.clear(input());
       await user.type(input(), "42");
       expect(input().value).toBe("42");
-      expect(hidden().value).toBe("1");
+      // The form posts what is on screen (field-form.md 7.6); nothing is requested.
+      expect(hidden().value).toBe("42");
       expect(onChange).not.toHaveBeenCalled();
       expect(onCommit).not.toHaveBeenCalled();
       expectNotPending(root());
@@ -1375,7 +1376,7 @@ describe("NumberField", () => {
       typeText("7");
       await act(async () => d.reject(new Error("x")));
       expect(input().value).toBe("7");
-      expect(hidden().value).toBe("1");
+      expect(hidden().value).toBe("7");
     });
   });
 
@@ -1418,7 +1419,9 @@ describe("NumberField", () => {
       expect(onCommit).not.toHaveBeenCalled();
       expect(input().value).toBe("12,");
       expect(document.activeElement).toBe(input());
-      expect(hidden().value).toBe("1");
+      // Not a number: a form is refused until the blur.
+      expect(hidden().value).toBe("");
+      expect(hidden().validity.customError).toBe(true);
       // The blur resolves it by the ordinary rule: `12,` is not a number under en-US, so it reverts.
       blur();
       await flushMicrotasks();
@@ -1578,7 +1581,7 @@ describe("NumberField", () => {
       expect(screen.getByText("Enter a multiple of six.")).toBeInTheDocument();
     });
 
-    it("the slot is on the hidden input; validate reads the hidden value, not the draft", async () => {
+    it("the slot is on the hidden input; validate reads the number of the text on screen", async () => {
       const validate = vi.fn((v: string) => (Number(v) % 6 === 0 ? null : "Sold in packs of six."));
       render(
         <form>
@@ -1593,7 +1596,7 @@ describe("NumberField", () => {
       validate.mockClear();
       typeText("7");
       await flushMicrotasks();
-      expect(validate).toHaveBeenLastCalledWith("6", expect.any(FormData));
+      expect(validate).toHaveBeenLastCalledWith("7", expect.any(FormData));
       blur();
       await flushMicrotasks();
       expect(validate).toHaveBeenLastCalledWith("7", expect.any(FormData));
@@ -2311,7 +2314,7 @@ describe("NumberField: an invalid typed value stays a draft (#220)", () => {
     await act(async () => a.resolve());
     await flushMicrotasks(2);
     expect(input().value).toBe("3");
-    expect(hidden().value).toBe("5");
+    expect(hidden().value).toBe("3");
     blur();
     await flushMicrotasks();
     expect(commit.mock.calls.map(([n]) => n)).toEqual([8, 3]);

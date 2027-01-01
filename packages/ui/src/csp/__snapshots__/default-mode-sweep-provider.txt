@@ -72,7 +72,7 @@
 <div role="group">
 <label id="_R_c_-label" for="_R_c_-input">Count</label>
 <span data-sweep="number-field">
-<input inputMode="decimal" autoComplete="off" autoCorrect="off" spellCheck="false" id="_R_c_-input" type="text" value="3"/>
+<input inputMode="decimal" autoComplete="off" autoCorrect="off" spellCheck="false" id="_R_c_-input" type="text" data-locale="en-US" value="3"/>
 <input type="number" step="any" autoComplete="off" aria-hidden="true" tabindex="-1" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;opacity:0;overflow:hidden;clip-path:inset(50%);pointer-events:none" name="count" value="3"/>
 </span>
 </div>

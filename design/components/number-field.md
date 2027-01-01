@@ -42,20 +42,20 @@ in Slider.
 | 1 | Anatomy | `NumberField.Root` (`div[role=group]`, owns state), `NumberField.Label` (`label[for]`), `NumberField.Input` (the visible `input[type=text]` **plus** the hidden native `input[type=number]` right after it), `NumberField.Increment` / `NumberField.Decrement` (`button[type=button][tabindex=-1]`). No `Group`, `ScrubArea`, `Clear`, `Value` or `HiddenInput` parts (section 1). |
 | 2 | Two actions (Slider's pair) | `valueChangeAction(next, details)` on every **step** (each key press, each tick of a hold, each wheel event, and the parse of typed text at commit) and `valueCommitAction(next, details)` once per **gesture** (a typed text's blur or Enter, a hold's release, each key press, each wheel event, a platform reset). Both are `ChangeAction<number \| null, NumberFieldValueChangeDetails>`: awaited in the Root's transitions, `data-pending` while in flight, errors reported (conventions 2.4). The save belongs in `valueCommitAction` (2.1). |
 | 3 | Lanes | The **draft text** is urgent, internal library state (`useState`, written from the `input` event; no `inputValue` pair, no `onInputValueChange` handler (`UrgentChangeHandler`)): a controlled text input cannot follow a transition. The **value under a held button** (`live`) is urgent too (Slider 2.2, the same `held` derivation). Steps are transitions (`useActionTrigger`); the gesture's commit is the state owner's dispatch (`useControllableAction`: optimistic, latest wins). |
-| 4 | When typed text becomes a value | On **blur**, on **Enter**, and before a step (a button press or a key with an open draft parses it first). Never per keystroke: a partial text (`-`, `1,`) is not a number. Unparsable text reverts to the committed value's text at commit, with no dispatch (React Aria's rule; 4.1). |
+| 4 | When typed text becomes a value | On **blur**, on **Enter**, and before a step (a button press or a key with an open draft parses it first). Never per keystroke: a partial text (`-`, `1,`) is not a number. What a form posts meanwhile is another matter: the hidden input follows the draft (4.1). Unparsable text reverts to the committed value's text at commit, with no dispatch (React Aria's rule; 4.1). |
 | 5 | Uncontrolled commit | Uncontrolled state is written when the **commit** action resolves (Slider 2.3): a failed save writes nothing. If it threw, or called `details.keepDraft()`, the text stays as an unsaved draft, `data-unsaved`, and Enter tries again (4.1, conventions 2.4.2). `details.reject()` rolls the text and the hidden input back to the value before the gesture, and a `valueChangeAction` consumer hears one `"dismiss"` step. |
 | 6 | Value shape | `value: number \| null` (`null` is empty; `undefined` is uncontrolled). Typed values are **neither clamped nor snapped** (the platform's rule for `type=number`): `min` / `max` / `step`, where given, are native constraints on the hidden input (without `step` it has `step="any"`, 5.6; `rangeUnderflow`, `rangeOverflow`, `stepMismatch`, the browser's message). **Stepping** clamps and snaps with the spec's `stepUp()` semantics (5.5). Every value the field commits or steps to is rounded to the format's `maximumFractionDigits`, so the text, the value and `FormData` agree (5.4; typed and stepped values alike). |
 | 7 | Numbers | `format: Intl.NumberFormatOptions` (`decimal`, `percent`, `currency`, `unit`), `locale` (default: the runtime's locale, with a dev warning when the document's `lang` disagrees and no `locale` was given). Parsing is library code driven by `formatToParts`: the locale's decimal, group, sign, percent, currency, unit and literal symbols and its digits; full-width digits accepted; **strict grouping** (a group separator must sit before the decimal separator and be followed by a whole group, so `1,5` under `en` is unparsable, not `15`); accounting parentheses and U+2212 as minus; percent scales by 100. Affixes (currency, unit, percent, literals) are stripped **at the edges only**, in every display the formatter has (`EUR`, `€`, `euros`, `km`, `kilometers`), case-insensitively; the number core stays strict (section 5.3). |
 | 8 | Keyboard | ArrowUp / ArrowDown `± step`; PageUp / PageDown and Shift+Arrow `± largeStep` (default `10 × step`); Home / End to `min` / the **largest on-grid value `≤ max`**, **only when that bound is set** and only without Shift (Shift+Home / Shift+End stay text selection); Ctrl / Meta / Alt combinations are the browser's; Enter commits (and lets the form's implicit submission post the committed value, which needs a submit button in the form, 4.1); Escape reverts an edited draft and consumes the key (4.2); every other key is native text editing. Each key press is a one-step gesture (step + commit), auto-repeat included (4.2). |
 | 9 | Buttons | `tabindex="-1"` (the input is the only Tab stop, APG), `aria-controls` → the input, built-in `aria-label` `"Increase"` / `"Decrease"` (static strings, overridden by the ordinary `aria-label` / `aria-labelledby` pass-through, Toast's rule), and the field's label appended to the name through `aria-labelledby` ("Increase Quantity", 8.4), natively `disabled` when the next step from the **step base** (the parsed draft while one is open, else the shown value) would change nothing (at the bound, `readOnly`, `disabled`). **Press-and-hold**: one step on `pointerdown`, repeat after 400 ms then every 60 ms, commit at release; the press is `preventDefault()`ed so focus stays where it is and touch opens no keyboard; a `click` with no pointer gesture (assistive technology) steps once. `details.event` is `undefined` for the repeats of a hold and for a hold its bound ended (4.3). |
 | 10 | Wheel | **Off by default**; `stepOnWheel` enables it **only while the input is focused**, through a native non-passive `wheel` listener (React's `onWheel` is passive and cannot stop the page scroll). Each wheel event with a vertical delta is a one-step gesture; `deltaY === 0` (a horizontal scroll) is ignored and not prevented (4.4). |
-| 11 | Hidden native input | `<input type="number">` right after the visible input, `aria-hidden="true" tabindex="-1" autocomplete="off"`, visually hidden; carries `name`, `form`, `min`, `max`, `step`, `required`, `disabled`, `readOnly` and the canonical value (`String(number)`, `""` for empty). **Uncontrolled**: its `defaultValue` prop is the reset target (uncontrolled: the latest `defaultValue`; controlled: the mount-time value), in the `value` attribute, so the platform's own reset applies to it (without `min` the attribute is there only before hydration and during a reset, 5.5); the library writes its `.value` synchronously at every step and re-applies the shown value after every commit. The library always cancels its `invalid` event, so the browser never reports on an `aria-hidden` element (section 6). |
+| 11 | Hidden native input | `<input type="number">` right after the visible input, `aria-hidden="true" tabindex="-1" autocomplete="off"`, visually hidden; carries `name`, `form`, `min`, `max`, `step`, `required`, `disabled`, `readOnly` and the canonical value (`String(number)`, `""` for empty). **Uncontrolled**: its `defaultValue` prop is the reset target (uncontrolled: the latest `defaultValue`; controlled: the mount-time value), in the `value` attribute, so the platform's own reset applies to it (without `min` the attribute is there only before hydration and during a reset, 5.5); the library writes its `.value` synchronously at every step and every `input` event, and re-applies the number of the text on screen after every commit. The library always cancels its `invalid` event, so the browser never reports on an `aria-hidden` element (section 6). |
 | 12 | The validity mirror | After every write to the hidden input, `visible.setCustomValidity(hidden.validationMessage)`: the visible input is invalid exactly when the hidden one is, with the browser-localised message, so `invalid`, the native bubble, the browser's focus move and `:user-invalid` all land on the visible input in every engine (research finding 5). Inside a Field the Field writes its slot (`validate`, server errors) on the **hidden** input and mirrors the same way (section 7). |
 | 13 | No `role="spinbutton"` | Accepted deviation from APG (product owner, research finding 4: VoiceOver announces "50%" or "0" for a text spinbutton, WebKit 221102 / 250380). The visible input is a plain `textbox`; stepped values are announced with `ariaNotify()` (no fallback region, 8.3). **No `aria-roledescription`** (8.2): it would replace the role name a user relies on to know they can type, and it would be the library's third built-in string for a gain the announcements already give. |
 | 14 | Forms | `name` / `form` on Root (the hidden input posts the number, never the text). Reset: the hidden input resets natively; the visible input's `defaultValue` mirror is written in the `reset` event (`useFormReset`'s `onResetEvent`); the JS-computed target is dispatched as one `"platform"` step + commit in the microtask. Mount reconciliation adopts the text of a still-focused input as the draft **first**, then parses text typed before hydration (4.5). Both inputs are `autocomplete="off"`, so the browser's form-state restoration never produces a hidden value the text does not show (6.1). |
 | 15 | Exposure | `data-pending` on Root, Input and the button the latest step or commit came from; `data-disabled` on every part; `data-invalid` (from a Field) on Root and Input. `data-readonly` on every part (conventions 3.6.1), no `data-holding` (`:active` on the held button), no `data-editing`. `state.value` is the shown value (`live` while held, else optimistic), `state.text` the shown text. |
 | 16 | ViewTransition | **No `transition` prop on any part** (Select / Slider precedent): every change is urgent or optimistic. Types `fsui-number-field`, `fsui-number-field-change` (step), `fsui-number-field-commit` (gesture) for consumers' own boundaries. |
-| 17 | SSR | Every part file is `"use client"`; the parser / formatter and the arithmetic are directive-free modules. The server HTML carries the formatted text and the hidden input with its value and constraints; before hydration typing works (adopted at mount), a submission posts the default value, the buttons are inert. |
+| 17 | SSR | Every part file is `"use client"`; the parser / formatter and the arithmetic are directive-free modules. The server HTML carries the formatted text and the hidden input with its value and constraints; before hydration typing works (read at mount in the locale the server wrote), a submission posts the default value, the buttons are inert. |
 | 18 | Not in v1 | `inputValue` triple, `smallStep` / Alt+Arrow, `step="any"` as a prop value, a scrub area, `compact` notation, `maximumSignificantDigits` rounding, an iPhone `inputmode="text"` switch for negatives, a built-in "not a number" message (section 13). |
 
 ---
@@ -223,8 +223,8 @@ const text = draft ?? format(shown);                                     // the 
   gesture's value in the urgent lane and shows it while a hold is open, a step waits for its
   commit (`stepHeld`), or any step or commit is in flight. A step runs the step transition only
   when a `valueChangeAction` exists (Slider M2); `stepHeld` holds `live` otherwise.
-- The hidden input's `.value` is written synchronously at every step (section 6) and re-applied
-  to `shown` after every commit, so the DOM value the form would post, the text and the
+- The hidden input's `.value` is written synchronously at every step and every edit (section 6)
+  and re-applied after every commit: to the number of an open draft, else to `shown`, so the DOM value the form would post, the text and the
   accessibility tree agree in every phase; a rollback re-applies the committed value in the
   commit that ends the rejected action.
 - A controlled `value` that changes from outside while **no draft is open** shows at once
@@ -498,8 +498,18 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
 
 ### 4.1 Typing and the commit
 
-- Every `input` event writes the draft (2.2). Nothing is parsed, nothing is dispatched; the
-  caret and the selection are the browser's.
+- Every `input` event writes the draft (2.2); nothing is dispatched, and the caret and the selection
+  are the browser's. **The form posts what the field shows, or is refused** (field-form.md 7.6):
+  - the hidden input gets the draft's number in the event itself (a listener on the input, before those of
+    the form), so `min`, `max`, `step`, `required` and a Field's `validate` speak for the text on
+    screen. A text that is no number empties it, with the browser's own message for a wrong format;
+  - that message blocks a submission, and a Field shows no error for it until one is refused
+    (`isUnfinished`): the blur puts the saved number back. To a Field it is `badInput`;
+  - **a submission is a commit** of an open draft. With the focus in the field it leaves the text as
+    typed: the blur re-formats it and requests nothing more, and Escape has nothing to revert. If the
+    action fails, the text stays as an unsaved draft; after `details.reject()` it is the saved number
+    again. A text that is no number stays too (only a form with `noValidate` submits then);
+  - **text that arrives without the focus** (autofill, a script's `input` event) is committed at once.
 - **Blur** (`focusout`) and **Enter** (`keydown`, not during an IME composition: judged by
   `event.isComposing` **or `keyCode === 229`**, because WebKit fires `compositionend` before the
   confirming keydown, which then has `isComposing === false`; Combobox's guard)
@@ -515,8 +525,7 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
   inert field; the text returns to the value).
 - An **unparsable** draft (`abc`, `1,5` under `en`, `1.2.3`) reverts: the draft is cleared and
   the input shows the committed value's text again; no dispatch, no error. React Aria's rule.
-  The alternative, keeping the text and flagging it, needs a built-in message (the hidden input
-  cannot be made `badInput` by script: an invalid string sets it to `""`) and is section 13.
+  The alternative, keeping the text with an error that stays, is section 13.
   Product-owner item 4. DateField keeps such a text instead, on purpose: a text that is not a
   date is usually an attempt at one, and its format text gives the message
   (`design/components/date-field.md` 5).
@@ -670,7 +679,7 @@ feature and is not designed. Product-owner item 9.
 | Path | What happens | Dispatch |
 | --- | --- | --- |
 | Form reset (`form.reset()`, `<button type=reset>`, React's automatic reset) | In the `reset` event: the visible input's `defaultValue` attribute is written to `format(resetTarget)` (`onResetEvent`); the hidden input resets natively to its `defaultValue` attribute (the same target, kept there by react-dom). In the microtask: draft cleared, `step(resetTarget, null, "platform", resetEvent)` + `commit`, against the base of conventions 3.8 rule 1. A cancelled `reset` dispatches nothing. | one step + commit, `reason: "platform"`, `source: null` |
-| Mount reconciliation | Layout effect at mount: the visible input's DOM text is compared with `format(initial)`. Equal: nothing. Different and the input **is focused** (the user is still typing, even a partial `12,` or `-`): adopted as the draft **before any parse**, no dispatch, never overwritten under the caret; the blur commits it or reverts it by the ordinary rule (parsing first would reset a focused partial draft to the formatted value). Otherwise, parsable to another value (typed before hydration): `"platform"` step + commit with `event: undefined`. Unparsable, or parsable to the same value: no dispatch; the library writes `visible.value = format(initial)` directly (a Root state bump does not re-render the Input through the memoised context, and react-dom's value tracker follows the setter). react-dom itself re-syncs a hydrated input the user has **not** edited (server `en-US`, client `de-DE`: the attribute and the text become the client's with no dispatch), so this branch only ever sees text the user changed. The hidden input is `autocomplete="off"` (6.1), so no restored hidden value exists; the visible text is the source. | at most one |
+| Mount reconciliation | Layout effect at mount: the visible input's DOM text is compared with `format(initial)`. Equal: nothing. Different and the input **is focused** (the user is still typing, even a partial `12,` or `-`): adopted as the draft, no dispatch, never overwritten under the caret; the blur commits it or reverts it by the ordinary rule (parsing first would reset a focused partial draft to the formatted value). Otherwise, parsable to another value (typed before hydration): `"platform"` step + commit with `event: undefined`. Unparsable, or parsable to the same value: no dispatch; the library writes `visible.value = format(initial)` directly (a Root state bump does not re-render the Input through the memoised context, and react-dom's value tracker follows the setter). **The text is read in the locale that the server wrote it in**, the visible input's `data-locale` (`suppressHydrationWarning`; the client's from the mount on), a focused draft until its commit: `1.500` after `1.234,5` is 1500 in an `en-US` browser too. Without the attribute, or with a locale that `Intl` does not know, the text is no number. react-dom itself re-syncs a hydrated input the user has **not** edited (server `en-US`, client `de-DE`: the attribute and the text become the client's with no dispatch), so this branch only ever sees text the user changed. The hidden input is `autocomplete="off"` (6.1), so no restored hidden value exists; the visible text is the source. | at most one |
 | Controlled `value` changed by the parent | Shown when no draft is open; `useFieldValueChange` tells a Field (section 7). | none |
 
 ### 4.6 No-op and overlap rules
@@ -892,16 +901,10 @@ input is then invalid exactly when the hidden one is, with the hidden one's loca
 The visible input must carry no native constraint of its own (`required`, `pattern`, `min` are
 omitted from its props, 3.2): the mirror is its only source of invalidity.
 
-**Known difference from a native number input: validity follows the committed value, not the
-draft.** The mirror changes when the hidden input changes, which is at a commit (blur, Enter, a
-step), never per keystroke (4.1: a draft is not a number, and `validate` never sees one). So
-while the user types a fix into an invalid field, the visible input stays invalid until the
-blur or Enter: `:user-invalid` styling persists in every engine, and in Firefox the validation
-bubble, which stays over the page until the control becomes valid and swallows the next click
-meanwhile, persists too (the bare-form browser row commits a valid value at the end to dismiss
-it). A native `<input type="number">` re-validates per keystroke. This follows from the accepted
-commit model and is recorded, not changed; see the open question at the end. Inside a Field the
-bubble never appears (the Field cancels `invalid`) and `Field.Error` re-evaluates at the commit.
+**Validity follows the draft**, as in a native number input: the mirror changes at every `input` event (4.1). So a
+fix that is being typed into an invalid field ends `:user-invalid` and a Field's error at the key that makes it
+valid, and a field that was left once shows its error again while a
+number below `min` is on the way to a valid one (`1` before `12`).
 
 ### 6.3 The hidden input's `invalid` event
 
@@ -1001,8 +1004,8 @@ What the Field does with it (the only Field-side changes):
 The Field's slot holds `validate`'s result or a shown server error, as for any control; typing
 in the visible input is an `input` event the Field hears, so a server error is dismissed at
 the first keystroke and `validate` re-runs per keystroke on `formData.get(name)` (the **hidden**
-input's value, the last committed number, not the draft: `validate` sees numbers only, and a
-half-typed draft is not re-validated until it commits). `validate`'s `value` is `String(number)`
+input's value: the number of the text on screen, 4.1. `validate` sees numbers only, and does not run
+for a text that is none, which `ownMessage` blocks). `validate`'s `value` is `String(number)`
 (`""` when empty), so `Number(v)` is safe.
 
 ### 7.2 Changes the Field cannot hear: `useFieldValueChange`
@@ -1024,7 +1027,7 @@ sets state). Cross-field rules follow through `Form.Root`'s `refreshFields`.
 ### 7.3 Walkthroughs
 
 1. **`stepMismatch` on submit.** The user types `7` and clicks Save: `focusout` commits `7`
-   (`syncHidden(7)`, mirror: the visible input gets "Please enter a valid value. The two
+   (mirror, from the key press on: the visible input gets "Please enter a valid value. The two
    nearest valid values are 6 and 12."); the Field's `focusout` read finds `:user-invalid` on
    the visible input and `validity.stepMismatch` on the hidden one, shows "Enter a multiple of
    six." The click's submission attempt fires `invalid` on the visible (the Field cancels it,
@@ -1229,7 +1232,7 @@ and `number-field-arithmetic.ts` have no directive. A Server Component may rende
 and pass Server Functions to both actions. The server HTML contains the group, the label, the
 visible input with the formatted initial value (formatted with the server's `locale` or runtime
 locale: pass `locale`, 5.1), the hidden input with the value and constraints, the buttons.
-Before hydration: typing works and is adopted at mount (4.5); the buttons do nothing (no
+Before hydration: typing works and is read at mount, in the locale of the server (4.5); the buttons do nothing (no
 `command`, nothing to invoke); a form submitted before hydration posts the **default** value
 (the typed text lives in a nameless input), the same rule as Combobox. Progressive enhancement,
 not a JS-free mode. The plain `<input type="number">` from a Server Component remains the JS-free
@@ -1312,14 +1315,13 @@ step transition) can key a type map on them. A rollback carries no types.
   part.
 - **`notation: "compact"` parsing** ("1.2K"), **`maximumSignificantDigits` rounding**, **Indian
   grouping beyond `en-IN` / `hi-IN`** test coverage, **`ar` sign placement variants**.
-- **A built-in "not a number" message** for unparsable text (the text reverts instead, 4.1).
+- **An error that stays** for unparsable text (the text reverts at the commit, 4.1).
 - **iPhone `inputmode="text"` for negatives** (8.5): the consumer passes `inputMode`.
 - **Per-tick announcements** during a hold (the release is announced).
 - **A `BubbleInput`** synthetic `input` / `change` on the hidden input for non-Field form
   code (Slider 13): a step is invisible to a `<form onChange>` listener; typed commits are not
   (the visible input's native events).
 - **Wheel commit coalescing** (4.4).
-- **Validity that follows the draft** (6.2, the open question at the end).
 - **The browser rows of #77** (touch hold, IME, the CDP console check, the rejected-commit
   `startViewTransition` case).
 - **Formatting the draft while typing** (live grouping): a formatter under the caret is what

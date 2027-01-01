@@ -1664,10 +1664,12 @@ or the attempt, and is spoken. In the `validity` that the Field hands out (a sna
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
-**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, Combobox). While it is `true`, `ownMessage`
-blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
-year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). An error there would be about a text that is not wrong: it would stay while the user types and go at the blur. A refused submission ends it: then the error
-shows, until the next edit. When the blur of a press then takes that error away, it goes after the release (2.4.1).
+**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, NumberField, Combobox). While it is
+`true`, `ownMessage` blocks a submission and the Field shows no error: the next commit settles the text without one
+(DateField reads a two-digit year, 7.6; NumberField puts the saved number back for a text that is none; a Combobox drops a
+search, `combobox.md` 11.1.1). An error there would be about a text that is not wrong: it would stay while the user types and
+go at the blur. A refused submission ends it: then the error shows, until the next edit. When the blur of a press then takes
+that error away, it goes after the release (2.4.1).
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
@@ -1921,7 +1923,7 @@ comparison row above reads, for a kept draft, "after the dispatch has settled".
 is not yet its value while the user types (a draft, conventions 3.3.1), with or without a Field.
 
 - **A control that posts its own input** (TextField) posts the draft: nothing to do.
-- **A control that posts through a hidden input** (DateField; Combobox, `combobox.md` 11.1.1; NumberField once #362 is built) keeps that input
+- **A control that posts through a hidden input** (DateField, NumberField; Combobox, `combobox.md` 11.1.1) keeps that input
   in step with the draft at every `input` event: a text it can read writes its value there, so
   the native constraints speak for what is on screen; a text it cannot read empties it and sets
   the control's own message (7.1), so the form is refused. Nothing is requested by this: the
@@ -1937,9 +1939,16 @@ is not yet its value while the user types (a draft, conventions 3.3.1), with or 
   complete (DateField: a two-digit year), an uncommitted draft does not: for the form it is a
   text that cannot be read. A text that is a value already is posted as it stands, also when the user is on the way to
   another one (`2026/9/1` before `2026/9/15`); only what would need a guess is held back.
+- **One exception to "what the field shows"**: the form posts the value that the field will write at the blur. In a
+  NumberField, a number with more fraction digits than its format allows is posted rounded (`1.239` posts 1.24), which
+  the user sees at the blur.
+- **A draft that ends on the saved value** (Escape; in a NumberField also Enter, the blur or a step) tells the
+  Field, although the value has not changed: the error of the refused text goes with the text.
+- **After `details.reject()`** the field shows the saved value, also when the submission made the commit
+  and the focus is in the field, controlled or not. A text edited since stays.
 - **Text typed before hydration** is read by the format the user saw: the control renders the
-  locale it formatted with, and reads text found at mount with the locale in the DOM. Without
-  one the text stays an unsaved draft.
+  locale it formatted with, and reads text found at mount with the locale in the DOM. Without one the text is not read: an unsaved draft in a DateField, the saved number
+  again in a NumberField.
 
 ## 8. Server rendering, progressive enhancement, before hydration
 
