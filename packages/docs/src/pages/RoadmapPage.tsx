@@ -68,6 +68,16 @@ export function RoadmapPage() {
           text used to go back to the label of the selected option.
         </li>
       </ul>
+      <p>
+        <strong>Field</strong>
+      </p>
+      <ul>
+        <li>
+          An <a href="/components/field#how-it-works">error</a> no longer appears or disappears
+          while a mouse button or a finger is down. A press on a button below the field is then not
+          lost when the error changes the layout.
+        </li>
+      </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}

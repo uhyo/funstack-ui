@@ -133,6 +133,12 @@ import { Form } from "@funstack/ui/form";
           reset removes it. You cannot change this with a prop.
         </li>
         <li>
+          <strong>Not while a mouse button or a finger is down.</strong> An error that is due then
+          appears or disappears after the release, so a button below the field does not move away
+          from a click. You have nothing to do for this. Style <code>[data-invalid]</code>, because{" "}
+          <code>:user-invalid</code> changes at once.
+        </li>
+        <li>
           <strong>After an attempt to submit</strong>, the first invalid control gets the focus, and
           a screen reader reads its description with the error. If it already has the focus, the
           message is announced. The message bubble of the browser does not show, except for a field
