@@ -118,3 +118,27 @@ The composer. `hello` was sent and stays in the field as `hello world`; the user
 `hello`, or sends both. And a stray key in a dialog leaves it open with no word that the save went
 through. Against that: today the typed text is gone without a word, and the dialog closes over a
 correction the user made.
+
+## #364 after the user's decision: the prototype
+
+Temporary patch of `combobox-root.tsx` and `combobox-input.tsx` on `dev/356-field` (`224fb1ce`),
+removed. Chromium and Firefox, the same in both, in a plain `<form>` and in a `Field.Root` inside a
+`Form.Root`. `requestSubmit()` with the focus in the input.
+
+| Combobox | Text | Result of the submission | Then |
+| --- | --- | --- | --- |
+| single, selection `a` | `zz` | refused, nothing posted; in a Field no error before, the message after | blur: `Apple`, `a` |
+| single, selection `a` | `Banan` | refused | Tab to Send, Enter: text `Apple`, posts `a` |
+| single, selection `a` | `Banan` | refused | Backspace: the error is gone; ArrowDown, Enter: `Banana`, posts `b` |
+| single, selection `a` | empty | posts `""`, action `null` | blur: empty |
+| single, `required`, selection `a` | empty | refused, "Please fill out this field." | blur: action `null` |
+| single, `required`, none | `zz` | refused | |
+| single, `allowCustomValue`, selection `a` | `zz` | posts `zz`, action `zz` | |
+| single, `allowCustomValue`, selection `a` | empty | posts `""`, action `null` | |
+| multiple, none | `zz` | posts nothing | |
+| multiple, `required`, none | `zz` | refused | |
+| multiple, `allowCustomValue`, none | `zz` | posts `zz` | blur: a chip, action `["zz"]` |
+
+The browser's message of an empty required `<select>`, detached or attached: "Please select an
+item in the list." in both engines. Not tried: a mouse press on Send while the error shows (the
+open listbox covered the button in the test page), WebKit.

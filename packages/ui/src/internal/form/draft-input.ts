@@ -1,4 +1,4 @@
-// What DateField and NumberField share: a visible text input whose draft speaks for itself through
+// What DateField and NumberField share, and in part Combobox: a visible text input whose draft speaks for itself through
 // a hidden input (design/components/field-form.md 7.6). No directive: functions on elements.
 import type { RefObject } from "react";
 import { focusHasLeft } from "../focus-leave.js";
@@ -76,10 +76,10 @@ export function syncValidity(
  */
 export function listenToDraft(
   visible: HTMLInputElement,
-  typed: (text: string) => void,
+  typed: (text: string, event: Event) => void,
   refused: () => void,
 ): () => void {
-  const onInput = () => typed(visible.value);
+  const onInput = (event: Event) => typed(visible.value, event);
   visible.addEventListener("input", onInput, true);
   visible.addEventListener("invalid", refused, true);
   return () => {
