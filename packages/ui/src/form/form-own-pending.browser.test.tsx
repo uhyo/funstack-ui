@@ -57,7 +57,8 @@ function App({ kind, way }: { kind: Kind; way: Way }) {
   const body = (
     <>
       <Field.Root name="a" data-testid="field">
-        <Field.Control data-testid="a" />
+        {/* With autocomplete, headless Firefox sometimes loses the next `pointerdown` (about 1 in 100). */}
+        <Field.Control data-testid="a" autoComplete="off" />
         <Field.Error data-testid="error" />
       </Field.Root>
       <Form.Submit data-testid="submit">Save</Form.Submit>
