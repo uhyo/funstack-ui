@@ -9,6 +9,7 @@ import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
+import { MultiSelect } from "../../multi-select/index.js";
 import { Popover } from "../../popover/index.js";
 import {
   addStyle,
@@ -88,6 +89,11 @@ function ComboboxPart({ triggerClass = "aside", transition, openChangeAction }: 
     </Combobox.Root>
   );
 }
+
+const popupProps = { "data-testid": "popup", className: "popup", "aria-label": "Popup" } as const;
+const triggerProps = { "data-testid": "trigger", className: "aside", children: "Open" } as const;
+const closeProps = { "data-testid": "option", className: "option", children: "Close" } as const;
+const library = { openChangeAction: () => {} };
 
 const center = (id: string) => {
   const { left, top, width, height } = el(id).getBoundingClientRect();
@@ -245,6 +251,24 @@ describe.each([
     await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
   });
 
+  it("a second press that is held longer than 500 ms", async (context) => {
+    const remove = vi.fn();
+    const at = await pick(
+      <>
+        <Part />
+        <Delete action={remove} />
+      </>,
+    );
+    await pressAgain(context, () => mouse.down(at.x, at.y));
+    await sleep(700);
+    // Not awaited: it waits for the `pointerup`, which the guard stops.
+    void mouse.up(at.x, at.y);
+    await sleep(200);
+    await quietPeriod(50, "the release or the `click`");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("a close that the action refuses leaves the popup its presses", async (context) => {
     render(
       <Part
@@ -293,6 +317,30 @@ describe.each([
   });
 });
 
+it("a MultiSelect stays open at a pick: the second press meets the option again", async () => {
+  const change = vi.fn();
+  render(
+    <MultiSelect.Root valueChangeAction={change}>
+      <MultiSelect.Trigger {...triggerProps} aria-label="Fruit" />
+      <MultiSelect.Popup data-testid="popup" className="popup">
+        <MultiSelect.List>
+          <MultiSelect.Option data-testid="option" className="option" value="apple">
+            Apple
+          </MultiSelect.Option>
+        </MultiSelect.List>
+      </MultiSelect.Popup>
+    </MultiSelect.Root>,
+  );
+  el("trigger").click();
+  await vi.waitFor(() => expect(isOpen()).toBe(true));
+  await sleep(50);
+  const at = center("option");
+  await mouse.click(at.x, at.y);
+  await mouse.click(at.x, at.y);
+  await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+  expect(isOpen()).toBe(true);
+});
+
 it("a Menu item that opens a dialog: its button under the pointer is not pressed", async (context) => {
   const confirm = vi.fn();
   const at = await pick(
@@ -324,11 +372,6 @@ it("a Menu item that opens a dialog: its button under the pointer is not pressed
   expect(heard).toEqual([]);
   expect(confirm).not.toHaveBeenCalled();
 });
-
-const popupProps = { "data-testid": "popup", className: "popup", "aria-label": "Popup" } as const;
-const triggerProps = { "data-testid": "trigger", className: "aside", children: "Open" } as const;
-const closeProps = { "data-testid": "option", className: "option", children: "Close" } as const;
-const library = { openChangeAction: () => {} };
 
 /** `option` is the button that closes the popup, over the Delete button of the page. */
 const closes: readonly [string, ReactNode][] = [

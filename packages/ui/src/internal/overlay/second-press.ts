@@ -6,8 +6,6 @@ import { isShown } from "./press-during-transition.js";
 /** How long after the `click`, and how far from it, a press is its second one. */
 const TIME = 500;
 const DISTANCE = 6;
-/** How long a finger's `click` may take after its release (a mouse sends both in one task). */
-const TAP_CLICK = 300;
 
 const PRESS_EVENTS = [
   "mousedown",
@@ -72,7 +70,11 @@ export function rememberClicks(popup: HTMLElement): () => void {
   };
 }
 
-/** Stops every event of the press that has just begun, up to its `click`. */
+/**
+ * Stops every event of the press that has just begun, up to its `click`. Without one, up to the next
+ * press or 500 ms after the release: not after the `pointerdown`, or a press that is held longer
+ * would click what is under it.
+ */
 function swallowPress(view: Window): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const end = (): void => {
@@ -90,11 +92,10 @@ function swallowPress(view: Window): void {
     event.stopImmediatePropagation();
     if (event.type === "mousedown" || event.type === "click") event.preventDefault();
     if (event.type === "pointercancel") end();
-    // The `click` of a mouse, and a `dblclick`, come in the same task.
+    // A `dblclick` comes in the same task.
     else if (event.type === "click") endIn(0);
-    else if (event.type === "pointerup") {
-      endIn((event as PointerEvent).pointerType === "mouse" ? 0 : TAP_CLICK);
-    }
+    // A tap's `mousedown` and `click` come after the release; a drag has no `click`.
+    else if (event.type === "pointerup") endIn(TIME);
   };
   // A release that was never heard (outside the window).
   view.addEventListener("pointerdown", end, true);
@@ -103,9 +104,9 @@ function swallowPress(view: Window): void {
 
 /**
  * Call when a part, or a button of the browser's own (`commandfor`, a form), closes `popup` for
- * `event`. If a pointer's `click` inside the popup is behind it, and the popup is hidden by the time of the next press, a press at the same place within
- * 500 ms of the `click` reaches nothing: it is the second one of a double click, and was not meant
- * for what lies under the popup.
+ * `event`. If a pointer's `click` inside the popup is behind it, and the popup is hidden by the time
+ * of the next press, a press at the same place within 500 ms of the `click` reaches nothing: it is
+ * the second one of a double click, and was not meant for what lies under the popup.
  */
 export function swallowSecondPress(popup: HTMLElement | null, event: Event | undefined): void {
   if (popup === null || event === undefined) return;

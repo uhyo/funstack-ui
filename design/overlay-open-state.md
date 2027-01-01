@@ -1547,8 +1547,11 @@ with its Confirm button. So the library swallows that press.
 2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
    `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
    `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
-   the focus stays where the pick put it, and no listener of the app hears the press. It ends with
-   the `click`, or with the release when no `click` follows.
+   the focus stays where the pick put it, and no listener of the app hears the press. This holds during a view
+   transition too, where the press lands on the root element. It ends with the `click`. When none
+   follows (a drag, a long press), it ends with the next `pointerdown`, or 500 ms after the release.
+   Not with the release: on a touch tap the `mousedown` and the `click` come after the `pointerup`.
+   Not by a time from its own `pointerdown`: a press held longer would `click` what is under it.
 3. **500 ms and 6 px** because a page cannot read the system's double-click time or distance; 500 ms
    is the usual default. `detail` is not used: `pointerdown` has none.
 4. **Only that one press.** A third press, a press elsewhere, a press later, another button, and
@@ -1556,7 +1559,10 @@ with its Confirm button. So the library swallows that press.
    every element is at the same place, and a click right after a pick would be swallowed.
 5. **A Trigger under the option.** A press on a Trigger right after a close opens the popup again
    (3.9.2.2, #348). The second press of a double click does not: it is swallowed before the Trigger
-   hears it. A key on the Trigger, and a press after the 500 ms, open it.
+   hears it. A key on the Trigger, and a press after the 500 ms, open it. The popup's own Trigger is
+   not exempt: then a double click on an option over it would open the popup again, which is the
+   fault. The price is a deliberate press on that Trigger, at the place of the pick, within the
+   500 ms.
 6. **A pick that opens a dialog, or replaces the page's content, at that place.** The same: the rule
    is about the place and the time, not about what is there now.
 7. **Touch.** The same events, for a second tap. What the browser does with a double tap itself (a

@@ -29064,6 +29064,23 @@ before left a double click on a dialog's Close button out, and it has the same f
   second press must not reach the page through the closed backdrop's place).
 - **Build order** (team lead): picks first, this as a second commit.
 
+## 2027-01-02: the double-click rule after dev-queue-1's measurements (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 5. Measured by dev-queue-1 with Menu and Combobox on master, in Chromium,
+Firefox and WebKit (touch in Chromium), before the build.
+
+- **Confirmed in the library**: at pauses of 0 to 200 ms the button under the popup gets `pointerdown`, `mousedown`, the focus
+  and the `click`, by mouse in the three engines and by a double tap; a CSS exit of 200 ms changes nothing.
+- **The end of the swallowed press was wrong for touch**: "with the release when no `click` follows" ends before the tap's
+  `mousedown`. Now the `click`, else the next `pointerdown` or 500 ms.
+- **With a view transition** the second press lands on the root element and the focus falls to the body: the rule says that
+  the focus stays there too.
+- **The Trigger under the option is not exempt.** A press at 60, 250 and 600 ms opened the popup again today. With the rule a
+  deliberate press at 250 ms, at the place of the pick, is swallowed; with an exemption a double click would open it again.
+- **`detail` stays unused**: a second tap has `detail` 2 on the button underneath in Chromium, which would follow the system's
+  setting, but it is known only at `mousedown`, and is not measured with a real mouse (the test mouse sets it itself).
+- **A second press before the hide** meets the option again; the pick ran once in every row. None of this rule's.
+
 ## 2027-01-02: the second press of a double click on a pick, built (#371)
 
 Changed: `overlay-open-state.md` 3.9.21 item 4; `internal-hooks.md` (the new file). Built for the picks of Menu and Combobox:
@@ -29091,3 +29108,14 @@ Changed: `overlay-open-state.md` 3.9.21 item 10; `internal-hooks.md` (the line o
 - **Measured, not covered: a Toast's `Close`** (Chromium and Firefox, pauses of 0 to 300 ms). A double click on the first of
   three toasts dismisses the next one too, when the first has left the list by the second press: at once without an exit
   animation, after about 150 ms with one of 150 ms. The last of the list has none to follow it.
+
+## 2027-01-02: the end of a swallowed press, and `dblclick` (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 2: without a `click`, the press ends 500 ms after its release, not 500 ms after its
+`pointerdown`.
+
+- **Why**: with the time from the `pointerdown`, a second press held for 700 ms gave the button underneath its `pointerup` and
+  its `click` (Chromium).
+- **`dblclick` needs stopping**: without it, a double tap still sends one to the button underneath (Chromium).
+- **Rows**: "a second press that is held longer than 500 ms" (Menu, Combobox); a MultiSelect stays open at a pick and its option
+  gets the second press.
