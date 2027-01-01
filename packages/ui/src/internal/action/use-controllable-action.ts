@@ -222,7 +222,7 @@ export interface DispatchOptions {
   readonly whole?: boolean | undefined;
   /**
    * The action's `details` gets `keepDraft` (conventions 2.4.2): the commit of a draft control
-   * (TextField, NumberField). A `keepDraft()` call, a throw and a rejection
+   * (TextField, NumberField, DateField). A `keepDraft()` call, a throw and a rejection
    * all keep the text (`onReject` with `keptDraft: true`). Default `false`: every other action's `details.keepDraft`
    * is `undefined`.
    */

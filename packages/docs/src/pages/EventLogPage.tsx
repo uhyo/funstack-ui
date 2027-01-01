@@ -47,12 +47,12 @@ export function EventLogPage() {
           ],
           [
             "**Typed**: the user typed the value, or may have",
-            "TextField, NumberField, and every value of a Combobox with `allowCustomValue`, also when the user picks an option",
+            "TextField, NumberField, DateField, and every value of a Combobox with `allowCustomValue`, also when the user picks an option",
             "Only under a provider with `typedValues`",
           ],
           [
             "**Secret**: a password, a one-time code or a card number",
-            'The value of a TextField or a NumberField whose input has `type="password"`, or has one of these tokens in `autocomplete`: `current-password`, `new-password`, `one-time-code`, or any token that starts with `cc-`',
+            'The value of a TextField, a NumberField or a DateField whose input has `type="password"`, or has one of these tokens in `autocomplete`: `current-password`, `new-password`, `one-time-code`, or any token that starts with `cc-`',
             "Never",
           ],
         ]}
@@ -278,6 +278,12 @@ export function EventLogPage() {
           ['`"CheckboxGroup"`', '`"value"`', "`string[]`", "yes"],
           ['`"Collapsible"`', '`"open"`', "`boolean`", ""],
           [
+            '`"DateField"`',
+            '`"value"`',
+            "`string | null`, the day as an ISO string, only under `typedValues`",
+            "",
+          ],
+          [
             '`"Combobox"`',
             '`"value"`',
             '`string | null`. With `selectionMode="multiple"`: `string[]`. With `allowCustomValue`: only under `typedValues`',
@@ -306,8 +312,8 @@ export function EventLogPage() {
       <ul>
         <li>
           <strong>
-            Slider, NumberField and TextField log once per edit, where{" "}
-            <code>valueCommitAction</code> is called.
+            Slider, NumberField, TextField and DateField log once per edit, where the action that
+            saves is called.
           </strong>{" "}
           A drag, a held button or a typed text is one entry. The steps on the way have none. An
           invalid value is not saved, so it has no entry.

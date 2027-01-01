@@ -1,0 +1,51 @@
+/* DateField: an ordinary text field. The hidden date input after it is positioned by the library. */
+.demo-date-field {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.demo-date-label {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.demo-date-input {
+  inline-size: 14ch;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-date-input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.demo-date-input[data-pending] {
+  color: var(--color-text-secondary);
+}
+
+/* A date that is not saved: not a date, outside the limits, or a failed save. */
+.demo-date-input[data-unsaved] {
+  border-color: #d97706;
+}
+
+.demo-date-input:user-invalid,
+.demo-date-input[data-invalid] {
+  border-color: #dc2626;
+}
+
+.demo-date-hint,
+.demo-date-words {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.demo-date-words {
+  min-block-size: 1.5em;
+}

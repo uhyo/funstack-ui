@@ -119,6 +119,11 @@ type PublicProps = {
   CalendarMonthProps: UI.CalendarMonthProps;
   CalendarDaysProps: UI.CalendarDaysProps;
   CalendarDayProps: UI.CalendarDayProps;
+  DateFieldRootProps: UI.DateFieldRootProps;
+  DateFieldLabelProps: UI.DateFieldLabelProps;
+  DateFieldInputProps: UI.DateFieldInputProps;
+  DateFieldFormatProps: UI.DateFieldFormatProps;
+  DateFieldValueProps: UI.DateFieldValueProps;
   CSPProviderProps: UI.CSPProviderProps;
   EventLogProviderProps: UI.EventLogProviderProps;
   CheckboxGroupItemProps: UI.CheckboxGroupItemProps;
@@ -349,6 +354,11 @@ const listedKeys = {
   CalendarMonthProps: true,
   CalendarDaysProps: true,
   CalendarDayProps: true,
+  DateFieldRootProps: true,
+  DateFieldLabelProps: true,
+  DateFieldInputProps: true,
+  DateFieldFormatProps: true,
+  DateFieldValueProps: true,
   CSPProviderProps: true,
   EventLogProviderProps: true,
   CheckboxGroupItemProps: true,

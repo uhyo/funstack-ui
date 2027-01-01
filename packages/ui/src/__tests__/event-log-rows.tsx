@@ -6,6 +6,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Accordion } from "../accordion/index.js";
 import { Calendar } from "../calendar/index.js";
+import { DateField } from "../date-field/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -581,6 +582,28 @@ export const stateRows: readonly StateRow[] = [
     shown: () => screen.getByTestId<HTMLInputElement>("t").value === "2",
     entry: { value: 2 },
     reset: { value: 1 },
+  },
+  {
+    label: "DateField value",
+    component: "DateField",
+    needsTemporal: true,
+    state: "value",
+    action: "valueChangeAction",
+    initial: { defaultValue: "2027-01-14" },
+    controlled: { value: "2027-01-14" },
+    render: (props) => (
+      <DateField.Root locale="en-US" {...props}>
+        <DateField.Input aria-label="Due" data-testid="t" />
+      </DateField.Root>
+    ),
+    change: async (user) => {
+      await user.clear(screen.getByTestId("t"));
+      await user.type(screen.getByTestId("t"), "1/15/2027");
+      await user.tab();
+    },
+    shown: () => screen.getByTestId<HTMLInputElement>("t").value === "01/15/2027",
+    entry: { value: "2027-01-15" },
+    reset: { value: "2027-01-14" },
   },
   {
     label: "TextField value",

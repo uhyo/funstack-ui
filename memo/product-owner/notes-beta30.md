@@ -61,6 +61,7 @@ A Calendar, buttons that can't run together, and forms that show their errors wi
 ### Known Issues
 
 - Text that the user types while a form is still pending is lost if the form then resets (#363). `autoReset={false}` prevents it.
+- If a successful submit is still loading its new data, the errors of the next submit wait for that data. If the user edits the field meanwhile, they don't show at all (#363).
 - A NumberField submits its last committed number if your code submits the form while the user is still typing (#362), for example with a Ctrl+S shortcut. Saving with a click or Enter is not affected.
 - React doesn't show a hidden `<Activity>` again while a transition that began inside it is pending (#344). In Tabs without a form around them, this can hold up the return to a tab.
 

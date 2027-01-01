@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { hasTemporal } from "../../__tests__/temporal.js";
-import { formatDate, formatDayNumber, weekInfoOf } from "./format-date.js";
+import { formatDate, formatDayNumber, formatPattern, weekInfoOf } from "./format-date.js";
 
 describe.runIf(hasTemporal)("format-date", () => {
   test("long dates are right where Node formats a Temporal object wrongly", () => {
@@ -23,6 +23,15 @@ describe.runIf(hasTemporal)("format-date", () => {
   test("the day's number has the locale's digits and no word", () => {
     expect(formatDayNumber("2027-01-15", "ja")).toBe("15");
     expect(formatDayNumber("2027-01-15", "ar-EG")).toBe("١٥");
+  });
+
+  test("a format as text has each field's name once", () => {
+    const numeric = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
+    expect(formatPattern("en-GB", numeric)).toBe("day/month/year");
+    expect(formatPattern("ja", numeric)).toBe("年/月/日");
+    // The text says the name after the number: 2026年11月25日.
+    expect(formatPattern("ja", { dateStyle: "long" })).toBe("年月日");
+    expect(formatPattern("ko", { dateStyle: "long" })).toBe("년 월 일");
   });
 
   test("the locale's week", () => {

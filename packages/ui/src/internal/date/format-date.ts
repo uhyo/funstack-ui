@@ -38,6 +38,64 @@ export function formatDate(
   return formatterFor(locale, options).format(instantOf(date));
 }
 
+/** The parts of `formatDate`'s text. */
+export function formatDateToParts(
+  date: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatPart[] {
+  return formatterFor(locale, options).formatToParts(instantOf(date));
+}
+
+/**
+ * `formatDate` for a text that is read back: the years 1 to 999 with four digits (`05/09/0206`), as
+ * they must be typed (date-field.md 4). `Intl` writes `05/09/206`.
+ */
+export function formatDateInput(
+  date: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const { year } = toPlainDate(date);
+  if (year < 1 || year > 999) return formatDate(date, locale, options);
+  const { numberingSystem } = formatterFor(locale, options).resolvedOptions();
+  const digits = (length: number) =>
+    new Intl.NumberFormat(locale as string | string[] | undefined, {
+      numberingSystem,
+      useGrouping: false,
+      minimumIntegerDigits: length,
+    }).format(year);
+  return formatDateToParts(date, locale, options)
+    .map(({ type, value }) => (type === "year" ? value.replace(digits(1), digits(4)) : value))
+    .join("");
+}
+
+/**
+ * `options` as text with each field's name in the locale (`day/month/year`, `年/月/日`). A text that
+ * already says the name after the number (`2027年`) gives it once: `年月日`, not `年年月月日日`.
+ */
+export function formatPattern(locale: Locale, options: Intl.DateTimeFormatOptions): string {
+  const names = new Intl.DisplayNames(resolvedLocale(locale), { type: "dateTimeField" });
+  let previous = "";
+  let text = "";
+  for (const { type, value } of formatDateToParts("2026-11-25", locale, options)) {
+    if (
+      type === "year" ||
+      type === "month" ||
+      type === "day" ||
+      type === "weekday" ||
+      type === "era"
+    ) {
+      previous = names.of(type) ?? value;
+      text += previous;
+    } else {
+      text += previous !== "" && value.startsWith(previous) ? value.slice(previous.length) : value;
+      previous = "";
+    }
+  }
+  return text;
+}
+
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric" };
 
 /** The day's number in the locale's digits, without a word (`15`, where Japanese writes `15日`). */
@@ -49,6 +107,15 @@ export function formatDayNumber(date: string, locale: Locale): string {
 /** The locale the texts are in (for the `lang` check of conventions 14.2 rule 2). */
 export function resolvedLocale(locale: Locale): string {
   return formatterFor(locale, DAY).resolvedOptions().locale;
+}
+
+/** `Intl` has data for `tag`, so its texts are not those of another locale. */
+export function isKnownLocale(tag: string | null): tag is string {
+  try {
+    return tag !== null && Intl.DateTimeFormat.supportedLocalesOf(tag).length > 0;
+  } catch {
+    return false;
+  }
 }
 
 const weekInfos = new Map<string, Intl.WeekInfo>();
