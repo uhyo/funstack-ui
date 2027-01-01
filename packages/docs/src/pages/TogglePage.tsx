@@ -95,7 +95,7 @@ export function TogglePage() {
       <Table
         head={["Key", "Behaviour"]}
         rows={[
-          ["Enter / Space / Click", "Toggles (native button activation)."],
+          ["Enter / Space / Click", "Toggles, once for a held key."],
           [
             "Tab",
             "Focusable unless disabled (inside a Toolbar a disabled Toggle stays focusable).",

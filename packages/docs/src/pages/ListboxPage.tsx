@@ -404,7 +404,10 @@ export function ListboxPage() {
           ],
           ["Home / End", "First / last option."],
           ["PageDown / PageUp", "Ten options forward / back, clamped."],
-          ["Space, Enter", "Pick the focused option. Enter does not submit the form."],
+          [
+            "Space, Enter",
+            "Pick the focused option, once for a held key. Enter does not submit the form.",
+          ],
           [
             "Shift + a move key, Shift+Space",
             'With `selectionMode="multiple"`, selects the range from the anchor. Otherwise, Shift is ignored.',

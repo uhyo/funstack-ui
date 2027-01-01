@@ -616,7 +616,7 @@ item and stays closed.
 
 | Key | Behaviour | Who |
 | --- | --- | --- |
-| Enter, Space on Trigger | toggle (JS-free: native; library: synthesized click → intercepted) | browser |
+| Enter, Space on Trigger | toggle (JS-free: native; library: synthesized click → intercepted, once for a held key, conventions 3.9.20) | browser |
 | Tab / Shift+Tab | moves between triggers and any focusable content; every trigger is a Tab stop (APG) | browser |
 | ArrowDown / ArrowUp | focus next / previous trigger in the same Root, disabled ones included; wraps at the ends unless `loop={false}` | Root |
 | Home / End | first / last trigger, disabled or not | Root |

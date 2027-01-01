@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
 import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { cancelKeyRepeat } from "../internal/key-repeat.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
@@ -258,7 +259,7 @@ export interface TagGroupRemoveProps extends Omit<
  * `TagGroup.Tag` (conventions 1.1).
  *
  * Owned keys (conventions 1.2): `type` (on a `<button>`), `disabled`, `aria-disabled` (link or
- * component `render`), `onClick`, `data-disabled`.
+ * component `render`), `onClick`, `onKeyDown`, `data-disabled`.
  *
  * @see https://ui.funstack.work/components/tag-group
  */
@@ -314,6 +315,8 @@ export function TagGroupRemove({
       if (event.defaultPrevented) return;
       remove(value, event.nativeEvent);
     },
+    // The focus goes to the next Remove: a held Enter would remove tag after tag (3.9.20).
+    onKeyDown: cancelKeyRepeat,
     "data-disabled": dataAttr(disabled),
   };
 

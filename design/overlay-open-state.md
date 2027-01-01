@@ -166,7 +166,7 @@ crossovers:
 | `kind` | `reason` | Where |
 | --- | --- | --- |
 | `"fact"` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. |
-| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending, a Menubar's switch away from a menu whose open is still pending, focus leaving a NavigationMenu Item whose open is still pending; a Combobox or MultiSelect that becomes `readOnly` while its listbox is open. |
+| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending, a Menubar's switch away from a menu whose open is still pending, focus leaving a NavigationMenu Item whose open is still pending, a Combobox or MultiSelect that becomes `readOnly` while its listbox is open. |
 
 No fact is told for a change the consumer made through the `open` prop, for the
 library's own hide after a request, for the library's re-open of a refused fact, for removal
@@ -309,6 +309,10 @@ The one thing the Trigger does: **the `click` of that press does nothing.** `fal
 by then, so the click would otherwise open the popup again. The Trigger recognises the press by
 the popup being hidden while its `toggle` has not arrived (`hiddenBeforeToggle()`: the `shown`
 mirror is written at the `toggle`, which comes after the `click`).
+
+Only after a hide by the browser. After the library's own (a Close part, a Menu item, the `open`
+prop), a press on the Trigger in that window is a new one and opens the popup again: the closing
+`beforetoggle` notes whose hide it is.
 
 The same holds for **every click that opens a popover part**: the click of a press that light
 dismissed the popup opens nothing. Besides a non-button Trigger that is a Combobox input with
@@ -1471,18 +1475,36 @@ capture phase, only while a popup is shown.
 
 ### 3.9.20 A held Enter or Space
 
-An overlay that opens or closes moves the focus while the key is still down, and the key's repeats
-go to the element that has it now. Enter held on a menu item closed the menu, opened it again
-through the Trigger, and ran the first item.
+**One press of Enter or Space is one act.** The repeats (`event.repeat`) of a key that is held
+change nothing more on a control of ours that is on or off, open or closed, selected, sorted or
+removed by it, whatever element it is made of, and nothing at all on a control that the key was
+not pressed for. A native checkbox is the measure. Otherwise Enter held on a menu item closed the
+menu, opened it again through the Trigger that got the focus, and ran the first item.
 
-1. **A repeat (`event.repeat`) of Enter or Space activates nothing** on a menu item of any kind, on
-   the Triggers of Popover, Menu, Menubar, NavigationMenu, Dialog, AlertDialog and Drawer, and on
-   the Close parts. The `keydown` is cancelled (`internal/key-repeat.ts`), so the browser does not
-   click either. A Space held on the element itself still clicks at its release.
-   In a text field (a Trigger rendered as an `<input>`) the repeats are the user's text and are left
+1. **What goes on repeating**: a `Button`, NumberField's steps, and the app's own controls. There a
+   repeat is what the user holds the key for (a "+" button), and the library does not know better.
+   The arrow keys repeat everywhere.
+2. **On the control itself** the `keydown` of a repeat is cancelled (`internal/key-repeat.ts`, or the
+   part's own key handling), so the browser does not click either. A Space held on a button still
+   clicks at its release. In a text field (a Trigger rendered as an `<input>`) the repeats are the
+   user's text and are left alone; in a typeahead a held Space is one character.
+3. **A key that was pressed on the other side of a popup's opening or closing activates nothing**,
+   whatever control has the focus now: a `Button`, a native button, a field whose Enter submits its
+   form, a link (`internal/overlay/held-key.ts`, in the Popup of every dialog and popover part, in
+   both modes). Pressed before the popup opened, its repeats are cancelled inside the popup; pressed
+   inside, they are cancelled wherever the focus went when the popup closed, until the key is
+   released. In a text field too: the key was not pressed for it. So the rule is the popup's, and
+   `Button` has none: one that is held in an open popup counts on.
+   `cancelRestOfPress` (`internal/key-repeat.ts`) does the same where the library moves the focus
+   without a popup's opening or closing: a Toast that gives it back, Enter into a Grid cell.
+4. **The release of a Space** presses nothing where the focus went, in any engine: a button clicks at
+   the release only if it got the `keydown`, and the cancelled repeats do not count as one.
+5. **What ends it.** Only an event with `repeat` is ever cancelled. So a lost `keyup` (the window
+   loses the focus with the key down) needs no end: the next real press is no repeat, and what
+   item 3 remembers of the last press is written anew by it. It is one record per key: with Enter and
+   Space both down, the release of one does not end the other. A key of an IME composition is left
    alone.
-2. **Arrow keys go on repeating.**
-3. **Where the library installs the click handler**: not on a Trigger or Close in JS-free mode,
-   which stays the browser's.
-4. **Not covered**: a `Button`, a form field or any other control inside the overlay that takes the
-   focus while Enter is held. `MultiSelect.Trigger` keeps the focus itself and has its own keys.
+6. **Left to the browser**: what it does itself in JS-free mode (a `popovertarget` or command button
+   whose popup takes no focus, a `<details>`), and the Enter that follows a link (a Tree row). It
+   repeats them. Nor does item 3 reach a popup in a closed shadow root, whose events do not tell the
+   document where they come from.

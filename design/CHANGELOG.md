@@ -28041,10 +28041,10 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
 - **What an app loses, the second**: a dismissal told at once in every case. Two calls of one prop do
   not overlap (2.5), so with `async (open) => { await load(); setOpen(open); if (open) await slow(); }`
   an Escape during `slow()` hides the popup at once and is told when `slow()` has settled; until then
-  the parent's `open` is still `true`, and its own `setOpen(true)` changes nothing. `onOpenChange`
-  was called in the event. The same while a part's close that will fail is running (3.9.5); a
-  Trigger works in that time, since its open is a request that waits for the turn. Accepted. The advice: do not await long work in `openChangeAction`
-  after the popup is open; start it separately.
+  the parent's `open` is still `true`, so the parent cannot show the popup again by setting
+  `open={true}`: that is no change. `onOpenChange` was called in the event. The same while a part's close that will fail is running (3.9.5); a
+  Trigger works in that time, since its open is a request that waits for the turn. Accepted by the team lead (2027-01-01). The advice: do not await long work in
+  `openChangeAction` after the popup is open; start it separately.
 - **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
   neither React nor anything else would say why a popup does not follow. One check in
   `useOverlayRoot`, on the props object each owner passes in. No shim.
@@ -28257,6 +28257,81 @@ Additions to the rule:
   the `action` of `AlertDialog.Action`. One group around both is enough. Row added.
 - The recipe for an action that asks in the middle comes after it. Its optimistic flag also works after
   an `await` in the action; the row's second round covers that.
+
+## 2027-01-01: a held key and the controls inside a popup (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 items 3 to 6, `internal-hooks.md` (`held-key.ts`), `components/multi-select.md` B.8.
+Written by the developer with the build.
+
+- **Measured** in Chromium and Firefox with five repeats of an Enter that opened a dialog: a `Button` ran its action five
+  times, a field submitted its form five times, a `MultiSelect.Trigger` toggled its option five times, and a JS-free dialog
+  opened and closed for as long as the key was down. An app's own button that opens a dialog opened it again after Enter
+  on its Close.
+- **Not in `Button`**: that would leave out native buttons, fields and links, and would stop a "+" Button that the user holds
+  on purpose. What is wrong is not the repeat but that the key was pressed for something else, so the popup, which moved the
+  focus, cancels it.
+- **JS-free Triggers and Close parts** were left out as the browser's. The popup's listeners are there in that mode too, and
+  end the loop. Before hydration nothing does.
+- New: `internal/overlay/held-key.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a Trigger press right after a library close (#348)
+
+Changed: `overlay-open-state.md` 3.9.2.2. Written by the developer with the build, as the architect proposed in the issue.
+
+- **Defect**: a press on a Trigger after the library's `hidePopover()` and before the popup's queued `toggle` was taken for the
+  click of a light dismiss and did nothing. Reproduced in Chromium and Firefox with a click in the microtask after the hide.
+- **Rule**: `hiddenBeforeToggle()` is true only for a hide that is not the library's, known from the marker that the closing
+  `beforetoggle` reads. No timer. The other callers (Menubar, NavigationMenu's and the Combobox's close rules, the click on a
+  Combobox input) want the same: there an open asked for after a library close is an open on its way.
+- New: `internal/overlay/press-after-close.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key in the collections, TagGroup and Toast (#347)
+
+Changed: `collection.md` 17.6 rule 4, `overlay-open-state.md` 3.9.20 items 6 and 7, `components/grid.md` 6, `components/tag-group.md` 3,
+`components/toast.md` 7, `internal-hooks.md` (`key-repeat.ts`). Decided by the team lead: a native checkbox is the measure.
+
+- **Measured** in Chromium and Firefox, one press and five repeats. Six changes: a multiple Listbox, a multiple Tree, a Tree
+  branch (open, closed, ...), a Grid row (Space), a Grid cell's only button (Enter). **Six tags removed** by an Enter held on one
+  `TagGroup.Remove`. Five presses of the page's own button by an Enter held on a Toast's Close, and five of a button in a Grid
+  cell that Enter had moved into. Once already: a single Listbox, `Menu.CheckboxItem`, a native checkbox.
+- **Not changed**: a Toggle and a Grid's `SortTrigger` that has the focus itself are native buttons, which repeat for a held
+  Enter; a Tree row that is a link, whose Enter is the browser's.
+- New: `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key, three points stated (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 item 3. Asked for by the architect in the review.
+
+- **The release of Space** on a button that got the focus while the key was down clicks in no engine, with repeats in
+  between or without. Rows for a menu's Trigger and for a dialog's button.
+- **No "held" state to end**: only repeats are cancelled, so a lost `keyup` is harmless.
+- **IME**: a key of a composition is left alone. New in the code (`held-key.ts`, `cancelRestOfPress`).
+
+## 2027-01-01: one press, one act (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 (written again as one rule; the items have new numbers), `collection.md` 17.6 rule 4,
+`components/toggle.md` 5, `components/toggle-group.md`, `components/accordion.md`, `components/collapsible.md` (key tables), `components/grid.md` 3.
+Decided by the team lead: everything of ours that is on or off changes once per press, whatever element it is made of; Button and
+NumberField's steps go on repeating.
+
+- **New under the rule**: Toggle, ToggleGroup's items, the Triggers of Accordion and Collapsible in library mode, and a Grid's
+  `SortTrigger`. Each changed six times for one press and five repeats of Enter. This replaces "Not changed" of the entry
+  before for Toggle and `SortTrigger`. A Switch and a Checkbox did it right already (native inputs).
+- **Typeahead** (asked for by the architect): a held Space put one space per repeat into the buffer. In Menu too.
+- **The release of Space, what ends the guard, IME** (the entry "three points stated"): now items 4 and 5, for
+  `cancelRestOfPress` as well.
+- **JS-free Accordion and Collapsible**: the browser toggles a `<details>` at each repeat of Enter (Chromium and Firefox), as a
+  plain one. Left to it.
+- Rows: more in `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key, one record per key (#347, review)
+
+Changed: `overlay-open-state.md` 3.9.20 items 5 and 6, `collection.md` 17.6 rule 4 (one sentence on the typeahead).
+
+- **Defect found in the review**: Enter and Space shared one record, so in a text area of an open dialog the release of
+  Enter cancelled the repeats of a Space that was still down. One record per key now, with a row in `held-key.browser.test.tsx`.
+- `cancelRestOfPress` no longer ends at the release of another key than Enter and Space.
+- **Not covered**, stated: a popup in a closed shadow root.
 
 ## 2027-01-01: date components, shared rules and Calendar (#356, proposed)
 

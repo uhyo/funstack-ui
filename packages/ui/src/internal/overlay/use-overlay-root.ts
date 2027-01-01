@@ -220,9 +220,12 @@ export interface PopoverRootValue extends OverlayRootValue<HTMLElement, []> {
   readonly shown: boolean;
   /** Writes `shown` from the DOM (`:popover-open`); the Popup's `toggle`, ref attach and detach. */
   readonly setShown: (shown: boolean) => void;
+  /** Who makes the hide that begins; the Popup's closing `beforetoggle`, for `hiddenBeforeToggle`. */
+  readonly noteHide: (byLibrary: boolean) => void;
   /**
    * The popup was shown at its last `toggle` and the DOM has it hidden now: the browser hid it
-   * and its `toggle` has not arrived yet. A non-button Trigger's click lands in that window after
+   * and its `toggle` has not arrived yet. Not after the library's own hide (a close that was asked
+   * for): a press then is a new one (#348). A non-button Trigger's click lands in that window after
    * light dismiss hid the popup before the `pointerup` (conventions 3.9.2.2): it does nothing,
    * rather than show the popup again. Handlers only.
    */
@@ -699,18 +702,22 @@ export function usePopoverRoot<Details extends ActionDetails>(
   const [shown, setShownState] = useState(false);
   // The last value written, for handlers (`hiddenBeforeToggle`).
   const shownNow = useRef(false);
+  const hiddenByLibrary = useRef(false);
+  const noteHide = useCallback((byLibrary: boolean) => {
+    hiddenByLibrary.current = byLibrary;
+  }, []);
   const setShown = useCallback((next: boolean) => {
     shownNow.current = next;
     setShownState(next);
   }, []);
   const hiddenBeforeToggle = useCallback((): boolean => {
     const popup = popupRef.current;
-    return shownNow.current && popup !== null && !isPopoverOpen(popup);
+    return shownNow.current && !hiddenByLibrary.current && popup !== null && !isPopoverOpen(popup);
   }, [popupRef]);
 
   // Changes only with `root` and `shown`, so as rarely as `root` itself does.
   return useMemo(
-    () => ({ ...root, shown, setShown, hiddenBeforeToggle }),
-    [root, shown, setShown, hiddenBeforeToggle],
+    () => ({ ...root, shown, setShown, noteHide, hiddenBeforeToggle }),
+    [root, shown, setShown, noteHide, hiddenBeforeToggle],
   );
 }
