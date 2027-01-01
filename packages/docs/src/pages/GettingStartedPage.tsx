@@ -68,11 +68,11 @@ import type { ActionDetails, ChangeAction } from "@funstack/ui/types";`}</CodeBl
       <p>
         <code>@funstack/ui/types</code> holds the types that several components share:{" "}
         <code>Action</code>, <code>ActionDetails</code>, <code>ChangeAction</code>,{" "}
-        <code>ChangeReason</code>, <code>Rejectable</code>, <code>RenderProp</code>,{" "}
-        <code>StateValue</code>, <code>UrgentChangeHandler</code>, <code>UrgentHandler</code> and{" "}
-        <code>WhilePending</code>. It contains only types, so importing it costs nothing at runtime.
-        A type that belongs to one component, such as <code>TabsValueChangeDetails</code>, comes
-        from that component's subpath.
+        <code>ChangeReason</code>, <code>DateLike</code>, <code>MonthLike</code>,{" "}
+        <code>Rejectable</code>, <code>RenderProp</code>, <code>StateValue</code>,{" "}
+        <code>UrgentChangeHandler</code>, <code>UrgentHandler</code> and <code>WhilePending</code>.
+        It contains only types, so importing it costs nothing at runtime. A type that belongs to one
+        component, such as <code>TabsValueChangeDetails</code>, comes from that component's subpath.
       </p>
       <p>
         A component with a single element, such as <code>Toggle</code>, is a plain React component.

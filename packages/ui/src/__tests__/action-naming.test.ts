@@ -15,8 +15,8 @@ import type * as UI from "../index.js";
  * `*Props` type, a key named `action` or `…Action` is a transition action (every function member
  * of its type returns `unknown`, as `Action` / `ChangeAction` do; `UrgentChangeHandler` returns
  * `void` and fails), and the library's own `on*` keys are exactly the handlers of conventions 2.1
- * (#148): `Combobox.Root`'s `onInputValueChange` and `OTPField.Root`'s `onValueChange` (#171), each
- * typed `UrgentChangeHandler`, `EventLogProvider`'s `onEvent` (#288, conventions 16.1) and
+ * (#148): `Combobox.Root`'s `onInputValueChange`, `Calendar.Root`'s `onMonthChange` (#356) and
+ * `OTPField.Root`'s `onValueChange` (#171), each typed `UrgentChangeHandler`, `EventLogProvider`'s `onEvent` (#288, conventions 16.1) and
  * `ActionErrorProvider`'s `onError`. An overlay's `open` has no handler (conventions 2.1). DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
  * excluded when their type is React's. `Form.Root`'s `action` is React's form channel (a URL
  * string or `(formData) => unknown`): its function part returns `unknown` and passes, as it
@@ -110,6 +110,15 @@ type PublicProps = {
   AvatarImageProps: UI.AvatarImageProps;
   AvatarRootProps: UI.AvatarRootProps;
   ButtonProps: UI.ButtonProps;
+  CalendarRootProps: UI.CalendarRootProps;
+  CalendarHeadingProps: UI.CalendarHeadingProps;
+  CalendarPreviousProps: UI.CalendarPreviousProps;
+  CalendarNextProps: UI.CalendarNextProps;
+  CalendarGridProps: UI.CalendarGridProps;
+  CalendarWeekdaysProps: UI.CalendarWeekdaysProps;
+  CalendarMonthProps: UI.CalendarMonthProps;
+  CalendarDaysProps: UI.CalendarDaysProps;
+  CalendarDayProps: UI.CalendarDayProps;
   CSPProviderProps: UI.CSPProviderProps;
   EventLogProviderProps: UI.EventLogProviderProps;
   CheckboxGroupItemProps: UI.CheckboxGroupItemProps;
@@ -331,6 +340,15 @@ const listedKeys = {
   AvatarImageProps: true,
   AvatarRootProps: true,
   ButtonProps: true,
+  CalendarRootProps: true,
+  CalendarHeadingProps: true,
+  CalendarPreviousProps: true,
+  CalendarNextProps: true,
+  CalendarGridProps: true,
+  CalendarWeekdaysProps: true,
+  CalendarMonthProps: true,
+  CalendarDaysProps: true,
+  CalendarDayProps: true,
   CSPProviderProps: true,
   EventLogProviderProps: true,
   CheckboxGroupItemProps: true,
@@ -607,7 +625,7 @@ describe("action naming (conventions 10.1)", () => {
 
   it("the library's own `on*` props are the handlers of conventions 2.1 (#148)", () => {
     expectTypeOf<OwnHandlers>().toEqualTypeOf<
-      "onError" | "onEvent" | "onInputValueChange" | "onValueChange"
+      "onError" | "onEvent" | "onInputValueChange" | "onMonthChange" | "onValueChange"
     >();
     expectTypeOf<UI.ComboboxRootProps["onInputValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.ComboboxInputValueChangeDetails> | undefined
@@ -617,6 +635,11 @@ describe("action naming (conventions 10.1)", () => {
       [K in keyof PublicProps]: "onValueChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
     }[keyof PublicProps];
     expectTypeOf<WithValueChange>().toEqualTypeOf<"OTPFieldRootProps">();
+    // The shown month of a Calendar (#356): urgent, not awaited.
+    type WithMonthChange = {
+      [K in keyof PublicProps]: "onMonthChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
+    }[keyof PublicProps];
+    expectTypeOf<WithMonthChange>().toEqualTypeOf<"CalendarRootProps">();
     // The event log (#288, conventions 16.1): only its provider has `onEvent`.
     type WithEvent = {
       [K in keyof PublicProps]: "onEvent" extends OwnHandlerKeys<PublicProps[K]> ? K : never;

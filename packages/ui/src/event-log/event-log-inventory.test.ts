@@ -27,6 +27,7 @@ const OVERLAYS = [
 /** States with no entry, or no request entry (16.5 "What has no entry", 16.8). */
 const NOT_LOGGED = {
   "OTPField value": "each call is a keystroke; it could be a one-time code",
+  "Calendar month": "urgent, reported by the `onMonthChange` handler: no request",
   "Combobox inputValue": "each call is a keystroke",
   "Accordion open": "Accordion.Item's `defaultOpen`, JS-free only: facts of the Root's `value`",
   "Dialog initialFocus": "no state: the internal `defaultInitialFocus` of AlertDialog's Popup",
@@ -82,8 +83,8 @@ describe("the event log's inventory (16.5)", () => {
     expect([...publicStates()].sort()).toEqual([...decided].sort());
   });
 
-  it("the table is conventions 16.5's: 22 states", () => {
-    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(22);
+  it("the table is conventions 16.5's: 23 states", () => {
+    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(23);
   });
 
   it("only the overlays' Root passes no `log`: it emits by itself", () => {

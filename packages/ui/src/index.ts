@@ -380,6 +380,29 @@ export type {
   TreeEmptyProps,
   TreeEmptyState,
 } from "./tree/index.js";
+export { Calendar } from "./calendar/index.js";
+export type {
+  CalendarRootProps,
+  CalendarRootState,
+  CalendarValueChangeDetails,
+  CalendarMonthChangeDetails,
+  CalendarHeadingProps,
+  CalendarHeadingState,
+  CalendarPreviousProps,
+  CalendarPreviousState,
+  CalendarNextProps,
+  CalendarNextState,
+  CalendarGridProps,
+  CalendarGridState,
+  CalendarWeekdaysProps,
+  CalendarWeekdaysState,
+  CalendarDaysProps,
+  CalendarMonthProps,
+  CalendarMonthState,
+  CalendarDayProps,
+  CalendarDayState,
+} from "./calendar/index.js";
+
 export { Grid } from "./grid/index.js";
 export type {
   GridRootProps,
@@ -651,3 +674,4 @@ export type {
   UrgentHandler,
   WhilePending,
 } from "./types/index.js";
+export type { DateLike, MonthLike } from "./types/index.js";

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Accordion } from "../accordion/index.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
+import { Calendar } from "../calendar/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -34,6 +35,7 @@ import { ToggleGroup } from "../toggle-group/index.js";
 import { Toggle } from "../toggle/index.js";
 import { Tree } from "../tree/index.js";
 import { setNativeValue } from "./drivers/slider.js";
+import { hasTemporal } from "./temporal.js";
 
 export type RowAction = () => unknown;
 
@@ -41,6 +43,8 @@ export interface ActionPropRow {
   /** The part, as the library's messages name it. */
   readonly part: string;
   readonly prop: string;
+  /** Not rendered where the runtime has no `Temporal` (Node 24). */
+  readonly needsTemporal?: boolean;
   readonly ui: (action: RowAction, manager: ToastManager) => ReactNode;
   /** Makes the part call the action. Default: a click on `[data-testid=part]`. */
   readonly activate?: () => void;
@@ -261,6 +265,24 @@ export const actionPropRows: readonly ActionPropRow[] = [
       </HoverCard.Root>
     ),
     activate: () => partOf().focus(),
+  },
+  {
+    part: "Calendar.Root",
+    prop: "valueChangeAction",
+    needsTemporal: true,
+    ui: (action) => (
+      <Calendar.Root defaultMonth="2027-01" locale="en-US" valueChangeAction={action}>
+        <Calendar.Grid aria-label="Due">
+          <Calendar.Month>
+            <Calendar.Days>
+              {(date) => (
+                <Calendar.Day date={date} data-testid={date.day === 15 ? "part" : undefined} />
+              )}
+            </Calendar.Days>
+          </Calendar.Month>
+        </Calendar.Grid>
+      </Calendar.Root>
+    ),
   },
   {
     part: "Listbox.Root",
@@ -578,6 +600,11 @@ export const actionPropRows: readonly ActionPropRow[] = [
     ),
   },
 ];
+
+/** The rows this runtime can render. */
+export const runnableActionPropRows = actionPropRows.filter(
+  (row) => hasTemporal || !row.needsTemporal,
+);
 
 /** Activates a row's part, outside `act` when the row left React's act environment. */
 export function activateRow(row: ActionPropRow): void {

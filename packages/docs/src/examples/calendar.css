@@ -1,0 +1,92 @@
+/* Calendar: the Grid is a <table role="grid"> and the one Tab stop; the days take real focus, so
+   the focused one is styled with :focus-visible. The library hides the days of the month that is
+   on its way out, so the table needs no style for a loading month but [data-busy]. */
+
+.demo-calendar {
+  inline-size: fit-content;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.demo-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demo-calendar-heading {
+  padding-block: 4px;
+  font-weight: 600;
+  text-align: center;
+}
+.demo-calendar-step {
+  inline-size: 2.2rem;
+  block-size: 2.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.demo-calendar-step[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.demo-calendar-grid {
+  /* The same height for a month of four and of six weeks. */
+  block-size: 17.5rem;
+  border-collapse: collapse;
+}
+.demo-calendar-grid :is(th, td) {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.demo-calendar-grid th {
+  font-size: 0.8em;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.demo-calendar-grid td[tabindex] {
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.demo-calendar-grid td[tabindex]:hover:not([data-selected]) {
+  background: var(--color-bg-secondary);
+}
+.demo-calendar-grid td:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.demo-calendar-grid td[data-today] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.demo-calendar-grid td[data-selected] {
+  background: var(--color-primary);
+  color: var(--color-bg);
+}
+.demo-calendar-grid td[data-pending] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.demo-calendar-grid td[data-disabled] {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+  cursor: default;
+}
+.demo-calendar-grid td[data-busy] {
+  color: var(--color-text-secondary);
+  opacity: 0.5;
+  cursor: progress;
+}

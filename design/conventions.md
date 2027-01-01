@@ -18,6 +18,7 @@ keep their numbers, and this document keeps each heading as a stub that names th
 | 10 | `design/testing.md` |
 | 12, 13 | `design/placement.md` |
 | 17 | `design/collection.md` |
+| 18 | `design/dates.md` |
 
 One part has section numbers of its own: `design/nested-popups.md`, the mechanism behind 3.9.16
 (the layer gate: what a popup inside a popup, a panel or a boundary does when that shows and
@@ -617,6 +618,7 @@ prop, section 1.5):
 | --- | --- | --- |
 | `onInputValueChange` | `Combobox.Root` | the text of the input changed (2.6) |
 | `onValueChange` | `OTPField.Root` | the text of its input changed (2.6): an edit, a reset, text adopted at hydration, a WebOTP fill. The state is called `value` because it is the field's only state and its form value |
+| `onMonthChange` | `Calendar.Root` | the shown month changed: by a key, a month button, or a value that changed from outside. Urgent, so that a pending action does not hold it (`components/calendar.md` 2) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 | `onEvent` | `EventLogProvider` | an entry for each request and each fact of the state owners below it (section 16). Not a part's prop; typed `(entry: EventLogEntry) => void` |
 | `onError` | `ActionErrorProvider` | an action below it threw or rejected (2.4.3). Not a part's prop; typed `ActionErrorHandler`. The one handler whose own throw is rethrown from render (2.4.3 item 6) |
@@ -629,6 +631,7 @@ is a request, and a handler when none is. For a state with a handler the triple 
 | --- | --- |
 | `onInputValueChange` (Combobox) | Every change is a keystroke in a controlled input, which React requires to be written in the event: nothing can be asked first or awaited. |
 | `onValueChange` (OTPField) | The same: the field's `value` is the text of its input. The request about that text has its own prop, `completeAction`. |
+| `onMonthChange` (Calendar) | The one handler of a change that the library could hold: a controlled parent that keeps its `month` keeps the month on screen. It is a handler because the month is a place in the view that must follow the keys: as an action it would wait for every pending one (`components/calendar.md` 2). There is nothing to save, so nothing to await. |
 | `onClose` (a toast) | A toast that left has left: by its timer, a swipe or a press, and no answer could keep it. There is no state to roll back and nothing to await. |
 
 An overlay's `open` has requests (a Trigger, a Close part) and facts (Escape, a click outside),
@@ -3805,6 +3808,7 @@ Every component has a row:
 | TagGroup | `fsui-tag-group`, `fsui-tag-group-remove` (every `removeAction` dispatch) |
 | Tree | `fsui-tree`; `fsui-tree-open` / `fsui-tree-close` (an open dispatch whose `details.added` / `details.removed` is non-empty; `*` and a rollback may carry several values); `fsui-tree-select` / `fsui-tree-deselect` (a value dispatch, as Listbox) |
 | Grid | `fsui-grid`; `fsui-grid-sort` with `fsui-grid-sort-ascending` / `fsui-grid-sort-descending` (a sort dispatch); `fsui-grid-select` / `fsui-grid-deselect` (a value dispatch, as Listbox) |
+| Calendar | `fsui-calendar` (a pick: no kind, the value is one day); `fsui-calendar-next` / `fsui-calendar-prev` (the shown month, by the direction of the change) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
@@ -3903,7 +3907,7 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 ## 6. Suspense stance
 
 - **Consumers own Suspense boundaries.** The library never wraps `children` in `<Suspense>` and
-  has no `fallback` props, with the one exception in the last bullet. Boundary placement decides
+  has no `fallback` props, with the two exceptions in the last bullets. Boundary placement decides
   where fallbacks appear and whether first-mount state is discarded; that is a layout decision.
 - **Suspending children are the normal case**, handled by sections 2 and 3: content regions
   key off the deferred committed state (3.2), and the render that brings new content is a
@@ -3918,13 +3922,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 - **The library's own `use()` calls** (`use(browser())` for client-only sub-parts) require a
   Suspense boundary above the component during SSR; a component that does this says so in its
   design doc.
-- **The one library-owned boundary: Toast's guard**. `Toast.Root` wraps its children in a
+- **The first library-owned boundary: Toast's guard**. `Toast.Root` wraps its children in a
   `<Suspense>` whose fallback renders nothing visible. The reason is specific and not to be
   generalised: a toast is mounted in an **urgent** commit from outside the consumer's tree, so a
   suspending toast would reveal the fallback of the nearest boundary *above the Viewport* (the
   app shell in the common layout) instead of keeping old content as a transition would. The
   guard gates the toast's timer and announcement. **`fallback` exists only where the library
-  owns the boundary, which is Toast alone** (`Toast.Root fallback`):
+  owns the boundary** (`Toast.Root fallback`, and `Calendar.Month` below):
   the prop does not move a boundary, it lets the consumer style the one the library already
   has, so the skeleton the guard can see replaces a consumer `<Suspense>` inside the Root, which
   catches first and is invisible to the guard (its reveal is announced, but the timer runs
@@ -3932,7 +3936,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   Popover, Tabs and every other content region are mounted in a transition or a deferred
   render and keep their old UI
   under `data-pending`, so they own no boundary and get no `fallback` prop; a request for one
-  elsewhere is a request to own a boundary, which needs the urgent-mount reason above.
+  elsewhere is a request to own a boundary, which needs the urgent-mount reason above, or one
+  as specific as the next bullet's.
+- **The second library-owned boundary: `Calendar.Month`** (`design/components/calendar.md` 3).
+  Its reason is also specific: a calendar's days are known without data and hold the focus, so
+  the library can draw the right fallback itself (the same days, busy), and keeping the old
+  month would leave the focus on a day the user has left. It has a `fallback` prop for the same
+  reason Toast has one.
 
 ---
 
@@ -4286,8 +4296,8 @@ packages/ui/src/
   `number-field/use-step-button.ts`). A pure module (no hook, no DOM write) carries no directive
   and says so in its header comment (7.1); a model worth testing on its own gets a colocated
   unit test (`toast-queue.test.ts`, `slider-arithmetic.test.ts`).
-- `internal/` is flat except for four subfolders, layered flat ← `action/` ← `form/`,
-  `overlay/` and `collection/`: a flat module imports from no subfolder, `action/` imports only
+- `internal/` is flat except for five subfolders, layered flat ← `action/` ← `form/`,
+  `overlay/` and `collection/`, and flat ← `date/` (18.4; only components import it): a flat module imports from no subfolder, `action/` imports only
   flat modules, and `form/`, `overlay/` and `collection/` import `action/` and flat modules but
   not each other (a helper goes in a subfolder only if it is about that subject;
   `scripts/check-internal-layers.mjs` enforces the direction). `collection/` is section 17.10.
@@ -4736,6 +4746,9 @@ result-count announcement through `ariaNotify`). Rules:
   `Intl.NumberFormat`'s localised output (a platform string, like Field's `validationMessage`),
   there is no default text while indeterminate, and the override is `getAriaValueText(value,
   state)` (function of state), with `format` / `locale` as the serialisable path.
+- Calendar adds two **static** strings, `"Previous month"` and `"Next month"` (the default
+  `aria-label`s of `Calendar.Previous` and `Calendar.Next`), overridden through `aria-label` /
+  `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5).
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,
@@ -4818,9 +4831,10 @@ The audit, the options that were rejected and the prior art are in `design/direc
    read by a directive-free Root rendered by a Server Component, and an app that localises
    already has a locale source to pass. Section 11 states the same for built-in strings.
 4. **Locale does not set direction.** They are independent: direction is CSS (14.1).
-5. **Reopened by the first date or time component.** Its design must revisit rules 1 and 3 with
-   the number of Roots that take `locale` and the cost of a provider to the directive-free
-   Roots.
+5. **The date components keep rules 1 and 3** (`design/dates.md` 18.5): `Calendar.Root`,
+   `DateField.Root` and `DatePicker.Root` take `locale`, and a DatePicker passes its own to its
+   field and its calendar. Their Roots are client components, so a provider would be possible;
+   nothing in them needs one.
 
 ## 15. Escape handled in JS
 
@@ -5198,6 +5212,7 @@ told a fact, so in library mode none has a `"fact"` entry.
 | `Tree` | `open` | `Tree.Root` `openChangeAction` | `string[]` (the open branches) | yes |
 | `Grid` | `value` | `Grid.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
 | `Grid` | `sort` | `Grid.Root` `sortChangeAction` | `{ column, direction } \| null` | |
+| `Calendar` | `value` | `Calendar.Root` `valueChangeAction` | `string \| null`, the ISO string of the day (the action receives a `Temporal.PlainDate`) | |
 | `Menu` | `checked` | `Menu.CheckboxItem` `checkedChangeAction` | `boolean` | |
 | `Menu` | `value` | `Menu.RadioGroup` `valueChangeAction` | `string` | |
 | `Slider` | `value` | `Slider.Root` `valueCommitAction` | `number`; several thumbs: `number[]` | |
@@ -5228,6 +5243,7 @@ told a fact, so in library mode none has a `"fact"` entry.
 | --- | --- |
 | Pure triggers: `action` (`Button`, `Menu.Item`, the Close parts, `AlertDialog.Action`, `Toast.Action`), `completeAction` (`OTPField.Root`), `removeAction` (`TagGroup.Root`), `Form.Root`'s `action` | **Not in this phase; a later entry kind may cover them.** They have no state to name, several parts of one component have an `action`, and each already has an action of the app's where it is logged at no cost (the trigger is on the awaited path whenever it does anything). The open question for that kind is how a trigger is named without a part field: a name the app gives, or one trigger name per component. Item 5 of 16.2 keeps the entry open for it. |
 | `OTPField`'s `value` (`onValueChange`), `Combobox`'s `inputValue` (`onInputValueChange`) | Each call is one keystroke: a step, and steps are not logged. Neither state has a commit: an OTPField's is `completeAction` (a pure trigger, the row above), a Combobox's text ends in a `value` request or in nothing. So no entry ever carries a one-time code or a search text. |
+| `Calendar`'s `month` (`onMonthChange`) | Which month is shown is a place in the view, as scroll and the active item are. Nothing is requested: the handler is not awaited and has no `reject`. |
 | A toast: `toast()`, `onClose` | A toast is created by a command of the app's and has no controlled state; its `onClose` is a fact with no state (2.1). With the pure triggers, for the later kind. |
 | `Tooltip` | No state prop, no action and no handler (2.1). |
 | `Field`, `Form` validity; `Avatar`'s image status; `Progress`, `Meter` | Mirrors of a browser fact or of props, with no request and no consumer callback. |
@@ -5475,6 +5491,14 @@ DOM focus between them (one Tab stop, the container), a collection in a popup ke
 `aria-activedescendant`; a selection change is a `valueChangeAction` request, and with
 multiple selection a pick toggles and Shift and Ctrl+A extend. The base is internal; there is no public
 Collection API.
+
+## 18. Dates
+
+Moved to `design/dates.md`, same numbers (18.1 Temporal, 18.2 values in, 18.3 values out, 18.4
+the calendar system, 18.5 formatting, 18.6 today, 18.7 types, 18.8 what the three components
+share). In one line: a date is a `Temporal.PlainDate`, accepted also as its ISO string and held
+as that string inside; the library reads `Temporal` only when a date component is used, formats
+through a UTC instant, and never finds out "today" during render.
 
 ## Resolved questions (2026-10-15)
 

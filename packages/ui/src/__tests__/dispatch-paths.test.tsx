@@ -22,7 +22,7 @@ import { Form } from "../form/index.js";
 import { isActionPending } from "../internal/action/pending-actions.js";
 import { createToastManager } from "../toast/index.js";
 import type { ToastManager } from "../toast/index.js";
-import { activateRow, actionPropRows } from "./action-prop-rows.js";
+import { activateRow, actionPropRows, runnableActionPropRows } from "./action-prop-rows.js";
 import type { ActionPropRow, RowAction } from "./action-prop-rows.js";
 import { onCleanup } from "./cleanups.js";
 import { deferred, flushTasks, silenceErrors } from "./helpers.js";
@@ -86,7 +86,7 @@ const pendingParts = () =>
     (el) => el !== screen.queryByTestId("save"),
   );
 
-const names = actionPropRows.map((row) => [`${row.part} ${row.prop}`, row] as const);
+const names = runnableActionPropRows.map((row) => [`${row.part} ${row.prop}`, row] as const);
 
 describe.each(names)("%s", (_name, row) => {
   it("a save is pending elsewhere: a synchronous action applies at once, with nothing pending", async () => {

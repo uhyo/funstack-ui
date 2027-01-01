@@ -1,0 +1,52 @@
+.cal-demo {
+  --cal-accent: #2563eb;
+}
+.cal-root {
+  inline-size: fit-content;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-grid {
+  /* One height for months of four to six weeks. */
+  block-size: 16rem;
+  border-collapse: collapse;
+}
+.cal-grid :is(th, td) {
+  inline-size: 2.4rem;
+  padding: 0;
+  text-align: center;
+}
+.cal-grid td[tabindex] {
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cal-grid td:focus-visible {
+  outline: 2px solid var(--cal-accent);
+  outline-offset: -2px;
+}
+.cal-grid td[data-today] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.cal-grid td[data-selected] {
+  background: var(--cal-accent);
+  color: white;
+}
+.cal-grid td[data-pending] {
+  cursor: progress;
+  opacity: 0.6;
+}
+.cal-grid td[data-disabled] {
+  color: GrayText;
+  cursor: default;
+}
+.cal-grid td[data-busy] {
+  cursor: progress;
+  opacity: 0.4;
+}
