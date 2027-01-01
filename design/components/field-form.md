@@ -367,6 +367,39 @@ result and the end of the Form's pending land together); the Field renders `serv
 from props and context in that same commit, then the Form's effect focuses the first errored field
 (3.5). The order "error in the DOM, then focus" holds on both paths.
 
+### 2.4.1 While a press is on, the shown error does not change
+
+**A Field's shown error neither appears nor goes while a press is on; it does so one task after the
+release.** A press on a button takes the focus from the control, and the blur is when most errors
+change: an invalid value gets its error (2.2), a text that the blur reads or drops loses it (7.1).
+Either moves what is below the Field. The button is then no longer under the pointer at the
+release, the browser fires `click` on a common ancestor, and the press does nothing (#354, #364:
+measured in Chromium and Firefox with a press of 80 ms, and for a touch tap in Chromium).
+
+- **What waits** is everything the Field shows for the error, together: the messages of
+  `Field.Error`, `data-invalid`, `aria-invalid`, the error's id in `aria-describedby`, and the
+  `invalid`, `messages` and `validity` of the state. Nothing is shown half.
+- **What never waits** is the validity itself: the control's value and text, a hidden input, the
+  custom-validity slot, the control's own message. A click that follows posts, or is refused, by
+  what is true at the click.
+- **A press is on** from a `pointerdown` or a `mousedown` until one task after a `pointerup`, a
+  `mouseup` or a `pointercancel` (heard on the document, in capture); a new `pointerdown` or
+  `mousedown` before that task keeps it on. Both pairs are needed: on a touch tap the focus moves
+  in the tap's `mousedown`, after the `pointerup`. One task after, because the `click` follows the
+  release in the same task.
+- **It also ends at once** at: a submission attempt and a settle of the form (what they show is
+  shown now, with everything that was held, so the error, the focus and the announcement of 2.5 and
+  3.2 come once and in their order; server errors that arrive during a press are not held); a
+  `keydown`; the window losing the focus or being hidden; a pointer event that reports no button
+  down (a `pointerup` that never reached the page). There is no time limit: a slow press is a press.
+- **At the end the newest state is shown**, in one urgent write (2.4). A change that was undone
+  meanwhile shows nothing.
+- **A drag** holds it as long as it lasts: the error of the field that was left appears when a text
+  selection in another field ends, and a Slider's at the end of its drag.
+- **With no press on, nothing changes**: Tab, Enter, a script, a screen reader's activation.
+- The app has nothing to do for it. Its own `:user-invalid` CSS still changes at the blur, which is
+  the browser's; style `[data-invalid]`, which follows this rule.
+
 ### 2.5 The bubble, cancelled; the focus, restored
 
 The native validation bubble is not styleable, disappears on its own, and shows one field at a
@@ -1632,9 +1665,8 @@ is no constraint, and carries `keepDraft(message)` only.
 
 **An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, Combobox). While it is `true`, `ownMessage`
 blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
-year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). With the error shown, the blur of a press on the submit button would take it away, the
-button would move from under the pointer, and the click would be lost. A refused submission ends it: then the error
-shows, until the next edit.
+year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). With the error shown, a Send button under the Field would move up when the text is finished, and down again at a refusal. A refused submission ends it: then the error
+shows, until the next edit. When the blur of a press then takes that error away, it goes after the release (2.4.1).
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
