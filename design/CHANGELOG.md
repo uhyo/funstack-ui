@@ -28250,3 +28250,10 @@ Additions to the rule:
   tests run the same code (Confirm and Cancel, twice each, also beside another pending save).
 - **Known limit** of the development message: a dialog in a shadow root is not found by
   `document.querySelectorAll`, so one that was open at the start gets the advice too. Left as it is.
+
+## 2027-01-01: `ExclusiveActions`, ask before the action (#357)
+
+- The page first names the way without the trap: the button only opens an AlertDialog, and the work is
+  the `action` of `AlertDialog.Action`. One group around both is enough. Row added.
+- The recipe for an action that asks in the middle comes after it. Its optimistic flag also works after
+  an `await` in the action; the row's second round covers that.

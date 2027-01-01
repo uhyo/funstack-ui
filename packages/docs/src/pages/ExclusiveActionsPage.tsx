@@ -232,7 +232,8 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
       <p>
         The flag that opens the dialog comes from <code>useOptimistic</code>. With{" "}
         <code>useState</code>, the dialog would never open: the update waits for the action to end,
-        and the action waits for the dialog.
+        and the action waits for the dialog. You can call <code>askUser</code> before or after an{" "}
+        <code>await</code>.
       </p>
       <p>
         Do this only for a dialog that the action waits for. For example, a "Reject…" dialog that
