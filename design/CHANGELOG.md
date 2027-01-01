@@ -28802,3 +28802,16 @@ Changed: `components/field-form.md` 7.6. Both found by rev-329d-2.
 - **A controlled NumberField kept a number refused with `details.reject()`** when a submission had made the commit, and the next
   submission posted it without asking the action. There is no `"dismiss"` step in that mode: the step core has `onDropped`.
 - **Rounding** is now stated as the exception it is (arch-329). Refusing `1.239` would be a false message.
+
+## 2027-01-01: DatePicker, the open points tried with a prototype (#356)
+
+Changed: `components/date-picker.md` 2, 2.1, 3, 7. A DateField, a Popover and a Calendar with a save of 300 ms, in Chromium, Firefox
+and Playwright's WebKit, which agreed in every step. The four rules are agreed with arch-329.
+
+- **The hide is outside the value action.** Popup gone within 100 ms of the pick, by mouse and by Enter. Inside the action it was
+  open 60 ms after the pick, with the focus on the Trigger already, and closed for good only when the save ended.
+- **The day that is the value**: the Calendar calls no action, and the prototype's popup stayed open.
+- **Focus on close**: opened with Alt+ArrowDown, or by a Trigger that took no focus, it returned to the input, not to the Trigger.
+- **As designed**: focus goes to the entry day on opening, by click, Enter and Alt+ArrowDown; with `closeOnPick={false}` it stays on
+  the picked day, which is selected at once; after browsing and closing, the next opening shows the month of the value; a submission right
+  after the pick posts the picked day; after a failed save the input shows the old day, with the popup closed.

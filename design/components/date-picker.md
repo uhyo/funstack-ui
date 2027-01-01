@@ -59,10 +59,10 @@ import { Calendar } from "@funstack/ui/calendar";
 | --- | --- |
 | Types a date and leaves the field | `date-field.md` 3: the date is requested, or the text stays as an unsaved draft |
 | Presses the Trigger (or Alt+ArrowDown in the input) | An open draft is committed first (the blur does it). The popup opens; the calendar shows the month of the shown value, else of today; focus goes to the entry day (`calendar.md` 5) |
-| Picks a day | `valueChangeAction(next, details)` is requested. At once: the input shows the day, the popup closes, focus returns to the Trigger. `data-pending` on the Root, the Input and the Trigger until the action settles |
+| Picks a day | `valueChangeAction(next, details)` is requested. At once: the input shows the day, the popup closes, focus returns to where the user opened it from (section 3). `data-pending` on the Root, the Input and the Trigger until the action settles |
 | The action rejects | The input returns to the saved date and the error is reported (conventions 2.4). The popup does not open again |
 | Escape, a click outside | The popup closes (a fact, 3.9). Nothing is requested for the value |
-| Picks the day that is the value | The popup closes; nothing is requested |
+| Picks the day that is the value | The popup closes as for any pick; nothing is requested for the value |
 
 - **Open state** is an overlay's (3.9): the Trigger asks; a dismissal and the close of a pick
   are told. `openChangeAction` is the one callback.
@@ -83,9 +83,16 @@ import { Calendar } from "@funstack/ui/calendar";
 
 ### 2.1 The close of a pick is a fact
 
-The library hides the popup in the pick's own event (`hidePopover()`), and then tells
+The library hides the popup in the pick's own event (`hidePopover()`), **after the value action was called and
+outside it**, and then tells
 `openChangeAction(false, details)` with `kind: "fact"` and `reason: "activate"`. A controlled
 parent that keeps `open={true}` gets the popup back, as after any dismissal (3.9.4).
+
+Inside the action the hide would be part of its transition: the popup closes, comes back, and stays until the save
+ends (measured in three engines).
+
+The Calendar tells the picker of every pick through its context, which is internal: for the day that is the value it
+calls no action. In a range the same holds for a second pick that completes the range that is already the value.
 
 Why not a request, as a `Popover.Close` makes: a request on a Root with `openChangeAction` is a
 transition, and the pick has just started the save, so React holds the close until the save
@@ -99,8 +106,7 @@ mouse and by Enter:
 | a Close part (a request) | uncontrolled or controlled, with `openChangeAction` | 797 to 828 ms |
 | the parent's urgent `setOpen(false)` | controlled | 0 ms |
 
-In every row the input showed the picked day at once, focus was on the Trigger when the popup
-had closed, and a save that failed returned the text to the saved day with the popup closed and
+In every row (the popup was opened from the Trigger) the input showed the picked day at once, focus was on the Trigger when the popup had closed, and a save that failed returned the text to the saved day with the popup closed and
 focus still on the Trigger. On opening, focus went into the popup (in the picker: to the Grid,
 which hands it to the entry day).
 
@@ -111,7 +117,9 @@ which hands it to the entry day).
 - Input: Alt+ArrowDown opens the popup. The plain arrow keys stay the caret's.
 - Popup: focus moves to the Calendar's Grid, which hands it to the entry day. Tab moves through
   the calendar's controls and leaves the popup, as in a Popover (no trap). On close focus
-  returns to the Trigger.
+  returns to the Input if the Input had it when the popup opened (Alt+ArrowDown, or a Trigger that takes no
+  focus by mouse, as in Safari on a Mac), so that a user who was typing goes on there. Else it goes to
+  the Trigger, never to another element of the page.
 - In the popup the keys are the Calendar's.
 
 ## 4. Forms and Field
@@ -170,10 +178,8 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 
 ## 7. To verify at implementation
 
-- Focus on open and on close in WebKit, and with `closeOnPick={false}` (Chromium and Firefox
-  were prototyped with the Popover, section 2.1).
-- The Grid handing focus to the entry day when the popup opens.
+- Real Safari: a Trigger that takes no focus by mouse was only simulated.
 - Alt+ArrowDown in the input on macOS (Option+Down moves the caret to the end of a field
   there).
-- A pick followed at once by the form's submission posts the picked day.
+- A controlled `open`, and a month that is still loading when the popup opens.
 - A screen reader: the Trigger's name, the dialog's name, the day that takes focus.
