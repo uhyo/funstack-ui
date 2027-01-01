@@ -1,4 +1,5 @@
 "use client";
+import { useCallback } from "react";
 import type {
   ComponentPropsWithRef,
   CSSProperties,
@@ -7,7 +8,9 @@ import type {
   ReactNode,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { belongsToPopup } from "../internal/overlay/label-click.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
+import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { BUTTON_NAME, useNameWarning } from "../internal/use-name-warning.js";
 import {
   availability,
@@ -98,10 +101,19 @@ export function ComboboxClear({
     disabled: ownDisabled || ctx.disabled || ctx.readOnly,
   });
   const { disabled } = avail;
-  const ref = useNameWarning(
+  const { triggerRef } = ctx.popover;
+  const ownRef = useCallback(
+    (element: HTMLElement) => {
+      belongsToPopup(element, triggerRef);
+      return () => {};
+    },
+    [triggerRef],
+  );
+  const nameWarning = useNameWarning(
     isDev && "Combobox.Clear: the button has no accessible name. Give it an `aria-label`.",
     BUTTON_NAME,
   );
+  const ref = useMergedRefs<HTMLElement>(ownRef, nameWarning);
   const state: ComboboxClearState = {
     value: ctx.value,
     values: ctx.values,

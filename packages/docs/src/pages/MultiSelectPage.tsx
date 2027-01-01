@@ -279,7 +279,7 @@ export function MultiSelectPage() {
         state={"`MultiSelectLabelState` is `{ disabled, readOnly, pending }`, the Root's."}
         owned={"`id`, `htmlFor`, `onClick`."}
         note={
-          "A `<label>` for the Trigger, which also names the List. A click on it focuses the Trigger, but does not open the listbox. Inside a `Field.Root`, use `Field.Label` instead."
+          "A `<label>` for the Trigger, which also names the List. A click on it focuses the Trigger, but does not open the listbox. Do not put a `<label>` around the whole MultiSelect: a click in the listbox would also be a click on the label. Inside a `Field.Root`, use `Field.Label` instead."
         }
       />
 

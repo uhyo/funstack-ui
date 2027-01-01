@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { announceHidden, placeAfterRefusal } from "../internal/form/refused-reveal.js";
 import {
   invalidControls,
   isSubmissionAttempt,
@@ -8,19 +9,23 @@ import {
 } from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
+import type { RevealAnswer } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
 import { watchUserInput } from "../internal/user-input.js";
 import type { TabsContextValue } from "./tabs-context.js";
-import { panelValue } from "./tabs-ids.js";
+import { panelValue, tabId } from "./tabs-ids.js";
 
 interface RevealInProgress {
   readonly control: Element;
   /** The value of the panel around it. */
   readonly value: string;
   /** `null`: a Root further out has the request, and asks this one again once its panel shows. */
-  readonly done: ((shown: boolean) => void) | null;
-  /** The selection has been on its way to `value`: from now on, elsewhere means refused. */
-  started: boolean;
+  readonly done: RevealAnswer | null;
+  /**
+   * A commit has had the request: from now on, a selection that is elsewhere and not pending means
+   * refused. Not seen from the optimistic value: a refusal in the event itself leaves no trace of it.
+   */
+  readonly id: number;
 }
 
 /**
@@ -44,12 +49,29 @@ function isEditing(doc: Document): boolean {
  */
 const answeredEvents = new WeakSet<Event>();
 
-/** The panel was refused: the first invalid control that can be seen, so that Save answers. */
-function reportOnScreen({ form }: HTMLInputElement): void {
-  if (form == null) return;
+/** Reports the first invalid control of the form that can be seen; `false` if there is none. */
+function reportOnScreen({ form }: HTMLInputElement): boolean {
+  if (form == null) return false;
   for (const control of invalidControls(form)) {
-    if (isRendered(control)) return reportAttempt(control);
+    if (!isRendered(control)) continue;
+    reportAttempt(control);
+    return true;
   }
+  return false;
+}
+
+/**
+ * The panel of `control` was refused, so that Save answers all the same (design 5.5 point 5).
+ * `focused`: what had the focus at the attempt; `tab`: the selected one of the Root that refused.
+ */
+function answerRefusal(
+  control: HTMLInputElement,
+  focused: Element | null,
+  tab: HTMLElement | null,
+): void {
+  const place = placeAfterRefusal(control.ownerDocument, focused, tab);
+  if (place === null || reportOnScreen(control)) return;
+  announceHidden(control, control.validationMessage, place);
 }
 
 /**
@@ -65,6 +87,8 @@ export function useRevealPanel(ctx: TabsContextValue): void {
   const { rootRef, deferred, optimistic, pending } = ctx;
   const latest = useLatest(ctx);
   const request = useRef<RevealInProgress | null>(null);
+  const lastId = useRef(0);
+  const [committedId, setCommittedId] = useState(0);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -76,7 +100,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       cause?: Event,
       wanted?: () => boolean,
     ): boolean => {
-      const { rootId, deferred, optimistic, select } = latest.current;
+      const { rootId, deferred, select } = latest.current;
       const path = event.composedPath();
       let value: string | null = null;
       for (const node of path) {
@@ -86,8 +110,10 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       }
       if (value === null || value === deferred || wanted?.() === false) return false;
       const control = path[0] as Element;
-      request.current = { control, value, done, started: optimistic === value };
+      const id = ++lastId.current;
+      request.current = { control, value, done, id };
       select(value, cause, "platform");
+      setCommittedId(id);
       return true;
     };
     const onInvalid = (event: Event): void => {
@@ -104,12 +130,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       const focused = control.ownerDocument.activeElement;
       const edits = input.edits();
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
-      const answered = (shown: boolean): void => {
+      const answered: RevealAnswer = (shown, tab = null) => {
         // The user went on typing while the action ran or the panel loaded: the tab is enough.
         if (input.edits() !== edits) return;
         if (shown) reportAttempt(control);
-        // Not when the user has moved on meanwhile: the answer can take as long as the action.
-        else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
+        else answerRefusal(control, focused, tab);
       };
       const done = answeredEvents.has(event) ? null : answered;
       if (claim(event, done, event, wanted)) answeredEvents.add(event);
@@ -129,7 +154,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
   useEffect(() => {
     const wanted = request.current;
     if (wanted === null) return;
-    const { control, value, done } = wanted;
+    const { control, value, done, id } = wanted;
     if (deferred === value) {
       request.current = null;
       if (done === null) return;
@@ -138,11 +163,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       queueMicrotask(() => {
         if (control.isConnected) requestReveal(control, done);
       });
-    } else if (optimistic === value) {
-      wanted.started = true;
-    } else if (wanted.started && !pending) {
+    } else if (committedId >= id && optimistic !== value && !pending) {
       request.current = null;
-      done?.(false);
+      const { rootId } = latest.current;
+      const doc = control.ownerDocument;
+      done?.(false, optimistic === null ? null : doc.getElementById(tabId(rootId, optimistic)));
     }
-  }, [deferred, optimistic, pending]);
+  }, [deferred, optimistic, pending, committedId, latest]);
 }

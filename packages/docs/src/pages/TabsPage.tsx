@@ -498,6 +498,12 @@ export function TabsPage() {
           <a href="/components/field">Form.Root</a>.
         </li>
         <li>
+          <strong>If you refuse that change, tell the user why.</strong> For example, your action
+          calls <code>details.reject()</code> when <code>details.reason</code> is{" "}
+          <code>"platform"</code>. The field then stays hidden. The Tabs only announces its name and
+          its message to screen readers, and shows nothing.
+        </li>
+        <li>
           <strong>Only a submission does this.</strong> Your own code can call{" "}
           <code>checkValidity()</code> at any time, and no tab changes. If it calls{" "}
           <code>requestSubmit()</code> while the user is typing, for example to save automatically,
