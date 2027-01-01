@@ -500,6 +500,8 @@ listbox, and open a Combobox or a JS-free Dialog again that the same press has j
   cancelled, as the content may need it.
 - The focus still moves to the Trigger, as the label does that too. A Menu in a `<label>` therefore closes at a click
   on a group's name (focus leaves it). Before hydration the browser forwards the click.
+- The docs advise against a `<label>` around a whole component with a popup, and name its Label part: this rule repairs the
+  click, not the focus.
 - A label's control other than the Trigger (a checkbox of the app before the component) gets its click: that is the platform's.
 
 ### 3.9.3 Uncontrolled: what a fact does

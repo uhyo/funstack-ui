@@ -28621,3 +28621,8 @@ Tabs, the outer tab had already changed: Save was hidden, the focus was on `<bod
 nothing was spoken. With Save on screen the focus stayed, and nothing was spoken either, also for a single Tabs. Measured in
 Chromium; the rows run in all engines. Rejected: a visible message of the library, and rolling back the outer tab, whose
 change may be saved.
+
+## The docs advise the Label part over a `<label>` around the component (2027-01-01, #361)
+
+`overlay-open-state.md` 3.9.2.5, asked for by arch-329 in the review of that section. The Combobox and MultiSelect pages say it
+at their Label part.

@@ -650,7 +650,7 @@ if (shownLocale !== locale) {
         state={"`ComboboxLabelState` is `{ disabled, readOnly, pending }`, the Root's."}
         owned={"`id`, `htmlFor`."}
         note={
-          "A `<label>` for the Input, which also names the List. Inside a `Field.Root`, use `Field.Label` instead."
+          "A `<label>` for the Input, which also names the List. Do not put a `<label>` around the whole Combobox: a click in the listbox would also be a click on the label. Inside a `Field.Root`, use `Field.Label` instead."
         }
       />
 
