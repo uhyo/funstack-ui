@@ -469,7 +469,7 @@ Rules, which component docs cite instead of restating:
 ## The files of `internal/` (conventions 9.1)
 
 One line per file of `packages/ui/src/internal/` (not exported): the flat helpers first, then
-the four subfolders `action/`, `form/`, `overlay/` and `collection/` (the layering rule is in conventions
+the five subfolders `action/`, `form/`, `overlay/`, `collection/` and `date/` (the layering rule is in conventions
 9.1). A new shared helper gets a line here in the commit that adds it. "section N" in a comment
 is a section of `design/conventions.md` or of this document.
 
@@ -492,6 +492,7 @@ packages/ui/src/internal/
   use-dev-warning.ts      # useDevWarning(condition, isDev && message) (7.2), console.error; useDevAdvice, the same with console.warn (9.5); useModeWarnings(controlled, hasDefault, name): the both-set and mode-switch warnings of every controllable state, urgent ones included (conventions 3.1)
   use-element-check.ts    # useElementCheck(isDev && (el) => ...): the rendered-element dev check, once per instance (7.2)
   use-name-warning.ts     # useNameWarning / useShownNameWarning: the accessible-name dev checks; BUTTON_NAME / TEXT_NAME (7.2); useShownDescriptionWarning (AlertDialog's missing Description, judged over the first showing)
+  use-locale-warning.ts   # useLocaleWarning(component, locale, resolved): the warning that no `locale` was given and the runtime's differs from `<html lang>` (NumberField, Calendar)
   dev-warn.ts             # warnOnce (console.error) and adviseOnce (console.warn) for directive-free parts
   paragraph-break.ts      # paragraphBrokenBy(element) / paragraphBreakMessage(part, element, span): the Popup-inside-<p> dev check (conventions 9.5, #221); directive-free
   use-copy-check.ts       # useCopyCheck(): the two-copies warning, registered by useRender (conventions 9.5, #219); registerMountedCopy / resetCopyCheck for the tests
@@ -534,6 +535,7 @@ packages/ui/src/internal/
   use-listbox-popup.ts    # useListboxPopup: the hide when focus leaves (useDeferredLeave) and the close when `readOnly` turns on, with the pending edge dropped (Combobox, MultiSelect; combobox.md 5.4, multi-select.md B.4, conventions 3.6.1 rule 8)
   typeahead.ts            # the 500 ms typeahead buffer and its prefix match (Menu, MultiSelect; menu.md 5.1); directive-free
   tag-removal.ts          # tagText (a tag's text without its remove button and aria-hidden content), defaultRemovedAnnouncement, removalCandidates (next, then previous nearest first): what TagGroup and Combobox's chips share (tag-group.md 10, combobox.md 15.6, 15.7); directive-free
+  interactive-content.ts  # isOnInteractive(owner, event): a click on a link, a button or an input in a Grid's row or a Calendar's day does not pick it; directive-free
   popup-boundary.ts       # isFromPopup(owner, event) and popupSource: an event React delivered to an item or a container comes from a popup inside it, portalled or not, by the event's path; cancelItemClick (the `unavailable` of an item), keepFocusOnPress, textOutsidePopups, isInPopup (collection.md 17.12); directive-free
   action/                 # actions and triggers (section 3.4, conventions 2); imports flat modules only
     action-details.ts     # createActionDetails (section 2.2); directive-free
@@ -620,4 +622,9 @@ packages/ui/src/internal/
     list-navigation.ts    # navigateList, listMoveOf, PAGE_SIZE: the list shape's navigation function over a sequence (17.3 rule 5, 17.7); directive-free
     tree-navigation.ts    # navigateTree (the list moves plus "parent" and "first-child" over a sequence of { value, parent }), treeRemovalCandidates (next siblings, previous siblings, then the parent and upward: tree.md 5, 17.5 rule 4), treeSiblings (`*`); directive-free
     range-selection.ts    # rangeGesture, anchorAt, selectAllPatch: the range anchor, its base and the patch of a range or select-all (17.6 rules 5, 6); directive-free
+  date/                   # dates (dates.md 18); imports flat modules only
+    date-like.ts          # DateLike, MonthLike: the public input types (18.2), in a file of their own so that the other declarations do not name Temporal (18.7)
+    calendar-date.ts      # all date arithmetic, on ISO strings (18.2 rule 4, 18.4): parseDate, parseMonth, addToDate, addToMonth, weeksOfMonth, limits; createDateObjects (18.3 rule 2); requireTemporal (18.1 rule 4); directive-free
+    format-date.ts        # formatDate, formatDayNumber, weekInfoOf: the only text of a date (18.5); directive-free
+    use-today.ts          # useToday(prop): the browser's today as a store that the server render does not know (18.6)
 ```

@@ -28391,6 +28391,115 @@ Changed: `overlay-open-state.md` 3.9.20 items 5 and 6, `collection.md` 17.6 rule
 - `cancelRestOfPress` no longer ends at the release of another key than Enter and Space.
 - **Not covered**, stated: a popup in a closed shadow root.
 
+## 2027-01-01: date components, shared rules and Calendar (#356, proposed)
+
+New: `dates.md` (conventions 18), `components/calendar.md`. Changed: conventions 6 (a second library-owned Suspense
+boundary), 11 (two strings), 14.2 rule 5 (locale stays a prop), `collection.md` 17.1 (Calendar is not a collection).
+
+- **Decided by the user before the design**: native Temporal, no polyfill and no flag, nothing touches `Temporal` at
+  module scope; date props take a Temporal date or an ISO string, actions receive a Temporal date; DateField is one text
+  input; Gregorian only at first; ranges designed from the start, the single day ships first; locale stays a prop per
+  Root; no native picker on touch; CI on Node 26, servers need Node 26 or a global polyfill.
+- **Months that load**: three ways were prototyped (`memo/architect/356-dates.md`). Chosen: the new month shows with busy
+  days that the library draws, and the loaded days come from the deferred month. Rejected: keeping the old month (the
+  focus stays on a day of the month the user left, for the whole load); busy days as a Suspense fallback (React keeps a
+  fallback for at least 300 ms, so a month whose data takes 20 ms is busy for 300 ms).
+- **The month is urgent state with `onMonthChange`**: in a transition it waited for a pending save (1.5 s measured).
+- **Open for the user**: `Calendar.Month` as a library-owned boundary; `today` as the one prop for the mark, the first
+  month and the server render; the range rules.
+- **Measured**: tsdown drops the `lib` reference from emitted declarations, so the build adds it (18.7).
+- Nothing is built.
+
+## 2027-01-01: Calendar, the single day is built (#356)
+
+Implemented: `dates.md` 18 and `components/calendar.md` without section 6 (ranges). Code: `packages/ui/src/calendar/`
+and `packages/ui/src/internal/date/`.
+
+- **Verified in Chromium, Firefox and WebKit** (section 13 of `calendar.md`): no busy frame for a month whose data is
+  there; busy days after the 50 ms hold and the loaded ones as soon as the data is there; the first month streamed into a
+  `tbody`, busy first, and hydrated without an error, also with three PageDowns while it is still streaming; the
+  hidden rows are `display: none`. Not verified: a screen reader.
+- **Written down because the build needed it**: the busy days are in a second `tbody`; where the keys count from when
+  no day is on screen; the month buttons are never natively disabled; the types of a month that loads.
+- **Changed**: conventions 2.1 (`onMonthChange` in the list of handlers), 5.3 (types), 9.1 (`internal/date/`), 16.5
+  (`Calendar`'s `value` is logged as an ISO string, `month` is not logged); `internal-hooks.md` (files; the locale
+  warning of NumberField is now shared).
+- **Tests**: `calendar.test.tsx`, `calendar.browser.test.tsx`, `calendar-transition-types.test.tsx`,
+  `calendar.types.test.tsx` and rows in the shared suites, which leave the Calendar out where there is no `Temporal`.
+
+## 2027-01-01: Calendar, the docs (#356)
+
+- **`date!` in the examples** (`calendar.md` 1 and 3, `dates.md` 18.3): `next` can be `null` (a form reset to no day), so
+  the examples without the `!` did not compile in strict mode.
+- **`calendar.md` 13** keeps what is still to verify: a screen reader, Safari itself, a touch screen. The other points
+  are verified (the entry before).
+- **Docs**: `/components/calendar` and `/concepts/dates`.
+
+## 2027-01-01: Calendar, three fixes from the review (#356)
+
+- **The month follows the value** (`calendar.md` 2): only the newest pick was known, so with a controlled value an
+  older save that ended after a newer pick moved the month and the focus back. All picks since nothing was pending
+  are kept, and the value before each.
+- **Other content of the Month that goes while it has focus** (`calendar.md` 5, new): after a Retry the focus was on the
+  body. React keeps the row of the Retry hidden until the days have loaded, so "removed" alone is not enough. Also found:
+  after a load that failed before the busy days showed, the Grid refused Enter and Space on the Retry.
+- **`min` and `max`** (`calendar.md` 5): from a day before `min`, ArrowLeft went on to `min`. A key never goes the other
+  way.
+- **The ends of Temporal's range** (`calendar.md` 5): ArrowRight from 31 August 275760 threw in the render, because
+  September of that year ends on the 13th. Years before 1 have no era (`dates.md` 18.4); left as it is.
+
+## 2027-01-01: Calendar, no `!` in the examples (#356)
+
+- **Replaces the `date!` of "Calendar, the docs"**: the examples say `date && save(date.toString())`, or
+  `date?.toString() ?? null` where a form reset to no day is saved too (`calendar.md` 1, 3 and 4, `dates.md` 18.3).
+- **Written down** (`calendar.md` 10): no `aria-busy` on the Grid in the server HTML of a month that loads.
+
+## 2027-01-01: Calendar, the month waits for the saves (#356, review)
+
+- **Replaces the record of picks of "three fixes from the review"** (`calendar.md` 2). A record cannot know a day that
+  the server corrected: the first save returned 18 January for the 16th, and the month left the pick of February that
+  was still being saved. Now nothing is followed while an action is pending, and after it only if the user has not gone
+  to another month. Two facts instead of a list, and the saved day is on screen after an outside change during a save.
+- **Interactive content in a day** (`calendar.md` 4): a click on it picked the day. The rule of a Grid's row is now
+  shared (`internal/interactive-content.ts`).
+- **Docs**: a live example of a month that fails to load, and the month controls of the form example are outside the
+  form (the reset of a form sets a native select to its first option).
+- **A held Enter or Space** (`calendar.md` 4): its repeats do not pick, as in the collections (#347). After a Retry
+  the focus is on a day while the key may still be down.
+
+## 2027-01-01: Calendar, "since the first pending pick" (#356, review)
+
+- **Wording** (`calendar.md` 2): the user's move counts from the first pending pick, not from the newest. Known cost: after
+  picks in two months, a newest pick that the server corrects into a third month is saved but not on screen. Counting
+  from the newest would pull the month back when that save fails.
+
+## 2027-01-01: a failed pick is undone before any view transition (#359)
+
+Changed: `collection.md` 17.11 rule 1, `components/grid.md` 9, `components/listbox.md` 9, `components/tree.md` (server
+rendering). No rule changes: the texts named a rollback among the changes a `<ViewTransition>` around an item captures,
+which conventions 2.5 rule 7 ("a failed change leaves the screen at that moment") had made untrue; 17.11 rule 5 already
+said it.
+
+- **Measured by the developer** (#359), after the action settled: `aria-selected` back and `data-pending` gone after 3 ms
+  (Chromium) and 8 ms (Firefox); `startViewTransition` called after 11 and 36 ms. So the old snapshot already shows the
+  row unselected.
+- **Rows**: "a rejected pick rolls back inside the captured state of the view transition" (Grid, and the same claim for
+  Listbox and Tree in `listbox-vt-settle.browser.test.tsx`) assert what the rule does not promise. They should assert the
+  order instead: the row is unselected before a view transition starts.
+- **Not checked**: whether a tag that returns after a failed removal (`tag-group.md` 8) is still in the transition's
+  commit. The text about it is unchanged.
+
+## 2027-01-01: a failed pick and a returning tag, the rows (#359)
+
+No rule changes. The rows for Grid, Listbox and Tree assert the order now: no view transition starts with the row still
+selected or pending. That does not depend on the speed of the machine; the Grid's old row failed in Firefox under load.
+
+- **The open point of the entry before, measured** (Chromium and Firefox): a tag that returns after a refused or a failed
+  removal is not there when the view transition starts, so it returns in the transition's commit and the consumer's
+  boundary animates it. `tag-group.md` 8 is right as it is; the row in `tag-group.browser.test.tsx` checks it for both.
+- Rows replaced: "a rejected pick rolls back inside the captured state of the view transition" (Grid), "a rejected pick
+  rolls back, and data-pending clears, in the captured state" (Listbox, Tree).
+
 ## 2027-01-01: #345, a portalled plain form while React's status is idle
 
 From arch-329's check. Changed: `components/field-form.md` 3.2.

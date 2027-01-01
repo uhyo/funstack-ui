@@ -12,7 +12,7 @@ import {
   sequencedDeferreds,
   silenceErrors,
 } from "../../__tests__/helpers.js";
-import { actionPropRows } from "../../__tests__/action-prop-rows.js";
+import { runnableActionPropRows } from "../../__tests__/action-prop-rows.js";
 import { Button } from "../../button/index.js";
 import { Form } from "../../form/index.js";
 import { Popover } from "../../popover/index.js";
@@ -60,7 +60,7 @@ describe("the count", () => {
 
   it("is not created by a server render of any part that has an action", () => {
     silenceErrors();
-    for (const row of actionPropRows) {
+    for (const row of runnableActionPropRows) {
       renderToString(row.ui(async () => {}, createToastManager()));
     }
     renderToString(<Form.Root action={async () => {}} />);

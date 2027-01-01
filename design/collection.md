@@ -26,7 +26,10 @@ focus (or an active mark) between the items and, in most of them, holds a select
 | `Combobox`, `MultiSelect` | virtual (`aria-activedescendant`) | as designed | list in a popup |
 
 Not collections, and not changed: Menu, Menubar, Tabs, Accordion, Toolbar, ToggleGroup (items
-read from the DOM at the key press, 3.10), Select and RadioGroup (native).
+read from the DOM at the key press, 3.10), Select and RadioGroup (native). Calendar is not one
+either: its days are computed, not registered, and its keys are a date grid's
+(`design/components/calendar.md` 5). It takes the real-focus rules of 17.4, the repair of 17.5
+and the store of 17.11.
 
 The base is **internal**: hooks in `internal/collection/`. There is no public Collection
 component, no `items` prop and no render-per-item function. A collection's public API is
@@ -342,9 +345,11 @@ So, for a collection whose items are in the server HTML (Listbox, Tree, TagGroup
      `required`). The epoch moves on every awaited dispatch, a controlled Root with no action
      prop included (its dispatch is awaited too, conventions 2.3, and ends with the optimistic
      value reverting to the parent's). It is what makes a change that arrives in a transition
-     commit (the rollback of a single value, `data-pending` clearing, a returning tag, a controlled value or
+     commit (`data-pending` clearing after a success, a returning tag, a controlled value or
      `disabled` replaced in a transition) part of that commit, so a `<ViewTransition>` around an
-     item captures it. An urgent render (a pick, an open, a removal) provides the same object,
+     item captures it. The undo of a failed pick is not such a change: it is an urgent render
+     (conventions 2.5 rule 7) and is on screen, with the end of `data-pending`, before the commit
+     that ends the action, so no `<ViewTransition>` captures it. An urgent render (a pick, an open, a removal) provides the same object,
      and so does the deferred render that follows an urgent change of a fact when the snapshot
      equals the one the urgent commit published: a change already on screen moves nothing, and
      starts no view transition.

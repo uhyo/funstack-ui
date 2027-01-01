@@ -1,15 +1,11 @@
 "use client";
-import { useEffect, useRef } from "react";
 import { useDevWarning } from "../internal/use-dev-warning.js";
+import { useLocaleWarning } from "../internal/use-locale-warning.js";
 import { isOnGrid } from "./number-field-arithmetic.js";
 import type { StepBounds } from "./number-field-arithmetic.js";
 import type { NumberFormatter } from "./number-field-format.js";
 
 const isDev = process.env.NODE_ENV !== "production";
-
-function languageOf(tag: string): string {
-  return tag.split("-")[0]?.toLowerCase() ?? "";
-}
 
 /** The Root's props (as given) and derived values the warnings read. */
 export interface NumberFieldDevWarningsOptions {
@@ -60,15 +56,5 @@ export function useNumberFieldDevWarnings(options: NumberFieldDevWarningsOptions
     formatter.warning !== null,
     isDev && `NumberField.Root: ${formatter.warning ?? ""}`,
   );
-  const warnedLang = useRef(false);
-  useEffect(() => {
-    if (!isDev || warnedLang.current || locale !== undefined) return;
-    const lang = document.documentElement.lang;
-    if (lang === "" || languageOf(lang) === languageOf(formatter.locale)) return;
-    warnedLang.current = true;
-    console.error(
-      `NumberField.Root: the page is \`lang="${lang}"\` but NumberField formats as ` +
-        `\`${formatter.locale}\` (the runtime's locale); pass \`locale\`.`,
-    );
-  }, [locale, formatter]);
+  useLocaleWarning("NumberField", locale, formatter.locale);
 }

@@ -7,12 +7,12 @@ export function DirectionLocalesPage() {
   return (
     <DocPage
       title="Direction and locales"
-      description="Right-to-left pages and number formatting in FUNSTACK UI: dir is the only direction switch (no DirectionProvider), which keys mirror, the engine differences, OTPField's ltr default, and the locale prop per Root (no LocaleProvider) with SSR recipes."
+      description="Right-to-left pages, and number and date formatting in FUNSTACK UI: dir is the only direction switch (no DirectionProvider), which keys mirror, the engine differences, OTPField's ltr default, and the locale prop per Root (no LocaleProvider) with SSR recipes."
     >
       <p className="page-intro">
         FUNSTACK UI needs no provider for text direction or for the locale. Direction comes from the{" "}
         <code>dir</code> attribute of the page, as it does for the browser. The locale is a prop on
-        the Root of each component that formats numbers.
+        the Root of each component that formats numbers or dates.
       </p>
 
       <h3 id="direction">Direction</h3>
@@ -76,6 +76,7 @@ export function DirectionLocalesPage() {
             "ArrowLeft / ArrowRight between Triggers, and from an item of an open menu to the next or previous menu",
             "the Menubar",
           ],
+          ["[Calendar](/components/calendar)", "ArrowLeft / ArrowRight between days", "the Grid"],
           [
             "[Slider](/components/slider)",
             "ArrowLeft / ArrowRight follow the mirrored track (Right decreases); the value under the pointer",
@@ -143,11 +144,11 @@ export function DirectionLocalesPage() {
 
       <h3 id="locale">Locales</h3>
       <p>
-        Components that format or parse numbers take a <code>locale</code> prop on their Root. These
-        are <a href="/components/number-field">NumberField</a>,{" "}
-        <a href="/components/progress">Progress</a> and <a href="/components/meter">Meter</a>. The
-        prop accepts what the <code>Intl</code> constructors accept: a language tag, or a list of
-        tags in order of preference.
+        Components that format or parse numbers or dates take a <code>locale</code> prop on their
+        Root. These are <a href="/components/number-field">NumberField</a>,{" "}
+        <a href="/components/calendar">Calendar</a>, <a href="/components/progress">Progress</a> and{" "}
+        <a href="/components/meter">Meter</a>. The prop accepts what the <code>Intl</code>{" "}
+        constructors accept: a language tag, or a list of tags in order of preference.
       </p>
       <ul>
         <li>
@@ -156,9 +157,9 @@ export function DirectionLocalesPage() {
         </li>
         <li>
           <strong>Pass it when the page is server-rendered.</strong> The server's locale and the
-          browser's can differ, and the text would then not match at hydration. A NumberField
-          without <code>locale</code> warns in development when <code>{"<html lang>"}</code> names
-          another language.
+          browser's can differ, and the text would then not match at hydration. A NumberField or a
+          Calendar without <code>locale</code> warns in development when{" "}
+          <code>{"<html lang>"}</code> names another language.
         </li>
         <li>
           <strong>
@@ -223,6 +224,11 @@ export async function UploadStatus({ done }: { done: number }) {
             "[Toast](/components/toast#props)",
             '`"Notifications (F8)"`, the Viewport\'s name',
             "`aria-label` on `Toast.Viewport`",
+          ],
+          [
+            "[Calendar](/components/calendar#props)",
+            '`"Previous month"`, `"Next month"`',
+            "`aria-label` on `Previous` / `Next`",
           ],
           [
             "[NumberField](/components/number-field#props)",

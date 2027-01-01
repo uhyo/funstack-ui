@@ -17,6 +17,7 @@ import { Accordion } from "../accordion/index.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Avatar } from "../avatar/index.js";
 import { Button } from "../button/index.js";
+import { Calendar } from "../calendar/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -54,6 +55,7 @@ import { Toolbar } from "../toolbar/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { flushTasks, setupUser } from "./helpers.js";
 import { watchShow } from "./overlay-helpers.js";
+import { hasTemporal } from "./temporal.js";
 import { OldStyleRef, oldStyleNodes, sawNull, trackListeners } from "./old-style-ref.js";
 import type { DisabledPart, RenderPart } from "./render-parts.js";
 
@@ -74,6 +76,14 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "Avatar.Image": true,
   "Avatar.Fallback": true,
   Button: true,
+  "Calendar.Root": true,
+  "Calendar.Heading": true,
+  "Calendar.Previous": true,
+  "Calendar.Next": true,
+  "Calendar.Grid": true,
+  "Calendar.Weekdays": true,
+  "Calendar.Month": true,
+  "Calendar.Day": true,
   Checkbox: true,
   "CheckboxGroup.Root": true,
   "CheckboxGroup.Label": true,
@@ -794,6 +804,37 @@ const TREES: readonly SweepTree[] = [
       </Grid.Root>
     ),
   },
+  ...(hasTemporal
+    ? [
+        {
+          name: "Calendar",
+          ui: (r) => (
+            <Calendar.Root
+              defaultValue="2027-01-15"
+              locale="en-US"
+              render={r("Calendar.Root", "div")}
+            >
+              <Calendar.Previous render={r("Calendar.Previous", "button")} />
+              <Calendar.Heading render={r("Calendar.Heading", "div")} />
+              <Calendar.Next render={r("Calendar.Next", "button")} />
+              <Calendar.Grid render={r("Calendar.Grid", "table")}>
+                <Calendar.Weekdays render={r("Calendar.Weekdays", "thead")} />
+                <Calendar.Month render={r("Calendar.Month", "tbody")}>
+                  <Calendar.Days>
+                    {(date) => (
+                      <Calendar.Day
+                        date={date}
+                        {...(date.day === 15 && { render: r("Calendar.Day", "td") })}
+                      />
+                    )}
+                  </Calendar.Days>
+                </Calendar.Month>
+              </Calendar.Grid>
+            </Calendar.Root>
+          ),
+        } satisfies SweepTree,
+      ]
+    : []),
   {
     name: "Listbox (empty)",
     ui: (r) => (
@@ -881,7 +922,11 @@ describe("every part with render, under a render element that merges refs old-st
   });
 
   it("the trees cover every part that accepts render", () => {
-    expect([...swept].sort()).toEqual(Object.keys(RENDER_PARTS).sort());
+    // The date components need `Temporal`, which Node 24 has not.
+    const expected = Object.keys(RENDER_PARTS).filter(
+      (part) => hasTemporal || !part.startsWith("Calendar."),
+    );
+    expect([...swept].sort()).toEqual(expected.sort());
   });
 });
 // ---------------------------------------------------------------------------------------------
@@ -1515,6 +1560,28 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
       </MultiSelect.Root>
     ),
   },
+  ...(hasTemporal
+    ? ([
+        {
+          part: "Calendar.Previous",
+          sources: OWN,
+          ui: (a) => (
+            <Calendar.Root defaultMonth="2027-01" locale="en-US" onMonthChange={a.action}>
+              <Calendar.Previous disabled={a.disabled} render={a.render} {...a.pass} />
+            </Calendar.Root>
+          ),
+        },
+        {
+          part: "Calendar.Next",
+          sources: OWN,
+          ui: (a) => (
+            <Calendar.Root defaultMonth="2027-01" locale="en-US" onMonthChange={a.action}>
+              <Calendar.Next disabled={a.disabled} render={a.render} {...a.pass} />
+            </Calendar.Root>
+          ),
+        },
+      ] satisfies readonly UnavailableRow[])
+    : []),
   {
     part: "Listbox.Option",
     tag: "div",
@@ -1627,6 +1694,10 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   "AlertDialog.Cancel": "row",
   "AlertDialog.Action": "row",
   Button: "row",
+  "Calendar.Root": { exempt: "owner: the days; the month buttons stay on" },
+  "Calendar.Previous": "row",
+  "Calendar.Next": "row",
+  "Calendar.Day": { exempt: "a <td>: no element form that a click activates; calendar.test.tsx" },
   Checkbox: { exempt: "native input: always natively disabled" },
   "CheckboxGroup.Root": { exempt: "native inputs" },
   "CheckboxGroup.Item": { exempt: "native input" },
@@ -1763,6 +1834,7 @@ describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", 
   it("every part with `disabled` has a row or a recorded exemption", () => {
     const rowParts = new Set(UNAVAILABLE_ROWS.map((row) => row.part));
     for (const [part, entry] of Object.entries(UNAVAILABLE_PARTS)) {
+      if (!hasTemporal && part.startsWith("Calendar.")) continue;
       if (entry === "row") expect.soft(rowParts.has(part as DisabledPart), part).toBe(true);
     }
   });

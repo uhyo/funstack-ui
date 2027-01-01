@@ -10,6 +10,7 @@ import { ActionErrorProvider } from "../action-error/index.js";
 import { Button } from "../button/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
+import { Calendar } from "../calendar/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Grid } from "../grid/index.js";
 import type { GridSort } from "../grid/index.js";
@@ -28,6 +29,7 @@ import { Tree } from "../tree/index.js";
 import { setNativeValue } from "./drivers/slider.js";
 import { deferred, flushTasks } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 
 // The value types differ per control; the rows only pass them on.
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -201,6 +203,28 @@ const controls: readonly Control[] = [
     ),
     pressOther: click("c"),
   },
+  ...(hasTemporal
+    ? [
+        {
+          name: "Calendar",
+          initial: "2027-01-10",
+          ui: (value, action) => (
+            <Calendar.Root locale="en-US" {...value} valueChangeAction={action}>
+              <Calendar.Grid aria-label="Due">
+                <Calendar.Month>
+                  <Calendar.Days>
+                    {(date) => (
+                      <Calendar.Day date={date} data-testid={{ 15: "part", 20: "c" }[date.day]} />
+                    )}
+                  </Calendar.Days>
+                </Calendar.Month>
+              </Calendar.Grid>
+            </Calendar.Root>
+          ),
+          pressOther: click("c"),
+        } satisfies Control,
+      ]
+    : []),
   {
     name: "Listbox",
     initial: "a",

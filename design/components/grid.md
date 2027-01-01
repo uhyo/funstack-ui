@@ -250,6 +250,11 @@ The implicit roles do the rest: `tr` is a row, `th` a column or row header, and 
 - The consumer wraps each row in its own keyed `<ViewTransition>` to animate a sort or a
   removal: the sort and the value dispatch carry the types below, and the reorder happens in
   the sort's transition. A focused cell keeps focus through a keyed reorder (17.4 rule 7).
+- **A rejected pick is not animated by a row's `<ViewTransition>`.** The selection returns in an
+  urgent render, before the browser handles the next event (conventions 2.5 rule 7), and a view
+  transition needs a transition commit. The commit that ends the action follows with nothing
+  left to change. To animate it, use a CSS transition on `data-selected`. The same holds for
+  Listbox and Tree.
 - Transition types (5.3): `fsui-grid`; `fsui-grid-sort` with `fsui-grid-sort-ascending` /
   `fsui-grid-sort-descending`; `fsui-grid-select` / `fsui-grid-deselect`.
 - **Sticky headers are CSS only** (`position: sticky` on the header cells, in the consumer's
