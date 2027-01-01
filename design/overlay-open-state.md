@@ -648,6 +648,8 @@ that records "closed" (`openChangeAction={markSeen}`) is not left without its re
 is one more call after a failed one, never next to it, so an action that saves for every `false`
 tries once more; one that should not reads `details.kind`. If that call fails too it is reported
 as well, and a controlled parent, which then has not adopted, gets the popup back.
+A popup that comes back after a refusal is shown as any other: it closes another Popover that
+the user opened meanwhile, and focus leaves that one's content for its Trigger.
 
 This is the same for every owner and every cause of a fact: a Dialog's Escape or backdrop, a
 Popover's click outside, a Drawer's swipe, a Menu's Tab. A dismissal during a Close part's own
@@ -657,12 +659,15 @@ stays closed whatever the action does.
 The telling belongs to the open that was dismissed, and it takes the turn of the failed call: it
 is made right after that call and its report. Two things take it away:
 
-- **The user asked to open again while the close was pending.** The open replaces the telling. If
+- **An open was asked for while the close was pending**, by the user or by a script
+  (`showPopover()`, a request as every open, 3.9.18). The open replaces the telling. If
   the close then fails, the dismissal is not told and the open is asked for
   (`openChangeAction(true)`): the app hears what the user wants now. This differs from a telling
   that waits behind an open that succeeded (3.9.1), where the later open is not asked for.
-- **The app opened the popup again meanwhile** (a controlled parent, or a script). A failure then
-  tells nothing: the popup on screen is another open, and no dismissal of it has happened.
+- **A controlled parent closed the popup and opened it again meanwhile** (`open` went to `false`
+  and back to `true`). A failure then tells nothing: the popup on screen is another open, and no
+  dismissal of it has happened. A parent that only keeps `open={true}` has changed nothing, and
+  the dismissal is told.
 
 A fact cannot arrive while an open is pending and nothing is shown; a cause that arrives then
 (lost interest) is a superseding request.
