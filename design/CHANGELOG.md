@@ -28742,3 +28742,44 @@ every year with four digits: a slip that makes `2047` into `0247` is far more co
 - **The input writes the year with four digits** (`05/09/0206`), asked for by the architect: the text of `Intl`, `05/09/206`, was refused once
   its day was edited.
 - Written down: what the blur shows when a controlled parent did not adopt the day of a submission.
+
+## 2027-01-01: Combobox, the form posts what the field shows, or is refused (#364)
+
+Design only, not built. Changed: `components/combobox.md` (decisions 8 and 9, 2.2, 5.3, section 8, 11.1, 11.1.1 new, 11.2, 15.8),
+`components/field-form.md` 7.1 and 7.6, `conventions.md` 11. Decided by the user. Measurements and the comparison with other libraries:
+`memo/architect/363-364-proposals.md`.
+
+- **Before** (beta.30, Chromium and Firefox, `requestSubmit()` with the focus in the input): a search text posted the old
+  selection; with `allowCustomValue` the old selection was posted where the blur would post the text; `required` with no selection
+  passed for `zz` and posted `""`, in single and multiple mode; multiple with `allowCustomValue` posted nothing for a tag that
+  the blur would add; an emptied input went back to the selection's label at the blur, so the keyboard could not clear a Combobox
+  without `Combobox.Clear`.
+- **Now**: 11.1.1. Free text is posted as it stands; a search refuses the form; an emptied input is no selection; `required` is
+  about the selection.
+- **The message is the browser's**, not a string of the library, against the wording of the proposal: an empty required
+  `<select>` that the library creates gives `"Please select an item in the list."` in Chromium and Firefox, attached to a
+  document or not. So conventions 11 keeps "no text for visible UI"; the proposal's English sentence is the fallback.
+- **Prototyped** with a temporary patch on `dev/356-field` (`224fb1ce`), in Chromium and Firefox, in a plain form and in a Field
+  of a `Form.Root`: every row of the table of 11.1.1; the error of a search shows only after the refused submission, goes at the
+  next edit, and a pick then posts; the emptied input posts `""` and dispatches `null` at the submission or the blur; free text
+  is posted and its action runs at the submission; multiple with `allowCustomValue` posts the typed tag, which is a chip after
+  the blur; `required` in multiple mode refuses a search.
+- **Not chosen: posting the selection for a search, as before.** An autosave on every `input` event then harms nothing, but
+  Ctrl+S with `Banana` typed and not picked saves Apple while the screen says Banana.
+- **Not chosen: a chip at the submission** in multiple mode: an autosave at every key would add every prefix.
+- **For the builder**: the Enter of 5.3 commits in `flushSync` so that the hidden input is right for the implicit submission;
+  the hidden input is now right from the `input` event, so that may no longer be needed for the post. Keep it unless its row
+  passes without it in the three engines.
+- **To measure when it is built, and to report if it fails**: with the error of a search on screen, a press on a submit button
+  blurs the Input, the text reverts and the error goes; if the button moves before the `mouseup`, the click is lost (the case
+  of `isUnfinished` in 7.1).
+- **Not verified**: WebKit (the message of the `<select>`, every row); screen readers; a phone.
+- **Rows to write**: the table of 11.1.1 in a plain form and in a Field, with `requestSubmit()` in the `input` event itself, in a
+  task, and by Enter in a closed listbox; the error's life in a Field (none while typing, after a refusal, gone at an edit, a
+  pick, Escape, the blur); `Field.Error`'s function form sees `badInput`; read-only and disabled are not refused; an emptied
+  input with a controlled parent that does not adopt `null`; the multiple rows; text typed before hydration blocks after the
+  mount; the fallback text where the browser gives no message (jsdom).
+- **Release notes, breaking**: "Combobox: a form is no longer submitted while the input shows a search text that is not the
+  selection (the browser's 'select an item' message is shown); with `allowCustomValue` the typed text is posted without
+  waiting for the blur; and emptying the input now clears the selection in every single-selection Combobox, where it used to
+  go back to the selected option's label at the blur."
