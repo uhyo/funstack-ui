@@ -28006,3 +28006,47 @@ point 1; the code is the same in the last release.
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
+## 2027-01-01: a form is pending for its own submission (#345)
+
+Design only, not built. Changed: `field-form.md` 3.1, 3.2 (rewritten), 3.3, 4.4, 4.5, 6.1, 8,
+11.0 (new); conventions 2.7; `dialog.md` 3.5 and 8.1. Measurements:
+`memo/architect/345-form-pending.md`.
+
+- **Before**: `Form.Root`, `Form.Submit`, `Form.Error` and the Fields followed React's form
+  status, which React ends with the last pending action in the app. With another save of 1.5 s
+  pending, a form whose own action took 0.2 s ended its `data-pending`, showed and focused its
+  errors, reset and closed its dialog at 1.5 s, whichever way the result was written.
+- **What is React's and stays**: `useFormStatus` (the app's own reader); every result written in
+  a transition, so `useActionState`, a `setState` before the action's first `await`, and one in
+  `startTransition` after it. Measured with React alone: none of them is on screen before the
+  other save ends, and none is in the commit that follows the action's settle.
+- **What is the library's**: the pending of its parts, and a result it holds itself. So the new
+  rule is by the owner of the result. The Form's own (the action returned `{ errors, error }`, or
+  the Form has no `errors` and no `error` prop): over when the action's promise has settled. The
+  parent's (`errors` / `error` props): over when React commits the submission's transition, as
+  before.
+- **New API: `FormActionResult`**, the value a `Form.Root`'s `action` may return. It replaces
+  "the library never interprets an action's return value" in conventions 2.7. Without it only a
+  form that shows no errors could end by itself, because the Form cannot know that nothing is
+  still held: ending early and finding no error would reset a form whose errors arrive later.
+- **Not done: ending a form with result props early when its error is already on screen** (an
+  urgent `setErrors` after the `await`). It is possible for that one way of writing, but then
+  the same form would end early for a failure and late for a success (nothing changes in the
+  props, so the Form has to wait to know it). The rule by owner has no such case.
+- **Not done: keeping react-dom from starting the form's status** (by running the action
+  outside the submit event). The app's `useFormStatus` would then never be pending in a
+  `Form.Root`, and `useFormStatus().data` would be lost.
+- **Second submission, reset**: unchanged in rule. A submit with other data waits for the promise
+  of the one before it, as before; a duplicate is ignored until the newest submission is over,
+  which for an own result is now the promise's settle, so the window in which a settled form
+  still ignored a repeat (0.2 s to 1.5 s above) is gone. `autoReset` runs at the settle.
+- **Limits to document**: a form on `useActionState` or with result props waits for other saves
+  (React); the app's own `useFormStatus` can outlast `Form.Submit`; a returned result is not
+  shown for a submission made before hydration; a `formAction` submitter is React's path whole.
+- **Rows to write when it is built**: the two tables of the memo as browser rows, with the
+  columns of the new rule; a returned result on every kind of Field control; a returned result
+  with an `errors` prop warns and is ignored; a newer submission's result replaces an older one,
+  a throw keeps it; `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form` with a returned result;
+  a `formAction` submitter and a replayed submission keep the status path; a Field in a plain
+  `<form action>` and a `Form.Submit` there read `useFormStatus`.
