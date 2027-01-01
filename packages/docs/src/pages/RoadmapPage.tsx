@@ -99,6 +99,17 @@ export function RoadmapPage() {
           the focus is committed at once.
         </li>
       </ul>
+      <p>
+        <strong>Overlays</strong>
+      </p>
+      <ul>
+        <li>
+          The second click of a{" "}
+          <a href="/concepts/browser-owned-state#double-click">double click</a> that closes a popup
+          or a dialog no longer presses what is under it. End-to-end tests that click twice at the
+          same place within 500 ms need a change.
+        </li>
+      </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}

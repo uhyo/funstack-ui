@@ -29137,3 +29137,14 @@ Changed: `overlay-open-state.md` 3.9.21 item 2: without a `click`, the press end
 - **`dblclick` needs stopping**: without it, a double tap still sends one to the button underneath (Chromium).
 - **Rows**: "a second press that is held longer than 500 ms" (Menu, Combobox); a MultiSelect stays open at a pick and its option
   gets the second press.
+
+## 2027-01-02: the double-click rule, its limits (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 9. Found by rev-329-2 with real input.
+
+- **Light dismiss is the browser's** and still acts on the second press. A Menu item that opens a Popover elsewhere: the second
+  press closes that Popover. #374; it was so before.
+- **A tap across the hide** (`Dialog.Close` with an action of 200 ms, Chromium) reaches the button underneath. With a mouse it
+  does not.
+- **`touchstart` and `touchend`** are not stopped. Item 2 said that no listener hears the press.
+- **Docs**: "A double click counts once" on the page about browser-owned state, with what an end-to-end test does.

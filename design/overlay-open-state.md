@@ -1547,7 +1547,8 @@ with its Confirm button. So the library swallows that press.
 2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
    `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
    `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
-   the focus stays where the pick put it, and no listener of the app hears the press. This holds during a view
+   the focus stays where the pick put it, and no listener of the app hears these events (the `touchstart` and `touchend`
+   of a tap are not stopped). This holds during a view
    transition too, where the press lands on the root element. It ends with the `click`. When none
    follows (a drag, a long press), it ends with the next `pointerdown`, or 500 ms after the release.
    Not with the release: on a touch tap the `mousedown` and the `click` come after the `pointerup`.
@@ -1571,7 +1572,11 @@ with its Confirm button. So the library swallows that press.
    covered: the second press meets the option again, as before.
 9. **Not covered**: a light dismiss, Escape, a swipe, a close by the app, and a press on a Trigger
    outside the popup (its second press is the Trigger's own, and opens again). A Toast is not a
-   popup of this section.
+   popup of this section. Two limits:
+   - The browser's own light dismiss still acts on the second press, which no listener can prevent:
+     it closes a popup that the first press opened elsewhere, or one around the closed popup (#374).
+   - A second tap that goes down before the hide and comes up after it: Chromium sends its
+     `mousedown` and its `click` to what is under the popup then.
 10. **JS-free mode** has no picks, but it has `Close` parts and `<form method="dialog">`: the browser
     closes the popup, and the rule holds as soon as the popup is hydrated. Before that no code of the
     library runs.
