@@ -4,10 +4,11 @@ import { isComposingKey } from "../escape-key.js";
 import { isShown } from "./press-during-transition.js";
 
 /**
- * The popups inside which the Enter or Space that is down was pressed, also once they have closed.
- * By element, not in the closure below: a Popup whose merged ref changes listens anew.
+ * Which of Enter and Space are down and were pressed inside the popup, also once it has closed. One
+ * record per key: both can be down, and the release of one does not end the other. By element, not
+ * in the closure below: a Popup whose merged ref changes listens anew.
  */
-const pressedInside = new WeakSet<HTMLElement>();
+const pressedInside = new WeakMap<HTMLElement, Set<string>>();
 
 /**
  * Cancels the repeats of an Enter or Space that was pressed on the other side of `popup`'s opening
@@ -21,24 +22,25 @@ const pressedInside = new WeakSet<HTMLElement>();
  */
 export function cancelRepeatsAcross(popup: HTMLElement): () => void {
   const doc = popup.ownerDocument;
+  const pressed = pressedInside.get(popup) ?? new Set<string>();
+  pressedInside.set(popup, pressed);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== "Enter" && event.key !== " ") return;
     const inside = isShown(popup) && event.composedPath().includes(popup);
     if (!event.repeat) {
-      if (inside) pressedInside.add(popup);
-      else pressedInside.delete(popup);
+      if (inside) pressed.add(event.key);
+      else pressed.delete(event.key);
     } else if (
       !isComposingKey(event) &&
-      (isShown(popup) ? inside && !pressedInside.has(popup) : pressedInside.has(popup))
+      (isShown(popup) ? inside && !pressed.has(event.key) : pressed.has(event.key))
     ) {
       event.preventDefault();
     }
   };
   const onKeyUp = (event: KeyboardEvent): void => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    pressedInside.delete(popup);
-    if (!isShown(popup)) stop();
+    pressed.delete(event.key);
+    if (pressed.size === 0 && !isShown(popup)) stop();
   };
   // Capture on the document: before the handlers of the control. Adding them again is a no-op.
   const start = (): void => {
@@ -54,9 +56,9 @@ export function cancelRepeatsAcross(popup: HTMLElement): () => void {
     if (event.target !== popup) return;
     if ((event as ToggleEvent).newState === "open") {
       // A key still down since this popup was open before was not pressed for this opening.
-      pressedInside.delete(popup);
+      pressed.clear();
       start();
-    } else if (!pressedInside.has(popup)) {
+    } else if (pressed.size === 0) {
       stop();
     }
   };

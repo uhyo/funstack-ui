@@ -155,9 +155,9 @@ export function Toggle({
       "data-pressed": dataAttr(optimistic),
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
-      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       // Once for a held Enter (conventions 3.9.20).
       onKeyDown: cancelKeyRepeat,
+      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         dispatch(!optimistic, createActionDetails(event.nativeEvent, { reason: "activate" }));
       },

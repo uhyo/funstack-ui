@@ -138,9 +138,9 @@ export function ToggleGroupItem({
       "data-orientation": ctx.orientation,
       // Owned as `undefined` while the Root renders no `focusgroup` (conventions 1.5).
       focusgroupstart: ctx.focusgroupStartValue === value ? "" : undefined,
-      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       // Once for a held Enter (conventions 3.9.20).
       onKeyDown: cancelKeyRepeat,
+      // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         ctx.toggle(value, event.nativeEvent);
       },

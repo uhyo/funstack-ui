@@ -28323,3 +28323,12 @@ NumberField's steps go on repeating.
 - **JS-free Accordion and Collapsible**: the browser toggles a `<details>` at each repeat of Enter (Chromium and Firefox), as a
   plain one. Left to it.
 - Rows: more in `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key, one record per key (#347, review)
+
+Changed: `overlay-open-state.md` 3.9.20 items 5 and 6, `collection.md` 17.6 rule 4 (one sentence on the typeahead).
+
+- **Defect found in the review**: Enter and Space shared one record, so in a text area of an open dialog the release of
+  Enter cancelled the repeats of a Space that was still down. One record per key now, with a row in `held-key.browser.test.tsx`.
+- `cancelRestOfPress` no longer ends at the release of another key than Enter and Space.
+- **Not covered**, stated: a popup in a closed shadow root.

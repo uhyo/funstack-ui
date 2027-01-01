@@ -10,6 +10,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
 import { Popover } from "../../popover/index.js";
+import { commands } from "vitest/browser";
 import { holdKey, releaseKey } from "../../__tests__/browser-commands.js";
 import { leaveActEnvironment, quietPeriod } from "../../__tests__/browser-helpers.js";
 
@@ -315,3 +316,29 @@ it("a key of an IME composition is left alone, and a lost `keyup` cancels no lat
   expect(down({})).toBe(true);
   expect(down({ repeat: true })).toBe(true);
 });
+
+// `holdKey` releases the key before, so the keys are sent directly.
+it.each([
+  ["Enter", "Space", "\n      "],
+  ["Space", "Enter", " \n\n\n\n\n\n"],
+] as const)(
+  "%s and %s down: the release of the first does not end the second",
+  async (first, second, text) => {
+    render(
+      <Dialog.Root defaultOpen={false}>
+        <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+        <Dialog.Popup aria-label="Dialog">
+          <textarea data-testid="inside" autoFocus />
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    el("trigger").click();
+    await focused("inside");
+    await commands.key("down", first);
+    await commands.key("down", second);
+    await commands.key("up", first);
+    for (let i = 0; i < 5; i++) await commands.key("down", second);
+    await commands.key("up", second);
+    expect(el("inside")).toHaveValue(text);
+  },
+);

@@ -186,8 +186,9 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
    selected item does nothing. Multiple: a click, Space or Enter **toggles** the item. There is
    no "click replaces the selection" mode. A held Space or Enter picks once, as a native checkbox
    does: its repeats are cancelled and do nothing (also for a Tree row's open and close). While a
-   typeahead is live (17.7), a held Space is one character and never picks. In a Grid Enter does not pick (it belongs to the
-   cell), and a click picks only when it is a plain click on the row
+   typeahead is live (17.7), a held Space is one character: the repeats are cancelled there
+   too, so they neither add spaces to the buffer nor pick once it has run out. In a Grid Enter does
+   not pick (it belongs to the cell), and a click picks only when it is a plain click on the row
    (`design/components/grid.md` 4).
 5. **Range gestures (multiple only).** The **anchor** is the item of the last plain toggle;
    the **base** is the selection right after that toggle. With no anchor yet, the anchor is the

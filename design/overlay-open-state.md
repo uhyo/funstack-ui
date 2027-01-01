@@ -1501,8 +1501,10 @@ menu, opened it again through the Trigger that got the focus, and ran the first 
    the release only if it got the `keydown`, and the cancelled repeats do not count as one.
 5. **What ends it.** Only an event with `repeat` is ever cancelled. So a lost `keyup` (the window
    loses the focus with the key down) needs no end: the next real press is no repeat, and what
-   item 3 remembers of the last press is written anew by it. A key of an IME composition is left
+   item 3 remembers of the last press is written anew by it. It is one record per key: with Enter and
+   Space both down, the release of one does not end the other. A key of an IME composition is left
    alone.
 6. **Left to the browser**: what it does itself in JS-free mode (a `popovertarget` or command button
    whose popup takes no focus, a `<details>`), and the Enter that follows a link (a Tree row). It
-   repeats them.
+   repeats them. Nor does item 3 reach a popup in a closed shadow root, whose events do not tell the
+   document where they come from.

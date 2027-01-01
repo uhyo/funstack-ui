@@ -33,10 +33,14 @@ export function cancelRestOfPress(doc: Document): void {
       event.preventDefault();
     }
   };
+  // Not the release of another key (a Shift): the held one goes on repeating.
+  const onKeyUp = (event: KeyboardEvent): void => {
+    if (event.key === "Enter" || event.key === " ") stop();
+  };
   const stop = (): void => {
     doc.removeEventListener("keydown", onKeyDown, true);
-    doc.removeEventListener("keyup", stop, true);
+    doc.removeEventListener("keyup", onKeyUp, true);
   };
   doc.addEventListener("keydown", onKeyDown, true);
-  doc.addEventListener("keyup", stop, true);
+  doc.addEventListener("keyup", onKeyUp, true);
 }
