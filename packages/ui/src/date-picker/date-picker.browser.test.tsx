@@ -279,6 +279,33 @@ describe("DatePicker in an engine", () => {
     },
   );
 
+  // field-form.md 2.4.1: the error of the blur comes after the click, and moves the whole picker.
+  it("with the error above: one held press on the Trigger opens, and the popup follows the field", async () => {
+    await mount(
+      <Field.Root name="due">
+        <Field.Error data-testid="error" style={{ height: 60 }} />
+        <Picker />
+      </Field.Root>,
+    );
+    await write("soon");
+    const before = q("root").getBoundingClientRect().top;
+    const box = q("trigger").getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    await mouse.move(x, y);
+    await mouse.down(x, y);
+    await sleep(80);
+    expect(q("error")).toBeNull();
+    await mouse.up(x, y);
+    await opened();
+    await expect.poll(() => q("error")?.textContent ?? "").not.toBe("");
+    await expect.poll(at).toBe(JAN10);
+    await sleep(100);
+    expect(isOpen()).toBe(true);
+    const root = q("root").getBoundingClientRect();
+    expect(root.top).toBeGreaterThan(before + 50);
+    expect(Math.abs(q("popup").getBoundingClientRect().top - root.bottom)).toBeLessThan(2);
+  });
+
   describe("focus that leaves the popup closes it, and stays where the user sent it", () => {
     async function scene() {
       const onOpen = vi.fn((_next: boolean, _details: DatePickerOpenChangeDetails) => {});
