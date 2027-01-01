@@ -32,6 +32,8 @@ export interface ComboboxText {
   readonly query: string;
   /** The text is the selection's own unedited label (design 6.2 rule 1). */
   readonly isLabel: boolean;
+  /** The text last put there as the selection's label; `null` once it was edited. */
+  readonly labelText: string | null;
   /** The results shown are for an older search (`search !== query`). */
   readonly stale: boolean;
   /** The latest text, for handlers, effects and code after an `await`. */
@@ -118,5 +120,5 @@ export function useComboboxText({
 
   const markLabel = useCallback((next: string | null): void => setLabelText(next), []);
 
-  return { text, query, isLabel, stale, textRef, writeText, markLabel, writeCountRef };
+  return { text, query, isLabel, labelText, stale, textRef, writeText, markLabel, writeCountRef };
 }
