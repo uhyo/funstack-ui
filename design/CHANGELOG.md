@@ -28537,3 +28537,16 @@ Changed: `components/date-field.md` 1, 4, 5, 10, `components/field-form.md` 7.1.
   back on screen and post that; a TextField of type `number` and an OTPField have native constraints.
 - **`validity.badInput`** alone in the Field's snapshot, where it was `customError`: an app can replace the message.
 - **The message** is joined with a colon, as Firefox does for a `title`: WebKit's has no full stop.
+
+## 2027-01-01: the form posts what the field shows, or is refused (#356, #362)
+
+New: `components/field-form.md` 7.6. Decided with the team lead after the review of DateField, which could post the old
+day (or none) for text that was typed and not committed: `requestSubmit()` with the focus in the field, autofill.
+
+- **One rule for every control with a draft.** A control with a hidden input keeps it in step with the draft at every
+  `input` event; a submission is a commit; text that arrives without the focus is committed at once.
+- **A two-digit year in an uncommitted draft refuses the form** (Ctrl+S, an autosave): only the user's own blur or Enter
+  expands it. The user is informed.
+- **Text typed before hydration** is read with the locale the control rendered, not the browser's.
+- **NumberField** posts the old number today and gets the rule in #362, after DateField. TextField needs nothing.
+- Not prototyped by the architect; DateField is being built with it.

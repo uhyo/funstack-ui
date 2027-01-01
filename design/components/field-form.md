@@ -1733,6 +1733,29 @@ Inside a Field nothing else changes: the kept draft is the control's DOM value, 
 `:user-invalid`, `Field.Error`, the first-invalid focus and a submission all see it. The
 comparison row above reads, for a kept draft, "after the dispatch has settled".
 
+### 7.6 A control with a draft: what the form posts
+
+**The form posts what the field shows, or is refused.** This holds for every control whose text
+is not yet its value while the user types (a draft, conventions 3.3.1), with or without a Field.
+
+- **A control that posts its own input** (TextField) posts the draft: nothing to do.
+- **A control that posts through a hidden input** (DateField; NumberField once #362 is built) keeps that input
+  in step with the draft at every `input` event: a text it can read writes its value there, so
+  the native constraints speak for what is on screen; a text it cannot read empties it and sets
+  the control's own message (7.1), so the form is refused. Nothing is requested by this: the
+  action runs at the commit, as before, and when the error shows is still the Field's rule (2.2).
+- **A submission is a commit**: at the form's `submit` event an open draft is committed as at
+  Enter. There is no event before a form's validation, which is why the hidden input must be
+  right already when `requestSubmit()` is called.
+- **Text that arrives without the focus** (autofill, a script's `input` event) is committed at
+  once: no blur will follow.
+- **A reading that guesses is the commit's alone.** What the user's own blur or Enter may
+  complete (DateField: a two-digit year), an uncommitted draft does not: for the form it is a
+  text that cannot be read. An autosave in the middle of typing therefore posts no half value.
+- **Text typed before hydration** is read by the format the user saw: the control renders the
+  locale it formatted with, and reads text found at mount with the locale in the DOM. Without
+  one the text stays an unsaved draft.
+
 ## 8. Server rendering, progressive enhancement, before hydration
 
 Every part is a client module and every part may be rendered from a Server Component with
