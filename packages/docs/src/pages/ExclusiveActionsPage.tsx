@@ -43,6 +43,23 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
         Put it around the buttons of one record. The buttons need no prop, and can be at any depth,
         among any other content.
       </p>
+      <p>
+        If the buttons are in a dialog, a popover or a menu, put it around the Root and not inside
+        the Popup. The content of a Popup can unmount when it closes, and an{" "}
+        <code>ExclusiveActions</code> that unmounts forgets which action is running. After the user
+        closes and opens the dialog again, a second action could then run beside the first.
+      </p>
+      <CodeBlock>{`<ExclusiveActions>
+  <AlertDialog.Root>
+    <AlertDialog.Trigger>Leave…</AlertDialog.Trigger>
+    <AlertDialog.Popup>
+      …
+      <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Action action={deleteDraft}>Delete</AlertDialog.Action>
+      <AlertDialog.Action action={saveDraft}>Save</AlertDialog.Action>
+    </AlertDialog.Popup>
+  </AlertDialog.Root>
+</ExclusiveActions>`}</CodeBlock>
 
       <h3 id="members">Which buttons belong to it</h3>
       <p>
@@ -136,6 +153,12 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
         ]}
       />
 
+      <p>
+        The disabled style shows at once, without a delay. If an async action is very fast, the
+        other buttons flash. To avoid that, give the style a short <code>transition-delay</code> in
+        your CSS.
+      </p>
+
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
       <p>
         The other buttons stay focusable, as with <code>focusableWhenDisabled</code>. They get{" "}
@@ -200,12 +223,26 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
 const [busy, setBusy] = useOptimistic(false);
 
 // In the header
-<Button disabled={busy} focusableWhenDisabled action={async () => { setBusy(true); await approve(id); }}>
+<Button
+  disabled={busy}
+  focusableWhenDisabled
+  action={async () => {
+    setBusy(true);
+    await approve(id);
+  }}
+>
   Approve
 </Button>
 
 // In the row
-<Button disabled={busy} focusableWhenDisabled action={async () => { setBusy(true); await reject(id); }}>
+<Button
+  disabled={busy}
+  focusableWhenDisabled
+  action={async () => {
+    setBusy(true);
+    await reject(id);
+  }}
+>
   Reject
 </Button>`}</CodeBlock>
       <p>

@@ -45,13 +45,16 @@ function InDialog() {
   return (
     <section>
       <h3>In a dialog</h3>
-      <p>Cancel has no action, so it closes the dialog while another button runs.</p>
-      <AlertDialog.Root>
-        <AlertDialog.Trigger className="btn">Leave the page…</AlertDialog.Trigger>
-        <AlertDialog.Popup>
-          <AlertDialog.Title>Unsaved changes</AlertDialog.Title>
-          <AlertDialog.Description>Save the draft, or delete it?</AlertDialog.Description>
-          <ExclusiveActions>
+      <p>
+        Cancel has no action, so it closes the dialog while another button runs. Open it again
+        meanwhile: the other button is still disabled.
+      </p>
+      <ExclusiveActions>
+        <AlertDialog.Root>
+          <AlertDialog.Trigger className="btn">Leave the page…</AlertDialog.Trigger>
+          <AlertDialog.Popup>
+            <AlertDialog.Title>Unsaved changes</AlertDialog.Title>
+            <AlertDialog.Description>Save the draft, or delete it?</AlertDialog.Description>
             <AlertDialog.Cancel className="btn">Cancel</AlertDialog.Cancel>{" "}
             <AlertDialog.Action className="btn" action={() => save("delete the draft")}>
               Delete
@@ -59,9 +62,9 @@ function InDialog() {
             <AlertDialog.Action className="btn" action={() => save("save the draft")}>
               Save
             </AlertDialog.Action>
-          </ExclusiveActions>
-        </AlertDialog.Popup>
-      </AlertDialog.Root>
+          </AlertDialog.Popup>
+        </AlertDialog.Root>
+      </ExclusiveActions>
     </section>
   );
 }

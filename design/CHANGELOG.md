@@ -28048,3 +28048,12 @@ Additions to the rule:
 - **Tests**: `exclusive-actions.test.tsx` (every member as running and as blocked, one task, failure,
   unmounting, the close) and `exclusive-actions.browser.test.tsx` (focus, Tooltip, the length beside
   another component's action and a transition of the app).
+
+## 2027-01-01: `ExclusiveActions`, where the group goes (#357, review)
+
+- A group inside a Popup can unmount when the popup closes and forgets the running action, so after
+  a reopen a second one runs beside it. Measured (Chromium, Firefox): a controlled Dialog and a context
+  menu (also `keepMounted`). An uncontrolled Dialog, AlertDialog, Popover and Menu kept their content
+  until the action had settled. The rule (conventions 2.5.2 rule 4) and the docs now say: around
+  the Root. Rows added for a controlled AlertDialog and a context menu, closed and opened again.
+- The hold of a close ends when its part is hidden by `<Activity>`, not only at the unmount.

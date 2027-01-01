@@ -1,13 +1,14 @@
 // ExclusiveActions (conventions 2.5.2) with real input and outside React's act environment: the
 // focus, the Tooltip of a blocked button, and the length of the block beside other pending work.
 import { render, screen } from "@testing-library/react";
-import { startTransition } from "react";
+import { startTransition, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { leaveActEnvironment } from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
+import { Menu } from "../menu/index.js";
 import { Tooltip } from "../tooltip/index.js";
 import { ExclusiveActions } from "./index.js";
 
@@ -116,4 +117,74 @@ it("a Cancel without an action closes the dialog while the Action runs", async (
   await userEvent.click(el("cancel"));
   await soon(() => expect(dialog.open).toBe(false));
   save.resolve();
+});
+
+/** Both unmount their content at the close, while the action still runs. */
+interface Actions {
+  readonly remove: () => Promise<void>;
+  readonly save: () => void;
+}
+function ControlledDialog({ remove, save }: Actions) {
+  const [open, setOpen] = useState(false);
+  return (
+    <AlertDialog.Root open={open} openChangeAction={setOpen}>
+      <AlertDialog.Trigger data-testid="open">Leave</AlertDialog.Trigger>
+      <AlertDialog.Popup>
+        <AlertDialog.Title>Delete?</AlertDialog.Title>
+        <AlertDialog.Description>For good.</AlertDialog.Description>
+        <AlertDialog.Cancel data-testid="cancel">Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action data-testid="delete" action={remove}>
+          Delete
+        </AlertDialog.Action>
+        <AlertDialog.Action data-testid="save" action={save}>
+          Save
+        </AlertDialog.Action>
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
+  );
+}
+function ContextMenu({ remove, save }: Actions) {
+  return (
+    <Menu.Root>
+      <Menu.ContextTrigger data-testid="open">Report.pdf</Menu.ContextTrigger>
+      <Menu.Popup aria-label="File">
+        <Menu.Item data-testid="delete" action={remove}>
+          Delete
+        </Menu.Item>
+        <Menu.Item data-testid="save" action={save}>
+          Save
+        </Menu.Item>
+      </Menu.Popup>
+    </Menu.Root>
+  );
+}
+
+it.each([
+  ["a controlled dialog", ControlledDialog],
+  ["a context menu", ContextMenu],
+])("around the Root of %s, a group still blocks after a close and a reopen", async (_, Overlay) => {
+  const running = deferred();
+  const save = vi.fn();
+  render(
+    <ExclusiveActions>
+      <Overlay remove={() => running.promise} save={save} />
+    </ExclusiveActions>,
+  );
+  const button = Overlay === ContextMenu ? "right" : "left";
+  const open = async () => {
+    await userEvent.click(el("open"), { button });
+    await vi.waitFor(() => expect(el("save")).toBeVisible());
+  };
+  await open();
+  await userEvent.click(el("delete"));
+  if (Overlay === ControlledDialog) await userEvent.click(el("cancel"));
+  await vi.waitFor(() => expect(screen.queryByTestId("save")).toBeNull());
+  await open();
+  expect(el("save")).toHaveAttribute("aria-disabled", "true");
+  el("save").click();
+  expect(save).not.toHaveBeenCalled();
+  running.resolve();
+  await soon(() => expect(el("save")).not.toHaveAttribute("aria-disabled"));
+  await userEvent.click(el("save"));
+  expect(save).toHaveBeenCalledTimes(1);
 });

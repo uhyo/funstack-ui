@@ -1830,7 +1830,9 @@ disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as
    task are one run.
    The hold belongs to the promise, so a member that unmounts while it runs still releases the
    group when the promise settles; a close that it then asked for holds no longer than the part
-   is mounted.
+   is mounted and visible (a hidden `<Activity>` ends it). The hold is the provider's state: **a group
+   that unmounts forgets what runs**. For buttons in an overlay it goes around the Root, not inside the
+   Popup, whose content can unmount while the action runs (a controlled dialog, a context menu).
 5. **A synchronous action blocks nothing**, as it is never ignored itself. A member with
    `whilePending="run"` is outside the group in both directions: it is never blocked, and its runs
    block nobody.
