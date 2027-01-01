@@ -106,9 +106,14 @@ function swallowPress(view: Window): void {
  * Call when a part, or a button of the browser's own (`commandfor`, a form), closes `popup` for
  * `event`. If a pointer's `click` inside the popup is behind it, and the popup is hidden by the time
  * of the next press, a press at the same place within 500 ms of the `click` reaches nothing: it is
- * the second one of a double click, and was not meant for what lies under the popup.
+ * the second one of a double click, and was not meant for what lies under the popup. `isOpen`: for a
+ * Toast, which is no popup of its own and closes at every `click`.
  */
-export function swallowSecondPress(popup: HTMLElement | null, event: Event | undefined): void {
+export function swallowSecondPress(
+  popup: HTMLElement | null,
+  event: Event | undefined,
+  isOpen: () => boolean = () => popup !== null && isShown(popup),
+): void {
   if (popup === null || event === undefined) return;
   const click =
     event.type === "click" ? event : (submittedBy.get(event) ?? clickBehind(popup, event));
@@ -132,7 +137,7 @@ export function swallowSecondPress(popup: HTMLElement | null, event: Event | und
       press.timeStamp - timeStamp > TIME ||
       Math.hypot(press.clientX - clientX, press.clientY - clientY) > DISTANCE ||
       // Not closed yet, or kept open: the press is the popup's.
-      isShown(popup)
+      isOpen()
     ) {
       return;
     }

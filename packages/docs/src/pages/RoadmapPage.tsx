@@ -109,6 +109,11 @@ export function RoadmapPage() {
           or a dialog no longer presses what is under it. End-to-end tests that click twice at the
           same place within 500 ms need a change.
         </li>
+        <li>
+          A double click on the Close of a <a href="/components/toast">Toast</a> no longer dismisses
+          the next toast too. To let the user close many toasts, add a{" "}
+          <a href="/components/toast#clear-all">button that clears all of them</a>.
+        </li>
       </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>

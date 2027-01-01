@@ -1,6 +1,7 @@
 "use client";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { swallowSecondPress } from "../internal/overlay/second-press.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { TEXT_NAME, useNameWarning } from "../internal/use-name-warning.js";
 import {
@@ -82,6 +83,8 @@ export function ToastClose({
 
   // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
   const onClick = (event: MouseEvent<HTMLElement>): void => {
+    // Conventions 3.9.21: the next toast moves to this place, and a double click is for one.
+    swallowSecondPress(event.currentTarget, event.nativeEvent, () => false);
     root.close("dismiss", event.nativeEvent);
   };
 

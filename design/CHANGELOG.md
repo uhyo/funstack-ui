@@ -29148,3 +29148,18 @@ Changed: `overlay-open-state.md` 3.9.21 items 2 and 9. Found by rev-329-2 with r
   does not.
 - **`touchstart` and `touchend`** are not stopped. Item 2 said that no listener hears the press.
 - **Docs**: "A double click counts once" on the page about browser-owned state, with what an end-to-end test does.
+
+## 2027-01-02: the double-click rule also for a Toast's `Close` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11 (new); `components/toast.md` 9.1. Agreed by the user. It replaces
+"Measured, not covered: a Toast's `Close`" of the entry about `Close` parts: a message that goes unread cannot be brought back,
+and an app that shows many toasts can offer "Clear all".
+
+- **Measured on three toasts** (mouse in Chromium and Firefox, a double tap in Chromium; region at the top and at the bottom;
+  pauses of 0, 60, 200 and 300 ms). Without an exit the second click dismissed the next toast at every pause; with an exit of
+  150 ms at 200 and 300 ms.
+- **Also while the toast leaves**: `swallowSecondPress` gets `isOpen`, which is `false` for a toast.
+- **Rows**: `toast-double-click.browser.test.tsx`. Without the guard 7 of 10 fail in Chromium and 6 of 9 in Firefox.
+- **Docs**: "A button that clears all toasts" on the Toast page.
+- **Measured, not built: `Toast.Action`.** With actions that settle at once, a double click runs the action of the next toast too
+  (the same pauses, Chromium and Firefox). Not part of what was agreed.
