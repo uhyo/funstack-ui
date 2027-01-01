@@ -517,8 +517,9 @@ pending. A part compares its own status object with the Form's: a plain `<form>`
 out of a `Form.Root` has another one while one of the two is pending for React, and keeps its own
 status. The part remembers that it saw another one, because all idle forms share one object, and the
 Form can be pending while React's status for it is idle already: when the action settles while React
-renders data of an earlier transition (`internal-hooks.md` 3.4, "Patches"). Before its first submission
-a plain form has no status of its own in React, and its parts show the Form's.
+renders data of an earlier transition (`internal-hooks.md` 3.4, "Patches"). Two limits:
+before its first submission a plain form has no status of its own in React, and a part that mounts
+only in that idle moment has not seen another object yet. Both show the Form's pending until it ends.
 
 When a submission is over depends on whose the result is, and on nothing else:
 

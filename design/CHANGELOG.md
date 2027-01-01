@@ -28237,3 +28237,8 @@ From arch-329's check. Changed: `components/field-form.md` 3.2.
   `Form.Submit` in a plain form that is portalled out of the `Form.Root` then showed the Form's pending. A part now remembers that it saw
   another object. Row: `use-patches.browser.test.tsx`.
 - Written down: `errors={undefined}` counts as having the prop.
+
+## 2027-01-01: #345, a limit of the remembered status
+
+Changed: `components/field-form.md` 3.2, text only. A part of the portalled plain form that mounts only while React's status is idle and the
+Form still pending has seen no other status object, and shows the Form's pending until that ends (arch-329, read from the code, no row).
