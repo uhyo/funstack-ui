@@ -654,6 +654,16 @@ Popover's click outside, a Drawer's swipe, a Menu's Tab. A dismissal during a Cl
 `action` (the next row of the table above) already stands: it is told at once, and the popup
 stays closed whatever the action does.
 
+The telling belongs to the open that was dismissed, and it takes the turn of the failed call: it
+is made right after that call and its report. Two things take it away:
+
+- **The user asked to open again while the close was pending.** The open replaces the telling. If
+  the close then fails, the dismissal is not told and the open is asked for
+  (`openChangeAction(true)`): the app hears what the user wants now. This differs from a telling
+  that waits behind an open that succeeded (3.9.1), where the later open is not asked for.
+- **The app opened the popup again meanwhile** (a controlled parent, or a script). A failure then
+  tells nothing: the popup on screen is another open, and no dismissal of it has happened.
+
 A fact cannot arrive while an open is pending and nothing is shown; a cause that arrives then
 (lost interest) is a superseding request.
 

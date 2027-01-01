@@ -28137,3 +28137,13 @@ walkthrough 13. Decision of the team lead's question on the built removal; not b
   swipe do the same. Rows: the table of 3.9.5 for Dialog, Popover and a Drawer swipe,
   controlled and uncontrolled; the fact's call rejects too (two reports, controlled re-open);
   `details.reject()` and a veto (no second call).
+
+## 2027-01-01: the telling after a failed close, two cases stated (#355)
+
+Changed: `overlay-open-state.md` 3.9.5. Found by the developer while building the rule of the entry before.
+
+- **Built**: a dismissal that overtakes a part's pending close (the entry that says "not built yet" is built). The telling is
+  queued when the action's promise rejects, so it runs right after the failed call and its report.
+- **Stated**: an open the user asks for while the close is pending replaces the telling, and is asked for when the close
+  fails; an open the app made meanwhile leaves nothing to tell.
+- Rows: the first case has one (it also checks that nothing is told); the second is to be added.
