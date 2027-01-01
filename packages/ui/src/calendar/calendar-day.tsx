@@ -5,6 +5,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import { dayOfWeek, isOutside, parseDate } from "../internal/date/calendar-date.js";
 import type { DateLike } from "../internal/date/date-like.js";
 import { formatDate, formatDayNumber, weekInfoOf } from "../internal/date/format-date.js";
+import { isOnInteractive } from "../internal/interactive-content.js";
 import { cancelItemClick, isFromPopup } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { availability, useRender } from "../internal/use-render.js";
@@ -93,7 +94,7 @@ function dayState(s: CalendarSnapshot, date: string): number {
 
 /**
  * One day: `<td tabindex="-1">`, a `gridcell` (design/components/calendar.md 1, 8). It takes real
- * focus; a click, Enter or Space picks it. Its name is the full date. The chosen day has
+ * focus; a click (not on a link, a button or an input in it), Enter or Space picks it. Its name is the full date. The chosen day has
  * `aria-selected="true"`, today `aria-current="date"`; a disabled or busy day is `aria-disabled`
  * and still takes focus.
  *
@@ -171,7 +172,9 @@ export function CalendarDay({
       "aria-current": today ? "date" : undefined,
       "aria-disabled": unavailable ? true : undefined,
       onClick: (event: MouseEvent<HTMLTableCellElement>) => {
-        if (event.defaultPrevented || isFromPopup(event.currentTarget, event.nativeEvent)) return;
+        const { currentTarget: element, nativeEvent } = event;
+        if (event.defaultPrevented || isFromPopup(element, nativeEvent)) return;
+        if (isOnInteractive(element, nativeEvent)) return;
         ctx.pick(date, event.nativeEvent);
       },
       "data-selected": dataAttr(selected),

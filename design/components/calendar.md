@@ -111,11 +111,11 @@ form?: string;
 - **The first month**: `month` or `defaultMonth`, else the month of the value, else of today
   (18.6).
 - **The month follows the value.** When the committed value becomes a day that is not shown,
-  and no pick in this Calendar made it so, the month moves to that day (a date typed in a
-  DatePicker's field). Every pick since nothing was pending counts, not only the newest: a
-  controlled value goes through each day as its save ends, while the user is in another month.
-  The value from before a pick counts too (an application that takes it back after a failed
-  save). A form reset is not a pick.
+  the month moves to that day (a date typed in a DatePicker's field). Not while an action is
+  pending: a controlled value then goes through what the older saves gave, which can be a day
+  that the server corrected. When nothing is pending any more, the month of the value shows,
+  unless the user has gone to another month since the pick (a form reset starts anew). With a
+  save that never ends, a change from outside is therefore not followed.
 - **Month and year menus** need no part: the application renders its own controls and sets a
   controlled `month`.
 
@@ -222,7 +222,9 @@ As every single value (conventions 2.3, 2.5, 3.2):
   (2.5).
 - **Nothing is disabled while pending**, and the month can change.
 - `details` is `{ reason, event, previous }`.
-- **Not picked**: a disabled day, a busy day, any day of a `disabled` or `readOnly` Root.
+- **Not picked**: a disabled day, a busy day, any day of a `disabled` or `readOnly` Root, and by
+  a click on interactive content in the day (a link, a button, an input), as in a Grid's row
+  (`grid.md` 4; `internal/interactive-content.ts`).
 
 ## 5. Focus and keyboard
 

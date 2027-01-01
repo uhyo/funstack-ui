@@ -432,6 +432,37 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
     });
   });
 
+  it.each(["button", "link", "input", "label"])(
+    "a click on a %s in a day is its own, a click beside it picks (calendar.md 4)",
+    async (what) => {
+      const action = vi.fn();
+      const content: Record<string, ReactNode> = {
+        button: <button type="button">It</button>,
+        link: <a href="#it">It</a>,
+        input: <input aria-label="It" />,
+        label: <label>It</label>,
+      };
+      render(
+        <Cal valueChangeAction={action}>
+          <Calendar.Month>
+            <Calendar.Days>
+              {(date) => (
+                <Calendar.Day date={date} data-testid={date.toString()}>
+                  <span>{date.day}</span> {date.day === 12 && content[what]}
+                </Calendar.Day>
+              )}
+            </Calendar.Days>
+          </Calendar.Month>
+        </Cal>,
+      );
+      const user = setupUser();
+      await user.click(what === "input" ? screen.getByLabelText("It") : screen.getByText("It"));
+      expect(action).not.toHaveBeenCalled();
+      await user.click(screen.getByText("12"));
+      expect(action).toHaveBeenCalledTimes(1);
+    },
+  );
+
   describe("focus", () => {
     const tabIn = () => act(() => grid().focus());
 
@@ -673,7 +704,7 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
     describe("a controlled value: the saves of several picks end while the user goes on", () => {
       /** Saves that end by hand, in the order they began. */
       function saving() {
-        const saves: Deferred<void>[] = [];
+        const saves: Deferred<string | undefined>[] = [];
         const onMonthChange = vi.fn();
         let set: (date: string) => void;
         function App(): ReactNode {
@@ -684,10 +715,9 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
               value={due}
               onMonthChange={onMonthChange}
               valueChangeAction={async (next) => {
-                const save = deferred<void>();
+                const save = deferred<string | undefined>();
                 saves.push(save);
-                await save.promise;
-                setDue(next);
+                setDue((await save.promise) ?? next);
               }}
             />
           );
@@ -701,9 +731,12 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
         return {
           saves,
           set: (date: string) => act(async () => set(date)),
-          async end(index: number, error?: Error) {
+          /** `result`: an error, or the day the server saved instead. */
+          async end(index: number, result?: Error | string) {
             await act(async () =>
-              error === undefined ? saves[index]!.resolve() : saves[index]!.reject(error),
+              result instanceof Error
+                ? saves[index]!.reject(result)
+                : saves[index]!.resolve(result),
             );
             await flushTasks(2);
           },
@@ -775,18 +808,74 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
         expectNotPending(root());
       });
 
-      it("a real change from outside moves the month, during the saves and after", async () => {
+      it("the server corrects the day of an older save, while a newer pick is pending", async () => {
+        const { end, expectAt } = saving();
+        focusDay("2027-01-16");
+        await press("Enter", "PageDown", "ArrowDown", "Enter");
+        expectAt("February 2027", "2027-02-23");
+        await end(0, "2027-01-18");
+        expectAt("February 2027", "2027-02-23");
+        await end(1);
+        expectAt("February 2027", "2027-02-23");
+        expect(selected()).toEqual(["2027-02-23"]);
+      });
+
+      it("the server corrects the day into the next month: it shows, unless the user has gone on", async () => {
+        const { end } = saving();
+        focusDay("2027-01-30");
+        await press("Enter");
+        await end(0, "2027-02-01");
+        expect(heading()).toHaveTextContent("February 2027");
+        expect(selected()).toEqual(["2027-02-01"]);
+        focusDay("2027-02-27");
+        await press("Enter", "PageDown", "PageDown");
+        const before = focused()!;
+        await end(1, "2027-03-01");
+        expect(heading()).toHaveTextContent("April 2027");
+        expect(focused()).toBe(before);
+      });
+
+      it("a change from outside during a save: the saved day wins, and is on screen", async () => {
+        const { set, end, expectAt } = saving();
+        focusDay("2027-01-14");
+        await press("Enter");
+        await set("2027-05-20");
+        expectAt("January 2027", "2027-01-14");
+        await end(0);
+        expectAt("January 2027", "2027-01-14");
+        expect(selected()).toEqual(["2027-01-14"]);
+      });
+
+      it("a change from outside during a save that fails: its month shows after it", async () => {
+        const { set, end } = saving();
+        focusDay("2027-01-14");
+        await press("Enter");
+        await set("2027-05-20");
+        await end(0, new Error("offline"));
+        expect(heading()).toHaveTextContent("May 2027");
+        expect(selected()).toEqual(["2027-05-20"]);
+      });
+
+      it("a change from outside while nothing is pending, also to the day of an earlier pick", async () => {
         const { set, end } = saving();
         focusDay("2027-01-14");
         await press("Enter", "PageDown");
-        await set("2027-06-01");
-        expect(heading()).toHaveTextContent("June 2027");
         await end(0);
         await set("2027-07-01");
         expect(heading()).toHaveTextContent("July 2027");
-        // The day of an earlier pick, once nothing is pending.
         await set("2027-01-14");
         expect(heading()).toHaveTextContent("January 2027");
+      });
+
+      it("a save that never ends: the user can go on and pick", async () => {
+        const { set, expectAt } = saving();
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown", "Enter");
+        await set("2027-05-20");
+        await press("PageDown", "ArrowRight", "Enter");
+        expectAt("March 2027", "2027-03-15");
+        expect(selected()).toEqual(["2027-03-15"]);
+        expectPending(root());
       });
 
       it("an application that sets the value first and takes it back after a failure", async () => {

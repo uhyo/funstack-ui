@@ -7,20 +7,15 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(Date.UTC(2027, i)),
 );
 
-// The `name` posts the day as an ISO string. The month is controlled, so that the native selects
-// and the Calendar move it together.
+// The `name` posts the day as an ISO string. The month is controlled, so that the native controls
+// and the Calendar move it together. They are outside the form, whose reset would change them, and so
+// is the <output>.
 export function CalendarForm() {
   const [month, setMonth] = useState("2027-03");
   const [posted, setPosted] = useState<string | null>(null);
   const [year, number] = month.split("-") as [string, string];
   return (
-    <form
-      className="demo-stack"
-      action={async (formData) => {
-        await fakeSave("the start date");
-        setPosted(JSON.stringify(formData.get("start")));
-      }}
-    >
+    <div className="demo-stack">
       <div className="demo-row">
         <select
           className="demo-button"
@@ -48,28 +43,36 @@ export function CalendarForm() {
           }}
         />
       </div>
-      <Calendar.Root
-        className="demo-calendar"
-        locale="en-GB"
-        name="start"
-        defaultValue="2027-03-01"
-        month={month}
-        onMonthChange={(next) => setMonth(next.toString())}
+      <form
+        className="demo-stack"
+        action={async (formData) => {
+          await fakeSave("the start date");
+          setPosted(JSON.stringify(formData.get("start")));
+        }}
       >
-        <Calendar.Heading className="demo-calendar-heading" />
-        <Calendar.Grid className="demo-calendar-grid" />
-      </Calendar.Root>
-      <div className="demo-row">
-        <button type="submit" className="demo-button demo-primary">
-          Save
-        </button>
-        <button type="reset" className="demo-button">
-          Reset
-        </button>
-      </div>
+        <Calendar.Root
+          className="demo-calendar"
+          locale="en-GB"
+          name="start"
+          defaultValue="2027-03-01"
+          month={month}
+          onMonthChange={(next) => setMonth(next.toString())}
+        >
+          <Calendar.Heading className="demo-calendar-heading" />
+          <Calendar.Grid className="demo-calendar-grid" />
+        </Calendar.Root>
+        <div className="demo-row">
+          <button type="submit" className="demo-button demo-primary">
+            Save
+          </button>
+          <button type="reset" className="demo-button">
+            Reset
+          </button>
+        </div>
+      </form>
       <output className="demo-readout">
         posted: <code>{posted ?? "(nothing yet)"}</code>
       </output>
-    </form>
+    </div>
   );
 }

@@ -361,21 +361,25 @@ export function CalendarRoot({
     if (wanted !== null && month !== null && monthOf(wanted) !== month) focus.drop();
   }, [focus, request, month]);
 
-  // The month follows a value that changed from outside (a typed date, a form reset), not the
-  // user's own picks, whose saves may end after the user has gone on to another month. All of them
-  // since nothing was pending: a controlled value can go through each. And the value before each,
-  // which an application sets again when a save fails.
-  const [picked] = useState(() => new Set<string | null>());
-  const followed = useRef(committed);
+  // The month follows a value that changed from outside (a typed date, a form reset). Not while an
+  // action is pending: a controlled value then goes through what the saves of older picks gave.
+  // When nothing is pending, the value's month shows, unless the user has gone to another one
+  // since the pick.
+  /** The value the month has followed; `undefined`: whatever comes (a form reset). */
+  const followed = useRef<string | null | undefined>(committed);
+  const monthBefore = useRef(month);
+  const userMoved = useRef(false);
   useLayoutEffect(() => {
-    if (followed.current !== committed) {
+    if (pending) {
+      if (month !== monthBefore.current) userMoved.current = true;
+    } else {
+      const stay = userMoved.current || followed.current === committed;
+      userMoved.current = false;
       followed.current = committed;
-      if (committed !== null && !picked.has(committed)) {
-        // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
-        changeMonth(monthOf(committed), undefined, "platform");
-      }
+      // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
+      if (!stay && committed !== null) changeMonth(monthOf(committed), undefined, "platform");
     }
-    if (!pending) picked.clear();
+    monthBefore.current = month;
   });
 
   // --- Picks and keys (calendar.md 4, 5) -----------------------------------------------------
@@ -383,7 +387,6 @@ export function CalendarRoot({
   const editable = !disabled && !readOnly;
   const pick = (date: string, event: Event): void => {
     if (!editable || optimistic === date) return;
-    picked.add(committed).add(date);
     value.dispatch(date, detailsOf(event, "activate"));
   };
 
@@ -457,8 +460,9 @@ export function CalendarRoot({
   useFormReset(formElement, (event) => {
     const from = intendedValue(value.latestInFlight, optimistic);
     if (resetTarget === from && value.latestInFlight() === null) return;
-    // Not a pick, also when the user had picked that day before.
-    picked.delete(resetTarget);
+    // The user asked for it after the moves: its month shows.
+    followed.current = undefined;
+    userMoved.current = false;
     value.dispatch(resetTarget, detailsOf(event, "platform"));
   });
 

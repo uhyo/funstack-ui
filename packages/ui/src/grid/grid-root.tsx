@@ -18,7 +18,8 @@ import {
 import { useMultipleSelection } from "../internal/action/use-multiple-selection.js";
 import { announce } from "../internal/announce.js";
 import { anchorAt, rangeGesture, selectAllPatch } from "../internal/collection/range-selection.js";
-import { elementsWithin, textOutsidePopups } from "../internal/popup-boundary.js";
+import { isOnInteractive } from "../internal/interactive-content.js";
+import { textOutsidePopups } from "../internal/popup-boundary.js";
 import type { RangeAnchor } from "../internal/collection/range-selection.js";
 import {
   STATUS_ROW_ATTRIBUTE,
@@ -302,23 +303,14 @@ function useSortProp(sort: GridSort | null | undefined): GridSort | null | undef
   );
 }
 
-/** What interactive content looks like to a row click (grid.md 4: it does not pick). */
-const INTERACTIVE =
-  'a[href], area[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"]';
-
 /** What names a column for `announceSort`: its header's text, a popup's in it left out. */
 function columnLabel(header: HTMLElement | undefined): string {
   return header === undefined ? "" : textOutsidePopups(header).trim();
 }
 
-/** `event` started on interactive content inside `row`. */
-function isOnInteractive(event: MouseEvent, row: HTMLElement): boolean {
-  return elementsWithin(row, event)?.some((element) => element.matches(INTERACTIVE)) === true;
-}
-
 /** The click started on interactive content inside `row`, or ends a text selection there. */
 function clickIsForContent(event: MouseEvent, row: HTMLElement): boolean {
-  if (isOnInteractive(event, row)) return true;
+  if (isOnInteractive(row, event)) return true;
   const selection = row.ownerDocument.getSelection();
   return selection !== null && !selection.isCollapsed && selection.containsNode(row, true);
 }
@@ -548,7 +540,7 @@ export function GridRoot(publicProps: GridRootProps) {
   const rowMouseDown = (_value: string, event: MouseEvent, row: HTMLElement): void => {
     pressFocus.current = null;
     if (!event.shiftKey || event.button !== 0 || selectionMode === "none") return;
-    if (isOnInteractive(event, row)) return;
+    if (isOnInteractive(row, event)) return;
     if (multiple) pressFocus.current = focusedRow(event);
     // No text selection from the focused cell to here; focus moves as a plain press would.
     event.preventDefault();

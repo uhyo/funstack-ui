@@ -28320,3 +28320,14 @@ and `packages/ui/src/internal/date/`.
 - **Replaces the `date!` of "Calendar, the docs"**: the examples say `date && save(date.toString())`, or
   `date?.toString() ?? null` where a form reset to no day is saved too (`calendar.md` 1, 3 and 4, `dates.md` 18.3).
 - **Written down** (`calendar.md` 10): no `aria-busy` on the Grid in the server HTML of a month that loads.
+
+## 2027-01-01: Calendar, the month waits for the saves (#356, review)
+
+- **Replaces the record of picks of "three fixes from the review"** (`calendar.md` 2). A record cannot know a day that
+  the server corrected: the first save returned 18 January for the 16th, and the month left the pick of February that
+  was still being saved. Now nothing is followed while an action is pending, and after it only if the user has not gone
+  to another month. Two facts instead of a list, and the saved day is on screen after an outside change during a save.
+- **Interactive content in a day** (`calendar.md` 4): a click on it picked the day. The rule of a Grid's row is now
+  shared (`internal/interactive-content.ts`).
+- **Docs**: a live example of a month that fails to load, and the month controls of the form example are outside the
+  form (the reset of a form sets a native select to its first option).

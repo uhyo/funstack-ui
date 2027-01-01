@@ -7,6 +7,7 @@ import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { CalendarBooking } from "../examples/CalendarBooking.js";
 import { CalendarDueDate } from "../examples/CalendarDueDate.js";
 import { CalendarForm } from "../examples/CalendarForm.js";
+import { CalendarLoadError } from "../examples/CalendarLoadError.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function CalendarPage() {
@@ -95,8 +96,9 @@ export function CalendarPage() {
         the <code>month</code>.
       </p>
       <p>
-        If you change <code>value</code> to a day of another month, the Calendar shows that month. A
-        day that the user picked does not move the month when its save ends.
+        If you change <code>value</code> to a day of another month, the Calendar shows that month.
+        While a save is pending, it waits for the end of the save. If the user has gone to another
+        month in the meantime, the Calendar stays there.
       </p>
       <h4 id="today">Today</h4>
       <p>
@@ -131,10 +133,31 @@ export function CalendarPage() {
           <code>{"fallback={<Calendar.Days busy>{(date) => …}</Calendar.Days>}"}</code>.
         </li>
         <li>
-          <strong>If a load fails</strong>, the error goes to the nearest Error Boundary. Put one
-          around your component inside the Month, and give it{" "}
-          <code>{"key={month.toString()}"}</code>. The user can then go on to another month. If it
-          has a Retry button, the focus moves from the button to the days that load.
+          <strong>If a load fails</strong>, the error goes to the nearest Error Boundary. See the
+          next section.
+        </li>
+      </ul>
+      <h4 id="load-errors">If a load fails</h4>
+      <p>
+        Put an Error Boundary around your component inside the Month. In this example, the first
+        load of every month but January fails.
+      </p>
+      <Example file="CalendarLoadError.tsx" css="calendar.css">
+        <CalendarLoadError />
+      </Example>
+      <ul>
+        <li>
+          <strong>The boundary shows a table row</strong>, because it is inside a{" "}
+          <code>{"<tbody>"}</code>.
+        </li>
+        <li>
+          <strong>Retry removes the promise of the month</strong> from your cache. Otherwise{" "}
+          <code>use()</code> throws the same error again. The focus moves from the button to the
+          days that load.
+        </li>
+        <li>
+          <strong>Each month has its own boundary</strong>, through the <code>key</code>. The user
+          can go on to another month.
         </li>
       </ul>
       <Callout title="Your days are not checked against the data">
@@ -570,6 +593,16 @@ export function CalendarPage() {
         <li>
           <strong>A form reset</strong> is one dispatch with <code>{'reason: "platform"'}</code>. An
           uncontrolled Calendar returns to the latest <code>defaultValue</code> and shows its month.
+        </li>
+        <li>
+          <strong>After a successful save</strong>, React resets the form, so the example goes back
+          to 1 March. To keep the saved day, pass it as the new <code>defaultValue</code>, or use a
+          controlled <code>value</code>.
+        </li>
+        <li>
+          <strong>Put your month controls outside the form</strong>, as in the example. A form reset
+          also changes a native <code>{"<select>"}</code> to its first option, and does not tell
+          your state.
         </li>
         <li>
           <strong>A month and a year menu</strong> are your own controls. Control the{" "}

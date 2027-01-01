@@ -18,7 +18,8 @@ Branch `dev/356`, 2027-01-01. Code: `packages/ui/src/calendar/`, `packages/ui/sr
   boundary that is reset and suspends again keeps its old row in the document, `display: none`, until the
   content is there; the browser takes the focus away at the next frame. Chromium and the others differ in whether
   `focusout` is sent for an element that goes, so a `focusout` to nothing is judged in a microtask.
-- `picked` in the Root is a set: one save at a time, so a controlled value can go through each pick.
+- The month follows the value only when nothing is pending (`followed`, `userMoved` in the Root). A list of
+  the picks was tried first; a day that the server corrects is in no list.
 
 ## Testing
 
