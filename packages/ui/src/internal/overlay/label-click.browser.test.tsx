@@ -30,7 +30,7 @@ async function open(control: string) {
 const quiet = () => quietPeriod(150, "the forwarded click opens or closes the popup");
 
 describe("Combobox with openOnClick", () => {
-  function setup() {
+  function setup(first?: ReactNode) {
     render(
       <label>
         <span data-testid="text">Fruit</span>
@@ -39,6 +39,7 @@ describe("Combobox with openOnClick", () => {
           openChangeAction={(next) => ask(next)}
           valueChangeAction={(next) => pick(next)}
         >
+          {first}
           <Combobox.Input data-testid="input" />
           <Combobox.Popup data-testid="popup">
             <Combobox.List>
@@ -51,6 +52,20 @@ describe("Combobox with openOnClick", () => {
       </label>,
     );
   }
+
+  it.each([
+    ["Clear", <Combobox.Clear key="1" aria-label="Clear" />],
+    ["Trigger", <Combobox.Trigger key="2" aria-label="Show all" />],
+  ])("a %s before the Input: a pick is not cleared, and nothing opens", async (_part, first) => {
+    setup(first);
+    await open("input");
+    await user.click(el("apple"));
+    await quiet();
+    expect(pick.mock.calls).toEqual([["apple"]]);
+    expect(el("input")).toHaveValue("Apple");
+    expect(asked()).toEqual([true, false]);
+    expect(isOpen()).toBe(false);
+  });
 
   it("stays closed after a pick, and the next click opens it", async () => {
     setup();

@@ -489,10 +489,10 @@ describes already.
 #### 3.9.2.5 A click in the popup that a `<label>` forwards to the Trigger
 
 A `<label>` around a whole component is also around its popup, and the browser forwards a click on text in it
-to the label's control. If that is the component's Trigger (the Input of a Combobox), the user has
-not clicked it: **the forwarded click is stopped**, in both modes, before the browser acts on it and before any
+to the label's control. If that is the component's Trigger (the Input of a Combobox) or another control of it (a
+`Combobox.Clear`, `Combobox.Trigger` or `Combobox.ChipRemove` before the Input), the user has not clicked it: **the forwarded click is stopped**, in both modes, before the browser acts on it and before any
 listener of the Trigger hears it. Otherwise it would close a Popover, a NavigationMenu panel or a MultiSelect
-listbox, and open a Combobox or a JS-free Dialog again that the same press has just closed.
+listbox, clear the value of a Combobox that was just picked, and open a Combobox or a JS-free Dialog again that the same press has just closed.
 
 - One helper, `stopLabelClicks` (`internal/overlay/label-click.ts`), attached with the popup element by the shared popup
   hook and by the Dialog Popup. It listens on the window for the next click in the task, on the Trigger, after the listeners
@@ -502,7 +502,7 @@ listbox, and open a Combobox or a JS-free Dialog again that the same press has j
   on a group's name (focus leaves it). Before hydration the browser forwards the click.
 - The docs advise against a `<label>` around a whole component with a popup, and name its Label part: this rule repairs the
   click, not the focus.
-- A label's control other than the Trigger (a checkbox of the app before the component) gets its click: that is the platform's.
+- A label's control that is not the component's (a checkbox of the app before the component) gets its click: that is the platform's.
 
 ### 3.9.3 Uncontrolled: what a fact does
 

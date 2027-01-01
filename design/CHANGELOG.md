@@ -28764,3 +28764,9 @@ change may be saved.
 
 `overlay-open-state.md` 3.9.2.5, asked for by arch-329 in the review of that section. The Combobox and MultiSelect pages say it
 at their Label part.
+
+## A `<label>` whose control is another part of the Combobox (2027-01-01, #361)
+
+`overlay-open-state.md` 3.9.2.5. Found by rev-329-2, measured in Chromium and Firefox: with `Combobox.Clear` before the Input inside
+the `<label>`, `valueChangeAction` was called with the option and then with `null`. The parts tell the helper that they belong to the
+popup (`belongsToPopup`).
