@@ -4660,6 +4660,10 @@ result-count announcement through `ariaNotify`). Rules:
 - Calendar adds two **static** strings, `"Previous month"` and `"Next month"` (the default
   `aria-label`s of `Calendar.Previous` and `Calendar.Next`), overridden through `aria-label` /
   `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5).
+- DatePicker adds one **static** string, `"Choose date"` (the default `aria-label` of
+  `DatePicker.Trigger`), overridden through `aria-label` / `aria-labelledby`. DateField adds
+  none: its format message is the browser's and its announcement is `Intl`'s
+  (`design/components/date-field.md` 5, 6).
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,

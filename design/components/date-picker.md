@@ -1,0 +1,153 @@
+# DatePicker
+
+Status: **proposed** (#356). The third date component: a `DateField`, a button and a `Calendar`
+in a popover. It adds no date rule of its own; it joins `design/components/date-field.md`,
+`calendar.md` and `popover.md`, on the shared rules of `design/dates.md` (conventions 18).
+
+Inputs: those three designs, `design/components/combobox.md` (an input with a popup and one
+value), `design/overlay-open-state.md` (3.9), the WAI-ARIA APG date picker dialog example.
+
+A "section N" below is a section of this document; "18.x" is `design/dates.md`.
+
+## Decisions at a glance
+
+1. **The Calendar's parts are used as they are.** `DatePicker.Calendar` is a `Calendar.Root`
+   that takes its value, its action and its limits from the picker; inside it the application
+   writes `Calendar.Heading`, `Calendar.Grid` and the rest, availability that loads included.
+2. **One value, one action.** A day typed in the field and a day picked in the calendar are the
+   same request, `valueChangeAction` on `DatePicker.Root`.
+3. **A pick closes the popup at once** and the save goes on, as a Select's or a Combobox's pick.
+4. **The popup is a non-modal dialog in a popover**, opened by a button that is a Tab stop.
+5. **A range** is two inputs and one calendar (section 5). It ships after the single day.
+
+## 1. Anatomy
+
+```tsx
+import { DatePicker } from "@funstack/ui/date-picker";
+import { Calendar } from "@funstack/ui/calendar";
+
+<DatePicker.Root name="due" defaultValue="2026-09-05" valueChangeAction={(date) => saveDue(date?.toString() ?? null)}>
+  <DatePicker.Label>Due date</DatePicker.Label>
+  <DatePicker.Input />
+  <DatePicker.Trigger>📅</DatePicker.Trigger>
+  <DatePicker.Format />
+  <DatePicker.Popup>
+    <DatePicker.Calendar>
+      <Calendar.Previous>‹</Calendar.Previous>
+      <Calendar.Heading />
+      <Calendar.Next>›</Calendar.Next>
+      <Calendar.Grid />
+    </DatePicker.Calendar>
+  </DatePicker.Popup>
+</DatePicker.Root>
+```
+
+| Part | Element | Notes |
+| --- | --- | --- |
+| `Root` | `div` | Owns the value (as `DateField.Root`) and the open state (as `Popover.Root`). Takes every prop of `DateField.Root`, and `weekStartsOn`, `open` / `defaultOpen` / `openChangeAction`, `closeOnPick`. |
+| `Label`, `Input`, `Format`, `Value` | as `DateField`'s | The same parts under the picker's name. |
+| `Trigger` | `button` | Opens and closes the popup. A Tab stop. Default `aria-label`: `"Choose date"` (conventions 11), replaced by the consumer's. `data-open`, `data-pending`, `data-disabled`. |
+| `Popup` | `div popover="auto"` | `role="dialog"`, named by the Label. Anchored to the Root; `side`, `align`, `transition` and content mounting as `Popover.Popup`. |
+| `Calendar` | `Calendar.Root`'s `div` | A Calendar wired to the picker: `value`, `valueChangeAction`, `min`, `max`, `today`, `locale`, `weekStartsOn`, `disabled`, `readOnly`. It takes `month` / `defaultMonth` / `onMonthChange` and nothing else of its own. |
+
+The emoji in the example is the application's content; the library renders no icon.
+
+## 2. What happens
+
+| The user | Result |
+| --- | --- |
+| Types a date and leaves the field | `date-field.md` 3: the date is requested, or the text stays as an unsaved draft |
+| Presses the Trigger (or Alt+ArrowDown in the input) | An open draft is committed first (the blur does it). The popup opens; the calendar shows the month of the shown value, else of today; focus goes to the entry day (`calendar.md` 5) |
+| Picks a day | `valueChangeAction(next, details)` is requested. At once: the input shows the day, the popup closes, focus returns to the Trigger. `data-pending` on the Root, the Input and the Trigger until the action settles |
+| The action rejects | The input returns to the saved date and the error is reported (conventions 2.4). The popup does not open again |
+| Escape, a click outside | The popup closes (a fact, 3.9). Nothing is requested for the value |
+| Picks the day that is the value | The popup closes; nothing is requested |
+
+- **Open state** is an overlay's (3.9): the Trigger and the pick ask, a dismissal is told.
+  `openChangeAction` is the one callback.
+- **`closeOnPick={false}`** keeps the popup open: the day shows selected and pending in the
+  calendar, as in an inline Calendar.
+- **A draft that is not a date** when the popup opens stays in the field; the calendar shows
+  the saved value. A pick replaces the draft.
+- **The field and the calendar never show two values**: both render the Root's optimistic
+  value.
+- **Typing while the popup is open** does not happen: focus is in the popup, and a press on
+  the input is a click outside.
+- **Availability that loads**: `Calendar.Month` inside `DatePicker.Calendar`, unchanged. A
+  typed date is checked by `min` / `max`, by a Field's `validate` and by the action; the
+  library does not know the days a month that is not shown would disable.
+- **Before hydration** the field works as a DateField. The Trigger opens the popup as a
+  Popover's does (popover.md 2.4); its calendar takes no pick until it has hydrated.
+- **`disabled` / `readOnly`**: the Trigger is disabled.
+
+## 3. Focus, keys, ARIA
+
+- Trigger: `aria-haspopup="dialog"`; the popup's state is the platform's (a `popovertarget`
+  invoker, conventions 3.2).
+- Input: Alt+ArrowDown opens the popup. The plain arrow keys stay the caret's.
+- Popup: focus moves to the Calendar's Grid, which hands it to the entry day. Tab moves through
+  the calendar's controls and leaves the popup, as in a Popover (no trap). On close focus
+  returns to the Trigger.
+- In the popup the keys are the Calendar's.
+
+## 4. Forms and Field
+
+The Input is the control, as a DateField's: the hidden `<input type="date">` posts the ISO date
+and carries the validity. A pick writes it at once, so a submission right after a pick posts the
+picked day.
+
+## 5. A range
+
+```tsx
+<DatePicker.Root
+  selectionMode="range"
+  startName="from" endName="to"
+  defaultValue={{ start: "2027-01-10", end: "2027-01-14" }}
+  valueChangeAction={(range) => saveStay(range && { from: range.start.toString(), to: range.end.toString() })}
+>
+  <DatePicker.Label>Stay</DatePicker.Label>
+  <DatePicker.Input range="start" aria-label="First night" />
+  <DatePicker.Input range="end" aria-label="Last night" />
+  <DatePicker.Trigger />
+  <DatePicker.Popup>
+    <DatePicker.Calendar>
+      <Calendar.Heading />
+      <Calendar.Grid />
+      <Calendar.Grid offset={1} />
+    </DatePicker.Calendar>
+  </DatePicker.Popup>
+</DatePicker.Root>
+```
+
+The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form works on
+`DateField.Root` without a calendar.
+
+- **Two inputs, each a DateField input** with its own draft and its own hidden
+  `<input type="date">` (`startName`, `endName`). The Root is `role="group"`, named by the
+  Label.
+- **One request for the pair.** A commit of either input requests `{ start, end }` when both
+  hold a date, the pair is valid and it differs from the value; both empty requests `null`.
+  One date alone is an unsaved draft and nothing is requested.
+- **The order is the platform's check**: the hidden end input's `min` is the start (or `min`,
+  if that is later), so an end before the start is `rangeUnderflow` with the browser's message.
+  While one input holds a date, the other's hidden input is `required`. The library ships no
+  string for either.
+- **In the calendar**: the first pick is the anchor. The start input shows it and the end
+  input is empty, both as drafts. The second pick requests the pair and closes the popup.
+- **Escape** closes the popup and drops the anchor: the inputs show the saved range again.
+- **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
+  the calendar opens with.
+
+## 6. Not in the first version
+
+- The range (section 5), after the single day.
+- Presets ("next week"), a time, a native picker on touch (18.8).
+- Typing while the popup is open; a calendar that follows the draft.
+
+## 7. To verify at implementation
+
+- Focus on open and on close in the three engines, with `closeOnPick` on and off.
+- Alt+ArrowDown in the input on macOS (Option+Down moves the caret to the end of a field
+  there).
+- A pick followed at once by the form's submission posts the picked day.
+- A screen reader: the Trigger's name, the dialog's name, the day that takes focus.

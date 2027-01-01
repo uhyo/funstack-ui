@@ -28038,3 +28038,15 @@ Changed: `components/calendar.md` and `dates.md` (status). New: `components/date
 - **From the parser prototype** (`memo/architect/356-date-parser.mjs`): year first means month then day in every locale;
   a month is also the first letters of exactly one month name; a year-last text in a year-first locale is refused.
 - Nothing of DateField is built.
+
+## 2027-01-01: DatePicker and the range fields proposed (#356)
+
+New: `components/date-picker.md`. Changed: conventions 11 (one string), `components/date-field.md` 9.
+
+- **DatePicker** joins DateField, Popover and Calendar: `DatePicker.Calendar` is a `Calendar.Root` wired to the picker and
+  the Calendar's parts are used inside it as they are. One value and one `valueChangeAction`; a pick closes the popup at
+  once and the save goes on.
+- **A range** is two inputs with one request for the pair; the order of the two and a missing half are the hidden
+  inputs' native validity (`min`, `required`), so no string is shipped.
+- When it is built, `DatePicker.Root` joins the owners of an overlay's open state (overlay-open-state.md 3.9).
+- Nothing is built or prototyped for this document.

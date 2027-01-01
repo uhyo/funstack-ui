@@ -236,7 +236,7 @@ mount the library reads text that differs from the formatted value as a draft an
 - A date without a year (`9/5`), words (`tomorrow`), month names of another language than the
   locale's.
 - Stepping with the arrow keys; segments.
-- A range: two DateFields and the rules of `calendar.md` 6, designed with DatePicker.
+- A range: two inputs in one Root (`date-picker.md` 5), after the single day.
 
 ## 10. To verify at implementation
 
