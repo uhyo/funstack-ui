@@ -8,7 +8,7 @@ import { use } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import { axNodeOf } from "../__tests__/ax-tree.js";
 import { axeViolations } from "../__tests__/axe.js";
 import {
@@ -101,6 +101,9 @@ function mount(ui: ReactNode): HTMLElement {
   return container;
 }
 
+/** `expect.poll` with time for a machine that runs other suites as well. */
+const eventually = <T,>(read: () => T) => expect.poll(read, { timeout: 10_000 });
+
 const grid = () => document.querySelector("table")!;
 const isBusy = () => grid().hasAttribute("aria-busy");
 const shownBodies = () =>
@@ -128,7 +131,7 @@ async function frames(body: () => Promise<void>, until: () => boolean): Promise<
   };
   tick();
   await body();
-  await expect.poll(until, { timeout: 5000 }).toBe(true);
+  await eventually(until).toBe(true);
   await nextFrame();
   await nextFrame();
   on = false;
@@ -144,7 +147,12 @@ const FEB_BUSY = "1 February 2027 February busy @ Wednesday, February 10, 2027";
 
 async function started(ui: ReactNode): Promise<void> {
   mount(ui);
-  await expect.poll(() => document.querySelector("table") !== null && !isBusy()).toBe(true);
+  await enterGrid();
+}
+
+/** Waits for the first month, then tabs into its days. */
+async function enterGrid(): Promise<void> {
+  await eventually(() => document.querySelector("table") !== null && !isBusy()).toBe(true);
   for (let i = 0; i < 3 && !grid().contains(document.activeElement); i++) await user.tab();
   expect(look()).toBe(JAN);
 }
@@ -167,17 +175,28 @@ describe("Calendar in the browser", () => {
     }
   });
 
+  // React holds the reveal of a Suspense fallback for 300 ms after it showed: the busy days are
+  // not one. Timed in CI only, where nothing else runs on the machine.
   it(
     "a month that loads: busy, then loaded as soon as its data is there",
     { retry: 2 },
     async () => {
-      const data = monthData(250);
-      await started(<App data={data} />);
-      const seen = await frames(() => user.keyboard("{PageDown}"), shows("February 2027"));
-      const done = performance.now();
+      const data = monthData(null);
+      mount(<App data={data} />);
+      await eventually(() => data.asked().length).toBe(1);
+      data.open("2027-01");
+      await enterGrid();
+      const seen = await frames(
+        async () => {
+          await user.keyboard("{PageDown}");
+          await eventually(look).toBe(FEB_BUSY);
+          data.open("2027-02");
+        },
+        () => look() === FEB,
+      );
+      const took = performance.now() - data.loadedAt.get("2027-02")!;
       expect(seen.filter((frame) => frame !== JAN)).toEqual([FEB_BUSY, FEB]);
-      // React holds the reveal of a Suspense fallback for 300 ms: the busy days are not one.
-      expect(done - data.loadedAt.get("2027-02")!).toBeLessThan(250);
+      if (inject("strictInputTiming")) expect(took).toBeLessThan(250);
     },
   );
 
@@ -189,14 +208,14 @@ describe("Calendar in the browser", () => {
         <button>After</button>
       </>,
     );
-    await expect.poll(() => data.asked().length).toBe(1);
+    await eventually(() => data.asked().length).toBe(1);
     data.open("2027-01");
-    await expect.poll(isBusy).toBe(false);
+    await eventually(isBusy).toBe(false);
     await user.tab();
     await user.tab();
     await user.tab();
     await user.keyboard("{PageDown}");
-    await expect.poll(look).toBe(FEB_BUSY);
+    await eventually(look).toBe(FEB_BUSY);
     const hidden = document.querySelector<HTMLElement>("tbody[hidden]")!;
     expect(hidden).toHaveTextContent("31");
     expect(getComputedStyle(hidden).display).toBe("none");
@@ -207,7 +226,7 @@ describe("Calendar in the browser", () => {
     await user.tab({ shift: true });
     expect(look()).toBe(FEB_BUSY);
     data.open("2027-02");
-    await expect.poll(look).toBe(FEB);
+    await eventually(look).toBe(FEB);
   });
 
   describe("streaming (calendar.md 3.1, 10)", () => {
@@ -275,28 +294,28 @@ describe("Calendar in the browser", () => {
       expect(busy).toHaveLength(31);
       expect(shownBodies()).toHaveLength(1);
       await finish();
-      await expect.poll(() => document.querySelectorAll("td[data-busy]").length).toBe(0);
+      await eventually(() => document.querySelectorAll("td[data-busy]").length).toBe(0);
       expect(document.querySelectorAll("tbody td[tabindex]")).toHaveLength(31);
       expect(document.querySelector('td[aria-label="Tuesday, January 12, 2027"]')).toHaveAttribute(
         "aria-disabled",
         "true",
       );
-      await expect.poll(isBusy).toBe(false);
+      await eventually(isBusy).toBe(false);
       await user.tab();
       await user.tab();
       await user.tab();
       expect(look()).toBe(JAN);
       await user.keyboard("{PageDown}");
-      await expect.poll(look).toBe(FEB);
+      await eventually(look).toBe(FEB);
       expect(errors).toEqual([]);
     });
 
     it("three PageDowns while the first month is still streaming", async () => {
       const client = monthData(200);
       const { errors, finish } = await streamed(client);
-      await expect
-        .poll(() => Object.keys(grid()).some((key) => key.startsWith("__react")))
-        .toBe(true);
+      await eventually(() => Object.keys(grid()).some((key) => key.startsWith("__react"))).toBe(
+        true,
+      );
       await nextFrame();
       await user.tab();
       await user.tab();
@@ -309,12 +328,12 @@ describe("Calendar in the browser", () => {
       let frame = requestAnimationFrame(tick);
       await user.keyboard("{PageDown}{PageDown}{PageDown}");
       await finish();
-      await expect.poll(shows("April 2027"), { timeout: 5000 }).toBe(true);
+      await eventually(shows("April 2027")).toBe(true);
       cancelAnimationFrame(frame);
       expect(lost).toEqual([]);
       expect(look()).toBe("1 April 2027 April @ Saturday, April 10, 2027");
       await user.keyboard("{PageUp}");
-      await expect.poll(shows("March 2027")).toBe(true);
+      await eventually(shows("March 2027")).toBe(true);
       expect(at()).toBe("Wednesday, March 10, 2027");
       expect(errors).toEqual([]);
     });
@@ -329,17 +348,17 @@ describe("Calendar in the browser", () => {
         </Dialog.Popup>
       </Dialog.Root>,
     );
-    await expect.poll(() => screen.queryByText("Choose")).not.toBeNull();
+    await eventually(() => screen.queryByText("Choose")).not.toBeNull();
     await user.click(screen.getByText("Choose"));
-    await expect.poll(() => document.querySelector("dialog")?.open).toBe(true);
-    await expect.poll(isBusy).toBe(false);
+    await eventually(() => document.querySelector("dialog")?.open).toBe(true);
+    await eventually(isBusy).toBe(false);
     for (let i = 0; i < 4 && !grid().contains(document.activeElement); i++) await user.tab();
     await user.keyboard("{PageDown}");
-    await expect.poll(look).toBe(FEB);
+    await eventually(look).toBe(FEB);
     await user.keyboard("{ArrowRight}{Enter}");
-    await expect.poll(() => document.activeElement?.getAttribute("aria-selected")).toBe("true");
+    await eventually(() => document.activeElement?.getAttribute("aria-selected")).toBe("true");
     await user.keyboard("{Escape}");
-    await expect.poll(() => document.querySelector("dialog")?.open ?? false).toBe(false);
+    await eventually(() => document.querySelector("dialog")?.open ?? false).toBe(false);
     expect(screen.getByText("Choose")).toHaveFocus();
   });
 
@@ -359,10 +378,10 @@ describe("Calendar in the browser", () => {
       }
     });
     await user.keyboard("{PageDown}");
-    await expect.poll(look).toBe(FEB);
+    await eventually(look).toBe(FEB);
     await viewTransitionFinished();
     await user.keyboard("{PageUp}");
-    await expect.poll(look).toBe(JAN);
+    await eventually(look).toBe(JAN);
     await viewTransitionFinished();
     expect(types).toEqual([
       ["fsui-calendar", "fsui-calendar-next"],
@@ -387,10 +406,10 @@ describe("Calendar in the browser", () => {
   it("no axe violation, loaded and busy; the day is a gridcell", async () => {
     const data = monthData(null);
     const container = mount(<App data={data} />);
-    await expect.poll(() => data.asked().length).toBe(1);
+    await eventually(() => data.asked().length).toBe(1);
     expect(await axeViolations(container)).toEqual([]);
     data.open("2027-01");
-    await expect.poll(isBusy).toBe(false);
+    await eventually(isBusy).toBe(false);
     expect(await axeViolations(container)).toEqual([]);
     if (browserName === "chromium") {
       const node = await axNodeOf(document.querySelector('td[aria-selected="true"]')!);
