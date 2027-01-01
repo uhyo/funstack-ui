@@ -28901,7 +28901,7 @@ Built as designed in the entry before, both directions. `internal/form/press-hol
 - **A settle** is per Field: those of the form show what they held in the commit of the result, before the focus, and hold
   nothing more during that press. Another form's result ends nothing, so an autosave elsewhere does not lose a click.
 - **A submission attempt** ends the press for the whole document. A Field without a `Field.Error` is not told attempts from a
-  script's check (2.5), so there an `invalid` event ends only a press that is released already, as in a click.
+  script's check (2.5), so there an `invalid` event ends only a press that is released already, as in a click. Now in 2.4.1.
 - **A pointer move without a button** counts for the pointer that went down: a mouse may hover while a finger is down.
 - **Two rows changed** that expected an error in the middle of a drag: `late-commit.browser.test.tsx` and
   `kept-panel.browser.test.tsx` (in a form, where a kept Panel's effects run on) now see it at the release.

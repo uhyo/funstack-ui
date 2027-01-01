@@ -392,6 +392,8 @@ measured in Chromium and Firefox with a press of 80 ms, and for a touch tap in C
   3.2 come once and in their order; server errors that arrive during a press are not held); a
   `keydown`; the window losing the focus or being hidden; a pointer event that reports no button
   down (a `pointerup` that never reached the page). There is no time limit: a slow press is a press.
+  In a Field without a `Field.Error`, which does not tell an attempt from a script's check (2.5),
+  an `invalid` event ends it only once the press is released, as in a click.
 - **At the end the newest state is shown**, in one urgent write (2.4). A change that was undone
   meanwhile shows nothing.
 - **A drag** holds it as long as it lasts: the error of the field that was left appears when a text
