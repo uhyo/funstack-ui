@@ -126,7 +126,7 @@ anatomy section says what the part renders there; this table fixes what the name
 | `Control` | The native form control a Field labels and describes (`input`, or `textarea` / `select` through `render`), inside a Field or alone (outside a `Field.Root` it is the plain control, nothing added). Any FUNSTACK form control inside a `Field.Root` plays the same role through `useFieldControl` (3.8). | `input` |
 | `Description` | Describes the owner through `aria-describedby`: a `p[id]` the owner (Dialog, AlertDialog, Drawer, Popover, Toast; a Field's control) references only while it is mounted (1.1.1; field-form.md 4.2). | `p` |
 | `Error` | The message for a Field's current constraint violation: `div[id]`, rendered only while an error is shown and referenced through `aria-describedby` while it is; no live region, no `role`. | `div` |
-| `Submit` | A form's submit button with the form channel's `data-pending` (`useFormStatus`). | `button[type=submit]` |
+| `Submit` | A form's submit button with the form's `data-pending` (2.7). | `button[type=submit]` |
 | `GroupLabel` | Names a `Group` (or a `RadioGroup` in Menu) through `aria-labelledby`, while it is mounted (1.1.1). Not `Label`, which names the component's owner. | `div` |
 | `Button` | A pure-trigger `button` with a bare `action` and its own `data-pending`. The general one is the single-element `Button` (`@funstack/ui/button`; `whilePending`, 2.5.1), which is also a Toolbar's command button: the Toolbar has no button part, and every library button-like part reads `ToolbarContext` so that a disabled one stays focusable there (3.6). | `button` |
 | `Image` | A picture the owner shows while it is available, mirrored as a load `status` (Avatar): an `<img alt="">` rendered from the server render on, unmounted once its source failed; the owner carries the name. Never an `onLoad` prop of the library's (react-dom's commit wait, `design/components/avatar.md` 5). | `img` |
@@ -1915,9 +1915,17 @@ are independent and the library does not couple them:
   as its own `pending`. `Form.Root` goes one step further while keeping both properties:
   it renders a function `action` **unwrapped** on the element and, after hydration, runs it
   itself from `onSubmit` (`preventDefault()` + its own `useTransition`); react-dom then skips its
-  own action run and its automatic reset but still starts the form's pending status, so
-  `useFormStatus` readers are unaffected, and the reset becomes `autoReset` (a settle with no
-  errors). A submitter with its own `formaction` and a string `action` stay on React's / the
+  own action run and its automatic reset but still starts the form's pending status, so the
+  app's own `useFormStatus` readers work, and the reset becomes `autoReset` (a settle with no
+  errors).
+- **A `Form.Root` is pending for its own submission** (item 5 of 2.3 for forms;
+  `design/components/field-form.md` 3.2). The Root, `Form.Submit`, `Form.Error` and the Fields
+  inside read the Form's pending, not `useFormStatus`. A submission is over when the action's
+  promise has settled if the result is the Form's own (the action returned it, or the Form has no
+  `errors` and no `error` prop), and when React commits the submission's transition if the
+  result is the parent's (`errors` / `error` props, `useActionState`). The second waits for every
+  pending action in the app, and so does the app's own `useFormStatus`: React holds both, and
+  the library does not end a form whose answer React has not shown. A submitter with its own `formaction` and a string `action` stay on React's / the
   browser's path.
 - **`Form.Root` ignores a duplicate submission by default** (`whilePending`, default `"ignore"`,
   2.5.1): a submit whose form data equals that of the newest submission, while that one is
@@ -1938,8 +1946,10 @@ are independent and the library does not couple them:
   function**, so the smallest dialog form has the guard, the error rule and `errors` without a
   `render` prop. With a string `action` or `method="dialog"` they render a plain `<form>`.
 - Field errors an action returns reach fields through `Form.Root errors`, keyed by field `name`
-  (`useActionState`'s result in the common case). The library never interprets an action's
-  return value, so a result is visible to Fields only through that prop.
+  (`useActionState`'s result in the common case), or as the action's return value: a
+  `FormActionResult`, `{ errors, error }`, which the Form then holds as its own state. It is the
+  one return value of an action prop that the library reads; a Form has no `details` to carry a
+  `reject()` or a message.
 - "Autosave on change" is `checkedChangeAction={saveSetting}` (a Server Function may be passed
   directly, section 2.2); "submit on change" is
   `checkedChangeAction={() => formRef.current?.requestSubmit()}`.
@@ -2424,8 +2434,10 @@ can bring the DOM back to either value by itself while a request is in flight. F
   `useSyncExternalStore`'s server snapshot. A platform dispatch on a `<select>` requires the
   **intended option to exist in the DOM**, so a value whose option is still loading is never
   "reconciled" to the fallback.
-- **The settle of a form submission** (the `useFormStatus` `true → false` edge) is a
-  form-channel event the library observes without owning: `Dialog.Form` closes on it;
+- **The settle of a form submission** on React's path (the `useFormStatus` `true → false` edge:
+  a plain form, a `formAction` submitter) is a
+  form-channel event the library observes without owning; a `Form.Root`'s own settle is the end of
+  its pending (2.7): `Dialog.Form` closes on it;
   `Form.Root` advances its settle generation, focuses the first errored field and applies
   `autoReset` on it.
 
