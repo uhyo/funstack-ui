@@ -4,6 +4,7 @@
 import { screen } from "@testing-library/react";
 import { startTransition, use, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal, useFormStatus } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveActEnvironment, onCleanup } from "../../__tests__/browser-helpers.js";
@@ -390,6 +391,46 @@ describe("the action settles while React renders data that has just loaded", () 
       () => screen.getByTestId("tags").textContent!,
     );
     expect(seen).toEqual(["abc", "bc", "c"]);
+  });
+
+  it("a plain form that is portalled out of a Form.Root is not pending for it", async () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    onCleanup(() => target.remove());
+    function Status() {
+      return <i data-testid="status">{useFormStatus().pending ? "pending" : "idle"}</i>;
+    }
+    function App({ save }: { save: () => Promise<void> }) {
+      return (
+        <Form.Root action={save}>
+          <Form.Submit>Save</Form.Submit>
+          <Status />
+          {createPortal(
+            <form action={() => {}}>
+              <Form.Submit>Inner</Form.Submit>
+            </form>,
+            target,
+          )}
+        </Form.Root>
+      );
+    }
+    const isPending = (name: string) => button(name).hasAttribute("data-pending");
+    const seen = await overlap(
+      () => {
+        // From its first submission on, React gives the form a status of its own.
+        button("Inner").click();
+        setTimeout(() => button("Save").click(), 10);
+      },
+      () => button("Save").click(),
+      App,
+      () =>
+        `Save ${isPending("Save")}, status ${screen.getByTestId("status").textContent}, Inner ${isPending("Inner")}`,
+    );
+    // The moment that this row is about.
+    expect(seen).toContain("Save true, status idle, Inner false");
+    expect(seen.filter((state) => state.startsWith("Save true") && state.endsWith("true"))).toEqual(
+      [],
+    );
   });
 });
 

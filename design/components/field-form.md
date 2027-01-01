@@ -514,7 +514,11 @@ form-channel `pending` of every `Field.Root` inside are one value, the Form's, p
 form context (`useFormPending`). The Form reads `useFormStatus` once, around its children, so a result
 that React commits with the end of the status is on screen in the same commit as the end of the
 pending. A part compares its own status object with the Form's: a plain `<form>` that is portalled
-out of a `Form.Root` has another one, and keeps its own status.
+out of a `Form.Root` has another one while one of the two is pending for React, and keeps its own
+status. The part remembers that it saw another one, because all idle forms share one object, and the
+Form can be pending while React's status for it is idle already: when the action settles while React
+renders data of an earlier transition (`internal-hooks.md` 3.4, "Patches"). Before its first submission
+a plain form has no status of its own in React, and its parts show the Form's.
 
 When a submission is over depends on whose the result is, and on nothing else:
 
@@ -525,7 +529,8 @@ When a submission is over depends on whose the result is, and on nothing else:
 | React's | a submitter with its own `formAction`; a submission React replays at hydration | when the form's status ends (`useFormStatus`) |
 
 "Has the prop" is about its presence, not its value: `errors={state.errors}` is the parent's result
-also while it is `undefined`. An action that returns **neither a promise nor a result** ends with the
+also while it is `undefined`, so `errors={undefined}` written out counts as having the prop: that is
+what it is on the first render. An action that returns **neither a promise nor a result** ends with the
 transition too, without the props as well: it may be a `useActionState` dispatch, whose work the
 Form cannot see.
 

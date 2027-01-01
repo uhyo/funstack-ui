@@ -28227,3 +28227,13 @@ Changed: `overlay-open-state.md` 3.9.5. Found by the developer while adding the 
 - The row for the second case is added (`open` to `false`, then `true`, the close rejects: nothing more is called and
   the popup stays open). The script's open has a row too: asked for when the close fails, and nothing
   is told.
+
+## 2027-01-01: #345, a portalled plain form while React's status is idle
+
+From arch-329's check. Changed: `components/field-form.md` 3.2.
+
+- All idle forms share one status object in react-dom, so comparing the objects is not enough by itself. The Form can be pending while its
+  status is idle: reproduced in Chromium and Firefox with an action that settles while React renders data of an earlier transition. A
+  `Form.Submit` in a plain form that is portalled out of the `Form.Root` then showed the Form's pending. A part now remembers that it saw
+  another object. Row: `use-patches.browser.test.tsx`.
+- Written down: `errors={undefined}` counts as having the prop.
