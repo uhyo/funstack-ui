@@ -235,8 +235,11 @@ describe("the error of a search in a Field", () => {
     await vi.waitFor(() => expect(posts).toEqual([["a"]]));
   });
 
-  // The error goes at the blur of the press, the button moves up, and the click lands elsewhere.
-  it.todo("a press on a submit button under the error posts the selection");
+  it("a press on a submit button under the error posts the selection", async () => {
+    const { posts } = await refusedSearch();
+    await userEvent.click(el("save"));
+    await vi.waitFor(() => expect(posts).toEqual([["a"]]));
+  });
 });
 
 describe("Enter in a closed listbox", () => {
@@ -313,6 +316,7 @@ it("a submission under an open listbox leaves its options filtered", async () =>
   const { form, posts } = setup("plain", { root: { ...APPLE, allowCustomValue: true } });
   await userEvent.fill(input(), "Ban");
   await vi.waitFor(() => expect(screen.queryByTestId("a")).toBeNull());
+  await vi.waitFor(() => expect(isOpen()).toBe(true));
   form.requestSubmit();
   await vi.waitFor(() => expect(posts).toEqual([["Ban"]]));
   await new Promise((resolve) => setTimeout(resolve, 60));

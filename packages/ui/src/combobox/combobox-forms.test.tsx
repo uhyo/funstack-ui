@@ -2,7 +2,7 @@
 // reconciliation, form reset, a Combobox inside a Field.
 // Split by topic from combobox.test.tsx, whose header lists what only the browser tests cover;
 // the harness is src/__tests__/combobox-harness.tsx.
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { StrictMode } from "react";
 import type { ReactNode } from "react";
@@ -524,6 +524,71 @@ describe("the text on screen and the form", () => {
     // The rollback: the label is back, and the value with it.
     expect([input().value, hidden()?.value]).toEqual(["France", "fr"]);
   });
+
+  renderBoth("clearing the text to search again", (mode) => {
+    it.each([false, true])(
+      "saves the pick only, not null on the way (allowCustomValue %s)",
+      async (allowCustomValue) => {
+        const user = setupUser();
+        const action = vi.fn<ValueAction>();
+        render(<ValueHarness mode={mode} action={action} root={{ ...FRANCE, allowCustomValue }} />);
+        await user.clear(input());
+        await flushTasks(2);
+        // The Trigger keeps the focus in the Input; so does a press on the list.
+        await user.click(screen.getByTestId("trigger"));
+        await flushTasks(2);
+        await typeText(user, "Jap");
+        await user.clear(input());
+        await typeText(user, "Jam");
+        await user.click(option("jm"));
+        await flushTasks(2);
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["jm"]);
+        expect(hidden()).toHaveValue("jm");
+      },
+    );
+
+    it("the window losing the focus is not leaving the field", async () => {
+      const user = setupUser();
+      const action = vi.fn<ValueAction>();
+      render(<ValueHarness mode={mode} action={action} root={FRANCE} />);
+      await user.clear(input());
+      // The document keeps its active element then.
+      fireEvent.blur(input());
+      await flushTasks(3);
+      expect(action).not.toHaveBeenCalled();
+    });
+  });
+
+  it("Clear and then the focus leaving: null once", async () => {
+    const user = setupUser();
+    const action = vi.fn<ValueAction>();
+    render(<ValueHarness mode="uncontrolled" action={action} root={FRANCE} />);
+    await user.click(screen.getByTestId("clear"));
+    await flushTasks(2);
+    await user.click(screen.getByTestId("elsewhere"));
+    await flushTasks(2);
+    expect(action.mock.calls.map(([next]) => next)).toEqual([null]);
+    expect(hidden()).toHaveValue("");
+  });
+
+  it.each(["x", ""])(
+    'a reset with "%s" on screen: the form is valid, and posts the default',
+    async (text) => {
+      const user = setupUser();
+      render(
+        <form data-testid="form">
+          <Harness root={FRANCE} />
+        </form>,
+      );
+      await user.clear(input());
+      if (text !== "") await typeText(user, text);
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+      await flushTasks(2);
+      expect(input()).toHaveValue("France");
+      expect(input().validity.valid).toBe(true);
+      expect(hidden()).toHaveValue("fr");
+    },
+  );
 
   it("a search typed before hydration refuses after the mount", async () => {
     await hydrateFromServer(<Harness root={FRANCE} />, {
