@@ -42,7 +42,7 @@ export interface DialogFormProps extends Omit<
   /**
    * React form action (`(formData) => unknown`, may be a Server Function). Passed to the form
    * unwrapped so React's progressive enhancement is kept; the dialog closes with the submitter's
-   * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in
+   * `value` as `returnValue` once the submission is over (see `closeOnSettle`): in
    * library mode through the Root (`openChangeAction(false)` awaited, view transition if set),
    * in JS-free mode with `close(value)`. The form is then a `Form.Root`: an action that throws or
    * rejects leaves the dialog open with its values and is reported to the nearest
@@ -56,16 +56,15 @@ export interface DialogFormProps extends Omit<
    */
   action?: string | ((formData: FormData) => unknown);
   /**
-   * With a function `action`: close the dialog once the action's transition settles without
-   * throwing and with no error in the form (pass them with
-   * `render={<Form.Root errors={state.errors} error={state.error} />}`): a
-   * settle whose `errors` has a non-empty entry (hidden stale ones included) or whose
-   * form-level `error` is not empty (the `autoReset` rule) keeps the dialog open; the Form
-   * focuses the first errored field or announces the form-level error.
+   * With a function `action`: close the dialog once the submission is over, if the action did not
+   * throw and the form has no error. A result with an error keeps it open: one that the action
+   * returned (`{ errors, error }`), or one that you pass with
+   * `render={<Form.Root errors={state.errors} error={state.error} />}`. A non-empty entry in
+   * `errors` counts also if it is hidden or stale (the `autoReset` rule). The Form focuses the first
+   * errored field or announces the form-level error.
    *
-   * Without `errors` and `error` the library never sees a result, so any settle that does not
-   * throw counts, including a `useActionState` result that reports errors: pass them as above,
-   * throw to keep the dialog open, or set `closeOnSettle={false}`
+   * An error that is in neither is not known to the library, and the dialog closes: return it, pass
+   * it, throw, or set `closeOnSettle={false}`
    * and close it yourself (a `Dialog.Close`, a submit button in a separate `method="dialog"`
    * form, or a controlled `open`). A `formMethod="dialog"` submitter inside this form cannot
    * close it: React prevents every submit of a form with a function `action` and runs the
@@ -104,8 +103,8 @@ export interface DialogFormProps extends Omit<
  * function `action`: a `Form.Root` (conventions 2.7) and a part that closes the dialog
  * once the action has settled, with the submitter's `value`, unless `closeOnSettle` is `false`,
  * the dialog was closed while the action ran, the action threw or rejected, or the result has an
- * error, a field one or a form-level one (`render={<Form.Root errors={...} error={...} />}`, the
- * recommended composition for validation).
+ * error, a field one or a form-level one (returned by the action, or passed with
+ * `render={<Form.Root errors={...} error={...} />}`).
  *
  * `DialogFormState.pending` is this form's own status, not folded into any control's `pending`
  * (conventions 2.7); with a function `action` the `Form.Root` also emits it as `data-pending`.
