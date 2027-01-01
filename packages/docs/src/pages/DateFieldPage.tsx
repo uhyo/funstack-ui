@@ -170,8 +170,9 @@ export function DateFieldPage() {
         <li>
           <strong>The error</strong> is the browser's own message for a wrong format, in the
           language of the browser, followed by the text of the Format. For example: "Please match
-          the requested format. day/month/year". For your own words, use the function{" "}
-          <code>children</code> of <a href="/components/field#props">Field.Error</a>.
+          the requested format: day/month/year". For your own words, use the function{" "}
+          <code>children</code> of <a href="/components/field#props">Field.Error</a>:{" "}
+          <code>validity.badInput</code> is <code>true</code> for such a text.
         </li>
         <li>
           <strong>A form is not submitted</strong> while the field holds such a text.

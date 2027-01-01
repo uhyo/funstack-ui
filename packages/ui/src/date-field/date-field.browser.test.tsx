@@ -19,12 +19,12 @@ import type { DateFieldRootProps } from "./index.js";
 const input = () => screen.getByTestId("input") as HTMLInputElement;
 const hidden = () => input().nextElementSibling as HTMLInputElement;
 
-/** What the engine says for a text that does not match its format. */
+/** What the engine says for a text that does not match its format, without its full stop. */
 function engineMessage(): string {
   const probe = document.createElement("input");
   probe.pattern = "a";
   probe.value = "b";
-  return probe.validationMessage;
+  return probe.validationMessage.replace(/\.$/, "");
 }
 
 function Due(props: Partial<DateFieldRootProps>) {
@@ -48,7 +48,7 @@ describe("DateField in an engine", () => {
     await write("31/2/2027");
     await user.tab();
     expect(engineMessage()).not.toBe("");
-    expect(hidden().validationMessage).toBe(`${engineMessage()} day/month/year`);
+    expect(hidden().validationMessage).toBe(`${engineMessage()}: day/month/year`);
     expect(input().validationMessage).toBe(hidden().validationMessage);
     expect(input().matches(":user-invalid")).toBe(true);
     expect(input().value).toBe("31/2/2027");
@@ -78,6 +78,33 @@ describe("DateField in an engine", () => {
     expect(reported.mock.results.map(({ value }) => value)).toEqual([true, true]);
   });
 
+  // Without `ownMessage` the Field emptied the slot, and the form posted "" under the text.
+  it.each([false, true])(
+    "in a Field (required: %s): never submitted without the day",
+    async (required) => {
+      const sent: unknown[] = [];
+      render(
+        <Form.Root action={(data) => void sent.push(data.get("due"))}>
+          <Field.Root name="due" required={required}>
+            <Field.Label>Due</Field.Label>
+            <Due />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button>Send</button>
+        </Form.Root>,
+      );
+      await write("31/2/2027");
+      await user.click(screen.getByText("Send"));
+      await flushMicrotasks();
+      await user.click(input());
+      await user.keyboard("{Enter}");
+      await flushMicrotasks();
+      expect(sent).toEqual([]);
+      expect(input().value).toBe("31/2/2027");
+      expect(screen.getByTestId("error").textContent).toBe(`${engineMessage()}: day/month/year`);
+    },
+  );
+
   it("in a Field: the error at the commit; the form goes out with the corrected day, by Enter", async () => {
     const sent: (FormDataEntryValue | null)[] = [];
     render(
@@ -93,7 +120,7 @@ describe("DateField in an engine", () => {
     await write("31/2/2027");
     await user.keyboard("{Enter}");
     await flushMicrotasks();
-    expect(screen.getByTestId("error").textContent).toBe(`${engineMessage()} day/month/year`);
+    expect(screen.getByTestId("error").textContent).toBe(`${engineMessage()}: day/month/year`);
     await user.click(screen.getByText("Send"));
     await flushMicrotasks();
     expect(sent).toEqual([]);

@@ -223,12 +223,14 @@ function parseValue(value: DateLike | null | undefined, prop: string): string | 
   return value === undefined || value === null ? value : parseDate(value, `DateField.Root ${prop}`);
 }
 
-/** The browser's own message for a text in the wrong format, in the browser's language. */
-function formatMessage(doc: Document): string {
+/** The browser's own message for a text in the wrong format, in its language, and the format. */
+function formatMessage(doc: Document, format: string): string {
   const input = doc.createElement("input");
   input.pattern = "(?!)";
   input.value = "-";
-  return input.validationMessage;
+  // Firefox's own form for a `title`. WebKit's message has no full stop.
+  const message = input.validationMessage.replace(/[.。]\s*$/, "");
+  return message === "" ? format : `${message}: ${format}`;
 }
 
 /**
@@ -384,7 +386,7 @@ export function DateFieldRoot({
     const visible = visibleRef.current;
     const { readOnly: ro, locale: l, format: f } = latest.current;
     if (keptRef.current?.kind !== "unread" || ro || visible === null) return "";
-    return `${formatMessage(visible.ownerDocument)} ${formatText.current ?? formatPattern(l, f)}`.trim();
+    return formatMessage(visible.ownerDocument, formatText.current ?? formatPattern(l, f));
   }, [latest]);
 
   /** What this field wrote into the hidden input's custom validity (the Field owns the rest). */

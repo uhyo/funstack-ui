@@ -25,6 +25,7 @@ import { describeNativeGroupPlatform } from "../__tests__/native-group-platform-
 import { hasTemporal } from "../__tests__/temporal.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Field } from "../field/index.js";
+import type { FieldValidity } from "../field/index.js";
 import { Form } from "../form/index.js";
 import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import { Tabs } from "../tabs/index.js";
@@ -343,7 +344,7 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(hidden().validity.customError).toBe(true);
       expect(field().validity.customError).toBe(true);
       // jsdom's message for a pattern, then the format.
-      expect(field().validationMessage).toBe("Constraints not satisfied month/day/year");
+      expect(field().validationMessage).toBe("Constraints not satisfied: month/day/year");
       expect(screen.getByTestId<HTMLFormElement>("form").checkValidity()).toBe(false);
       // Another attempt, still not a date.
       key("Enter");
@@ -590,7 +591,7 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(error()).toHaveTextContent("day/month/year");
       expect(field()).toHaveAttribute("aria-invalid", "true");
       expect(field()).toHaveAccessibleDescription(
-        "day/month/year Constraints not satisfied day/month/year",
+        "day/month/year Constraints not satisfied: day/month/year",
       );
       expect(root()).toHaveAttribute("data-invalid", "");
       expect(root()).toHaveAttribute("data-unsaved", "");
@@ -611,6 +612,34 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(error()).toBeNull();
       await submit();
       expect(onSubmit.mock.calls[0]![0].get("due")).toBe("2027-02-28");
+    });
+
+    it("is `badInput` for Field.Error's function, not `customError` or `valueMissing`", async () => {
+      const flags = vi.fn((_validity: FieldValidity) => null);
+      render(
+        <Field.Root
+          name="due"
+          required
+          validate={(value) => (value === "2027-01-15" ? "Full" : null)}
+        >
+          <Field.Label>Due</Field.Label>
+          <DateField.Root locale="en-GB">
+            <DateField.Input />
+          </DateField.Root>
+          <Field.Error>{({ validity }) => flags(validity)}</Field.Error>
+        </Field.Root>,
+      );
+      const set = () =>
+        Object.entries(flags.mock.lastCall![0]).flatMap(([name, on]) => (on ? [name] : []));
+      enter("31/02/2027");
+      await flushMicrotasks();
+      expect(set()).toEqual(["badInput"]);
+      enter("15/1/2027");
+      await flushMicrotasks();
+      expect(set()).toEqual(["customError"]);
+      enter("");
+      await flushMicrotasks();
+      expect(set()).toEqual(["valueMissing"]);
     });
 
     it("the message follows the locale", async () => {
