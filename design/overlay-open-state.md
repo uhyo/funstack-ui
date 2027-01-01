@@ -1527,19 +1527,23 @@ menu, opened it again through the Trigger that got the focus, and ran the first 
    repeats them. Nor does item 3 reach a popup in a closed shadow root, whose events do not tell the
    document where they come from.
 
-### 3.9.21 The second press of a double click on a pick
+### 3.9.21 The second press of a double click that closed a popup
 
-**A double click is one act, like a held key (3.9.20).** A pick closes its popup: an option of a
-Select or a Combobox, a Menu item, a day of a DatePicker. The second press of a double click then
-lands on whatever lies under the place where the popup was: the page, the Trigger, or a dialog that
-the pick has just opened, with its Confirm button. So the library swallows that press.
+**A double click is one act, like a held key (3.9.20): a press that closed a popup ends with the
+popup, and its second press hits nothing.** A pick closes its popup (an option of a Select or a
+Combobox, a Menu item, a day of a DatePicker), and so does a press on a `Close` part or on a
+button of an AlertDialog. The second press of a double click then lands on whatever lies under
+the place where the popup was: the page, the Trigger, or a dialog that the pick has just opened,
+with its Confirm button. So the library swallows that press.
 
-1. **When.** The library has hidden a popup for a pick that a pointer made (a close with the
-   reason `"activate"` whose event is a `click` inside the popup). A `pointerdown` of the same kind
+1. **When.** The library has hidden a popup, a dialog or a drawer for a press that a pointer made
+   inside it: a close with the reason `"activate"` whose event is a `click` there (a pick, a
+   `Close` part, an AlertDialog's `Cancel` or `Action`, the submit button of a `Dialog.Form`). A `pointerdown` of the same kind
    of pointer, with the main button, that comes within 500 ms of that `click` and within 6 px of its
    place, is the second press. The time runs from the `click`, also when the popup is hidden later
-   (a close that waits for `openChangeAction`): a press before the hide meets the popup itself and
-   is none of this rule's.
+   (a close that waits for `openChangeAction`, for a form's action, or for an exit in a
+   transition): a press before the hide meets the popup itself and is none of this rule's, and a
+   hide that comes after the 500 ms has no second press to fear.
 2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
    `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
    `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
@@ -1558,7 +1562,8 @@ the pick has just opened, with its Confirm button. So the library swallows that 
    zoom) is its own.
 8. **A pick that leaves the popup open** (multiple selection, `closeOnPick={false}`) is not
    covered: the second press meets the option again, as before.
-9. **Not a pick**: a `Close` part, a light dismiss, Escape, a close by the app. A double click on a
-   dialog's Close button still reaches what is under it.
+9. **Not covered**: a light dismiss, Escape, a swipe, a close by the app, and a press on a Trigger
+   outside the popup (its second press is the Trigger's own, and opens again). A Toast is not a
+   popup of this section.
 10. **JS-free mode has no such case**: a pick is always the library's code, also in a popup that the
     platform opens.

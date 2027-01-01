@@ -28828,3 +28828,19 @@ of DatePicker (people double-click days); decided by the architect and the team 
   touch double tap (Chromium).
 - **Release notes** (no API change): "Select, Combobox, Menu, DatePicker: the second click of a double click on an option no
   longer reaches what lies under the closed popup."
+
+## 2027-01-02: the second press after a `Close` part is swallowed too (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 (the title, the first paragraph, items 1 and 9). Asked for by the team lead: the entry
+before left a double click on a dialog's Close button out, and it has the same fault. Design only.
+
+- **One rule**: a close with `"activate"` whose event is a pointer's `click` inside the popup, whatever part was pressed:
+  a pick, `Close`, an AlertDialog's `Cancel` and `Action`, the submit button of a `Dialog.Form`.
+- **The time runs from the `click`, not from the hide**, also for a close that waits (an action, an exit in a transition). A
+  second press before the hide meets the dialog, where one action at a time already answers it; counting from the hide would
+  swallow a press that the user makes on the page half a second after a slow save has closed the dialog.
+- **Not prototyped** for a dialog: the guard is the one of the entry before, which knows no part.
+- **Rows to add**: a double click on `Dialog.Close`, `Popover.Close`, `Drawer.Close`, and on an AlertDialog's `Cancel`, with a
+  button under it; a `Dialog.Form` whose action takes 200 ms and one that takes 700 ms; a modal dialog over a page (the
+  second press must not reach the page through the closed backdrop's place).
+- **Build order** (team lead): picks first, this as a second commit.
