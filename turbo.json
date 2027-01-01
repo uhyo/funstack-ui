@@ -28,6 +28,11 @@
       "outputs": [],
       "env": ["FUNSTACK_BROWSERS", "CI"]
     },
+    "test:site": {
+      "dependsOn": ["build"],
+      "outputs": [],
+      "env": ["FUNSTACK_BROWSERS", "CI"]
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "outputs": []
