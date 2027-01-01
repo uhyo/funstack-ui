@@ -857,6 +857,42 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
             expectNotPending(trigger());
           });
 
+      if (mode === "controlled")
+        it("a superseded part close that rejects after the app closed and opened the popup itself: nothing is told (3.9.5)", async () => {
+          const user = setupUser();
+          const errors = errorProbe();
+          const action = vi.fn<Action>();
+          const fact = vi.fn<Action>();
+          let set!: (open: boolean) => void;
+          render(
+            <Harness
+              mode={mode}
+              action={action}
+              fact={fact}
+              errors={errors}
+              outsideUrgent={(setOpen) => void (set = setOpen)}
+            />,
+          );
+          await openThroughTrigger(user);
+          const closing = deferred();
+          action.mockImplementationOnce(() => closing.promise);
+          await partCloses[0].close(user);
+          await act(async () => dismiss());
+          await flushTasks(2);
+          await act(async () => set(false));
+          await act(async () => set(true));
+          await flushTasks(2);
+          expect(isOpen()).toBe(true);
+          const err = new Error("superseded");
+          await act(async () => closing.reject(err));
+          await flushTasks(4);
+          expect(action).toHaveBeenCalledTimes(2);
+          expect(fact).not.toHaveBeenCalled();
+          expectReported(errors, err);
+          expect(isOpen()).toBe(true);
+          expectNotPending(trigger());
+        });
+
       for (const part of partCloses)
         for (const refusal of ["a veto", "details.reject()"] as const)
           it(`a superseded part close that ends with ${refusal}: no second call (3.9.5)${partName(part)}`, async () => {
