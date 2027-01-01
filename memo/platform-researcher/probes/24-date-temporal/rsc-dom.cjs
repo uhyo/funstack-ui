@@ -1,0 +1,3 @@
+const q=require('module').createRequire('/home/uhyo/repos/funstack-ui/packages/ui/package.json');const React=q('react');const S=q('react-dom/server');const d=Temporal.PlainDate.from('2026-09-05');
+const t=(n,f)=>{try{console.log('[dom]',n,f())}catch(e){console.log('[dom]',n,'!',e.message.slice(0,200))}};
+t('attr',()=>S.renderToString(React.createElement('time',{dateTime:d},'x')));t('data',()=>S.renderToString(React.createElement('i',{'data-date':d})));t('input value',()=>S.renderToString(React.createElement('input',{type:'date',defaultValue:d})));t('child',()=>S.renderToString(React.createElement('i',null,d)));t('key',()=>S.renderToString(React.createElement('i',{key:d})));

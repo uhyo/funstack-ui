@@ -1,0 +1,4 @@
+import {createRequire} from 'node:module';const pw=createRequire('/home/uhyo/repos/funstack-ui/packages/ui/package.json')('playwright');const D=process.argv[2];
+const b=await pw.webkit.launch({executablePath:D+'/wk/run.sh'});const p=await b.newPage({viewport:{width:500,height:90}});
+await p.setContent('<input id=b><input type=date id=d><input id=a>');const t=async(n,keys)=>{await p.evaluate(()=>{d.value='';window.l=[];d.oninput=()=>l.push(d.value)});await p.focus('#b');await p.keyboard.press('Tab');for(const k of keys)await p.keyboard.press(k,{delay:20});console.log(n,await p.inputValue('#d'),await p.evaluate(()=>[d.validity.badInput,l.join(' ')].join(' | ')));await p.screenshot({path:D+'/wk-'+n+'.png'})};
+await t('plain',[...'09052026']);await t('tabs',[...'09','Tab',...'05','Tab',...'2026']);await t('arrows',[...'09','ArrowRight',...'05','ArrowRight',...'2026']);await b.close();
