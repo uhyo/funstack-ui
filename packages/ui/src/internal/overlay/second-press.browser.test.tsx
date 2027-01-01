@@ -221,6 +221,13 @@ describe.each([
     await vi.waitFor(() => expect(isOpen()).toBe(true));
   });
 
+  it("the Trigger under the option opens it again by a press 600 ms after the pick", async () => {
+    const at = await pick(<Part triggerClass="under" />);
+    await sleep(Math.max(0, last.click + 600 - performance.now()));
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+  });
+
   it("with a view transition, the focus stays", async (context) => {
     addStyle("::view-transition-group(*) { animation-duration: 300ms; }");
     const at = await pick(
