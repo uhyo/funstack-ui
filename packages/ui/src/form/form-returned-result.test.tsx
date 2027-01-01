@@ -1,7 +1,7 @@
 // The result that a `Form.Root`'s action returns, and whose submission is over when (#345,
 // design/components/field-form.md 3.2). The table of 3.2 is in form-own-pending.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
-import { useActionState, useState } from "react";
+import { Activity, startTransition, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -229,10 +229,15 @@ describe.each(["none", "pending"])(
       ["errors: a list", { errors: [{ path: "title", message: "db" }] }],
       ["errors: a string", { errors: "nope" }],
     ];
-    it.each(failures)("%s: nothing is shown or reset, one message", async (_, value) => {
+    it.each(failures)("%s: nothing shown or reset, reported, one message", async (name, value) => {
       const endOther = await startOther();
       const spy = silenceErrors();
-      render(<SaveForm action={async () => value} />);
+      const probe = errorProbe();
+      render(
+        <ErrorWatch probe={probe}>
+          <SaveForm action={async () => value} />
+        </ErrorWatch>,
+      );
       const user = setupUser();
       for (const text of ["one", "two"]) {
         await user.type(title(), text);
@@ -241,6 +246,19 @@ describe.each(["none", "pending"])(
         expectNotPending(form());
         expect([fieldError(), formError()]).toEqual([null, null]);
         expect(title().value).toBe(text === "one" ? "one" : "onetwo");
+        // The form failed, not the field.
+        expect(title()).toHaveAttribute("aria-invalid", "false");
+        expect(button("Save")).toHaveFocus();
+      }
+      // Like an error that the action throws, with the value as the `cause`.
+      const { error, errors } = value as { error?: unknown; errors?: Record<string, unknown> };
+      const entry = name.includes("entry") ? errors!.title : (errors?.address ?? errors);
+      expect(probe.caught).not.toHaveBeenCalled();
+      expect(probe.reported).toHaveBeenCalledTimes(2);
+      for (const [reported, info] of probe.reported.mock.calls) {
+        expect(reported).toBeInstanceOf(Error);
+        expect((reported as Error).cause).toBe(error ?? entry);
+        expect(info.component).toBe("Form");
       }
       await endOther();
       expect(title()).toHaveValue("onetwo");
@@ -255,8 +273,9 @@ describe.each(["none", "pending"])(
     ] as const)("%s.Form stays open, and a success closes it", async (_, Overlay) => {
       const endOther = await startOther();
       silenceErrors();
+      const probe = errorProbe();
       let value: unknown = { data: null, error: { message: "db" } };
-      render(
+      const ui = (
         <Overlay.Root defaultOpen>
           <Overlay.Popup data-testid="popup" keepMounted aria-label="d">
             <Overlay.Form action={async () => value}>
@@ -264,8 +283,9 @@ describe.each(["none", "pending"])(
               <Form.Submit>Save</Form.Submit>
             </Overlay.Form>
           </Overlay.Popup>
-        </Overlay.Root>,
+        </Overlay.Root>
       );
+      render(<ErrorWatch probe={probe}>{ui}</ErrorWatch>);
       const user = setupUser();
       await flushTasks(2);
       await user.type(title(), "one");
@@ -273,6 +293,7 @@ describe.each(["none", "pending"])(
       await flushTasks(3);
       const popup = screen.getByTestId<HTMLDialogElement>("popup");
       expect([popup.open, title().value]).toEqual([true, "one"]);
+      expect(probe.reported).toHaveBeenCalledOnce();
       value = { data: 1, error: null };
       await user.click(button("Save"));
       await flushTasks(3);
@@ -285,7 +306,7 @@ describe.each(["none", "pending"])(
       ["errors: null", { errors: null }],
       ["errors: false", { errors: false }],
       ["errors: an empty list", { errors: [] }],
-      ["error: null", { data: {}, error: null }],
+      ["error: null next to `data`", { data: {}, error: null }],
       ["error: false", { error: false }],
       ["error: 0", { error: 0 }],
       ["entries without an error", { errors: { title: null, a: false, b: [], c: [null, ""] } }],
@@ -302,16 +323,27 @@ describe.each(["none", "pending"])(
 
     it("the strings next to it are shown, and the next result replaces all of it", async () => {
       const endOther = await startOther();
-      silenceErrors();
-      let value: unknown = {
-        errors: { title: ["Taken", { code: 1 }], x: 1 },
-        error: { code: 1 },
-      };
-      render(<SaveForm action={async () => value} />);
+      const spy = silenceErrors();
+      const probe = errorProbe();
+      let value: unknown = { errors: { title: ["Taken", { code: 1 }] } };
+      render(
+        <ErrorWatch probe={probe}>
+          <SaveForm action={async () => value} />
+        </ErrorWatch>,
+      );
       const user = setupUser();
       await user.type(title(), "one{Enter}");
       await flushTasks(2);
       expect([fieldError(), formError(), title().value]).toEqual(["Taken", null, "one"]);
+      // The user sees that it failed. The development message tells of the rest.
+      expectReported(probe);
+      expect(spy).toHaveBeenCalledOnce();
+      value = { errors: { title: "Too long" }, error: { code: 2 } };
+      await user.type(title(), "x{Enter}");
+      await flushTasks(2);
+      expect([fieldError(), formError(), title().value]).toEqual(["Too long", null, "onex"]);
+      // Another part, and nothing on screen says it.
+      expect(probe.reported).toHaveBeenCalledOnce();
       value = undefined;
       await user.type(title(), "x{Enter}");
       await flushTasks(2);
@@ -442,6 +474,52 @@ describe("the result of a later submission", () => {
     expect(formError()).toBe("second");
   });
 
+  it('whilePending="run": an older success that ends last does not clear it either', async () => {
+    const runs = sequencedDeferreds<FormActionResult | undefined>(2);
+    render(<SaveForm action={() => runs.next()} whilePending="run" />);
+    const user = setupUser();
+    await user.type(title(), "one");
+    await user.click(save());
+    await user.click(save());
+    await act(async () => runs[1]!.resolve({ error: "second" }));
+    await act(async () => runs[0]!.resolve(undefined));
+    await flushTasks(2);
+    expectNotPending(form());
+    expect([formError(), title().value]).toEqual(["second", "one"]);
+  });
+
+  it("errors by props that come after the settle: `<Activity>` shows the form, no focus again", async () => {
+    const endOther = await startOtherSave();
+    let setErrors!: (errors: FormErrors) => void;
+    function App({ mode = "visible" }: { mode?: "visible" | "hidden" }) {
+      const [errors, set] = useState<FormErrors>();
+      setErrors = set;
+      return (
+        <Activity mode={mode}>
+          <SaveForm
+            autoReset={false}
+            action={async () => startTransition(() => set({ title: "Taken" }))}
+            {...(errors && { errors })}
+          />
+        </Activity>
+      );
+    }
+    const { rerender } = render(<App />);
+    await setupUser().click(save());
+    await flushTasks(2);
+    expectNotPending(form());
+    expect(fieldError()).toBeNull();
+    await endOther();
+    expect(fieldError()).toBe("Taken");
+    expect(title()).toHaveFocus();
+    act(() => title().blur());
+    act(() => setErrors({ title: "Too long" }));
+    rerender(<App mode="hidden" />);
+    rerender(<App />);
+    await flushTasks(2);
+    expect(title()).not.toHaveFocus();
+  });
+
   it("the first of two that take turns does not show, and moves no focus", async () => {
     const runs = sequencedDeferreds<FormActionResult>(2);
     render(<SaveForm action={() => runs.next()} />);
@@ -500,11 +578,63 @@ describe("with another save pending", () => {
     expect(title()).toHaveValue("one");
   });
 
-  it("the form submits again, and is over again", async () => {
+  it("a success with a reset to come is pending until React commits it", async () => {
+    const endOther = await startOtherSave();
+    const action = vi.fn(async () => {});
+    render(<SaveForm action={action} />);
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    await flushTasks(2);
+    expectPending(form());
+    expectPending(save());
+    await user.click(save());
+    expect(action).toHaveBeenCalledOnce();
+    expect(title()).toHaveValue("one");
+    await endOther();
+    expectNotPending(form());
+    expect(title()).toHaveValue("");
+  });
+
+  it("the errors of the submission before stay until then", async () => {
+    const endOther = await startOtherSave();
+    let result: FormActionResult | undefined = { error: "Not saved" };
+    render(<SaveForm action={async () => result} />);
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    await flushTasks(2);
+    expect(formError()).toBe("Not saved");
+    result = undefined;
+    await user.click(save());
+    await flushTasks(2);
+    expectPending(form());
+    expect(formError()).toBe("Not saved");
+    await endOther();
+    expectNotPending(form());
+    expect([formError(), title().value]).toEqual([null, ""]);
+  });
+
+  it("other data is sent at once, and its errors win over the success before it", async () => {
+    const endOther = await startOtherSave();
+    const results: (FormActionResult | undefined)[] = [undefined, { error: "Not saved" }];
+    const action = vi.fn(async () => results.shift());
+    render(<SaveForm action={action} />);
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    await flushTasks(2);
+    await user.type(title(), " two{Enter}");
+    await flushTasks(2);
+    expect(action).toHaveBeenCalledTimes(2);
+    expect(formError()).toBe("Not saved");
+    await endOther();
+    expectNotPending(form());
+    expect([formError(), title().value]).toEqual(["Not saved", "one two"]);
+  });
+
+  it("autoReset={false}: the form submits again, and is over again", async () => {
     const endOther = await startOtherSave();
     const runs = sequencedDeferreds(2);
     const action = vi.fn(() => runs.next());
-    render(<SaveForm action={action} />);
+    render(<SaveForm action={action} autoReset={false} />);
     const user = setupUser();
     for (const run of [0, 1]) {
       await user.type(title(), "one");
@@ -515,7 +645,7 @@ describe("with another save pending", () => {
       await flushTasks(2);
       expectNotPending(form());
       expectNotPending(save());
-      expect(title()).toHaveValue("");
+      expect(title()).toHaveValue(run === 0 ? "one" : "oneone");
     }
     expect(action).toHaveBeenCalledTimes(2);
     await endOther();
@@ -555,7 +685,7 @@ describe("React's own path", () => {
     const draft = deferred();
     const own = deferred();
     render(
-      <SaveForm action={() => own.promise}>
+      <SaveForm action={() => own.promise} autoReset={false}>
         <button formAction={() => draft.promise}>Draft</button>
       </SaveForm>,
     );

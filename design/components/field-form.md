@@ -45,8 +45,8 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 4 | The display state is urgent | `invalid`, `messages` and `validity` are a **mirror of a browser-owned fact**, written with plain `useState` from the DOM event (the urgent lane of conventions 2.6, like virtual focus): the DOM already holds the truth, and the error must be in the DOM when focus moves to the field. No `transition` prop on any Field or Form part; `Field.Error` animates with CSS. |
 | 5 | ARIA | `Field.Label` is `<label for>` (for a group control it renders no `for` and the group gets `aria-labelledby`). The control carries `aria-describedby` = consumer tokens + the description id + the error id while invalid, and a group's `aria-labelledby` the label id, each **only while its part is mounted** (registered from a layout effect; every part counts as mounted until the Field's first commit, so the server HTML references them all, 4.2), and an **explicit** `aria-invalid="true" \| "false"` (for a CheckboxGroup, on every Item: ARIA 1.2 does not support it on `group`, 5.1). `aria-errormessage` is **not rendered in v1** (VoiceOver ignores it, NVDA would read the error twice); if it is ever added it is only ever in addition to `aria-describedby`. No live region on the error: focus moving to the control reads it, and when focus is already there the message is spoken through `ariaNotify()` (2.5, 3.5). |
 | 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the form is being submitted** (2.5: not for a script's `checkValidity()` or `reportValidity()`, also after a first attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
-| 7 | Submission | `Form.Root` renders `<form action={action}>` **unwrapped** (progressive enhancement: the server HTML posts to the Server Function) and, after hydration, intercepts `submit`: `preventDefault()` and `await action(formData)` inside the Form's own `useTransition`. react-dom then skips its own action run (and its automatic reset) and still starts the form's pending status, so the app's own `useFormStatus` works. A result the action returns (`{ errors, error }`) is the Form's own, and its submission is over when the action's promise has settled (3.2). A submitter with its own `formaction` and a string `action` are left to React / the browser. |
-| 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (`errors` has no non-empty entry at the settle commit, hidden stale ones included). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
+| 7 | Submission | `Form.Root` renders `<form action={action}>` **unwrapped** (progressive enhancement: the server HTML posts to the Server Function) and, after hydration, intercepts `submit`: `preventDefault()` and `await action(formData)` inside the Form's own `useTransition`. react-dom then skips its own action run (and its automatic reset) and still starts the form's pending status, so the app's own `useFormStatus` works. A result the action returns (`{ errors, error }`) is the Form's own, and errors in it end the submission when the action's promise has settled (3.2). A submitter with its own `formaction` and a string `action` are left to React / the browser. |
+| 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (3.7 rule 2, tested at the settle commit, hidden stale errors included). Such a submission is pending until React commits it (3.2). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; they block a submission only until something in the form changes (3.4); the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root`, `Form.Submit` and `Form.Error`: `data-pending` while a submission of the Form is not over (3.2): for a Form that owns its result, its own work; for a result that is the parent's, until React shows it. `Field.Root`: `data-pending` from the same state of the enclosing `Form.Root` (in a plain `<form>`, `useFormStatus().pending`), the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
 | 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data waits its turn and is called with the `FormData` of its submit, in order (conventions 2.5, 2.7); a `useActionState` dispatch is queued by React itself (3.6). `"run"`: everything runs at once. |
@@ -521,11 +521,13 @@ renders data of an earlier transition (`internal-hooks.md` 3.4, "Patches"). Two 
 before its first submission a plain form has no status of its own in React, and a part that mounts
 only in that idle moment has not seen another object yet. Both show the Form's pending until it ends.
 
-When a submission is over depends on whose the result is, and on nothing else:
+When a submission is over depends on whose the result is, and on whether a success has work left:
 
 | The result is | How the app writes it | The submission is over |
 | --- | --- | --- |
-| **the Form's** | the action returns it (`{ errors, error }`, below), or the Form has neither an `errors` nor an `error` prop (nothing to wait for) | when the promise of `action` has settled |
+| **the Form's, with an error** | the action returns it (`{ errors, error }`, below) | when the promise of `action` has settled |
+| **a success, nothing left to do** | the Form has neither an `errors` nor an `error` prop, `autoReset={false}`, and it is not the form of a `Dialog.Form` | when the promise of `action` has settled |
+| **a success with a reset or a close to come** | neither prop, and `autoReset` or a `Dialog.Form` around it | when React commits the submission's transition |
 | **the parent's** | the Form has an `errors` or `error` prop: `useActionState`, a `useState` the action sets, a loader | when React commits the submission's transition, the commit that shows what the parent wrote |
 | React's | a submitter with its own `formAction`; a submission React replays at hydration | when the form's status ends (`useFormStatus`) |
 
@@ -533,8 +535,26 @@ When a submission is over depends on whose the result is, and on nothing else:
 also while it is `undefined`, so `errors={undefined}` written out counts as having the prop: that is
 what it is on the first render. An action that returns **neither a promise nor a result** ends with the
 transition too, without the props as well: it may be a `useActionState` dispatch, whose work the
-Form cannot see. An `async` action that calls a dispatch and does not await it resolves at once, and is over:
-pass the dispatch itself, or the props.
+Form cannot see. An `async` action that calls a dispatch and does not await it resolves at once. With a
+reset or a close to come it still waits for the dispatch, whose work is in the same transition; with
+`autoReset={false}` it is over, so pass the dispatch itself, or the props.
+
+**A success waits for React's commit when something follows it**, because the reset and the close are
+about what the submission brought. That is on screen only in that commit, which React holds while any
+other action is pending. At the settle, a reset would go back to the old defaults (a settings form shows the old
+value, and the next Save sends it), and would clear a form whose errors reach the props in that
+commit. Ending the pending at the settle and resetting at the commit is no way out: the form would be live
+with the content it has sent, and a composer's message could be sent twice. So:
+
+- **Whether there is an error, the reset and the close are decided at that commit, with its props.**
+- **The form is pending in the whole window.** A repeat of the submission is ignored (3.6), and other data is sent
+  as its own submission. What an earlier submission returned stays on screen until the commit.
+- **An app that wants an empty composer at once** passes `autoReset={false}` and clears the field itself.
+
+**Errors that the props get only after the settle.** A success with nothing left to do is over at the settle. If React's
+commit of its transition then brings errors by props (an `errors` prop that is only passed when there are some),
+they are shown and the first is focused in that commit, as at a settle. Nothing is announced twice: if the settle
+saw the same result, this does nothing.
 
 This is the pair every state in the library has (conventions 3): a result the Form holds is
 uncontrolled and is written when the action has resolved; a result in props is controlled, and
@@ -565,10 +585,17 @@ export interface FormActionResult {
   (`{ data, error: { message } }`). What is falsy there is no error (`null`,
   `false`, `0`, `""`), and neither is an empty list. **Anything else is a failure**: no reset, and a
   `Dialog.Form` stays open (3.7 rule 2). Only strings and lists of strings are shown: the text inside another
-  shape (`error.message`) may not be meant for the user. For a failure that cannot be shown, development
-  logs one message per Form.
+  shape (`error.message`) may not be meant for the user. Development
+  logs one message per Form for such a value.
+  - **The success of a `{ data, error }` client is `error: null`**, so it is a success here too: reset and close as usual.
+  - **A foreign entry of `errors` (`{ title: { message } }`) is a failure of the form**, not an error of that
+    field: the field is not invalid and gets no focus.
+  - **A failure that nothing on screen tells is reported** as if the action had thrown (conventions 2.4): an
+    `Error` of the library with the value as its `cause`. So an app that handles failed actions shows its usual
+    message. A part with a string next to the foreign value is shown, and not reported. One report per submission,
+    `error` before `errors`.
 - The Form keeps it as state and gives it to the Fields and `Form.Error` exactly as the props
-  would (3.3, 3.4, 3.7). The newest submission's result replaces it; a success clears it; a throw
+  would (3.3, 3.4, 3.7). The newest submission's result replaces it; a success clears it, in the commit that ends it; a throw
   or a rejection leaves it as it was (3.6). It is gone with the Form: the rule of 3.6.1 for a Form
   mounted again is about the props only.
 - The write follows conventions 2.3, "The write after the action": a transition update, in one
@@ -586,14 +613,14 @@ export interface FormActionResult {
 **What an unrelated save changes** (measured in Chromium: the form's action takes 200 ms, another
 component's save 1500 ms and is pending at the submit; `memo/architect/345-form-pending.md`):
 
-| | Nothing else pending | The other save pending: result returned, or no result props | result in props (`useActionState`, or `setErrors` before the `await` or in `startTransition`) |
+| | Nothing else pending | The other save pending: the result is the Form's | result in props (`useActionState`, or `setErrors` before the `await` or in `startTransition`) |
 | --- | --- | --- | --- |
-| `data-pending` ends on the Root, `Form.Submit`, the Fields | 0.2 s | 0.2 s | 1.5 s |
+| `data-pending` ends on the Root, `Form.Submit`, the Fields: errors, or a success with nothing left to do | 0.2 s | 0.2 s | 1.5 s |
 | The errors are shown, the first is focused and announced | 0.2 s | 0.2 s | 1.5 s |
-| The reset after a success; a `Dialog.Form` closes | 0.2 s | 0.2 s | 1.5 s |
+| A success with a reset or a close: `data-pending` ends, the form is reset, a `Dialog.Form` closes | 0.2 s | 1.5 s | 1.5 s |
 | The app's own `useFormStatus().pending` ends | 0.2 s | 1.5 s | 1.5 s |
 
-The last column is React's and is not worked around: React holds every transition update until
+The last column is React's and is not worked around, and neither is the wait of a success: React holds every transition update until
 every pending async action has ended, a `useActionState` result is such an update, and a Form
 that ended its pending before its errors are on screen would reset a form whose answer is still
 to come (measured: at the commit that follows the action's settle, a result written in a
@@ -642,11 +669,8 @@ the plain call fires the same `reset` event every native-input component and eve
 listens to (conventions 3.8), in the same task as the settle commit. A reset after success is
 what React does by default and what a "create" form expects; a "save settings" form whose values
 should persist passes `autoReset={false}`, and a settings form whose defaults come from the
-server gets the new defaults applied before the reset (React's `defaultValue` rule), **if they are on
-screen at the settle**. They are not while another action is pending and the defaults were set in a
-transition (`startTransition` after the `await`, a refreshed Server Component) and the Form owns its
-result: the reset then goes back to the old defaults until React shows the new ones. Such a form passes
-`autoReset={false}`.
+server gets the new defaults applied before the reset (React's `defaultValue` rule): they are in the
+commit that ends the submission (above).
 
 ### 3.3 `errors`
 
@@ -842,10 +866,11 @@ is announced instead (3.7).
     form (a button that sets state, a nameless control in a popup) is not seen, and a repeat of
     the same data is taken for a duplicate even if the user means it (the same chat message
     twice). Give the control a `name`, or set `whilePending="run"`.
-  - *How long it is pending.* Until the promise of the `action` settles. An `action` that returns
-    no promise (the dispatch of `useActionState`) is pending until the submission's transition
-    commits, which is when the form's status ends, or until the form unmounts. The same moments
-    end its count as a pending action (conventions 2.3.1); every overlapping submission counts
+    - *How long it is pending.* As long as the Form is pending for it (3.2): until the promise of the
+    `action` settles, or until React commits the submission's transition, or until it throws. So a
+    form that looks pending ignores a repeat, also while an unrelated action holds the commit. Its count as a
+    pending action (conventions 2.3.1) ends when the promise settles, and without a promise (the
+    dispatch of `useActionState`) at the commit or when the form unmounts; every overlapping submission counts
     for itself. The submission itself always runs in the Form's transition, never in the event. A throw, a rejection and a framework's
     navigation error end it too. The record is a ref, so two submits in one task are one.
   - *While the dialog around it is closing.* `Dialog.Form` (Drawer's and AlertDialog's too) asks for
@@ -1267,8 +1292,8 @@ export interface FormRootProps
    * ignored while the first is pending (`whilePending`).
    *
    * It may return (or resolve to) a `FormActionResult`: the Form shows it and is then the owner
-   * of its result, so the submission is over when the promise has settled (3.2). Anything else it
-   * returns is ignored.
+   * of its result, and errors in it end the submission when the promise has settled (3.2). Anything
+   * else it returns is a success.
    */
   action?: string | ((formData: FormData) => unknown);
   /**

@@ -342,7 +342,8 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           until the other actions have settled too, and only then shows its errors, because React
           holds the result. The same holds for other state that you pass as the <code>errors</code>{" "}
           or <code>error</code> of a <code>Form.Root</code>. A form whose action{" "}
-          <a href="/components/field#how-it-works">returns its errors</a> does not wait.
+          <a href="/components/field#how-it-works">returns its errors</a> shows them at once, but
+          its reset after a success waits too.
         </li>
       </ul>
       <OldAnchors ids={["request", "fact", "urgent-open", "urgent-from-part"]} />

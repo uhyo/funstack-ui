@@ -28426,3 +28426,23 @@ But the action did fail, and the reset or the dialog's close would throw away wh
 lead); only strings are shown. `FormContextValue.hasError` is the one test of `autoReset` and of a dialog's close.
 
 Rows: the same describe, with another save pending and with none, and the three dialog forms.
+
+## 2027-01-01: #345, a success with a reset or a close to come ends at React's commit
+
+Changed: `components/field-form.md` 3.2, 3.6 and the decision table, `conventions.md` 2.7, `internal-hooks.md` 3.4. Proposed and prototyped by
+arch-329 (`memo/architect/345-form-pending.md`), decided by the user. It replaces "a Form without the props is over at its settle" and the
+costs documented under "#345, findings of the review".
+
+- **The reset and the close are decided at React's commit, with its props**, and the form is pending until then. Before, with another action
+  pending, a settings form went back to its old value and the next Save sent that, an `async` action that only calls a
+  `useActionState` dispatch was over at once, and a form whose `errors` prop is passed only when there are errors was reset before them.
+- **Not "pending ends at the settle, reset at the commit"**: the composer kept its text in a live form, and a second Save sent it again.
+- **Errors by props after the settle** (only with `autoReset={false}` outside a dialog) are shown and focused at the commit. Built with a state written in
+  the submission's transition; it does nothing if the settle saw the same result.
+- **A repeat is ignored as long as the form is pending**, also for a form with the props. Before, it ran as soon as the promise had settled.
+  Two rows changed for it: `form-double-submit.test.tsx` and the model of `form-turns.test.tsx`.
+  The window includes the wait for data that the submission's own transition loads, so the two Form rows of `use-patches.browser.test.tsx`
+  submit their second save with `whilePending="run"`.
+- **A returned failure that nothing shows is reported** with the value as `cause` (arch-329, accepted by the team lead).
+- **`Dialog.Form` with `method="dialog"`** no longer registers `holdRepeats` with a `Form.Root` it is portalled out of.
+- Rows: `form-success-commit.browser.test.tsx` and `form-returned-result.test.tsx`, with another save pending and with none.

@@ -346,7 +346,7 @@ describe("the action settles while React renders data that has just loaded", () 
               Send
             </Button>
           ) : (
-            <Form.Root data-testid="control" action={action}>
+            <Form.Root data-testid="control" action={action} whilePending="run">
               <button>Send</button>
             </Form.Root>
           )}
@@ -402,7 +402,7 @@ describe("the action settles while React renders data that has just loaded", () 
     }
     function App({ save }: { save: () => Promise<void> }) {
       return (
-        <Form.Root action={save}>
+        <Form.Root action={save} whilePending="run">
           <Form.Submit>Save</Form.Submit>
           <Status />
           {createPortal(

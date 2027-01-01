@@ -206,13 +206,18 @@ export function RoadmapPage() {
           <a href="/components/field#how-it-works">return its errors</a>:{" "}
           <code>{"{ errors, error }"}</code>. Most forms then need no <code>useActionState</code>.
           If your action returns an object with one of these names for another purpose, it now
-          counts as an error, and the form is not reset. Return another object.
+          counts as an error: the form is not reset, and an error that it cannot show goes to the{" "}
+          <code>ActionErrorProvider</code>. Return another object.
         </li>
         <li>
-          A form without the <code>errors</code> and <code>error</code> props is no longer pending
-          while another action is. It resets, and a <code>Dialog.Form</code> closes, when its own
-          action has settled. If you keep errors in your own state, pass them to the form, or return
-          them.
+          A form whose action returns errors shows them when that action has settled, and no longer
+          waits for other pending actions. A form with <code>{"autoReset={false}"}</code> does not
+          wait after a success either, unless it has the <code>errors</code> or <code>error</code>{" "}
+          prop, or is in a <code>Dialog.Form</code>.
+        </li>
+        <li>
+          A second submit with the same data is now ignored as long as the form is pending. Before,
+          it could run again while the form waited for another action.
         </li>
         <li>
           <code>Form.Submit</code> can end before <code>useFormStatus()</code>, which waits for

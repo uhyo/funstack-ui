@@ -22,6 +22,9 @@ beforeEach(() => void leaveActEnvironment());
 const ways = ["returned", "no result", "urgent", "wrapped", "early", "useActionState"] as const;
 type Way = (typeof ways)[number];
 const isOwn = (way: Way) => way === "returned" || way === "no result";
+/** Over when the action has settled. A success has a reset to do, and is over at React's commit. */
+const endsAtSettle = (way: Way, answer: FormErrors | undefined) =>
+  isOwn(way) && answer !== undefined;
 
 const kinds = { "Form.Root": null, Dialog, Drawer, AlertDialog } as const;
 type Kind = keyof typeof kinds;
@@ -174,7 +177,7 @@ describe.each(Object.keys(kinds) as Kind[])("%s", (kind) => {
     onCleanup(() => observer.disconnect());
 
     request.resolve(answer);
-    if (save === "pending" && !isOwn(way)) {
+    if (save === "pending" && !endsAtSettle(way, answer)) {
       await quietPeriod(100, "React holds the result: the form is not over");
       expect(pendingParts()).toEqual(["form", "submit", "field", "app"]);
       expect(byId("error")).toBeNull();
@@ -195,7 +198,7 @@ describe.each(Object.keys(kinds) as Kind[])("%s", (kind) => {
       expect([...seen]).not.toContain("0 pending, no error");
     }
     // React's own status ends with the last pending action.
-    if (save === "pending" && isOwn(way)) {
+    if (save === "pending" && endsAtSettle(way, answer)) {
       expect(pendingParts()).toEqual(["app"]);
       otherSave.resolve();
     }

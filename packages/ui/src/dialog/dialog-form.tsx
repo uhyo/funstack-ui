@@ -296,9 +296,11 @@ function DialogFormSettle({
   }, [formNewest, newestSubmission]);
   const holdRepeats = form?.holdRepeats;
   useLayoutEffect(() => {
-    holdRepeats?.(isClosing);
-    return () => holdRepeats?.(null);
-  }, [holdRepeats, isClosing]);
+    // A `method="dialog"` form portalled out of a `Form.Root` is not that form.
+    if (!watches || holdRepeats === undefined) return;
+    holdRepeats(isClosing);
+    return () => holdRepeats(null);
+  }, [holdRepeats, isClosing, watches]);
   const clean = form === null || (!form.failed && !form.hasError);
   // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
   // Boundary, so its end is never seen.

@@ -298,21 +298,40 @@ import { Form } from "@funstack/ui/form";
       <p>
         A message is a string or a list of strings. If the result has an error of another kind, such
         as <code>{"{ error: { code: 503 } }"}</code>, the submission counts as failed: the form
-        keeps its values, and a <code>Dialog.Form</code> stays open. The user sees no message then,
-        so return a text that you wrote for them. A warning is logged in development.
+        keeps its values, and a <code>Dialog.Form</code> stays open. The form cannot show such an
+        error, so it goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, as the{" "}
+        <code>cause</code> of an <code>Error</code>.
+      </p>
+      <p>
+        For example, many API clients return <code>{"{ data, error }"}</code> with an error object.
+        If you return that as it is, a failed save goes to the provider, and{" "}
+        <code>error: null</code> is a success. To show a message in the form, return a text that you
+        wrote for the user.
       </p>
       <p>The Form runs the action in a transition:</p>
       <ul>
         <li>
           <strong>Pending.</strong> The form, <code>Form.Submit</code> and every{" "}
-          <code>Field.Root</code> with its parts have <code>data-pending</code> until the promise of
-          the action has settled, and the result is on screen.
+          <code>Field.Root</code> with its parts have <code>data-pending</code> until the action has
+          settled and its result is on screen.
         </li>
         <li id="form-root-other-actions">
-          <strong>A form does not wait for other actions.</strong> If a save of another component is
-          still pending, the form shows its errors, or resets, when its own action has settled. The
-          exceptions are in <a href="#use-action-state">Errors without JavaScript</a> and{" "}
+          <strong>Returned errors do not wait for other actions.</strong> If a save of another
+          component is still pending, the form shows its errors when its own action has settled.
+          More about this is in <a href="#use-action-state">Errors without JavaScript</a> and{" "}
           <a href="#use-form-status">useFormStatus in a Form</a>.
+        </li>
+        <li>
+          <strong>A success can wait for other actions.</strong> The form is reset when React shows
+          what the submission changed, so that it gets the new default values. React holds that
+          until every pending action has settled, and the form stays pending meanwhile. The same
+          holds for the close of a <code>Dialog.Form</code>. A form with{" "}
+          <code>{"autoReset={false}"}</code> that is not in a <code>Dialog.Form</code> does not
+          wait.
+        </li>
+        <li>
+          <strong>To empty a composer at once</strong>, pass <code>{"autoReset={false}"}</code> and
+          clear the field yourself, as in <a href="#message-box">A message box</a>.
         </li>
         <li>
           <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
@@ -808,7 +827,7 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data is never ignored: with `"ignore"` it waits until the promise of the submission before it has settled, and with `"run"` it runs at once. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
+              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data is never ignored: with `"ignore"` it waits until the promise of the submission before it has settled, and with `"run"` it runs at once. The submission is pending as long as the form has `data-pending`. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
           },
           {
             name: "method",

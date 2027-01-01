@@ -2008,9 +2008,10 @@ are independent and the library does not couple them:
 - **A `Form.Root` is pending for its own submission** (item 5 of 2.3 for forms;
   `design/components/field-form.md` 3.2). The Root, `Form.Submit`, `Form.Error` and the Fields
   inside read the Form's pending, not `useFormStatus`. A submission is over when the action's
-  promise has settled if the result is the Form's own (the action returned it, or the Form has no
-  `errors` and no `error` prop), and when React commits the submission's transition if the
-  result is the parent's (`errors` / `error` props, `useActionState`). The second waits for every
+  promise has settled if the action returned errors, or succeeded and the Form has nothing left to do
+  (`autoReset={false}`, no `Dialog.Form`). It is over when React commits the submission's transition if the
+  result is the parent's (`errors` / `error` props, `useActionState`), or if a reset or a close
+  follows the success: both are about what that commit shows. The second waits for every
   pending action in the app, and so does the app's own `useFormStatus`: React holds both, and
   the library does not end a form whose answer React has not shown. A submitter with its own `formaction` and a string `action` stay on React's / the
   browser's path.
@@ -2034,7 +2035,8 @@ are independent and the library does not couple them:
   `render` prop. With a string `action` or `method="dialog"` they render a plain `<form>`.
 - Field errors an action returns reach fields through `Form.Root errors`, keyed by field `name`
   (`useActionState`'s result in the common case), or as the action's return value: a
-  `FormActionResult`, `{ errors, error }`, which the Form then holds as its own state. It is the
+  `FormActionResult`, `{ errors, error }`, which the Form then holds as its own state. A returned error that the Form cannot
+  show (another shape) is reported like a thrown one (2.4). It is the
   one return value of an action prop that the library reads; a Form has no `details` to carry a
   `reject()` or a message.
 - "Autosave on change" is `checkedChangeAction={saveSetting}` (a Server Function may be passed
