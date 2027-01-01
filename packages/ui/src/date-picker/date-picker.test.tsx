@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { field, hidden } from "../__tests__/drivers/date-field.js";
 import { day } from "../__tests__/drivers/date-picker.js";
 import {
@@ -49,11 +49,13 @@ function Picker({
   action,
   children,
   calendar,
+  keepMounted,
   ...props
 }: Omit<DatePickerRootProps, "valueChangeAction" | "children"> & {
   action?: Fn;
   children?: ReactNode;
   calendar?: Parameters<typeof DatePicker.Calendar>[0];
+  keepMounted?: boolean;
 }) {
   return (
     <DatePicker.Root
@@ -69,7 +71,7 @@ function Picker({
       {children ?? <DatePicker.Label data-testid="label">Due</DatePicker.Label>}
       <DatePicker.Input />
       <DatePicker.Trigger data-testid="trigger">Open</DatePicker.Trigger>
-      <DatePicker.Popup data-testid="popup">
+      <DatePicker.Popup data-testid="popup" {...(keepMounted && { keepMounted })}>
         <DatePicker.Calendar {...calendar}>
           <Calendar.Previous>p</Calendar.Previous>
           <Calendar.Heading data-testid="heading" />
@@ -113,7 +115,7 @@ describe.runIf(hasTemporal)("DatePicker", () => {
     it("the field's parts, a button and a dialog named by the Label", async () => {
       render(<Picker />);
       expect(screen.getByRole("textbox", { name: "Due" })).toBe(field());
-      const button = screen.getByRole("button", { name: "Choose date" });
+      const button = screen.getByRole("button", { name: "Choose date Due" });
       expect(button).toBe(trigger());
       expect(button).toHaveAttribute("aria-haspopup", "dialog");
       expect(button).toHaveAttribute("popovertarget", popup().id);
@@ -271,6 +273,223 @@ describe.runIf(hasTemporal)("DatePicker", () => {
     expect(isOpen()).toBe(false);
     await open();
     expect(screen.getByTestId("heading")).toHaveTextContent("February 2027");
+  });
+
+  it("the Trigger's name: a Field's label, the consumer's own", () => {
+    render(
+      <>
+        <Field.Root name="due">
+          <Field.Label>From</Field.Label>
+          <DatePicker.Root locale="en-US">
+            <DatePicker.Input />
+            <DatePicker.Trigger aria-label="Datum wählen" id="own" />
+          </DatePicker.Root>
+        </Field.Root>
+        <b id="other">Other</b>
+        <DatePicker.Root locale="en-US">
+          <DatePicker.Label>Due</DatePicker.Label>
+          <DatePicker.Trigger data-testid="trigger" aria-labelledby="other" />
+        </DatePicker.Root>
+      </>,
+    );
+    expect(document.getElementById("own")).toHaveAccessibleName("Datum wählen From");
+    expect(trigger()).toHaveAccessibleName("Other");
+    expect(trigger()).not.toHaveAttribute("aria-label");
+  });
+
+  describe("keepMounted, opened while a typed day is being saved", () => {
+    it.each([
+      ["not opened before", false, "2/15/2027", "February 2027", "Monday, February 15, 2027"],
+      ["opened before", true, "2/15/2027", "February 2027", "Monday, February 15, 2027"],
+      [
+        "opened before, the same month",
+        true,
+        "1/20/2027",
+        "January 2027",
+        "Wednesday, January 20, 2027",
+      ],
+    ])("%s: on the typed day", async (_how, before, text, heading, label) => {
+      const save = deferred();
+      const action = vi.fn<Fn>(() => save.promise);
+      const onMonthChange = vi.fn();
+      render(
+        <Picker
+          keepMounted
+          action={action}
+          calendar={{ onMonthChange: (m, d) => onMonthChange(m.toString(), d.reason) }}
+        />,
+      );
+      if (before) {
+        await open();
+        expect(document.activeElement).toHaveAccessibleName("Sunday, January 10, 2027");
+        await open();
+      }
+      typeText(text);
+      await altDown();
+      expect(screen.getByTestId("heading")).toHaveTextContent(heading);
+      expect(chosen()).toBe(label);
+      expect(document.activeElement).toHaveAccessibleName(label);
+      const moves = heading.startsWith("Feb") ? [["2027-02", "platform"]] : [];
+      expect(onMonthChange.mock.calls).toEqual(moves);
+      // The user goes on; the end of the save moves nothing.
+      await act(async () => screen.getByTestId("next").click());
+      await flushTasks(3);
+      const gone = screen.getByTestId("heading").textContent;
+      await act(async () => save.resolve());
+      await flushTasks(5);
+      expect(screen.getByTestId("heading").textContent).toBe(gone);
+      expect(asked(action)).toHaveLength(1);
+    });
+
+    it.each([true, false])("a controlled month is told (keepMounted: %s)", async (keepMounted) => {
+      const save = deferred();
+      function App() {
+        const [month, setMonth] = useState("2027-01");
+        return (
+          <Picker
+            keepMounted={keepMounted}
+            action={() => save.promise}
+            calendar={{ month, onMonthChange: (next) => setMonth(next.toString()) }}
+          />
+        );
+      }
+      render(<App />);
+      typeText("2/15/2027");
+      await altDown();
+      expect(screen.getByTestId("heading")).toHaveTextContent("February 2027");
+      expect(document.activeElement).toHaveAccessibleName("Monday, February 15, 2027");
+      await act(async () => save.resolve());
+    });
+  });
+
+  it("typed and picked days with saves that end in any way: each opening is on the day of the input", async () => {
+    silenceErrors();
+    const full = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
+    for (let seed = 1; seed <= 24; seed++) {
+      let state = seed * 7919;
+      const random = (n: number) => (state = (state * 48271) % 2147483647) % n;
+      const saves: (() => void)[] = [];
+      const trace: string[] = [];
+      let seen = DAY;
+      const action: Fn = (_next, details) => {
+        const end = random(4);
+        if (random(3) === 0) return end === 1 ? details.reject() : undefined;
+        return new Promise<void>((resolve, reject) => {
+          saves.push(() => {
+            if (end === 1) details.reject();
+            if (end === 2) details.keepDraft();
+            if (end === 3) reject(new Error("offline"));
+            else resolve();
+          });
+        });
+      };
+      const view = render(
+        <ErrorWatch probe={errorProbe()}>
+          <Picker keepMounted={seed % 2 === 0} action={action} />
+        </ErrorWatch>,
+      );
+      for (let step = 0; step < 14; step++) {
+        const kind = random(3);
+        const date = `2027-0${1 + random(3)}-${10 + random(15)}`;
+        if (kind === 0 && saves.length > 0) {
+          trace.push("settle");
+          await act(async () => saves.splice(random(saves.length), 1)[0]!());
+          await flushTasks(3);
+          continue;
+        }
+        if (kind === 1) {
+          const [y, m, d] = date.split("-");
+          trace.push(`type ${date}`);
+          typeText(`${m}/${d}/${y}`);
+        }
+        trace.push("open");
+        act(() => field().focus());
+        await altDown();
+        const shown = hidden().value;
+        const where = `seed ${seed}: ${trace.join(", ")}`;
+        expect(isOpen(), where).toBe(true);
+        // A text that the action refused is not the value.
+        if (!field().hasAttribute("data-unsaved")) {
+          const name = full.format(Date.parse(shown));
+          // Kept mounted, it may be on a month that the user went to; not for a day that is new.
+          if (seed % 2 === 1 || shown !== seen) {
+            expect(chosen(), where).toBe(name);
+            expect(document.activeElement?.getAttribute("aria-label"), where).toBe(name);
+          }
+        }
+        seen = shown;
+        const close = random(3);
+        if (close === 0) {
+          const target = [...popup().querySelectorAll<HTMLElement>("td[aria-label]")][random(28)]!;
+          trace.push(`pick ${target.getAttribute("aria-label")}`);
+          await act(async () => target.click());
+        } else {
+          if (close === 1) await act(async () => screen.getByTestId("next").click());
+          trace.push(close === 1 ? "next, close" : "close");
+          await act(async () => popup().hidePopover());
+        }
+        await flushTasks(3);
+      }
+      // Each end can start the save that waited for it.
+      while (saves.length > 0) {
+        await act(async () => saves.shift()!());
+        await flushTasks(3);
+      }
+      view.unmount();
+    }
+  });
+
+  describe("what is announced", () => {
+    const notify = vi.fn<(message: string) => void>();
+    beforeEach(() => {
+      notify.mockClear();
+      (Element.prototype as unknown as { ariaNotify?: unknown }).ariaNotify = function (
+        this: Element,
+        message: string,
+      ) {
+        notify(`${message} | ${isOpen() ? "open" : "closed"}`);
+      };
+    });
+    afterEach(() => {
+      delete (Element.prototype as unknown as { ariaNotify?: unknown }).ariaNotify;
+    });
+    const said = () => notify.mock.calls.map(([message]) => message);
+
+    it.each([
+      ["the Trigger", open],
+      ["the input", altDown],
+    ])("a pick, once, after the close, with the focus back at %s", async (_where, opens) => {
+      render(<Picker />);
+      act(() => field().focus());
+      await opens();
+      await pick("2027-01-15");
+      expect(said()).toEqual(["Friday, January 15, 2027 | closed"]);
+      await opens();
+      await pick("2027-01-15");
+      expect(said()).toHaveLength(1);
+    });
+
+    it("`announce` composes it, and `null` is silence", async () => {
+      const announce = vi.fn((date: Temporal.PlainDate) => (date.day === 15 ? "Got it" : null));
+      render(<Picker announce={announce} closeOnPick={false} />);
+      await open();
+      await pick("2027-01-15");
+      await pick("2027-01-16");
+      expect(said()).toEqual(["Got it | open"]);
+      expect(announce).toHaveBeenCalledTimes(2);
+    });
+
+    it("a day that `validate` refuses: the popup closes, and the error is said", async () => {
+      render(
+        <Field.Root name="due" validate={(value) => (value === "2027-01-15" ? "Not then" : null)}>
+          <Picker />
+          <Field.Error />
+        </Field.Root>,
+      );
+      await open();
+      await pick("2027-01-15");
+      expect(said()).toEqual(["Not then | closed"]);
+    });
   });
 
   describe("a pick", () => {

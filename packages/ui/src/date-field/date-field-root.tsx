@@ -171,7 +171,7 @@ export interface DateFieldRootProps extends Omit<
    */
   format?: Intl.DateTimeFormatOptions;
   /**
-   * What is announced (`ariaNotify()`) after a typed day was requested. Return `null` to announce
+   * What is announced (`ariaNotify()`) after a typed day (in a DatePicker also a picked one) was requested. Return `null` to announce
    * nothing.
    *
    * @defaultValue the day in words (`{ dateStyle: "full" }`)
@@ -275,8 +275,10 @@ export interface DateFieldRootHook {
   readonly min: string | null;
   readonly max: string | null;
   readonly today: string | null;
-  /** A day that the user chose outside the input. Ends a draft; requests the day if it is another one. */
-  readonly pick: (date: string, event: Event) => void;
+  /** A day that the user chose outside the input. Ends a draft; requests the day if it is another one. `close` runs
+   * after the action was called, and before anything is announced: a move of focus would cut it off.
+   */
+  readonly pick: (date: string, event: Event, close: () => void) => void;
 }
 
 const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
@@ -728,21 +730,25 @@ export function useDateFieldRoot(
   );
 
   const pick = useCallback(
-    (date: string, event: Event) => {
+    (date: string, event: Event, close: () => void) => {
       const { optimistic: shown, textOf: toText } = latest.current;
       if (date === shown) {
         if (draftRef.current !== null) revertDraft(shown);
+        close();
         return;
       }
       clearDraft();
       syncHidden(date);
       if (!nextValidity.native(hiddenRef.current)) {
         keep(toText(date), { kind: "invalid", value: date, reason: "activate" });
-        showCommitError?.(false);
+        close();
+        showCommitError?.(true);
         adviseRefusal(visibleRef.current, rendersState);
         return;
       }
       save(date, event, "activate", true);
+      close();
+      say(date);
     },
     [
       adviseRefusal,
@@ -753,6 +759,7 @@ export function useDateFieldRoot(
       rendersState,
       revertDraft,
       save,
+      say,
       showCommitError,
       syncHidden,
     ],

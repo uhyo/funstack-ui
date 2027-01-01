@@ -31,6 +31,8 @@ export interface CalendarFocus {
   readonly current: () => string | null;
   /** The day that last had focus, on screen or not. */
   readonly last: () => string | null;
+  /** The chosen day comes first again when focus enters the Grid. */
+  readonly forget: () => void;
   /** A keyboard move: focus now if the day shows, else in the commit that shows it. */
   readonly goTo: (date: string) => void;
 }
@@ -238,6 +240,9 @@ export function createCalendarFocus(
     entry: (date) => days.get(date),
     current: () => wanted ?? dateOf(container?.ownerDocument.activeElement ?? null) ?? entryDate(),
     last: () => last,
+    forget() {
+      last = null;
+    },
     goTo(date) {
       const entry = shown(date);
       if (entry === null) wanted = date;

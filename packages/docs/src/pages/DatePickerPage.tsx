@@ -219,7 +219,7 @@ import { DatePicker } from "@funstack/ui/date-picker";
             type: "string",
             default: '"Choose date"',
             description:
-              "The name of the button, for a button that shows only an icon. Pass your own in another language.",
+              'The name of the button, for a button that shows only an icon. Pass your own in another language. The label of the field follows it, as in "Choose date Due date".',
           },
           {
             name: "disabled",
@@ -264,7 +264,7 @@ import { DatePicker } from "@funstack/ui/date-picker";
             type: "boolean",
             default: "false",
             description:
-              "With `true`, the calendar stays mounted while the popup is closed, in a hidden `<Activity>`. It then opens again at the month that the user last looked at.",
+              "With `true`, the calendar stays mounted while the popup is closed, in a hidden `<Activity>`. It then opens again at the month that the user last looked at, or at the month of a date that was typed since.",
           },
           {
             name: "transition",
@@ -357,6 +357,10 @@ import { DatePicker } from "@funstack/ui/date-picker";
           <strong>When it closes</strong>, the focus goes back to the input if the user opened the
           calendar from there, and to the Trigger in every other case. After a click on another
           control, the focus stays there.
+        </li>
+        <li>
+          <strong>After a pick</strong>, a screen reader hears the date in words, as after a typed
+          date. To change or silence this, use <code>announce</code>.
         </li>
         <li>
           The Popup is a <code>dialog</code> that is not modal: the page behind it can be used. The

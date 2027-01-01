@@ -28841,3 +28841,14 @@ Settled while building, where the design was silent:
   stays in the input as an unsaved text with its error, as a typed one.
 - **A draft that the action refused is not requested again by an opening.** The opening commits as a blur does.
 - **The anchor is the `source` of the show**, so the popup counts as nested in a popover that the picker is in.
+
+## 2027-01-02: DatePicker, three findings of the review (#356)
+
+Changed: `components/date-picker.md` 1, 2.2, 3. Found by rev-329d-2.
+
+- **`keepMounted`, opened while a typed day was being saved**: the calendar showed the month of the saved day, or today's, and
+  Enter there replaced the typed day. Its month followed the committed value only. In the same month the focus went to the day that last
+  had it.
+- **A pick was silent**, and the Trigger that gets the focus does not say the day. It is announced now, and so is the error of a picked day that
+  `validate` refuses (arch-329).
+- **The Trigger's name** has the field's label.

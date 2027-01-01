@@ -150,13 +150,14 @@ export function DatePickerRoot(props: DatePickerRootProps) {
   const pick = useCallback(
     (date: string, event: Event) => {
       const { pick: request, popover: root, closeOnPick: closes } = latest.current;
-      request(date, event);
       // After the value action and outside its transition, which would hold the close until the save ends
       // (design 2.1). A fact: nobody is asked.
-      const popup = root.popupRef.current;
-      if (!closes || popup === null || !isPopoverOpen(popup)) return;
-      root.recordCloseIntent({ reason: "activate", event });
-      hideLayer(popup);
+      request(date, event, () => {
+        const popup = root.popupRef.current;
+        if (!closes || popup === null || !isPopoverOpen(popup)) return;
+        root.recordCloseIntent({ reason: "activate", event });
+        hideLayer(popup);
+      });
     },
     [latest],
   );
@@ -204,7 +205,7 @@ export function DatePickerRoot(props: DatePickerRootProps) {
       labelId,
       registerLabel,
       labelledBy,
-      owner: { optimistic, committed, pending, pick },
+      owner: { optimistic, committed, pending, isOpen: popover.deferred, pick },
       calendar: {
         min: min ?? undefined,
         max: max ?? undefined,

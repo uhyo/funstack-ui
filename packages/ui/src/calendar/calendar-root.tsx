@@ -229,8 +229,19 @@ export interface CalendarOwner {
   readonly optimistic: string | null;
   readonly committed: string | null;
   readonly pending: boolean;
+  /** Whether the popup that the calendar is in is open. */
+  readonly isOpen: boolean;
   /** Every pick, also of the day that is the value. */
   readonly pick: (date: string, event: Event) => void;
+}
+
+/** What an owned calendar last showed, for its next opening. */
+interface Away {
+  readonly isOpen: boolean;
+  /** The day at the last render while it was open. */
+  readonly seen: string | null;
+  /** The last opening. `to`: the month of a day that is new; `null`: none is. */
+  readonly opening: { readonly from: string | null; readonly to: string | null } | null;
 }
 
 /** `Calendar.Root` and `DatePicker.Calendar`. `part` is the name in messages. */
@@ -317,6 +328,24 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
     const first = owner?.optimistic ?? controlled ?? defaultValue ?? today;
     return first === null ? null : monthOf(first);
   });
+  // A day that an owner got while the calendar was away (typed, and still being saved): the calendar opens
+  // on it. In the render that opens, so that the other month is never on screen nor gets the focus.
+  const [away, setAway] = useState<Away>({ isOpen: false, seen: committed, opening: null });
+  if (
+    owner !== undefined &&
+    (away.isOpen !== owner.isOpen || (owner.isOpen && away.seen !== optimistic))
+  ) {
+    const opens = owner.isOpen && !away.isOpen;
+    const to =
+      opens && optimistic !== null && optimistic !== away.seen ? monthOf(optimistic) : null;
+    setAway({
+      isOpen: owner.isOpen,
+      seen: owner.isOpen ? optimistic : away.seen,
+      opening: opens ? { from: controlledMonth ?? ownMonth, to } : away.opening,
+    });
+    if (to !== null) setOwnMonth(to);
+  }
+  const { opening } = away;
   useModeWarnings(controlledMonth !== undefined, defaultMonth !== undefined, {
     component: part,
     prop: "month",
@@ -388,6 +417,19 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   const followed = useRef<string | null | undefined>(committed);
   const monthBefore = useRef(month);
   const userMoved = useRef(false);
+  const opened = useRef<Away["opening"]>(null);
+  useLayoutEffect(() => {
+    if (opening === null || opened.current === opening) return;
+    opened.current = opening;
+    const { from, to } = opening;
+    if (optimistic !== null && (to !== null || monthOf(optimistic) === month)) focus.forget();
+    if (to === null || to === from) return;
+    callUrgentHandler(
+      onMonthChange,
+      objects.month(to),
+      createActionDetails(undefined, { reason: "platform" }) as CalendarMonthChangeDetails,
+    );
+  });
   useLayoutEffect(() => {
     if (pending) {
       if (month !== monthBefore.current) userMoved.current = true;

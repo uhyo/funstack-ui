@@ -1,4 +1,5 @@
 "use client";
+import { useId } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { toggleFromTrigger, usePopoverTrigger } from "../internal/overlay/use-popover-trigger.js";
 import type { PopoverTriggerHookState } from "../internal/overlay/use-popover-trigger.js";
@@ -50,8 +51,9 @@ export interface DatePickerTriggerProps extends Omit<
 
 /**
  * Opens and closes the popup: a `<button type="button" popovertarget>` and a Tab stop. Defaults that the
- * consumer's replace: `aria-label` (`"Choose date"`, English: conventions 11), `aria-haspopup`
- * (`"dialog"`).
+ * consumer's replace: `id`, `aria-label` (`"Choose date"`, English: conventions 11), `aria-labelledby`
+ * (`"<own id> <label id>"`, so the name is "Choose date Due"; with a consumer `aria-labelledby` the default
+ * `aria-label` is omitted), `aria-haspopup` (`"dialog"`).
  *
  * Owned keys (conventions 1.2): those of `Popover.Trigger`; `data-pending` also while the day is being
  * saved.
@@ -70,6 +72,16 @@ export function DatePickerTrigger({
   const toolbar = useToolbarContext();
   const avail = availability(rest, render, { disabled: disabled || ctx.locked });
   const { popover } = ctx;
+  // "Choose date Due": the button's own label, then the field's (number-field.md 8.4).
+  const defaultId = useId();
+  const { id = `${defaultId}-trigger`, "aria-label": label, "aria-labelledby": labelledBy } = rest;
+  const naming =
+    labelledBy !== undefined
+      ? {}
+      : {
+          "aria-label": label ?? "Choose date",
+          ...(ctx.labelledBy !== undefined && { "aria-labelledby": `${id} ${ctx.labelledBy}` }),
+        };
   const { state, libraryProps, ref } = usePopoverTrigger(popover, {
     part: "DatePicker.Trigger",
     ...avail,
@@ -88,7 +100,7 @@ export function DatePickerTrigger({
     className,
     style,
     children,
-    props: { "aria-label": "Choose date", "aria-haspopup": "dialog", ...rest },
+    props: { "aria-haspopup": "dialog", ...rest, id, ...naming },
     libraryProps,
     ref,
     unavailable: avail.unavailable,

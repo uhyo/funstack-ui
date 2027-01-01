@@ -30,11 +30,13 @@ const at = () => {
 function Picker({
   children,
   keepsFocus = false,
+  keepMounted = false,
   ...props
 }: Omit<DatePickerRootProps, "children"> & {
   readonly children?: ReactNode;
   /** As Safari on a Mac: a press on the button moves no focus. */
   readonly keepsFocus?: boolean;
+  readonly keepMounted?: boolean;
 }) {
   return (
     <DatePicker.Root
@@ -53,7 +55,7 @@ function Picker({
       >
         Open
       </DatePicker.Trigger>
-      <DatePicker.Popup data-testid="popup" style={{ margin: 0 }}>
+      <DatePicker.Popup data-testid="popup" keepMounted={keepMounted} style={{ margin: 0 }}>
         <DatePicker.Calendar>
           <Calendar.Heading data-testid="heading" />
           <Calendar.Grid>{children}</Calendar.Grid>
@@ -244,6 +246,37 @@ describe("DatePicker in an engine", () => {
     await closed();
     expect(at()).toBe("trigger");
   });
+
+  it.each([true, false])(
+    "keepMounted, a typed day whose save runs: no other day gets the focus (opened before: %s)",
+    async (before) => {
+      const action = vi.fn((_next: Temporal.PlainDate | null) => sleep(SAVE));
+      await mount(<Picker keepMounted valueChangeAction={action} />);
+      if (before) {
+        await user.click(q("trigger"));
+        await opened();
+        await user.keyboard("{Escape}");
+        await closed();
+      }
+      await write("2/15/2027");
+      const focused: string[] = [];
+      const note = (event: FocusEvent) => {
+        const label = (event.target as Element).closest("td")?.getAttribute("aria-label");
+        if (label != null) focused.push(label);
+      };
+      document.addEventListener("focusin", note);
+      onCleanup(() => document.removeEventListener("focusin", note));
+      await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+      await opened();
+      await expect.poll(at).toBe("Monday, February 15, 2027");
+      await sleep(SAVE + 100);
+      expect(focused).toEqual(["Monday, February 15, 2027"]);
+      await user.keyboard("{Enter}");
+      await closed();
+      expect(input().value).toBe("02/15/2027");
+      expect(action).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("a click outside closes it, and leaves the focus where the press puts it", async () => {
     await mount(
