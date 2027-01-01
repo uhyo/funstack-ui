@@ -28155,3 +28155,13 @@ Changed: `overlay-open-state.md` 3.9.5. Found by the developer while building th
 - **Stated**: an open the user asks for while the close is pending replaces the telling, and is asked for when the close
   fails; an open the app made meanwhile leaves nothing to tell.
 - Rows: the first case has one (it also checks that nothing is told); the second is to be added.
+
+## 2027-01-01: the telling after a failed close, the app's own open corrected (#355)
+
+Changed: `overlay-open-state.md` 3.9.5. Found by the developer while adding the row.
+
+- **A controlled parent opens again only by going through `false`**: after the dismissal its `open` is still `true`, so
+  setting it again is no change. The text said "opened the popup again", which cannot be seen.
+- **A script's open is a request**, so it is the first case (it replaces the telling), not the second.
+- The row for the second case is added (`open` to `false`, then `true`, the close rejects: nothing more is called and
+  the popup stays open). The script's open has no row of its own.
