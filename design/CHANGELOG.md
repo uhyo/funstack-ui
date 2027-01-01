@@ -28414,3 +28414,30 @@ and `packages/ui/src/internal/date/`.
 - **Wording** (`calendar.md` 2): the user's move counts from the first pending pick, not from the newest. Known cost: after
   picks in two months, a newest pick that the server corrects into a third month is saved but not on screen. Counting
   from the newest would pull the month back when that save fails.
+
+## 2027-01-01: a failed pick is undone before any view transition (#359)
+
+Changed: `collection.md` 17.11 rule 1, `components/grid.md` 9, `components/listbox.md` 9, `components/tree.md` (server
+rendering). No rule changes: the texts named a rollback among the changes a `<ViewTransition>` around an item captures,
+which conventions 2.5 rule 7 ("a failed change leaves the screen at that moment") had made untrue; 17.11 rule 5 already
+said it.
+
+- **Measured by the developer** (#359), after the action settled: `aria-selected` back and `data-pending` gone after 3 ms
+  (Chromium) and 8 ms (Firefox); `startViewTransition` called after 11 and 36 ms. So the old snapshot already shows the
+  row unselected.
+- **Rows**: "a rejected pick rolls back inside the captured state of the view transition" (Grid, and the same claim for
+  Listbox and Tree in `listbox-vt-settle.browser.test.tsx`) assert what the rule does not promise. They should assert the
+  order instead: the row is unselected before a view transition starts.
+- **Not checked**: whether a tag that returns after a failed removal (`tag-group.md` 8) is still in the transition's
+  commit. The text about it is unchanged.
+
+## 2027-01-01: a failed pick and a returning tag, the rows (#359)
+
+No rule changes. The rows for Grid, Listbox and Tree assert the order now: no view transition starts with the row still
+selected or pending. That does not depend on the speed of the machine; the Grid's old row failed in Firefox under load.
+
+- **The open point of the entry before, measured** (Chromium and Firefox): a tag that returns after a refused or a failed
+  removal is not there when the view transition starts, so it returns in the transition's commit and the consumer's
+  boundary animates it. `tag-group.md` 8 is right as it is; the row in `tag-group.browser.test.tsx` checks it for both.
+- Rows replaced: "a rejected pick rolls back inside the captured state of the view transition" (Grid), "a rejected pick
+  rolls back, and data-pending clears, in the captured state" (Listbox, Tree).
