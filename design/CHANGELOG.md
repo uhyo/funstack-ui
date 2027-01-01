@@ -28041,10 +28041,10 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
 - **What an app loses, the second**: a dismissal told at once in every case. Two calls of one prop do
   not overlap (2.5), so with `async (open) => { await load(); setOpen(open); if (open) await slow(); }`
   an Escape during `slow()` hides the popup at once and is told when `slow()` has settled; until then
-  the parent's `open` is still `true`, and its own `setOpen(true)` changes nothing. `onOpenChange`
-  was called in the event. The same while a part's close that will fail is running (3.9.5); a
-  Trigger works in that time, since its open is a request that waits for the turn. Accepted. The advice: do not await long work in `openChangeAction`
-  after the popup is open; start it separately.
+  the parent's `open` is still `true`, so the parent cannot show the popup again by setting
+  `open={true}`: that is no change. `onOpenChange` was called in the event. The same while a part's close that will fail is running (3.9.5); a
+  Trigger works in that time, since its open is a request that waits for the turn. Accepted by the team lead (2027-01-01). The advice: do not await long work in
+  `openChangeAction` after the popup is open; start it separately.
 - **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
   neither React nor anything else would say why a popup does not follow. One check in
   `useOverlayRoot`, on the props object each owner passes in. No shim.
