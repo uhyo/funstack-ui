@@ -38,6 +38,9 @@
   background: var(--cal-accent);
   color: white;
 }
+.cal-grid td[data-range-preview]:not([data-selected]) {
+  background: color-mix(in srgb, var(--cal-accent) 20%, transparent);
+}
 .cal-grid td[data-pending] {
   cursor: progress;
   opacity: 0.6;

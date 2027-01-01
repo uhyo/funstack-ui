@@ -19,7 +19,7 @@ import { CheckboxGroupDemo } from "./checkbox-group-demo.js";
 import { SelectDemo } from "./select-demo.js";
 import { ComboboxDemo } from "./combobox-demo.js";
 import { MultiSelectDemo } from "./multi-select-demo.js";
-import { CalendarDemo } from "./calendar-demo.js";
+import { CalendarDemo, CalendarRangeDemo } from "./calendar-demo.js";
 import { DateFieldDemo } from "./date-field-demo.js";
 import { DatePickerDemo } from "./date-picker-demo.js";
 import { ListboxDemo } from "./listbox-demo.js";
@@ -88,6 +88,7 @@ export function App() {
         <TreeDemo />
         <GridDemo />
         <CalendarDemo />
+        <CalendarRangeDemo />
         <DateFieldDemo />
         <DatePickerDemo />
         <SliderDemo />
