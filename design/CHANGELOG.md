@@ -29028,11 +29028,13 @@ between"**, which said that the limit of the inputs without a name ends by itsel
 Combobox too. It needed code, and it is not done for Combobox.
 
 - **DateField and NumberField** tell the Form which hidden input has the entry of their text (`draftEntryOf`). With a `name`, an edit
-  in them counts by the entries.
-- **The entries alone would lose text**: nothing sent, then `1/` typed meanwhile, has the same empty entry. So a text that is no
-  value keeps the form, asked at the settle.
+  in them counts by the entries and by their text.
+- **The entries alone would lose text**: nothing sent, then `1/` typed meanwhile, has the same empty entry, and `1.50` has the one of
+  `1.5`. So the Form keeps the texts of the `submit` event and compares them at the settle. A text that the blur has formatted meanwhile
+  (`12.0`, now `12`) differs as well: with an edit, the form is kept.
 - **Combobox stays as it was** (decided by the team lead): the entry of a search is the selection's, so the form would be reset
   and the search deleted.
-- **The same text submitted again** while the first is pending is now a repeat (3.6) for these two, as for a TextField.
+- **Repeats are as before** (3.6): after any typing in such an input the next submit is sent, also with the same data. As a repeat,
+  the `-1.50` of a NumberField that saves itself at every key was not sent after `-1.5` (found by its row).
 - **The limit of a Combobox without a `name`** is stated in 11.1.1 and on its page (agreed with the architect).
 - **Tests**: `form-edited-reset.test.tsx`; the filter in a form in `combobox-post.browser.test.tsx`.

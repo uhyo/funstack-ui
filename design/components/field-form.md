@@ -613,8 +613,8 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
   draft keeps its entry in step with its text (7.6).
 - **The visible input of a DateField or a NumberField** has no `name`, and counts by the entry of its hidden input: with a `name`
-  on the control, text typed and taken back is no edit. A text that is no value (yet), such as `1/`, has the entry of an empty
-  one, so the Form also asks the control for its message (7.1, `ownMessage`): while there is one, the form is kept. **A Combobox
+  on the control, text typed and taken back is no edit. The entry does not tell every text: `1.5` and `1.50` are one number, and
+  `1/` has the entry of an empty text. So the text itself must also be the one of the `submit` event. **A Combobox
   is not counted so**: a search has no entry and no sign of its own in the data, and a reset would delete it. Any typing in
   its Input keeps the form, also when it is taken back.
 - **What the app changed is no edit**: a hidden input that the save renders with a new value (a version, a token), a default

@@ -817,12 +817,23 @@ describe("an edit in a control of the library", () => {
       if (!counts) expect(box().value).toBe(value);
     });
 
-    it("taken back and submitted again: a repeat where the entry tells (3.6)", async () => {
+    it.runIf(control === "NumberField")(
+      "the same number with more digits to come: it stays",
+      async () => {
+        const { user, settle } = await submitted("1.5");
+        await user.keyboard("0");
+        await settle();
+        expect(onReset).not.toHaveBeenCalled();
+        expect(box().value).toBe("1.50");
+      },
+    );
+
+    it("taken back and submitted again: sent, as the Form cannot tell (3.6)", async () => {
       const { user, settle, action } = await submitted(value);
       await takeBack(user);
       await act(async () => form().requestSubmit());
       await settle();
-      expect(action).toHaveBeenCalledTimes(counts ? 1 : 2);
+      expect(action).toHaveBeenCalledTimes(2);
     });
 
     it("that is no value, where nothing was sent: it stays", async () => {

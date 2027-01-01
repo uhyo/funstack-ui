@@ -70,18 +70,15 @@ export function syncValidity(
   if (visible !== null && visible.validationMessage !== message) visible.setCustomValidity(message);
 }
 
-/** What the Form asks about an edit in the visible input (field-form.md 3.2). */
-export interface DraftEntry {
-  /** The input that has the entry of the text. */
-  readonly hidden: () => HTMLInputElement | null;
-  /** The message of a text that the entry does not show, `""` without one. */
-  readonly ownMessage: () => string;
-}
+/** The input with the entry of a visible input's text. */
+type EntryOf = () => HTMLInputElement | null;
+const entries = new WeakMap<EventTarget, EntryOf>();
 
-const entries = new WeakMap<EventTarget, DraftEntry>();
-
-/** The entry that follows the text of `visible`; `undefined` for every other control. */
-export const draftEntryOf = (visible: EventTarget): DraftEntry | undefined => entries.get(visible);
+/**
+ * The input with the entry that follows the text of `visible`, for the Form (field-form.md 3.2);
+ * `undefined` for every other control.
+ */
+export const draftEntryOf = (visible: EventTarget): EntryOf | undefined => entries.get(visible);
 
 /**
  * Hears an edit before every listener of the form, and React's: one that submits must find the
@@ -92,7 +89,7 @@ export function listenToDraft(
   visible: HTMLInputElement,
   typed: (text: string, event: Event) => void,
   refused: () => void,
-  entry?: DraftEntry,
+  entry?: EntryOf,
 ): () => void {
   if (entry !== undefined) entries.set(visible, entry);
   const onInput = (event: Event) => typed(visible.value, event);

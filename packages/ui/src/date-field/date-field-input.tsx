@@ -131,16 +131,13 @@ export function DateFieldInput({
       checkElement?.(element);
       const visible = element as HTMLInputElement;
       visibleRef.current = visible;
-      const removeListeners = listenToDraft(visible, typed, refuse, {
-        hidden: () => hiddenRef.current,
-        ownMessage,
-      });
+      const removeListeners = listenToDraft(visible, typed, refuse, () => hiddenRef.current);
       return () => {
         removeListeners();
         if (visibleRef.current === element) visibleRef.current = null;
       };
     },
-    [checkElement, hiddenRef, ownMessage, refuse, typed, visibleRef],
+    [checkElement, hiddenRef, refuse, typed, visibleRef],
   );
   // Development check (conventions 9.5): without a `DateField.Label` the input needs a name,
   // from a `<label for>`, a wrapping `<label>` (a `Field.Label` included), `aria-label` or

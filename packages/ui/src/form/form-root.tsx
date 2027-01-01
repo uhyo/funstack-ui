@@ -172,6 +172,8 @@ interface Submission extends FormSubmission {
   formData: FormData | null;
   /** What the form held, without the submitter's entry. */
   readonly sent: FormData;
+  /** The texts behind entries of `sent` (`draftTexts`). */
+  readonly texts: ReadonlyMap<Element, string>;
   /** The user has edited the form since: a control that `sent` shows, or one that it does not. */
   edited: false | "named" | "unnamed";
 }
@@ -184,7 +186,8 @@ function newSubmission(
   const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
   const value = submitter?.value ?? "";
   const sent = new FormData(form);
-  return { event, value, previous, intercepted: false, formData: null, sent, edited: false };
+  const texts = draftTexts(form);
+  return { event, value, previous, intercepted: false, formData: null, sent, texts, edited: false };
 }
 
 function noteEdit(submission: Submission | null, isNamed: boolean): void {
@@ -196,19 +199,22 @@ function noteEdit(submission: Submission | null, isNamed: boolean): void {
  * The form shows something else than what was sent, and it is the user's (design 3.2). Other data
  * alone is no edit: a save can render a hidden input with a new value.
  */
-function isEdited({ edited, sent }: Submission, form: HTMLFormElement): boolean {
+function isEdited({ edited, sent, texts }: Submission, form: HTMLFormElement): boolean {
   if (edited !== "named") return edited === "unnamed";
   if (!sameData(sent, new FormData(form))) return true;
-  // A text that is no value (yet) has the entry of an empty one.
-  return [...elementsOf(form)].some((control) => {
-    const message = draftEntryOf(control)?.ownMessage();
-    return message !== undefined && message !== "";
-  });
+  // The entry does not tell `1.5` from `1.50`, nor an empty text from `1/`: the user is typing it.
+  return [...draftTexts(form)].some(([draft, text]) => texts.get(draft) !== text);
+}
+
+/** The visible inputs of `form` whose entry is in another input, with their texts. */
+function draftTexts(form: HTMLFormElement): Map<Element, string> {
+  const drafts = [...elementsOf(form)].filter((control) => draftEntryOf(control) !== undefined);
+  return new Map(drafts.map((control) => [control, (control as HTMLInputElement).value]));
 }
 
 /** Whether the data of `form` shows an edit in `target`: itself, or through its hidden input. */
 function showsInData(target: EventTarget | null, form: HTMLFormElement): boolean {
-  const hidden = target === null ? null : draftEntryOf(target)?.hidden();
+  const hidden = target === null ? null : draftEntryOf(target)?.();
   const { name, form: owner } = hidden ?? (target as HTMLInputElement);
   return Boolean(name) && owner === form;
 }
@@ -625,11 +631,13 @@ export function FormRoot(props: FormRootProps) {
       // `input` alone: a `change` can also come with the blur that a click on the submit button
       // causes, for text that Enter has already submitted.
       const onInput = ({ target }: Event) => {
-        const { form: owner } = target as HTMLInputElement;
-        const inData = showsInData(target, form);
-        if (!inData) editedUnnamed.current = true;
+        const { name, form: owner } = target as HTMLInputElement;
+        // By its own name: a repeat is ignored, and the data does not tell `1.50` from `1.5`.
+        if (!name || owner !== form) editedUnnamed.current = true;
         // A control of another form is not this form's. Without an owner at all: a contenteditable.
-        if (owner === form || owner === undefined) noteEdit(submission.current, inData);
+        if (owner === form || owner === undefined) {
+          noteEdit(submission.current, showsInData(target, form));
+        }
       };
       // A control elsewhere on the page that belongs to the form (its `form` attribute, a portal).
       const onInputOutside = ({ target }: Event) => {
