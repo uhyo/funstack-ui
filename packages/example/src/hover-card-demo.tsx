@@ -82,18 +82,16 @@ function SkeletonDemo() {
 function LogDemo() {
   const [log, setLog] = useState<string[]>([]);
   const add = (line: string) => setLog((l) => [...l.slice(-5), line]);
-  const request = async (next: boolean, { reason }: HoverCardOpenChangeDetails) => {
-    add(`openChangeAction(${next}, ${reason})`);
-    await sleep(500);
-  };
-  const fact = (next: boolean, { reason, event }: HoverCardOpenChangeDetails) => {
-    add(`onOpenChange(${next}, ${reason}) ← ${event?.type ?? "no event"}`);
+  const change = (next: boolean, { kind, reason, event }: HoverCardOpenChangeDetails) => {
+    add(`${kind}: open=${next}, ${reason} ← ${event?.type ?? "no event"}`);
+    // Only what it was asked for can wait.
+    return kind === "request" ? sleep(500) : undefined;
   };
   return (
     <section>
       <h3>Requests and facts, both flags</h3>
       <p>
-        <HoverCard.Root openChangeAction={request} onOpenChange={fact} delay={400}>
+        <HoverCard.Root openChangeAction={change} delay={400}>
           <HoverCard.Trigger
             href="#repo"
             className="hc-link"

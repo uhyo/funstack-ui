@@ -51,6 +51,7 @@ import type {
   NavigationMenuOpenChangeDetails,
   NavigationMenuPopupProps,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const css = `
 .nm-list { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -184,7 +185,7 @@ function SuiteHarness({
 }: OverlayBrowserHarnessProps<NavigationMenuOpenChangeDetails>) {
   return (
     <SuiteNav
-      item={{ defaultOpen: false, openChangeAction: action, onOpenChange: fact }}
+      item={{ defaultOpen: false, openChangeAction: byKind(action, fact) }}
       popup={{ className }}
     >
       <span data-testid="content">content</span>
@@ -435,10 +436,7 @@ describe("NavigationMenu (browser)", () => {
       const fact = vi.fn();
       const action = vi.fn();
       render(
-        <Nav
-          products={{ openChangeAction: action, onOpenChange: fact }}
-          docs={{ defaultOpen: false }}
-        />,
+        <Nav products={{ openChangeAction: byKind(action, fact) }} docs={{ defaultOpen: false }} />,
       );
       await press(button("Products"));
       await settle(() => expect(shown("products")).toBe(true));
@@ -491,7 +489,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const item =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <SuiteNav item={item} popup={{ transition }}>
       {inside}

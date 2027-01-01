@@ -156,7 +156,7 @@ Accepted by the user on 2026-11-26: the recommended option of each.
    (recommended) / document order, as a native `<select multiple>` and CheckboxGroup, which
    needs every option mounted while the listbox is closed.
 6. **Open-state API** (B.4): the full overlay API (`open`, `defaultOpen`, `openChangeAction`,
-   `onOpenChange`, `transition` on the Popup) (recommended under (b) and (c)) / none, to stay
+   `transition` on the Popup) (recommended under (b) and (c)) / none, to stay
    swappable with a native select (only relevant under (a)).
 7. **Scope of v1** (B.14): no `Clear` part, no range selection (Shift+arrows, Ctrl+A), no
    chips (recommended) / add some now.
@@ -256,7 +256,7 @@ element). Only `Popup` renders a `<ViewTransition>`.
 | State | Owner | Kind | Lane | Library-owned or browser-owned |
 | --- | --- | --- | --- | --- |
 | `value` | Root | `string[]`, a set in pick order | transition, optimistic | Library-owned. Residual browser path: form reset (`"platform"`). `[]` is the empty state. |
-| `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | As Combobox: requests from parts (`openChangeAction`), dismissals as facts (`onOpenChange`). |
+| `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | As Combobox: `openChangeAction`, asked for the parts' requests and told dismissals as facts. |
 | `activeValue` | Root | the option `aria-activedescendant` points at | **urgent** | Library-owned virtual focus (combobox.md 2, 6.5). |
 | `pending` | Root | a value or open transition is in flight | | On the Trigger; per option as B.5. |
 | `loading` | Root, derived | a `Status` is mounted inside the List | | Internal: `aria-busy`, hides `Empty`, delays the initial active option. |
@@ -327,10 +327,8 @@ export interface MultiSelectRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** Requests: awaited for opens and for the closes the parts ask for. Without `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). */
+  /** The one callback of `open`. Asked for a request: awaited for opens and for the closes the parts ask for. Told a fact (`details.kind: "fact"`): a dismissal; synchronous, not awaited (conventions 3.9.1). */
   openChangeAction?: ChangeAction<boolean, MultiSelectOpenChangeDetails>;
-  /** Facts: a dismissal. Synchronous, not awaited. A controlled Root without `openChangeAction` is told every change (conventions 3.9.14). */
-  onOpenChange?: UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>;
 
   /** Wrap from the last option to the first and back with the arrow keys. Default `false`. */
   loop?: boolean;
@@ -407,14 +405,14 @@ Combobox namesakes (combobox.md 3.4, 3.5) with the text taken out: `PopupState` 
 under the Trigger's popover ancestor. Everything in combobox.md 5.1, 5.4, 5.5 and 5.6 holds
 with "the Trigger" for "the input", except the rows below.
 
-| Cause | What happens | Channel, `reason` |
+| Cause | What happens | Call, `reason` |
 | --- | --- | --- |
 | Trigger click while closed; Enter, Space, ArrowDown, ArrowUp, Alt+ArrowDown, Home, End, a printable character on the closed Trigger | `requestOpen`; the initial active option of B.8 | `openChangeAction(true)`, `"activate"` |
 | Trigger click while open; Alt+ArrowUp | `requestClose`; `hidePopover()` in the apply effect of the close commit; the `<ViewTransition>` exit when `transition` is set | `openChangeAction(false)`, `"activate"` |
-| Escape | the auto popover's close watcher; focus stays on the Trigger | `onOpenChange(false)`, `"dismiss"` |
-| Light dismiss; another `auto` popover or modal dialog opening | browser | `onOpenChange(false)`, `"dismiss"` |
-| Focus leaving the Trigger for anything outside the Popup (Tab, a click elsewhere), or leaving something inside the Popup for anything outside the Trigger and the Popup (combobox.md 7.1, #296) | the library's immediate `hidePopover()` (`useDeferredLeave`, combobox.md 5.4; the Popup's `focusout` through `usePopupFocusLeave`); an open still on its way is cancelled by a close request (combobox.md 5.4) | `onOpenChange(false)`, `"dismiss"`; on its way: `openChangeAction(false)`, `"activate"` |
-| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | the listbox never steps out: focus on the Trigger holds it open (the row above), and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5); hidden and reported at once, not shown when what is around it comes back | `onOpenChange(false)`, `"dismiss"` |
+| Escape | the auto popover's close watcher; focus stays on the Trigger | `openChangeAction(false, { kind: "fact" })`, `"dismiss"` |
+| Light dismiss; another `auto` popover or modal dialog opening | browser | `openChangeAction(false, { kind: "fact" })`, `"dismiss"` |
+| Focus leaving the Trigger for anything outside the Popup (Tab, a click elsewhere), or leaving something inside the Popup for anything outside the Trigger and the Popup (combobox.md 7.1, #296) | the library's immediate `hidePopover()` (`useDeferredLeave`, combobox.md 5.4; the Popup's `focusout` through `usePopupFocusLeave`); an open still on its way is cancelled by a close request (combobox.md 5.4) | `openChangeAction(false, { kind: "fact" })`, `"dismiss"`; on its way: `openChangeAction(false)`, `"activate"` |
+| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | the listbox never steps out: focus on the Trigger holds it open (the row above), and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5); hidden and reported at once, not shown when what is around it comes back | `openChangeAction(false, { kind: "fact" })`, `"dismiss"` |
 | **A pick** | **nothing: the listbox stays open** (combobox.md 15.3) | |
 
 - **The Trigger is an invoker of the popup after hydration.** It writes `popovertarget`

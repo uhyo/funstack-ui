@@ -125,7 +125,7 @@ the right- and middle-click outside close of Menu, Popover and a NavigationMenu 
 (conventions 3.9.17, innermost first, so a popup nested in another records its own cause
 before the outer hide would step it out), Combobox's and MultiSelect's focus-leaving close, the lost-interest hide,
 HoverCard's Escape and press outside, NavigationMenu's focus-leaving close, a Menubar closing
-one of its menus, the fact hide of 3.9.14, and the hide half of Menu's move, whose show half
+one of its menus, and the hide half of Menu's move, whose show half
 then re-joins what stepped out quietly: the move focuses the menu's first item.
 
 One helper of `internal/overlay/layer-gate.ts` (`hideLayer`) does both steps for an element (it
@@ -206,7 +206,7 @@ gate still counts it as stepped out (and returning, when committed open): `isSte
 shows it again or finds it closed. That is harmless: such a popup is no open still pending
 either (2.7), and the re-open of a refused fact is quiet anyway (8.2).
 
-Another popover's hide can be under way instead: a nested Popover's `onOpenChange(false)` that
+Another popover's hide can be under way instead: a nested Popover's `openChangeAction(false, { kind: "fact" })` that
 hides a boundary around its parent and reveals it in a microtask. The parent is not closing, so
 it steps out (a hide inside a hide is allowed), and the reveal's apply effect shows it inside
 the nested popup's hide, which the platform blocks. It comes back a task later, still without
@@ -270,7 +270,7 @@ for its own layer's closing walk: a submenu).
 
 When the library hides the parent menu as a close (the apply effect's hide, a fact hide, the
 hide half of a move), the submenu is closed as a fact instead: committed `false`,
-`onOpenChange(false, { reason: "dismiss" })` once.
+`openChangeAction(false, { kind: "fact", reason: "dismiss" })` once.
 
 - While its listeners are attached, the parent's own `hidePopover()` hides it and its closing
   `beforetoggle` reports it, inside that call and before the parent's own `beforetoggle`
@@ -296,7 +296,7 @@ Every step out asked of it (the walk of a layer that hides as a close or only st
 that closes, the boundary check, its own step out before its layer's show) closes it instead,
 **directly**: when it is shown, the popups inside it are handled first (its submenus closed
 directly too, a Popover stepped out), then it is hidden with the echo marked and the fact
-reported at once (committed `false`, `onOpenChange(false, { reason: "dismiss" })`,
+reported at once (committed `false`, `openChangeAction(false, { kind: "fact", reason: "dismiss" })`,
 `details.event` `undefined`), whether or not its listeners are attached: the hide around it is
 one its own events cannot be left to (a dialog's `close()` and a panel hide no popover, a
 boundary has detached the listeners). The echo is marked, so the `beforetoggle` of that hide

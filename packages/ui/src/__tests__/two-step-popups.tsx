@@ -18,7 +18,7 @@ export interface TwoStepPopupProps {
   readonly keepMounted?: boolean | undefined;
   /** `defaultOpen` on the Root (default `false`). */
   readonly defaultOpen?: boolean | undefined;
-  /** A controlled `open` (with `onOpenChange`), instead of `defaultOpen`. */
+  /** A controlled `open` (with `openChangeAction`), instead of `defaultOpen`. */
   readonly open?: boolean | undefined;
   readonly popupRef?: Ref<HTMLElement> | undefined;
   /** Content inside the Popup, after its own. */
@@ -33,7 +33,7 @@ export interface TwoStepPopup {
 const noop = (): void => {};
 
 function rootProps({ defaultOpen = false, open }: TwoStepPopupProps) {
-  return open === undefined ? { defaultOpen } : { open, onOpenChange: noop };
+  return open === undefined ? { defaultOpen } : { open, openChangeAction: noop };
 }
 
 /** The Popup's props every part shares. */

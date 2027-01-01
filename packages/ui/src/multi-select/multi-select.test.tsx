@@ -51,6 +51,7 @@ import type {
   MultiSelectValueChangeDetails,
   MultiSelectValueState,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 describeValueAction(multiSelectDriver);
 
@@ -312,8 +313,8 @@ describe("MultiSelect (jsdom)", () => {
     it("the Trigger toggles the listbox through openChangeAction; Escape is a fact", async () => {
       const user = setupUser();
       const openChangeAction = vi.fn<(next: boolean, d: MultiSelectOpenChangeDetails) => void>();
-      const onOpenChange = vi.fn<(next: boolean, d: MultiSelectOpenChangeDetails) => void>();
-      render(<Harness root={{ openChangeAction, onOpenChange }} />);
+      const onFact = vi.fn<(next: boolean, d: MultiSelectOpenChangeDetails) => void>();
+      render(<Harness root={{ openChangeAction: byKind(openChangeAction, onFact) }} />);
       await openWithClick(user);
       expect(isOpen()).toBe(true);
       expect(openChangeAction).toHaveBeenLastCalledWith(
@@ -327,17 +328,14 @@ describe("MultiSelect (jsdom)", () => {
         false,
         expect.objectContaining({ reason: "activate" }),
       );
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
 
       await openWithClick(user);
       // A dismissal (Escape, light dismiss: the platform's, see the browser tests).
       act(() => popup().hidePopover());
       await flushTasks(2);
       expect(isOpen()).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       expect(document.activeElement).toBe(trigger());
     });
 
@@ -391,8 +389,12 @@ describe("MultiSelect (jsdom)", () => {
     it("Alt+ArrowUp closes without toggling; Tab closes without toggling", async () => {
       const user = setupUser();
       const action = vi.fn<Action>();
-      const onOpenChange = vi.fn();
-      render(<Harness root={{ valueChangeAction: action, onOpenChange }} />);
+      const onFact = vi.fn();
+      render(
+        <Harness
+          root={{ valueChangeAction: action, openChangeAction: byKind(undefined, onFact) }}
+        />,
+      );
       trigger().focus();
       await user.keyboard("{ArrowDown}");
       await flushTasks(2);
@@ -410,10 +412,7 @@ describe("MultiSelect (jsdom)", () => {
       await flushTasks(2);
       expect(document.activeElement).toBe(screen.getByTestId("next"));
       expect(isOpen()).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       expect(action).not.toHaveBeenCalled();
     });
 
@@ -1476,58 +1475,6 @@ describeStrictStyle(
     ];
   })(),
 );
-// #256 (conventions 3.9.14): MultiSelect is not in the shared overlay suite. On a controlled Root
-// with no `openChangeAction`, the Trigger's close is performed at once and told to
-// `onOpenChange(false, "activate")`, and its open to `onOpenChange(true, "activate")`.
-describe("MultiSelect: a controlled Root without openChangeAction holds no close (#256)", () => {
-  function HandlerOnly({ fact }: { fact: (next: boolean, details: { reason: string }) => void }) {
-    const [open, setOpen] = useState(false);
-    return (
-      <>
-        <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
-          Open
-        </button>
-        <output data-testid="committed">{String(open)}</output>
-        <Harness
-          root={{
-            open,
-            onOpenChange: (next, details) => {
-              fact(next, details);
-              setOpen(next);
-            },
-          }}
-        />
-      </>
-    );
-  }
-
-  it("the Trigger while open closes at once as a fact; a Trigger open is told to onOpenChange", async () => {
-    const user = setupUser();
-    const fact = vi.fn<(next: boolean, details: { reason: string }) => void>();
-    render(<HandlerOnly fact={fact} />);
-    await user.click(screen.getByTestId("app-open"));
-    await flushTasks(2);
-    expect(isOpen()).toBe(true);
-    await user.click(trigger());
-    expect(isOpen()).toBe(false);
-    expectNotPending(trigger());
-    await flushTasks(2);
-    expect(fact).toHaveBeenCalledTimes(1);
-    expect(fact.mock.calls[0]![0]).toBe(false);
-    expect(fact.mock.calls[0]![1].reason).toBe("activate");
-    expect(screen.getByTestId("committed")).toHaveTextContent("false");
-    await user.click(trigger());
-    await flushTasks(2);
-    expect(isOpen()).toBe(true);
-    expect(trigger()).toHaveAttribute("data-open", "");
-    expectNotPending(trigger());
-    expect(fact.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
-      [false, "activate"],
-      [true, "activate"],
-    ]);
-  });
-});
-
 // #296: the List and the Popup are never Tab stops, and focus that reached something inside the
 // Popup closes the listbox once it leaves every part (multi-select.md B.4).
 describe("Tab stops and focus leaving the Popup (#296)", () => {

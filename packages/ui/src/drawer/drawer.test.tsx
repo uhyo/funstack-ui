@@ -25,9 +25,12 @@ import {
 } from "../__tests__/drawer-harness.js";
 import type { DrawerActionFn } from "../__tests__/drawer-harness.js";
 import {
+  ErrorWatch,
   deferred,
+  errorProbe,
   expectNotPending,
   expectPending,
+  expectReported,
   flushTasks,
   setupUser,
   silenceErrors,
@@ -46,6 +49,7 @@ import type {
   DrawerPopupState,
   DrawerRootProps,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const trigger = () => screen.getByTestId("trigger");
 const spyShowModal = () => vi.spyOn(HTMLDialogElement.prototype, "showModal");
@@ -70,7 +74,7 @@ describeOverlayOpenState<DrawerOpenChangeDetails>({
       returnsFocus: true,
     },
   ],
-  detailsKeys: ["reason", "returnValue"],
+  detailsKeys: ["kind", "reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
   foreignOpens: dialogForeignOpens,
@@ -294,16 +298,13 @@ describe("Drawer", () => {
 
     it("a modal drawer closes on a backdrop press: a dismissal", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn();
-      render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+      const onFact = vi.fn();
+      render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
       await openSheet(user);
       act(pressBackdrop);
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     });
 
     it("lightDismiss={false} keeps a modal drawer open", async () => {
@@ -374,8 +375,10 @@ describe("Drawer", () => {
     it("a drag past a quarter of the drawer closes it: a fact, with the pointerup", async () => {
       const user = setupUser();
       const openChangeAction = vi.fn<DrawerActionFn>();
-      const onOpenChange = vi.fn<DrawerActionFn>();
-      render(<Sheet root={{ defaultOpen: false, openChangeAction, onOpenChange }} />);
+      const onFact = vi.fn<DrawerActionFn>();
+      render(
+        <Sheet root={{ defaultOpen: false, openChangeAction: byKind(openChangeAction, onFact) }} />,
+      );
       await openSheet(user);
       openChangeAction.mockClear();
 
@@ -393,8 +396,8 @@ describe("Drawer", () => {
       expect(swipeVars()).toEqual({ x: "0px", y: "200px", progress: "1" });
       await flushTasks(2);
       expect(swipeVars()).toEqual(NO_VARS);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      const [next, details] = onOpenChange.mock.calls[0]!;
+      expect(onFact).toHaveBeenCalledTimes(1);
+      const [next, details] = onFact.mock.calls[0]!;
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
       expect(details.event).toBe(up);
@@ -405,8 +408,8 @@ describe("Drawer", () => {
 
     it("a short slow drag returns: the properties go, the drawer stays open", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn();
-      render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+      const onFact = vi.fn();
+      render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
       await openSheet(user);
       dragBy(handle(), [10, 30]);
       releaseAt(handle(), 30);
@@ -414,19 +417,19 @@ describe("Drawer", () => {
       expect(popup().open).toBe(true);
       expect(popup()).not.toHaveAttribute("data-swiping");
       expect(swipeVars()).toEqual(NO_VARS);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
     });
 
     it("a short flick closes", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn();
-      render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+      const onFact = vi.fn();
+      render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
       await openSheet(user);
       dragBy(handle(), [10, 20, 30], { step: 5 });
       releaseAt(handle(), 35, { hold: 5 });
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledTimes(1);
     });
 
     it("moving back at the release returns, however far the drag went", async () => {
@@ -449,10 +452,10 @@ describe("Drawer", () => {
           <Sheet
             root={{
               open,
-              openChangeAction: setOpen,
-              onOpenChange: (next) => {
+
+              openChangeAction: byKind(setOpen, (next) => {
                 if (adopt) setOpen(next);
-              },
+              }),
             }}
           />
         );
@@ -689,8 +692,8 @@ describe("Drawer", () => {
 
     it("Escape during a drag: one fact, with the close event; the gesture ends", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<DrawerActionFn>();
-      render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+      const onFact = vi.fn<DrawerActionFn>();
+      render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
       await openSheet(user);
       dragBy(handle(), [20, 120]);
       act(() => popup().requestClose());
@@ -701,17 +704,17 @@ describe("Drawer", () => {
       expect(swipeVars()).toEqual(NO_VARS);
       releaseAt(document.body, 120);
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("close");
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact.mock.calls[0]![1].event?.type).toBe("close");
     });
 
     it("a consumer's onCancel that prevents the close: the drawer slides back and stays open", async () => {
       const user = setupUser();
       let refusedOnce = false;
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       render(
         <Sheet
-          root={{ defaultOpen: false, onOpenChange }}
+          root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }}
           popup={{
             onCancel: (event) => {
               if (!refusedOnce) event.preventDefault();
@@ -726,11 +729,11 @@ describe("Drawer", () => {
       await flushTasks(2);
       expect(popup().open).toBe(true);
       expect(swipeVars()).toEqual(NO_VARS);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       // The stale intent is gone: a later Escape is reported with its own event.
       act(() => popup().requestClose());
       await flushTasks(2);
-      expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("close");
+      expect(onFact.mock.calls[0]![1].event?.type).toBe("close");
     });
 
     it("children re-rendering during a drag change nothing", async () => {
@@ -766,11 +769,11 @@ describe("Drawer", () => {
 
     it("a swipe while a Close action is pending: the fact supersedes, the action keeps running", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const save = deferred();
       const action = vi.fn(() => save.promise);
       render(
-        <Drawer.Root defaultOpen={false} onOpenChange={onOpenChange}>
+        <Drawer.Root defaultOpen={false} openChangeAction={byKind(undefined, onFact)}>
           <Drawer.Trigger data-testid="trigger">Edit</Drawer.Trigger>
           <Drawer.Popup data-testid="popup" aria-label="Edit">
             <div data-testid="handle" />
@@ -787,7 +790,7 @@ describe("Drawer", () => {
       releaseAt(handle(), 80);
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledTimes(1);
       const showModal = spyShowModal();
       const close = spyClose();
       await act(async () => save.resolve());
@@ -797,14 +800,16 @@ describe("Drawer", () => {
       expect(showModal).not.toHaveBeenCalled();
     });
 
-    it("a swipe while openChangeAction(false) is awaited is reported at once", async () => {
+    it("a swipe while openChangeAction(false) is awaited closes at once, and is no second call", async () => {
       const user = setupUser();
       const closing = deferred();
       const openChangeAction = vi.fn<DrawerActionFn>((next) =>
         next ? undefined : closing.promise,
       );
-      const onOpenChange = vi.fn<DrawerActionFn>();
-      render(<Sheet root={{ defaultOpen: false, openChangeAction, onOpenChange }} />);
+      const onFact = vi.fn<DrawerActionFn>();
+      render(
+        <Sheet root={{ defaultOpen: false, openChangeAction: byKind(openChangeAction, onFact) }} />,
+      );
       await openSheet(user);
       await user.click(screen.getByTestId("close"));
       expectPending(trigger());
@@ -813,15 +818,73 @@ describe("Drawer", () => {
       releaseAt(handle(), 80);
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
       await act(async () => closing.resolve());
       await flushTasks(2);
+      expect(onFact).not.toHaveBeenCalled();
       expect(popup().open).toBe(false);
       expectNotPending(trigger());
     });
+
+    // Conventions 3.9.5, "A dismissal that overtakes a part's close".
+    for (const mode of ["controlled", "uncontrolled"] as const)
+      for (const outcome of ["fails, the swipe adopted", "fails twice", "refused"] as const)
+        it(`a swipe while openChangeAction(false) is awaited, ${mode}, that close ${outcome}`, async () => {
+          const user = setupUser();
+          const closing = deferred();
+          const errors = errorProbe();
+          const [first, second] = [new Error("first"), new Error("second")];
+          const fact = vi.fn<DrawerActionFn>();
+          const request = vi.fn<DrawerActionFn>();
+          function App() {
+            const [open, setOpen] = useState(false);
+            return (
+              <ErrorWatch probe={errors}>
+                <Sheet
+                  root={{
+                    ...(mode === "controlled" ? { open } : { defaultOpen: false }),
+                    openChangeAction: async (next, details) => {
+                      if (details.kind === "fact") {
+                        fact(next, details);
+                        if (outcome === "fails twice") throw second;
+                      } else {
+                        request(next, details);
+                        if (!next) await closing.promise;
+                        if (!next && outcome === "refused") return;
+                      }
+                      setOpen(next);
+                    },
+                  }}
+                />
+              </ErrorWatch>
+            );
+          }
+          render(<App />);
+          await openSheet(user);
+          await user.click(screen.getByTestId("close"));
+          dragBy(handle(), [20, 80]);
+          releaseAt(handle(), 80);
+          await flushTasks(2);
+          expect(popup().open).toBe(false);
+          expect(fact).not.toHaveBeenCalled();
+          const fails = outcome !== "refused";
+          await act(async () => (fails ? closing.reject(first) : closing.resolve()));
+          await flushTasks(4);
+          expect(fact).toHaveBeenCalledTimes(fails ? 1 : 0);
+          if (fails) {
+            const [next, details] = fact.mock.calls[0]!;
+            expect([next, details.reason, details.returnValue]).toEqual([false, "dismiss", ""]);
+            expect(details.event!.type).toBe("pointerup");
+          }
+          expect(request).toHaveBeenCalledTimes(2);
+          expectReported(
+            errors,
+            ...(!fails ? [] : outcome === "fails twice" ? [first, second] : [first]),
+          );
+          expect(popup().open).toBe(
+            mode === "controlled" && outcome !== "fails, the swipe adopted",
+          );
+          expectNotPending(trigger());
+        });
   });
 
   describe("development warnings (design 5.1, 7)", () => {

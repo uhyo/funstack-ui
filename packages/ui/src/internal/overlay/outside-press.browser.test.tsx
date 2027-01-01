@@ -32,6 +32,7 @@ import { NavigationMenu } from "../../navigation-menu/index.js";
 import type { NavigationMenuOpenChangeDetails } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import type { PopoverOpenChangeDetails } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 type Fact = (
   next: boolean,
@@ -107,11 +108,11 @@ async function expectClosedBy(
   );
 }
 
-function PopoverTree({ onOpenChange }: { onOpenChange: Fact }) {
+function PopoverTree({ onFact }: { onFact: Fact }) {
   return (
     <>
       <div data-testid="outside" />
-      <Popover.Root onOpenChange={onOpenChange}>
+      <Popover.Root openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="popup" aria-label="Filters">
           <span data-testid="inside">content</span>
@@ -130,7 +131,7 @@ describe("Popover (#281)", () => {
   for (const button of ["right", "middle"] as const) {
     it(`a ${button}-click outside closes it: one 'dismiss' fact named by the press`, async () => {
       const fact = vi.fn<Fact>();
-      render(<PopoverTree onOpenChange={fact} />);
+      render(<PopoverTree onFact={fact} />);
       await openWith("trigger", "popup");
       await pressAt("outside", button);
       await expectClosedBy(fact, "popup", button);
@@ -139,7 +140,7 @@ describe("Popover (#281)", () => {
 
   it("a right-click inside the popup or on its Trigger keeps it open", async () => {
     const fact = vi.fn<Fact>();
-    render(<PopoverTree onOpenChange={fact} />);
+    render(<PopoverTree onFact={fact} />);
     await openWith("trigger", "popup");
     await pressAt("inside", "right");
     await pressAt("trigger", "right");
@@ -167,13 +168,13 @@ describe("Popover (#281)", () => {
 });
 
 describe("NavigationMenu (#281)", () => {
-  function NavTree({ onOpenChange }: { onOpenChange: Fact }) {
+  function NavTree({ onFact }: { onFact: Fact }) {
     return (
       <>
         <div data-testid="outside" />
         <NavigationMenu.Root aria-label="Main">
           <NavigationMenu.List>
-            <NavigationMenu.Item onOpenChange={onOpenChange}>
+            <NavigationMenu.Item openChangeAction={byKind(undefined, onFact)}>
               <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
               <NavigationMenu.Popup data-testid="popup">
                 <NavigationMenu.Link data-testid="link" href="#analytics">
@@ -190,7 +191,7 @@ describe("NavigationMenu (#281)", () => {
   for (const button of ["right", "middle"] as const) {
     it(`a ${button}-click outside closes the panel: one 'dismiss' fact named by the press`, async () => {
       const fact = vi.fn<Fact>();
-      render(<NavTree onOpenChange={fact} />);
+      render(<NavTree onFact={fact} />);
       await openWith("trigger", "popup");
       await pressAt("outside", button);
       await expectClosedBy(fact, "popup", button);
@@ -199,7 +200,7 @@ describe("NavigationMenu (#281)", () => {
 
   it("a right-click on a link in the panel or on its Trigger keeps it open", async () => {
     const fact = vi.fn<Fact>();
-    render(<NavTree onOpenChange={fact} />);
+    render(<NavTree onFact={fact} />);
     await openWith("trigger", "popup");
     await pressAt("link", "right");
     await pressAt("trigger", "right");
@@ -214,11 +215,11 @@ describe("nesting (#281)", () => {
     return (
       <>
         <div data-testid="outside" />
-        <Popover.Root onOpenChange={outer}>
+        <Popover.Root openChangeAction={byKind(undefined, outer)}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="Filters">
             <p data-testid="inside">Sort the list</p>
-            <Menu.Root onOpenChange={inner}>
+            <Menu.Root openChangeAction={byKind(undefined, inner)}>
               <Menu.Trigger data-testid="menu-trigger">Sort</Menu.Trigger>
               <Menu.Popup data-testid="menu" aria-label="Sort">
                 <Menu.Item data-testid="item">Name</Menu.Item>
@@ -260,11 +261,11 @@ describe("nesting (#281)", () => {
 });
 
 describe("interest invokers and the source the show used (#281, review R1 / R2)", () => {
-  function InterestTree({ onOpenChange }: { onOpenChange: Fact }) {
+  function InterestTree({ onFact }: { onFact: Fact }) {
     return (
       <>
         <div data-testid="outside" />
-        <Popover.Root onOpenChange={onOpenChange}>
+        <Popover.Root openChangeAction={byKind(undefined, onFact)}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.experimental_InterestTrigger
             data-testid="interest"
@@ -286,7 +287,7 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
   // `pointerup` and its closing `beforetoggle` reports it (the part does nothing there anyway; popover.md 2.9).
   it("a right-click on the InterestTrigger of a Trigger-opened Popover: open where interestfor exists, else the engine's light dismiss closes it", async () => {
     const fact = vi.fn<Fact>();
-    render(<InterestTree onOpenChange={fact} />);
+    render(<InterestTree onFact={fact} />);
     byId("interest").style.setProperty("interest-delay", "0s");
     await openWith("trigger", "popup");
     await pressAt("interest", "right");
@@ -306,7 +307,7 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
     "Chromium: a right-click on the InterestTrigger keeps the Popover its interest opened",
     async () => {
       const fact = vi.fn<Fact>();
-      render(<InterestTree onOpenChange={fact} />);
+      render(<InterestTree onFact={fact} />);
       byId("interest").style.setProperty("interest-delay", "0s");
       await user.hover(byId("interest"));
       await expect.poll(() => isOpen("popup")).toBe(true);
@@ -325,10 +326,10 @@ describe("interest invokers and the source the show used (#281, review R1 / R2)"
       render(
         <>
           <div data-testid="outside" />
-          <Popover.Root onOpenChange={outer}>
+          <Popover.Root openChangeAction={byKind(undefined, outer)}>
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="popup" aria-label="Filters">
-              <Popover.Root onOpenChange={inner}>
+              <Popover.Root openChangeAction={byKind(undefined, inner)}>
                 <Popover.experimental_InterestTrigger data-testid="interest">
                   Preview
                 </Popover.experimental_InterestTrigger>
@@ -414,12 +415,12 @@ describe("the platform: a right- or middle-click outside, no library (#292)", ()
 
 describe("Dialog and Drawer lightDismiss (#292)", () => {
   function DialogTree({
-    onOpenChange,
+    onFact,
     modal,
     closedBy,
     inside,
   }: {
-    onOpenChange: Fact;
+    onFact: Fact;
     modal: boolean;
     closedBy: boolean;
     inside?: ReactNode;
@@ -427,7 +428,7 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
     return (
       <>
         <div data-testid="outside" />
-        <Dialog.Root onOpenChange={onOpenChange} modal={modal}>
+        <Dialog.Root openChangeAction={byKind(undefined, onFact)} modal={modal}>
           <Dialog.Trigger data-testid="trigger">Help</Dialog.Trigger>
           <Dialog.Popup
             data-testid="popup"
@@ -456,7 +457,7 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
         // Outside a modal dialog the press lands on its ::backdrop.
         it(`${variant}: a ${button}-click outside closes it: one 'dismiss' fact named by the press`, async () => {
           const fact = vi.fn<Fact>();
-          render(<DialogTree onOpenChange={fact} modal={modal} closedBy={closedBy} />);
+          render(<DialogTree onFact={fact} modal={modal} closedBy={closedBy} />);
           await openDialog();
           await pressAt("outside", button);
           await expectClosedBy(fact, "popup", button);
@@ -465,7 +466,7 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
 
       it(`${variant}: a right- or middle-click inside keeps it open`, async () => {
         const fact = vi.fn<Fact>();
-        render(<DialogTree onOpenChange={fact} modal={modal} closedBy={closedBy} />);
+        render(<DialogTree onFact={fact} modal={modal} closedBy={closedBy} />);
         await openDialog();
         await pressAt("inside", "right");
         await pressAt("inside", "middle");
@@ -486,11 +487,11 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
     const inner = vi.fn<Fact>();
     render(
       <DialogTree
-        onOpenChange={outer}
+        onFact={outer}
         modal={false}
         closedBy={false}
         inside={
-          <Popover.Root onOpenChange={inner}>
+          <Popover.Root openChangeAction={byKind(undefined, inner)}>
             <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="inner" aria-label="Filters">
               filters
@@ -514,7 +515,7 @@ describe("Dialog and Drawer lightDismiss (#292)", () => {
     render(
       <>
         <div data-testid="outside" />
-        <Drawer.Root onOpenChange={fact}>
+        <Drawer.Root openChangeAction={byKind(undefined, fact)}>
           <Drawer.Trigger data-testid="trigger">Cart</Drawer.Trigger>
           <Drawer.Popup data-testid="popup" aria-label="Cart" side="right">
             cart

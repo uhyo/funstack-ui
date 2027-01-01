@@ -14,6 +14,7 @@ import { AlertDialog } from "../alert-dialog/index.js";
 import type { AlertDialogOpenChangeDetails } from "../alert-dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import type { DrawerOpenChangeDetails } from "../drawer/index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 /** Closes the open dialog through its Close part (`value="x"` in the harness). */
 async function closeWithValue(user: ReturnType<typeof setupUser>): Promise<void> {
@@ -182,7 +183,7 @@ describe("AlertDialog and Drawer share the reset (#305)", () => {
     const user = setupUser();
     const fact = vi.fn<(next: boolean, details: AlertDialogOpenChangeDetails) => void>();
     render(
-      <AlertDialog.Root defaultOpen={false} onOpenChange={fact}>
+      <AlertDialog.Root defaultOpen={false} openChangeAction={byKind(undefined, fact)}>
         <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
         <AlertDialog.Popup data-testid="popup">
           <AlertDialog.Title>Delete?</AlertDialog.Title>
@@ -208,7 +209,7 @@ describe("AlertDialog and Drawer share the reset (#305)", () => {
     const user = setupUser();
     const fact = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
     render(
-      <Drawer.Root defaultOpen={false} onOpenChange={fact}>
+      <Drawer.Root defaultOpen={false} openChangeAction={byKind(undefined, fact)}>
         <Drawer.Trigger data-testid="trigger">Menu</Drawer.Trigger>
         <Drawer.Popup data-testid="popup">
           <Drawer.Title>Menu</Drawer.Title>

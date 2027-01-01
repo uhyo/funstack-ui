@@ -27,7 +27,7 @@ on itself, closes the dialog when the action resolves and leaves it open when it
 | 2 | Always modal | No `modal` prop. `showModal()` only: top layer, inert page, `aria-modal`. |
 | 3 | Role | `AlertDialog.Popup` renders `<dialog role="alertdialog">`; `role` is owned. `aria-labelledby` and `aria-describedby` are wired to Title and Description as in Dialog; a missing Description warns in development (the APG requires the message to be the description). |
 | 4 | No light dismiss | No `lightDismiss` prop and no `experimental_closedBy`. A click on the backdrop does nothing, in every engine, with no JS. |
-| 5 | Escape closes | Escape, Android back and an assistive-technology dismiss close the dialog, as the APG and Radix have it. It is the platform's close request: a fact, `onOpenChange(false, { reason: "dismiss" })`, and it means "cancel". There is no prop to turn it off (section 4). |
+| 5 | Escape closes | Escape, Android back and an assistive-technology dismiss close the dialog, as the APG and Radix have it. It is the platform's close request: a fact, `openChangeAction(false, { kind: "fact", reason: "dismiss" })`, and it means "cancel". There is no prop to turn it off (section 4). |
 | 6 | Initial focus | The first enabled `AlertDialog.Cancel`, through Dialog's `autofocus` mechanism. `initialFocus` on Popup overrides it. Without a Cancel the platform chooses. |
 | 7 | `Cancel` | `Dialog.Close` under another name, plus being the default focus target. |
 | 8 | `Action` | `Dialog.Close` with an `action` under another name: the action runs in the part's own transition, `data-pending` and, by default, `aria-disabled` until the close after it has ended, then the close goes through the Root; a rejection leaves the dialog open. With `action` it is not a native close invoker (section 3.2), as every Close part with an `action` (conventions 7.3). |
@@ -180,7 +180,7 @@ export type AlertDialogFormState = DialogFormState;
 
 `keepMounted`, `transition`, `className` / `style` / `children` as functions of state, `render`
 and the native pass-through are Dialog's. The mode rule is Dialog's too: a Root with none of
-`open`, `defaultOpen`, `openChangeAction`, `onOpenChange` is JS-free; any of them selects library
+`open`, `defaultOpen`, `openChangeAction` is JS-free; any of them selects library
 mode (conventions 3.9.11).
 
 ### 3.1 `AlertDialog.Cancel`
@@ -197,9 +197,7 @@ JS-free mode, a library-owned close through the Root in library mode (`openChang
 keeps `action` and `whilePending` because it is the same part; a Cancel rarely needs them.
 Like every Close part it shows `data-pending` (`state.pending`) from the click until its close
 has committed, without an `action` too (conventions 4.3): that is the feedback for a Cancel
-whose close waits behind a pending Action (7.4). On a controlled Root with no
-`openChangeAction` the Cancel closes in the click, as a fact, and nothing is pending
-(conventions 3.9.14; 9.4).
+whose close waits behind a pending Action (7.4).
 
 Its `value` defaults to `""`, which is also what Escape leaves in `returnValue`: by default
 "the user pressed Cancel" and "the user pressed Escape" read the same, and both mean that
@@ -335,7 +333,7 @@ export const AlertDialog = {
 | **AlertDialog** | closes: the platform's close request | does not close |
 
 Escape closes an alert dialog, and the close is the browser's: closed at once, focus returned
-by the platform, committed `false` written urgently, `onOpenChange(false, { reason: "dismiss",
+by the platform, committed `false` written urgently, `openChangeAction(false, { kind: "fact", reason: "dismiss",
 returnValue: "" })` called from the `close` event (`dialog.md` 2.3, conventions 3.9.3). It is
 the keyboard's Cancel. Android back and an assistive-technology dismiss gesture are the same
 close request.
@@ -364,21 +362,21 @@ once-per-activation hook.
 
 Conventions 3.9 and `dialog.md` 2.7, with the rows an alert dialog can have:
 
-| Cause | Channel | `next` | `reason` | `returnValue` |
+| Cause | `details.kind` | `next` | `reason` | `returnValue` |
 | --- | --- | --- | --- | --- |
-| Trigger click; a foreign `show-modal` command | `openChangeAction` | `true` | `"activate"` | `undefined` |
-| Found open at hydration | `openChangeAction` | `true` | `"platform"` | `undefined` |
-| `AlertDialog.Cancel` | `openChangeAction` | `false` | `"activate"` | the Cancel's `value` (`""`) |
-| `AlertDialog.Action`, after its `action` resolved | `openChangeAction` | `false` | `"activate"` | the Action's `value` (`""`) |
-| `AlertDialog.Form` submit or settle; a foreign `request-close` / `close` command | `openChangeAction` | `false` | `"activate"` | the submitter's or invoker's `value` |
-| Escape, Android back, an assistive-technology dismiss | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
-| Script `close()` / `requestClose()` | **`onOpenChange`** | `false` | `"dismiss"` | `dialog.returnValue` |
+| Trigger click; a foreign `show-modal` command | `"request"` | `true` | `"activate"` | `undefined` |
+| Found open at hydration | `"request"` | `true` | `"platform"` | `undefined` |
+| `AlertDialog.Cancel` | `"request"` | `false` | `"activate"` | the Cancel's `value` (`""`) |
+| `AlertDialog.Action`, after its `action` resolved | `"request"` | `false` | `"activate"` | the Action's `value` (`""`) |
+| `AlertDialog.Form` submit or settle; a foreign `request-close` / `close` command | `"request"` | `false` | `"activate"` | the submitter's or invoker's `value` |
+| Escape, Android back, an assistive-technology dismiss | **`"fact"`** | `false` | `"dismiss"` | `""` |
+| Script `close()` / `requestClose()` | **`"fact"`** | `false` | `"dismiss"` | `dialog.returnValue` |
 | Controlled prop change; re-open of a refused fact; removal from the document | none | | | |
 
 Cancel is a request and Escape is a fact, although both mean "no". The difference is who
 performed the close, as everywhere (conventions 3.9.2): a Cancel click is held by the library
-(awaited, vetoable, animated with the view transition), Escape is not. A consumer who wants to
-hear every "no" passes the same function to both props (conventions 3.9.10).
+(awaited, vetoable, animated with the view transition), Escape is not. One function hears
+every "no": `openChangeAction` is asked for the Cancel and told the Escape (conventions 3.9.1).
 
 **The confirmed work belongs in the Action's `action`, not in `openChangeAction`.** The action
 is where the pending state is on the button the user pressed, where a rejection keeps the
@@ -392,7 +390,6 @@ dialog open, and where no dismissal can be mistaken for consent. `openChangeActi
     if (!next && returnValue === "discard") await discardDraft();
     startTransition(() => setOpen(next));
   }}
-  onOpenChange={setOpen}
 >
   …
   <AlertDialog.Cancel>Keep editing</AlertDialog.Cancel>
@@ -470,7 +467,7 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
    `details.reject()` gets the same "nothing dispatched, dialog open, focus on the Action" with
    nothing reported, and shows its own message in the dialog (conventions 2.4.1; section 9.1).
 3. **Escape while the confirm is pending.** The platform closes the dialog: a fact,
-   `onOpenChange(false, "dismiss")`, `C=false` at once. **The action keeps running**; an action
+   the fact (`false`, `"dismiss"`), `C=false` at once. **The action keeps running**; an action
    cannot be recalled. When it resolves, its close is a no-op (`false` is already intended).
    When it rejects, the Action has unmounted with the content (or is hidden), and the error is
    reported like any other (conventions 2.4). The docs say: dismissing a pending confirmation
@@ -512,7 +509,7 @@ Library mode, uncontrolled, unless stated. `C` committed open, `O` optimistic op
 7. **Controlled, Trigger-less, opened by something else** (a Menu item, an expired session):
    the parent sets `open` in a transition; the apply effect opens the dialog; Cancel and Action
    are requests the parent adopts in `openChangeAction`, Escape a fact it adopts in
-   `onOpenChange`.
+   the same action.
 8. **Controlled veto.** A parent that does not adopt the `false` an Action's resolved action
    asks for keeps the dialog open (snap-back): the work was done, the dialog stayed. Rarely
    wanted; stated for completeness.
@@ -546,8 +543,8 @@ the public `Dialog.*` components call them with `"Dialog"`), and `useDialogPopup
 Shared with Dialog without a second name: the transition types (`fsui-dialog`,
 `fsui-dialog-open`, `fsui-dialog-close`; conventions 5.3 has no AlertDialog row because an
 AlertDialog's dispatches are a Dialog's), the modal registry Toast uses, the development
-warnings (worded with the AlertDialog part names), and the `open`-without-`onOpenChange`
-warning of conventions 3.9.13.
+warnings (worded with the AlertDialog part names), and the two
+warnings of conventions 3.9.13.
 
 Trade-off of sharing the types: a `transition` map or a `:active-view-transition-type()`
 selector cannot tell an alert dialog's open from a dialog's. A consumer who needs that calls
@@ -635,8 +632,9 @@ const [confirming, setConfirming] = useState(false);
     would wait for any save pending elsewhere, conventions 2.3 item 5). */}
 <Menu.Item render={<button onClick={() => setConfirming(true)} />}>Delete…</Menu.Item>
 …
-{/* The handler alone: Cancel, the Action's close and Escape all close at once (conventions 3.9.14). */}
-<AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
+{/* Cancel and the Action's close ask `setConfirming`, Escape tells it. While `moveToTrash` is
+    pending, Cancel is asked in the click and closes at once (conventions 2.3). */}
+<AlertDialog.Root open={confirming} openChangeAction={setConfirming}>
   <AlertDialog.Popup>
     <AlertDialog.Title>Delete 3 files?</AlertDialog.Title>
     <AlertDialog.Description>They are moved to the trash.</AlertDialog.Description>

@@ -209,39 +209,54 @@ export function ContextMenuPage() {
 /* An RTL menu at a point: right: calc(100% - var(--menu-point-x)) instead of left. */`}</CodeBlock>
 
       <h4>Moving and closing</h4>
+      <p>
+        Each close calls <code>openChangeAction(false)</code>, with the <code>details.kind</code>{" "}
+        and <code>details.reason</code> of this table.
+      </p>
       <Table
-        head={["Input", "What happens", "Reported as"]}
+        head={["Input", "What happens", "`kind`", "`reason`"]}
         rows={[
           [
             "Right-click elsewhere in the region while open",
             "The menu moves to the new point, and the first item is focused again. `openChangeAction` is not called, and the items keep their state",
             "–",
+            "–",
           ],
           [
             "Right-click or middle-click outside the menu",
             "Closes at once. This applies to every menu, also one that its button opened",
-            '`onOpenChange`, `"dismiss"`',
+            '`"fact"`',
+            '`"dismiss"`',
           ],
-          ["Right-click inside the menu", "Nothing. The browser's own menu does not open", "–"],
+          [
+            "Right-click inside the menu",
+            "Nothing. The browser's own menu does not open",
+            "–",
+            "–",
+          ],
           [
             "Release of the held button or finger over an item, after sliding onto it",
             "Activates the item, as a click does (see [Press, drag and release](#press-drag-release))",
-            '`openChangeAction`, `"activate"`',
+            '`"request"`',
+            '`"activate"`',
           ],
           [
             "Release of the held button outside the menu, after moving, at least 500 ms after the menu appeared",
             "Closes at once",
-            '`onOpenChange`, `"dismiss"`',
+            '`"fact"`',
+            '`"dismiss"`',
           ],
           [
             "A scroll of the page, or of a scroller around the region",
             "Closes at once (a menu at a point only; see Scrolling)",
-            '`onOpenChange`, `"dismiss"`',
+            '`"fact"`',
+            '`"dismiss"`',
           ],
           [
             "An item's activation, Escape, Tab, a left click outside",
             "As Menu",
-            'the item: `openChangeAction`, `"activate"`. The others: `onOpenChange`, `"dismiss"`',
+            'the item: `"request"`. The others: `"fact"`',
+            'the item: `"activate"`. The others: `"dismiss"`',
           ],
         ]}
       />
@@ -511,7 +526,7 @@ export function ContextMenuPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'As for a Menu, a dismissal is a fact, which `onOpenChange` reports with `reason: "dismiss"`. Here, a scroll of the page is a dismissal too. `details.event` is the event that closed the menu, such as `contextmenu` or `scroll`.'
+          'As for a Menu, a dismissal is a fact, which `openChangeAction(false)` is told, with `reason: "dismiss"`. Here, a scroll of the page is a dismissal too. `details.event` is the event that closed the menu, such as `contextmenu` or `scroll`.'
         }
       />
 

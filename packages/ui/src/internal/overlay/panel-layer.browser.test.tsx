@@ -20,8 +20,9 @@ import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
 import type { WhenHidden } from "./layer-gate.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const query = (id: string) => screen.queryByTestId(id);
@@ -35,7 +36,7 @@ function isShown(element: HTMLElement | null): boolean {
 
 interface NestedCase {
   readonly name: string;
-  readonly render: (onOpenChange: OnOpenChange, defaultOpen?: boolean) => ReactNode;
+  readonly render: (onFact: OpenChange, defaultOpen?: boolean) => ReactNode;
   readonly modal?: boolean;
   /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
   readonly whenHidden?: WhenHidden;
@@ -43,8 +44,8 @@ interface NestedCase {
 
 const POPOVER: NestedCase = {
   name: "Popover",
-  render: (onOpenChange, defaultOpen = true) => (
-    <Popover.Root defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+  render: (onFact, defaultOpen = true) => (
+    <Popover.Root defaultOpen={defaultOpen} openChangeAction={byKind(undefined, onFact)}>
       <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
       <Popover.Popup data-testid="inner">
         <Popover.Title>Dates</Popover.Title>
@@ -59,8 +60,12 @@ const POPOVER: NestedCase = {
 const dialogCase = (modal: boolean): NestedCase => ({
   name: modal ? "modal Dialog" : "non-modal Dialog",
   modal,
-  render: (onOpenChange, defaultOpen = true) => (
-    <Dialog.Root defaultOpen={defaultOpen} modal={modal} onOpenChange={onOpenChange}>
+  render: (onFact, defaultOpen = true) => (
+    <Dialog.Root
+      defaultOpen={defaultOpen}
+      modal={modal}
+      openChangeAction={byKind(undefined, onFact)}
+    >
       <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
       <Dialog.Popup data-testid="inner">
         <Dialog.Title>Details</Dialog.Title>
@@ -77,8 +82,8 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "Combobox",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Command</Combobox.Label>
         <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner">
@@ -92,8 +97,8 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "Menu",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner">
           <Menu.Item>Rename</Menu.Item>
@@ -266,13 +271,13 @@ for (const panel of PANELS) {
     for (const nested of NESTED) {
       if (nested.whenHidden === "closes") {
         it(`${nested.name}: closes with the panel, one dismissal; still closed when it opens (#263)`, async () => {
-          const onOpenChange = vi.fn<OnOpenChange>();
-          harness(panel, nested.render(onOpenChange));
+          const onFact = vi.fn<OpenChange>();
+          harness(panel, nested.render(onFact));
           if (panel.jsFree === true) await panel.open();
           await settle(() => expect(isShown(query("inner"))).toBe(true));
           await panel.close();
-          await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-          expect(onOpenChange).toHaveBeenCalledWith(
+          await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+          expect(onFact).toHaveBeenCalledWith(
             false,
             expect.objectContaining({ reason: "dismiss" }),
           );
@@ -282,14 +287,14 @@ for (const panel of PANELS) {
           await panel.open();
           await flushFor(100);
           expect(isShown(query("inner"))).toBe(false);
-          expect(onOpenChange).toHaveBeenCalledTimes(1);
+          expect(onFact).toHaveBeenCalledTimes(1);
           expect(document.activeElement).toBe(byId("elsewhere"));
         });
         continue;
       }
       it(`${nested.name}: steps out with the panel, no call; back without moving focus`, async () => {
-        const onOpenChange = vi.fn<OnOpenChange>();
-        harness(panel, nested.render(onOpenChange));
+        const onFact = vi.fn<OpenChange>();
+        harness(panel, nested.render(onFact));
         // A JS-free panel starts closed (the server renders it so): the user opens it first.
         if (panel.jsFree === true) await panel.open();
         await settle(() => expect(isShown(query("inner"))).toBe(true));
@@ -298,17 +303,17 @@ for (const panel of PANELS) {
         expect(isShown(query("inner"))).toBe(false);
         expect(document.querySelector(":modal")).toBeNull();
         expect(byId("inner-trigger")).toHaveAttribute("data-open");
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
         // An Escape reaches no invisible popup.
         byId("elsewhere").focus();
         await userEvent.keyboard("{Escape}");
         await flushFor(50);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
         byId("elsewhere").focus();
         await panel.open();
         await settle(() => expect(isShown(query("inner"))).toBe(true));
         await flushFor(50);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
         if (nested.modal === true) {
           expect(byId("inner").matches(":modal")).toBe(true);
           expect(byId("inner").contains(document.activeElement)).toBe(true);
@@ -320,8 +325,8 @@ for (const panel of PANELS) {
 
     for (const nested of [POPOVER, dialogCase(true)]) {
       it(`a ${nested.name} open on mount in the closed panel: not shown until the panel opens, then as at a first open (initial focus)`, async () => {
-        const onOpenChange = vi.fn<OnOpenChange>();
-        harness(panel, nested.render(onOpenChange), true);
+        const onFact = vi.fn<OpenChange>();
+        harness(panel, nested.render(onFact), true);
         await flushFor(50);
         expect(isShown(query("inner"))).toBe(false);
         expect(document.querySelector(":modal")).toBeNull();
@@ -329,7 +334,7 @@ for (const panel of PANELS) {
         await panel.open();
         await settle(() => expect(isShown(query("inner"))).toBe(true));
         await flushFor(50);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
         // Not a return: the first show, with the platform's focusing steps.
         expect(byId("inner").contains(document.activeElement)).toBe(true);
       });
@@ -339,8 +344,8 @@ for (const panel of PANELS) {
 
 describe("panels revealed by the platform (#259)", () => {
   it("a <details> opened by script (as find-in-page does): the popup inside comes back", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
-    harness(PANELS[0]!, POPOVER.render(onOpenChange));
+    const onFact = vi.fn<OpenChange>();
+    harness(PANELS[0]!, POPOVER.render(onFact));
     await settle(() => expect(isShown(query("inner"))).toBe(true));
     await PANELS[0]!.close();
     await flushFor(50);
@@ -350,12 +355,12 @@ describe("panels revealed by the platform (#259)", () => {
       details.open = true;
     });
     await settle(() => expect(isShown(query("inner"))).toBe(true));
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("an until-found Tabs.Panel revealed by beforematch: the popup inside comes back", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
-    harness(PANELS[6]!, POPOVER.render(onOpenChange));
+    const onFact = vi.fn<OpenChange>();
+    harness(PANELS[6]!, POPOVER.render(onFact));
     await settle(() => expect(isShown(query("inner"))).toBe(true));
     await PANELS[6]!.close();
     await flushFor(50);
@@ -370,24 +375,24 @@ describe("panels revealed by the platform (#259)", () => {
       hidden.removeAttribute("hidden");
     });
     await settle(() => expect(isShown(query("inner"))).toBe(true));
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 });
 
 describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
   it("a panel open inside a Dialog that is closed: nothing inside is shown until the Dialog is", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const dialog = { setOpen: (_open: boolean) => {} };
     function Host() {
       const [open, setOpen] = useState(false);
       dialog.setOpen = setOpen;
       return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Popup data-testid="outer" keepMounted>
             <Dialog.Title>Settings</Dialog.Title>
             <Collapsible.Root defaultOpen>
               <Collapsible.Trigger>More</Collapsible.Trigger>
-              <Collapsible.Panel>{POPOVER.render(onOpenChange)}</Collapsible.Panel>
+              <Collapsible.Panel>{POPOVER.render(onFact)}</Collapsible.Panel>
             </Collapsible.Root>
           </Dialog.Popup>
         </Dialog.Root>
@@ -401,13 +406,13 @@ describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
       expect((byId("outer") as HTMLDialogElement).open).toBe(true);
       expect(isShown(query("inner"))).toBe(true);
     });
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("a popup that re-renders in the commit that closes its panel still returns without moving focus", async () => {
     // Its own apply effect runs before the panel's walk and finds the panel closed: it steps
     // out and waits on the panel's queue; the panel's next open shows it as a return.
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const collapsible = { setOpen: (_open: boolean) => {} };
     function Host() {
       const [open, setOpen] = useState(true);
@@ -420,7 +425,7 @@ describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
           <Collapsible.Root open={open} openChangeAction={setOpen}>
             <Collapsible.Trigger>More</Collapsible.Trigger>
             <Collapsible.Panel>
-              <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+              <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
                 <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
                 <Popover.Popup data-testid="inner">
                   <Popover.Title>Dates</Popover.Title>
@@ -442,7 +447,7 @@ describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
     await settle(() => expect(isShown(query("inner"))).toBe(true));
     await flushFor(50);
     expect(document.activeElement).toBe(byId("elsewhere"));
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("a popup whose close is still held when its panel closes and opens again is not shown again (#279)", async () => {
@@ -498,12 +503,12 @@ describe("a panel inside a popup, and a panel's CSS close (#259)", () => {
       }
       details[open]::details-content { block-size: auto; }
     `);
-    const onOpenChange = vi.fn<OnOpenChange>();
-    harness(PANELS[0]!, POPOVER.render(onOpenChange));
+    const onFact = vi.fn<OpenChange>();
+    harness(PANELS[0]!, POPOVER.render(onFact));
     await settle(() => expect(isShown(query("inner"))).toBe(true));
     await PANELS[0]!.close();
     await flushFor(20);
     expect(isShown(query("inner"))).toBe(false);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 });

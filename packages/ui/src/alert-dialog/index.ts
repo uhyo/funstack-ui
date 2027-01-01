@@ -11,12 +11,12 @@ import { AlertDialogTitle } from "./alert-dialog-title.js";
 import { AlertDialogTrigger } from "./alert-dialog-trigger.js";
 
 /**
- * A Dialog with alert defaults: `Root` (no DOM) > `Trigger` + `Popup`
- * (`dialog[role=alertdialog]`, always modal, no light dismiss) > `Title`, `Description`,
- * `Cancel` (focused on open), `Action` (runs its `action`, pending, then closes; stays open on
- * rejection), `Form` (the confirm that works without JavaScript). Escape closes it, as a
- * dismissal reported to `onOpenChange`. Every part runs the code of the matching Dialog part,
- * so the styling surface and the transition types (`fsui-dialog*`) are Dialog's.
+ * A Dialog with alert defaults: `Root` (no DOM) > `Trigger` + `Popup` (`dialog[role=alertdialog]`,
+ * always modal, no light dismiss) > `Title`, `Description`, `Cancel` (focused on open), `Action`
+ * (runs its `action`, pending, then closes; stays open on rejection), `Form` (the confirm that
+ * works without JavaScript). Escape closes it, as a dismissal told to `openChangeAction`. Every
+ * part runs the code of the matching Dialog part, so the styling surface and the transition types
+ * (`fsui-dialog*`) are Dialog's.
  *
  * @see https://ui.funstack.work/components/alert-dialog
  */

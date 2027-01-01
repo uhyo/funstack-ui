@@ -22,8 +22,9 @@ import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
 import type { WhenHidden } from "./layer-gate.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string }) => void;
+type OpenChange = (open: boolean, details: { reason: string }) => void;
 
 const noop = () => {};
 const outer = () => screen.getByTestId("outer-popup") as HTMLDialogElement;
@@ -56,7 +57,7 @@ function onTop(element: HTMLElement): boolean {
 
 interface InnerCase {
   readonly name: string;
-  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  readonly render: (onFact: OpenChange) => ReactNode;
   /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
   readonly whenHidden?: WhenHidden;
 }
@@ -64,8 +65,8 @@ interface InnerCase {
 const INNER: readonly InnerCase[] = [
   {
     name: "Popover",
-    render: (onOpenChange) => (
-      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="inner-popup">
           <Popover.Title>Filters</Popover.Title>
@@ -77,8 +78,8 @@ const INNER: readonly InnerCase[] = [
   {
     name: "Combobox",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Command</Combobox.Label>
         <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner-popup">
@@ -93,8 +94,8 @@ const INNER: readonly InnerCase[] = [
   {
     name: "Menu",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner-popup">
           <Menu.Item>Rename</Menu.Item>
@@ -121,7 +122,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "modal Dialog",
     render: ({ open, keepMounted, transition, children }) => (
-      <Dialog.Root open={open} onOpenChange={noop}>
+      <Dialog.Root open={open} openChangeAction={noop}>
         <Dialog.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
           <Dialog.Title>Palette</Dialog.Title>
           {children}
@@ -132,7 +133,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "AlertDialog",
     render: ({ open, keepMounted, transition, children }) => (
-      <AlertDialog.Root open={open} onOpenChange={noop}>
+      <AlertDialog.Root open={open} openChangeAction={noop}>
         <AlertDialog.Popup
           data-testid="outer-popup"
           keepMounted={keepMounted}
@@ -148,7 +149,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "Drawer",
     render: ({ open, keepMounted, transition, children }) => (
-      <Drawer.Root open={open} onOpenChange={noop}>
+      <Drawer.Root open={open} openChangeAction={noop}>
         <Drawer.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
           <Drawer.Title>Filters</Drawer.Title>
           {children}
@@ -159,7 +160,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "non-modal Dialog",
     render: ({ open, keepMounted, transition, children }) => (
-      <Dialog.Root open={open} modal={false} onOpenChange={noop}>
+      <Dialog.Root open={open} modal={false} openChangeAction={noop}>
         <Dialog.Popup data-testid="outer-popup" keepMounted={keepMounted} transition={transition}>
           <Dialog.Title>Palette</Dialog.Title>
           {children}
@@ -191,8 +192,8 @@ for (const container of CONTAINERS) {
       for (const innerCase of INNER) {
         if (innerCase.whenHidden === "closes") {
           it(`${innerCase.name}: closes with the container, one dismissal, closed at the reopen (#263)`, async () => {
-            const onOpenChange = vi.fn<OnOpenChange>();
-            const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+            const onFact = vi.fn<OpenChange>();
+            const { setOpen } = setup(container, innerCase.render(onFact), {
               keepMounted: true,
               transition,
             });
@@ -203,8 +204,8 @@ for (const container of CONTAINERS) {
             setOpen(false);
             await settle(() => expect(outer().open).toBe(false));
             expect(innerPopup().matches(":popover-open")).toBe(false);
-            await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-            expect(onOpenChange).toHaveBeenCalledWith(
+            await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+            expect(onFact).toHaveBeenCalledWith(
               false,
               expect.objectContaining({ reason: "dismiss" }),
             );
@@ -212,16 +213,16 @@ for (const container of CONTAINERS) {
             setOpen(true);
             await settle(() => expect(outer().open).toBe(true));
             await flushFor(0);
-            expect(onOpenChange).toHaveBeenCalledTimes(1);
+            expect(onFact).toHaveBeenCalledTimes(1);
             expect(innerPopup().matches(":popover-open")).toBe(false);
             expect(innerTrigger()).not.toHaveAttribute("data-open");
           });
           continue;
         }
         it(`${innerCase.name}: steps out with the container, open in state, and comes back on reopen`, async () => {
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           const toggles = watchInnerToggles();
-          const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+          const { setOpen } = setup(container, innerCase.render(onFact), {
             keepMounted: true,
             transition,
           });
@@ -246,7 +247,7 @@ for (const container of CONTAINERS) {
             expect(innerPopup().matches(":popover-open")).toBe(true);
           });
           await flushFor(0);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           expect(innerPopup().matches(":popover-open")).toBe(true);
           expect(innerTrigger()).toHaveAttribute("data-open");
           expect(onTop(innerPopup())).toBe(true);
@@ -256,9 +257,9 @@ for (const container of CONTAINERS) {
   }
 
   it(`a keepMounted ${container.name} closed with a nested modal Dialog open: the page is not left inert (#258)`, async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const inner = (
-      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
         <Dialog.Popup data-testid="inner-popup">
           <Dialog.Title>Details</Dialog.Title>
@@ -283,7 +284,7 @@ for (const container of CONTAINERS) {
       expect(innerDialog().matches(":modal")).toBe(true);
     });
     await flushFor(0);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     // Shown after its container, so above it.
     expect(onTop(innerDialog())).toBe(true);
   });
@@ -301,7 +302,7 @@ dialog[data-testid="outer-popup"][open] { opacity: 1; }
 
 interface ExitInnerCase {
   readonly name: string;
-  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  readonly render: (onFact: OpenChange) => ReactNode;
   readonly shown: () => boolean;
 }
 
@@ -311,8 +312,8 @@ const EXIT_INNER: readonly ExitInnerCase[] = [
     // A dialog's `close` event changes no state of its Popup: nothing re-renders it before the
     // container's show, so only the container's `rejoin` brings it back.
     name: "modal Dialog",
-    render: (onOpenChange) => (
-      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
         <Dialog.Popup data-testid="inner-popup">
           <Dialog.Title>Details</Dialog.Title>
@@ -330,11 +331,11 @@ describe("a container reopened during its exit animation, the nested popup not r
       for (const innerCase of EXIT_INNER) {
         it(`${container.name}${keepMounted ? " (keepMounted)" : ""} > ${innerCase.name}: shown again, no dismissal`, async () => {
           addStyle(EXIT_CSS);
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           let renders = 0;
           function Inner() {
             renders += 1;
-            return innerCase.render(onOpenChange);
+            return innerCase.render(onFact);
           }
           const { setOpen } = setup(container, <Inner />, { keepMounted });
           await settle(() => {
@@ -361,7 +362,7 @@ describe("a container reopened during its exit animation, the nested popup not r
             expect(innerCase.shown()).toBe(true);
           });
           await flushFor(0);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           expect(innerCase.shown()).toBe(true);
           expect(innerTrigger()).toHaveAttribute("data-open");
           expect(onTop(innerPopup())).toBe(true);
@@ -377,10 +378,10 @@ describe("a dismissal after a close/reopen cycle is reported (#258 review, B1)",
   for (const container of [CONTAINERS[0]!, CONTAINERS[3]!]) {
     for (const exit of [false, true]) {
       for (const innerCase of EXIT_INNER) {
-        it(`${container.name}${exit ? " (CSS exit)" : ""} > ${innerCase.name}: Escape after the reopen calls onOpenChange`, async () => {
+        it(`${container.name}${exit ? " (CSS exit)" : ""} > ${innerCase.name}: Escape after the reopen is told`, async () => {
           if (exit) addStyle(EXIT_CSS);
-          const onOpenChange = vi.fn<OnOpenChange>();
-          const { setOpen } = setup(container, innerCase.render(onOpenChange), {
+          const onFact = vi.fn<OpenChange>();
+          const { setOpen } = setup(container, innerCase.render(onFact), {
             keepMounted: true,
           });
           await settle(() => {
@@ -397,10 +398,10 @@ describe("a dismissal after a close/reopen cycle is reported (#258 review, B1)",
             expect(innerCase.shown()).toBe(true);
           });
           await flushFor(0);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           await userEvent.keyboard("{Escape}");
-          await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-          expect(onOpenChange).toHaveBeenCalledWith(
+          await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+          expect(onFact).toHaveBeenCalledWith(
             false,
             expect.objectContaining({ reason: "dismiss" }),
           );
@@ -418,7 +419,7 @@ describe("focus when a dialog container closes over a nested modal Dialog (#258 
     for (const keepMounted of [false, true]) {
       it(`${container.name}${keepMounted ? " (keepMounted)" : ""}: focus returns to the container's opener`, async () => {
         const inner = (
-          <Dialog.Root defaultOpen onOpenChange={noop}>
+          <Dialog.Root defaultOpen openChangeAction={byKind(undefined, noop)}>
             <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
             <Dialog.Popup data-testid="inner-popup">
               <Dialog.Title>Details</Dialog.Title>
@@ -458,14 +459,18 @@ describe("two nested Dialogs in a closing Dialog (#258 re-review, RB1)", () => {
   for (const keepMounted of [false, true]) {
     for (const middleModal of [true, false]) {
       it(`${keepMounted ? "keepMounted" : "unmounting"} container, ${middleModal ? "modal" : "non-modal"} middle Dialog: neither nested dialog is reported`, async () => {
-        const onMiddle = vi.fn<OnOpenChange>();
-        const onInner = vi.fn<OnOpenChange>();
+        const onMiddle = vi.fn<OpenChange>();
+        const onInner = vi.fn<OpenChange>();
         const nested = (
-          <Dialog.Root defaultOpen modal={middleModal} onOpenChange={onMiddle}>
+          <Dialog.Root
+            defaultOpen
+            modal={middleModal}
+            openChangeAction={byKind(undefined, onMiddle)}
+          >
             <Dialog.Trigger data-testid="middle-trigger">Middle</Dialog.Trigger>
             <Dialog.Popup data-testid="middle-popup">
               <Dialog.Title>Middle</Dialog.Title>
-              <Dialog.Root defaultOpen onOpenChange={onInner}>
+              <Dialog.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
                 <Dialog.Trigger data-testid="inner-trigger">Inner</Dialog.Trigger>
                 <Dialog.Popup data-testid="inner-popup">
                   <Dialog.Title>Inner</Dialog.Title>

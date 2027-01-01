@@ -348,7 +348,7 @@ context-menu feature, not designed.
 
 ### 3.1 `Menu.Root`
 
-No props of its own: a context-menu Root has Menu's, `openChangeAction` / `onOpenChange` included (menu.md 2.4). `MenuRootState` gains `readonly context: boolean` (the current open, optimistic,
+No props of its own: a context-menu Root has Menu's, `openChangeAction` included (menu.md 2.4). `MenuRootState` gains `readonly context: boolean` (the current open, optimistic,
 came from a ContextTrigger). Internally the Root holds the **placement** of the current open:
 
 ```ts
@@ -585,7 +585,7 @@ newState === "open"`, so nothing is reported (a move is neither a request nor a 
 bookkeeping (`awaitingClose`, `focusWasInside`) is consumed by that same event. **A move is
 about another target**: the content is keyed by the placement's `generation`, so the new point
 starts with fresh items (menu.md 2.3 rule 5). An open submenu is hidden first, in the handler, so
-its Root is told (`onOpenChange(false, "dismiss")`) while it is still mounted. The re-show does not
+its Root is told (the fact, `false`, `"dismiss"`) while it is still mounted. The re-show does not
 advance the Root's open generation (the hook's `reshowing` flag skips `nextOpenGeneration()`): it
 is still the same open. An action of a replaced item keeps
 running, no `<ViewTransition>` runs (there is no React open or close), and the pointer capture
@@ -684,8 +684,8 @@ the page in both engines (`overscroll-behavior: contain` on a non-scrollable con
 honoured by Chromium 156 only; `docs/research/interaction-wave11.md` 2.3). Three rules:
 
 - **Close on scroll, point opens only.** While a point-placed menu is open, a document `scroll`
-  listener (capture, passive) closes the stack with `rootPopup.hidePopover()` now (a `"dismiss"` fact
-  on `onOpenChange`: a close no user caused through this component) when the event's target is the
+  listener (capture, passive) closes the stack with `rootPopup.hidePopover()` now (a `"dismiss"` fact:
+  a close no user caused through this component) when the event's target is the
   `Document` or an element that **contains the region** (React Aria's `useCloseOnScroll` rule).
   A scroll of an unrelated scroller (a ticking log elsewhere) or inside any popup of the tree is
   ignored. The point is meaningless once the content under it has moved, so closing beats
@@ -734,7 +734,7 @@ Tab, left-click light dismiss, another auto popover, controlled `open={false}`).
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | the shared document `contextmenu` listener of conventions 3.9.17, which Popover and NavigationMenu use too (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `onOpenChange` is called from its closing `beforetoggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
+| `contextmenu` outside the menu tree, not handled by this Root's ContextTrigger | library-initiated, browser-shaped | the shared document `contextmenu` listener of conventions 3.9.17, which Popover and NavigationMenu use too (bubble phase, so the region's handler ran first and could mark the event as a move) calls `rootPopup.hidePopover()` at once; a fact: every Root's `openChangeAction` is told from its closing `beforetoggle`, the root Root's with the `contextmenu` as `details.event` (the recorded cause, conventions 3.9.6) | `"dismiss"` |
 | middle-button `pointerdown` outside the menu tree | same | same listener family (`pointerdown`, `button === 1`); `details.event` the `pointerdown` | `"dismiss"` |
 | `contextmenu` inside the popup tree | nothing | the Popup's owned `onContextMenu` calls `preventDefault()`; it never reaches a region as a move (the Popup is a sibling of the region) | |
 | `contextmenu` inside this Root's ContextTrigger | nothing | a move (4.3) | |
@@ -755,7 +755,7 @@ measured from the root Popup, which contains every submenu as a DOM descendant).
 
 **These closes are facts.** A right- or middle-click outside, a scroll of the document or an
 ancestor, and a captured-pointer release outside after the drag delay are hides the library
-performs at once and cannot hold: they are reported to `onOpenChange(false, { reason:
+performs at once and cannot hold: they are reported to `openChangeAction(false, { kind: "fact", reason:
 "dismiss" })` inside the hide (its closing `beforetoggle`), not to `openChangeAction`; nothing pends and no view
 transition runs for them (menu.md 2.4, conventions 3.9). An item's activation stays a request
 on the root Root; a move (4.3) is neither.
@@ -878,7 +878,7 @@ pointer timing (`contextmenu` between `pointerdown` and `pointerup`).
    returns focus to the More button.
 4. **Right-click outside while open (Chromium).** The document `contextmenu` listener: target
    outside the root Popup, not marked → `rootPopup.hidePopover()` now; the browser's own menu
-   opens over the page; `toggle(closed)` → `onOpenChange(false, "dismiss")`. Without the listener,
+   opens over the page; `toggle(closed)` → the fact (`false`, `"dismiss"`). Without the listener,
    Chromium would have left the menu open (no `click` for the right button).
 5. **Long-press on iOS.** `pointerdown` (`touch`): timer 500 ms, start point. The finger holds
    still (slop 10 px); the callout is suppressed inline. Expiry: `openAt` with the `pointerdown`

@@ -1,22 +1,8 @@
 import { startTransition, use, useState } from "react";
 import { Menu } from "@funstack/ui/menu";
-import type { MenuOpenChangeDetails } from "@funstack/ui/menu";
 import { sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./menu-demo.css";
-
-function logChange(label: string) {
-  return (open: boolean, { reason }: MenuOpenChangeDetails) => {
-    console.log(`[${label}] openChangeAction open=${open} reason=${reason}`);
-  };
-}
-
-/** A fact (a dismissal): `onOpenChange`, called synchronously and not awaited. */
-function logFact(label: string) {
-  return (open: boolean, { reason }: MenuOpenChangeDetails) => {
-    console.log(`[${label}] onOpenChange open=${open} reason=${reason}`);
-  };
-}
 
 /* 1. Row actions: async items, a failing one, a submenu -------------------------------------- */
 
@@ -35,7 +21,7 @@ function RowActions() {
         menu open (<code>closeOnActivate=false</code>
         ), with <code>data-pending</code> on the item.
       </p>
-      <Menu.Root openChangeAction={logChange("row menu")} onOpenChange={logFact("row menu")}>
+      <Menu.Root>
         <Menu.Trigger className="menu-btn">Actions ▾</Menu.Trigger>
         <Menu.Popup
           className="menu"
@@ -56,7 +42,7 @@ function RowActions() {
           </Menu.Item>
           <Menu.Item disabled>Share (disabled)</Menu.Item>
           <Menu.Separator />
-          <Menu.Root openChangeAction={logChange("move to")} onOpenChange={logFact("move to")}>
+          <Menu.Root>
             <Menu.SubmenuTrigger>Move to ▸</Menu.SubmenuTrigger>
             <Menu.Popup className="menu">
               <Menu.Item action={() => note("Moved to Inbox")}>Inbox</Menu.Item>
@@ -195,11 +181,7 @@ function ContextMenuCards() {
       </p>
       <div className="cm-cards">
         {cards.map((name) => (
-          <Menu.Root
-            key={name}
-            openChangeAction={logChange(`context ${name}`)}
-            onOpenChange={logFact(`context ${name}`)}
-          >
+          <Menu.Root key={name}>
             <Menu.ContextTrigger className="cm-card">
               <strong>{name}</strong>
               <Menu.Trigger className="menu-btn" aria-label={`Actions for ${name}`}>
@@ -207,10 +189,7 @@ function ContextMenuCards() {
               </Menu.Trigger>
               <input aria-label={`Note for ${name}`} placeholder="Note (native menu)" />
               {name === "Archive" && (
-                <Menu.Root
-                  openChangeAction={logChange("nested region")}
-                  onOpenChange={logFact("nested region")}
-                >
+                <Menu.Root>
                   <Menu.ContextTrigger className="cm-nested">Nested region</Menu.ContextTrigger>
                   <Menu.Popup className="menu" aria-label="Nested actions">
                     <Menu.Item action={() => note("Nested action")}>Nested action</Menu.Item>
@@ -251,7 +230,7 @@ function ContextMenuCards() {
 
 export function MenuDemo() {
   return (
-    <Demo title="Menu">
+    <Demo title="Menu" eventLog>
       <RowActions />
       <ViewOptions />
       <SuspendingMenu />

@@ -52,6 +52,7 @@ import type {
   HoverCardTriggerProps,
   HoverCardTriggerState,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type Details = HoverCardOpenChangeDetails;
 
@@ -275,14 +276,12 @@ describe("Anatomy, roles and ARIA", () => {
     );
   });
 
-  it("warns for a controlled Root with neither callback", () => {
+  it("warns for a controlled Root without openChangeAction", () => {
     const errors = silenceErrors();
     render(<Harness root={{ open: false }} />);
     expect(
       errors.mock.calls.some(([m]) =>
-        String(m).includes(
-          "HoverCard.Root: `open` is set without `openChangeAction` or `onOpenChange`",
-        ),
+        String(m).includes("HoverCard.Root: `open` is set without `openChangeAction`"),
       ),
     ).toBe(true);
   });
@@ -343,7 +342,7 @@ describe("Opening on interest (JS path)", () => {
     expect(next).toBe(true);
     expect(details.reason).toBe("activate");
     expect(details.event).toBe(enter);
-    expect(Object.keys(details)).toEqual(["reason"]);
+    expect(Object.keys(details)).toEqual(["kind", "reason"]);
     expect(isPopoverOpen(popup())).toBe(true);
     expect(popoverSource(popup())).toBe(trigger());
     expect(content()).not.toBeNull();
@@ -486,10 +485,10 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
   it("the user leaves while it loads: the open is cancelled with a dismiss request and nothing appears", async () => {
     const { Suspender, resolve } = createSuspender();
     const action = vi.fn<(next: boolean, details: Details) => void>();
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     await renderAsync(
       <Harness
-        root={{ openChangeAction: action, onOpenChange }}
+        root={{ openChangeAction: byKind(action, onFact) }}
         content={<Suspender value="slow" />}
       />,
     );
@@ -499,14 +498,14 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
     await advance(300);
     expect(action).toHaveBeenCalledTimes(2);
     expect(action.mock.calls[1]?.[0]).toBe(false);
-    expect(action.mock.calls[1]?.[1].reason).toBe("dismiss");
+    expect(action.mock.calls[1]?.[1]).toMatchObject({ kind: "request", reason: "dismiss" });
     expect(action.mock.calls[1]?.[1].event).toBe(leave);
     expect(trigger()).not.toHaveAttribute("data-open");
     await act(async () => resolve("slow"));
     await task();
     expect(isPopoverOpen(popup())).toBe(false);
     expect(showSpy).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("coming back within closeDelay keeps the pending open", async () => {
@@ -609,10 +608,10 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
 });
 
 describe("Closing: every user close is a fact", () => {
-  it("lost interest while shown: onOpenChange(false, dismiss, pointerleave) urgently; no action for false", async () => {
+  it("lost interest while shown: told (false, dismiss, pointerleave) urgently; nothing is asked", async () => {
     const action = vi.fn();
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    await renderAsync(<Harness root={{ openChangeAction: action, onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    await renderAsync(<Harness root={{ openChangeAction: byKind(action, onFact) }} />);
     await hoverOpen();
     const leave = pointer("pointerleave", trigger());
     await advance(299);
@@ -620,10 +619,10 @@ describe("Closing: every user close is a fact", () => {
     await advance(1);
     expect(isPopoverOpen(popup())).toBe(false);
     await task();
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]?.[0]).toBe(false);
-    expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBe(leave);
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]?.[0]).toBe(false);
+    expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
+    expect(onFact.mock.calls[0]?.[1].event).toBe(leave);
     expect(action).toHaveBeenCalledTimes(1);
     expect(trigger()).not.toHaveAttribute("data-open");
     expectNotPending(trigger());
@@ -657,15 +656,15 @@ describe("Closing: every user close is a fact", () => {
   });
 
   it("Escape closes a shown card, is prevented, and is reported with the keydown", async () => {
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    await renderAsync(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    await renderAsync(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await hoverOpen();
     const key = escape(document.body);
     expect(key.defaultPrevented).toBe(true);
     expect(isPopoverOpen(popup())).toBe(false);
     await task();
-    expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBe(key);
+    expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
+    expect(onFact.mock.calls[0]?.[1].event).toBe(key);
   });
 
   it("Escape while closed passes through untouched", async () => {
@@ -873,16 +872,16 @@ describe("Closing: every user close is a fact", () => {
   });
 
   it("a press outside closes now, with the pointerdown; a press inside does not", async () => {
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    await renderAsync(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    await renderAsync(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await hoverOpen();
     pointer("pointerdown", follow());
     expect(isPopoverOpen(popup())).toBe(true);
     const press = pointer("pointerdown", screen.getByRole("button", { name: "After" }));
     expect(isPopoverOpen(popup())).toBe(false);
     await task();
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBe(press);
-    expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
+    expect(onFact.mock.calls[0]?.[1].event).toBe(press);
+    expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
   });
 
   it("lost interest and a press outside do not focus the Trigger when focus was inside", async () => {
@@ -899,14 +898,14 @@ describe("Closing: every user close is a fact", () => {
 
   it("a press on the Trigger closes a shown card and nothing re-opens until fresh interest", async () => {
     const action = vi.fn();
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    await renderAsync(<Harness root={{ openChangeAction: action, onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    await renderAsync(<Harness root={{ openChangeAction: byKind(action, onFact) }} />);
     await hoverOpen();
     const press = pointer("pointerdown", trigger());
     expect(isPopoverOpen(popup())).toBe(false);
     await task();
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBe(press);
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]?.[1].event).toBe(press);
     expect(action).toHaveBeenCalledTimes(1);
     await advance(2000);
     expect(isPopoverOpen(popup())).toBe(false);
@@ -938,24 +937,24 @@ describe("Closing: every user close is a fact", () => {
   });
 
   it("becoming disabled closes a shown card as a dismissal with no event", async () => {
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    const { rerender } = render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    const { rerender } = render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await hoverOpen();
     expect(isPopoverOpen(popup())).toBe(true);
-    rerender(<Harness root={{ onOpenChange, disabled: true }} />);
+    rerender(<Harness root={{ openChangeAction: byKind(undefined, onFact), disabled: true }} />);
     await task();
     expect(isPopoverOpen(popup())).toBe(false);
-    expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBeUndefined();
+    expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
+    expect(onFact.mock.calls[0]?.[1].event).toBeUndefined();
   });
 
   it("script hidePopover() is a fact with the toggle event", async () => {
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
-    await renderAsync(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
+    await renderAsync(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await hoverOpen();
     act(() => popup().hidePopover());
     await task();
-    expect(onOpenChange.mock.calls[0]?.[1].event?.type).toBe("beforetoggle");
+    expect(onFact.mock.calls[0]?.[1].event?.type).toBe("beforetoggle");
   });
 });
 
@@ -1168,12 +1167,15 @@ describe("Controlled", () => {
         <Harness
           root={{
             open,
-            openChangeAction: (next) => {
-              if (!(next && refuseOpen)) setOpen(next);
-            },
-            onOpenChange: (next) => {
-              if (!refuseClose) setOpen(next);
-            },
+
+            openChangeAction: byKind(
+              (next) => {
+                if (!(next && refuseOpen)) setOpen(next);
+              },
+              (next) => {
+                if (!refuseClose) setOpen(next);
+              },
+            ),
           }}
         />
         <output data-testid="committed">{String(open)}</output>
@@ -1181,7 +1183,7 @@ describe("Controlled", () => {
     );
   }
 
-  it("adopts opens from the action and closes from onOpenChange", async () => {
+  it("adopts the opens it is asked for and the closes it is told", async () => {
     await renderAsync(<Controlled />);
     await hoverOpen();
     expect(screen.getByTestId("committed")).toHaveTextContent("true");
@@ -1213,7 +1215,9 @@ describe("Controlled", () => {
   });
 
   it("open={true} shows the card without interest, also when disabled", async () => {
-    await renderAsync(<Harness root={{ open: true, onOpenChange: () => {}, disabled: true }} />);
+    await renderAsync(
+      <Harness root={{ open: true, openChangeAction: () => {}, disabled: true }} />,
+    );
     await task();
     expect(isPopoverOpen(popup())).toBe(true);
     expect(content()).not.toBeNull();
@@ -1279,10 +1283,10 @@ describe("Flagged path (experimental_interestFor)", () => {
   it("where the element implements interestForElement, the JS hover path is off and the interest show is routed", async () => {
     defineInterestFor();
     const action = vi.fn<(next: boolean, details: Details) => void>();
-    const onOpenChange = vi.fn<(next: boolean, details: Details) => void>();
+    const onFact = vi.fn<(next: boolean, details: Details) => void>();
     await renderAsync(
       <Harness
-        root={{ openChangeAction: action, onOpenChange }}
+        root={{ openChangeAction: byKind(action, onFact) }}
         trigger={{ experimental_interestFor: true }}
       />,
     );
@@ -1306,8 +1310,8 @@ describe("Flagged path (experimental_interestFor)", () => {
     await task();
     await task();
     expect(isPopoverOpen(popup())).toBe(false);
-    expect(onOpenChange.mock.calls[0]?.[1].event).toBe(lose);
-    expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
+    expect(onFact.mock.calls[0]?.[1].event).toBe(lose);
+    expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
   });
 
   it("after a press on the Trigger, an interest show is cancelled and dispatches nothing", async () => {
@@ -1404,7 +1408,7 @@ describe("Flagged path (experimental_interestFor)", () => {
   // The rows every other overlay has in overlay-foreign-open-suite.tsx (#325, conventions 3.9.18).
   describe.each([
     ["uncontrolled", { defaultOpen: false }],
-    ["controlled", { open: false, onOpenChange: () => {} }],
+    ["controlled", { open: false, openChangeAction: () => {} }],
   ] as const)("an open the library did not start (%s)", (mode, root) => {
     it.each([
       ["a script's showPopover()", () => popup().showPopover(), "platform"],
@@ -1497,12 +1501,11 @@ describeStrictStyle(
     ];
   })(),
 );
-// #256 (conventions 3.9.14): a controlled card with `open` + `onOpenChange` and no
-// `openChangeAction` has nobody to ask for an open: interest tells the handler.
-describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
-  it("hover and keyboard focus are told to onOpenChange; a parent that keeps open={false} shows nothing", async () => {
+// Conventions 3.9.1: a controlled card, `open` and `openChangeAction`.
+describe("HoverCard: a controlled Root", () => {
+  it("hover and keyboard focus each ask; a parent that keeps open={false} shows nothing", async () => {
     const fact = vi.fn();
-    await renderAsync(<Harness root={{ open: false, onOpenChange: fact }} />);
+    await renderAsync(<Harness root={{ open: false, openChangeAction: fact }} />);
     await hoverOpen();
     expect(showSpy).not.toHaveBeenCalled();
     expect(isPopoverOpen(popup())).toBe(false);
@@ -1520,48 +1523,47 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
     expect(fact.mock.calls.map(([next]) => next)).toEqual([true, true]);
   });
 
-  for (const prop of ["onOpenChange", "openChangeAction"] as const)
-    it(`one callback, ${prop}={setOpen}: hover, lost interest, Escape and a press, each told once`, async () => {
-      const heard = vi.fn<(next: boolean, details: Details) => void>();
-      function Controlled() {
-        const [open, setOpen] = useState(false);
-        const set = (next: boolean, details: Details) => {
-          heard(next, details);
-          setOpen(next);
-        };
-        return <Harness root={{ open, [prop]: set }} />;
-      }
-      await renderAsync(<Controlled />);
-      const closes = [
-        async () => {
-          pointer("pointerleave", trigger());
-          await advance(300);
-        },
-        async () => void escape(document.body),
-        async () => pointer("pointerdown", document.body),
-      ];
-      for (const [i, close] of closes.entries()) {
+  it("openChangeAction={setOpen}: hover, lost interest, Escape and a press, each told once", async () => {
+    const heard = vi.fn<(next: boolean, details: Details) => void>();
+    function Controlled() {
+      const [open, setOpen] = useState(false);
+      const set = (next: boolean, details: Details) => {
+        heard(next, details);
+        setOpen(next);
+      };
+      return <Harness root={{ open, openChangeAction: set }} />;
+    }
+    await renderAsync(<Controlled />);
+    const closes = [
+      async () => {
         pointer("pointerleave", trigger());
-        await hoverOpen();
-        expect(isPopoverOpen(popup())).toBe(true);
-        expect(showSpy).toHaveBeenCalledTimes(i + 1);
-        await close();
-        await task();
-        expect(isPopoverOpen(popup())).toBe(false);
-        // Not shown again, and nothing more is told.
-        await advance(100);
-        expect(showSpy).toHaveBeenCalledTimes(i + 1);
-        expect(heard).toHaveBeenCalledTimes(2 * (i + 1));
-      }
-      expect(heard.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual(
-        closes.flatMap(() => [
-          [true, "activate"],
-          [false, "dismiss"],
-        ]),
-      );
-    });
+        await advance(300);
+      },
+      async () => void escape(document.body),
+      async () => pointer("pointerdown", document.body),
+    ];
+    for (const [i, close] of closes.entries()) {
+      pointer("pointerleave", trigger());
+      await hoverOpen();
+      expect(isPopoverOpen(popup())).toBe(true);
+      expect(showSpy).toHaveBeenCalledTimes(i + 1);
+      await close();
+      await task();
+      expect(isPopoverOpen(popup())).toBe(false);
+      // Not shown again, and nothing more is told.
+      await advance(100);
+      expect(showSpy).toHaveBeenCalledTimes(i + 1);
+      expect(heard).toHaveBeenCalledTimes(2 * (i + 1));
+    }
+    expect(heard.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual(
+      closes.flatMap(() => [
+        [true, "activate"],
+        [false, "dismiss"],
+      ]),
+    );
+  });
 
-  it("onOpenChange alone: the pointer leaves while the content still loads, the open is taken back", async () => {
+  it("the pointer leaves while the content still loads, the open is taken back", async () => {
     const heard = vi.fn<(next: boolean, details: Details) => void>();
     const loading = deferred<string>();
     const Loading = () => use(loading.promise);
@@ -1571,7 +1573,7 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
         <Harness
           root={{
             open,
-            onOpenChange: (next, details) => {
+            openChangeAction: (next, details) => {
               heard(next, details);
               setOpen(next);
             },
@@ -1597,7 +1599,7 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
 
   it("the parent's own open={true} shows it", async () => {
     silenceErrors();
-    await renderAsync(<Harness root={{ open: true, onOpenChange: () => {} }} />);
+    await renderAsync(<Harness root={{ open: true, openChangeAction: () => {} }} />);
     await task();
     expect(isPopoverOpen(popup())).toBe(true);
     expect(content()).not.toBeNull();
@@ -1607,7 +1609,7 @@ describe("HoverCard: a controlled Root without openChangeAction (#256)", () => {
 // The event log (#288, conventions 16.5): a hover open is a request entry, the lost-interest
 // close a fact entry, each before its callback; a delay that is cancelled logs nothing.
 describe("Event log", () => {
-  it("hover open: one request entry (true, 'activate') before the action; the lost-interest close: one fact entry before onOpenChange", async () => {
+  it("hover open: one request entry (true, 'activate') before the action; the lost-interest close: one fact entry before the action is told", async () => {
     const order: string[] = [];
     const entries: EventLogEntry[] = [];
     const log = (entry: EventLogEntry) => {
@@ -1618,8 +1620,10 @@ describe("Event log", () => {
       <EventLogProvider id="card" onEvent={log}>
         <Harness
           root={{
-            openChangeAction: () => void order.push("action"),
-            onOpenChange: () => void order.push("fact"),
+            openChangeAction: byKind(
+              () => void order.push("action"),
+              () => void order.push("fact"),
+            ),
           }}
         />
       </EventLogProvider>,

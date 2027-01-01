@@ -49,6 +49,7 @@ import {
   openMenu,
 } from "../__tests__/menu-harness.js";
 import type { OpenAction } from "../__tests__/menu-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -820,7 +821,7 @@ describe("Menu.Root", () => {
   it("a foreign popovertarget invoker's close is a fact: 'activate' with the ToggleEvent", async () => {
     const action = vi.fn<OpenAction>();
     const fact = vi.fn<OpenAction>();
-    render(<Harness root={{ openChangeAction: action, onOpenChange: fact }} />);
+    render(<Harness root={{ openChangeAction: byKind(action, fact) }} />);
     fireEvent.click(trigger());
     await flushTasks(2);
     expect(isOpen()).toBe(true);
@@ -1001,7 +1002,7 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
   it("a Trigger-opened menu closes at once on a right-click outside ('dismiss' fact)", async () => {
     const user = setupUser();
     const action = vi.fn<OpenAction>();
-    render(<Harness root={{ onOpenChange: action }} />);
+    render(<Harness root={{ openChangeAction: byKind(undefined, action) }} />);
     await openMenu(user);
     const hide = spyHide();
     const event = contextMenuEvent();
@@ -1038,8 +1039,8 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
 
   it("a Trigger-opened menu closes on a middle-button pointerdown outside; the fact names it (B1, #270)", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenAction>();
-    render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<OpenAction>();
+    render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await openMenu(user);
     const event = new PointerEvent("pointerdown", { bubbles: true, button: 1, buttons: 4 });
     act(() => {
@@ -1047,10 +1048,8 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
     });
     expect(isOpen()).toBe(false);
     await flushTasks(2);
-    expect(onOpenChange.mock.calls).toEqual([
-      [false, expect.objectContaining({ reason: "dismiss" })],
-    ]);
-    expect(onOpenChange.mock.calls[0]![1].event).toBe(event);
+    expect(onFact.mock.calls).toEqual([[false, expect.objectContaining({ reason: "dismiss" })]]);
+    expect(onFact.mock.calls[0]![1].event).toBe(event);
   });
 });
 
@@ -1059,19 +1058,21 @@ describe("right- and middle-click (context-menu.md 5, every menu)", () => {
 describe("Menu: a remount during a hide (#159)", () => {
   it("a dismissal is reported, and the menu stays closed", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn();
-    const { rerender } = render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn();
+    const { rerender } = render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await openMenu(user);
     const first = screen.getByTestId("popup");
     first.hidePopover();
-    rerender(<Harness root={{ onOpenChange }} popup={{ transition: { default: "none" } }} />);
+    rerender(
+      <Harness
+        root={{ openChangeAction: byKind(undefined, onFact) }}
+        popup={{ transition: { default: "none" } }}
+      />,
+    );
     await flushTasks(2);
     expect(screen.getByTestId("popup")).not.toBe(first);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(isOpen()).toBe(false);
   });
 });

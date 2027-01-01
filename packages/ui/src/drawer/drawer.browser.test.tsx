@@ -28,6 +28,7 @@ import { classifyPress, releaseOutcome, releaseVelocity } from "../internal/swip
 import type { SwipeSample } from "../internal/swipe-arithmetic.js";
 import { Drawer } from "./index.js";
 import type { DrawerOpenChangeDetails, DrawerPopupProps, DrawerRootProps } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 /** The starter stylesheet of design 4.3, with a 150 ms slide and a 300 px bottom sheet. */
 const CSS = `
@@ -206,8 +207,10 @@ describe("Drawer (browser)", () => {
   it("a drag past a quarter follows the pointer, slides out, then closes: a fact with the pointerup", async () => {
     addStyle(CSS);
     const openChangeAction = vi.fn();
-    const onOpenChange = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
-    render(<Sheet root={{ defaultOpen: false, openChangeAction, onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
+    render(
+      <Sheet root={{ defaultOpen: false, openChangeAction: byKind(openChangeAction, onFact) }} />,
+    );
     await openSheet();
     openChangeAction.mockClear();
 
@@ -224,10 +227,10 @@ describe("Drawer (browser)", () => {
     // The release waits for the slide (in Firefox too): still open, sliding to the full extent.
     expect(popup().open).toBe(true);
     expect(swipeY()).toBe("300px");
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     await settle(() => expect(popup().open).toBe(false));
-    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-    const [next, details] = onOpenChange.mock.calls[0]!;
+    await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+    const [next, details] = onFact.mock.calls[0]!;
     expect(next).toBe(false);
     expect(details.reason).toBe("dismiss");
     expect(details.event?.type).toBe("pointerup");
@@ -253,8 +256,8 @@ describe("Drawer (browser)", () => {
 
   it("a short slow drag returns with the transition and stays open", async () => {
     addStyle(CSS);
-    const onOpenChange = vi.fn();
-    render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+    const onFact = vi.fn();
+    render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
     await openSheet();
     await press(handle());
     await moveBy(0, 40);
@@ -266,7 +269,7 @@ describe("Drawer (browser)", () => {
     expect(translateY()).toBeGreaterThan(0);
     await settle(() => expect(translateY()).toBe(0));
     expect(popup().open).toBe(true);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   // The two rows below depend on the speed of real input, which a loaded machine slows down:
@@ -278,10 +281,13 @@ describe("Drawer (browser)", () => {
   // fake clock in drawer.test.tsx and internal/swipe.test.ts).
   it("a fast flick closes, however short", async () => {
     addStyle(CSS);
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     // A taller sheet: 180 px is short of its 200 px quarter.
     render(
-      <Sheet root={{ defaultOpen: false, onOpenChange }} popup={{ style: { blockSize: 800 } }} />,
+      <Sheet
+        root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }}
+        popup={{ style: { blockSize: 800 } }}
+      />,
     );
     for (let attempt = 0; attempt < 5; attempt++) {
       if (!popup().open) await openSheet();
@@ -295,7 +301,7 @@ describe("Drawer (browser)", () => {
       const expected = recording.outcome(extent);
       if (expected === "dismiss") {
         await settle(() => expect(popup().open).toBe(false));
-        await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+        await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
         return;
       }
       // Too slow on this machine: the drawer returned, as the arithmetic says.
@@ -410,17 +416,17 @@ describe("Drawer (browser)", () => {
 
   it("a controlled parent that keeps it open: it closes, re-opens and slides back in", async () => {
     addStyle(CSS);
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     function Kept() {
       const [open, setOpen] = useState(false);
-      return <Sheet root={{ open, openChangeAction: setOpen, onOpenChange }} />;
+      return <Sheet root={{ open, openChangeAction: byKind(setOpen, onFact) }} />;
     }
     render(<Kept />);
     await openSheet();
     await press(handle());
     await moveBy(0, 150);
     await release();
-    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
     await settle(() => expect(popup().open).toBe(true));
     await settle(() => expect(translateY()).toBe(0));
     expect(swipeY()).toBe("");
@@ -465,8 +471,8 @@ describe("Drawer (browser)", () => {
 
   it("reduced motion: a release past the quarter closes at once; a short one snaps back", async () => {
     addStyle(CSS);
-    const onOpenChange = vi.fn();
-    render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+    const onFact = vi.fn();
+    render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
     await withReducedMotion(async () => {
       await openSheet();
       // The drag still follows the pointer: direct manipulation.
@@ -483,7 +489,7 @@ describe("Drawer (browser)", () => {
       await release();
       // Nothing to wait for: closed in the release's task.
       expect(popup().open).toBe(false);
-      await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+      await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
     });
   });
 
@@ -603,9 +609,9 @@ describe("Drawer (browser)", () => {
     it("a touch drag from a link, a child of one or Drawer.Close swipes; neither clicks (#232)", async () => {
       addStyle(CSS);
       const followed = vi.fn();
-      const onOpenChange = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
+      const onFact = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
       render(
-        <Sheet root={{ defaultOpen: false, onOpenChange }}>
+        <Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }}>
           <NavLink onFollow={followed} />
         </Sheet>,
       );
@@ -620,14 +626,14 @@ describe("Drawer (browser)", () => {
         // A short drag returns; the press's element got no click (Close would have closed).
         expect(followed).not.toHaveBeenCalled();
         expect(popup().open).toBe(true);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
       }
       // Past the quarter from the link: a swipe dismissal.
       await touchDrag(screen.getByTestId("link"), 120);
       await lift();
       await settle(() => expect(popup().open).toBe(false));
-      await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-      expect(onOpenChange.mock.calls[0]![1].reason).toBe("dismiss");
+      await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+      expect(onFact.mock.calls[0]![1].reason).toBe("dismiss");
       expect(followed).not.toHaveBeenCalled();
     });
 
@@ -657,8 +663,8 @@ describe("Drawer (browser)", () => {
 
   it("Escape during a drag closes once and ends the gesture", async () => {
     addStyle(CSS);
-    const onOpenChange = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
-    render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: DrawerOpenChangeDetails) => void>();
+    render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
     await openSheet();
     await press(handle());
     await moveBy(0, 60);
@@ -667,8 +673,8 @@ describe("Drawer (browser)", () => {
     expect(popup()).not.toHaveAttribute("data-swiping");
     await release();
     await flushFor(100);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]![1].event?.type).not.toBe("pointerup");
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]![1].event?.type).not.toBe("pointerup");
   });
 
   it("names the engine", () => {
@@ -681,7 +687,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Drawer.Root {...rootProps}>
       <Drawer.Trigger data-testid="vt-trigger">Filters</Drawer.Trigger>

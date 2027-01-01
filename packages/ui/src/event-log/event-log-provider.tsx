@@ -10,7 +10,7 @@ import { useLatest } from "../internal/use-latest.js";
 export interface EventLogProviderProps {
   /**
    * Called with every entry from a state owner below this provider: a request where the owner's
-   * action is or would be called, a fact where its fact handler is (conventions 16). Called
+   * action is or would be asked, a fact where it is or would be told (conventions 16). Called
    * synchronously, outside any Transition, and not awaited: it never delays or changes a
    * component. Nested providers are all called, innermost first, with the same entry. A throw
    * or a rejected promise goes to `reportError`.

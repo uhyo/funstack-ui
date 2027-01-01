@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { Drawer } from "@funstack/ui/drawer";
-import type { DrawerOpenChangeDetails, DrawerSide } from "@funstack/ui/drawer";
+import type { DrawerSide } from "@funstack/ui/drawer";
 import { fakeSave } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
 import "./drawer-demo.css";
-
-function log(label: string, channel: string) {
-  return (open: boolean, { reason, event }: DrawerOpenChangeDetails) => {
-    console.log(`[${label}] ${channel} open=${open} reason=${reason} event=${event?.type}`);
-  };
-}
 
 /* 1. A bottom sheet with a scrolling list ----------------------------------------------- */
 
@@ -21,18 +15,14 @@ function BottomSheet() {
       <h3>Bottom sheet</h3>
       <p>
         Drag the grabber, the title or the footer down (mouse, pen or touch): past a quarter, or
-        with a flick, it slides out and closes, logged as <code>onOpenChange</code> with a{" "}
-        <code>pointerup</code>. A press in the list scrolls it and never drags. "Apply" is a Close
-        with an <code>action</code>; check "fail" to keep the sheet open on a rejection.
+        with a flick, it slides out and closes, logged as a fact. A press in the list scrolls it and
+        never drags. "Apply" is a Close with an <code>action</code>; check "fail" to keep the sheet
+        open on a rejection.
       </p>
       <label>
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> fail
       </label>
-      <Drawer.Root
-        defaultOpen={false}
-        openChangeAction={log("sheet", "openChangeAction")}
-        onOpenChange={log("sheet", "onOpenChange")}
-      >
+      <Drawer.Root defaultOpen={false}>
         <Drawer.Trigger>Open the sheet</Drawer.Trigger>
         <Drawer.Popup className="drw" side="bottom">
           <div className="drw-grabber" aria-hidden />
@@ -115,7 +105,7 @@ function Panel() {
         usable, a click on it does not close the panel (<code>lightDismiss</code> follows{" "}
         <code>modal</code>), only its button and Escape do.
       </p>
-      <Drawer.Root defaultOpen={false} modal={false} onOpenChange={log("panel", "onOpenChange")}>
+      <Drawer.Root defaultOpen={false} modal={false}>
         <Drawer.Trigger>Inspector</Drawer.Trigger>
         <Drawer.Popup className="drw" side="inline-end" swipeDismiss={false}>
           <Drawer.Title>Inspector</Drawer.Title>
@@ -129,7 +119,7 @@ function Panel() {
 
 export function DrawerDemo() {
   return (
-    <Demo title="Drawer">
+    <Demo title="Drawer" eventLog>
       <p>
         A Dialog on an edge that the user can swipe away. The stylesheet places it from{" "}
         <code>data-side</code> and moves it with <code>--drawer-swipe-x</code> /{" "}

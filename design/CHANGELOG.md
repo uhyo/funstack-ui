@@ -28006,3 +28006,152 @@ point 1; the code is the same in the last release.
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
+## 2027-01-01: `onOpenChange` is removed; `openChangeAction` is the one callback of `open`
+
+User decision, on `memo/architect/on-open-change.md`: remove the prop now, with no deprecating
+release, and accept that `openChangeAction` is the one action prop that is also told a fact.
+Changed: conventions 2.1 (the pair row, the owner list and its paragraph go; "One state, one
+callback" and the exception to "the suffix is the contract" come), 2.2 (`kind` and `reason`), 16;
+`overlay-open-state.md` 3.9, 3.9.1, 3.9.2, 3.9.6, 3.9.13 (3.9.14 is removed, its number stays
+unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` principle 3.
+
+- **Why.** Either prop alone already heard every change (#329 step 4). What was left of the pair
+  were two traps: `onOpenChange={setOpen}` and `openChangeAction={setOpen}` read the same and
+  differed in four behaviours (at once or awaited, veto, CSS exit or view transition, pending);
+  and adding `onOpenChange` silently stopped the action from hearing dismissals.
+- **New: `details.kind: "request" | "fact"`** on every `<C>OpenChangeDetails`. `reason` cannot
+  say it: a consumer's own invoker closes as a fact with `"activate"`, and three closes the
+  library holds are requests with `"dismiss"` (3.9.2). Without the field, code that asks "is my
+  promise awaited, does `reject()` refuse" has to know that list. The values are the event log's
+  `kind`, so one word means one thing in both places. Not on other actions: none is told a fact.
+- **Gone with the prop**: the controlled Root that asks nothing (3.9.14): a part's close performed
+  in the event and told as a fact, an open told with `true`, the "told" serial that stood for a
+  dispatch in flight. A controlled Root without `openChangeAction` is now read-only, as React's
+  `value` without `onChange`: a part's open or close calls nothing and changes nothing (before,
+  the close hid the popup and the library showed it again). The development warning stays.
+- **What an app loses, measured** (Chromium, Dialog and Popover, a 1.5 s
+  `startTransition(async …)` of the app's own pending, which the library cannot see, conventions
+  2.3.1): a Close part and a Trigger on a Root with `openChangeAction` (controlled with
+  `setOpen`, or uncontrolled with a synchronous action) waited 1455 to 1459 ms; with
+  `onOpenChange={setOpen}` the close took 0 ms; the app's own `<button onClick={() =>
+  setOpen(false)}>` 5 ms; an uncontrolled Root with no action 5 ms. With nothing pending every
+  shape took 5 to 9 ms. A pending action the library does see (every action prop, `Form.Root`)
+  holds nothing: the event path. So the replacement for that one case is the app's own button.
+- **What an app loses, the second**: a dismissal told at once in every case. Two calls of one prop do
+  not overlap (2.5), so with `async (open) => { await load(); setOpen(open); if (open) await slow(); }`
+  an Escape during `slow()` hides the popup at once and is told when `slow()` has settled; until then
+  the parent's `open` is still `true`, and its own `setOpen(true)` changes nothing. `onOpenChange`
+  was called in the event. Accepted. The advice: do not await long work in `openChangeAction`
+  after the popup is open; start it separately.
+- **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
+  neither React nor anything else would say why a popup does not follow. One check in
+  `useOverlayRoot`, on the props object each owner passes in. No shim.
+- **Code that goes** (`internal/overlay/use-overlay-root.ts`): the `onOpenChange` option;
+  `factOnly`; `told`, `markTold`, `latestTold`, `committedTold` (`epoch` is `state.epoch` again,
+  `latestInFlight` the dispatch's); `wasShown`; the `hide` option with the owners' fact-hide
+  helpers that only it called; the first branches of `send` and `requestClose`; in
+  `notifyClosed`, the `callUrgentHandler` branch (a Root without the action tells nobody and
+  marks the fact answered). `callUrgentHandler` and `UrgentChangeHandler` stay for
+  `onInputValueChange`, `onValueChange` and `onClose`; `tellAction` stays. The type guard's
+  allow-list loses its nine `onOpenChange` rows, and then fails on any Props type that has one.
+- **The other handlers stay**, each the one callback of a state none of whose changes is a
+  request (conventions 2.1 has the table): `onInputValueChange`, OTPField's `onValueChange`, a
+  toast's `onClose`.
+- **Rejected**: a deprecating release (the user: nobody depends on the prop yet); keeping
+  `onOpenChange` as a listener for dismissals only (it keeps two props on every page, and either
+  the action stops hearing dismissals when it is added, or one dismissal makes two calls); making
+  every part's close urgent for a synchronous action, so that it never waits for a transition the
+  library cannot see (it would take the `<ViewTransition>` exit from the most common close).
+- **Steps** for the build, each green by itself: (1) `details.kind` on the nine owners and the
+  agreement with the event log, additive; (2) the prop, 3.9.14 and the message, with the shared
+  suites (`overlay-open-state-suite.tsx`, `overlay-one-callback-suite.tsx`) and the type guard;
+  (3) docs site, `SKILL.md`, examples, playground, Roadmap.
+- **Docs** (step 3). Every overlay page: one callback row, `details.kind` in the details table,
+  the cause tables with a `kind` column. `SKILL.md` rule 1 names `onInputValueChange`,
+  `onValueChange` (OTPField) and `onClose` only, and says that `openChangeAction` is also told a
+  dismissal. `DrawerFilters` becomes replacement 2 below. The playground's `logFact` /
+  `logRequest` pairs become one `EventLogProvider` per demo page (`kind` in the line it prints);
+  `alert-dialog-demo`'s `onOpenChange={setOpen}` becomes the action. Roadmap: the two
+  `onOpenChange` items go, the breaking change below comes.
+- **Breaking-change text**:
+
+  `onOpenChange` is removed from `Popover.Root`, `Menu.Root`, `Combobox.Root`,
+  `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root` and
+  `NavigationMenu.Item`. `openChangeAction` is the one callback: it is asked before an open or a
+  part's close, and told a dismissal (Escape, a click outside), and the new `details.kind` is
+  `"request"` or `"fact"`. TypeScript reports every use; in JavaScript a development message does.
+
+  ```tsx
+  // 1. Controlled: rename. A part's close is now asked (a transition, a view transition, a veto).
+  <Dialog.Root open={open} openChangeAction={setOpen}>
+
+  // 2. Both props: one function. Calls do not overlap: a dismissal during an open's own action is
+  //    told when that action has settled. So do not await long work in `openChangeAction` after
+  //    the popup is open; start it separately.
+  <Drawer.Root
+    defaultOpen={false}
+    openChangeAction={(open, { kind, event }) => {
+      if (open) setDraft(applied);
+      if (kind === "fact") setLastClose(event?.type === "pointerup" ? "swiped away" : "dismissed");
+    }}
+  >
+
+  // 3. Uncontrolled, dismissals only.
+  <Popover.Root openChangeAction={(open, details) => { if (details.kind === "fact") onDismiss(details); }}>
+
+  // 4. Logging: not a prop. <EventLogProvider onEvent={log}> around the app or the page.
+
+  // 5. A close that must not wait for a transition of your own (`startTransition(async …)`, a
+  //    plain <form action>, a router's action): your own button and an urgent update, in place
+  //    of the Close part.
+  <button onClick={() => setOpen(false)}>Close</button>
+  ```
+
+## 2027-01-01: `onOpenChange` removal, corrections from the build
+
+- **dialog.md walkthrough 13** said that after an Escape during a pending part close the dialog
+  stays closed whatever the action does. True for an uncontrolled Root. On a controlled Root no
+  fact is told (the action is at work on this close), so the parent's answer to the request
+  decides: a veto or a rejection shows the dialog again when the action has settled. Found by
+  the developer; the code follows 3.9.5 and was not changed.
+- **3.9.13** now says what a controlled Root without `openChangeAction` shows on its Trigger
+  while another action is pending, as built and pinned by the suite.
+- `ChangeKind` (`"request" | "fact"`) is an internal alias shared by `details.kind` and the event
+  log entry; not exported.
+
+## 2027-01-01: a dismissal that overtakes a part's pending close stands (#355)
+
+Changed: `overlay-open-state.md` 3.9.5 (new paragraph and table), 3.9.1, 3.9.9; `dialog.md`
+walkthrough 13. Decision of the team lead's question on the built removal; not built yet.
+
+- **The case**: a controlled popup, a part's `openChangeAction(false)` is pending, the user
+  presses Escape. The action is not called a second time while it runs. As built (and as 3.9.5
+  said since "one callback is enough"), a failure of that pending call then showed the popup
+  again: the user had dismissed it, the app was never told, and it came back because a save
+  failed. With `onOpenChange` the app was told at once and it stayed closed.
+- **Now**: when the pending close throws or rejects, the dismissal is told then (`kind: "fact"`),
+  one call after the failed one. A parent that adopts it leaves the popup closed. Uncontrolled
+  the popup was closed already; it is told as well, so that a close that happened is never left
+  with a failed call alone.
+- **A pending close that resolves stays the answer**: a parent that then keeps `open={true}`, or
+  an action that called `details.reject()`, has refused, and the popup is shown again, as after
+  every refused dismissal. Not told again there: the library cannot tell a refusal from an answer
+  that another pending action holds, and a second `navigation.back()` would leave the page.
+- **Rejected**: telling at once, next to the running call (two calls of one prop overlap, and an
+  action that saves for every `false` saves twice at the same time); keeping the re-open after
+  a failure (the reason above).
+- **Same for all**: the nine owners share the path, so a Popover's click outside and a Drawer's
+  swipe do the same. Rows: the table of 3.9.5 for Dialog, Popover and a Drawer swipe,
+  controlled and uncontrolled; the fact's call rejects too (two reports, controlled re-open);
+  `details.reject()` and a veto (no second call).
+
+## 2027-01-01: the telling after a failed close, two cases stated (#355)
+
+Changed: `overlay-open-state.md` 3.9.5. Found by the developer while building the rule of the entry before.
+
+- **Built**: a dismissal that overtakes a part's pending close (the entry that says "not built yet" is built). The telling is
+  queued when the action's promise rejects, so it runs right after the failed call and its report.
+- **Stated**: an open the user asks for while the close is pending replaces the telling, and is asked for when the close
+  fails; an open the app made meanwhile leaves nothing to tell.
+- Rows: the first case has one (it also checks that nothing is told); the second is to be added.

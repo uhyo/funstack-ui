@@ -21,13 +21,11 @@ const byId = (id: string) => screen.getByTestId(id);
 const isShown = (id: string) =>
   screen.queryByTestId(id)?.matches(":popover-open, dialog[open]") ?? false;
 
-type Refusing =
-  | { readonly open: true; readonly openChangeAction: () => void }
-  | { readonly open: true; readonly onOpenChange: () => void };
-const refusing: Record<string, Refusing> = {
-  openChangeAction: { open: true, openChangeAction: () => {} },
-  onOpenChange: { open: true, onOpenChange: () => {} },
-};
+interface Refusing {
+  readonly open: true;
+  readonly openChangeAction: () => void;
+}
+const refusing: Refusing = { open: true, openChangeAction: () => {} };
 
 const field = <input data-testid="field" aria-label="Name" />;
 /** The outer popup with a field of its own first, which an initial focus would take. */
@@ -122,43 +120,42 @@ beforeEach(() => {
 
 describe("a popup that comes back after a refused dismissal (3.9.4)", () => {
   for (const stack of Object.keys(stacks))
-    for (const prop of Object.keys(refusing))
-      for (const during of ["idle", "a save"] as const) {
-        const start = async () => {
-          await openStack(stack, refusing[prop]!);
-          if (during === "a save") {
-            // Not a press: nothing is dismissed by it.
-            byId("save").click();
-            await expect.poll(() => byId("save").hasAttribute("data-pending")).toBe(true);
-          }
-        };
-        const back = async () => {
-          endSave();
-          await expect.poll(() => isShown("outer") && isShown("inner")).toBe(true);
-          await quietPeriod(60, "a late focus move");
-        };
+    for (const during of ["idle", "a save"] as const) {
+      const start = async () => {
+        await openStack(stack, refusing);
+        if (during === "a save") {
+          // Not a press: nothing is dismissed by it.
+          byId("save").click();
+          await expect.poll(() => byId("save").hasAttribute("data-pending")).toBe(true);
+        }
+      };
+      const back = async () => {
+        endSave();
+        await expect.poll(() => isShown("outer") && isShown("inner")).toBe(true);
+        await quietPeriod(60, "a late focus move");
+      };
 
-        it(`${stack}, ${prop}, ${during}: the user types in a field outside, and goes on typing there`, async () => {
-          await start();
-          const outside = byId("outside") as HTMLInputElement;
-          await userEvent.click(outside);
-          await userEvent.keyboard("ab");
-          await back();
-          await userEvent.keyboard("cd");
-          expect(outside).toHaveFocus();
-          expect(outside.value).toBe("abcd");
-        });
+      it(`${stack}, ${during}: the user types in a field outside, and goes on typing there`, async () => {
+        await start();
+        const outside = byId("outside") as HTMLInputElement;
+        await userEvent.click(outside);
+        await userEvent.keyboard("ab");
+        await back();
+        await userEvent.keyboard("cd");
+        expect(outside).toHaveFocus();
+        expect(outside.value).toBe("abcd");
+      });
 
-        it(`${stack}, ${prop}, ${during}: a press on the empty page, focus goes back to where it was`, async () => {
-          await start();
-          await userEvent.click(byId("empty"));
-          await back();
-          expect(byId("field")).toHaveFocus();
-        });
-      }
+      it(`${stack}, ${during}: a press on the empty page, focus goes back to where it was`, async () => {
+        await start();
+        await userEvent.click(byId("empty"));
+        await back();
+        expect(byId("field")).toHaveFocus();
+      });
+    }
 
   it("a field outside that lost focus again is where the user went: focus stays on the page", async () => {
-    await openStack("Popover > non-modal Dialog", refusing.onOpenChange!);
+    await openStack("Popover > non-modal Dialog", refusing);
     byId("save").click();
     await expect.poll(() => byId("save").hasAttribute("data-pending")).toBe(true);
     await userEvent.click(byId("outside"));
@@ -171,7 +168,7 @@ describe("a popup that comes back after a refused dismissal (3.9.4)", () => {
 
   it("a modal Dialog takes focus, and a non-modal one inside it does not take it from there", async () => {
     render(
-      <Dialog.Root {...refusing.onOpenChange!}>
+      <Dialog.Root {...refusing}>
         <Dialog.Popup data-testid="outer" aria-label="Edit">
           <input data-testid="first" aria-label="First" />
           <Dialog.Root defaultOpen modal={false}>

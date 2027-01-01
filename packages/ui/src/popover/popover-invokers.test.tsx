@@ -76,7 +76,8 @@ describe("Popover", () => {
         popup().hidePopover();
       });
       await flushTasks(2);
-      expect(fact.mock.calls[0]![1].reason).toBe("activate");
+      // A fact although the user acted on a button (conventions 3.9.2).
+      expect(fact.mock.calls[0]![1]).toMatchObject({ kind: "fact", reason: "activate" });
     });
 
     // #125

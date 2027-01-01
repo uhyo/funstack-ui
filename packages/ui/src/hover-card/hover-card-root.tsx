@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
-  UrgentChangeHandler,
 } from "../internal/types.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { resolveStateValue } from "../internal/use-render.js";
@@ -14,8 +14,15 @@ import { HoverCardContext } from "./hover-card-context.js";
 import type { HoverCardContextValue } from "./hover-card-context.js";
 import { useHoverCardInterest } from "./use-hover-card-interest.js";
 
-/** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
+/** Details passed as the second argument of `openChangeAction`. */
 export interface HoverCardOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the card closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user showed interest in the Trigger (hover or keyboard focus held for
    * `delay`), or a foreign invoker opened the card (`details.event` is a `ToggleEvent` then).
@@ -44,36 +51,35 @@ export interface HoverCardRootState {
  */
 export interface HoverCardRootProps {
   /**
-   * Controlled open state. A controlled Root needs one callback: `openChangeAction={setOpen}` or
-   * `onOpenChange={setOpen}`, each alone, hears every change, also when the browser closes the card
-   * without asking (development warns when both are missing).
+   * Controlled open state. A controlled Root needs
+   * `openChangeAction={setOpen}`, which hears every change, also when the browser closes the card
+   * without asking (development warns when it is missing).
    */
   open?: boolean;
   /** Initial open state when uncontrolled. Shown after hydration, never in the server HTML. */
   defaultOpen?: boolean;
   /**
-   * Requests. Awaited for `true` when the user shows interest: the card appears when it resolves
-   * and the content has rendered. Called with `false` only to cancel an open that has not appeared
-   * yet (the user moved on). The close of a shown card is a dismissal: it goes to `onOpenChange`;
-   * without that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the
-   * card is closed already. On a controlled Root it stays closed until a returned promise settles,
-   * and `details.reject()` shows it again. May be a Server Function. A
-   * rejection leaves the card closed and is reported to the nearest `ActionErrorProvider`. Content
-   * that fails to load needs an Error Boundary of its own inside the Popup.
+   * The one callback of `open`.
+   *
+   * **Asked for a request** (`details.kind: "request"`), and awaited: for `true` when the user
+   * shows interest (the card appears when it resolves and the content has rendered), and for
+   * `false` only to cancel an open that has not appeared yet (the user moved on). May be a Server
+   * Function. A rejection leaves the card closed and is reported to the nearest
+   * `ActionErrorProvider`. Content that fails to load needs an Error Boundary of its own inside the
+   * Popup.
+   *
+   * **Told a fact** (`details.kind: "fact"`, always `false`): a shown card was closed (lost
+   * interest, Escape, a press outside). Called synchronously in the platform's closing
+   * `beforetoggle` event (the card is still shown), outside any Transition, and not awaited:
+   * nothing is pending and no view transition runs. Set your state here
+   * (`openChangeAction={setOpen}`). On a controlled Root the card stays closed until a returned
+   * promise settles; `details.reject()`, or a parent that keeps `open={true}`, shows it again. It
+   * may run inside a React commit: do not call `flushSync`.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
-  /**
-   * Facts: the card was closed (lost interest, Escape, a press outside). Always `false`, except on
-   * a controlled Root without `openChangeAction`: it is also told an open the user's interest asks
-   * for. Called synchronously in the closing `beforetoggle`, while the card is still shown, outside
-   * any Transition, not awaited. A controlled Root adopts it here (`onOpenChange={setOpen}`); if you
-   * return a promise, the card stays closed until it settles. A parent that keeps `open={true}`
-   * gets the card re-shown. A rejection or a throw goes to `reportError`.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>;
   /**
    * Milliseconds of interest (hover or keyboard focus) before the open is requested.
    *
@@ -108,16 +114,16 @@ export interface HoverCardRootProps {
  *
  * @see https://ui.funstack.work/components/hover-card
  */
-export function HoverCardRoot({
-  open,
-  defaultOpen,
-  openChangeAction,
-  onOpenChange,
-  delay = 600,
-  closeDelay = 300,
-  disabled = false,
-  children,
-}: HoverCardRootProps) {
+export function HoverCardRoot(props: HoverCardRootProps) {
+  const {
+    open,
+    defaultOpen,
+    openChangeAction,
+    delay = 600,
+    closeDelay = 300,
+    disabled = false,
+    children,
+  } = props;
   const popover = usePopoverRoot<HoverCardOpenChangeDetails>({
     component: "hover-card",
     part: "HoverCard.Root",
@@ -126,7 +132,7 @@ export function HoverCardRoot({
     open,
     defaultOpen,
     openChangeAction,
-    onOpenChange,
+    props,
     details: popoverDetails,
   });
 

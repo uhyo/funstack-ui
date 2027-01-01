@@ -12,11 +12,11 @@ export interface CauseRecorder {
 }
 
 /**
- * Hides `popup` as a fact when it is shown (`:popover-open`): records `event` as the cause of
- * the close on `root` (`"dismiss"`, so the closing `beforetoggle`, inside the hide, reports
- * `onOpenChange(false)` with that event rather than the `ToggleEvent`; conventions 3.9.6), then `hideLayer` (the popups shown inside
- * step out first). Without `root` nothing is recorded (JS-free mode, where no React state hears
- * the hide; or a close whose intent the caller recorded already). Returns whether it hid.
+ * Hides `popup` as a fact when it is shown (`:popover-open`): records `event` as the cause of the
+ * close on `root` (`"dismiss"`, so the closing `beforetoggle`, inside the hide, tells the fact with
+ * that event rather than the `ToggleEvent`; conventions 3.9.6), then `hideLayer` (the popups shown
+ * inside step out first). Without `root` nothing is recorded (JS-free mode, where no React state
+ * hears the hide; or a close whose intent the caller recorded already). Returns whether it hid.
  */
 export function dismissShown(
   popup: HTMLElement | null,

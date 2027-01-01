@@ -10,14 +10,13 @@ import { NavigationMenuTrigger } from "./navigation-menu-trigger.js";
 
 /**
  * A site's main navigation, the APG disclosure pattern (no menu roles, Tab through everything):
- * `Root` (`nav`) > `List` (`ul[role=list]`) > `Item` (`li`, the owner of one flyout) >
- * `Trigger` (`button[popovertarget]`) + `Popup` (`div[popover=auto]`, right after the Trigger),
- * and `Link` (`a`). JS-free when an Item has none of `open` / `defaultOpen` /
- * `openChangeAction` / `onOpenChange`: the browser toggles the panel, keeps one open at a time,
- * closes it on Escape and a press outside. After hydration the library adds two closes: focus
- * leaving the Item, and a followed Link inside the panel. In library mode opening and the closes a
- * part asks for are requests (pending Trigger, content from committed state); dismissals are
- * facts for `onOpenChange(false)`.
+ * `Root` (`nav`) > `List` (`ul[role=list]`) > `Item` (`li`, the owner of one flyout) > `Trigger`
+ * (`button[popovertarget]`) + `Popup` (`div[popover=auto]`, right after the Trigger), and `Link`
+ * (`a`). JS-free when an Item has none of `open` / `defaultOpen` / `openChangeAction`: the browser
+ * toggles the panel, keeps one open at a time, closes it on Escape and a press outside. After
+ * hydration the library adds two closes: focus leaving the Item, and a followed Link inside the
+ * panel. In library mode opening and the closes a part asks for are requests (pending Trigger,
+ * content from committed state); dismissals are facts, told to `openChangeAction`.
  *
  * @see https://ui.funstack.work/components/navigation-menu
  */

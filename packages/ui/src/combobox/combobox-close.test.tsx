@@ -42,6 +42,7 @@ import {
   typeText,
 } from "../__tests__/combobox-harness.js";
 import type { ValueAction, TextAction, OpenAction } from "../__tests__/combobox-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -262,7 +263,7 @@ describe("Combobox", () => {
     it("a dismissal: a fact, not expanded and not pending once the listbox is hidden", async () => {
       const openAction = vi.fn<OpenAction>();
       const fact = vi.fn<OpenAction>();
-      render(<Harness root={{ openChangeAction: openAction, onOpenChange: fact }} />);
+      render(<Harness root={{ openChangeAction: byKind(openAction, fact) }} />);
       act(() => trigger().click());
       await flushTasks(2);
       expect(isOpen()).toBe(true);
@@ -285,7 +286,7 @@ describe("Combobox", () => {
     it("a dismissal while an unrelated action is pending: committed closed at once, not expanded", async () => {
       const save = deferred();
       const fact = vi.fn<OpenAction>();
-      render(<Harness root={{ onOpenChange: fact }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, fact) }} />);
       act(() => trigger().click());
       await flushTasks(2);
       expect(isOpen()).toBe(true);
@@ -308,7 +309,7 @@ describe("Combobox", () => {
     // #148, combobox.md 5.6
     it("a controlled parent that keeps open={true} re-opens the listbox at once after Escape", async () => {
       const fact = vi.fn<OpenAction>();
-      render(<Harness root={{ open: true, onOpenChange: fact }} />);
+      render(<Harness root={{ open: true, openChangeAction: fact }} />);
       await flushTasks(2);
       expect(isOpen()).toBe(true);
       act(() => popup().hidePopover());
@@ -381,7 +382,7 @@ describe("Combobox", () => {
     it("a submit button in a form naming the popup: focus leaves, a 'dismiss' fact, the text reverts", async () => {
       const openAction = vi.fn<OpenAction>();
       const user = setupUser();
-      render(<Harness root={{ onOpenChange: openAction }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, openAction) }} />);
       const form = document.createElement("form");
       form.addEventListener("submit", (event) => event.preventDefault());
       const foreign = document.createElement("button");
@@ -576,22 +577,24 @@ describe("Combobox", () => {
 describe("Combobox: a remount during a hide (#159)", () => {
   it("a dismissal is reported, and the listbox stays closed", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn();
-    const { rerender } = render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn();
+    const { rerender } = render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await user.click(screen.getByTestId("trigger"));
     await flushTasks(2);
     const first = screen.getByTestId("popup");
     expect(first.matches(":popover-open")).toBe(true);
     first.hidePopover();
-    rerender(<Harness root={{ onOpenChange }} popup={{ transition: { default: "none" } }} />);
+    rerender(
+      <Harness
+        root={{ openChangeAction: byKind(undefined, onFact) }}
+        popup={{ transition: { default: "none" } }}
+      />,
+    );
     await flushTasks(2);
     const second = screen.getByTestId("popup");
     expect(second).not.toBe(first);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(second.matches(":popover-open")).toBe(false);
   });
 });
@@ -610,7 +613,7 @@ describe("Combobox alignment rows", () => {
       <Harness
         root={{
           open: false,
-          onOpenChange: () => {},
+          openChangeAction: () => {},
           defaultValue: "jp",
           defaultInputValue: "Japan",
           onInputValueChange: props.onText,
@@ -713,7 +716,7 @@ describe("Combobox alignment rows", () => {
         <Combobox.Root
           selectionMode="multiple"
           open={false}
-          onOpenChange={() => {}}
+          openChangeAction={() => {}}
           defaultValue={["jp"]}
           onInputValueChange={onText}
           valueChangeAction={onValue}
@@ -1000,7 +1003,7 @@ it.each<[string, object]>([
   const opening = deferred();
   const openAction = vi.fn<OpenAction>((next) => (next ? opening.promise : undefined));
   const onOpen = vi.fn();
-  render(<Harness root={{ openChangeAction: openAction, onOpenChange: onOpen, ...root }} />);
+  render(<Harness root={{ openChangeAction: byKind(openAction, onOpen), ...root }} />);
   const user = setupUser();
   act(() => input().focus());
   await user.keyboard("ja");

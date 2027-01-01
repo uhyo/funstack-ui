@@ -21,6 +21,7 @@ import { Menubar } from "../menubar/index.js";
 import { Popover } from "../popover/index.js";
 import { Menu } from "./index.js";
 import type { MenuItemProps, MenuPopupProps } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const el = (id: string) => screen.getByTestId(id);
 const isOpen = (id = "popup") => el(id).matches(":popover-open");
@@ -216,7 +217,9 @@ describe("the content kept in a closed menu", () => {
           <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
           <Menu.Popup data-testid="popup" {...popup}>
             <Menu.Item data-testid="first">First</Menu.Item>
-            <Menu.Root onOpenChange={(open, { reason }) => facts(open, reason)}>
+            <Menu.Root
+              openChangeAction={byKind(undefined, (open, { reason }) => facts(open, reason))}
+            >
               <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
               <Menu.Popup data-testid="sub">
                 <Menu.Item data-testid="archive" action={() => save.promise}>

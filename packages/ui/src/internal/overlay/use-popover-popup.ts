@@ -578,9 +578,9 @@ export function usePopoverPopup(
         commitHideEnd();
       } else {
         // Anything but the library's own hide is a fact: committed `false` now (urgent, this
-        // event's commit) and `onOpenChange(false)` (conventions 3.9.3).
-        // A recorded intent names its event, `undefined` included (HoverCard's close when it
-        // becomes disabled, hover-card.md 2.5); without one it is this `toggle`.
+        // event's commit), and `openChangeAction` is told (conventions 3.9.3). A recorded intent
+        // names its event, `undefined` included (HoverCard's close when it becomes disabled,
+        // hover-card.md 2.5); without one it is this `toggle`.
         reportFact(ctx, flags, intent, event, true);
       }
     }

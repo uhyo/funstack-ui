@@ -30,8 +30,9 @@ import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import { Tabs } from "../../tabs/index.js";
 import type { WhenHidden } from "./layer-gate.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const query = (id: string) => screen.queryByTestId(id);
@@ -53,7 +54,7 @@ function onTop(element: HTMLElement): boolean {
 
 interface NestedCase {
   readonly name: string;
-  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  readonly render: (onFact: OpenChange) => ReactNode;
   /** A modal dialog takes focus when it comes back. */
   readonly modal?: boolean;
   /** Focus moved to a tab closes it by its own rule (a Menu's focus leaving). */
@@ -64,8 +65,8 @@ interface NestedCase {
 
 const POPOVER: NestedCase = {
   name: "Popover",
-  render: (onOpenChange) => (
-    <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+  render: (onFact) => (
+    <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
       <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
       <Popover.Popup data-testid="inner">
         <Popover.Title>Dates</Popover.Title>
@@ -80,8 +81,8 @@ const POPOVER: NestedCase = {
 const dialogCase = (modal: boolean): NestedCase => ({
   name: modal ? "modal Dialog" : "non-modal Dialog",
   modal,
-  render: (onOpenChange) => (
-    <Dialog.Root defaultOpen modal={modal} onOpenChange={onOpenChange}>
+  render: (onFact) => (
+    <Dialog.Root defaultOpen modal={modal} openChangeAction={byKind(undefined, onFact)}>
       <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
       <Dialog.Popup data-testid="inner">
         <Dialog.Title>Details</Dialog.Title>
@@ -97,8 +98,8 @@ const MENU: NestedCase = {
   name: "Menu",
   closesOnFocusLeave: true,
   whenHidden: "closes",
-  render: (onOpenChange) => (
-    <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+  render: (onFact) => (
+    <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
       <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
       <Menu.Popup data-testid="inner">
         <Menu.Item>Rename</Menu.Item>
@@ -112,8 +113,8 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "Combobox",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Command</Combobox.Label>
         <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner">
@@ -128,8 +129,8 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "MultiSelect",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <MultiSelect.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
         <MultiSelect.Trigger data-testid="inner-trigger">
           <MultiSelect.Value placeholder="Choose" />
@@ -145,8 +146,8 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "HoverCard",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <HoverCard.Trigger
           href="#ada"
           data-testid="inner-trigger"
@@ -161,10 +162,10 @@ const NESTED: readonly NestedCase[] = [
   {
     name: "NavigationMenu panel",
     whenHidden: "closes",
-    render: (onOpenChange) => (
+    render: (onFact) => (
       <NavigationMenu.Root aria-label="Site">
         <NavigationMenu.List>
-          <NavigationMenu.Item defaultOpen onOpenChange={onOpenChange}>
+          <NavigationMenu.Item defaultOpen openChangeAction={byKind(undefined, onFact)}>
             <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup data-testid="inner">
               <NavigationMenu.Link href="#analytics">Analytics</NavigationMenu.Link>
@@ -269,14 +270,12 @@ for (const container of CONTAINERS) {
         }
         if (nested.whenHidden === "closes") {
           it(`${nested.name}: closes, one dismissal; still closed when shown again (#263)`, async () => {
-            const onOpenChange = vi.fn<OnOpenChange>();
-            render(
-              inContainer(container, <Panels hider={hider} inner={nested.render(onOpenChange)} />),
-            );
+            const onFact = vi.fn<OpenChange>();
+            render(inContainer(container, <Panels hider={hider} inner={nested.render(onFact)} />));
             await settle(() => expect(isShown(query("inner"))).toBe(true));
             await select(hider, "b");
-            await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-            expect(onOpenChange).toHaveBeenCalledWith(
+            await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+            expect(onFact).toHaveBeenCalledWith(
               false,
               expect.objectContaining({ reason: "dismiss" }),
             );
@@ -288,16 +287,14 @@ for (const container of CONTAINERS) {
             await flushFor(100);
             expect(isShown(query("inner"))).toBe(false);
             expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
-            expect(onOpenChange).toHaveBeenCalledTimes(1);
+            expect(onFact).toHaveBeenCalledTimes(1);
             expect(document.activeElement).toBe(byId("tab-a"));
           });
           continue;
         }
         it(`${nested.name}: steps out, no call; back without moving focus`, async () => {
-          const onOpenChange = vi.fn<OnOpenChange>();
-          render(
-            inContainer(container, <Panels hider={hider} inner={nested.render(onOpenChange)} />),
-          );
+          const onFact = vi.fn<OpenChange>();
+          render(inContainer(container, <Panels hider={hider} inner={nested.render(onFact)} />));
           await settle(() => expect(isShown(query("inner"))).toBe(true));
           if (container !== "the page") expect(isShown(query("outer"))).toBe(true);
           await select(hider, "b");
@@ -306,12 +303,12 @@ for (const container of CONTAINERS) {
           expect(isShown(query("inner"))).toBe(false);
           expect(document.querySelector(":modal")).toBeNull();
           expect(byId("inner-trigger")).toHaveAttribute("data-open");
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           if (container === "the page") {
             // An Escape reaches no invisible popup.
             await userEvent.keyboard("{Escape}");
             await flushFor(50);
-            expect(onOpenChange).not.toHaveBeenCalled();
+            expect(onFact).not.toHaveBeenCalled();
             expect(byId("inner-trigger")).toHaveAttribute("data-open");
           }
           if (container !== "the page") expect(isShown(query("outer"))).toBe(true);
@@ -322,7 +319,7 @@ for (const container of CONTAINERS) {
           const focused = document.activeElement;
           await settle(() => expect(isShown(query("inner"))).toBe(true));
           await flushFor(50);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           if (nested.modal === true) {
             expect(byId("inner").matches(":modal")).toBe(true);
             expect(byId("inner").contains(document.activeElement)).toBe(true);
@@ -340,8 +337,8 @@ for (const container of CONTAINERS) {
 describe("a popup that came back after a boundary (#259)", () => {
   for (const nested of [POPOVER, dialogCase(false)]) {
     it(`${nested.name}: a dismissal after coming back is reported once`, async () => {
-      const onOpenChange = vi.fn<OnOpenChange>();
-      render(<Panels hider="the value" inner={nested.render(onOpenChange)} />);
+      const onFact = vi.fn<OpenChange>();
+      render(<Panels hider="the value" inner={nested.render(onFact)} />);
       await settle(() => expect(isShown(query("inner"))).toBe(true));
       await select("the value", "b");
       await flushFor(50);
@@ -350,25 +347,22 @@ describe("a popup that came back after a boundary (#259)", () => {
       await flushFor(50);
       byId("inner-button").focus();
       await userEvent.keyboard("{Escape}");
-      await settle(() => expect(onOpenChange).toHaveBeenCalled());
+      await settle(() => expect(onFact).toHaveBeenCalled());
       await flushFor(50);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       expect(isShown(query("inner"))).toBe(false);
     });
   }
 
   it("closed through its state while hidden: stays closed at the reveal", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const inner = { setOpen: (_open: boolean) => {} };
     function Controlled() {
       const [open, setOpen] = useState(true);
       inner.setOpen = setOpen;
       return (
-        <Popover.Root open={open} onOpenChange={onOpenChange}>
+        <Popover.Root open={open} openChangeAction={onFact}>
           <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
           <Popover.Popup data-testid="inner">
             <Popover.Title>Dates</Popover.Title>
@@ -385,7 +379,7 @@ describe("a popup that came back after a boundary (#259)", () => {
     await flushFor(100);
     expect(isShown(query("inner"))).toBe(false);
     expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("closed through its state while hidden, opened again after the reveal: an open, with initial focus (review of #259, S1; #278)", async () => {
@@ -394,7 +388,7 @@ describe("a popup that came back after a boundary (#259)", () => {
       const [open, setOpen] = useState(true);
       inner.setOpen = setOpen;
       return (
-        <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Root open={open} openChangeAction={setOpen}>
           <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
           <Popover.Popup data-testid="inner">
             <Popover.Title>Dates</Popover.Title>
@@ -421,8 +415,8 @@ describe("a popup that came back after a boundary (#259)", () => {
   it("hidden by a script, the boundary hidden inside that hide, the dismissal refused: what is open inside it comes back without moving focus too (#278)", async () => {
     // At the end-of-commit check the popup is committed open but hidden already (its hide was not
     // a step out): the reveal is a return all the same, for the dialog inside it as well.
-    const onOpenChange = vi.fn<OnOpenChange>();
-    const onDialog = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
+    const onDialog = vi.fn<OpenChange>();
     const boundary = { setHidden: (_hidden: boolean) => {} };
     function Host() {
       const [hidden, setHidden] = useState(false);
@@ -435,15 +429,19 @@ describe("a popup that came back after a boundary (#259)", () => {
           <Activity mode={hidden ? "hidden" : "visible"}>
             <Popover.Root
               open
-              onOpenChange={(open, details) => {
-                onOpenChange(open, details);
+              openChangeAction={(open, details) => {
+                onFact(open, details);
                 flushSync(() => setHidden(true));
               }}
             >
               <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
               <Popover.Popup data-testid="inner">
                 <Popover.Title>Dates</Popover.Title>
-                <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
+                <Dialog.Root
+                  defaultOpen
+                  modal={false}
+                  openChangeAction={byKind(undefined, onDialog)}
+                >
                   <Dialog.Popup data-testid="dialog">
                     <Dialog.Title>Details</Dialog.Title>
                     <button type="button">OK</button>
@@ -462,7 +460,7 @@ describe("a popup that came back after a boundary (#259)", () => {
     });
     await act(async () => byId("inner").hidePopover());
     await flushFor(50);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
     expect(isShown(query("inner"))).toBe(false);
     expect(isShown(query("dialog"))).toBe(false);
     byId("elsewhere").focus();
@@ -473,7 +471,7 @@ describe("a popup that came back after a boundary (#259)", () => {
     });
     await flushFor(50);
     expect(document.activeElement).toBe(byId("elsewhere"));
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
     expect(onDialog).not.toHaveBeenCalled();
   });
 
@@ -504,13 +502,13 @@ describe("a popup that came back after a boundary (#259)", () => {
   });
 
   it("two levels (a Popover in a Popover in the panel): both back, the inner on top, focus unchanged", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
       <Panels
         hider="the value"
         inner={
-          <Popover.Root defaultOpen onOpenChange={onOuter}>
+          <Popover.Root defaultOpen openChangeAction={byKind(undefined, onOuter)}>
             <Popover.Trigger data-testid="middle-trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="middle">
               <Popover.Title>Filters</Popover.Title>
@@ -539,10 +537,10 @@ describe("a popup that came back after a boundary (#259)", () => {
   });
 
   it("one commit hides one panel's popup and reveals another's: both end as declared", async () => {
-    const onA = vi.fn<OnOpenChange>();
-    const onB = vi.fn<OnOpenChange>();
-    const popover = (id: string, onOpenChange: OnOpenChange) => (
-      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+    const onA = vi.fn<OpenChange>();
+    const onB = vi.fn<OpenChange>();
+    const popover = (id: string, onFact: OpenChange) => (
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid={`${id}-trigger`}>{id}</Popover.Trigger>
         <Popover.Popup data-testid={id}>
           <Popover.Title>{id}</Popover.Title>
@@ -626,17 +624,17 @@ describe("a popup that came back after a boundary (#259)", () => {
   });
 
   it("a submenu open in a root Menu in a panel switched away: both close, one dismissal each, neither back (#263)", async () => {
-    const onRoot = vi.fn<OnOpenChange>();
-    const onSub = vi.fn<OnOpenChange>();
+    const onRoot = vi.fn<OpenChange>();
+    const onSub = vi.fn<OpenChange>();
     render(
       <Panels
         hider="the value"
         inner={
-          <Menu.Root defaultOpen onOpenChange={onRoot}>
+          <Menu.Root defaultOpen openChangeAction={byKind(undefined, onRoot)}>
             <Menu.Trigger data-testid="inner-trigger">More</Menu.Trigger>
             <Menu.Popup data-testid="root">
               <Menu.Item>Rename</Menu.Item>
-              <Menu.Root defaultOpen onOpenChange={onSub}>
+              <Menu.Root defaultOpen openChangeAction={byKind(undefined, onSub)}>
                 <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
                 <Menu.Popup data-testid="sub">
                   <Menu.Item>Inbox</Menu.Item>
@@ -666,12 +664,12 @@ describe("a popup that came back after a boundary (#259)", () => {
   });
 
   it("a controlled Menu whose parent keeps it open: the dismissal is reported, and it comes back without moving focus (#263)", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     render(
       <Panels
         hider="a consumer <Activity>"
         inner={
-          <Menu.Root open onOpenChange={onOpenChange}>
+          <Menu.Root open openChangeAction={onFact}>
             <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
             <Menu.Popup data-testid="inner">
               <Menu.Item>Rename</Menu.Item>
@@ -682,11 +680,8 @@ describe("a popup that came back after a boundary (#259)", () => {
     );
     await settle(() => expect(isShown(query("inner"))).toBe(true));
     await select("a consumer <Activity>", "b");
-    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(isShown(query("inner"))).toBe(false);
     byId("tab-a").focus();
     await select("a consumer <Activity>", "a");
@@ -694,23 +689,23 @@ describe("a popup that came back after a boundary (#259)", () => {
     await flushFor(50);
     // The parent's `open` decided: shown again, with no focus move and no second report.
     expect(document.activeElement).toBe(byId("tab-a"));
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
   });
 
   it("a submenu hidden by a boundary inside its shown menu closes alone (#263)", async () => {
-    const onRoot = vi.fn<OnOpenChange>();
-    const onSub = vi.fn<OnOpenChange>();
+    const onRoot = vi.fn<OpenChange>();
+    const onSub = vi.fn<OpenChange>();
     const hide = { set: (_hidden: boolean) => {} };
     function Host() {
       const [hidden, setHidden] = useState(false);
       hide.set = setHidden;
       return (
-        <Menu.Root defaultOpen onOpenChange={onRoot}>
+        <Menu.Root defaultOpen openChangeAction={byKind(undefined, onRoot)}>
           <Menu.Trigger data-testid="inner-trigger">More</Menu.Trigger>
           <Menu.Popup data-testid="root">
             <Menu.Item>Rename</Menu.Item>
             <Activity mode={hidden ? "hidden" : "visible"}>
-              <Menu.Root defaultOpen onOpenChange={onSub}>
+              <Menu.Root defaultOpen openChangeAction={byKind(undefined, onSub)}>
                 <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
                 <Menu.Popup data-testid="sub">
                   <Menu.Item>Inbox</Menu.Item>
@@ -791,8 +786,8 @@ describe("a Suspense fallback shown again over a popup (#259)", () => {
       root.unmount();
       host.remove();
     });
-    const onOpenChange = vi.fn<OnOpenChange>();
-    const inner = MENU.render(onOpenChange);
+    const onFact = vi.fn<OpenChange>();
+    const inner = MENU.render(onFact);
     let resolve: () => void = () => {};
     const app = (promise: Promise<void>) => (
       <Suspense fallback={<p data-testid="fallback">Loading</p>}>
@@ -805,18 +800,15 @@ describe("a Suspense fallback shown again over a popup (#259)", () => {
     const pending = new Promise<void>((r) => (resolve = r));
     flushSync(() => root.render(app(pending)));
     await expect.poll(() => query("fallback") !== null).toBe(true);
-    await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    await expect.poll(() => onFact.mock.calls.length).toBe(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(isShown(query("inner"))).toBe(false);
     resolve();
     await expect.poll(() => query("fallback")).toBeNull();
     await sleep(100);
     expect(isShown(query("inner"))).toBe(false);
     expect(byId("inner-trigger")).not.toHaveAttribute("data-open");
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
   });
 
   for (const nested of [POPOVER, dialogCase(false), dialogCase(true)]) {
@@ -828,8 +820,8 @@ describe("a Suspense fallback shown again over a popup (#259)", () => {
         root.unmount();
         host.remove();
       });
-      const onOpenChange = vi.fn<OnOpenChange>();
-      const inner = nested.render(onOpenChange);
+      const onFact = vi.fn<OpenChange>();
+      const inner = nested.render(onFact);
       let resolve: () => void = () => {};
       const app = (promise: Promise<void>) => (
         <>
@@ -851,12 +843,12 @@ describe("a Suspense fallback shown again over a popup (#259)", () => {
       await sleep(50);
       expect(isShown(query("inner"))).toBe(false);
       expect(document.querySelector(":modal")).toBeNull();
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       byId("elsewhere").focus();
       resolve();
       await expect.poll(() => isShown(query("inner"))).toBe(true);
       await sleep(50);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       if (nested.modal === true) {
         expect(byId("inner").contains(document.activeElement)).toBe(true);
       } else {

@@ -1,6 +1,6 @@
-// Shared rows for a controlled Root with one callback (#329, conventions 3.9.1, 3.9.4, 3.9.14), run
-// for every overlay on the shared open-state suite, on both dispatch paths. `open` +
-// `openChangeAction` hears the facts too; `open` + `onOpenChange` is told a part's open too.
+// Shared rows for a controlled Root and its one callback (#329, conventions 3.9.1, 3.9.4), run for
+// every overlay on the shared open-state suite, on both dispatch paths: `openChangeAction` is asked
+// for a request and told a fact.
 // HoverCard, which does not run the shared suite, has its rows in hover-card.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { StrictMode, startTransition, useOptimistic, useState } from "react";
@@ -417,11 +417,12 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
 
     for (const mode of ["controlled", "uncontrolled"] as const)
       for (const outcome of ["closes", "keeps `open`", "fails"] as const)
-        it(`a dismissal during a part's awaited close calls nothing: hidden, the close that runs decides [${mode}, ${outcome}]`, async () => {
+        it(`a dismissal during a part's awaited close calls nothing while it runs: hidden, told only if that close fails [${mode}, ${outcome}]`, async () => {
           const user = setupUser();
           const probe = errorProbe();
           const save = deferred();
-          const only = vi.fn<Only>(async (next, _details, setOpen) => {
+          const only = vi.fn<Only>(async (next, details, setOpen) => {
+            if (details.kind === "fact") return setOpen(next);
             await save.promise;
             if (outcome === "closes") setOpen(next);
           });
@@ -433,6 +434,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
                 mode="uncontrolled"
                 initialOpen
                 action={(next, details) => only(next, details, () => {})}
+                fact={(next, details) => only(next, details as Parameters<Only>[1], () => {})}
                 errors={probe}
                 log={log}
               />,
@@ -454,10 +456,13 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
           await act(async () => (outcome === "fails" ? save.reject(error) : save.resolve()));
           await flushTasks(3);
           // Uncontrolled, the dismissal is the state already; nobody keeps `open`.
-          const back = mode === "controlled" && outcome !== "closes";
+          const back = mode === "controlled" && outcome === "keeps `open`";
           expect(isOpen()).toBe(back);
           expect(open).toHaveBeenCalledTimes(back ? 1 : 0);
-          expect(only).toHaveBeenCalledTimes(1);
+          expect(calls(only)).toEqual([
+            [false, "activate"],
+            ...(outcome === "fails" ? [[false, "dismiss"]] : []),
+          ]);
           expectReported(probe, ...(outcome === "fails" ? [error] : []));
           expectNotPending(trigger());
         });
@@ -630,7 +635,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         <Harness
           mode="uncontrolled"
           initialOpen
-          factAdoption="omit"
+          factAdoption="as-request"
           action={only}
           errors={probe}
         />,
@@ -664,7 +669,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
     });
   });
 
-  describe(`${config.name} open state: onOpenChange alone (#329)`, () => {
+  describe(`${config.name} open state: one call for one change (#329)`, () => {
     /** Hydrates a popup that a click opened before; returns the spy on the library's hide. */
     async function hydrateOpened(ui: ReactNode): Promise<MockInstance> {
       let close!: MockInstance;
@@ -685,10 +690,10 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
     for (const strict of [false, true])
       it(`a popup found open at hydration is told once, and stays when adopted${strict ? " (StrictMode)" : ""}`, async () => {
         silenceErrors();
-        const fact = vi.fn<OpenChangeFn<D>>();
-        const ui = <Harness mode="handler-only" fact={fact} />;
+        const only = adopts();
+        const ui = <Harness mode="controlled" onlyAction={only} />;
         const close = await hydrateOpened(strict ? <StrictMode>{ui}</StrictMode> : ui);
-        expect(fact.mock.calls.map(([next, d]) => [next, d.reason, d.event])).toEqual([
+        expect(only.mock.calls.map(([next, d]) => [next, d.reason, d.event])).toEqual([
           [true, "platform", undefined],
         ]);
         // Never hidden in between.
@@ -697,125 +702,25 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         expect(content()).toBeInTheDocument();
       });
 
-    // #329: a handler that returns a promise is still answering (conventions 3.9.4).
-    type OnlyHandler = (next: boolean, details: D, setOpen: SetOpen) => unknown;
-    const dismissal = { name: "a dismissal", reason: "dismiss", close: async () => dismiss() };
-    const closes = [
-      dismissal,
-      ...partCloses.map(({ name, close }) => ({
-        name,
-        reason: "activate",
-        close: () => close(setupUser()),
-      })),
-    ];
-    for (const { name, reason, close } of closes)
-      for (const adoption of ["setOpen", "startTransition"] as const)
-        it(`async (open) => { await save(); ${adoption} }: closed from the event on, never shown again [${name}]`, async () => {
-          const save = deferred();
-          const only = vi.fn<OnlyHandler>(async (next, _details, setOpen) => {
-            await save.promise;
-            if (adoption === "setOpen") setOpen(next);
-            else startTransition(() => setOpen(next));
-          });
-          render(<Harness mode="controlled" initialOpen onlyHandler={only} />);
-          await flushTasks(2);
-          expect(isOpen()).toBe(true);
-          const open = spyOpen();
-          const node = content();
-          await act(async () => close());
-          await flushTasks(3);
-          expect(committed()).toBe("true");
-          expect(isOpen()).toBe(false);
-          expect(content()).toBe(node);
-          // Awaited, but still a handler: nothing is pending and nothing is counted (2.3.1).
-          expectNotPending(trigger());
-          expect(isActionPending()).toBe(path === "event");
-          await act(async () => save.resolve());
-          await flushTasks(3);
-          expect(committed()).toBe("false");
-          expect(isOpen()).toBe(false);
-          expect(content()).toBeNull();
-          expect(open).not.toHaveBeenCalled();
-          expect(calls(only)).toEqual([[false, reason]]);
-        });
-
-    for (const outcome of ["keeps `open`", "fails"] as const)
-      it(`an async parent that ${outcome}: shown again once it has answered; a failure goes to reportError`, async () => {
-        const reportError = vi.fn();
-        vi.stubGlobal("reportError", reportError);
-        const probe = errorProbe();
-        const save = deferred();
-        render(
-          <Harness mode="controlled" initialOpen onlyHandler={() => save.promise} errors={probe} />,
-        );
-        await flushTasks(2);
-        const node = content();
-        await act(async () => dismiss());
-        await flushTasks(3);
-        expect(isOpen()).toBe(false);
-        const error = new Error("not saved");
-        await act(async () => (outcome === "fails" ? save.reject(error) : save.resolve()));
-        await flushTasks(3);
-        expect(isOpen()).toBe(true);
-        expect(content()).toBe(node);
-        expect(reportError.mock.calls).toEqual(outcome === "fails" ? [[error]] : []);
-        expectReported(probe);
-      });
-
-    it("with openChangeAction as well, the handler's promise is waited for", async () => {
-      const save = deferred();
-      const open = spyOpen();
-      render(
-        <Harness
-          mode="controlled"
-          initialOpen
-          action={() => {}}
-          fact={() => save.promise}
-          refuseClose
-        />,
-      );
-      await flushTasks(2);
-      open.mockClear();
-      await act(async () => dismiss());
-      await flushTasks(3);
-      expect(isOpen()).toBe(false);
-      await act(async () => save.resolve());
-      await flushTasks(3);
-      expect(open).toHaveBeenCalledTimes(1);
-    });
-
     it("a parent that refuses it: the popup is hidden, and nothing more is told", async () => {
       silenceErrors();
-      const fact = vi.fn<OpenChangeFn<D>>();
-      const close = await hydrateOpened(<Harness mode="handler-only" fact={fact} refuseOpen />);
+      const only = vi.fn<Only>();
+      const close = await hydrateOpened(<Harness mode="controlled" onlyAction={only} />);
       expect(close).toHaveBeenCalledTimes(1);
       expect(isOpen()).toBe(false);
-      expect(fact).toHaveBeenCalledTimes(1);
-    });
-
-    it("two closes in one task are told once", async () => {
-      const fact = vi.fn<OpenChangeFn<D>>();
-      render(<Harness mode="handler-only" initialOpen fact={fact} refuseClose />);
-      await flushTasks(2);
-      // Both clicks reach the part before the events of the hide and before a commit.
-      await act(async () => {
-        await Promise.all([partCloses[0].close(setupUser()), partCloses[0].close(setupUser())]);
-      });
-      await flushTasks(3);
-      expect(fact.mock.calls.filter(([next]) => !next)).toHaveLength(1);
-      expect(isOpen()).toBe(true);
+      expect(only).toHaveBeenCalledTimes(1);
     });
 
     if (config.triggerToggles)
       it("a click while the content of the open is still loading takes the open back", async () => {
         const user = setupUser();
-        const fact = vi.fn<OpenChangeFn<D>>();
+        const only = adopts();
         const { Suspender, resolve } = createSuspender();
         let value = "x";
         const Loading = () => <Suspender value={value} />;
         const reload = () => (value += "y");
         const open = spyOpen();
-        render(<Harness mode="handler-only" fact={fact} suspense content={<Loading />} />);
+        render(<Harness mode="controlled" onlyAction={only} suspense content={<Loading />} />);
         // Also after an open that was shown and closed.
         resolve("x");
         await user.click(trigger());
@@ -824,7 +729,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
         await act(async () => dismiss());
         await flushTasks(2);
         for (const how of ["two clicks", "three clicks in one task"]) {
-          fact.mockClear();
+          only.mockClear();
           open.mockClear();
           reload();
           await user.click(trigger());
@@ -839,13 +744,10 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
           }
           await flushTasks(2);
           expect(
-            fact.mock.calls.map(([next]) => next),
+            only.mock.calls.map(([next]) => next),
             how,
           ).toEqual(how === "two clicks" ? [true, false] : [true, false, true, false]);
-          expect(fact).toHaveBeenLastCalledWith(
-            false,
-            expect.objectContaining({ reason: "activate" }),
-          );
+          expect(calls(only).at(-1)).toEqual([false, "activate"]);
           expect(committed()).toBe("false");
         }
         await act(async () => resolve(value));

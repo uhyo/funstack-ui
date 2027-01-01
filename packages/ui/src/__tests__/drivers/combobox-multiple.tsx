@@ -48,7 +48,7 @@ export const comboboxMultipleDriver: ValueActionDriver<
       selectionMode="multiple"
       name="c"
       open
-      onOpenChange={noop}
+      openChangeAction={noop}
       {...definedProps({ value, defaultValue, valueChangeAction: changeAction })}
       {...extra}
     >

@@ -265,7 +265,7 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
         >
           Work
         </button>
-        <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
           <Dialog.Popup data-testid="popup">
             <Dialog.Title>Edit</Dialog.Title>
@@ -305,18 +305,15 @@ describe("#256: a held open, then the parent's urgent open={true} and open={fals
 type Kind = "Dialog" | "AlertDialog" | "Popover" | "Drawer";
 
 /**
- * A controlled overlay the app opens itself (an urgent `setOpen(true)` from its own button), with
- * the handler alone or with both props, and a Close part whose `render` element may also call
- * `setOpen(false)` urgently.
+ * A controlled overlay the app opens itself (an urgent `setOpen(true)` from its own button), and a
+ * Close part whose `render` element may also call `setOpen(false)` urgently.
  */
 function OverlayScene({
   kind,
-  withAction,
   urgentToo,
   onFact,
 }: {
   kind: Kind;
-  withAction: boolean;
   urgentToo: boolean;
   onFact: (next: boolean, reason: string) => void;
 }) {
@@ -326,9 +323,8 @@ function OverlayScene({
   ) : undefined;
   const props = {
     open,
-    ...(withAction ? { openChangeAction: setOpen } : {}),
-    onOpenChange: (next: boolean, details: { reason: string }) => {
-      onFact(next, details.reason);
+    openChangeAction: (next: boolean, details: { reason: string; kind: "request" | "fact" }) => {
+      if (details.kind === "fact") onFact(next, details.reason);
       setOpen(next);
     },
   };
@@ -398,12 +394,11 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
     const isOpen = () => (kind === "Popover" ? popoverOpen("popup") : dialogOpen("popup"));
 
     /** Renders, starts the save, opens through the app's urgent setState. */
-    async function setup(withAction: boolean, urgentToo: boolean) {
+    async function setup(urgentToo: boolean) {
       const facts: [boolean, string][] = [];
       const view = render(
         <OverlayScene
           kind={kind}
-          withAction={withAction}
           urgentToo={urgentToo}
           onFact={(next, reason) => facts.push([next, reason])}
         />,
@@ -417,32 +412,12 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
       return { facts, view };
     }
 
-    it(`${kind}, open + onOpenChange (no openChangeAction): closed at once, told "activate" (R3)`, async () => {
-      leaveActEnvironment();
-      const errors = vi.spyOn(console, "error");
-      const { facts, view } = await setup(false, false);
-      $("close")!.click();
-      expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
-      expect(savePending()).toBe(true);
-      await sleep(50);
-      expect(facts).toEqual([[false, "activate"]]);
-      await settleSave();
-      expect(isOpen()).toBe(false);
-      // It opens again normally.
-      $("opener")!.click();
-      expect(await within(isOpen, AT_ONCE_MS + 300)).not.toBeNull();
-      expect(
-        errors.mock.calls.filter(([m]) => String(m).includes("`open` is set without")),
-      ).toHaveLength(0);
-      view.unmount();
-    });
-
     // #329: the request is made in the event while the save is pending, so it is not held.
     for (const outcome of ["settles", "fails"] as const) {
       it(`${kind}, with openChangeAction={setOpen}: closed at once, and still closed after the save ${outcome}`, async () => {
         leaveActEnvironment();
         const reported = vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
-        const { facts, view } = await setup(true, false);
+        const { facts, view } = await setup(false);
         $("close")!.click();
         expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
         expect(savePending()).toBe(true);
@@ -459,7 +434,7 @@ describe("#256: a controlled overlay's Close part while a save is pending elsewh
 
     it(`${kind}, with openChangeAction={setOpen} and an urgent setOpen(false) on the Close's render element: closed at once (R4)`, async () => {
       leaveActEnvironment();
-      const { view } = await setup(true, true);
+      const { view } = await setup(true);
       $("close")!.click();
       expect(await within(() => !isOpen(), AT_ONCE_MS)).not.toBeNull();
       expect(savePending()).toBe(true);
@@ -480,7 +455,7 @@ describe("#329: a part's own action comes before its close, with openChangeActio
 
   function OwnActionScene({ part }: { part: Part }) {
     const [open, setOpen] = useState(false);
-    const root = { open, openChangeAction: setOpen, onOpenChange: setOpen };
+    const root = { open, openChangeAction: setOpen };
     const button = {
       "data-testid": "close",
       action: () =>
@@ -575,14 +550,13 @@ describe("#329: a part's own action comes before its close, with openChangeActio
   }
 });
 
-// #256: on a Root with `open` + `onOpenChange` alone, a part's close is a fact (the platform's
-// hide, no apply effect), so focus return is the platform's and the fact path's. Pinned for a
-// modal and a non-modal Dialog, a Popover and a Menu, opened from the app's own button.
+// Focus return after a part's close on a controlled Root, pinned for a modal and a non-modal Dialog,
+// a Popover and a Menu, opened from the app's own button.
 type FocusKind = "modal Dialog" | "non-modal Dialog" | "Popover" | "Menu";
 
 function FocusScene({ kind }: { kind: FocusKind }) {
   const [open, setOpen] = useState(false);
-  const props = { open, onOpenChange: (next: boolean) => setOpen(next) };
+  const props = { open, openChangeAction: (next: boolean) => setOpen(next) };
   let overlay: ReactNode;
   if (kind === "Menu") {
     overlay = (
@@ -621,7 +595,7 @@ function FocusScene({ kind }: { kind: FocusKind }) {
   );
 }
 
-describe("#256: focus after a part's close that is a fact", () => {
+describe("#256: focus after a part's close on a controlled Root", () => {
   for (const kind of ["modal Dialog", "non-modal Dialog", "Popover", "Menu"] as const) {
     const isOpen = () =>
       kind === "Popover" || kind === "Menu" ? popoverOpen("popup") : dialogOpen("popup");

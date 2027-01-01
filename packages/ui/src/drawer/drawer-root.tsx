@@ -7,10 +7,10 @@ import type {
 } from "../dialog/dialog-root.js";
 
 /**
- * Details passed as the second argument of `openChangeAction` and `onOpenChange`: Dialog's.
- * `reason` is `"activate"` for the Trigger, a Close or a Form; `"dismiss"` for Escape, a press
- * on the backdrop and a swipe (a swipe's `details.event` is its `pointerup`); `"platform"` for a
- * script's `showModal()` or `show()` and for a drawer found open on mount.
+ * Details passed as the second argument of `openChangeAction`: Dialog's. `reason` is `"activate"`
+ * for the Trigger, a Close or a Form; `"dismiss"` for Escape, a press on the backdrop and a swipe
+ * (a swipe's `details.event` is its `pointerup`); `"platform"` for a script's `showModal()` or
+ * `show()` and for a drawer found open on mount.
  */
 export type DrawerOpenChangeDetails = DialogOpenChangeDetails;
 
@@ -18,8 +18,8 @@ export type DrawerOpenChangeDetails = DialogOpenChangeDetails;
 export type DrawerRootState = DialogRootState;
 
 /**
- * Props of `Drawer.Root`: `Dialog.Root`'s. Without `open`, `defaultOpen`, `openChangeAction` and
- * `onOpenChange` it is JS-free.
+ * Props of `Drawer.Root`: `Dialog.Root`'s. Without `open`, `defaultOpen` and `openChangeAction` it
+ * is JS-free.
  *
  * @see https://ui.funstack.work/components/drawer
  */
@@ -27,9 +27,9 @@ export type DrawerRootProps = DialogRootProps;
 
 /**
  * `Dialog.Root` with the Drawer's transition types (`fsui-drawer`, `fsui-drawer-open`,
- * `fsui-drawer-close`). Owns the ids, the mode and the open state; renders no DOM. Opening and
- * the closes a part asks for are requests (`openChangeAction`); Escape, a press on the backdrop
- * and a swipe are the browser's facts (`onOpenChange`).
+ * `fsui-drawer-close`). Owns the ids, the mode and the open state; renders no DOM. Opening and the
+ * closes a part asks for are requests to `openChangeAction`; Escape, a press on the backdrop and a
+ * swipe are the browser's facts, told to it.
  *
  * @see https://ui.funstack.work/components/drawer
  */
