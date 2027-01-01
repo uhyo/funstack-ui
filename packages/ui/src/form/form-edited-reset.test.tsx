@@ -725,6 +725,115 @@ describe("an edit in a control of the library", () => {
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 
+  // The visible input has no `name`; the entry of the hidden one follows its text (#366).
+  const DRAFTS: Record<
+    string,
+    { ui: (name?: string) => ReactNode; value: string; part: string; unread: string }
+  > = {
+    NumberField: {
+      ui: (name) => (
+        <NumberField.Root locale="en-US" {...(name && { name })}>
+          <NumberField.Input aria-label="c" />
+        </NumberField.Root>
+      ),
+      value: "12",
+      part: "3",
+      unread: "x",
+    },
+    ...(hasTemporal && {
+      DateField: {
+        ui: (name?: string) => (
+          <DateField.Root locale="en-US" {...(name && { name })}>
+            <DateField.Input aria-label="c" />
+          </DateField.Root>
+        ),
+        value: "1/2/2027",
+        part: "{Backspace}8",
+        unread: "1/",
+      },
+    }),
+    "Combobox, a search": {
+      ui: (name) => (
+        <Combobox.Root {...(name && { name })}>
+          <Combobox.Input aria-label="c" />
+        </Combobox.Root>
+      ),
+      value: "",
+      part: "z",
+      unread: "z",
+    },
+  };
+  describe.each(
+    Object.keys(DRAFTS).flatMap((control) =>
+      ["in a Field", "without a Field"].flatMap((where) =>
+        ["with a name", "without a name"].map((named) => [control, where, named] as const),
+      ),
+    ),
+  )("text typed meanwhile in a %s, %s, %s", (control, where, named) => {
+    const { ui, value, part, unread } = DRAFTS[control]!;
+    const name = named === "with a name" ? "x" : undefined;
+    const box = () => screen.getByLabelText<HTMLInputElement>("c");
+    async function submitted(text: string) {
+      const request = deferred();
+      const action = vi.fn(() => request.promise);
+      render(
+        <Form.Root data-testid="form" onReset={onReset} action={action}>
+          {where === "in a Field" ? (
+            <Field.Root {...(name && { name })}>{ui()}</Field.Root>
+          ) : (
+            ui(name)
+          )}
+          <Form.Submit>Save</Form.Submit>
+        </Form.Root>,
+      );
+      await flushTasks(2);
+      const user = setupUser();
+      await user.click(box());
+      if (text !== "") await user.keyboard(text);
+      await act(async () => form().requestSubmit());
+      expectPending(form());
+      const settle = async () => {
+        await act(async () => request.resolve());
+        await flushTasks(2);
+        expectNotPending(form());
+      };
+      return { user, settle, action };
+    }
+    // A Combobox keeps the form: its entry does not tell a search (design/components/combobox.md).
+    const counts = name !== undefined && !control.startsWith("Combobox");
+
+    const takeBack = async (user: User) => {
+      await user.keyboard(part);
+      expect(box().value).not.toBe(value);
+      await user.clear(box());
+      if (value !== "") await user.keyboard(value);
+    };
+
+    it("and taken back", async () => {
+      const { user, settle } = await submitted(value);
+      await takeBack(user);
+      await settle();
+      expect(onReset).toHaveBeenCalledTimes(counts ? 1 : 0);
+      if (!counts) expect(box().value).toBe(value);
+    });
+
+    it("taken back and submitted again: a repeat where the entry tells (3.6)", async () => {
+      const { user, settle, action } = await submitted(value);
+      await takeBack(user);
+      await act(async () => form().requestSubmit());
+      await settle();
+      expect(action).toHaveBeenCalledTimes(counts ? 1 : 2);
+    });
+
+    it("that is no value, where nothing was sent: it stays", async () => {
+      const { user, settle } = await submitted("");
+      await user.keyboard(unread);
+      await settle();
+      expect(onReset).not.toHaveBeenCalled();
+      expect(box().value).toBe(unread);
+    });
+  });
+
   it("an OTPField without a name that submits its form: reset", async () => {
     const action = vi.fn(async () => {});
     render(

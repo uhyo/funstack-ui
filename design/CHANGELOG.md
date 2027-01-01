@@ -29021,3 +29021,19 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
   whose Combobox has no `name` from its reset.
 - **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
   (`field-form.md` 2.4.1) has rows for DateField and Select.
+
+## 2027-01-02: text taken back in a DateField or a NumberField is no edit (#366)
+
+Changed: `components/field-form.md` 3.2, `components/combobox.md` 11.1.1. **Corrects "#363, a closed dialog, and a reset in
+between"**, which said that the limit of the inputs without a name ends by itself once the hidden entry follows the text, for
+Combobox too. It needed code, and it is not done for Combobox.
+
+- **DateField and NumberField** tell the Form which hidden input has the entry of their text (`draftEntryOf`). With a `name`, an edit
+  in them counts by the entries.
+- **The entries alone would lose text**: nothing sent, then `1/` typed meanwhile, has the same empty entry. So a text that is no
+  value keeps the form, asked at the settle.
+- **Combobox stays as it was** (decided by the team lead): the entry of a search is the selection's, so the form would be reset
+  and the search deleted.
+- **The same text submitted again** while the first is pending is now a repeat (3.6) for these two, as for a TextField.
+- **The limit of a Combobox without a `name`** is stated in 11.1.1 and on its page (agreed with the architect).
+- **Tests**: `form-edited-reset.test.tsx`; the filter in a form in `combobox-post.browser.test.tsx`.

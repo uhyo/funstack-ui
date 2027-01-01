@@ -21,6 +21,8 @@ import type {
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormPendingProvider } from "../internal/form/form-pending.js";
+import { draftEntryOf } from "../internal/form/draft-input.js";
+import { elementsOf } from "../internal/form/submission-attempt.js";
 import { attemptedForm } from "../internal/form/submission-check.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import {
@@ -195,7 +197,20 @@ function noteEdit(submission: Submission | null, isNamed: boolean): void {
  * alone is no edit: a save can render a hidden input with a new value.
  */
 function isEdited({ edited, sent }: Submission, form: HTMLFormElement): boolean {
-  return edited === "unnamed" || (edited === "named" && !sameData(sent, new FormData(form)));
+  if (edited !== "named") return edited === "unnamed";
+  if (!sameData(sent, new FormData(form))) return true;
+  // A text that is no value (yet) has the entry of an empty one.
+  return [...elementsOf(form)].some((control) => {
+    const message = draftEntryOf(control)?.ownMessage();
+    return message !== undefined && message !== "";
+  });
+}
+
+/** Whether the data of `form` shows an edit in `target`: itself, or through its hidden input. */
+function showsInData(target: EventTarget | null, form: HTMLFormElement): boolean {
+  const hidden = target === null ? null : draftEntryOf(target)?.hidden();
+  const { name, form: owner } = hidden ?? (target as HTMLInputElement);
+  return Boolean(name) && owner === form;
 }
 
 /** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
@@ -610,8 +625,8 @@ export function FormRoot(props: FormRootProps) {
       // `input` alone: a `change` can also come with the blur that a click on the submit button
       // causes, for text that Enter has already submitted.
       const onInput = ({ target }: Event) => {
-        const { name, form: owner } = target as HTMLInputElement;
-        const inData = Boolean(name) && owner === form;
+        const { form: owner } = target as HTMLInputElement;
+        const inData = showsInData(target, form);
         if (!inData) editedUnnamed.current = true;
         // A control of another form is not this form's. Without an owner at all: a contenteditable.
         if (owner === form || owner === undefined) noteEdit(submission.current, inData);
@@ -619,8 +634,8 @@ export function FormRoot(props: FormRootProps) {
       // A control elsewhere on the page that belongs to the form (its `form` attribute, a portal).
       const onInputOutside = ({ target }: Event) => {
         if (!(target instanceof Element) || form.contains(target)) return;
-        const { name, form: owner } = target as HTMLInputElement;
-        if (owner === form) noteEdit(submission.current, Boolean(name));
+        const { form: owner } = target as HTMLInputElement;
+        if (owner === form) noteEdit(submission.current, showsInData(target, form));
       };
       // A reset in between, by the user or the app, takes the edits back. On the window, so that a
       // handler has cancelled it by now.

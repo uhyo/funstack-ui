@@ -8,7 +8,7 @@ function getter<K extends "elements" | "noValidate">(key: K) {
   return (form: HTMLFormElement): HTMLFormElement[K] =>
     Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, key)!.get!.call(form);
 }
-const elementsOf = getter("elements");
+export const elementsOf = getter("elements");
 export const isNoValidate = getter("noValidate");
 
 /** The controls of `form` that block a submission, in document order. */
