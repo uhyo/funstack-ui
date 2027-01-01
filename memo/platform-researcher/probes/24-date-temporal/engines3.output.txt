@@ -1,0 +1,174 @@
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+node v26.14.0 icu 78.3 cldr 48.0
+chromium 160.0.8195.19
+firefox 162.0
+webkit 27.2
+typeof ALL object
+native {"function PlainDate() { [native code] }":["node","chromium"],"function PlainDate() {\n    [native code]\n}":["firefox","webkit"]}
+keys {"Now,PlainDate,PlainTime,PlainDateTime,ZonedDateTime,Duration,Instant,PlainYearMonth,PlainMonthDay":["node","chromium"],"Duration,Instant,PlainDate,PlainDateTime,PlainMonthDay,PlainTime,PlainYearMonth,ZonedDateTime,Now":["firefox"],"Duration,Instant,Now,PlainDate,PlainDateTime,PlainTime,PlainMonthDay,PlainYearMonth,ZonedDateTime":["webkit"]}
+clone {"!DataCloneError: [object Temporal.PlainDate] could not be cloned.":["node"],"!DataCloneError: Failed to execute 'structuredClone' on 'Window': [object Temporal.PlainDate] could not be cloned.":["chromium"],"!DataCloneError: Temporal.PlainDate object could not be cloned.":["firefox"],"!DataCloneError: The object can not be cloned.":["webkit"]}
+json ALL "2026-09-05"
+eq ALL false
+equals ALL true
+valueOf {"!TypeError: Do not use Temporal.PlainDate.prototype.valueOf; use Temporal.PlainDate.prototype.compare for comparison.":["node","chromium"],"!TypeError: can't convert PlainDate to primitive type":["firefox"],"!TypeError: Temporal.PlainDate.prototype.valueOf must not be called. To compare PlainDate values, use Temporal.PlainDate.compare":["webkit"]}
+tostringtag ALL [object Temporal.PlainDate]
+ownKeys ALL 0
+eqCal ALL false
+cmpCal ALL 0
+japanese ALL ["2026-09-05[u-ca=japanese]","reiwa",8,2026,9,"M09"]
+fromEra ALL 2026-09-05[u-ca=japanese]
+hebrewLeap ALL ["2026-09-12[u-ca=hebrew]",13,30,true]
+ymCal ALL 2026-08-14[u-ca=hebrew]
+ymFromISOstringCal ALL 2026-09-01[u-ca=japanese]
+fmtPD {"2026/9/5":["node"],"2026年9月5日":["chromium","firefox","webkit"]}
+fmtPDjapanese {"R8/9/5":["node"],"令和8年9月5日":["chromium","firefox","webkit"]}
+fmtPDisoInJapaneseFmt {"R8/9/5":["node"],"令和8年9月5日":["chromium","firefox","webkit"]}
+fmtCalMismatch {"!RangeError: Mismatched calendars.":["node","chromium"],"!RangeError: calendars \"japanese\" and \"gregory\" aren't compatible":["firefox"],"!RangeError: Temporal object's calendar does not match DateTimeFormat calendar":["webkit"]}
+fmtYMiso {"!RangeError: Mismatched calendars.":["node","chromium"],"!RangeError: calendars \"iso8601\" and \"gregory\" aren't compatible":["firefox"],"!RangeError: Temporal object's calendar does not match DateTimeFormat calendar":["webkit"]}
+fmtYMgreg ALL September 2026
+fmtYMgregJP {"2026/9":["node"],"2026年9月":["chromium","firefox","webkit"]}
+parts ALL 05/09/2026
+range {"5 – 14 Sept 2026":["node"],"5 – 14 Sept 2026":["chromium","firefox"],"5–14 Sept 2026":["webkit"]}
+weekOfYear ALL 36
+dow ALL 6
+constrain ALL 2026-02-28
+reject {"!RangeError: Temporal error: day value is not in a valid range.":["node","chromium"],"!RangeError: date value \"day\" not in 1..28: 31":["firefox"],"!RangeError: date time is out of range of ECMAScript representation":["webkit"]}
+tz ALL Asia/Tokyo
+todayTokyo ALL 2027-01-01
+todayLA ALL 2026-12-31
+islamic ALL 1448
+islamicCivil ALL 1448
+chinese ALL M07
+persian ALL [1405,6,14,31]
+buddhist ALL 2569
+instanceofLike ALL TypeError
+--- intl differences
+en-US range {"Sep 5 – Oct 8, 2026":["node"],"Sep 5 – Oct 8, 2026":["chromium","firefox","webkit"]}
+en-GB range {"5 Sept – 8 Oct 2026":["node"],"5 Sept – 8 Oct 2026":["chromium","firefox","webkit"]}
+en-CA medium {"Sep 5, 2026":["node","chromium","firefox"],"Sept 5, 2026":["webkit"]}
+en-CA mshort {"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec":["node","chromium","firefox"],"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec":["webkit"]}
+en-CA range {"Sep 5–Oct 8, 2026":["node","chromium","firefox"],"Sept 5–Oct 8, 2026":["webkit"]}
+en-AU mshort {"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept|Oct|Nov|Dec":["node","chromium","firefox"],"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec":["webkit"]}
+en-AU wn {"S|M|T|W|T|F|S":["node","chromium","firefox"],"Su.|M.|Tu.|W.|Th.|F.|Sa.":["webkit"]}
+en-AU range {"5 Sept – 8 Oct 2026":["node"],"5 Sept – 8 Oct 2026":["chromium","firefox","webkit"]}
+en-IN medium {"5 Sept 2026":["node","chromium","firefox"],"05-Sept-2026":["webkit"]}
+en-IN full {"Saturday, 5 September 2026":["node","chromium","firefox"],"Saturday, 5 September, 2026":["webkit"]}
+en-IN range {"5 Sept – 8 Oct 2026":["node"],"5 Sept – 8 Oct 2026":["chromium","firefox","webkit"]}
+de-DE range {"05.09. – 08.10.2026":["node"],"05.09. – 08.10.2026":["chromium","firefox","webkit"]}
+fr-FR range {"5 sept. – 8 oct. 2026":["node"],"5 sept. – 8 oct. 2026":["chromium","firefox","webkit"]}
+fr-CA range {"5 sept. – 8 oct. 2026":["node"],"5 sept. – 8 oct. 2026":["chromium","firefox","webkit"]}
+es-ES range {"5 sept – 8 oct 2026":["node"],"5 sept – 8 oct 2026":["chromium","firefox","webkit"]}
+pt-BR range {"5 de set. – 8 de out. de 2026":["node"],"5 de set. – 8 de out. de 2026":["chromium","firefox","webkit"]}
+it-IT range {"05 set – 08 ott 2026":["node"],"05 set – 08 ott 2026":["chromium","firefox","webkit"]}
+nl-NL medium {"5 sep 2026":["node","chromium","firefox"],"5 sep. 2026":["webkit"]}
+nl-NL mshort {"jan|feb|mrt|apr|mei|jun|jul|aug|sep|okt|nov|dec":["node","chromium","firefox"],"jan.|feb.|mrt.|apr.|mei|jun.|jul.|aug.|sep.|okt.|nov.|dec.":["webkit"]}
+nl-NL range {"5 sep – 8 okt 2026":["node"],"5 sep – 8 okt 2026":["chromium","firefox"],"5 sep. – 8 okt. 2026":["webkit"]}
+cs-CZ range {"05.09.2026 – 08.10.2026":["node"],"05.09.2026 – 08.10.2026":["chromium","firefox","webkit"]}
+hu-HU range {"2026. szept. 5. – okt. 8.":["node"],"2026. szept. 5. – okt. 8.":["chromium","firefox","webkit"]}
+lt-LT range {"2026-09-05 – 2026-10-08":["node"],"2026-09-05 – 2026-10-08":["chromium","firefox","webkit"]}
+lv-LV range {"2026. gada 5. sept. – 8. okt.":["node"],"2026. gada 5. sept. – 8. okt.":["chromium","firefox","webkit"]}
+hr-HR range {"05. ruj – 08. lis 2026.":["node"],"05. ruj – 08. lis 2026.":["chromium","firefox","webkit"]}
+uk-UA mshort {"січ.|лют.|бер.|квіт.|трав.|черв.|лип.|серп.|вер.|жовт.|лист.|груд.":["node","chromium","firefox"],"січ|лют|бер|кві|тра|чер|лип|сер|вер|жов|лис|гру":["webkit"]}
+tr-TR range {"5 Eyl – 8 Eki 2026":["node"],"5 Eyl – 8 Eki 2026":["chromium","firefox","webkit"]}
+zh-CN first {"1":["node","chromium","firefox"],"7":["webkit"]}
+zh-TW-u-ca-roc range {"民國 115-09-05 – 115-10-08":["node"],"民國 115-09-05 – 115-10-08":["chromium","firefox","webkit"]}
+vi-VN short {"5/9/26":["node","chromium","firefox"],"05/09/2026":["webkit"]}
+vi-VN mshort {"Tháng 1|Tháng 2|Tháng 3|Tháng 4|Tháng 5|Tháng 6|Tháng 7|Tháng 8|Tháng 9|Tháng 10|Tháng 11|Tháng 12":["node","chromium","firefox"],"Thg 1|Thg 2|Thg 3|Thg 4|Thg 5|Thg 6|Thg 7|Thg 8|Thg 9|Thg 10|Thg 11|Thg 12":["webkit"]}
+vi-VN ws {"CN|Thứ 2|Thứ 3|Thứ 4|Thứ 5|Thứ 6|Thứ 7":["node","chromium","firefox"],"CN|Th 2|Th 3|Th 4|Th 5|Th 6|Th 7":["webkit"]}
+vi-VN range {"5 thg 9 – 8 thg 10, 2026":["node"],"5 thg 9 – 8 thg 10, 2026":["chromium","firefox","webkit"]}
+id-ID range {"5 Sep – 8 Okt 2026":["node"],"5 Sep – 8 Okt 2026":["chromium","firefox","webkit"]}
+hi-IN months {"जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर":["node","chromium","firefox"],"जनवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्तूबर|नवंबर|दिसंबर":["webkit"]}
+hi-IN mshort {"जन॰|फ़र॰|मार्च|अप्रैल|मई|जून|जुल॰|अग॰|सित॰|अक्टू॰|नव॰|दिस॰":["node","chromium","firefox"],"जन॰|फ़र॰|मार्च|अप्रैल|मई|जून|जुल॰|अग॰|सित॰|अक्तू॰|नव॰|दिस॰":["webkit"]}
+hi-IN range {"5 सित॰ – 8 अक्टू॰ 2026":["node","chromium","firefox"],"5 सित॰ – 8 अक्तू॰ 2026":["webkit"]}
+bn-BD medium {"৫ সেপ, ২০২৬":["node","chromium","firefox"],"৫ সেপ্টেম্বর, ২০২৬":["webkit"]}
+bn-BD months {"জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর":["node","chromium","firefox"],"জানুয়ারী|ফেব্রুয়ারী|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর":["webkit"]}
+bn-BD mshort {"জানু|ফেব|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্ট|অক্টো|নভেম্বর|ডিসে":["node","chromium","firefox"],"জানুয়ারী|ফেব্রুয়ারী|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর":["webkit"]}
+bn-BD range {"৫ সেপ – ৮ অক্টো, ২০২৬":["node","chromium","firefox"],"৫ সেপ্টেম্বর – ৮ অক্টোবর, ২০২৬":["webkit"]}
+my-MM nu {"mymr":["node","firefox","webkit"],"latn":["chromium"]}
+my-MM order {"day month year":["node","firefox","webkit"],"month day year":["chromium"]}
+my-MM parts {"[[\"day\",\"၀၅\"],\"/\",[\"month\",\"၀၉\"],\"/\",[\"year\",\"၂၀၂၆\"]]":["node","firefox"],"[[\"month\",\"09\"],\"/\",[\"day\",\"05\"],\"/\",[\"year\",\"2026\"]]":["chromium"],"[[\"day\",\"၀၅\"],\"-\",[\"month\",\"၀၉\"],\"-\",[\"year\",\"၂၀၂၆\"]]":["webkit"]}
+my-MM short {"၅/၉/၂၆":["node","firefox"],"9/5/26":["chromium"],"၀၅-၀၉-၂၆":["webkit"]}
+my-MM medium {"၂၀၂၆ စက် ၅":["node","firefox"],"Sep 5, 2026":["chromium"],"၂၀၂၆- စက် ၅":["webkit"]}
+my-MM long {"၂၀၂၆ စက်တင်ဘာ ၅":["node","firefox"],"September 5, 2026":["chromium"],"၂၀၂၆- စက်တင်ဘာ ၅":["webkit"]}
+my-MM full {"၂၀၂၆ စက်တင်ဘာ ၅ စနေ":["node","firefox"],"Saturday, September 5, 2026":["chromium"],"၂၀၂၆- စက်တင်ဘာ ၅- စနေ":["webkit"]}
+my-MM my {"၂၀၂၆ စက်တင်ဘာ":["node","firefox","webkit"],"September 2026":["chromium"]}
+my-MM months {"ဇန်နဝါရီ|ဖေဖော်ဝါရီ|မတ်|ဧပြီ|မေ|ဇွန်|ဇူလိုင်|ဩဂုတ်|စက်တင်ဘာ|အောက်တိုဘာ|နိုဝင်ဘာ|ဒီဇင်ဘာ":["node","firefox","webkit"],"January|February|March|April|May|June|July|August|September|October|November|December":["chromium"]}
+my-MM mshort {"ဇန်|ဖေ|မတ်|ဧ|မေ|ဇွန်|ဇူ|ဩ|စက်|အောက်|နို|ဒီ":["node","firefox","webkit"],"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec":["chromium"]}
+my-MM wn {"တ|တ|အ|ဗ|က|သ|စ":["node","firefox"],"S|M|T|W|T|F|S":["chromium"],"တနေ့|တနေ့|အနေ့|ဗနေ့|ကနေ့|သနေ့|စနေ့":["webkit"]}
+my-MM ws {"တနင်္ဂနွေ|တနင်္လာ|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|စနေ":["node","firefox"],"Sun|Mon|Tue|Wed|Thu|Fri|Sat":["chromium"],"တနင်္ဂနွေနေ့|တနင်္လာနေ့|အင်္ဂါနေ့|ဗုဒ္ဓဟူးနေ့|ကြာသပတေးနေ့|သောကြာနေ့|စနေနေ့":["webkit"]}
+my-MM wl {"တနင်္ဂနွေ|တနင်္လာ|အင်္ဂါ|ဗုဒ္ဓဟူး|ကြာသပတေး|သောကြာ|စနေ":["node","firefox"],"Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday":["chromium"],"တနင်္ဂနွေနေ့|တနင်္လာနေ့|အင်္ဂါနေ့|ဗုဒ္ဓဟူးနေ့|ကြာသပတေးနေ့|သောကြာနေ့|စနေနေ့":["webkit"]}
+my-MM range {"၂၀၂၆ စက် ၅ – အောက် ၈":["node"],"Sep 5 – Oct 8, 2026":["chromium"],"၂၀၂၆ စက် ၅ – အောက် ၈":["firefox"],"၂၀၂၆- စက် ၅ – အောက် ၈":["webkit"]}
+my-MM dayUnit {"ရက်|လ|နှစ်":["node","firefox","webkit"],"day|month|year":["chromium"]}
+th-TH ws {"อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์":["node","chromium","firefox"],"อา.|จ.|อ.|พ.|พฤ.|ศ.|ส.":["webkit"]}
+ar-SA cal {"gregory":["node","chromium","firefox"],"islamic-umalqura":["webkit"]}
+ar-SA order {"day month year":["node","chromium","firefox"],"day month year era":["webkit"]}
+ar-SA parts {"[[\"day\",\"٠٥\"],\"‏/\",[\"month\",\"٠٩\"],\"‏/\",[\"year\",\"٢٠٢٦\"]]":["node","chromium","firefox"],"[[\"day\",\"٢٣\"],\"‏/\",[\"month\",\"٠٣\"],\"‏/\",[\"year\",\"١٤٤٨\"],\" \",[\"era\",\"هـ\"]]":["webkit"]}
+ar-SA short {"٥‏/٩‏/٢٠٢٦":["node","chromium","firefox"],"٢٣‏/٣‏/١٤٤٨ هـ":["webkit"]}
+ar-SA medium {"٠٥‏/٠٩‏/٢٠٢٦":["node","chromium","firefox"],"٢٣ ربيع الأول ١٤٤٨ هـ":["webkit"]}
+ar-SA long {"٥ سبتمبر ٢٠٢٦":["node","chromium","firefox"],"٢٣ ربيع الأول ١٤٤٨ هـ":["webkit"]}
+ar-SA full {"السبت، ٥ سبتمبر ٢٠٢٦":["node","chromium","firefox"],"السبت، ٢٣ ربيع الأول ١٤٤٨ هـ":["webkit"]}
+ar-SA my {"سبتمبر ٢٠٢٦":["node","chromium","firefox"],"ربيع الأول ١٤٤٨ هـ":["webkit"]}
+ar-SA months {"يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر":["node","chromium","firefox"],"رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة|صفر|ربيع الأول|ربيع الآخر|جمادى الأولى|جمادى الآخرة|رجب":["webkit"]}
+ar-SA mshort {"يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر":["node","chromium","firefox"],"رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة|صفر|ربيع الأول|ربيع الآخر|جمادى الأولى|جمادى الآخرة|رجب":["webkit"]}
+ar-SA range {"٥‏/٩‏/٢٠٢٦ – ٨‏/١٠‏/٢٠٢٦":["node","chromium","firefox"],"٢٣ ربيع الأول – ٢٧ ربيع الآخر ١٤٤٨ هـ":["webkit"]}
+ar-AE first {"1":["node","chromium","firefox"],"6":["webkit"]}
+ar-AE weekend {"6,7":["node","chromium","firefox"],"5,6":["webkit"]}
+he-IL-u-ca-hebrew short {"כ״ג באלול תשפ״ו":["node","firefox"],"57861223 12:00 PM":["chromium"],"23 באלול 5786":["webkit"]}
+he-IL-u-ca-hebrew medium {"כ״ג באלול תשפ״ו":["node","firefox"],"57861223 12:00 PM":["chromium"],"23 באלול 5786":["webkit"]}
+he-IL-u-ca-hebrew long {"כ״ג באלול תשפ״ו":["node","firefox"],"57861223 12:00 PM":["chromium"],"23 באלול 5786":["webkit"]}
+he-IL-u-ca-hebrew full {"יום שבת, כ״ג באלול תשפ״ו":["node","firefox"],"57861223 12:00 PM":["chromium"],"יום שבת, 23 באלול 5786":["webkit"]}
+he-IL-u-ca-hebrew range {"23 באלול 5786 – 27 בתשרי 5787":["node","firefox","webkit"],"23 באלול 5786, 12:00 PM – 27 בתשרי 5787, 12:00 PM":["chromium"]}
+eu-ES order {"year month day":["node","firefox","webkit"],"month day year":["chromium"]}
+eu-ES parts {"[[\"year\",\"2026\"],\"/\",[\"month\",\"09\"],\"/\",[\"day\",\"05\"]]":["node","firefox","webkit"],"[[\"month\",\"09\"],\"/\",[\"day\",\"05\"],\"/\",[\"year\",\"2026\"]]":["chromium"]}
+eu-ES short {"26/9/5":["node","firefox","webkit"],"9/5/26":["chromium"]}
+eu-ES medium {"2026(e)ko ira. 5(a)":["node","firefox","webkit"],"Sep 5, 2026":["chromium"]}
+eu-ES long {"2026(e)ko irailaren 5(a)":["node","firefox"],"September 5, 2026":["chromium"],"2026(e)ko irailakren 5(a)":["webkit"]}
+eu-ES full {"2026(e)ko irailaren 5(a), larunbata":["node","firefox"],"Saturday, September 5, 2026":["chromium"],"2026(e)ko irailakren 5(a), larunbata":["webkit"]}
+eu-ES my {"2026(e)ko iraila":["node","firefox"],"September 2026":["chromium"],"2026(e)ko irailak":["webkit"]}
+eu-ES months {"urtarrila|otsaila|martxoa|apirila|maiatza|ekaina|uztaila|abuztua|iraila|urria|azaroa|abendua":["node","firefox","webkit"],"January|February|March|April|May|June|July|August|September|October|November|December":["chromium"]}
+eu-ES mshort {"urt.|ots.|mar.|api.|mai.|eka.|uzt.|abu.|ira.|urr.|aza.|abe.":["node","firefox","webkit"],"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec":["chromium"]}
+eu-ES wn {"I|A|A|A|O|O|L":["node","firefox","webkit"],"S|M|T|W|T|F|S":["chromium"]}
+eu-ES ws {"ig.|al.|ar.|az.|og.|or.|lr.":["node","firefox","webkit"],"Sun|Mon|Tue|Wed|Thu|Fri|Sat":["chromium"]}
+eu-ES wl {"igandea|astelehena|asteartea|asteazkena|osteguna|ostirala|larunbata":["node","firefox","webkit"],"Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday":["chromium"]}
+eu-ES range {"2026(e)ko ira. 5(a) – urr. 8(a)":["node"],"Sep 5 – Oct 8, 2026":["chromium"],"2026(e)ko ira. 5(a) – urr. 8(a)":["firefox"],"2026(e)ko ira. 5 – urr. 8":["webkit"]}
+eu-ES dayUnit {"eguna|hilabetea|urtea":["node","firefox","webkit"],"day|month|year":["chromium"]}
+mn-MN order {"year month day":["node","firefox","webkit"],"month day year":["chromium"]}
+mn-MN parts {"[[\"year\",\"2026\"],\".\",[\"month\",\"09\"],\".\",[\"day\",\"05\"]]":["node","firefox","webkit"],"[[\"month\",\"09\"],\"/\",[\"day\",\"05\"],\"/\",[\"year\",\"2026\"]]":["chromium"]}
+mn-MN short {"2026.09.05":["node","firefox","webkit"],"9/5/26":["chromium"]}
+mn-MN medium {"2026 оны 9-р сарын 5":["node","firefox","webkit"],"Sep 5, 2026":["chromium"]}
+mn-MN long {"2026 оны есдүгээр сарын 5":["node","firefox","webkit"],"September 5, 2026":["chromium"]}
+mn-MN full {"2026 оны есдүгээр сарын 5, бямба гараг":["node","firefox","webkit"],"Saturday, September 5, 2026":["chromium"]}
+mn-MN my {"2026 оны есдүгээр сар":["node","firefox","webkit"],"September 2026":["chromium"]}
+mn-MN months {"Нэгдүгээр сар|Хоёрдугаар сар|Гуравдугаар сар|Дөрөвдүгээр сар|Тавдугаар сар|Зургаадугаар сар|Долоодугаар сар|Наймдугаар сар|Есдүгээр сар|Аравдугаар сар|Арван нэгдүгээр сар|Арван хоёрдугаар сар":["node","firefox","webkit"],"January|February|March|April|May|June|July|August|September|October|November|December":["chromium"]}
+mn-MN mshort {"1-р сар|2-р сар|3-р сар|4-р сар|5-р сар|6-р сар|7-р сар|8-р сар|9-р сар|10-р сар|11-р сар|12-р сар":["node","firefox","webkit"],"Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec":["chromium"]}
+mn-MN wn {"Ня|Да|Мя|Лх|Пү|Ба|Бя":["node","firefox","webkit"],"S|M|T|W|T|F|S":["chromium"]}
+mn-MN ws {"Ня|Да|Мя|Лх|Пү|Ба|Бя":["node","firefox","webkit"],"Sun|Mon|Tue|Wed|Thu|Fri|Sat":["chromium"]}
+mn-MN wl {"Ням|Даваа|Мягмар|Лхагва|Пүрэв|Баасан|Бямба":["node","firefox","webkit"],"Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday":["chromium"]}
+mn-MN range {"2026 оны IX/05 – X/08":["node","firefox","webkit"],"Sep 5 – Oct 8, 2026":["chromium"]}
+mn-MN dayUnit {"өдөр|сар|жил":["node","firefox","webkit"],"day|month|year":["chromium"]}
+kk-KZ order {"day month year":["node","firefox","webkit"],"year month day":["chromium"]}
+kk-KZ parts {"[[\"day\",\"05\"],\".\",[\"month\",\"09\"],\".\",[\"year\",\"2026\"]]":["node","firefox","webkit"],"[[\"year\",\"2026\"],\"-\",[\"month\",\"09\"],\"-\",[\"day\",\"05\"]]":["chromium"]}
+kk-KZ short {"05.09.26":["node","firefox","webkit"],"2026-09-05":["chromium"]}
+kk-KZ medium {"2026 ж. 05 қыр.":["node","firefox","webkit"],"2026 M09 5":["chromium"]}
+kk-KZ long {"2026 ж. 5 қыркүйек":["node","firefox","webkit"],"2026 M09 5":["chromium"]}
+kk-KZ full {"2026 ж. 5 қыркүйек, сенбі":["node","firefox","webkit"],"2026 M09 5, Sat":["chromium"]}
+kk-KZ my {"2026 ж. қыркүйек":["node","firefox","webkit"],"2026 M09":["chromium"]}
+kk-KZ months {"Қаңтар|Ақпан|Наурыз|Сәуір|Мамыр|Маусым|Шілде|Тамыз|Қыркүйек|Қазан|Қараша|Желтоқсан":["node","firefox","webkit"],"M01|M02|M03|M04|M05|M06|M07|M08|M09|M10|M11|M12":["chromium"]}
+kk-KZ mshort {"қаң.|ақп.|нау.|сәу.|мам.|мау.|шіл.|там.|қыр.|қаз.|қар.|жел.":["node","firefox","webkit"],"M01|M02|M03|M04|M05|M06|M07|M08|M09|M10|M11|M12":["chromium"]}
+kk-KZ wn {"Ж|Д|С|С|Б|Ж|С":["node","firefox","webkit"],"S|M|T|W|T|F|S":["chromium"]}
+kk-KZ ws {"жс|дс|сс|ср|бс|жм|сб":["node","firefox","webkit"],"Sun|Mon|Tue|Wed|Thu|Fri|Sat":["chromium"]}
+kk-KZ wl {"жексенбі|дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жұма|сенбі":["node","firefox","webkit"],"Sun|Mon|Tue|Wed|Thu|Fri|Sat":["chromium"]}
+kk-KZ range {"2026 ж. 5 қыр. – 8 қаз.":["node","firefox","webkit"],"2026 M09 5 – M10 8":["chromium"]}
+kk-KZ dayUnit {"күн|ай|жыл":["node","firefox","webkit"],"Day|Month|Year":["chromium"]}
+pt-PT range {"05/09/2026 – 08/10/2026":["node"],"05/09/2026 – 08/10/2026":["chromium","firefox","webkit"]}
+en-SE range {"5 Sept – 8 Oct 2026":["node"],"5 Sept – 8 Oct 2026":["chromium","firefox","webkit"]}
+en-ZA range {"5 Sept – 8 Oct 2026":["node"],"5 Sept – 8 Oct 2026":["chromium","firefox","webkit"]}
+ar nu {"latn":["node","chromium","firefox"],"arab":["webkit"]}
+ar parts {"[[\"day\",\"05\"],\"‏/\",[\"month\",\"09\"],\"‏/\",[\"year\",\"2026\"]]":["node","chromium","firefox"],"[[\"day\",\"٠٥\"],\"‏/\",[\"month\",\"٠٩\"],\"‏/\",[\"year\",\"٢٠٢٦\"]]":["webkit"]}
+ar short {"5‏/9‏/2026":["node","chromium","firefox"],"٥‏/٩‏/٢٠٢٦":["webkit"]}
+ar medium {"05‏/09‏/2026":["node","chromium","firefox"],"٠٥‏/٠٩‏/٢٠٢٦":["webkit"]}
+ar long {"5 سبتمبر 2026":["node","chromium","firefox"],"٥ سبتمبر ٢٠٢٦":["webkit"]}
+ar full {"السبت، 5 سبتمبر 2026":["node","chromium","firefox"],"السبت، ٥ سبتمبر ٢٠٢٦":["webkit"]}
+ar my {"سبتمبر 2026":["node","chromium","firefox"],"سبتمبر ٢٠٢٦":["webkit"]}
+ar range {"5‏/9‏/2026 – 8‏/10‏/2026":["node","chromium","firefox"],"٥‏/٩‏/٢٠٢٦ – ٨‏/١٠‏/٢٠٢٦":["webkit"]}
