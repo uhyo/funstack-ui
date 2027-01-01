@@ -6,8 +6,11 @@ const REVEAL_EVENT = "fsui-reveal";
 interface RevealDetail {
   /** Set by the part that hides the control and will show it. */
   claimed: boolean;
-  readonly done: (shown: boolean) => void;
+  readonly done: RevealAnswer;
 }
+
+/** `refusedAt`: on a refusal, the element on screen that is nearest to what stayed hidden. */
+export type RevealAnswer = (shown: boolean, refusedAt?: HTMLElement | null) => void;
 
 /**
  * Asks whatever hides `control` to show it: an unselected `Tabs.Panel`, through its Root. One
@@ -16,12 +19,12 @@ interface RevealDetail {
  * none; `done(false)` when a hider could not show it (the parent or the action refused the change).
  * A request that a newer one replaced, or whose hider went away, is never answered.
  */
-export function requestReveal(control: Element, done: (shown: boolean) => void): void {
+export function requestReveal(control: Element, done: RevealAnswer): void {
   if (!claimReveal(control, done)) done(true);
 }
 
 /** `requestReveal` that returns `false`, with no answer, when no hider is around `control`. */
-export function claimReveal(control: Element, done: (shown: boolean) => void): boolean {
+export function claimReveal(control: Element, done: RevealAnswer): boolean {
   const detail: RevealDetail = { claimed: false, done };
   control.dispatchEvent(
     new CustomEvent<RevealDetail>(REVEAL_EVENT, { bubbles: true, composed: true, detail }),
@@ -35,7 +38,7 @@ export function claimReveal(control: Element, done: (shown: boolean) => void): b
  */
 export function onRevealRequest(
   element: Element,
-  claim: (event: Event, done: (shown: boolean) => void) => boolean,
+  claim: (event: Event, done: RevealAnswer) => boolean,
 ): () => void {
   const listener = (event: Event): void => {
     const { detail } = event as CustomEvent<RevealDetail>;

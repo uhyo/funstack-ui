@@ -601,10 +601,19 @@ control inside one of its hidden panels:
    reaches the inner Root, which selects in turn.
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or
    calls `details.reject()`: the request is dropped when the selection has settled on another
-   value. For an `invalid` event the Root then reports the first invalid control of the form
-   that is rendered (`reportValidity()`), if there is one and the focus has not moved and
-   nothing was typed since the attempt, so that Save is not silent. For a server error the Form focuses the first errored
-   control on screen instead (`field-form.md` 3.5). The next attempt asks again.
+   value. For an `invalid` event the Root then answers the
+   attempt, so that Save is not silent, if nothing was typed since and the user has not moved the focus:
+   - A focus that the request itself took away counts as not moved: an outer Tabs changed its tab, and the
+     button that was pressed is hidden with its panel.
+   - The first invalid control of the form that is rendered is reported (`reportValidity()`).
+   - If there is none, a focus that was lost goes to the selected tab of the Root that refused. It is on
+     screen, and focusing it selects nothing. A focus that is still on screen stays. Then the message of the hidden control is
+     announced once, after its label (`labelTextOf`: the `Field.Label`, else the control's first `<label>`, else its `aria-label`).
+   - In development one piece of advice per Root and selected tab (conventions 9.5): nothing is visible, and only the app knows why it
+     refused. The library shows no message of its own, and an outer tab that has changed stays.
+
+   For a server error the Form focuses the first errored control on screen instead (`field-form.md` 3.5). The next attempt asks
+   again.
 6. **Visible errors first?** No: document order alone. A Field in the visible panel that is
    invalid too shows its message as always, and the focus ends on the revealed control.
 7. `keepMounted="until-found"` panels are covered by the same rule. A panel that is not

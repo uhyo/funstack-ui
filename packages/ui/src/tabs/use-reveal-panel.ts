@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { announce } from "../internal/announce.js";
+import { adviseOnce } from "../internal/dev-warn.js";
+import { labelTextOf } from "../internal/form/field-label.js";
 import {
   invalidControls,
   isSubmissionAttempt,
@@ -8,17 +11,20 @@ import {
 } from "../internal/form/submission-attempt.js";
 import { isRendered } from "../internal/is-rendered.js";
 import { onRevealRequest, requestReveal } from "../internal/reveal.js";
+import type { RevealAnswer } from "../internal/reveal.js";
 import { useLatest } from "../internal/use-latest.js";
 import { watchUserInput } from "../internal/user-input.js";
 import type { TabsContextValue } from "./tabs-context.js";
-import { panelValue } from "./tabs-ids.js";
+import { panelValue, tabId } from "./tabs-ids.js";
+
+const isDev = process.env.NODE_ENV !== "production";
 
 interface RevealInProgress {
   readonly control: Element;
   /** The value of the panel around it. */
   readonly value: string;
   /** `null`: a Root further out has the request, and asks this one again once its panel shows. */
-  readonly done: ((shown: boolean) => void) | null;
+  readonly done: RevealAnswer | null;
   /** The selection has been on its way to `value`: from now on, elsewhere means refused. */
   started: boolean;
 }
@@ -44,11 +50,43 @@ function isEditing(doc: Document): boolean {
  */
 const answeredEvents = new WeakSet<Event>();
 
-/** The panel was refused: the first invalid control that can be seen, so that Save answers. */
-function reportOnScreen({ form }: HTMLInputElement): void {
-  if (form == null) return;
+/** Reports the first invalid control of the form that can be seen; `false` if there is none. */
+function reportOnScreen({ form }: HTMLInputElement): boolean {
+  if (form == null) return false;
   for (const control of invalidControls(form)) {
-    if (isRendered(control)) return reportAttempt(control);
+    if (!isRendered(control)) continue;
+    reportAttempt(control);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The panel of `control` was refused, so that Save answers all the same (design 5.5 point 5).
+ * `focused`: what had the focus at the attempt; `tab`: the selected one of the Root that refused.
+ */
+function answerRefusal(
+  control: HTMLInputElement,
+  focused: Element | null,
+  tab: HTMLElement | null,
+): void {
+  const { body, activeElement: active } = control.ownerDocument;
+  // The selection of an outer tab has hidden the button that was pressed.
+  const lost =
+    focused !== null && !isRendered(focused) && [null, body, focused].includes(active as never);
+  // Not when the user has moved on meanwhile: the answer can take as long as the action.
+  if ((active !== focused && !lost) || reportOnScreen(control)) return;
+  if (lost) tab?.focus();
+  const name = labelTextOf(control);
+  const message = control.validationMessage;
+  announce((lost ? tab : focused) ?? body, name === "" ? message : `${name}: ${message}`);
+  if (isDev) {
+    adviseOnce(
+      `tabs-refused:${tab?.id}`,
+      "Tabs.Root: a submission was refused because of a field in a hidden Panel, and the change to " +
+        'its tab (`reason: "platform"`) was refused too. The user sees nothing of this. Let that ' +
+        "change through, or show a message that says why the tab cannot open.",
+    );
   }
 }
 
@@ -104,12 +142,11 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       const focused = control.ownerDocument.activeElement;
       const edits = input.edits();
       // Reported again where it can be seen: focus, and the bubble or the Field's message.
-      const answered = (shown: boolean): void => {
+      const answered: RevealAnswer = (shown, tab = null) => {
         // The user went on typing while the action ran or the panel loaded: the tab is enough.
         if (input.edits() !== edits) return;
         if (shown) reportAttempt(control);
-        // Not when the user has moved on meanwhile: the answer can take as long as the action.
-        else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
+        else answerRefusal(control, focused, tab);
       };
       const done = answeredEvents.has(event) ? null : answered;
       if (claim(event, done, event, wanted)) answeredEvents.add(event);
@@ -142,7 +179,9 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       wanted.started = true;
     } else if (wanted.started && !pending) {
       request.current = null;
-      done?.(false);
+      const { rootId } = latest.current;
+      const doc = control.ownerDocument;
+      done?.(false, optimistic === null ? null : doc.getElementById(tabId(rootId, optimistic)));
     }
-  }, [deferred, optimistic, pending]);
+  }, [deferred, optimistic, pending, latest]);
 }

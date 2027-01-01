@@ -28476,3 +28476,11 @@ and a press on the backdrop of a modal JS-free Dialog with `lightDismiss` closed
 library Dialog were right. A HoverCard's Trigger is a link, which no label forwards to. The check in the Combobox's and
 MultiSelect's own click handlers (#358) is replaced by one helper for all popups. Cancelling the first click instead would
 also keep the focus where it is, but would show the app's handlers a cancelled click and depends on what counts as interactive.
+
+## A refused tab and nothing on screen to report (2027-01-01)
+
+`tabs.md` 5.5 point 5, from the review of #350; the rule is agreed with arch-329. With `details.reject()` in an inner or a middle
+Tabs, the outer tab had already changed: Save was hidden, the focus was on `<body>` (taken for a move by the user) and
+nothing was spoken. With Save on screen the focus stayed, and nothing was spoken either, also for a single Tabs. Measured in
+Chromium; the rows run in all engines. Rejected: a visible message of the library, and rolling back the outer tab, whose
+change may be saved.

@@ -24,6 +24,7 @@ import { reportDropped } from "../internal/action/report-dropped.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
+import { setFieldLabelId } from "../internal/form/field-label.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
 import { isAttempt, watchSubmissions } from "../internal/form/submission-attempt.js";
@@ -535,6 +536,11 @@ export function FieldRoot({
   useLayoutEffect(() => {
     refresh({ inEffect: true });
   }, [refresh, control, serverShown, serverKey, settles, validate, stateReadOnly]);
+
+  // For an announcement while the Field is hidden; so it stays when the effects stop.
+  useLayoutEffect(() => {
+    if (rootRef.current !== null) setFieldLabelId(rootRef.current, ids.label);
+  }, [ids]);
 
   // Clear the slot when the Field goes away (the element may be reused outside it). An insertion
   // effect: its cleanup does not run when an `<Activity>` hides the Field, whose control is still in
