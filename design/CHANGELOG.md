@@ -28169,3 +28169,84 @@ Changed: `overlay-open-state.md` 3.9.5. Found by the developer while adding the 
 - The row for the second case is added (`open` to `false`, then `true`, the close rejects: nothing more is called and
   the popup stays open). The script's open has a row too: asked for when the close fails, and nothing
   is told.
+
+## 2027-01-01: `ExclusiveActions`, triggers that must not run together (#357)
+
+Design only, not built; the user decides between it and a recipe. New: conventions 2.5.2.
+Comparison and measurements: `memo/architect/357-exclusive-buttons.md`.
+
+- **The case**: two Buttons on one record (trial 13, "Mark arrived" and "Mark done") both ran,
+  and the record ended on whichever answer came last. "One call at a time" (2.5) is per part.
+- **The recipe with what exists** (`useOptimistic` flag, `disabled` on each button) excludes, but
+  measured: with another save pending the pair stays disabled until that save ends (an action
+  of 0.4 s, still disabled at 0.6 s, until 1.5 s); written with `useState` it excludes only
+  while something else is pending.
+- **The rule**: `whilePending="ignore"` with the group as the unit. The other members are
+  disabled by the group, focusable, with `data-disabled`, from the call until the promise has
+  settled. No prop on the members and no new attribute.
+- **Not members**: value controls (their changes wait their turn), `Form.Root`, a `formAction`
+  Button. `children({ pending })` is for those.
+- **Rejected**: a hook that wraps each action and returns a flag for `disabled` (two things per
+  button, and a forgotten `disabled` ignores clicks with nothing to see); a prop naming a group
+  on each part; serialising the members (Reject after Approve is not what the user meant).
+- **To build**: the provider holds the counter and the urgent state that `usePureTrigger` holds
+  per part today; the parts read it through context. Rows: every part of button.md 16.1 as the
+  running and as the blocked member; same task; a failure; `whilePending="run"`; a synchronous
+  action; nested providers; the blocked member keeps focus and its Tooltip; with another save
+  pending, and with an app transition pending, the block ends with the promise.
+
+## 2027-01-01: `ExclusiveActions` built (#357)
+
+The user decided for the component. Built as conventions 2.5.2 says, on each trigger's own guard:
+`usePureTrigger` consults the group, and the group is held by the promise that the action returned.
+Additions to the rule:
+
+- **A member needs an `action`.** A Close, Cancel or item without one passes `whilePending="run"`
+  internally, so it is outside in both directions: Cancel closes its dialog while a member runs.
+- **The close after an action** holds the group through the part's owner request, as it holds the
+  part's own guard. This includes the close after a synchronous action.
+- **Unmounting**: the promise still releases the group. A close requested by a part that is no longer
+  mounted holds nothing, and one that is pending when the part goes is released then, so the group
+  can never stay blocked.
+- **Tests**: `exclusive-actions.test.tsx` (every member as running and as blocked, one task, failure,
+  unmounting, the close) and `exclusive-actions.browser.test.tsx` (focus, Tooltip, the length beside
+  another component's action and a transition of the app).
+
+## 2027-01-01: `ExclusiveActions`, where the group goes (#357, review)
+
+- A group inside a Popup can unmount when the popup closes and forgets the running action, so after
+  a reopen a second one runs beside it. Measured (Chromium, Firefox): a controlled Dialog and a context
+  menu (also `keepMounted`). An uncontrolled Dialog, AlertDialog, Popover and Menu kept their content
+  until the action had settled. The rule (conventions 2.5.2 rule 4) and the docs now say: around
+  the Root. Rows added for a controlled AlertDialog and a context menu, closed and opened again.
+- The hold of a close ends when its part is hidden by `<Activity>`, not only at the unmount.
+
+## 2027-01-01: `ExclusiveActions` and a confirm dialog in the group (#357)
+
+- **Found**: an action that waits for a confirm dialog in the same group blocks the confirm button.
+  Only Cancel or Escape ends the wait. The membership rule stays; conventions 2.5.2 and the page give
+  the way out, a group of its own around that dialog. Rows: blocked, cancelled, confirmed with its own
+  group, and a "Reject…" dialog opened while Approve runs, which must stay blocked.
+- **Rejected**: exempting a dialog opened during a run, and a message when a click is ignored in one.
+  Both are wrong for that "Reject…" dialog.
+- **Rejected**: a development warning when a group unmounts while a member runs. The user may navigate
+  away, or close a dialog that is not opened again or is opened for another record; the library sees
+  the same unmount each time, so the warning would be a false alarm in correct apps.
+
+## 2027-01-01: `ExclusiveActions`, the development message and two wordings (#357)
+
+- **Overrules the entry before it in one point** (team lead): a blocked press in a dialog that opened
+  after the run began logs advice once. A silently stuck page is worse than a rare false alarm on a
+  visibly disabled button. Conventions 2.5.2 has the rule, and why an inner group is safe and its limit
+  (arch-329). "Opened after" is a list of the open dialogs, taken before the action is called.
+- **Corrects "where the group goes"**: what decides is the mode, not controlled or uncontrolled
+  (rev-329-2). In JS-free mode the content is always mounted; in library mode it unmounts.
+- `onOpenChange` is gone (#355); nothing in the group used it.
+
+## 2027-01-01: `ExclusiveActions`, the confirm recipe in full (#357, review)
+
+- The dialog that an action awaits must be opened by optimistic state: a `useState` update belongs to
+  the action's transition, so the dialog never opens. The page has it as a live example, and the browser
+  tests run the same code (Confirm and Cancel, twice each, also beside another pending save).
+- **Known limit** of the development message: a dialog in a shadow root is not found by
+  `document.querySelectorAll`, so one that was open at the start gets the advice too. Left as it is.

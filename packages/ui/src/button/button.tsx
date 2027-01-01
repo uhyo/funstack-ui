@@ -56,7 +56,7 @@ export interface ButtonState {
    * `formAction` and the form's submissions have not all finished yet.
    */
   readonly pending: boolean;
-  /** The `disabled` prop. Not set by pending. */
+  /** The `disabled` prop, or another button of its `ExclusiveActions` runs. Not set by pending. */
   readonly disabled: boolean;
 }
 
@@ -234,7 +234,8 @@ export function Button({
   const pending = trigger.pending || lastPending || formPending;
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
-  const { disabled } = avail;
+  // Not natively: a Button that its group blocks keeps the focus (conventions 2.5.2).
+  const disabled = avail.disabled || trigger.blocked;
   // `focusableWhenDisabled` and a Toolbar opt into the focusable disabled control (APG Toolbar).
   const disabledProps = disabledButton(render, avail, {
     handlesClick: !browserRun,
@@ -310,7 +311,7 @@ export function Button({
     // Ignoring while pending (conventions 2.5.1, 3.6.2): the unsettled promise, or for a
     // function `formAction` React's form status (design 6.2), so a held-commit window still
     // accepts an `action` click (design 5.2).
-    ignoresNow: ignoring ? () => formPending || trigger.ignoresNow() : undefined,
+    ignoresNow: ignoring ? (click) => formPending || trigger.ignoresNow(click) : undefined,
   });
 
   return useTransitionBoundary("Button", transition, instanceType, element, pending);

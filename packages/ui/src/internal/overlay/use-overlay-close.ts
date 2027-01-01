@@ -94,12 +94,13 @@ export function useOverlayClose<Details extends ActionDetails>(
     whilePending: action === undefined ? "run" : options.whilePending,
     openGeneration: options.openGeneration,
   });
-  const request = useOwnerRequest(options.ownerPending);
+  const request = useOwnerRequest(options.ownerPending, trigger.hold);
   const pending = trigger.pending || request.pending;
   const installClick = isLibrary || action !== undefined;
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(options.rest, render, { disabled: options.disabled });
-  const { disabled } = avail;
+  // Not natively: a part that its group blocks keeps the focus (conventions 2.5.2).
+  const disabled = avail.disabled || trigger.blocked;
   // JS-free mode without `action` is the browser's command, which only native `disabled` stops.
   const disabledProps = disabledButton(render, avail, { handlesClick: installClick });
 
@@ -170,6 +171,8 @@ export function useOverlayClose<Details extends ActionDetails>(
     ref,
     unavailable: avail.unavailable,
     // Ignoring while its own promise or the close after it is unsettled (conventions 2.5.1, 3.6.2).
-    ignoresNow: trigger.ignoring ? () => trigger.ignoresNow() || request.isPending() : undefined,
+    ignoresNow: trigger.ignoring
+      ? (click) => trigger.ignoresNow(click) || request.isPending()
+      : undefined,
   });
 }

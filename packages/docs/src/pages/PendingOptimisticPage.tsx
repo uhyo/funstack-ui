@@ -235,6 +235,10 @@ const stale = shown !== text;
       <CodeBlock>{`<Button action={save}>Save</Button>                          // a double click saves once
 <Button action={() => setCount((c) => c + 1)}>+1</Button>    // synchronous: every click counts
 <Button action={addJob} whilePending="run">Add job</Button>  // async, and every click runs`}</CodeBlock>
+      <p>
+        Two different buttons can run at the same time. If they must not, such as Approve and
+        Reject, put them in an <a href="/components/exclusive-actions">ExclusiveActions</a>.
+      </p>
     </DocPage>
   );
 }

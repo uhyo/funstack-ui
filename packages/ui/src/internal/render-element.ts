@@ -75,9 +75,9 @@ export interface RenderElementOptions<Props extends ElementLikeProps, State> {
    * press of the primary mouse button then moves no focus: its `mousedown` is cancelled after every
    * `onMouseDown` ran. Read at the event rather than from the render because the guard is the synchronous in-flight
    * counter: in a held-commit window the part still shows `aria-disabled` but accepts the click
-   * (design/components/button.md 5.2).
+   * (design/components/button.md 5.2). The click itself is passed, for a development message.
    */
-  ignoresNow?: (() => boolean) | undefined;
+  ignoresNow?: ((click?: MouseEvent<HTMLElement>) => boolean) | undefined;
 }
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -458,7 +458,7 @@ export function renderElement<Props extends ElementLikeProps, State>(
         if (event.button === 0 && ignoresNow()) event.preventDefault();
       },
       onClick: (event: MouseEvent<HTMLElement>) => {
-        if (ignoresNow()) cancelClick(event);
+        if (ignoresNow(event)) cancelClick(event);
         else onClick?.(event);
       },
     };

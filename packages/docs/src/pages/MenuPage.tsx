@@ -604,7 +604,11 @@ export function MenuPage() {
             "Item, CheckboxItem, RadioItem, SubmenuTrigger",
             '`"true"` for the `disabled` prop. Also on an Item that ignores a second activation while its `action` is pending.',
           ],
-          ["`data-disabled`", "Trigger, items, ContextTrigger", "The `disabled` prop."],
+          [
+            "`data-disabled`",
+            "Trigger, items, ContextTrigger",
+            "The `disabled` prop. An Item is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
           [
             "`aria-checked`, `data-checked`",
             "CheckboxItem, RadioItem",
