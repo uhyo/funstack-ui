@@ -3926,7 +3926,7 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   outside its `<Activity>`. The overlays' Popups and `Tree.Group` do it in `KeptContent` (`internal/action/kept-content.tsx`), Tabs in
   its Root. A part without `keepMounted` does nothing; the cost is one render of the
   part that keeps content for each action, with no DOM change. **For an action of the app's own** (`useTransition`, a plain
-  `<form action>`), which calls no hold, the update is made in the event of the library's close: the dispatch of a part
+  `<form action>`), and for the `formAction` of a Button or of a submit button in a `Form.Root`, which React runs itself, no hold is called; the update is made in the event of the library's close: the dispatch of a part
   runs the Root's transition anyway, and a fact (Escape, a light dismiss) calls the hold of the kept content (`holdKept`). Not in an effect at
   the hide: an effect that starts a transition can leave React stuck in a test that uses `act` without `await`.
   **The limit**: with an action of the app's own pending, the open waits for it after a close by a controlled parent, which

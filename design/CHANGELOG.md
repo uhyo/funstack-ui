@@ -29076,3 +29076,10 @@ Changed: `conventions.md` 5.5. Corrects the entry before, which says for every o
   the parent with a plain `setState`, it is back at once, and so is an uncontrolled one opened by its Trigger.
 - **The update on the Root instead of the kept content** was measured too, with the same result in every row. The kept content was chosen because a
   part without `keepMounted` then does nothing.
+
+## 2027-01-02: `keepMounted` content, the review of #372
+
+Changed: `conventions.md` 5.5. Found by the reviewer.
+
+- **`formAction` counts as an action of the app's own**, on our Button and on a submit button in a `Form.Root`: after a close by a controlled parent the next
+  open waits for it (1.1 s measured with an action of 1.3 s, Chromium and Firefox).
