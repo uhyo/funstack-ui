@@ -1,6 +1,6 @@
 # DatePicker
 
-Status: **proposed** (#356). The third date component: a `DateField`, a button and a `Calendar`
+Status: **accepted** (#356; decided by the user on 2027-01-01). The third date component: a `DateField`, a button and a `Calendar`
 in a popover. It adds no date rule of its own; it joins `design/components/date-field.md`,
 `calendar.md` and `popover.md`, on the shared rules of `design/dates.md` (conventions 18).
 
@@ -17,6 +17,7 @@ A "section N" below is a section of this document; "18.x" is `design/dates.md`.
 2. **One value, one action.** A day typed in the field and a day picked in the calendar are the
    same request, `valueChangeAction` on `DatePicker.Root`.
 3. **A pick closes the popup at once** and the save goes on, as a Select's or a Combobox's pick.
+   The close is a fact, not a request, so the save cannot hold it (section 2.1).
 4. **The popup is a non-modal dialog in a popover**, opened by a button that is a Tab stop.
 5. **A range** is two inputs and one calendar (section 5). It ships after the single day.
 
@@ -63,8 +64,8 @@ import { Calendar } from "@funstack/ui/calendar";
 | Escape, a click outside | The popup closes (a fact, 3.9). Nothing is requested for the value |
 | Picks the day that is the value | The popup closes; nothing is requested |
 
-- **Open state** is an overlay's (3.9): the Trigger and the pick ask, a dismissal is told.
-  `openChangeAction` is the one callback.
+- **Open state** is an overlay's (3.9): the Trigger asks; a dismissal and the close of a pick
+  are told. `openChangeAction` is the one callback.
 - **`closeOnPick={false}`** keeps the popup open: the day shows selected and pending in the
   calendar, as in an inline Calendar.
 - **A draft that is not a date** when the popup opens stays in the field; the calendar shows
@@ -79,6 +80,29 @@ import { Calendar } from "@funstack/ui/calendar";
 - **Before hydration** the field works as a DateField. The Trigger opens the popup as a
   Popover's does (popover.md 2.4); its calendar takes no pick until it has hydrated.
 - **`disabled` / `readOnly`**: the Trigger is disabled.
+
+### 2.1 The close of a pick is a fact
+
+The library hides the popup in the pick's own event (`hidePopover()`), and then tells
+`openChangeAction(false, details)` with `kind: "fact"` and `reason: "activate"`. A controlled
+parent that keeps `open={true}` gets the popup back, as after any dismissal (3.9.4).
+
+Why not a request, as a `Popover.Close` makes: a request on a Root with `openChangeAction` is a
+transition, and the pick has just started the save, so React holds the close until the save
+ends. Measured with the Popover and a save of 800 ms, the same in Chromium and Firefox, by
+mouse and by Enter:
+
+| The pick closes the popup by | Root | Popup closed after |
+| --- | --- | --- |
+| `hidePopover()` (a fact) | uncontrolled | 0 ms |
+| a Close part (a request) | uncontrolled, no `openChangeAction` | 0 ms |
+| a Close part (a request) | uncontrolled or controlled, with `openChangeAction` | 797 to 828 ms |
+| the parent's urgent `setOpen(false)` | controlled | 0 ms |
+
+In every row the input showed the picked day at once, focus was on the Trigger when the popup
+had closed, and a save that failed returned the text to the saved day with the popup closed and
+focus still on the Trigger. On opening, focus went into the popup (in the picker: to the Grid,
+which hands it to the entry day).
 
 ## 3. Focus, keys, ARIA
 
@@ -146,7 +170,9 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 
 ## 7. To verify at implementation
 
-- Focus on open and on close in the three engines, with `closeOnPick` on and off.
+- Focus on open and on close in WebKit, and with `closeOnPick={false}` (Chromium and Firefox
+  were prototyped with the Popover, section 2.1).
+- The Grid handing focus to the entry day when the popup opens.
 - Alt+ArrowDown in the input on macOS (Option+Down moves the caret to the end of a field
   there).
 - A pick followed at once by the form's submission posts the picked day.

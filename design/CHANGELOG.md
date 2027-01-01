@@ -28050,3 +28050,15 @@ New: `components/date-picker.md`. Changed: conventions 11 (one string), `compone
   inputs' native validity (`min`, `required`), so no string is shipped.
 - When it is built, `DatePicker.Root` joins the owners of an overlay's open state (overlay-open-state.md 3.9).
 - Nothing is built or prototyped for this document.
+
+## 2027-01-01: DateField and DatePicker accepted; the close of a pick is a fact (#356)
+
+Changed: `components/date-field.md`, `components/date-picker.md` (status, 2.1), `components/number-field.md` 4.1.
+
+- **Accepted by the user as proposed**: a refused text stays with an error; era years and dates without a year are refused at
+  first; `valueChangeAction` is the shared name; no default `inputmode`; the popup closes at the pick, focus returns to the
+  Trigger, a press on the input closes the popup. Build order: Calendar, DateField, DatePicker, ranges.
+- **Prototyped** (Chromium, Firefox; `memo/architect/356-dates.md`): pick, close and focus return with the Popover. A close
+  made as a request on a Root with `openChangeAction` waited for the pick's save (about 800 ms of 800); as a fact it took
+  0 ms. So the pick hides the popup itself and tells `openChangeAction` with `kind: "fact"`.
+- **Stated in both documents** why a text that cannot be read reverts in NumberField and stays in DateField.

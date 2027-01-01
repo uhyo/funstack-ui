@@ -1,6 +1,6 @@
 # DateField
 
-Status: **proposed** (#356). The second date component; `design/dates.md` (conventions 18)
+Status: **accepted** (#356; decided by the user on 2027-01-01). The second date component; `design/dates.md` (conventions 18)
 holds the rules it shares with `Calendar` and `DatePicker`.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.4.2, 3.3.1, 11), `design/dates.md`,
@@ -181,9 +181,11 @@ the format is shown before the user types, and the day that was understood is sh
 - **Outside a Field**: `:user-invalid` after the blur, `data-unsaved`, and the browser's bubble
   at a submission attempt. In development the first such refusal that nobody can see is logged
   once (conventions 3.3.1 rule 4).
-- **Why not revert**, as NumberField does for `abc`: `31/02/2026` and `5 Sept` are attempts at
-  a date. Reverting would throw away what the user typed and show the old date as if nothing
-  had happened.
+- **Why it stays here and reverts in NumberField** (number-field.md 4.1): a text that is not
+  a number is a slip (`abc`), and the old number is the best thing to show; a text that is not
+  a date is usually an attempt at one (`31/02/2026`, `5 Sept`), and reverting would throw it
+  away and show the old date as if nothing had happened. The date field also has a message for
+  it without a string of the library's (the format text); the number field has none.
 
 ## 6. Showing the format and what was understood
 

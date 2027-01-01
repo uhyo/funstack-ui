@@ -84,3 +84,22 @@ its word list is built by formatting twelve months in five formats.
 | `value = "2027-02-31"` by script | value `""`, `badInput` false | |
 
 The limit in the range messages is in the browser's format (en-US here), whatever the page says.
+
+## DatePicker prototype (2027-01-01, Chromium 160 and Firefox 162)
+
+The library's Popover with two buttons as days, a readonly input showing `useOptimistic` of the
+value, and a save of 800 ms in the app's own transition started by the pick. Mouse and Enter, a
+save that succeeds and one that fails: 40 rows, the same in both engines.
+
+| the pick closes by | Root | closed after |
+| --- | --- | --- |
+| `hidePopover()` | uncontrolled | 0 ms |
+| `Popover.Close` | uncontrolled, no action | 0 to 1 ms |
+| `Popover.Close` | uncontrolled with `openChangeAction` | 771 to 818 ms |
+| urgent `setOpen(false)` | controlled with `openChangeAction` | 0 ms |
+| `Popover.Close` | controlled with `openChangeAction` | 758 to 828 ms |
+
+Text after the pick: the picked day in every row. Focus after the close: the Trigger in every
+row. After a failed save: the saved day, popup closed, focus on the Trigger. Combobox for
+comparison (no `openChangeAction`, `valueChangeAction` of 800 ms): closed after 0 ms, focus on
+the input. So the picker's close of a pick is a fact (date-picker.md 2.1).
