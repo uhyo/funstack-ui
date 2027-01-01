@@ -1552,7 +1552,8 @@ with its Confirm button. So the library swallows that press.
 3. **500 ms and 6 px** because a page cannot read the system's double-click time or distance; 500 ms
    is the usual default. `detail` is not used: `pointerdown` has none.
 4. **Only that one press.** A third press, a press elsewhere, a press later, another button, and
-   every key are as always.
+   every key are as always. So are the events of a script (`isTrusted` is `false`): in a jsdom test
+   every element is at the same place, and a click right after a pick would be swallowed.
 5. **A Trigger under the option.** A press on a Trigger right after a close opens the popup again
    (3.9.2.2, #348). The second press of a double click does not: it is swallowed before the Trigger
    hears it. A key on the Trigger, and a press after the 500 ms, open it.

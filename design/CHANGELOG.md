@@ -28844,3 +28844,17 @@ before left a double click on a dialog's Close button out, and it has the same f
   button under it; a `Dialog.Form` whose action takes 200 ms and one that takes 700 ms; a modal dialog over a page (the
   second press must not reach the page through the closed backdrop's place).
 - **Build order** (team lead): picks first, this as a second commit.
+
+## 2027-01-02: the second press of a double click on a pick, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 4; `internal-hooks.md` (the new file). Built for the picks of Menu and Combobox:
+`internal/overlay/second-press.ts`, called by `requestClose`. Select is the native `<select>`, and there is no DatePicker yet.
+
+- **New in item 4: only trusted events.** user-event in jsdom has every element at (0, 0), so an app's test that picks an option
+  and then clicks a button would lose the click.
+- **Measured before** (Chromium, Firefox and WebKit, the last in CI; pauses of 0 to 200 ms): the press reaches the button under
+  the option in all three, with a CSS exit too, and so does the second tap of a double tap (Chromium; its `mousedown` comes
+  after the `pointerup`). During a view transition it lands on `<html>` and the focus goes to `<body>`. A press before the hide
+  meets the option, and the pick runs once.
+- **Rows**: `second-press.browser.test.tsx`. Without the guard 11 of 19 fail in Chromium and 9 of 17 in Firefox.
+- **Tests**: the browser teardown ends the wait, because the rows of a file press at the same place.
