@@ -1,0 +1,11 @@
+import {createRequire} from 'node:module';const pw=createRequire('/home/uhyo/repos/funstack-ui/packages/ui/package.json')('playwright');
+const L=new Intl.DisplayNames('en',{type:'language'});const langs=[];for(let a=97;a<123;a++)for(let b=97;b<123;b++){const c=String.fromCharCode(a,b);langs.push(c)}const sup=Intl.DateTimeFormat.supportedLocalesOf(langs);console.log('node',sup.length);
+for(const e of ['chromium','firefox']){const b=await pw[e].launch();const p=await b.newPage();const s=await p.evaluate(l=>Intl.DateTimeFormat.supportedLocalesOf(l),sup);console.log(e,s.length,'missing:',sup.filter(x=>!s.includes(x)).join(' '));
+console.log(e,JSON.stringify(await p.evaluate(()=>({fw:new Intl.Locale('en-US-u-fw-mon').getWeekInfo(),fdow:new Intl.Locale('en-US-u-fw-mon').firstDayOfWeek,rg:new Intl.Locale('en-US-u-rg-gbzzzz').getWeekInfo(),en:new Intl.Locale('en').getWeekInfo(),iso:new Intl.Locale('en-US-u-ca-iso8601').getWeekInfo(),deCH:new Intl.DateTimeFormat('de-CH').format(0),ptMonth:new Intl.DateTimeFormat('pl',{month:'long'}).format(0)+'/'+new Intl.DateTimeFormat('pl',{month:'long',day:'numeric'}).format(0)}))));
+// paste control + full width
+await p.setContent('<input id=x><input type=date id=d><input id=y>');await p.fill('#x','2026-12-24');await p.focus('#x');await p.keyboard.press('Control+a');await p.keyboard.press('Control+c');await p.focus('#y');await p.keyboard.press('Control+v');console.log(e,'control paste into text:',await p.inputValue('#y'));
+await p.focus('#d');await p.evaluate(()=>{window.pl=[];d.addEventListener('paste',e=>pl.push('paste '+e.clipboardData.getData('text')))});await p.keyboard.press('Control+v');console.log(e,'date paste events',await p.evaluate(()=>pl.join()),'value',await p.inputValue('#d'));
+await p.focus('#d');await p.keyboard.insertText('０９０５２０２６');console.log(e,'fullwidth insertText into date:',JSON.stringify(await p.inputValue('#d')),await p.evaluate(()=>d.validity.badInput));
+await p.fill('#y','');await p.focus('#y');await p.keyboard.insertText('２０２６／９／５');console.log(e,'fullwidth into text:',await p.inputValue('#y'),'NFKC:',await p.evaluate(()=>y.value.normalize('NFKC')));
+await b.close()}
+console.log('NFKC',['２０２６年９月５日','㋿8年','٢٠٢٦/٩/٥','۱۴۰۵/۶/۱۴'].map(s=>s.normalize('NFKC')));
