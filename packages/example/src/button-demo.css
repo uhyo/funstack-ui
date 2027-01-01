@@ -10,7 +10,7 @@
   cursor: pointer;
 }
 
-.btn:hover {
+.btn:hover:not([data-disabled]) {
   background: #f3f3f3;
 }
 

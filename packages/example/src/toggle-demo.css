@@ -29,6 +29,13 @@
   opacity: 0.8;
 }
 
+/* On a darker colour: the label stays readable. */
+.chip[data-pressed][data-pending] {
+  background: #9a3412;
+  border-color: #9a3412;
+  opacity: 0.9;
+}
+
 .chip[data-disabled] {
   opacity: 0.5;
   cursor: not-allowed;
