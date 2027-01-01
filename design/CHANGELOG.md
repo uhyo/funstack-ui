@@ -28910,3 +28910,8 @@ Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the
   the same data again at the end of each submission, from an effect, needs `autoReset={false}`.
 - Not chosen: the settle as a layout effect. There would be no gap, but the reset and the focus would run before the effects of the app.
 - Rows: `form-settle-gap.test.tsx` (the submit comes from a layout effect, so always in the gap), `form-success-commit.browser.test.tsx`.
+
+## 2027-01-02: #363, a success while the dialog is closing
+
+Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
+`keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
