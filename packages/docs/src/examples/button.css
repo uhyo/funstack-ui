@@ -15,7 +15,7 @@
   transition: opacity 120ms;
 }
 
-.demo-btn:hover {
+.demo-btn:hover:not([data-disabled]) {
   background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg));
 }
 
@@ -25,9 +25,21 @@
   color: var(--color-on-primary);
 }
 
+/* A hover of its own: the rule for .demo-btn:hover is stronger than .demo-btn-primary. */
+.demo-btn-primary:hover:not([data-disabled]) {
+  background: var(--color-primary-dark);
+}
+
 .demo-btn[data-pending] {
   cursor: progress;
   opacity: 0.75;
+}
+
+/* Less transparent, on the darker colour: the label stays readable. */
+.demo-btn-primary[data-pending] {
+  background: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+  opacity: 0.85;
 }
 
 /* CSS-only pending: the label hides and a spinner takes its place, no function children. */

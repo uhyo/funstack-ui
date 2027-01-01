@@ -39,7 +39,7 @@
   transition: background-color 120ms;
 }
 
-.tb-item:hover {
+.tb-item:hover:not([data-disabled], [data-pressed], :disabled) {
   background: #f3f4f6;
 }
 
@@ -51,6 +51,12 @@
 .tb-item[data-pending] {
   opacity: 0.7;
   cursor: progress;
+}
+
+/* Less transparent, on a darker colour: the label stays readable. */
+.tb-item[data-pressed][data-pending] {
+  background: #1e40af;
+  opacity: 0.85;
 }
 
 /* [data-disabled], not [aria-disabled]: a pending Button is aria-disabled too. */

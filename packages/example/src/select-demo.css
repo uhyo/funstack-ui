@@ -59,7 +59,7 @@
   align-items: center;
   gap: 0.5em;
 }
-.sel-select option:hover,
+.sel-select option:hover:not(:disabled),
 .sel-select option:focus-visible {
   background: Highlight;
   color: HighlightText;
