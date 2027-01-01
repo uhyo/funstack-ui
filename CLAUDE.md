@@ -82,6 +82,7 @@ Never publish or deploy from a local machine. One-time setup outside the repo:
 - TypeScript (strict, `verbatimModuleSyntax`), built with tsdown to ESM only
 - vitest with jsdom and Testing Library, plus vitest browser mode (Playwright: Chromium, Firefox, WebKit) for `*.browser.test.tsx`; `@testing-library/jest-dom` matchers are set up in `packages/ui/src/__tests__/vitest.setup.ts`
 - oxlint for linting, oxfmt for formatting (`docs/`, `memo/`, and `.claude/agents/` are excluded from formatting)
+- CI, publishing and the docs build run on Node 26 (`.node-version`), which has `Temporal`. The library itself must keep working on Node 24, except the date components: never touch `Temporal` at module scope. The CI job `node-24` checks this with the jsdom tests and `pnpm --filter @funstack/ui server-render:check` (needs a ui build first).
 - React `>=19.3` is a peer dependency; the library relies on React 19.3 features such as `<ViewTransition>`
 
 ## Conventions
