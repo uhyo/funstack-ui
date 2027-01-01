@@ -700,7 +700,7 @@ The settle is seen twice, on purpose:
    effect advancing a counter one commit later (the first draft's "settle generation") would have
    focused a field whose new error was not rendered yet and whose slot did not block yet
    (developer choice 1, agreed by the review).
-2. **By the Form, in its settle effect**, in this order:
+2. **By the Form, in its settle effect**, in this order (after **a submit in between**, below, it does nothing):
    1. if any registered Field **shows** a server error at this commit (`serverShown`, which
       already excludes dismissed and hidden stale ones): **focus** the first such Field's target
       in document order (3.5), or announce when focus is already there;
@@ -945,6 +945,11 @@ is announced instead (3.7).
     (`FormContextValue.newestSubmission`).
   - *Not covered*: a submitter with its own `formaction`. It is React's path (3.1): it is never
     ignored, nothing is compared with it, and it neither waits nor makes wait. `Button formAction` has its own guard (button.md 5.2).
+- **A submit in between** the commit that ends the pending and the settle effect, which React can run some milliseconds later.
+  The Form notes in that commit which submission has ended, so a new one is not taken for it: the settle effect does
+  nothing (no reset, no focus, nothing spoken), and no dialog closes. The new submission decides at its own settle. A submit with the same data is a
+  duplicate also then, if the success is about to reset the form or close its dialog; after an error, or in a form that is not
+  reset, it runs.
 - **With `whilePending="run"`** every submit calls the action at once, a duplicate and one with other
   data alike.
 - **A form inside the form.** React bubbles the `submit` of a form that is portalled out of this

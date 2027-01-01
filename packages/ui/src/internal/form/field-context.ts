@@ -228,6 +228,11 @@ export interface FormContextValue {
    */
   readonly newestSubmission: () => FormSubmission | null;
   /**
+   * A submission began between the commit that ended the newest one and the effects of its settle:
+   * they do nothing, and the new one decides (design 3.2).
+   */
+  readonly isSuperseded: () => boolean;
+  /**
    * For what the form's success started (a `Dialog.Form`'s close, dialog.md 8): while `isHeld()`,
    * a submit that repeats the newest submission is still ignored after that one has settled.
    * `null`: nothing.

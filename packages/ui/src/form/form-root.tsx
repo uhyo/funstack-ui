@@ -507,6 +507,14 @@ export function FormRoot(props: FormRootProps) {
   const release = (id: number): void => {
     if (pendingRun.current?.id === id) pendingRun.current.over = true;
   };
+  // The submission whose pending ended last, and whether the settle effect for it is still to come.
+  const ended = useRef<Submission | null>(null);
+  const isSettling = useRef(false);
+  const onEnd = useCallback((): void => {
+    ended.current = submission.current;
+    isSettling.current = true;
+  }, []);
+  const isSuperseded = useCallback(() => ended.current !== submission.current, []);
   const heldBy = useRef<(() => boolean) | null>(null);
   const holdRepeats = useCallback((isHeld: (() => boolean) | null): void => {
     heldBy.current = isHeld;
@@ -518,11 +526,17 @@ export function FormRoot(props: FormRootProps) {
     },
     [],
   );
+  /** A success whose reset, or the dialog's close, comes in a moment. */
+  const isFinishing = (): boolean => {
+    if (!isSettling.current || isSuperseded()) return false;
+    const { failed, hasError, autoReset } = latest.current;
+    return !failed && !hasError && (autoReset || closes.current?.(false) === true);
+  };
   /** A submit to ignore: it repeats the newest submission, which is pending (or held). */
   const ignored = useLatest((event: SubmitEvent): boolean => {
     const run = pendingRun.current;
     if (!guards || run === null || run.data === null || editedUnnamed.current) return false;
-    if (run.over && heldBy.current?.() !== true) return false;
+    if (run.over && heldBy.current?.() !== true && !isFinishing()) return false;
     const { submitter } = event;
     if (submitter?.hasAttribute("formaction") === true) return false;
     const data = new FormData(event.target as HTMLFormElement, submitter);
@@ -861,10 +875,12 @@ export function FormRoot(props: FormRootProps) {
   // The settle (design 3.2): the pending went `true → false`. The Fields rendered the result's
   // errors in that commit; this effect runs after it.
   const onSettled = useCallback(() => {
+    isSettling.current = false;
     const form = formRef.current;
     if (form === null) return;
     const { errors, error, hasError, autoReset, failed } = latest.current;
     settledWith.current = { errors, error };
+    if (isSuperseded()) return;
     // The action threw: there is no result, and the form stays as it is (design 3.6).
     if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
@@ -919,7 +935,7 @@ export function FormRoot(props: FormRootProps) {
         run.reset = new FormData(form, own ? submitter : null);
       }
     }
-  }, [latest]);
+  }, [latest, isSuperseded]);
 
   // The transition of a submission that was over at its settle has committed. The props can bring
   // its errors only now: `errors` was not passed at the settle (design 3.2).
@@ -989,6 +1005,7 @@ export function FormRoot(props: FormRootProps) {
       changedSinceSent,
       failed,
       newestSubmission,
+      isSuperseded,
       holdRepeats,
       closesOnSuccess,
     }),
@@ -1003,6 +1020,7 @@ export function FormRoot(props: FormRootProps) {
       changedSinceSent,
       failed,
       newestSubmission,
+      isSuperseded,
       holdRepeats,
       closesOnSuccess,
     ],
@@ -1021,6 +1039,7 @@ export function FormRoot(props: FormRootProps) {
         own={isPending}
         reacts={reacts}
         onStatusChange={isFunction ? onStatusChange : ignore}
+        onEnd={onEnd}
         onSettled={isFunction ? onSettled : ignore}
       >
         {/* Only the form's own element reads the action: a Dialog.Form further down, portalled out

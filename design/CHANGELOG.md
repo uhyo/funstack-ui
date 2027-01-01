@@ -28897,3 +28897,16 @@ No rule changed.
   nothing in the event tells it from the user's next one. The docs say to give it a `name`.
 - **In a create form on the page** the next submit after a kept form creates a second record. The docs say so, and what to do about it.
 - New row: a form in a Tabs panel of an open dialog, left and shown again meanwhile, keeps the late edit.
+
+## 2027-01-02: a submit between the end of the pending and the settle effect (#369)
+
+Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the same in beta.30.
+
+- **The settle effect read the newest submission**, and a submit after the commit that ended the pending was already the newest. It was
+  taken for the success of the one before: the form was reset while the second save ran, whose error then had no text to show at, and a dialog
+  closed for it. Reproduced in Chromium and Firefox with a `MutationObserver` on `data-pending`, also with no other action pending.
+- **The commit notes what it ends** (an insertion effect, before any layout effect of the app), and the effects compare.
+- **The same data in that moment is a duplicate** when the form is about to be reset or closed: it was sent twice. Code that submits
+  the same data again at the end of each submission, from an effect, needs `autoReset={false}`.
+- Not chosen: the settle as a layout effect. There would be no gap, but the reset and the focus would run before the effects of the app.
+- Rows: `form-settle-gap.test.tsx` (the submit comes from a layout effect, so always in the gap), `form-success-commit.browser.test.tsx`.
