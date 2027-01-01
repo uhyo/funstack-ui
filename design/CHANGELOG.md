@@ -28599,3 +28599,8 @@ Changed: `components/field-form.md` 3.2, `internal-hooks.md` 3.4. Found by the r
 submission returned errors, and they showed only when the other action ended, against "returned errors end at the settle". The newest
 submission now ends the wait of the successes before it. Rows: `form-returned-result.test.tsx`, for the Form and the three dialog forms, with both
 values of `whilePending`, and one in `form-success-commit.browser.test.tsx`.
+
+## 2027-01-01: #345, a limit of the errors after a success that waits
+
+Changed: `components/field-form.md` 3.2, text only. With nothing else pending, errors that follow a success whose own transition still loads
+data wait for that data (measured by the review in Chromium and Firefox with a load of 1.5 s). Nothing is reset or closed over them. No row.

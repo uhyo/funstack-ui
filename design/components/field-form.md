@@ -557,7 +557,8 @@ with the content it has sent, and a composer's message could be sent twice. So:
   one. If a newer submission returns errors or throws while an earlier success waits, the form is over at that settle: the
   errors show at once, and the commit of the earlier success resets and closes nothing. A success that settles
   after a newer submission has begun does not wait. A run whose promise has not settled, or that returned none, still
-  keeps the form pending.
+  keeps the form pending. **Limit:** this is so while another action is pending. If the earlier success waits only for data that its
+  own transition loads, the newer errors wait for that data too, and an edit before it arrives hides them for good.
 - **An app that wants an empty composer at once** passes `autoReset={false}` and clears the field itself: in its action
   after the send, or at the submit. The form is then over at the settle, and nothing of this window applies to it.
 
