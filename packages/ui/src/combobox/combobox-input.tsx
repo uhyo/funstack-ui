@@ -215,7 +215,7 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
     // (conventions 3.6.1 rule 9); it also bars the input from constraint validation.
     readOnly: ctx.readOnly,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      post.changedBy(event.nativeEvent);
+      post.changedBy(event.currentTarget.value, event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       ctx.keyDown(event.nativeEvent);

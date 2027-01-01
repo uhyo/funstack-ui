@@ -33,13 +33,18 @@ export interface ComboboxPost {
   /** Writes the text of an `input` event that React's `onChange` has not brought yet. */
   readonly adopt: () => void;
   /** React's `onChange`: writes the text, unless `adopt` did for this event. */
-  readonly changedBy: (event: Event) => void;
+  readonly changedBy: (text: string, event: Event) => void;
   /** The Input's `invalid` event: from now on the error shows, until the next edit. */
   readonly refused: () => void;
   /** The text changed without an `input` event: brings the form in step, and tells the Field. */
   readonly changed: () => void;
   /** `multiple` with `allowCustomValue`: the hidden input of the typed text. */
   readonly textHiddenRef: RefObject<HTMLInputElement | null>;
+}
+
+/** `null` for an element around the input (a `render` mistake, warned about): it has no text. */
+function textControl(element: HTMLInputElement | null): HTMLInputElement | null {
+  return element !== null && "setCustomValidity" in element ? element : null;
 }
 
 /**
@@ -74,7 +79,7 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   const ownMessage = useCallback((): string => {
     const { multiple, allowCustomValue, locked, values, isSelectionText, inputRef, requiredRef } =
       latest.current;
-    const input = inputRef.current;
+    const input = textControl(inputRef.current);
     if (input === null || locked || allowCustomValue || input.value === "") return "";
     const isSearch = multiple
       ? requiredRef.current && values.length === 0
@@ -86,7 +91,7 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
 
   const sync = useCallback(() => {
     const o = latest.current;
-    const input = o.inputRef.current;
+    const input = textControl(o.inputRef.current);
     if (input === null) return;
     const text = input.value;
     let posted = "";
@@ -128,17 +133,16 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   // causes (a pending state, an error) would write the old text back over the keystroke (#193).
   const adopt = useCallback(() => {
     const event = unseen.current;
-    const input = latest.current.inputRef.current;
+    const input = textControl(latest.current.inputRef.current);
     unseen.current = null;
     if (event === null || input === null) return;
     adopted.current = event;
     latest.current.typed(input.value, event);
   }, [latest]);
   const changedBy = useCallback(
-    (event: Event) => {
+    (text: string, event: Event) => {
       unseen.current = null;
-      const input = latest.current.inputRef.current;
-      if (adopted.current !== event && input !== null) latest.current.typed(input.value, event);
+      if (adopted.current !== event) latest.current.typed(text, event);
       adopted.current = null;
     },
     [latest],

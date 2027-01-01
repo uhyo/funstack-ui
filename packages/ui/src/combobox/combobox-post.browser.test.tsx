@@ -325,7 +325,15 @@ it("a controlled text that the parent does not adopt: the form follows what is o
   function App() {
     const [value, setValue] = useState<string | null>("a");
     return (
-      <Box root={{ value, valueChangeAction: setValue, inputValue: "Apple", name: "fruit" }} />
+      <Box
+        root={{
+          value,
+          valueChangeAction: setValue,
+          inputValue: "Apple",
+          autoHighlight: false,
+          name: "fruit",
+        }}
+      />
     );
   }
   const posts: unknown[] = [];
@@ -342,6 +350,15 @@ it("a controlled text that the parent does not adopt: the form follows what is o
   );
   await userEvent.click(input());
   await userEvent.keyboard("z");
+  await vi.waitFor(() => expect(input().value).toBe("Apple"));
+  await vi.waitFor(() => expect(input().validationMessage).toBe(""));
+  // Again with the listbox open and no option active: these edits change no state, so nothing
+  // commits.
+  await vi.waitFor(() => expect(isOpen()).toBe(true));
+  for (let i = 0; i < 3; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await userEvent.keyboard("z");
+  }
   await vi.waitFor(() => expect(input().value).toBe("Apple"));
   await vi.waitFor(() => expect(input().validationMessage).toBe(""));
   (el("form") as HTMLFormElement).requestSubmit();
