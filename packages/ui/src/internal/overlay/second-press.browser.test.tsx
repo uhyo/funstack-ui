@@ -4,9 +4,12 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 import { server, userEvent } from "vitest/browser";
+import { AlertDialog } from "../../alert-dialog/index.js";
 import { Combobox } from "../../combobox/index.js";
 import { Dialog } from "../../dialog/index.js";
+import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
+import { Popover } from "../../popover/index.js";
 import {
   addStyle,
   leaveActEnvironment,
@@ -17,7 +20,7 @@ import {
 import { mouse, touch } from "../../__tests__/browser-commands.js";
 
 const el = (id: string): HTMLElement => screen.getByTestId(id);
-const isOpen = () => el("popup").matches(":popover-open");
+const isOpen = () => el("popup").matches(":popover-open, dialog[open]");
 
 /** The events of a press that anything in the page heard, `type target`. */
 let heard: string[] = [];
@@ -320,4 +323,143 @@ it("a Menu item that opens a dialog: its button under the pointer is not pressed
   await quietPeriod(50, "a press in the dialog");
   expect(heard).toEqual([]);
   expect(confirm).not.toHaveBeenCalled();
+});
+
+const popupProps = { "data-testid": "popup", className: "popup", "aria-label": "Popup" } as const;
+const triggerProps = { "data-testid": "trigger", className: "aside", children: "Open" } as const;
+const closeProps = { "data-testid": "option", className: "option", children: "Close" } as const;
+const library = { openChangeAction: () => {} };
+
+/** `option` is the button that closes the popup, over the Delete button of the page. */
+const closes: readonly [string, ReactNode][] = [
+  ...(["library", "JS-free"] as const).flatMap((mode): [string, ReactNode][] => {
+    const root = mode === "library" ? library : {};
+    return [
+      [
+        `Dialog.Close, ${mode}`,
+        <Dialog.Root {...root}>
+          <Dialog.Trigger {...triggerProps} />
+          <Dialog.Popup {...popupProps}>
+            <Dialog.Close {...closeProps} />
+          </Dialog.Popup>
+        </Dialog.Root>,
+      ],
+      [
+        `Popover.Close, ${mode}`,
+        <Popover.Root {...root}>
+          <Popover.Trigger {...triggerProps} />
+          <Popover.Popup {...popupProps}>
+            <Popover.Close {...closeProps} />
+          </Popover.Popup>
+        </Popover.Root>,
+      ],
+      [
+        `a <form method="dialog">, ${mode}`,
+        <Dialog.Root {...root}>
+          <Dialog.Trigger {...triggerProps} />
+          <Dialog.Popup {...popupProps}>
+            <form method="dialog">
+              <button {...closeProps} />
+            </form>
+          </Dialog.Popup>
+        </Dialog.Root>,
+      ],
+    ];
+  }),
+  [
+    "Dialog.Close with an async action",
+    <Dialog.Root {...library}>
+      <Dialog.Trigger {...triggerProps} />
+      <Dialog.Popup {...popupProps}>
+        <Dialog.Close {...closeProps} action={() => sleep(30)} />
+      </Dialog.Popup>
+    </Dialog.Root>,
+  ],
+  [
+    "Drawer.Close",
+    <Drawer.Root {...library}>
+      <Drawer.Trigger {...triggerProps} />
+      <Drawer.Popup {...popupProps}>
+        <Drawer.Close {...closeProps} />
+      </Drawer.Popup>
+    </Drawer.Root>,
+  ],
+  ...(["Cancel", "Action"] as const).map((part): [string, ReactNode] => {
+    const Button = AlertDialog[part];
+    return [
+      `AlertDialog.${part}`,
+      <AlertDialog.Root {...library}>
+        <AlertDialog.Trigger {...triggerProps} />
+        <AlertDialog.Popup {...popupProps}>
+          <Button {...closeProps} />
+        </AlertDialog.Popup>
+      </AlertDialog.Root>,
+    ];
+  }),
+];
+
+describe("a button that closes its popup", () => {
+  it.for(closes)("%s: the second press reaches nothing", async ([, part], context) => {
+    const remove = vi.fn();
+    const at = await pick(
+      <>
+        {part}
+        <Delete action={remove} />
+      </>,
+    );
+    await pressAgain(context, () => mouse.click(at.x, at.y));
+    await quietPeriod(50, "an event of the press");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  });
+
+  const form = (ms: number, remove: () => void) => (
+    <>
+      <Dialog.Root {...library}>
+        <Dialog.Trigger {...triggerProps} />
+        <Dialog.Popup {...popupProps}>
+          <Dialog.Form action={() => sleep(ms)}>
+            <button {...closeProps} />
+          </Dialog.Form>
+        </Dialog.Popup>
+      </Dialog.Root>
+      <Delete action={remove} />
+    </>
+  );
+
+  it("a Dialog.Form that closes within the time", async (context) => {
+    const remove = vi.fn();
+    const at = await pick(form(100, remove));
+    await pressAgain(context, () => mouse.click(at.x, at.y));
+    await quietPeriod(50, "an event of the press");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("a Dialog.Form that closes later: the next press is the user's", async () => {
+    const remove = vi.fn();
+    const at = await pick(form(600, remove));
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  });
+
+  it.each(["library", "JS-free"] as const)("closed by a key, %s: a press there", async (mode) => {
+    const remove = vi.fn();
+    render(
+      <>
+        {closes.find(([name]) => name === `Dialog.Close, ${mode}`)![1]}
+        <Delete action={remove} />
+      </>,
+    );
+    el("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    const at = center("option");
+    el("option").focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(isOpen()).toBe(false));
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  });
 });

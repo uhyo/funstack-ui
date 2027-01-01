@@ -34,6 +34,44 @@ function isPointerClick(event: Event): event is MouseEvent {
   return event.type === "click" && event.isTrusted && (event as MouseEvent).detail > 0;
 }
 
+/** The last `click` of a pointer inside a popup. */
+const lastClicks = new WeakMap<HTMLElement, MouseEvent>();
+/** The `click` that submitted a form, by the `submit` event: the popup closes when the action is done. */
+const submittedBy = new WeakMap<Event, MouseEvent>();
+
+/** The `click` in `popup` that made the browser send `event` (a `submit`, a `command`, a `beforetoggle`). */
+function clickBehind(popup: HTMLElement, event: Event): MouseEvent | undefined {
+  const button = (event as SubmitEvent).submitter ?? (event as ToggleEvent).source;
+  const click = lastClicks.get(popup);
+  return button instanceof Element &&
+    click?.target instanceof Node &&
+    flatTreeContains(button, click.target)
+    ? click
+    : undefined;
+}
+
+/**
+ * Remembers the clicks in `popup`, for a close whose event is not the `click` itself. Attached with
+ * the popup's element; returns the cleanup.
+ */
+export function rememberClicks(popup: HTMLElement): () => void {
+  const onClick = (event: Event): void => {
+    // A key's `click` takes the place of an older one.
+    if (isPointerClick(event)) lastClicks.set(popup, event);
+    else lastClicks.delete(popup);
+  };
+  const onSubmit = (event: Event): void => {
+    const click = clickBehind(popup, event);
+    if (click !== undefined) submittedBy.set(event, click);
+  };
+  popup.addEventListener("click", onClick, true);
+  popup.addEventListener("submit", onSubmit, true);
+  return () => {
+    popup.removeEventListener("click", onClick, true);
+    popup.removeEventListener("submit", onSubmit, true);
+  };
+}
+
 /** Stops every event of the press that has just begun, up to its `click`. */
 function swallowPress(view: Window): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,21 +102,24 @@ function swallowPress(view: Window): void {
 }
 
 /**
- * Call when a part asks for the close of `popup` for `event`. If that is a pointer's `click` inside
- * the popup, and the popup is hidden by the time of the next press, a press at the same place within
+ * Call when a part, or a button of the browser's own (`commandfor`, a form), closes `popup` for
+ * `event`. If a pointer's `click` inside the popup is behind it, and the popup is hidden by the time of the next press, a press at the same place within
  * 500 ms of the `click` reaches nothing: it is the second one of a double click, and was not meant
  * for what lies under the popup.
  */
 export function swallowSecondPress(popup: HTMLElement | null, event: Event | undefined): void {
-  if (popup === null || event === undefined || !isPointerClick(event)) return;
+  if (popup === null || event === undefined) return;
+  const click =
+    event.type === "click" ? event : (submittedBy.get(event) ?? clickBehind(popup, event));
+  if (click === undefined || !isPointerClick(click)) return;
   const view = popup.ownerDocument.defaultView;
   // Empty for a close that comes later than the click (a `Close` with an async action).
-  const target = event.composedPath()[0] ?? event.target;
+  const target = click.composedPath()[0] ?? click.target;
   if (view === null || !(target instanceof Node) || !flatTreeContains(popup, target)) return;
-  const left = TIME - (performance.now() - event.timeStamp);
+  const left = TIME - (performance.now() - click.timeStamp);
   if (left <= 0) return;
-  const { clientX, clientY, timeStamp } = event;
-  const { pointerType } = event as PointerEvent;
+  const { clientX, clientY, timeStamp } = click;
+  const { pointerType } = click as PointerEvent;
 
   const onPointerDown = (press: PointerEvent): void => {
     if (!press.isTrusted) return;

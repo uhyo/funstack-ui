@@ -497,6 +497,8 @@ export function useOverlayRoot<
       if (options?.unlessRecorded === true && closeIntent.current !== undefined) return;
       closeIntent.current = intent;
       if (intent !== undefined) {
+        // A close that the browser makes itself (JS-free mode): conventions 3.9.21, as below.
+        if (intent.reason === "activate") swallowSecondPress(popupRef.current, intent.event);
         clearLater(closeIntent, intent, popupRef, callbacks.current.isShown);
       }
     },

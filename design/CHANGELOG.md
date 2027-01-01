@@ -28858,3 +28858,17 @@ Changed: `overlay-open-state.md` 3.9.21 item 4; `internal-hooks.md` (the new fil
   meets the option, and the pick runs once.
 - **Rows**: `second-press.browser.test.tsx`. Without the guard 11 of 19 fail in Chromium and 9 of 17 in Firefox.
 - **Tests**: the browser teardown ends the wait, because the rows of a file press at the same place.
+
+## 2027-01-02: the second press after a `Close` part, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 10; `internal-hooks.md` (the line of `second-press.ts`).
+
+- **Item 10 was wrong**: it said that JS-free mode has no such case. A JS-free `Dialog.Close`, `Popover.Close` and
+  `<form method="dialog">` have it. Their closes are the browser's, and the popup's listeners hear them.
+- **A close whose event is not the `click`** (a `submit`, a `command`): the popup remembers its last pointer click, and a
+  `submit` keeps its own, because the close of a `Dialog.Form` comes after the action.
+- **Rows**: "a button that closes its popup" in `second-press.browser.test.tsx`. With the code of the entry before, the
+  JS-free ones, both `<form method="dialog">` and the `Dialog.Form` fail; the other `Close` parts passed already.
+- **Measured, not covered: a Toast's `Close`** (Chromium and Firefox, pauses of 0 to 300 ms). A double click on the first of
+  three toasts dismisses the next one too, when the first has left the list by the second press: at once without an exit
+  animation, after about 150 ms with one of 150 ms. The last of the list has none to follow it.

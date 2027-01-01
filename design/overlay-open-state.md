@@ -1566,5 +1566,6 @@ with its Confirm button. So the library swallows that press.
 9. **Not covered**: a light dismiss, Escape, a swipe, a close by the app, and a press on a Trigger
    outside the popup (its second press is the Trigger's own, and opens again). A Toast is not a
    popup of this section.
-10. **JS-free mode has no such case**: a pick is always the library's code, also in a popup that the
-    platform opens.
+10. **JS-free mode** has no picks, but it has `Close` parts and `<form method="dialog">`: the browser
+    closes the popup, and the rule holds as soon as the popup is hydrated. Before that no code of the
+    library runs.
