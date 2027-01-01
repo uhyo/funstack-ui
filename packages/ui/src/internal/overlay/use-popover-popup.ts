@@ -510,6 +510,7 @@ export function usePopoverPopup(
         ctx.recordCloseIntent({ reason: "activate", event }, { unlessRecorded: true });
       }
       const echo = flags.noteBefore();
+      ctx.noteHide(echo);
       flags.beginClose();
       // Inside this hide, a library Dialog waits (conventions 3.9.2.3).
       noteClosing(element);

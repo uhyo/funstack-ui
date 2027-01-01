@@ -310,6 +310,10 @@ by then, so the click would otherwise open the popup again. The Trigger recognis
 the popup being hidden while its `toggle` has not arrived (`hiddenBeforeToggle()`: the `shown`
 mirror is written at the `toggle`, which comes after the `click`).
 
+Only after a hide by the browser. After the library's own (a Close part, a Menu item, the `open`
+prop), a press on the Trigger in that window is a new one and opens the popup again: the closing
+`beforetoggle` notes whose hide it is.
+
 The same holds for **every click that opens a popover part**: the click of a press that light
 dismissed the popup opens nothing. Besides a non-button Trigger that is a Combobox input with
 `openOnClick` reached through its `<label>`: the press on the label is outside the popup, the

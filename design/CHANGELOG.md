@@ -28185,3 +28185,14 @@ Written by the developer with the build.
 - **JS-free Triggers and Close parts** were left out as the browser's. The popup's listeners are there in that mode too, and
   end the loop. Before hydration nothing does.
 - New: `internal/overlay/held-key.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a Trigger press right after a library close (#348)
+
+Changed: `overlay-open-state.md` 3.9.2.2. Written by the developer with the build, as the architect proposed in the issue.
+
+- **Defect**: a press on a Trigger after the library's `hidePopover()` and before the popup's queued `toggle` was taken for the
+  click of a light dismiss and did nothing. Reproduced in Chromium and Firefox with a click in the microtask after the hide.
+- **Rule**: `hiddenBeforeToggle()` is true only for a hide that is not the library's, known from the marker that the closing
+  `beforetoggle` reads. No timer. The other callers (Menubar, NavigationMenu's and the Combobox's close rules, the click on a
+  Combobox input) want the same: there an open asked for after a library close is an open on its way.
+- New: `internal/overlay/press-after-close.browser.test.tsx`. No existing row changed.
