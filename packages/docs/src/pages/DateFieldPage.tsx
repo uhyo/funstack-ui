@@ -123,7 +123,11 @@ export function DateFieldPage() {
           ["`Fri 5 Sep 2026`", "That day is a Saturday."],
           ["`5 septembre 2026`", "The name of the month is not in the language of the `locale`."],
           ["`9/5`, `5 Sep`", "There is no year."],
-          ["`tomorrow`, `令和8年9月5日`", "Words and era years are not read."],
+          ["`tomorrow`", "Only the names of months and weekdays are read."],
+          [
+            "`令和8年9月5日`, `30年9月5日`",
+            "Era years are not read. Before 年, a year has four digits.",
+          ],
         ]}
       />
       <ul>
@@ -146,6 +150,11 @@ export function DateFieldPage() {
           <strong>A two-digit year</strong> is at most 80 years ago or 19 years from now. If that is
           after <code>max</code>, it is a century earlier. For a date of birth, pass{" "}
           <code>{"max={today}"}</code>: then <code>30</code> is 1930.
+        </li>
+        <li>
+          <strong>Six digits</strong> have a two-digit year: <code>050926</code>. They are refused
+          when they can also be a month and a year. In <code>en-US</code>, <code>092026</code> is 20
+          September 2026 or September 2026.
         </li>
         <li>
           <strong>A year with zeros</strong> is a year too: <code>5/9/0206</code> is in the year
@@ -510,7 +519,8 @@ export function DateFieldPage() {
         <li>
           A text that is a date is submitted, and <code>valueChangeAction</code> is called for it.
           The text stays as it was typed until the user leaves the field. This can be a date on the
-          way to another one: <code>2026/9/1</code> before <code>2026/9/15</code>.
+          way to another one: the user types <code>2026/9/15</code> and passes <code>2026/9/1</code>
+          . So do not save at every key. Save when the user leaves the field, or after a pause.
         </li>
         <li>
           A text that is not a date, or not yet, blocks the form. A two-digit year blocks it,

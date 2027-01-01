@@ -40,7 +40,17 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
-      <h3 id="next-release">Changes in 0.1.0-beta.30</h3>
+      <h3 id="next-release">Changes in the next release</h3>
+      <p>
+        <strong>New components</strong>
+      </p>
+      <ul>
+        <li>
+          <a href="/components/date-field">DateField</a>, a text field that reads a date as the user
+          types it. It needs <a href="/concepts/dates">Temporal</a>, as the Calendar does.
+        </li>
+      </ul>
+      <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}
         <a href="https://github.com/uhyo/funstack-ui/releases">release notes</a> have the rest, and
