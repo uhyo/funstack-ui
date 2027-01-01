@@ -28099,3 +28099,15 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   //    of the Close part.
   <button onClick={() => setOpen(false)}>Close</button>
   ```
+
+## 2027-01-01: `onOpenChange` removal, corrections from the build
+
+- **dialog.md walkthrough 13** said that after an Escape during a pending part close the dialog
+  stays closed whatever the action does. True for an uncontrolled Root. On a controlled Root no
+  fact is told (the action is at work on this close), so the parent's answer to the request
+  decides: a veto or a rejection shows the dialog again when the action has settled. Found by
+  the developer; the code follows 3.9.5 and was not changed.
+- **3.9.13** now says what a controlled Root without `openChangeAction` shows on its Trigger
+  while another action is pending, as built and pinned by the suite.
+- `ChangeKind` (`"request" | "fact"`) is an internal alias shared by `details.kind` and the event
+  log entry; not exported.
