@@ -1,18 +1,12 @@
 "use client";
-import { useActionState } from "react";
+import { useState } from "react";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
-import type { FormErrors } from "@funstack/ui/form";
 import { sleep } from "./fake-api.js";
 
-interface SignUpState {
-  readonly errors?: FormErrors;
-  readonly created?: string;
-}
-
 // A pretend Server Function. It validates on the server and returns field errors keyed by
-// name; it never throws for bad input, which is what `useActionState` is for.
-async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpState> {
+// name; it never throws for bad input.
+async function signUp(formData: FormData) {
   await sleep(900);
   const email = String(formData.get("email"));
   const handle = String(formData.get("handle"));
@@ -22,7 +16,7 @@ async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpSta
   }
   if (handle.toLowerCase().includes("admin")) errors["handle"] = "That handle is reserved.";
   if (Object.keys(errors).length > 0) return { errors };
-  return { created: handle };
+  return {};
 }
 
 // Try: submit empty (the browser's messages, the first field focused); a short password; a
@@ -30,9 +24,17 @@ async function signUp(_prev: SignUpState, formData: FormData): Promise<SignUpSta
 // handle containing "admin" (server errors, focused, gone on the next keystroke). A successful
 // sign-up resets the form; a failed one keeps every value.
 export function FieldSignUp() {
-  const [state, formAction] = useActionState(signUp, {});
+  const [created, setCreated] = useState<string>();
   return (
-    <Form.Root action={formAction} errors={state.errors} className="demo-form">
+    <Form.Root
+      action={async (formData) => {
+        const result = await signUp(formData);
+        setCreated(result.errors ? undefined : String(formData.get("handle")));
+        // The form shows these errors, or resets if there are none.
+        return result;
+      }}
+      className="demo-form"
+    >
       <Field.Root name="email" required className="demo-fieldset">
         <Field.Label className="demo-label">Email</Field.Label>
         <Field.Control type="email" autoComplete="off" className="demo-input" />
@@ -97,9 +99,9 @@ export function FieldSignUp() {
           Reset
         </button>
       </div>
-      {state.created !== undefined && (
+      {created !== undefined && (
         <output className="demo-readout">
-          Created <code>@{state.created}</code> (the form was reset).
+          Created <code>@{created}</code> (the form was reset).
         </output>
       )}
     </Form.Root>

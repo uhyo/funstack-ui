@@ -336,10 +336,13 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           <code>{"<form action>"}</code>, and a Button with a <code>formAction</code>.
         </li>
         <li>
-          <strong>A form stays pending.</strong> <code>Form.Root</code> and <code>Form.Submit</code>{" "}
-          keep <code>data-pending</code> until the other actions have settled too, because React
-          holds the status of a form. A form that resets, or moves the focus to an error, also does
-          it then.
+          <strong>
+            A form with <code>useActionState</code> stays pending
+          </strong>{" "}
+          until the other actions have settled too, and only then shows its errors, because React
+          holds the result. The same holds for other state that you pass as the <code>errors</code>{" "}
+          or <code>error</code> of a <code>Form.Root</code>. A form whose action{" "}
+          <a href="/components/field#how-it-works">returns its errors</a> does not wait.
         </li>
       </ul>
       <OldAnchors ids={["request", "fact", "urgent-open", "urgent-from-part"]} />

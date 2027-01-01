@@ -69,8 +69,11 @@ export function PendingOptimisticPage() {
           <code>details.reject()</code>, and it goes back at once.
         </li>
         <li>
-          <strong>A form</strong> also waits for them: see{" "}
-          <a href="/components/field#form-root-other-actions">Field and Form</a>.
+          <strong>
+            A form that shows the state of <code>useActionState</code>
+          </strong>
+          , or other errors that you pass as props, also waits for them: see{" "}
+          <a href="/components/field#use-action-state">Field and Form</a>.
         </li>
       </ul>
       <p>These rules say which parts have it:</p>

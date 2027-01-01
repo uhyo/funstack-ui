@@ -76,11 +76,8 @@ export function ActionErrorsPage() {
         </li>
         <li>
           <strong>Only actions have it.</strong> An <code>on*</code> handler reports what has
-          already happened. A form action returns its errors instead, and you pass them to{" "}
-          <a href="/components/field#form-level-errors">
-            <code>Form.Root</code>
-          </a>
-          .
+          already happened. The action of a <code>Form.Root</code>{" "}
+          <a href="/components/field#form-level-errors">returns its errors</a> instead.
         </li>
       </ul>
       <h4 id="keep-draft">
