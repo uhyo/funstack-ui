@@ -4,6 +4,7 @@
 // hydration in several locales (rendered to HTML in the engine itself; that Node writes the same texts
 // is read-date.browser.test.ts); the far years in the native input.
 import { act, render, screen } from "@testing-library/react";
+import { useEffect, useRef, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -133,6 +134,132 @@ describe("DateField in an engine", () => {
     await vi.waitFor(() => expect(input().value).toBe("10/01/2027"));
   });
 
+  // field-form.md 7.6: what the form posts is what the field shows, however an autosave is made.
+  it.each(["a listener of the form", "onInput", "an effect", "a timer"])(
+    "an autosave by requestSubmit() in %s, at every key: the whole day or nothing",
+    async (way) => {
+      const sent: string[] = [];
+      function App() {
+        const form = useRef<HTMLFormElement>(null);
+        const [edits, setEdits] = useState(0);
+        useEffect(() => {
+          if (way !== "a listener of the form") return;
+          const element = form.current!;
+          const save = () => element.requestSubmit();
+          element.addEventListener("input", save);
+          return () => element.removeEventListener("input", save);
+        }, []);
+        useEffect(() => {
+          if (edits === 0) return;
+          if (way === "an effect") form.current!.requestSubmit();
+          if (way !== "a timer") return;
+          const timer = setTimeout(() => form.current!.requestSubmit(), 5);
+          return () => clearTimeout(timer);
+        }, [edits]);
+        return (
+          <Form.Root
+            ref={form}
+            autoReset={false}
+            action={(data) => void sent.push(`${String(data.get("due"))} under ${input().value}`)}
+            onInput={() => {
+              setEdits((n) => n + 1);
+              if (way === "onInput") form.current!.requestSubmit();
+            }}
+          >
+            <Field.Root name="due">
+              <Field.Label>Due</Field.Label>
+              <Due defaultValue="2027-01-10" />
+              {/* Without it Firefox shows a bubble, which takes the next click. */}
+              <Field.Error />
+            </Field.Root>
+          </Form.Root>
+        );
+      }
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(<App />);
+      await user.clear(input());
+      for (const key of "10/1/2026") {
+        await user.keyboard(key);
+        await flushMicrotasks();
+      }
+      await vi.waitFor(() => expect(sent.at(-1)).toBe("2026-01-10 under 10/1/2026"));
+      // The emptied field was posted too, in the ways that are in time for it; nothing between.
+      expect(sent.filter((entry) => entry !== " under ")).toEqual(["2026-01-10 under 10/1/2026"]);
+    },
+  );
+
+  it("nothing is announced while a date is typed, also after a refusal", async () => {
+    render(
+      <Form.Root>
+        <Field.Root name="due" validate={(value) => (value < "2027" ? "Too early" : null)}>
+          <Field.Label>Due</Field.Label>
+          <Due />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+        <button>Send</button>
+      </Form.Root>,
+    );
+    await write("31/2/2027");
+    await user.keyboard("{Enter}");
+    await flushMicrotasks();
+    const spoken: string[] = [];
+    for (const target of [Element.prototype, Document.prototype]) {
+      if (!("ariaNotify" in target)) continue;
+      vi.spyOn(target as { ariaNotify: (text: string) => void }, "ariaNotify").mockImplementation(
+        (text) => void spoken.push(text),
+      );
+    }
+    await write("5/9/2026");
+    await flushMicrotasks();
+    expect(document.querySelector("[aria-live], [role=alert], [role=status], output")).toBeNull();
+    expect(spoken).toEqual([]);
+    expect(input().value).toBe("5/9/2026");
+  });
+
+  it("a refused text corrected with a two-digit year, then a click on Send: one click is enough", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root autoReset={false} action={(data) => void sent.push(data.get("due"))}>
+        <Field.Root name="due">
+          <Field.Label>Due</Field.Label>
+          <Due />
+          <div>
+            <Field.Error data-testid="error" />
+          </div>
+        </Field.Root>
+        <button>Send</button>
+      </Form.Root>,
+    );
+    await write("31/2/2027");
+    await user.tab();
+    await vi.waitFor(() => expect(screen.getByTestId("error")).toBeVisible());
+    await write("1/2/27");
+    await user.click(screen.getByText("Send"));
+    await vi.waitFor(() => expect(sent).toEqual(["2027-02-01"]));
+  });
+
+  it("text put in by a script or an autofill, then a click on Send", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root autoReset={false} action={(data) => void sent.push(data.get("due"))}>
+        <Field.Root name="due" required>
+          <Field.Label>Due</Field.Label>
+          <Due defaultValue={null} />
+        </Field.Root>
+        <button>Send</button>
+      </Form.Root>,
+    );
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(input(), "6/9/2026");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+      input().dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(input().value).toBe("06/09/2026");
+    await user.click(screen.getByText("Send"));
+    await vi.waitFor(() => expect(sent).toEqual(["2026-09-06"]));
+  });
+
   it("clicking the submit button right after typing posts the typed day", async () => {
     const sent: unknown[] = [];
     render(
@@ -168,12 +295,11 @@ describe("DateField in an engine", () => {
     expect(hidden().validity.valueMissing).toBe(true);
   });
 
-  it("holds every year a text can mean, up to the last one", async () => {
+  it("holds every year a text can mean, from the first to the last one", async () => {
     render(<Due defaultValue={null} />);
     for (const [text, value] of [
-      ["5/9/0001", "0001-09-05"],
-      ["5/9/12026", "12026-09-05"],
-      ["13/9/275760", "275760-09-13"],
+      ["5/9/1000", "1000-09-05"],
+      ["31/12/9999", "9999-12-31"],
     ] as const) {
       await write(text);
       await user.tab();

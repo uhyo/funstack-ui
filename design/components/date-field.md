@@ -71,7 +71,7 @@ name?: string; form?: string; required?: boolean; disabled?: boolean; readOnly?:
   many locales) is a development error: the field could not read its own text back (1926 and
   2026 would both show `26`).
 - **The field reads every text it can show**: the parser accepts the output of every `format`
-  (62 locales in 7 formats, in Node 26 and the three engines; the repository keeps 21 locales in 6 formats).
+  (73 locales in 6 formats, in Node 26 and the three engines; the repository keeps 26 locales).
 
 ## 2. State and lanes
 
@@ -80,14 +80,18 @@ name?: string; form?: string; required?: boolean; disabled?: boolean; readOnly?:
 | `value` (`useControllableAction`, action `valueChangeAction`) | A request: transition, optimistic, awaited |
 | The draft: the text being typed, `null` when the input shows the formatted value | Urgent, internal (conventions 3.2) |
 
-As NumberField 2.2: every `input` event writes the draft and nothing else; a controlled `value`
-that changes while a draft is open shows after the next commit.
+Every `input` event writes the draft and keeps the hidden input in step with it (field-form.md 7.6), so
+that the form posts what the field shows, or is refused; nothing is requested. The library does it in a
+listener on the input itself, before any listener of the form. A controlled `value` that changes
+while a draft is open shows after the next commit.
 
 ## 3. The commit
 
 Blur and Enter commit the draft (Enter not during an IME composition; it is not prevented, so
 a form's implicit submission follows with the new value). Escape with an edited draft reverts
-it and consumes the key.
+it and consumes the key. **Two more commits** (field-form.md 7.6): the form's `submit` event, for a draft that no
+commit has seen, and an `input` event while the field does not have the focus (autofill, a script),
+which is not announced.
 
 | The draft | Result |
 | --- | --- |
@@ -112,42 +116,55 @@ with no DOM in it (`internal/date/read-date.ts`). It takes the order of day, mon
 the field's `format` when that is numeric, else from the default format in the locale (`en-CA`
 writes the year first, but last with an era), and the month and weekday names and the words of the long formats from `Intl`.
 
-1. **Clean.** Trim; NFKC (full-width digits and `／` become ASCII); remove direction marks;
+1. **Clean.** Trim; NFKC (full-width digits and `／` become ASCII); remove direction marks and the
+   accents of Latin, Greek and Cyrillic (`aout`; other scripts write their vowels as marks);
    lower-case; every Unicode decimal digit becomes its ASCII digit (Arabic-Indic, Persian,
    Devanagari).
 2. **Empty** is `null`.
 3. **Year, month and day markers** (`年月日`, `년월일`): the numbers before them, in every
-   locale. A weekday after them is ignored.
-4. **Digits only**: eight digits are read in the locale's order (`05092026`), six likewise
-   with a two-digit year. Eight digits that are no date that way are read year first
-   (`20260905`).
+   locale. A weekday after them must be the day's.
+4. **Digits only.** Eight digits are year first when that is a date (`20260905`, `20050312`), else in the
+   locale's order (`05092026`). For the years 1900 to 2099 never both are dates. Six digits are in the
+   locale's order with a two-digit year.
 5. **Otherwise the text is split** at everything that is not a letter or a digit. Any
    separator does: `5/9/2026`, `5.9.2026`, `5-9-2026`, `5 9 2026`.
-   - A word that is a month name of the locale (long or short, with or without a final dot, or
-     the first three or more letters of exactly one month) is the month. A word can be a weekday and
-     a month (`mar` is Tuesday and March in Spanish and Italian): it is the weekday when another word
-     is the month (`mar 28 abr 2026`), else the month (`28 mar 2026`). A weekday name and the
-     words of the locale's long formats (`de`, `г`, `日`) are ignored. **Any other word: not a
-     date.**
-   - Two month names: not a date.
-   - **The year** is the number with four to six digits, at the start or at the end. With none,
-     it is the number in the locale's year position, and must have two digits (rule 6).
+   - **Names** are the months and weekdays of the locale and of its language (`Januar` in `de-AT`), long
+     or short, with or without a final dot, or the first three or more letters of exactly one of
+     them (`Sept`, `Tues`). In German also `Maerz`. The words of the locale's long formats (`de`,
+     `г`, `日`) and its era are read past. Letters right after the day's number, up to three, are the
+     ending of an ordinal (`5th`, `1er`). **Any other word: not a date.**
+   - **One name is the month** (none, with three numbers), **and every other name must be the
+     weekday of the day.** A word can be both (`mar` is Tuesday and March in Spanish), and two can be
+     equal without accents (`st` and `št` in Slovak): each reading is tried, and the text is a
+     date when exactly one date comes out (`mar 28 abr 2026`, `28 mar 2026`). `Fri 5 Sep 2026`, a
+     Saturday, is not a date.
+   - **The year** is the number with more than two digits, at the start or at the end, and has
+     exactly four, the first not 0. With none, it is the number in the locale's year position, and
+     must have two digits (rule 6).
    - **Year first: month, then day**, in every locale (`2026-09-05`, `2026/9/5`).
    - **Year last: day and month in the locale's order.** In a locale that writes the year first
      (`ja`, `ko`, `hu`), a text with the year last is not a date: nothing says which of the two
      orders was meant.
    - With a month name: the other two numbers are the day and the year.
-   - Two numbers and no month name (no year), or one or three digits as a year: not a date.
+   - Two numbers and no month name (no year): not a date.
 6. **A two-digit year** is the year within 80 years before and 19 years after today (ICU's
-   default window, one year shorter ahead). When `min` or `max` exclude that year and allow the one a century away, it is that
-   one: with `max={today}`, a date of birth, `30` is 1930. Today is 18.6's (the prop, else the
-   browser's; a commit happens in the browser).
+   default window, one year shorter ahead). When that year is after `max`, it is the one a century
+   before: with `max={today}`, a date of birth, `30` is 1930. `min` never moves it: `15/12/26` typed
+   in January 2027 with `min={today}` is December 2026, and the error of `min` says so. Today is 18.6's
+   (the prop, else the browser's; a commit happens in the browser). **An uncommitted draft has no
+   two-digit year** (field-form.md 7.6): for the form it is not a date yet.
 7. **The three numbers must be a date** (`Temporal.PlainDate.from` with `overflow: "reject"`).
    31 February is not a date and is not moved to the 28th. A month of 13 is not a date and the
-   two numbers are not swapped. A date that the hidden input cannot hold (the year 0) is not a
-   date either: it could not be posted.
+   two numbers are not swapped.
 
-What the prototype returned (Node 26, today 2027-01-01):
+So the years 1000 to 9999 can be typed. A value outside them can be shown, and its own text is
+refused once it is edited.
+
+**The test of these rules** (`read-date-slips.test.ts`) turns the question round: for random texts in
+11 locales, with and without slips (a digit too many, too few, doubled or swapped, another separator), the
+day that comes back is one the text is a way to write, or the text is refused.
+
+What it returns (Node 26, today 2027-01-01; `read-date.test.ts`):
 
 | Typed | `en-US` | `en-GB` | `ja-JP` |
 | --- | --- | --- | --- |
@@ -164,6 +181,8 @@ What the prototype returned (Node 26, today 2027-01-01):
 | `5 septembre 2026` | not a date | not a date | not a date |
 | `٥/٩/٢٠٢٦` | 9 May 2026 | 5 Sep 2026 | not a date |
 | `9/5`, `tomorrow` | not a date | not a date | not a date |
+| `5/9/20266`, `5/9/206`, `5/9/0206`, `Fri 5 Sep 2026` | not a date | not a date | not a date |
+| `20050312` | 12 Mar 2005 | 12 Mar 2005 | 12 Mar 2005 |
 
 **The ambiguous date** is the first row: the same text is two different days in two locales,
 and no reading can know better than the locale. What the library does about it is section 6:
@@ -232,7 +251,8 @@ the format is shown before the user types, and the day that was understood is sh
 - **Inside a Field**: as NumberField 7 (`validityElement` is the hidden input; the visible one
   is the control and the focus target).
 - **Visible input defaults**, each replaced by the consumer's prop: `autocomplete="off"`,
-  `autocorrect="off"`, `spellcheck="false"`. No `inputmode`: a numeric keypad may have no
+  `autocorrect="off"`, `spellcheck="false"`, and `aria-required` from `required`, which is on the hidden
+  input and so not exposed. No `inputmode`: a numeric keypad may have no
   separator key (research 8). An application that sets `inputMode="numeric"` still gets dates
   from digits alone (section 4 rule 4).
 - **Attributes**: `data-pending` and `data-unsaved` on Root and Input, `data-invalid` from a
@@ -240,6 +260,13 @@ the format is shown before the user types, and the day that was understood is sh
 - **No `<ViewTransition>`**; types `fsui-date-field` for a consumer's own boundary.
 
 ## 8. Server rendering and before hydration
+
+**The visible input has `data-locale`**, the resolved locale that its text was written in
+(`suppressHydrationWarning`, so the server's stays for the mount, which then writes the client's).
+Text that was typed before hydration is read in that locale, and a draft that is still being typed
+then is, until its commit (field-form.md 7.6). Without the attribute, or with a locale that
+`Intl` does not know, the text stays as an unsaved draft with the message of section 5, and no
+commit reads it until the user edits it.
 
 The server HTML has the formatted text (18.5), the Format and Value texts and the hidden input
 with the ISO date. Before hydration typing works and a submission posts the default date; at
@@ -260,7 +287,7 @@ locale than the browser does: react-dom writes the client's text into an untouch
 
 Needs a device or a person:
 
-- Locales beyond the 62 that were read back (section 1).
+- Locales beyond the 73 that were read back (section 1).
 - Phones: the keyboard with and without `inputMode="numeric"`, autofill of `bday`.
 - A screen reader: the description, the announcement after a commit, the error.
 - Safari itself: the browser tests run Playwright's WebKit, which has its own locale data, where

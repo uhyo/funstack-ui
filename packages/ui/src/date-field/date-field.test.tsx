@@ -41,8 +41,12 @@ const SHOWN = "01/10/2027";
 const root = () => screen.getByTestId("root");
 const posted = () => new FormData(screen.getByTestId<HTMLFormElement>("form")).getAll("due");
 
+/** In the focused field: a text that arrives without the focus is committed at once. */
 function typeText(text: string): void {
-  act(() => void fireEvent.change(field(), { target: { value: text } }));
+  act(() => {
+    field().focus();
+    fireEvent.input(field(), { target: { value: text } });
+  });
 }
 function blur(): void {
   act(() => void fireEvent.blur(field()));
@@ -130,6 +134,9 @@ describe.runIf(hasTemporal)("DateField", () => {
       render(<Harness required min="2026-01-01" max="2027-12-31" />);
       const input = screen.getByRole("textbox", { name: "Due" }) as HTMLInputElement;
       expect(input.type).toBe("text");
+      // The `required` of the hidden input is not in the accessibility tree.
+      expect(input).toBeRequired();
+      expect(input).toHaveAttribute("aria-required", "true");
       expect(input.value).toBe(SHOWN);
       expect(input).not.toHaveAttribute("name");
       expect(input).not.toHaveAttribute("placeholder");
@@ -276,7 +283,7 @@ describe.runIf(hasTemporal)("DateField", () => {
       render(<Harness mode={mode} action={action} />);
       for (const text of ["1", "1/1", "1/15", "1/15/27"]) typeText(text);
       expect(action).not.toHaveBeenCalled();
-      expect(hidden().value).toBe(DAY);
+      expectSaved("1/15/27", "");
       blur();
       await flushMicrotasks();
       expect(action).toHaveBeenCalledTimes(1);
@@ -367,6 +374,17 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(key("Escape").defaultPrevented).toBe(false);
     });
 
+    it("`min` does not move a two-digit year into the next century", async () => {
+      silenceWarnings();
+      const action = vi.fn<Fn>();
+      render(<Harness mode={mode} action={action} min="2027-01-01" />);
+      enter("12/15/26");
+      await flushMicrotasks();
+      expect(action).not.toHaveBeenCalled();
+      expectUnsaved("12/15/26", "2026-12-15");
+      expect(hidden().validity.rangeUnderflow).toBe(true);
+    });
+
     it("a date outside min and max: nothing requested, its text stays, the native constraint", async () => {
       const action = vi.fn<Fn>();
       silenceWarnings();
@@ -443,9 +461,9 @@ describe.runIf(hasTemporal)("DateField", () => {
         await flushMicrotasks(3);
         expect(action.mock.calls.map(([next]) => next)).toEqual(["2027-01-15", "2027-01-15"]);
         expectUnsaved("01/15/2027", "2027-01-15");
-        // An edit makes it an ordinary draft; the form holds the saved day meanwhile.
+        // An edit makes it an ordinary draft, which the form holds.
         typeText("01/16/2027");
-        expectUnsaved("01/16/2027", DAY);
+        expectUnsaved("01/16/2027", "2027-01-16");
         key("Escape");
         expectSaved(SHOWN, DAY);
       },
@@ -467,7 +485,7 @@ describe.runIf(hasTemporal)("DateField", () => {
       typeText("1/16/2027");
       await act(async () => save.resolve());
       await flushMicrotasks(3);
-      expectSaved("1/16/2027", DAY);
+      expectSaved("1/16/2027", "2027-01-16");
     });
 
     it("a form reset drops a text that is not a date", async () => {
@@ -500,11 +518,122 @@ describe.runIf(hasTemporal)("DateField", () => {
     expectUnsaved("1/15/0000", "");
   });
 
-  it("a year beyond 9999 is posted as the input writes it", async () => {
-    render(<Harness format={{ dateStyle: "long" }} />);
-    enter("1/15/12027");
-    await flushMicrotasks();
+  it("a year beyond 9999 can be a value, and is posted as the input writes it; not typed", async () => {
+    silenceWarnings();
+    render(<Harness initial="+012027-01-15" />);
     expect(posted()).toEqual(["12027-01-15"]);
+    enter(`${field().value} `);
+    expectUnsaved("01/15/12027 ", "");
+  });
+
+  // field-form.md 7.6.
+  describe("the form posts what the field shows, or is refused", () => {
+    const form = () => screen.getByTestId<HTMLFormElement>("form");
+    /** What a submission posts now, or `refused`. */
+    async function submitted(): Promise<string> {
+      let sent = "refused";
+      const onSubmit = (event: SubmitEvent) => {
+        event.preventDefault();
+        sent = String(new FormData(form()).get("due"));
+      };
+      form().addEventListener("submit", onSubmit);
+      await act(async () => form().requestSubmit());
+      form().removeEventListener("submit", onSubmit);
+      await flushMicrotasks(3);
+      return sent;
+    }
+
+    renderBoth("requestSubmit() with the focus in the field", (mode) => {
+      it.each([
+        ["5/9/2026", "2026-05-09"],
+        ["5/9/20", "refused"],
+        ["050926", "refused"],
+        ["31/02/2026", "refused"],
+        ["garbage", "refused"],
+        ["5/9/202", "refused"],
+        ["20260509", "2026-05-09"],
+        ["", ""],
+      ])("%s: %s", async (text, result) => {
+        silenceWarnings();
+        const action = vi.fn<Fn>();
+        render(<Harness mode={mode} action={action} />);
+        typeText(text);
+        expect(await submitted()).toBe(result);
+        // A submission is a commit; one that is refused requests nothing.
+        expect(action.mock.calls.map(([next]) => next ?? "")).toEqual(
+          result === "refused" ? [] : [result],
+        );
+        if (result === "refused") expect(field().value).toBe(text);
+        else expect(field()).not.toHaveAttribute("data-unsaved");
+      });
+    });
+
+    it("required, min and max speak for the text on screen", async () => {
+      render(<Harness required min="2027-01-01" max="2027-12-31" />);
+      typeText("");
+      expect(await submitted()).toBe("refused");
+      typeText("1/1/2026");
+      expect(hidden().validity.rangeUnderflow).toBe(true);
+      expect(await submitted()).toBe("refused");
+      typeText("1/1/2027");
+      expect(await submitted()).toBe("2027-01-01");
+    });
+
+    it("a refused text blocks also after another key", async () => {
+      silenceWarnings();
+      render(<Harness />);
+      enter("garbage");
+      typeText("garbage!");
+      expect(await submitted()).toBe("refused");
+    });
+
+    it("the browser's own Escape, a blur and a reset leave nothing behind", async () => {
+      render(<Harness />);
+      typeText("5/9/20");
+      key("Escape");
+      expect(await submitted()).toBe(DAY);
+      typeText("5/9/20");
+      await act(async () => form().reset());
+      await flushMicrotasks();
+      expect(await submitted()).toBe(DAY);
+    });
+
+    it("a listener of the form that submits at every input finds the day of that input", () => {
+      const sent: string[] = [];
+      render(<Harness />);
+      form().addEventListener("input", () => {
+        sent.push(form().checkValidity() ? String(new FormData(form()).get("due")) : "refused");
+      });
+      for (const text of ["5/9/2", "5/9/20", "5/9/2026", "5/9/20266", "5/9/2026"]) typeText(text);
+      expect(sent).toEqual(["refused", "refused", "2026-05-09", "refused", "2026-05-09"]);
+    });
+
+    it("noValidate: the submission completes a two-digit year, as Enter does", async () => {
+      render(<Harness />);
+      form().noValidate = true;
+      typeText("5/9/26");
+      expect(await submitted()).toBe("2026-05-09");
+    });
+
+    it("a text that arrives without the focus is committed at once, and not announced", async () => {
+      const action = vi.fn<Fn>();
+      const announce = vi.fn(() => "said");
+      render(<Harness action={action} announce={announce} />);
+      act(() => void fireEvent.input(field(), { target: { value: "5/9/26" } }));
+      await flushMicrotasks();
+      expect(action.mock.calls.map(([next]) => next)).toEqual(["2026-05-09"]);
+      expectSaved("05/09/2026", "2026-05-09");
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it("a draft that an action refused is not requested again by a submission", async () => {
+      const action = vi.fn<Fn>((_next, details) => (details.keepDraft(), false));
+      render(<Harness action={action} />);
+      enter("5/9/2026");
+      await flushMicrotasks(3);
+      expect(await submitted()).toBe("2026-05-09");
+      expect(action).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("the format of the field, and its own text read back", async () => {
@@ -612,6 +741,32 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(error()).toBeNull();
       await submit();
       expect(onSubmit.mock.calls[0]![0].get("due")).toBe("2027-02-28");
+    });
+
+    it("a two-digit year blocks without an error, until a submission is refused for it", async () => {
+      const onSubmit = vi.fn();
+      render(<InField onSubmit={onSubmit} />);
+      enter("31/02/2027");
+      expect(error()).not.toBeNull();
+      // Not a date, as for any field: the error stays while it is typed.
+      typeText("1/2");
+      await flushMicrotasks();
+      expect(error()).not.toBeNull();
+      // The commit will read it. An error that goes at the blur would move the button that is pressed.
+      typeText("1/2/27");
+      await flushMicrotasks();
+      expect(error()).toBeNull();
+      expect(field()).toHaveAttribute("aria-invalid", "false");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+      await flushMicrotasks(3);
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(error()).toHaveTextContent("day/month/year");
+      typeText("1/2/28");
+      await flushMicrotasks();
+      expect(error()).toBeNull();
+      blur();
+      await submit();
+      expect(onSubmit.mock.calls[0]![0].get("due")).toBe("2028-02-01");
     });
 
     it("is `badInput` for Field.Error's function, not `customError` or `valueMissing`", async () => {
@@ -811,10 +966,84 @@ describe.runIf(hasTemporal)("DateField", () => {
         },
       });
       expect(action).not.toHaveBeenCalled();
-      expectSaved("1/15/2027", DAY);
+      expectSaved("1/15/2027", "2027-01-15");
       blur();
       await flushMicrotasks();
       expect(action.mock.calls.map(([next]) => next)).toEqual(["2027-01-15"]);
+    });
+
+    describe("typed in the locale of the server, which is not the browser's", () => {
+      const ui = (locale: string, action: Fn) => (
+        <Harness locale={locale} initial="2026-09-05" action={action}>
+          <DateField.Input aria-label="Due" />
+        </Harness>
+      );
+      async function hydrate(typed: string, before: (input: HTMLInputElement) => void = () => {}) {
+        const action = vi.fn<Fn>();
+        const error = silenceErrors();
+        await hydrateFromServer(ui("en-US", action), {
+          client: ui("en-GB", action),
+          mutate: (container) => {
+            const input = container.querySelector("input")!;
+            expect(input.value).toBe("09/05/2026");
+            before(input);
+            input.value = typed;
+          },
+        });
+        expect(error).not.toHaveBeenCalled();
+        return action;
+      }
+      const asked = (action: ReturnType<typeof vi.fn<Fn>>) =>
+        action.mock.calls.map(([next]) => next);
+
+      it("is read with the server's: September, not June", async () => {
+        const action = await hydrate("09/06/2026");
+        expect(asked(action)).toEqual(["2026-09-06"]);
+        expectSaved("06/09/2026", "2026-09-06");
+        expect(field()).toHaveAttribute("data-locale", "en-GB");
+        // From here on the browser's.
+        enter("7/9/2026");
+        await flushMicrotasks();
+        expect(asked(action)).toEqual(["2026-09-06", "2026-09-07"]);
+      });
+
+      it("the text of the server, restored by the browser, is no edit", async () => {
+        const action = await hydrate("09/05/2026");
+        expect(action).not.toHaveBeenCalled();
+        expectSaved("05/09/2026", "2026-09-05");
+      });
+
+      it("still being typed: the rest of it too, until the commit", async () => {
+        const action = await hydrate("09/06/20", (input) => input.focus());
+        expectSaved("09/06/20", "");
+        typeText("09/06/2026");
+        expectSaved("09/06/2026", "2026-09-06");
+        blur();
+        await flushMicrotasks();
+        expect(asked(action)).toEqual(["2026-09-06"]);
+        expectSaved("06/09/2026", "2026-09-06");
+      });
+
+      it.each([null, "xx-YY", "no locale"])(
+        "a locale that is not known (%s): the text stays unsaved; blur and Enter do not read it",
+        async (locale) => {
+          silenceWarnings();
+          const action = await hydrate("09/06/2026", (input) => {
+            if (locale === null) input.removeAttribute("data-locale");
+            else input.setAttribute("data-locale", locale);
+          });
+          expectUnsaved("09/06/2026", "");
+          expect(field().validity.customError).toBe(true);
+          blur();
+          key("Enter");
+          expectUnsaved("09/06/2026", "");
+          expect(action).not.toHaveBeenCalled();
+          typeText("6/9/2026");
+          blur();
+          await flushMicrotasks();
+          expect(asked(action)).toEqual(["2026-09-06"]);
+        },
+      );
     });
 
     it("untouched text of another locale is not read as another day", async () => {

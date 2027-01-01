@@ -24,15 +24,17 @@ export interface DateFieldContextValue {
   readonly min: string | undefined;
   readonly max: string | undefined;
   readonly resetTargetValue: string;
-  /** What the hidden input holds after every commit: a kept draft's day, else the shown one. */
+  /** What the hidden input holds after every commit: the day of a draft, else the shown one. */
   readonly hiddenValue: string | null;
   /** Inside a `Field.Root`: `data-invalid` on the Root and the Input. */
   readonly fieldInvalid: boolean | undefined;
   readonly visibleRef: RefObject<HTMLInputElement | null>;
   readonly hiddenRef: RefObject<HTMLInputElement | null>;
 
-  /** `input` on the visible input: the urgent draft. */
+  /** `input` on the visible input: the urgent draft. Twice for one event does nothing more. */
   readonly typed: (text: string) => void;
+  /** After `typed`: commits a text that arrived while the input does not have the focus. */
+  readonly commitUnfocused: (event: Event) => void;
   /** `byKey`: Enter, which retries a draft kept by `details.keepDraft()`; else a blur. */
   readonly commitDraft: (event: Event, byKey: boolean) => void;
   readonly keyDown: (event: KeyboardEvent) => void;
@@ -40,11 +42,21 @@ export interface DateFieldContextValue {
   readonly syncHidden: (date: string | null) => void;
   /** The message of a draft that is not a date, `""` without one (for the Field). */
   readonly ownMessage: () => string;
+  /** The next commit will read the draft: no error shows for it (for the Field). */
+  readonly isUnfinished: () => boolean;
+  /** `invalid` on the visible input: a submission was refused. */
+  readonly refuse: () => void;
   /** Called by the Format from a layout effect with its text; returns the unregistration. */
   readonly registerFormat: (text: string) => () => void;
   /** Called by the Input from its mount layout effect (late mount reconciliation). */
   readonly onItemMounted: () => void;
 }
+
+/**
+ * On the visible input: the locale its text was written in. At hydration it is the server's, which
+ * a text typed before is read with (field-form.md 7.6).
+ */
+export const LOCALE_ATTRIBUTE = "data-locale";
 
 export const DateFieldContext = createContext<DateFieldContextValue | null>(null);
 

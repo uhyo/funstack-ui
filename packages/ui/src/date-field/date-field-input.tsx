@@ -9,6 +9,7 @@ import type {
   Ref,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { resolvedLocale } from "../internal/date/format-date.js";
 import { mergeTokenLists } from "../internal/merge-props.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
@@ -22,7 +23,7 @@ import { useInlineStyle } from "../internal/use-inline-style.js";
 import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { DateFieldState } from "./date-field-root.js";
-import { useDateFieldContext } from "./date-field-context.js";
+import { LOCALE_ATTRIBUTE, useDateFieldContext } from "./date-field-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -75,7 +76,7 @@ const TEXT_TYPES = ["text", "search", "tel"];
  *
  * Owned keys on the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`,
  * `onKeyDown`, `onBlur`, `aria-invalid` (Field) and `aria-describedby` (the Format's id and the
- * Field's, token-merged), `data-pending`, `data-unsaved`, `data-disabled`, `data-invalid`. Defaults the consumer's own
+ * Field's, token-merged), `data-locale`, `data-pending`, `data-unsaved`, `data-disabled`, `data-invalid`. Defaults the consumer's own
  * prop replaces: `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}`.
  *
  * @see https://ui.funstack.work/components/date-field
@@ -88,7 +89,8 @@ export function DateFieldInput({
   ...rest
 }: DateFieldInputProps) {
   const ctx = useDateFieldContext("DateField.Input");
-  const { state, visibleRef, hiddenRef, syncHidden, ownMessage, onItemMounted } = ctx;
+  const { state, visibleRef, hiddenRef, typed, refuse, syncHidden, onItemMounted } = ctx;
+  const { ownMessage, isUnfinished } = ctx;
 
   // --- The Field contract (field-form.md 7.1): the visible input registers, the hidden one validates.
   const validityElement = useCallback(() => hiddenRef.current, [hiddenRef]);
@@ -101,6 +103,7 @@ export function DateFieldInput({
     component: "DateField.Input",
     validityElement,
     ownMessage,
+    isUnfinished,
   });
 
   const restName = (rest as { name?: unknown }).name;
@@ -125,12 +128,20 @@ export function DateFieldInput({
   const libraryRef = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
-      visibleRef.current = element as HTMLInputElement;
+      const visible = element as HTMLInputElement;
+      visibleRef.current = visible;
+      // Before every listener of the form, and React's: one that submits must find the hidden input
+      // right (field-form.md 7.6).
+      const onInput = () => typed(visible.value);
+      visible.addEventListener("input", onInput, true);
+      visible.addEventListener("invalid", refuse, true);
       return () => {
+        visible.removeEventListener("input", onInput, true);
+        visible.removeEventListener("invalid", refuse, true);
         if (visibleRef.current === element) visibleRef.current = null;
       };
     },
-    [checkElement, visibleRef],
+    [checkElement, refuse, typed, visibleRef],
   );
   // Development check (conventions 9.5): without a `DateField.Label` the input needs a name,
   // from a `<label for>`, a wrapping `<label>` (a `Field.Label` included), `aria-label` or
@@ -197,11 +208,14 @@ export function DateFieldInput({
     ...(describedBy === "" ? {} : { "aria-describedby": describedBy }),
     id: ctx.inputId,
     type,
+    [LOCALE_ATTRIBUTE]: resolvedLocale(ctx.locale),
+    suppressHydrationWarning: true,
     value: state.text,
     disabled: state.disabled,
     readOnly: state.readOnly,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      ctx.typed(event.currentTarget.value);
+      typed(event.currentTarget.value);
+      ctx.commitUnfocused(event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       ctx.keyDown(event.nativeEvent);
@@ -227,6 +241,8 @@ export function DateFieldInput({
       autoComplete: "off",
       autoCorrect: "off",
       spellCheck: false,
+      // The `required` of the hidden input is not in the accessibility tree.
+      "aria-required": state.required || undefined,
       ...rest,
     },
     libraryProps,

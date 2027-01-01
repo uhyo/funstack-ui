@@ -79,16 +79,81 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     expect(read("1/2/30", "en-GB")).toBe("2030-02-01");
   });
 
-  it("min and max move a two-digit year by a century when only that one is allowed", () => {
+  it("a two-digit year after `max` is a century earlier; nothing moves it forward", () => {
     expect(read("1/2/30", "en-GB", { max: "2027-01-01" })).toBe("1930-02-01");
-    expect(read("1/2/47", "en-GB", { min: "2027-01-01" })).toBe("2047-02-01");
-    // None fits: the plain reading, and the limit says why it is invalid.
-    expect(read("1/2/30", "en-GB", { min: "2027-01-01", max: "2028-01-01" })).toBe("2030-02-01");
+    // Last year's number in January, with a `min` of today: the day that was written, and its error.
+    expect(read("15/12/26", "en-GB")).toBe("2026-12-15");
   });
 
-  it("a year of five or six digits", () => {
-    expect(read("5/9/12026", "en-GB")).toBe("+012026-09-05");
-    expect(read("5/9/999999", "en-GB")).toBe(undefined);
+  it("`whole`: a two-digit year is not a date yet", () => {
+    for (const text of ["5/9/20", "050926", "5 Sep 26", "26年9月5日"]) {
+      expect(read(text, "en-GB")).not.toBe(undefined);
+      expect(read(text, "en-GB", { whole: true })).toBe(undefined);
+    }
+    expect(read("5/9/2026", "en-GB", { whole: true })).toBe(SEP);
+    expect(read("", "en-GB", { whole: true })).toBe(null);
+  });
+
+  it.each([
+    // Eight digits that are a date with the year first are that date, in every locale.
+    ["20050312", "en-GB", "2005-03-12"],
+    ["20050312", "fr-FR", "2005-03-12"],
+    ["20110304", "de-DE", "2011-03-04"],
+    ["12032005", "fr-FR", "2005-03-12"],
+    // A year has four digits, or two.
+    ["5/9/20266", "en-GB", NO],
+    ["5/9/0206", "en-GB", NO],
+    ["5/9/206", "en-GB", NO],
+    ["5/9/202026", "en-GB", NO],
+    ["5/9/2", "en-GB", NO],
+    ["055/9/2026", "en-GB", NO],
+    ["2005031", "en-GB", NO],
+    ["200503122", "en-GB", NO],
+    ["020050312", "en-GB", NO],
+    // Ordinals: on the day only.
+    ["5th September 2026", "en-GB", SEP],
+    ["September 5th, 2026", "en-US", SEP],
+    ["1st 9 2026", "en-GB", "2026-09-01"],
+    ["1er mars 2027", "fr-FR", "2027-03-01"],
+    ["5/9th/2026", "en-GB", NO],
+    ["5 September 2026th", "en-GB", NO],
+    ["5 th September 2026", "en-GB", NO],
+    ["5xyzw September 2026", "en-GB", NO],
+    ["5th9th2026", "en-GB", NO],
+    // A weekday, and the wrong one.
+    ["Tues 8 Sep 2026", "en-GB", "2026-09-08"],
+    ["Sat 5 Sep 2026", "en-GB", SEP],
+    ["Fri 5 Sep 2026", "en-GB", NO],
+    ["Saturday 5/9/2026", "en-GB", SEP],
+    ["Friday 5/9/2026", "en-GB", NO],
+    ["Sat Sat 5 Sep 2026", "en-GB", SEP],
+    ["Sat Sun 5 Sep 2026", "en-GB", NO],
+    ["2026年9月5日(土)", "ja-JP", SEP],
+    ["2026年9月5日土曜日", "ja-JP", SEP],
+    ["2026年9月5日(金)", "ja-JP", NO],
+    ["mar 28/4/2026", "es-ES", "2026-04-28"],
+    ["mar 3 mar 2026", "es-ES", "2026-03-03"],
+    ["mar 4 mar 2026", "es-ES", NO],
+    ["segunda 7 set 2026", "pt-BR", "2026-09-07"],
+    ["segunda 8 set 2026", "pt-BR", NO],
+    // Names that are equal without their accents, or a month and a weekday both.
+    ["št 5. 2. 2026", "sk-SK", "2026-02-05"],
+    ["st 5. 8. 2026", "sk-SK", "2026-08-05"],
+    ["pi 5. 8. 2026", "sk-SK", NO],
+    ["sht, 27 mar 2027", "sq-AL", "2027-03-27"],
+    // An era that has the short name of a weekday in it: that is no weekday.
+    ["5 กันยายน ค.ศ. 2026", "th-TH", SEP],
+    // Names without their accents, and the language's own beside the region's.
+    ["5 fevrier 2026", "fr-FR", "2026-02-05"],
+    ["5 aout 2026", "fr-FR", "2026-08-05"],
+    ["5 AOÛT 2026", "fr-FR", "2026-08-05"],
+    ["1. Maerz 2026", "de-DE", "2026-03-01"],
+    ["1. Marz 2026", "de-DE", "2026-03-01"],
+    ["1. Januar 2026", "de-AT", "2026-01-01"],
+    ["1. Jänner 2026", "de-AT", "2026-01-01"],
+    ["1. Jänner 2026", "de-DE", NO],
+  ] as const)("%s in %s", (text, locale, day) => {
+    expect(read(text, locale)).toBe(day);
   });
 
   it("reads every text it shows, with Node's data", () => {

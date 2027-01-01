@@ -19,13 +19,20 @@ import {
 } from "../internal/date/calendar-date.js";
 import { dateInputValue } from "../internal/date/date-input-value.js";
 import type { DateLike } from "../internal/date/date-like.js";
-import { formatDate, formatPattern, resolvedLocale } from "../internal/date/format-date.js";
+import {
+  formatDate,
+  formatPattern,
+  isKnownLocale,
+  resolvedLocale,
+} from "../internal/date/format-date.js";
 import { isReadable, NUMERIC_DATE, readDate } from "../internal/date/read-date.js";
 import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
+import { focusHasLeft } from "../internal/focus-leave.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
@@ -45,7 +52,7 @@ import { useLocaleWarning } from "../internal/use-locale-warning.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { DateFieldContext } from "./date-field-context.js";
+import { DateFieldContext, LOCALE_ATTRIBUTE } from "./date-field-context.js";
 import type { DateFieldContextValue } from "./date-field-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -212,6 +219,17 @@ interface KeptDraft {
   readonly value: string | null;
   /** The reason of the commit that left it. */
   readonly reason: ChangeReason;
+  /** `"unread"`: the locale it was typed in is not known, so no commit reads it; an edit ends this. */
+  readonly isLost?: boolean;
+}
+
+/** An open draft that no commit has seen: its day without a guess. */
+interface Typing {
+  /** `null` for an empty text, and for one that is not a date (yet). */
+  readonly value: string | null;
+  readonly isRead: boolean;
+  /** Not read yet, but the commit will read it: a two-digit year. */
+  readonly isUnfinished: boolean;
 }
 
 function parseLimit(value: DateLike | undefined, prop: string): string | null {
@@ -350,6 +368,12 @@ export function DateFieldRoot({
     [objects, optimistic, text, unsaved, pending, disabled, readOnly, required, invalid],
   );
 
+  /** What an uncommitted draft says so far: the form posts it, or is refused (field-form.md 7.6). */
+  const [typing, setTyping] = useState<Typing | null>(null);
+  const typingRef = useRef<Typing | null>(null);
+  /** The locale the open draft was begun in, when the server wrote the field in another one. */
+  const draftLocale = useRef<string | null>(null);
+
   const latest = useLatest({
     optimistic,
     committed,
@@ -385,9 +409,17 @@ export function DateFieldRoot({
   const ownMessage = useCallback((): string => {
     const visible = visibleRef.current;
     const { readOnly: ro, locale: l, format: f } = latest.current;
-    if (keptRef.current?.kind !== "unread" || ro || visible === null) return "";
+    const isUnread = keptRef.current?.kind === "unread" || typingRef.current?.isRead === false;
+    if (!isUnread || ro || visible === null) return "";
     return formatMessage(visible.ownerDocument, formatText.current ?? formatPattern(l, f));
   }, [latest]);
+
+  const isUnfinished = useCallback(() => typingRef.current?.isUnfinished === true, []);
+  /** A submission was refused: from now on the error of an unfinished text shows, until an edit. */
+  const refuse = useCallback(() => {
+    if (typingRef.current !== null)
+      typingRef.current = { ...typingRef.current, isUnfinished: false };
+  }, []);
 
   /** What this field wrote into the hidden input's custom validity (the Field owns the rest). */
   const writtenMessage = useRef("");
@@ -433,35 +465,76 @@ export function DateFieldRoot({
     setKept(next);
   }, []);
 
-  /** An edit: a kept draft is an ordinary one again, and stays unsaved (conventions 3.3.1). */
-  const typed = useCallback(
-    (next: string) => {
-      draftRef.current = next;
-      setDraft(next);
-      setKeptDraft(null);
-      showRefusal(undefined);
-    },
-    [setKeptDraft, showRefusal],
-  );
+  const setTypingDay = useCallback((next: Typing | null) => {
+    typingRef.current = next;
+    setTyping(next);
+  }, []);
   const clearDraft = useCallback(() => {
+    draftLocale.current = null;
+    setTypingDay(null);
     markUnsaved(false);
     showRefusal(undefined);
     setKeptDraft(null);
     draftRef.current = null;
     setDraft(null);
-  }, [markUnsaved, setKeptDraft, showRefusal]);
+  }, [markUnsaved, setKeptDraft, setTypingDay, showRefusal]);
 
   /** The text stays as it is and nothing is requested. */
   const keep = useCallback(
     (open: string, token: KeptDraft) => {
       draftRef.current = open;
       setDraft(open);
+      setTypingDay(null);
       setKeptDraft(token);
       showRefusal(undefined);
       markUnsaved(true);
       syncHidden(token.value);
     },
-    [markUnsaved, setKeptDraft, showRefusal, syncHidden],
+    [markUnsaved, setKeptDraft, setTypingDay, showRefusal, syncHidden],
+  );
+
+  /**
+   * `undefined` also for a day that the hidden input cannot hold, so it would not be posted.
+   * `whole`: nothing is completed by a guess (a two-digit year).
+   */
+  const read = useCallback(
+    (open: string, whole = false): string | null | undefined => {
+      const { locale: l, format: f, max: hi, today: day } = latest.current;
+      const next = readDate(open, {
+        locale: draftLocale.current ?? l,
+        format: f,
+        today: day ?? systemToday(),
+        max: hi,
+        whole,
+      });
+      return typeof next === "string" && dateInputValue(next) === "" ? undefined : next;
+    },
+    [latest],
+  );
+
+  /**
+   * An edit, in the `input` event itself: the hidden input has the day of the text when the event
+   * reaches a form that submits from it. A kept draft is an ordinary one again, and stays unsaved
+   * (conventions 3.3.1).
+   */
+  const typed = useCallback(
+    (next: string) => {
+      const { optimistic: shown, disabled: off, readOnly: ro, textOf: toText } = latest.current;
+      if (off || ro || draftRef.current === next) return;
+      const day = draftLocale.current === null && next === toText(shown) ? shown : read(next, true);
+      draftRef.current = next;
+      setDraft(next);
+      setKeptDraft(null);
+      const isRead = day !== undefined;
+      setTypingDay({
+        value: day ?? null,
+        isRead,
+        isUnfinished: !isRead && read(next) !== undefined,
+      });
+      showRefusal(undefined);
+      syncHidden(day ?? null);
+    },
+    [latest, read, setKeptDraft, setTypingDay, showRefusal, syncHidden],
   );
 
   // --- The commit (design 3) --------------------------------------------------------------------
@@ -505,22 +578,6 @@ export function DateFieldRoot({
     [dispatch, latest, objects, reportRefusal],
   );
 
-  /** `undefined` also for a day that the hidden input cannot hold, so it would not be posted. */
-  const read = useCallback(
-    (open: string): string | null | undefined => {
-      const { locale: l, format: f, min: lo, max: hi, today: day } = latest.current;
-      const next = readDate(open, {
-        locale: l,
-        format: f,
-        today: day ?? systemToday(),
-        min: lo,
-        max: hi,
-      });
-      return typeof next === "string" && dateInputValue(next) === "" ? undefined : next;
-    },
-    [latest],
-  );
-
   const say = useCallback(
     (next: string) => {
       const visible = visibleRef.current;
@@ -547,7 +604,7 @@ export function DateFieldRoot({
       const open = draftRef.current;
       if (open === null) return;
       const { optimistic: shown, disabled: off, readOnly: ro, textOf: toText } = latest.current;
-      if (off || ro || open === toText(shown)) {
+      if (off || ro || (draftLocale.current === null && open === toText(shown))) {
         clearDraft();
         syncHidden(shown);
         return;
@@ -556,7 +613,8 @@ export function DateFieldRoot({
       // day (conventions 2.4.2 item 7).
       const refused = keptRef.current?.kind === "refused" ? keptRef.current : null;
       if (refused !== null && !byKey) return;
-      const next = refused === null ? read(open) : refused.value;
+      const isLost = keptRef.current?.kind === "unread" && keptRef.current.isLost === true;
+      const next = refused !== null ? refused.value : isLost ? undefined : read(open);
       if (next === shown) {
         clearDraft();
         syncHidden(shown);
@@ -565,6 +623,7 @@ export function DateFieldRoot({
       if (next !== undefined) {
         // The hidden input is written first: its validity is the field's (field-form.md 7.5).
         keptRef.current = null;
+        typingRef.current = null;
         syncHidden(next);
       }
       if (next === undefined || !nextValidity.native(hiddenRef.current)) {
@@ -572,6 +631,7 @@ export function DateFieldRoot({
           kind: next === undefined ? "unread" : "invalid",
           value: next ?? null,
           reason: "activate",
+          isLost,
         });
         showCommitError?.(byKey && (event as KeyboardEvent));
         adviseRefusal(visibleRef.current, rendersState);
@@ -579,7 +639,8 @@ export function DateFieldRoot({
       }
       clearDraft();
       save(next, event, "activate");
-      if (next !== null) say(next);
+      // Autofill and scripts fill a field that the user is not in.
+      if (next !== null && event.type !== "input") say(next);
     },
     [
       adviseRefusal,
@@ -595,6 +656,22 @@ export function DateFieldRoot({
       syncHidden,
     ],
   );
+
+  /** Text that arrives without the focus (autofill, a script): no blur will follow. */
+  const commitUnfocused = useCallback(
+    (event: Event) => {
+      const visible = visibleRef.current;
+      if (visible !== null && focusHasLeft(visible, (node) => node === visible)) {
+        commitDraft(event, false);
+      }
+    },
+    [commitDraft],
+  );
+
+  // A submission is a commit. Only of a draft that no commit has seen: a kept one is as it was.
+  useFormOwnerEvent(hiddenRef, "submit", (event) => {
+    if (keptRef.current === null) commitDraft(event, false);
+  });
 
   // A kept invalid day that became valid with no edit (conventions 3.3.1 rule 6). The day, not the
   // text: a new `locale` would read another one in it.
@@ -666,13 +743,24 @@ export function DateFieldRoot({
       const current = latest.current.optimistic;
       if (visible === null) return current;
       const open = visible.value;
+      // The user saw, and typed, the format of the locale that the server wrote.
+      const own = resolvedLocale(locale);
+      const written = visible.getAttribute(LOCALE_ATTRIBUTE);
+      visible.setAttribute(LOCALE_ATTRIBUTE, own);
       if (open === textOf(current)) return current;
+      const isKnown = isKnownLocale(written);
+      if (isKnown && written !== own) draftLocale.current = written;
+      if (!isKnown && !readOnly && !disabled) {
+        keep(open, { kind: "unread", value: null, reason: "platform", isLost: true });
+        return current;
+      }
       // Still being typed: the user's blur or Enter commits it.
-      if (visible.ownerDocument.activeElement === visible && !readOnly) {
+      if (!focusHasLeft(visible, (node) => node === visible) && !readOnly) {
         typed(open);
         return current;
       }
       const next = read(open);
+      draftLocale.current = null;
       if (next === undefined && !readOnly && !disabled) {
         keep(open, { kind: "unread", value: null, reason: "platform" });
         return current;
@@ -736,7 +824,7 @@ export function DateFieldRoot({
   const minValue = min === null ? undefined : dateInputValue(min);
   const maxValue = max === null ? undefined : dateInputValue(max);
   const formatId = `${id}-format`;
-  const hiddenValue = kept === null ? optimistic : kept.value;
+  const hiddenValue = kept !== null ? kept.value : typing !== null ? typing.value : optimistic;
   const context = useMemo<DateFieldContextValue>(
     () => ({
       state,
@@ -757,10 +845,13 @@ export function DateFieldRoot({
       visibleRef,
       hiddenRef,
       typed,
+      commitUnfocused,
       commitDraft,
       keyDown,
       syncHidden,
       ownMessage,
+      isUnfinished,
+      refuse,
       registerFormat,
       onItemMounted,
     }),
@@ -781,10 +872,13 @@ export function DateFieldRoot({
       hiddenValue,
       fieldInvalid,
       typed,
+      commitUnfocused,
       commitDraft,
       keyDown,
       syncHidden,
       ownMessage,
+      isUnfinished,
+      refuse,
       registerFormat,
       onItemMounted,
     ],
