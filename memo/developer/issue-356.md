@@ -43,3 +43,15 @@ Branch `dev/356`, 2027-01-01. Code: `packages/ui/src/calendar/`, `packages/ui/sr
 - The Calendar is not a `Field` control and has no `required`; the design says nothing about it.
 - The server HTML of a first month that loads has busy days, but no `aria-busy` on the Grid until the
   hydration (the Grid is rendered before its rows).
+
+## DateField
+
+- `read-date.ts` knows a locale only from `Intl`: the order of the numbers from the field's own numeric
+  format, the names from a week and a year of samples. A word can be a weekday and a month in the same
+  language (Spanish `mar`), so a name has both roles and the rest of the text decides.
+- The parser was run over 62 locales and 7 formats in Node and the three engines without a failure. The
+  repo keeps 21 locales (`read-date-round-trip.ts`). The first read of a locale costs 3 to 7 ms.
+- "Not a date" is a custom validity with the browser's `pattern` message. `Field` overwrites that slot
+  for `validate` and server messages, hence `ownMessage` in the Field contract (`field-form.md` 7.1).
+- Firefox's validation bubble takes the next click; a browser test must cancel `invalid` before it clicks.
+- Not checked: a phone's keyboard, a screen reader, the real Safari.

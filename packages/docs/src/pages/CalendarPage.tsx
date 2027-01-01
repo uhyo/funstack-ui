@@ -30,11 +30,11 @@ export function CalendarPage() {
         <CalendarDueDate />
       </Example>
 
-      <Callout title="Calendar or a native date input">
+      <Callout title="Calendar, DateField or a native date input">
         <p>
           A Calendar is always visible in the page. For a date that the user knows, such as a date
-          of birth, typing is faster. Use <code>{'<input type="date">'}</code>, which also works
-          without JavaScript.
+          of birth, typing is faster: use a <a href="/components/date-field">DateField</a>. A native{" "}
+          <code>{'<input type="date">'}</code> also works without JavaScript.
         </p>
       </Callout>
 
@@ -285,7 +285,7 @@ export function CalendarPage() {
           "`role`, `aria-labelledby` (the Heading's id, merged with yours), `data-pending`, `data-disabled`, `data-readonly`."
         }
         note={
-          "The value is not read from an enclosing `Field.Root`, and there is no `required`. Check a missing day in your form's action."
+          "The value is not read from an enclosing `Field.Root`, and there is no `required`. Check a missing day in your form's action, or use a [DateField](/components/date-field#forms), which has both."
         }
       />
 
@@ -619,8 +619,8 @@ export function CalendarPage() {
           <strong>Ranges of days, and several days.</strong> Ranges are planned.
         </li>
         <li>
-          <strong>A text field and a popup.</strong> A date field and a date picker are planned.
-          Until then, you can put a Calendar in a <a href="/components/popover">Popover</a>.
+          <strong>A popup.</strong> A date picker is planned. Until then, you can put a Calendar in
+          a <a href="/components/popover">Popover</a>.
         </li>
         <li>
           <strong>Several months side by side</strong>, and the days of the neighbouring months.

@@ -55,6 +55,10 @@ export function RoadmapPage() {
           one. It is the first component that needs <a href="/concepts/dates">Temporal</a>: a server
           that renders it must run Node 26 or a polyfill.
         </li>
+        <li>
+          <a href="/components/date-field">DateField</a>, a text field that reads a date as the user
+          types it. It needs <code>Temporal</code> too.
+        </li>
       </ul>
       <p>
         <strong>Failed actions</strong>
@@ -247,8 +251,9 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        Ranges in the <a href="/components/calendar">Calendar</a>, a date field and a date picker.
-        After them, more components, toward a full set. Ideas and bug reports are welcome as{" "}
+        A date picker, and ranges in the <a href="/components/calendar">Calendar</a> and the{" "}
+        <a href="/components/date-field">DateField</a>. After them, more components, toward a full
+        set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.
       </p>
     </DocPage>
