@@ -35,6 +35,7 @@ import type {
   StateValue,
 } from "../internal/types.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
+import { isAttempt } from "../internal/form/submission-attempt.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -528,11 +529,14 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   }, [readOnly]);
   const isUnfinished = useCallback(() => typingRef.current?.isUnfinished === true, []);
   /** A submission was refused: from now on the error of an unfinished text shows, until an edit. */
+  const inField = fieldContext !== null;
   const refuse = useCallback(() => {
-    if (typingRef.current !== null) {
-      typingRef.current = { ...typingRef.current, isUnfinished: false };
-    }
-  }, []);
+    const typing = typingRef.current;
+    const visible = visibleRef.current;
+    if (!inField || typing?.isUnfinished !== true || visible === null) return;
+    // Not for a script's check, which can come while the user types (field-form.md 2.5).
+    if (isAttempt(visible)) typingRef.current = { ...typing, isUnfinished: false };
+  }, [inField]);
 
   /** What this field wrote into the hidden input's custom validity (the Field owns the rest). */
   const writtenMessage = useRef("");
@@ -680,7 +684,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   // A step, a key and a typed commit fire no `input` / `change` on the element the Field hears
   // for the value (the hidden input is written by script): tell it at the commit (design 7.2).
   // A kept draft writes the hidden input with no committed value either (conventions 3.3.1).
-  useFieldValueChange(kept ?? optimistic, takeEdit);
+  useFieldValueChange(kept ?? optimistic, takeEdit, { name });
   useFieldValueChange(reverts);
 
   const latest = useLatest({

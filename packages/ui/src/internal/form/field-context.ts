@@ -52,15 +52,16 @@ export interface FieldControlRegistration {
   readonly validityElement?: (() => ValidatableElement | null) | undefined;
   /**
    * A constraint of the control's own that no native one expresses (DateField: a text that is not a
-   * date): its message, `""` while it is met. The Field owns the custom-validity slot, so it writes
-   * this there, before the message of `validate` (not run then: the control has no value to judge)
-   * and the server's. Read at every refresh.
+   * date; Combobox: a search text that is not the selection): its message, `""` while it is met.
+   * The Field owns the custom-validity slot, so it writes this there, before the message of
+   * `validate` (not run then: the control has no value to judge) and the server's. Read at every
+   * refresh.
    */
   readonly ownMessage?: (() => string) | undefined;
   /**
-   * `true` while the next commit of the control may meet `ownMessage`'s constraint without an edit (a
-   * two-digit year, field-form.md 7.6): it blocks a submission, and no error shows. One that goes
-   * at the blur of a press would move the submit button away from under the pointer.
+   * `true` while the next commit of the control settles the text without an error (a two-digit
+   * year, field-form.md 7.6; a Combobox's search), until a submission was refused for it: it blocks
+   * a submission, and no error shows. One would be about a text that is not wrong.
    */
   readonly isUnfinished?: (() => boolean) | undefined;
 }
@@ -114,7 +115,7 @@ export interface FieldContextValue {
    * other Fields of the `Form.Root` (cross-field rules, server errors that block). `edit`: the user made the change, so a
    * shown server error is dismissed as by an `input` event. Call from a layout effect.
    */
-  readonly notifyChange: (edit: boolean) => void;
+  readonly notifyChange: (edit: ReportedEdit) => void;
   /**
    * The custom half of `details.valid` (design 7.5): takes `validate` and the form's data as they
    * are now, and returns the check: whether `validate` returns no message for that data with
@@ -160,6 +161,12 @@ export function useFieldContext(part: string): FieldContextValue {
   return ctx;
 }
 
+/**
+ * A change that a control tells its Field or Form: not the user's (`false`), or the user's in a control
+ * with or without a `name`. The data of the form does not show an edit in one without.
+ */
+export type ReportedEdit = false | "named" | "unnamed";
+
 /** What a Field registers with its Form (design 3.5). */
 export interface FormFieldRegistration {
   /** The Field's `name`, the key of its server error. */
@@ -202,9 +209,10 @@ export interface FormContextValue {
   readonly submittedData: () => FormData | null;
   /**
    * Refreshes every registered Field except `source` (a change no DOM event carried). `edit`: the
-   * user made it, so no server error blocks the next submission any more (design 3.4).
+   * user made it, so no server error blocks the next submission any more (design 3.4), and a
+   * success does not reset the form (3.2).
    */
-  readonly refreshFields: (source: FormFieldRegistration | null, edit: boolean) => void;
+  readonly refreshFields: (source: FormFieldRegistration | null, edit: ReportedEdit) => void;
   /**
    * Whether `data` differs from what the newest submission sent, or from what the form held when it
    * mounted with errors: they are not about these values (design 3.4).
@@ -226,6 +234,13 @@ export interface FormContextValue {
    * `null`: nothing.
    */
   readonly holdRepeats: (isHeld: (() => boolean) | null) => void;
+  /**
+   * For a `Dialog.Form`: whether its dialog closes for a success of the newest submission, or is
+   * closed already. Then the form is reset even if the user has edited it (design 3.2).
+   * `wasHidden`: the success came while the form was hidden, and is seen at the reveal. `null`: no
+   * dialog.
+   */
+  readonly closesOnSuccess: (closes: ((wasHidden: boolean) => boolean) | null) => void;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

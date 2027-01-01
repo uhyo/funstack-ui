@@ -49,8 +49,8 @@ and a hidden input that follows the optimistic value.
 | 5 | Active option | `aria-activedescendant` on the input, never DOM focus on options (research). The active option is **urgent library state** (it is focus; focus is never a transition anywhere in the library), exposed as `data-active` on the Option, revalidated whenever the mounted options change; ids are derived from the value so an option keeps its id across result sets. Typing, Home, End, Left and Right clear it (APG: visual focus returns to the textbox), so Enter never accepts an option the user has typed past; `autoHighlight` (on by default, except in single mode with `allowCustomValue`) activates the first option for a typed text only once results settle (not stale, not loading; 6.5). |
 | 6 | Open | Always library mode (`usePopoverRoot({ mode: "library" })`, Menu's configuration): no JS-free mode. Open by typing, ArrowDown / ArrowUp, Alt+ArrowDown, the Trigger, optionally a click on the input (`openOnClick`); opened with `showPopover({ source: input })` in the apply effect. Closes: an accepted option (requested in the pick's own event, not after its action, 5.2) and a Trigger click while open (library-owned requests; the Trigger is an invoker of the popup after hydration, so its press is not a light dismiss), Escape, light dismiss and a Clear click while open (browser-owned, notified `"dismiss"`), focus leaving the input and popup (immediate `hidePopover()`, Menu's Tab rule, `"dismiss"`). Keys are judged against `:popover-open`, what the user sees (section 8). A press on the input while open is **not** a close: `source` is no light-dismiss exemption, so the Input captures the pointer to the Popup at `pointerdown` while the listbox is shown. A press on a **foreign invoker** of the popup (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names it) is not focus leaving either: the Popup prevents its primary `mousedown` while shown, the input keeps focus and the click's native toggle closes the listbox as `"activate"`. |
 | 7 | Accepting an option | Enter or click on an option: the input text becomes the option's label **at once** (urgent), the value is dispatched, and **the listbox is asked to close in the same event** (a request on `open`, on its own path: at once when `open` is uncontrolled with no `openChangeAction`). `valueChangeAction` is awaited inside the Root's transition with `data-pending` on the Input, which shows the optimistic text, and on the picked option if the listbox is opened again meanwhile. A rejection, or a controlled parent that does not adopt the value, rolls the text and `data-selected` back; the listbox is already closed (5.2, 5.5). With no `valueChangeAction` on an uncontrolled Root the value is written urgently (conventions 2.3). Tab does **not** accept (manual selection; question 5). |
-| 8 | Free text | `allowCustomValue`: Enter with no active option, or focus leaving, commits the text as the value (`details.custom: true`). Without it the text reverts on focus loss to the committed value's label (React Aria's rule). |
-| 9 | Form | `name` / `form` on Root render `<input type="hidden" name value={optimistic ?? ""}>`; `required` goes on `Combobox.Input` and is native (empty text is `valueMissing`). No `setCustomValidity` (conventions 3.6). Form reset dispatches `"platform"` for both states, with reset targets computed in JS (a hidden input has no reset behaviour, 11.1); a pre-hydration typed text is reconciled at mount for `inputValue`. |
+| 8 | Free text | `allowCustomValue`: Enter with no active option, or focus leaving, commits the text as the value (`details.custom: true`). Without it the text is a search: it reverts on focus loss to the committed value's label (React Aria's rule), and while it is on screen the form is refused (11.1.1). An emptied input is no selection in both modes. |
+| 9 | Form | `name` / `form` on Root render `<input type="hidden" name value={optimistic ?? ""}>`; `required` goes on `Combobox.Input` and is about the selection: empty text is the native `valueMissing`, and a search text is the Combobox's own constraint (11.1.1). The form posts what the field shows, or is refused (`field-form.md` 7.6). Form reset dispatches `"platform"` for both states, with reset targets computed in JS (a hidden input has no reset behaviour, 11.1); a pre-hydration typed text is reconciled at mount for `inputValue`. |
 | 10 | Positioning | Inline `position-area: self-block-end span-self-inline-end; position-try-fallbacks: flip-block; min-width: anchor-size(width)` on Popup (`self-*` logical keywords: the listbox follows the popup's own inherited direction, so a `dir="rtl"` container flips it as a page-level `dir="rtl"` does, 7.2; v1 used the plain `block-end span-inline-end`, which resolves against the root). No `side` / `align`: a listbox goes below or above its input. No `data-side`. `style` overrides. |
 | 11 | Announcements | `ariaNotify()` on the List when results settle (not while stale or loading; the counts are read through refs, 6.4); no live region. **A default English message ships** (`"No results"`, `"1 result"`, `"N results"`; user decision on question 6), overridable through `announce(count, state)` for localisation. The library's first built-in UI string; the convention it sets (built-in strings are English defaults, always overridable) is in conventions 11. |
 | 12 | Pending and state exposure | `data-pending` on Input (value or open in flight), Trigger (open in flight), the optimistic target Option; `data-open` on Input and Trigger; `data-selected`, `data-active`, `data-disabled` on Option; `data-stale` on Popup, List and Input; `aria-busy` on the List while stale or loading; `data-empty` on the List (no options), on the Input (no selection) and on `Chips` (no chips): the one word for "empty" (conventions 4.1). `data-invalid` on the Input inside a Field. Every attribute has its state field. |
@@ -209,7 +209,7 @@ reason given) in exactly these cases, and nowhere else:
 | Typing, cut, paste, IME composition, browser autofill | the input's DOM value | `"activate"` | the `input` event |
 | An option is accepted (Enter, click) | the option's `label` prop, else its `textContent` trimmed, read **at that moment** from the DOM | `"activate"` | the `keydown` / `click` |
 | The accepted option's action rejects, or a controlled parent does not adopt the value, unless the parent set `inputValue` together with the value it committed instead (below) | the text of the committed value (the label cache, 2.3), `""` when the cache has none; nothing when the input already shows that text | `"dismiss"` | `undefined` |
-| Focus leaves with text that is not the selection's label: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
+| Focus leaves with text that is not the selection's label and not empty: unmatched text with `allowCustomValue` off, or, in either mode, the unedited text of a label an Option refreshed since (2.3). An emptied input is not reverted: it clears the selection (5.3) | the committed value's label (cache), or `""` when `value` is `null` | `"dismiss"` | the `focusout` |
 | Escape while the listbox is closed (no open on its way) and the text differs from the committed value's text (section 8) | single: the optimistic selection's label (cache), the committed custom value with `allowCustomValue`, or `""` when `value` is `null`; multiple mode: `""` | `"dismiss"` | the `keydown` |
 | `Clear` | `""` | `"activate"` | the `click` |
 | Form reset | the Input's `defaultValue` (the mirror of `defaultInputValue` / the mount-time `inputValue`, written into the attribute in the `reset` event itself, 11.1) | `"platform"` | the `reset` event |
@@ -890,8 +890,15 @@ With `allowCustomValue`:
 - `Clear` is unchanged.
 
 Without `allowCustomValue`, Enter with no active option does nothing while the listbox is open
-(prevented) and is not handled while closed (the form submits with the selection's hidden
-value); focus leaving reverts the text (2.2).
+(prevented) and is not handled while closed: the key's default runs, and a form is refused for a
+text that is not the selection's (11.1.1). Focus leaving reverts such a text (2.2).
+
+**An emptied input is no selection, with and without `allowCustomValue`.** Focus leaving, or a
+form's submission (11.1.1), with empty text and a non-null value dispatches `null`
+(`reason: "activate"`, `custom: false`), so the keyboard can clear a Combobox that has no
+`Combobox.Clear`. Enter in an open listbox with empty text still does nothing: the user is
+choosing. Escape in a closed one still puts the selection's text back (section 8). Multiple mode
+has no such rule: its text is empty most of the time.
 
 ### 5.4 Closing
 
@@ -1372,7 +1379,7 @@ and is accepted: Enter during an open that has not committed yet submits a form 
 | Enter | open, active option | accept (5.2) | yes |
 | Enter | open, no active option | `allowCustomValue`: commit the text (5.3) and close; else nothing | yes |
 | Enter | on its way with its results, or shown with results on their way; a typed text | waits (6.6); without `autoHighlight`, as open with no active option | yes |
-| Enter | closed | `allowCustomValue`: commit the text if it changed (in `flushSync`, 5.3); the form may submit | no |
+| Enter | closed | `allowCustomValue`: commit the text if it changed (in `flushSync`, 5.3); the form may submit. Without it nothing is handled: a form submits when the text is the selection's or empty (the empty one clears the selection at the `submit` event), and is refused for a search text (11.1.1) | no |
 | Escape | open | **platform**: the auto popover's close watcher closes it; focus stays in the input; a `"dismiss"` fact. The active option is forgotten; the text is kept | no (the platform cancels the close request itself) |
 | Escape | an open requested but not shown yet (intended open, committed closed: the keystroke's own open still rendering, a slow `openChangeAction`) | **the listbox's**, as if it were shown: the coming open is cancelled by a close request (`openChangeAction(false)`, `"activate"`, the `keydown`: nothing was shown, so no dismissal), the text is kept, the key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open; the next Escape follows the closed rows below | yes |
 | Escape | closed, the text differs from the committed value's text | **revert** (conventions 15), one rule for both modes: the text is written back to the committed value's text (single: the optimistic selection's label, the committed custom value with `allowCustomValue`, `""` with no selection; multiple mode: `""`, the search text is cleared and the chips stay), urgently, through `onInputValueChange` with `reason: "dismiss"`; no value is dispatched and the selection stays. With `allowCustomValue` this is not what a blur would do (a blur commits the text): Escape undoes the edit, as in TextField. The key is consumed (`consumeEscape`), so an enclosing Dialog or Popover stays open and the next Escape closes it | yes |
@@ -1549,10 +1556,9 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
   a mirror written in a layout effect does not survive. The algorithm then restores the text
   the browser way. `onReset` dispatches the **computed** text target, never the input's
   `.value` (conventions 3.8 rule 6: a controlled value input's dispatch is never a DOM read).
-- `required` is the Input's native attribute: empty text is `valueMissing`, the browser's
-  localised message appears on submit, `:user-invalid` matches after interaction. "The text must
-  be one of the options" needs no constraint: without `allowCustomValue` the text is always a
-  selection's label or empty when focus is elsewhere. No `setCustomValidity` (conventions 3.6).
+- `required` is the Input's native attribute, and it is about the selection: empty text is
+  `valueMissing`, with the browser's localised message on submit and `:user-invalid` after
+  interaction; a text that is not a selection never satisfies it (11.1.1).
 - `useFormStatus` is not folded into `pending` (conventions 2.7).
 - `disabled` on Root (its own prop or the Field's) disables the Input **and the hidden
   input**: a disabled Combobox is not submitted, the HTML rule for every control (conventions
@@ -1581,6 +1587,71 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
   nothing. The hidden inputs are **not** disabled: the selection is submitted. `readOnly` is
   in the state of the Root and of every part that has `disabled`, as `data-readonly`.
 
+### 11.1.1 What the form posts while the user types
+
+**The form posts what the field shows, or is refused** (`field-form.md` 7.6). The Input's text is
+where a single Combobox shows its value, so while the user types it is one of four things:
+
+| The text | Hidden input | The form |
+| --- | --- | --- |
+| the selection's (its label; the unedited text of a refreshed label, 2.3) | the selection | posts it |
+| empty | `""` | posts `""`; refused by `required`, natively |
+| anything else, with `allowCustomValue` | the text | posts the text: it is the value (the Autocomplete shape) |
+| anything else, without it: **a search** | the selection, unchanged | **refused** |
+
+- **The hidden input follows the text at every `input` event**, written in a listener on the
+  Input itself, before any listener of the form, so a `requestSubmit()` in that event finds it
+  right. Nothing is requested by it: `valueChangeAction` runs at the commit, as before. After
+  every commit of React it is written again, for a pick, a revert, a rollback, a controlled change.
+  A `submit` or `invalid` in that same event comes before React's `onChange`: the Root takes the
+  typed text there, or the commit it causes would write the old text over the keystroke.
+- **A submission is a commit** (7.6): at the form's `submit` event, free text (`allowCustomValue`)
+  is committed as at Enter, and an emptied input dispatches `null` (5.3). The text is left as
+  typed. A search text has no commit: its submission was refused.
+- **A search is refused by a constraint of the Combobox's own**: no native constraint says "this
+  text is not an option". Inside a Field it is `ownMessage` with `isUnfinished` (`field-form.md`
+  7.1): the form is blocked and **no error shows while the user searches**; after a refused
+  submission (the Input's `invalid` event) the error shows, until the next edit, a pick, or a
+  revert (Escape, focus leaving). A revert by the blur of a press takes it away after the release
+  (`field-form.md` 2.4.1), so a press on a submit button below the Field is not lost. `validate` is
+  not run for it, and in the `validity` that the Field hands out it is `badInput` alone. Outside a Field the Combobox writes the message into the
+  Input's custom validity, so the browser reports it in its bubble at the attempt, on the Input,
+  where the focus is.
+- **The message is the browser's**, in its language: the one it gives an empty required
+  `<select>`, read from an element the library creates for it (`"Please select an item in the
+  list."` in Chromium and Firefox; WebKit has one too). Where a browser gives none, the text is `"Select an option
+  from the list."`. A Field replaces it through the function form of `Field.Error`'s `children`
+  (`validity.badInput`).
+- **Not refused**: a read-only or disabled Combobox (the platform bars both from validation), and
+  a press on a submit button: the blur reverts the text first (2.2), so the screen shows the
+  selection that is posted.
+- **With no selection, only the empty text is the selection's.** A controlled parent can set `value` to `null` and leave the
+  label in an uncontrolled text; that text is then free text or a search, as if it had been typed.
+- **Without a `name`** nothing is posted, so a search refuses nothing, unless the Input is `required` or the Combobox is in
+  a Field: then somebody asks for its value.
+- **With `noValidate` or `formnovalidate`** the browser checks nothing, so a submission during a search posts the selection
+  that is not on screen. The app has asked for it; the page says so.
+- **A script's `checkValidity()` is no refused submission** (`field-form.md` 2.5): no error shows for it.
+- **Outside a Field, a message that the app wrote** with `setCustomValidity` on the Input stays, and refuses the form in place
+  of the Combobox's.
+- **Enter in a closed listbox** needs no rule of its own: the key's default runs and meets the
+  same constraint.
+
+**Multiple mode** (15.8): the chips show the value, and the text is visibly not one. Without
+`allowCustomValue` the chips are posted and the search is posted nowhere. With it, the text would
+be a value when focus leaves (15.9), so it is posted as one more value (a hidden input of its own,
+after the others, following every `input` event, while the text is not empty and not a value
+already); it becomes a chip at the blur or Enter, **not at a submission**: an autosave at every key
+would add `z`, `zz` and `zzy`. `required` with no value is not met by a search: that text is
+refused as in single mode.
+
+**A form that saves itself on every `input` event** (`onInput` calling `requestSubmit()`) gets a
+refused submission, and then the error, at every key of a search. Save from `valueChangeAction`
+(the pick is the change), or from the form's `change` event. The docs say so on the Combobox page.
+
+**A `name` on the Input** still posts the raw text next to the Root's value (11.2): the way to
+receive the search text itself.
+
 ### 11.2 Server rendering and before hydration
 
 Every part file is `"use client"` (context, hooks, DOM listeners); Server Components may render
@@ -1591,7 +1662,9 @@ the Label, the Input with `defaultInputValue` as its `value`, the Trigger and Cl
 hydration: the Trigger's `popovertarget` is written after hydration, 3.3, so a
 pre-hydration click on it opens nothing), the empty `<div popover>`. Before hydration the user can type, and the text is
 adopted at mount (walkthrough 11); nothing opens, nothing is selectable. A form submitted before
-hydration posts the default selection (and, with a `name` on the Input, the raw text). This is
+hydration posts the default selection (and, with a `name` on the Input, the raw text), whatever
+was typed: nothing can refuse it yet, also with `allowCustomValue`. From the mount on, the adopted
+text is under 11.1.1: the hidden input follows it, and a search blocks the form without an error. This is
 progressive enhancement, not a JS-free mode, as Menu (conventions 7.3).
 
 ### 11.3 Styling
@@ -2157,7 +2230,9 @@ change).
   `:user-invalid` on the visible field; once something is selected nothing is required. It
   follows optimistic state: removing the last chip marks the input required at once, a rollback
   un-marks it. Unmatched text never satisfies it at a submit: focus leaving clears the text
-  (15.3), and Enter in a closed combobox clears it before the implicit submission (15.6).
+  (15.3), Enter in a closed combobox clears it before the implicit submission (15.6), and a
+  submission made while a search is on screen is refused by the Combobox's own constraint
+  (11.1.1). With `allowCustomValue` the text is posted as a value, and so satisfies it.
   Before hydration the attribute is what the server rendered (`required` exactly when the
   default selection is empty).
 - **Inside a `Field.Root`**: as single mode (the Input is the control and the validity

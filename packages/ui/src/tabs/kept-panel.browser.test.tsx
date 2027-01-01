@@ -334,7 +334,10 @@ describe.each([false, true])(
       expect(calls).toEqual(["step 65"]);
       expect(range().value).toBe("65");
       expect(el("slider")).toHaveAttribute("data-unsaved");
-      expect(el("error")).toHaveTextContent("Too loud");
+      // In a form the effects ran on, so the press still holds the error (field-form.md 2.4.1).
+      await mouse.up(5, 5);
+      await expect.poll(() => screen.queryByTestId("error")?.textContent).toBe("Too loud");
+      expect(calls).toEqual(["step 65"]);
     });
 
     it("a held step button of a NumberField: one commit, no more steps", async () => {

@@ -12,17 +12,18 @@ interface Run {
 /**
  * Called when the function has settled, in the task that ends the pending state, so that what it
  * writes commits with that end. `false`: pending until React commits the transition, also if it
- * holds that for another action.
+ * holds that for another action. `"now"`: over in an ordinary update, for a caller that knows that
+ * the transition waits for data and has made its own write an ordinary update too.
  */
-export type EndRun = () => boolean;
+export type EndRun = () => boolean | "now";
 
 /**
  * `useTransition` for an async function whose pending state is about its own work (conventions 2.3
  * item 5). It lasts until the commit of what the function wrote, never a commit less (`usePatches`),
  * and not until another pending action ends, for which React would hold that commit.
  *
- * `start` returns a function that ends the pending state of a run whose `EndRun` returned `false`,
- * if React holds its transition for another action: the run has lost its meaning.
+ * `start` returns a function that ends the pending state of a run whose `EndRun` returned `false`, in
+ * an ordinary update, whatever React waits for: the run has lost its meaning.
  */
 export function useOwnTransition(): readonly [
   pending: boolean,
@@ -36,18 +37,17 @@ export function useOwnTransition(): readonly [
     (run: () => Promise<EndRun | void>): (() => void) => {
       const own: Run = {};
       const endNow = (): void => {
-        if (!takesEventPath()) return;
         own.over = true;
         render((count) => count + 1);
       };
       startOwn(async () => {
         hold(own);
-        let waits = false;
+        let over: boolean | "now" = true;
         try {
           const end = await run();
-          waits = end?.() === false;
+          if (end) over = end();
         } finally {
-          if (!waits) endNow();
+          if (over === "now" || (over && takesEventPath())) endNow();
           release(own);
         }
       });
