@@ -26,7 +26,10 @@ focus (or an active mark) between the items and, in most of them, holds a select
 | `Combobox`, `MultiSelect` | virtual (`aria-activedescendant`) | as designed | list in a popup |
 
 Not collections, and not changed: Menu, Menubar, Tabs, Accordion, Toolbar, ToggleGroup (items
-read from the DOM at the key press, 3.10), Select and RadioGroup (native).
+read from the DOM at the key press, 3.10), Select and RadioGroup (native). Calendar is not one
+either: its days are computed, not registered, and its keys are a date grid's
+(`design/components/calendar.md` 5). It takes the real-focus rules of 17.4, the repair of 17.5
+and the store of 17.11.
 
 The base is **internal**: hooks in `internal/collection/`. There is no public Collection
 component, no `items` prop and no render-per-item function. A collection's public API is
