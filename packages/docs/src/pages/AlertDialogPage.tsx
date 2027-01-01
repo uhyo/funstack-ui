@@ -535,7 +535,7 @@ export function AlertDialogPage() {
             ],
             [
               "Pending",
-              "`useFormStatus()` in the submit button, `AlertDialogFormState.pending`",
+              "`Form.Submit`, `AlertDialogFormState.pending`",
               "`data-pending` / `state.pending` on the Action",
             ],
             [
@@ -552,7 +552,7 @@ export function AlertDialogPage() {
       <p>
         <code>AlertDialog.Form</code> is a <code>Dialog.Form</code>. With a function{" "}
         <code>action</code>, it closes the dialog when the action has resolved. It stays open if the
-        action throws, and for a result with errors that you pass to it: see{" "}
+        action throws, and for a result with errors: see{" "}
         <a href="/components/dialog#forms">Dialog: Forms</a>.
       </p>
       <p>

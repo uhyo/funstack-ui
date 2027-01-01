@@ -28007,6 +28007,64 @@ point 1; the code is the same in the last release.
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
 
+## 2027-01-01: a form is pending for its own submission (#345)
+
+Design only, not built. Changed: `field-form.md` 3.1, 3.2 (rewritten), 3.3, 4.4, 4.5, 6.1, 8,
+11.0 (new); conventions 2.7; `dialog.md` 3.5 and 8.1. Measurements:
+`memo/architect/345-form-pending.md`.
+
+- **Before**: `Form.Root`, `Form.Submit`, `Form.Error` and the Fields followed React's form
+  status, which React ends with the last pending action in the app. With another save of 1.5 s
+  pending, a form whose own action took 0.2 s ended its `data-pending`, showed and focused its
+  errors, reset and closed its dialog at 1.5 s, whichever way the result was written.
+- **What is React's and stays**: `useFormStatus` (the app's own reader); every result written in
+  a transition, so `useActionState`, a `setState` before the action's first `await`, and one in
+  `startTransition` after it. Measured with React alone: none of them is on screen before the
+  other save ends, and none is in the commit that follows the action's settle.
+- **What is the library's**: the pending of its parts, and a result it holds itself. So the new
+  rule is by the owner of the result. The Form's own (the action returned `{ errors, error }`, or
+  the Form has no `errors` and no `error` prop): over when the action's promise has settled. The
+  parent's (`errors` / `error` props): over when React commits the submission's transition, as
+  before.
+- **New API: `FormActionResult`**, the value a `Form.Root`'s `action` may return. It replaces
+  "the library never interprets an action's return value" in conventions 2.7. Without it only a
+  form that shows no errors could end by itself, because the Form cannot know that nothing is
+  still held: ending early and finding no error would reset a form whose errors arrive later.
+- **Not done: ending a form with result props early when its error is already on screen** (an
+  urgent `setErrors` after the `await`). It is possible for that one way of writing, but then
+  the same form would end early for a failure and late for a success (nothing changes in the
+  props, so the Form has to wait to know it). The rule by owner has no such case.
+- **Not done: keeping react-dom from starting the form's status** (by running the action
+  outside the submit event). The app's `useFormStatus` would then never be pending in a
+  `Form.Root`, and `useFormStatus().data` would be lost.
+- **Second submission, reset**: unchanged in rule. A submit with other data waits for the promise
+  of the one before it, as before; a duplicate is ignored until the newest submission is over,
+  which for an own result is now the promise's settle, so the window in which a settled form
+  still ignored a repeat (0.2 s to 1.5 s above) is gone. `autoReset` runs at the settle.
+- **Limits to document**: a form on `useActionState` or with result props waits for other saves
+  (React); the app's own `useFormStatus` can outlast `Form.Submit`; a returned result is not
+  shown for a submission made before hydration; a `formAction` submitter is React's path whole.
+- **Rows to write when it is built**: the two tables of the memo as browser rows, with the
+  columns of the new rule; a returned result on every kind of Field control; a returned result
+  with an `errors` prop warns and is ignored; a newer submission's result replaces an older one,
+  a throw keeps it; `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form` with a returned result;
+  a `formAction` submitter and a replayed submission keep the status path; a Field in a plain
+  `<form action>` and a `Form.Submit` there read `useFormStatus`.
+
+## 2027-01-01: #345 as built
+
+Changed: `components/field-form.md` 3.2, `components/dialog.md` 8.1, `internal-hooks.md` (3.4, the file list).
+
+- **The numbers hold in the library.** Both tables of `memo/architect/345-form-pending.md` were repeated in Chromium, in a `Form.Root` and a
+  `Dialog.Form`, before and after the change. With another save of 1.5 s pending, a returned result, or none without the props, ends
+  everything of the form at 0.21 s; result props end at 1.4 to 1.5 s; the app's own `useFormStatus` ends with the other save.
+- **Added to the rule**: an action that returns neither a promise nor a result ends with the transition, also without the props. It can be a
+  `useActionState` dispatch, and the form would otherwise be over, and reset, while the dispatch runs.
+- **How**: `FormStatusWatcher` is gone. `FormPendingProvider` reads the status around the children of the Form and gives one value to all
+  parts, in the render that sees the status. The `status` object tells the forms apart, for a plain form that is portalled out of a Form.Root.
+- No expectation of an existing row changed. Rows: `form-own-pending.browser.test.tsx` (the table of 3.2 for `Form.Root`, `Dialog.Form`,
+  `Drawer.Form` and `AlertDialog.Form`), `form-returned-result.test.tsx`.
+
 ## 2027-01-01: `onOpenChange` is removed; `openChangeAction` is the one callback of `open`
 
 User decision, on `memo/architect/on-open-change.md`: remove the prop now, with no deprecating
@@ -28467,3 +28525,77 @@ fires one while the collector moves the focus, inside the attempt. Events during
 `tabs.md` 5.5 point 4. Each Root around the control still selects its tab for the same `invalid` event, but each also reported the
 control, so the Field moved the focus and then spoke its message. The outermost Root that takes the event reports; its request
 goes through the Roots inside first, as before.
+
+## 2027-01-01: #345, a portalled plain form while React's status is idle
+
+From arch-329's check. Changed: `components/field-form.md` 3.2.
+
+- All idle forms share one status object in react-dom, so comparing the objects is not enough by itself. The Form can be pending while its
+  status is idle: reproduced in Chromium and Firefox with an action that settles while React renders data of an earlier transition. A
+  `Form.Submit` in a plain form that is portalled out of the `Form.Root` then showed the Form's pending. A part now remembers that it saw
+  another object. Row: `use-patches.browser.test.tsx`.
+- Written down: `errors={undefined}` counts as having the prop.
+
+## 2027-01-01: #345, a limit of the remembered status
+
+Changed: `components/field-form.md` 3.2, text only. A part of the portalled plain form that mounts only while React's status is idle and the
+Form still pending has seen no other status object, and shows the Form's pending until that ends (arch-329, read from the code, no row).
+
+## 2027-01-01: #345, findings of the review
+
+Changed: `components/field-form.md` 3.2.
+
+- **A returned object of another shape threw in the render** (`{ data, error: { message } }`: "value.filter is not a function"). Its parts are
+  checked now: what is no message is left out, with one development message. Left out, not shown in some form: the library cannot know what
+  the value means, and before #345 it was ignored too.
+- **Costs that only show while another action is pending**, for a Form that owns its result: new defaults set in a transition are not on
+  screen at the reset, so the field shows the old value until React shows them (reproduced in Chromium); an `async` action that only
+  calls a `useActionState` dispatch is over at once; an `errors` prop that is spread in only when there are errors makes the Form the
+  owner of the success before it. Documented.
+- Rows: `form-returned-result.test.tsx`, "a returned object of another shape".
+
+## 2027-01-01: #345, a returned error of another shape is a failure
+
+Changed: `components/field-form.md` 3.2 and 3.7 rule 2. The entry before this one left such an error out, and the submission was a success.
+But the action did fail, and the reset or the dialog's close would throw away what the user typed. So whatever is truthy is a failure (team
+lead); only strings are shown. `FormContextValue.hasError` is the one test of `autoReset` and of a dialog's close.
+
+Rows: the same describe, with another save pending and with none, and the three dialog forms.
+
+## 2027-01-01: #345, a success with a reset or a close to come ends at React's commit
+
+Changed: `components/field-form.md` 3.2, 3.6 and the decision table, `conventions.md` 2.7, `internal-hooks.md` 3.4. Proposed and prototyped by
+arch-329 (`memo/architect/345-form-pending.md`), decided by the user. It replaces "a Form without the props is over at its settle" and the
+costs documented under "#345, findings of the review".
+
+- **The reset and the close are decided at React's commit, with its props**, and the form is pending until then. Before, with another action
+  pending, a settings form went back to its old value and the next Save sent that, an `async` action that only calls a
+  `useActionState` dispatch was over at once, and a form whose `errors` prop is passed only when there are errors was reset before them.
+- **Not "pending ends at the settle, reset at the commit"**: the composer kept its text in a live form, and a second Save sent it again.
+- **Errors by props after the settle** (only with `autoReset={false}` outside a dialog) are shown and focused at the commit. Built with a state written in
+  the submission's transition; it does nothing if the settle saw the same result.
+- **A repeat is ignored as long as the form is pending**, also for a form with the props. Before, it ran as soon as the promise had settled.
+  Two rows changed for it: `form-double-submit.test.tsx` and the model of `form-turns.test.tsx`.
+  The window includes the wait for data that the submission's own transition loads, so the two Form rows of `use-patches.browser.test.tsx`
+  submit their second save with `whilePending="run"`.
+- **A returned failure that nothing shows is reported** with the value as `cause` (arch-329, accepted by the team lead).
+- **`Dialog.Form` with `method="dialog"`** no longer registers `holdRepeats` with a `Form.Root` it is portalled out of.
+- Rows: `form-success-commit.browser.test.tsx` and `form-returned-result.test.tsx`, with another save pending and with none.
+
+## 2027-01-01: #345, a returned `errors` that is a `Map`
+
+No rule changed. `components/field-form.md` 3.2 says that anything else is a failure, and a `Map` with entries was a success, because it has no
+keys of its own (review). Every iterable `errors` is now treated as a list is: a failure if it has an entry. Two rows.
+
+## 2027-01-01: #345 with #351 and #353
+
+No rule changed; `components/field-form.md` 3.2 says where a composer clears itself (arch-329). Rows for the settle at React's commit: a `validate` that
+throws there is reported and the form is still reset, and an app that checks its form in `onBlur` does not make the settle's focus speak
+the message as well.
+
+## 2027-01-01: #345, returned errors after a success that waits
+
+Changed: `components/field-form.md` 3.2, `internal-hooks.md` 3.4. Found by the review: with another action pending, a success waited for React's commit, the next
+submission returned errors, and they showed only when the other action ended, against "returned errors end at the settle". The newest
+submission now ends the wait of the successes before it. Rows: `form-returned-result.test.tsx`, for the Form and the three dialog forms, with both
+values of `whilePending`, and one in `form-success-commit.browser.test.tsx`.

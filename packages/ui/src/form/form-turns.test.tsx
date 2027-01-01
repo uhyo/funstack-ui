@@ -602,7 +602,9 @@ async function run(app: (typeof APPS)[number], seed: number): Promise<void> {
       const data = name === "Save" ? title().value : `${title().value}/close`;
       const newest = submitted.at(-1);
       // The record is not in the data: the same data is a repeat, whichever record is shown.
-      if (over === submitted.length || newest!.slice(0, -5) !== data) {
+      // A success is pending until React commits it, which the other save holds.
+      const isOver = over === submitted.length && (app !== "during a save" || newestFailed);
+      if (isOver || newest?.slice(0, -5) !== data) {
         submitted.push(`${data} to ${item}`);
       }
       await submit(name);

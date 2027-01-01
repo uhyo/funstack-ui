@@ -211,6 +211,29 @@ export function RoadmapPage() {
           A NumberField without a <code>step</code> accepts every number. For whole numbers, set{" "}
           <code>{"step={1}"}</code>.
         </li>
+        <li>
+          The action of a <code>Form.Root</code> can{" "}
+          <a href="/components/field#how-it-works">return its errors</a>:{" "}
+          <code>{"{ errors, error }"}</code>. Most forms then need no <code>useActionState</code>.
+          If your action returns an object with one of these names for another purpose, it now
+          counts as an error: the form is not reset, and an error that it cannot show goes to the{" "}
+          <code>ActionErrorProvider</code>. Return another object.
+        </li>
+        <li>
+          A form whose action returns errors shows them when that action has settled, and no longer
+          waits for other pending actions. A form with <code>{"autoReset={false}"}</code> does not
+          wait after a success either, unless it has the <code>errors</code> or <code>error</code>{" "}
+          prop, or is in a <code>Dialog.Form</code>.
+        </li>
+        <li>
+          A second submit with the same data is now ignored as long as the form is pending. Before,
+          it could run again while the form waited for another action.
+        </li>
+        <li>
+          <code>Form.Submit</code> can end before <code>useFormStatus()</code>, which waits for
+          every pending action. Use <code>Form.Submit</code>, or the <code>pending</code> of the{" "}
+          <code>Form.Root</code>.
+        </li>
         <li>A Form that mounts again does not show the errors of the last submission.</li>
         <li>
           An error in the <code>errors</code> of a <code>Form.Root</code> blocks the form only until

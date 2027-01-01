@@ -11,8 +11,8 @@ import {
   useState,
 } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
-import { useFormStatus } from "react-dom";
 import { FieldContext, fieldDataAttributes, FormContext } from "../internal/form/field-context.js";
+import { useFormPending } from "../internal/form/form-pending.js";
 import type {
   FieldContextValue,
   FieldControlRegistration,
@@ -254,7 +254,7 @@ export function FieldRoot({
     [id],
   );
 
-  const { pending: formPending } = useFormStatus();
+  const formPending = useFormPending();
 
   // --- Registration -------------------------------------------------------------------------
 

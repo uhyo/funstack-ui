@@ -51,8 +51,8 @@ export function FieldPage() {
       <CodeBlock>{`import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
 
-<Form.Root action={formAction} errors={state.errors} error={state.error}>  {/* form */}
-  <Form.Error />                                                   {/* div, only while error is set */}
+<Form.Root action={signUp}>                                        {/* form */}
+  <Form.Error />                                                   {/* div, only while there is an error */}
   <Field.Root name="email" required>                               {/* div */}
     <Field.Label>Email</Field.Label>                               {/* label[for] */}
     <Field.Control type="email" autoComplete="email" />            {/* input */}
@@ -109,8 +109,8 @@ import { Form } from "@funstack/ui/form";
           <strong>
             <code>Form.Error</code> is for an error of the whole form
           </strong>
-          , which is not about one field. You pass it as the <code>error</code> of the{" "}
-          <code>Form.Root</code>, and the part is rendered only while there is one. See{" "}
+          , which is not about one field. Your action returns it as <code>error</code>, and the part
+          is rendered only while there is one. See{" "}
           <a href="#form-level-errors">Form-level errors</a>.
         </li>
       </ul>
@@ -279,23 +279,64 @@ import { Form } from "@funstack/ui/form";
 
       <h4>Submission and server errors</h4>
       <p>
-        The <code>action</code> of a <code>Form.Root</code> is a Server Function, the dispatch
-        function of <code>useActionState</code>, or a function of your own. Before hydration, the
-        form submits to the Server Function natively. After hydration, the Form runs the action in a
-        transition:
+        The <code>action</code> of a <code>Form.Root</code> is a Server Function or a function of
+        your own. To show errors from the server, return them from the action:
       </p>
+      <CodeBlock>{`<Form.Root
+  action={async (formData) => {
+    const result = await signUp(formData); // a Server Function, or a fetch
+    if (!result.ok) return { errors: result.errors }; // { email: "Already registered" }
+  }}
+>`}</CodeBlock>
+      <p>
+        The result can have <code>errors</code>, by the <code>name</code> of the field, and{" "}
+        <code>error</code>, for the whole form. The form keeps it until the next submission has a
+        result. If the action returns anything else, or nothing, the submission was a success. A
+        Server Function that returns such an object can be the <code>action</code> itself. The type
+        is <code>FormActionResult</code>.
+      </p>
+      <p>
+        A message is a string or a list of strings. If the result has an error of another kind, such
+        as <code>{"{ error: { code: 503 } }"}</code>, the submission counts as failed: the form
+        keeps its values, and a <code>Dialog.Form</code> stays open. The form cannot show such an
+        error, so it goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>, as the{" "}
+        <code>cause</code> of an <code>Error</code>.
+      </p>
+      <p>
+        For example, many API clients return <code>{"{ data, error }"}</code> with an error object.
+        If you return that as it is, a failed save goes to the provider, and{" "}
+        <code>error: null</code> is a success. To show a message in the form, return a text that you
+        wrote for the user.
+      </p>
+      <p>The Form runs the action in a transition:</p>
       <ul>
         <li>
           <strong>Pending.</strong> The form, <code>Form.Submit</code> and every{" "}
-          <code>Field.Root</code> with its parts have <code>data-pending</code> during the
-          submission. This includes the wait for suspended content that the result renders.{" "}
-          <code>useFormStatus()</code> works in your own components as usual.
+          <code>Field.Root</code> with its parts have <code>data-pending</code> until the action has
+          settled and its result is on screen.
+        </li>
+        <li id="form-root-other-actions">
+          <strong>Returned errors do not wait for other actions.</strong> If a save of another
+          component is still pending, the form shows its errors when its own action has settled.
+          More about this is in <a href="#use-action-state">Errors without JavaScript</a> and{" "}
+          <a href="#use-form-status">useFormStatus in a Form</a>.
+        </li>
+        <li>
+          <strong>A success can wait for other actions.</strong> The form is reset when React shows
+          what the submission changed, so that it gets the new default values. React holds that
+          until every pending action has settled, and the form stays pending meanwhile. The same
+          holds for the close of a <code>Dialog.Form</code>. A form with{" "}
+          <code>{"autoReset={false}"}</code> that is not in a <code>Dialog.Form</code> does not
+          wait.
+        </li>
+        <li>
+          <strong>To empty a composer at once</strong>, pass <code>{"autoReset={false}"}</code> and
+          clear the field yourself, as in <a href="#message-box">A message box</a>.
         </li>
         <li>
           <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
-          <code>name</code>. It usually comes from the state of <code>useActionState</code>. Such an
-          error shows at once, and goes away when the user edits the field. If the next submission
-          returns the same error, it shows again.
+          <code>name</code>. Such an error shows at once, and goes away when the user edits the
+          field. If the next submission returns the same error, it shows again.
         </li>
         <li>
           <strong>The same values are not submitted twice.</strong> While the form has an error of a
@@ -332,8 +373,8 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>The form is reset only on success.</strong> React resets a form after every action
           that does not throw, also when it returned errors, and the user then loses what they
-          typed. <code>Form.Root</code> resets it only if <code>errors</code> and <code>error</code>{" "}
-          are empty. To keep the values after a success too, for example in a settings form, pass{" "}
+          typed. <code>Form.Root</code> resets it only if the result has no error. To keep the
+          values after a success too, for example in a settings form, pass{" "}
           <code>{"autoReset={false}"}</code>.
         </li>
         <li>
@@ -341,13 +382,6 @@ import { Form } from "@funstack/ui/form";
           and the focus does not move. The error goes to the{" "}
           <a href="/concepts/action-errors">ActionErrorProvider</a>. For a failure that you expect,
           return an error instead, so that the form can show it.
-        </li>
-        <li id="form-root-other-actions">
-          <strong>A form waits for other actions.</strong> If an action of another component is
-          pending when the submission has settled, the form keeps <code>data-pending</code> until
-          that action has settled too. Only then does it move the focus to an error, or reset. The
-          errors of a <code>useActionState</code> action also show only then, because React holds
-          its result.
         </li>
         <li id="form-root-while-pending">
           <strong>A double click submits once.</strong> While a submission is pending, a second
@@ -390,20 +424,65 @@ import { Form } from "@funstack/ui/form";
           second click itself. Before hydration, a second click is not ignored either.
         </li>
       </ul>
+      <h5 id="use-action-state">
+        Errors without JavaScript: <code>useActionState</code>
+      </h5>
+      <p>
+        Before hydration, the browser submits the form to a Server Function natively. What the
+        function returns is then lost, because there is no code in the page that receives it. If the
+        form must show its errors before its JavaScript has loaded, use <code>useActionState</code>,
+        and pass its state as the <code>errors</code> and <code>error</code> props:
+      </p>
+      <CodeBlock>{`const [state, formAction] = useActionState(signUp, {}); // signUp(previousState, formData)
+
+<Form.Root action={formAction} errors={state.errors} error={state.error}>`}</CodeBlock>
+      <ul>
+        <li>
+          <strong>Use the props or the returned result, not both.</strong> If the form has one of
+          the two props, also with the value <code>undefined</code>, a returned result is ignored,
+          and a warning is logged in development.
+        </li>
+        <li>
+          <strong>With the props, a form can wait for other actions.</strong> React holds the state
+          of <code>useActionState</code>, and state that you set in a transition, until every
+          pending action has settled. The form keeps <code>data-pending</code> until React shows the
+          result, and only then moves the focus to an error, or resets.
+        </li>
+        <li>
+          <strong>
+            The same holds for a <code>useActionState</code> without the props.
+          </strong>{" "}
+          Its dispatch function returns no promise, so the form waits for React.
+        </li>
+      </ul>
+      <h5 id="use-form-status">
+        <code>useFormStatus</code> in a Form
+      </h5>
+      <p>
+        For your own submit button or spinner, use <code>Form.Submit</code>, or the{" "}
+        <code>pending</code> that a function <code>children</code> of <code>Form.Root</code> gets.{" "}
+        <code>useFormStatus()</code> works too, but React ends its <code>pending</code> only when
+        every pending action in the app has settled, so it can be <code>true</code> after the form
+        has finished.
+      </p>
       <h5 id="form-level-errors">
         Form-level errors: <code>error</code> and <code>Form.Error</code>
       </h5>
-      <CodeBlock>{`const [state, formAction] = useActionState(createTask, {});
-// state: { errors?: { title?: string }, error?: string }
+      <CodeBlock>{`async function createTask(formData: FormData): Promise<FormActionResult> {
+  const result = await api.createTask(formData);
+  if (result.ok) return {};
+  if (result.status === 503) return { error: "The server is unavailable. Try again." };
+  return { errors: result.fieldErrors };
+}
 
-<Form.Root action={formAction} errors={state.errors} error={state.error}>
+<Form.Root action={createTask}>
   <Form.Error className="form-error" />
   <Field.Root name="title" required>…</Field.Root>
   <Form.Submit>Create</Form.Submit>
 </Form.Root>`}</CodeBlock>
       <p>
-        Some failures are not about one field, such as "the server is unavailable". Pass them as the{" "}
-        <code>error</code> prop, which takes a string, several strings or nothing. It differs from{" "}
+        Some failures are not about one field, such as "the server is unavailable". Return them as{" "}
+        <code>error</code>, which takes a string, several strings or nothing. It differs from{" "}
         <code>errors</code> in these points:
       </p>
       <Table
@@ -429,7 +508,7 @@ import { Form } from "@funstack/ui/form";
       <ul>
         <li>
           <strong>
-            <code>Form.Error</code> shows the <code>error</code> prop as it is.
+            <code>Form.Error</code> shows the <code>error</code> as it is.
           </strong>{" "}
           It is rendered when the form mounts with an error, and stays during the next submission.
           It then has <code>data-pending</code>, so you can dim it.
@@ -451,7 +530,7 @@ import { Form } from "@funstack/ui/form";
             You can render several <code>Form.Error</code> parts
           </strong>
           , for example at the top and at the bottom of a long form. The message is still announced
-          once. A Server Component can pass <code>error</code> too.
+          once.
         </li>
         <li>
           <strong>
@@ -461,13 +540,13 @@ import { Form } from "@funstack/ui/form";
         </li>
       </ul>
       <h5 id="dialog-form">
-        In a Dialog: <code>Dialog.Form</code> rendered as <code>Form.Root</code>
+        In a Dialog: <code>Dialog.Form</code>
       </h5>
       <Example file="FieldNewTask.tsx" css="field.css">
         <FieldNewTask />
       </Example>
       <CodeBlock>{`"use client";
-async function createTask(_: State, formData: FormData): Promise<State> {
+async function createTask(formData: FormData): Promise<FormActionResult> {
   try {
     const result = await api.createTask(formData);
     return result.ok ? {} : { errors: result.fieldErrors }; // "title": "Already exists"
@@ -476,11 +555,10 @@ async function createTask(_: State, formData: FormData): Promise<State> {
   }
 }
 
-function NewTaskForm() {
-  // Inside the Popup, or above the Dialog.Root: each open starts without the last errors.
-  const [state, formAction] = useActionState(createTask, {});
-  return (
-    <Dialog.Form action={formAction} render={<Form.Root errors={state.errors} error={state.error} />}>
+<Dialog.Root defaultOpen={false}>
+  <Dialog.Trigger>New task</Dialog.Trigger>
+  <Dialog.Popup>
+    <Dialog.Form action={createTask}>
       <Form.Error />
       <Field.Root name="title" required>
         <Field.Label>Title</Field.Label>
@@ -490,19 +568,11 @@ function NewTaskForm() {
       <Dialog.Close value="cancel">Cancel</Dialog.Close>
       <Form.Submit value="save">Create</Form.Submit>
     </Dialog.Form>
-  );
-}
-
-<Dialog.Root defaultOpen={false}>
-  <Dialog.Trigger>New task</Dialog.Trigger>
-  <Dialog.Popup>
-    <NewTaskForm />
   </Dialog.Popup>
 </Dialog.Root>`}</CodeBlock>
       <p>
-        With a function <code>action</code>, a <code>Dialog.Form</code> follows the rules of the
-        Form. The <code>Form.Root</code> in <code>render</code> gives it the errors that your action
-        returned:
+        With a function <code>action</code>, a <code>Dialog.Form</code> is a <code>Form.Root</code>{" "}
+        and shows the result that the action returns:
       </p>
       <ul>
         <li>
@@ -512,16 +582,19 @@ function NewTaskForm() {
         <li>
           <strong>If the result has no error</strong>, the form is reset and the dialog closes, with
           the <code>value</code> of the <code>Form.Submit</code> as its <code>returnValue</code>. To
-          skip the reset, pass <code>{"autoReset={false}"}</code> to the <code>Form.Root</code>{" "}
-          element.
+          skip the reset, pass <code>{"render={<Form.Root autoReset={false} />}"}</code>.
         </li>
         <li>
           <strong>If the action throws</strong>, the dialog stays open and the typed values stay.
-          The error goes to the <code>ActionErrorProvider</code>. Inside <code>useActionState</code>
-          , as here, a throw reaches an Error Boundary instead, so catch it and return an{" "}
-          <code>error</code>.
+          The error goes to the <code>ActionErrorProvider</code>.
         </li>
       </ul>
+      <p>
+        To use <code>useActionState</code> in a dialog, pass its state with a <code>Form.Root</code>
+        : <code>{"render={<Form.Root errors={state.errors} error={state.error} />}"}</code>. An
+        error that is thrown inside <code>useActionState</code> reaches an Error Boundary, so catch
+        it and return an <code>error</code>.
+      </p>
       <p>
         If the user edits a field during the submission, its error is not shown, but the dialog
         still stays open. The user can then submit the new value.
@@ -529,11 +602,14 @@ function NewTaskForm() {
       <Callout title="Each open starts without the last errors">
         <p>
           The content of the Popup is unmounted while the dialog is closed, so the next open has a
-          new, empty form. <code>useActionState</code> can be in a component inside the Popup, or
-          above the <code>Dialog.Root</code>: a <code>Form.Root</code> that mounts does not show the
-          result that the last one showed for its own submission. It shows the next result, also if
-          that is the same error. For this, pass <code>state.errors</code> as it is. A copy that is
-          made at each render, such as <code>{"{ ...state.errors }"}</code>, is not recognised.
+          new, empty form without errors.
+        </p>
+        <p>
+          A <code>useActionState</code> can be in a component inside the Popup, or above the{" "}
+          <code>Dialog.Root</code>: a <code>Form.Root</code> that mounts does not show the result
+          that the last one showed for its own submission. It shows the next result, also if that is
+          the same error. For this, pass <code>state.errors</code> as it is. A copy that is made at
+          each render, such as <code>{"{ ...state.errors }"}</code>, is not recognised.
         </p>
         <p>
           A form that mounts again with values from your own state, such as a step of a wizard,
@@ -550,10 +626,10 @@ function NewTaskForm() {
       <ul>
         <li>
           <strong>The form is reset before the dialog closes</strong>, so an exit animation shows
-          empty fields. If this is visible, pass <code>{"autoReset={false}"}</code> to the{" "}
-          <code>Form.Root</code> element. The next open still starts fresh, because the content is
-          unmounted. With <code>keepMounted</code>, keep the reset, because nothing else clears the
-          form.
+          empty fields. If this is visible, pass{" "}
+          <code>{"render={<Form.Root autoReset={false} />}"}</code>. The next open still starts
+          fresh, because the content is unmounted. With <code>keepMounted</code>, keep the reset,
+          because nothing else clears the form.
         </li>
         <li>
           <strong>
@@ -725,33 +801,33 @@ function NewTaskForm() {
             name: "action",
             type: "string | ((formData: FormData) => unknown)",
             description:
-              "A Server Function, the dispatch function of `useActionState`, or a function of your own. The Form runs it in a transition. Before hydration, the form submits to the Server Function natively. With a string, the form navigates.",
+              "A Server Function, a function of your own, or the dispatch function of `useActionState`. The Form runs it in a transition. It can return the errors of the submission: `{ errors, error }`, the type `FormActionResult`. Before hydration, the form submits to a Server Function natively, and a returned result is not shown ([Errors without JavaScript](#use-action-state)). With a string, the form navigates.",
           },
           {
             name: "errors",
             type: "FormErrors",
             description:
-              "Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it. The form cannot be submitted until the user edits any control in it. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
+              "For errors that the action does not return, usually `state.errors` of `useActionState`. Errors of fields: `Record<string, string | readonly string[] | null | undefined>`, by the `name` of the field. The Field with this name shows the error until the user edits it. The form cannot be submitted until the user edits any control in it. A Form that mounts does not show the errors that an earlier Form showed for its own submission.",
           },
           {
             name: "error",
             type: "FieldErrorValue",
             description:
-              "An error that is not about one field, usually `state.error`. `Form.Error` shows it, and it is announced after the submission. It does not block the next submit. While it is not empty, the form is not reset and a `Dialog.Form` stays open. See [Form-level errors](#form-level-errors).",
+              "Like `errors`, for an error that is not about one field, usually `state.error`. `Form.Error` shows it, and it is announced after the submission. It does not block the next submit. While it is not empty, the form is not reset and a `Dialog.Form` stays open. See [Form-level errors](#form-level-errors).",
           },
           {
             name: "autoReset",
             type: "boolean",
             default: "true",
             description:
-              "Resets the form after a submission without errors, which means that `errors` and `error` are empty. With `false`, the form is never reset.",
+              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. With `false`, the form is never reset.",
           },
           {
             name: "whilePending",
             type: '"run" | "ignore"',
             default: '"ignore"',
             description:
-              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data is never ignored: with `"ignore"` it waits until the promise of the submission before it has settled, and with `"run"` it runs at once. The submission is pending until the promise of the `action` has settled. If the `action` returns no promise, as the dispatch function of `useActionState`, it is pending until the result is on screen. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
+              'What a submit does when it has the same data as the newest submission, and that one is pending. With `"ignore"`, nothing: the event is cancelled. With `"run"`, the form is submitted again. A submit with other data is never ignored: with `"ignore"` it waits until the promise of the submission before it has settled, and with `"run"` it runs at once. The submission is pending as long as the form has `data-pending`. In a `Dialog.Form`, pass the prop with `render={<Form.Root whilePending="run" />}`.',
           },
           {
             name: "method",
