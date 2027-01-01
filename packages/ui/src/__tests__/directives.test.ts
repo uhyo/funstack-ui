@@ -257,7 +257,7 @@ const clientFiles = [
   "internal/form/field-context.mjs",
   "internal/form/use-field-control.mjs",
   "internal/form/use-form-owner-event.mjs",
-  "internal/form/form-status-watcher.mjs",
+  "internal/form/form-pending.mjs",
   // Progress and Meter: the contexts and the four parts that read them are client modules; the
   // Roots are not (design/components/progress.md 8.1 and 12.1 "Directive").
   "progress/progress-context.mjs",

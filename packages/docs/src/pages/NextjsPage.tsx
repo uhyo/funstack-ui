@@ -259,15 +259,12 @@ export async function setPinned(id: string, pinned: boolean) {
       <p>
         This recipe is a dialog with a form. A Server Function saves the form, and a toast reports
         the result. If the save fails, the dialog stays open and shows the errors. The recipe
-        combines three things:
+        combines two things:
       </p>
       <ul>
         <li>
-          <code>Dialog.Form</code> rendered as <code>Form.Root</code> (
+          <code>Dialog.Form</code>, whose action returns the errors (
           <a href="/components/field#dialog-form">Field and Form: in a Dialog</a>).
-        </li>
-        <li>
-          <code>useActionState</code> inside the Popup.
         </li>
         <li>
           <code>toast.promise</code>, with a <code>Toast.Viewport</code> rendered once in your
@@ -287,8 +284,8 @@ export async function setPinned(id: string, pinned: boolean) {
         <li>
           With an <code>error</code> option, the promise that <code>toast.promise</code> returns{" "}
           <strong>resolves</strong> even when yours rejects. It cannot keep the dialog open, but the
-          form state can. A result with <code>errors</code> or <code>error</code> keeps the dialog
-          open, and a result with neither closes it.
+          result of the form's action can. A result with <code>errors</code> or <code>error</code>{" "}
+          keeps the dialog open, and a result with neither closes it.
         </li>
       </ul>
       <CodeBlock>{`// app/actions.ts
@@ -306,26 +303,23 @@ export async function invite(formData: FormData): Promise<InviteResult> {
 }`}</CodeBlock>
       <CodeBlock>{`// app/InviteDialog.tsx
 "use client";
-import { useActionState } from "react";
 import { Dialog } from "@funstack/ui/dialog";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
-import type { FieldErrorValue, FormErrors } from "@funstack/ui/form";
+import type { FormActionResult } from "@funstack/ui/form";
 import { toast } from "@funstack/ui/toast";
 import { invite } from "./actions";
 
-type State = { errors?: FormErrors; error?: FieldErrorValue };
-
-async function submit(_previous: State, formData: FormData): Promise<State> {
+async function submit(formData: FormData): Promise<FormActionResult> {
   // Until the result says otherwise: a Server Function that throws keeps the dialog open too.
-  let state: State = { error: "The invites could not be sent. Try again." };
+  let outcome: FormActionResult = { error: "The invites could not be sent. Try again." };
   await toast.promise(
     invite(formData).then((result) => {
       if (result.ok) {
-        state = {};
+        outcome = {};
         return result;
       }
-      state = { errors: result.errors, error: result.error };
+      outcome = { errors: result.errors, error: result.error };
       throw new Error(result.error ?? "Check the highlighted field.");
     }),
     {
@@ -338,14 +332,12 @@ async function submit(_previous: State, formData: FormData): Promise<State> {
       }),
     },
   );
-  return state; // {} closes the dialog; errors or error keep it open
+  return outcome; // {} closes the dialog; errors or error keep it open
 }
 
 function InviteForm() {
-  // Inside the Popup: each open starts without the last errors.
-  const [state, formAction] = useActionState(submit, {});
   return (
-    <Dialog.Form action={formAction} render={<Form.Root errors={state.errors} error={state.error} />}>
+    <Dialog.Form action={submit}>
       <Form.Error />
       <Field.Root name="emails" required>
         <Field.Label>Email addresses</Field.Label>

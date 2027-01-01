@@ -61,8 +61,8 @@ import { Toast, toast } from "@funstack/ui/toast";
 5. **Render a Popup right after its Trigger, never inside a `<p>`.** The HTML parser closes the paragraph, and hydration fails. In running text, give Tooltip.Popup or HoverCard.Popup `render={<span />}`.
 6. **Style `[data-disabled]`, not `:disabled`.** A button that is disabled while focused keeps the focus with `aria-disabled`. Select an open Trigger with `[data-open]`, not `[aria-expanded]`.
 7. **Call `details.reject()` before the action settles.** `void save().catch(() => details.reject())` is too late. In a TextField, NumberField or DateField, `details.keepDraft(message)` keeps the text and shows the message in the Field. A Server Function passed directly has neither: let it throw.
-8. **`useActionState`**: pass its dispatch only to `Form.Root action` or `Button formAction`. In another action, call it in `startTransition`.
-9. **`errors` of `Form.Root` is for what the user can correct.** It blocks a submit of the same values, until the user edits anything in the form. Put a failed request in `error`, shown by `<Form.Error />`. Pass `state.errors` as it is, not a copy. Give every control a `name`. `components/field.md`
+8. **A `Form.Root` or `Dialog.Form` action returns its errors**: `return { errors: { email: "Taken" } }`, or `{ error: "Try again." }`. Messages are strings: an error object, as in `{ data, error }`, goes to the `ActionErrorProvider`, and the form shows nothing. No state is needed. Use `useActionState` with the props `errors={state.errors} error={state.error}` only if the errors must show before JavaScript has loaded: such a form waits for every other pending action. Do not do both. In an action that is not a form's, call a `useActionState` dispatch in `startTransition`.
+9. **`errors` is for what the user can correct.** It blocks a submit of the same values, until the user edits anything in the form. Put a failed request in `error`, shown by `<Form.Error />`. If you pass `state.errors`, pass it as it is, not a copy. Give every control a `name`. `components/field.md`
 10. **No Error Boundary for failed actions.** It gets rendering errors only.
 11. **Combobox: Enter picks the first match**, because `autoHighlight` is on by default. In single mode with `allowCustomValue` it is off, and Enter uses the typed text. A tag picker adds the typed text only when no option matches. Pass `autoHighlight={false}` for a list that does not filter by the text. While options load, suspend or render a `Combobox.Status`, or Enter can pick an old one.
 12. **Do not add an action to log.** Wrap the app in `<EventLogProvider onEvent={track}>`. Never put `typedValues` around a Combobox that takes a secret. `concepts/event-log.md`
@@ -98,7 +98,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 - `Tooltip`: `Root`, `Trigger`, `Popup`, `Arrow`. No open props.
 - `HoverCard`: `Root`, `Trigger` (a link), `Popup`. Extra content only, because touch cannot open it.
 - `Popover`: `Root`, `Trigger`, `Popup`, `Close`, `Title`, `Description`. `open` / `openChangeAction`. In JS-free mode, style `[data-open]`.
-- `Dialog`: `Root`, `Trigger`, `Popup`, `Close`, `Form`, `Title`, `Description`. `Dialog.Form` closes after its action. For field errors, pass `render={<Form.Root errors={state.errors} error={state.error} />}`.
+- `Dialog`: `Root`, `Trigger`, `Popup`, `Close`, `Form`, `Title`, `Description`. `Dialog.Form` closes after its action, unless that returns `{ errors }` or `{ error }`.
 - `AlertDialog`: `Root`, `Trigger`, `Popup`, `Title`, `Description`, `Cancel`, `Action`, `Form`. The `action` of `Action` does the work, and the dialog closes when it succeeds.
 - `Drawer`: the parts of Dialog, on an edge with a swipe. `Popup` takes `side`. Copy the swipe CSS of its page, and render a `Close`.
 - `Menu`: `Root`, `Trigger`, `Popup`, `Item`, `CheckboxItem`, `RadioGroup`, `RadioItem`, `Group`, `GroupLabel`, `Separator`, `SubmenuTrigger`, `ContextTrigger`. A `Root` in a `Popup` is a submenu. An uncontrolled `CheckboxItem` loses its state when the menu closes. The menu closes when an item is chosen, without waiting for its `action`; the `Trigger` has `data-pending` until the action settles, so style it.
@@ -107,7 +107,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 
 **Forms**
 
-- `Field` and `Form` (both on `components/field.md`): `Field.Root`, `Label`, `Control`, `Description`, `Error`; `Form.Root`, `Submit`, `Error`. A textarea is `<Field.Control render={<textarea />} />`. Do not disable fields while submitting: style `form[data-pending]`.
+- `Field` and `Form` (both on `components/field.md`): `Field.Root`, `Label`, `Control`, `Description`, `Error`; `Form.Root`, `Submit`, `Error`. A textarea is `<Field.Control render={<textarea />} />`. Do not disable fields while submitting: style `form[data-pending]`. Use `Form.Submit`, not `useFormStatus()`, which can stay pending after the form has finished.
 - `Checkbox`, `Switch`: `checked` / `checkedChangeAction`. Checkbox has `indeterminate`.
 - `CheckboxGroup`: `Root`, `Label`, `Item`, `Parent` (select all). `value` is an array.
 - `RadioGroup`: `Root`, `Label`, `Item`.

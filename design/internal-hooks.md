@@ -80,7 +80,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   the same transition as well, and `release`, in the task of the write, takes it out: a render without
   the write shows the patch. The pending state of
   `useTransition` ends early in the same render, and late while another action is pending, so none of the hooks reads it.
-  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run.
+  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run. What the run resolves to, an `EndRun`, is called in the task that ends the pending; `false` keeps it until React commits the transition (a form whose result is the parent's, or that is reset after a success, field-form.md 3.2). `start` returns a function that ends the pending of such a run later: the Form calls it when a newer submission has made the wait pointless.
 - **`pending`** (conventions 2.3 item 5) is computed from the patches: one whose call has not settled (`settled`, set where the change
   leaves `inFlight`), one that shows and is not written, or an unanswered request; or `deferred` lags. When a call settles
   and `takesEventPath()` is true, the end is an ordinary update: a controlled change becomes a `request`, as one
@@ -579,7 +579,7 @@ packages/ui/src/internal/
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
     validity.ts, focus-first-invalid.ts, submission-check.ts # Field helpers; directive-free
     submission-attempt.ts   # isSubmissionAttempt(form), in an `invalid` event: submitted, or checked by a script (tabs.md 5.5 point 1); isAttempt(control), the same or the library's own reportAttempt(target) (field-form.md 2.5); invalidControls(form); directive-free
-    form-status-watcher.tsx # the useFormStatus edge watcher of Form.Root and Dialog.Form
+    form-pending.tsx      # FormPendingProvider (around the children of Form.Root), useFormPending, usePendingEdge: the pending of a form (field-form.md 3.2)
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free
   overlay/                # open state, popups, placement, the modal stack (3.9, 13); imports action/ and flat modules
     use-overlay-root.ts   # useOverlayRoot, OverlayRootValue (section 3.9; emits the event log's entries, conventions 16.4, and `logShown`, the JS-free facts the Popups emit through `logShownIfChanged` of overlay-show.ts, 16.6; Dialog; `popupsInStepOne` counts the Root's Popups in step one of the two-step mount, 5.1, #257), usePopoverRoot, PopoverRootValue (plus the `shown` mirror; Popover, Menu, Combobox, HoverCard, NavigationMenu.Item), popoverDetails

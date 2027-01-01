@@ -1,20 +1,8 @@
 "use client";
 import { useState } from "react";
-import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
+import { Form } from "@funstack/ui/form";
 import { sleep } from "./fake-api.js";
-
-function SaveButton() {
-  // React's form channel. The Form part only observes it; nothing in the library reports it as
-  // its own pending state.
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" className="demo-button demo-primary" value="save">
-      {pending && <span className="demo-spinner" aria-hidden />}
-      Save
-    </button>
-  );
-}
 
 // Dialog.Form with a function `action` is a Form.Root: it runs the action and closes the
 // dialog once the action has settled, with the submitter's value as returnValue. A name
@@ -49,7 +37,14 @@ export function DialogProfile() {
               <Dialog.Close className="demo-button" value="cancel">
                 Cancel
               </Dialog.Close>
-              <SaveButton />
+              <Form.Submit className="demo-button demo-primary" value="save">
+                {({ pending }) => (
+                  <>
+                    {pending && <span className="demo-spinner" aria-hidden />}
+                    Save
+                  </>
+                )}
+              </Form.Submit>
             </div>
           </Dialog.Form>
         </Dialog.Popup>

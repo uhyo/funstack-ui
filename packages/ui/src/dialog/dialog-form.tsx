@@ -11,11 +11,10 @@ import { FormRoot } from "../form/form-root.js";
 import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import type { FormSubmission } from "../internal/form/field-context.js";
 import { useOwnerRequest } from "../internal/action/use-owner-request.js";
-import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
+import { useFormPending, usePendingEdge } from "../internal/form/form-pending.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { resolveRender, resolveStateValue, useRender } from "../internal/use-render.js";
-import { hasFormError } from "../internal/form/validity.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
 
@@ -26,7 +25,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * `render`.
  */
 export interface DialogFormState {
-  /** `useFormStatus().pending` of this form, exposed for `className` / `children` functions. */
+  /** This form's submission is not over: the pending of its `Form.Root`, or `useFormStatus().pending` of a plain form. */
   readonly pending: boolean;
 }
 
@@ -42,7 +41,7 @@ export interface DialogFormProps extends Omit<
   /**
    * React form action (`(formData) => unknown`, may be a Server Function). Passed to the form
    * unwrapped so React's progressive enhancement is kept; the dialog closes with the submitter's
-   * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in library
+   * `value` as `returnValue` once the submission is over (see `closeOnSettle`): in library
    * mode through the Root (`openChangeAction(false)` awaited, view transition if set), in JS-free
    * mode with `close(value)`. The form is then a `Form.Root`: an action that throws or rejects
    * leaves the dialog open with its values and is reported to the nearest `ActionErrorProvider`.
@@ -55,16 +54,15 @@ export interface DialogFormProps extends Omit<
    */
   action?: string | ((formData: FormData) => unknown);
   /**
-   * With a function `action`: close the dialog once the action's transition settles without
-   * throwing and with no error in the form (pass them with
-   * `render={<Form.Root errors={state.errors} error={state.error} />}`): a
-   * settle whose `errors` has a non-empty entry (hidden stale ones included) or whose
-   * form-level `error` is not empty (the `autoReset` rule) keeps the dialog open; the Form
-   * focuses the first errored field or announces the form-level error.
+   * With a function `action`: close the dialog once the submission is over, if the action did not
+   * throw and the form has no error. A result with an error keeps it open: one that the action
+   * returned (`{ errors, error }`), or one that you pass with
+   * `render={<Form.Root errors={state.errors} error={state.error} />}`. A non-empty entry in
+   * `errors` counts also if it is hidden or stale (the `autoReset` rule). The Form focuses the first
+   * errored field or announces the form-level error.
    *
-   * Without `errors` and `error` the library never sees a result, so any settle that does not
-   * throw counts, including a `useActionState` result that reports errors: pass them as above,
-   * throw to keep the dialog open, or set `closeOnSettle={false}`
+   * An error that is in neither is not known to the library, and the dialog closes: return it, pass
+   * it, throw, or set `closeOnSettle={false}`
    * and close it yourself (a `Dialog.Close`, a submit button in a separate `method="dialog"`
    * form, or a controlled `open`). A `formMethod="dialog"` submitter inside this form cannot
    * close it: React prevents every submit of a form with a function `action` and runs the
@@ -100,15 +98,15 @@ export interface DialogFormProps extends Omit<
  * A form that completes the dialog. Without `action`: `<form method="dialog">`, so a submit
  * closes the dialog with the submitter's `value` as `returnValue` (natively in JS-free mode;
  * in library mode the Popup cancels the submission and closes through the Root). With a
- * function `action`: a `Form.Root` (conventions 2.7) and a status watcher that closes the dialog
+ * function `action`: a `Form.Root` (conventions 2.7) and a part that closes the dialog
  * once the action has settled, with the submitter's `value`, unless `closeOnSettle` is `false`,
  * the dialog was closed while the action ran, the action threw or rejected, or the result has an
- * error, a field one or a form-level one (`render={<Form.Root errors={...} error={...} />}`, the
- * recommended composition for validation).
+ * error, a field one or a form-level one (returned by the action, or passed with
+ * `render={<Form.Root errors={...} error={...} />}`).
  *
  * `DialogFormState.pending` is this form's own status, not folded into any control's `pending`
  * (conventions 2.7); with a function `action` the `Form.Root` also emits it as `data-pending`.
- * Submit buttons read `useFormStatus()` themselves, or are a `Form.Submit`.
+ * Submit buttons are a `Form.Submit`, or read `useFormStatus()` themselves.
  *
  * Owned keys (conventions 1.2): `method` (except with a string `action`), `action`.
  *
@@ -256,7 +254,7 @@ function formRootRender(render: DialogFormProps["render"]): DialogFormProps["ren
 /**
  * Rendered among the form's children, so it reads the `FormContext` exactly when the form is a
  * `Form.Root` (either orientation of the `render` composition): the settle close then waits for
- * a result with no error (`hasFormError`, the `autoReset` predicate: hidden stale entries
+ * a result with no error (`hasError`, the `autoReset` predicate: hidden stale entries
  * included, and the form-level `error`), and does not follow an action that failed.
  */
 function DialogFormSettle({
@@ -298,17 +296,17 @@ function DialogFormSettle({
   }, [formNewest, newestSubmission]);
   const holdRepeats = form?.holdRepeats;
   useLayoutEffect(() => {
-    holdRepeats?.(isClosing);
-    return () => holdRepeats?.(null);
-  }, [holdRepeats, isClosing]);
-  const isForm = form !== null;
-  const errors = form?.errors;
-  const error = form?.error;
-  const failed = form?.failed ?? false;
-  const settled = useCallback(
-    () => onSettled(!isForm || (!failed && !hasFormError(errors, error))),
-    [isForm, failed, errors, error, onSettled],
-  );
-  if (!watches) return null;
-  return <FormStatusWatcher onPendingChange={onPendingChange} onSettled={settled} />;
+    // A `method="dialog"` form portalled out of a `Form.Root` is not that form.
+    if (!watches || holdRepeats === undefined) return;
+    holdRepeats(isClosing);
+    return () => holdRepeats(null);
+  }, [holdRepeats, isClosing, watches]);
+  const clean = form === null || (!form.failed && !form.hasError);
+  // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
+  // Boundary, so its end is never seen.
+  usePendingEdge(useFormPending() && watches, (pending) => {
+    onPendingChange(pending);
+    if (!pending) onSettled(clean);
+  });
+  return null;
 }

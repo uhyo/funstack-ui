@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { onCleanup } from "../__tests__/cleanups.js";
+import { Button } from "../button/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Form } from "../form/index.js";
 import { Field } from "./index.js";
@@ -25,10 +26,15 @@ beforeEach(() => {
 });
 
 /** `inline`: the rule is a new function in every render. */
-function App({ inline = false, value = "good" }: { inline?: boolean; value?: string }) {
+interface AppProps {
+  inline?: boolean;
+  value?: string;
+  autoReset?: boolean;
+}
+function App({ inline = false, value = "good", autoReset = false }: AppProps) {
   const [count, setCount] = useState(0);
   return (
-    <Form.Root autoReset={false} action={() => {}}>
+    <Form.Root autoReset={autoReset} action={async () => {}}>
       <Field.Root name="a" validate={inline ? (next) => rule(next) : rule}>
         <Field.Control aria-label="a" defaultValue={value} />
         <Field.Error data-testid="error" />
@@ -51,6 +57,27 @@ describe("a `validate` that throws in an effect", () => {
     expect(input().value).toBe("good");
     // Once by the check at the submission, once by the effect.
     expect(report.mock.calls).toEqual([[failure], [failure]]);
+  });
+
+  it("when React commits a success that another save held, and the form is reset", async () => {
+    const other = Promise.withResolvers<void>();
+    // Only in the commit: the check after the reset is an event's, and its error an uncaught one.
+    report.mockImplementationOnce(() => void (broken = false));
+    render(
+      <>
+        <Button action={() => other.promise}>Other</Button>
+        <App autoReset />
+      </>,
+    );
+    await click(/Other/);
+    fireEvent.change(input(), { target: { value: "new" } });
+    await click(/Save/);
+    expect(input().value).toBe("new");
+    broken = true;
+    await act(async () => other.resolve());
+    expect(input().value).toBe("good");
+    expect(report.mock.calls).toEqual([[failure]]);
+    expect(screen.getByRole("button", { name: /Save/ })).toBeInTheDocument();
   });
 
   it("at mount, and in StrictMode", () => {

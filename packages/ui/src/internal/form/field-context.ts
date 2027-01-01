@@ -20,7 +20,7 @@ export interface FieldState {
    * focusable and submitted, the user cannot change it, and it never blocks a submission.
    */
   readonly readOnly: boolean;
-  /** The enclosing form's submission is in flight (`useFormStatus().pending`); `false` outside a form. */
+  /** A submission of the enclosing `Form.Root` is not over; in a plain `<form>`, `useFormStatus().pending`; `false` outside a form. */
   readonly pending: boolean;
 }
 
@@ -188,7 +188,9 @@ export interface FormSubmission {
 
 export interface FormContextValue {
   readonly errors: FormErrors | undefined;
-  /** `Form.Root error`, normalised: the form-level messages, `[]` for none (design 3.7). */
+  /** The result has an error, hidden ones and ones that cannot be shown included (design 3.7 rule 2). */
+  readonly hasError: boolean;
+  /** The form-level error (`Form.Root error`, or the action's result), normalised: the form-level messages, `[]` for none (design 3.7). */
   readonly error: readonly string[];
   /** A `Form.Error` is mounted: the Form announces the form-level messages at a settle (3.7). */
   readonly registerFormError: () => () => void;

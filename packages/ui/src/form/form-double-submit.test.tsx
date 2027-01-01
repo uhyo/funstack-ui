@@ -146,7 +146,7 @@ describe("Form.Root: a duplicate of the pending submission", () => {
     expect(action).toHaveBeenCalledTimes(3);
   });
 
-  it("the promise is what holds it: a commit held by an unrelated action does not", async () => {
+  it("as long as the form is pending: also while an unrelated action holds the commit", async () => {
     const other = deferred();
     const runs = sequencedDeferreds(2);
     const action = vi.fn(() => runs.next());
@@ -170,12 +170,12 @@ describe("Form.Root: a duplicate of the pending submission", () => {
     await act(async () => runs[0]!.resolve());
     expectPending(form());
     await user.click(save());
-    expect(action).toHaveBeenCalledTimes(2);
-    await act(async () => {
-      runs[1]!.resolve();
-      other.resolve();
-    });
+    expect(action).toHaveBeenCalledTimes(1);
+    await act(async () => other.resolve());
     expectNotPending(form());
+    await user.click(save());
+    expect(action).toHaveBeenCalledTimes(2);
+    await act(async () => runs[1]!.resolve());
   });
 
   it("a change of the prop applies to the next submit", async () => {
