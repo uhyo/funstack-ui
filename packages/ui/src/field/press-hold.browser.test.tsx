@@ -9,8 +9,10 @@ import { centre, mouse, touch } from "../__tests__/browser-commands.js";
 import { leaveActEnvironment, quietPeriod, sleep } from "../__tests__/browser-helpers.js";
 import { browserName } from "../__tests__/engine.js";
 import { Combobox } from "../combobox/index.js";
+import { DateField } from "../date-field/index.js";
 import { Form } from "../form/index.js";
 import type { FormErrors } from "../form/index.js";
+import { Select } from "../select/index.js";
 import { Field } from "./index.js";
 
 const el = (id: string) => screen.getByTestId(id);
@@ -321,4 +323,71 @@ it("a Combobox's refused search: the press on Save under the error posts the sel
   await mouse.up(at.x, at.y);
   await vi.waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
   expect((onAction.mock.calls[0]![0] as FormData).get("fruit")).toBe("a");
+});
+
+/** Presses the button under the Field; `before` and `after`: what shows during and after it. */
+async function pressSave(before: unknown, after: unknown) {
+  const at = centre(save());
+  await mouse.down(at.x, at.y);
+  await sleep(80);
+  expect(input()).not.toHaveFocus();
+  expect(shows()).toEqual(before);
+  await mouse.up(at.x, at.y);
+  await vi.waitFor(() => expect(onClick).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(shows()).toEqual(after));
+}
+
+it.runIf("Temporal" in globalThis)(
+  "a DateField's refused two-digit year: the blur reads it, the error goes after the click",
+  async () => {
+    render(
+      <Form.Root data-testid="form" action={onAction}>
+        <Field.Root name="day" data-testid="field">
+          <DateField.Root locale="en-US">
+            <DateField.Input data-testid="input" aria-label="Day" />
+          </DateField.Root>
+          <Field.Error data-testid="error" style={{ height: 60 }} />
+        </Field.Root>
+        <button data-testid="save" onClick={onClick}>
+          Save
+        </button>
+      </Form.Root>,
+    );
+    await userEvent.click(input());
+    await userEvent.keyboard("1/2/27");
+    (el("form") as HTMLFormElement).requestSubmit();
+    await vi.waitFor(() => expect(shows()).toEqual(ALL));
+    await pressSave(ALL, NOTHING);
+    await vi.waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect((onAction.mock.calls[0]![0] as FormData).get("day")).toBe("2027-01-02");
+  },
+);
+
+it("a Select that the app judges at the blur: the error comes after the click", async () => {
+  function Size() {
+    const [left, setLeft] = useState(false);
+    const rule = (value: string) => (left && value === "" ? "Pick one" : null);
+    return (
+      <Form.Root data-testid="form" autoReset={false} action={onAction}>
+        <Field.Root name="size" data-testid="field" validate={rule}>
+          <Select.Root data-testid="input" aria-label="Size" onBlur={() => setLeft(true)}>
+            <Select.Option value="">None</Select.Option>
+            <Select.Option value="s">Small</Select.Option>
+          </Select.Root>
+          <Field.Error data-testid="error" style={{ height: 60 }} />
+        </Field.Root>
+        <button type="button" data-testid="save" onClick={onClick}>
+          Save
+        </button>
+      </Form.Root>
+    );
+  }
+  render(<Size />);
+  input().focus();
+  // A submission marks it as touched.
+  (el("form") as HTMLFormElement).requestSubmit();
+  await vi.waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+  expect(shows()).toEqual(NOTHING);
+  await pressSave(NOTHING, ALL);
+  expect(error()).toBe("Pick one");
 });
