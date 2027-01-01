@@ -17,7 +17,8 @@ interface RevealInProgress {
   readonly control: Element;
   /** The value of the panel around it. */
   readonly value: string;
-  readonly done: (shown: boolean) => void;
+  /** `null`: a Root further out has the request, and asks this one again once its panel shows. */
+  readonly done: ((shown: boolean) => void) | null;
   /** The selection has been on its way to `value`: from now on, elsewhere means refused. */
   started: boolean;
 }
@@ -36,6 +37,12 @@ function isEditing(doc: Document): boolean {
       (active as HTMLElement).isContentEditable)
   );
 }
+
+/**
+ * The `invalid` events that a Root answers. Every Root around the control selects its tab for the
+ * event, but the control is reported once, by the outermost (design 5.5 point 4).
+ */
+const answeredEvents = new WeakSet<Event>();
 
 /** The panel was refused: the first invalid control that can be seen, so that Save answers. */
 function reportOnScreen({ form }: HTMLInputElement): void {
@@ -65,7 +72,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     const input = watchUserInput(root.ownerDocument.defaultView ?? window);
     const claim = (
       event: Event,
-      done: (shown: boolean) => void,
+      done: RevealInProgress["done"],
       cause?: Event,
       wanted?: () => boolean,
     ): boolean => {
@@ -104,7 +111,8 @@ export function useRevealPanel(ctx: TabsContextValue): void {
         // Not when the user has moved on meanwhile: the answer can take as long as the action.
         else if (control.ownerDocument.activeElement === focused) reportOnScreen(control);
       };
-      claim(event, answered, event, wanted);
+      const done = answeredEvents.has(event) ? null : answered;
+      if (claim(event, done, event, wanted)) answeredEvents.add(event);
     };
     const stop = onRevealRequest(root, claim);
     root.addEventListener("invalid", onInvalid, true);
@@ -124,6 +132,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
     const { control, value, done } = wanted;
     if (deferred === value) {
       request.current = null;
+      if (done === null) return;
       // After the renders that this commit's effects scheduled: a Field in the Panel listens to
       // its control again only then.
       queueMicrotask(() => {
@@ -133,7 +142,7 @@ export function useRevealPanel(ctx: TabsContextValue): void {
       wanted.started = true;
     } else if (wanted.started && !pending) {
       request.current = null;
-      done(false);
+      done?.(false);
     }
   }, [deferred, optimistic, pending]);
 }

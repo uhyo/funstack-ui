@@ -5,7 +5,13 @@ import { act, render, screen } from "@testing-library/react";
 import { startTransition, StrictMode, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { quietPeriod, settle, sleep } from "../__tests__/browser-helpers.js";
+import {
+  leaveActEnvironment,
+  onCleanup,
+  quietPeriod,
+  settle,
+  sleep,
+} from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
 import {
   deferred,
@@ -292,6 +298,68 @@ describe("a submission from another tab", () => {
       expect([selected("A"), selected("A2")]).toEqual([true, true]);
     },
   );
+
+  it.each(["a click", "requestSubmit()"])(
+    "nested Tabs, %s: the field is reported once, so the focus moves and nothing is spoken",
+    async (how) => {
+      leaveActEnvironment();
+      const proto = Element.prototype as { ariaNotify?: (message: string) => void };
+      const own = Object.getOwnPropertyDescriptor(proto, "ariaNotify");
+      const notify = vi.fn();
+      Object.defineProperty(proto, "ariaNotify", { configurable: true, value: notify });
+      onCleanup(() => {
+        if (own) Object.defineProperty(proto, "ariaNotify", own);
+        else delete proto.ariaNotify;
+      });
+      const code = (
+        <Field.Root name="code" required>
+          <Field.Control data-testid="code" />
+          <Field.Error />
+        </Field.Root>
+      );
+      const inner = <Sections keepMounted panels={{ A1: <p>1</p>, A2: code }} />;
+      const around = <Sections keepMounted panels={{ B: save, A: inner }} />;
+      render(<Around>{around}</Around>);
+      const invalid = vi.fn();
+      byId("code").addEventListener("invalid", invalid);
+      if (how === "a click") await submit();
+      else form().requestSubmit();
+      await settle(() => expect(document.activeElement).toBe(byId("code")));
+      await quietPeriod(100, "the message is spoken");
+      // The submission's own, and the report of the control on screen.
+      expect(invalid).toHaveBeenCalledTimes(2);
+      expect(notify).not.toHaveBeenCalled();
+    },
+  );
+
+  it("nested Tabs, the outer tab is refused: what is on screen gets the focus", async () => {
+    render(
+      <Around>
+        <Sections
+          valueChangeAction={(_next, details) => details.reject()}
+          defaultValue="B"
+          keepMounted
+          panels={{
+            A: (
+              <Sections
+                keepMounted
+                panels={{ A1: <p>1</p>, A2: <input data-testid="a2" required /> }}
+              />
+            ),
+            B: (
+              <>
+                <input data-testid="b" required />
+                {save}
+              </>
+            ),
+          }}
+        />
+      </Around>,
+    );
+    await submit();
+    await settle(() => expect(document.activeElement).toBe(byId("b")));
+    expect(selected("B")).toBe(true);
+  });
 
   it("a panel that suspends when it is shown again: reported when it is on screen", async () => {
     const pending = deferred();
