@@ -180,6 +180,14 @@ const clientFiles = [
   "multi-select/multi-select-option.mjs",
   "multi-select/multi-select-group.mjs",
   "multi-select/multi-select-keyboard.mjs",
+  // Every Calendar part and its context (design/components/calendar.md 10).
+  "calendar/calendar-context.mjs",
+  "calendar/calendar-root.mjs",
+  "calendar/calendar-heading.mjs",
+  "calendar/calendar-month-button.mjs",
+  "calendar/calendar-grid.mjs",
+  "calendar/calendar-month.mjs",
+  "calendar/calendar-day.mjs",
   // Every Listbox part and its context are client modules, and the hooks of the collection base
   // (design/components/listbox.md, design/collection.md 17.10).
   "listbox/listbox-context.mjs",
@@ -346,6 +354,10 @@ const directiveFreeFiles = [
   "select/index.mjs",
   "combobox/index.mjs",
   "multi-select/index.mjs",
+  "calendar/index.mjs",
+  // The Calendar's keys and its focus (design/components/calendar.md 5).
+  "calendar/calendar-keyboard.mjs",
+  "calendar/calendar-focus.mjs",
   "listbox/index.mjs",
   // The Listbox key handler and the collection base's pure functions (design/collection.md 17.3,
   // 17.6).

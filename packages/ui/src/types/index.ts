@@ -21,3 +21,4 @@ export type {
   UrgentHandler,
   WhilePending,
 } from "../internal/types.js";
+export type { DateLike, MonthLike } from "../internal/date/date-like.js";

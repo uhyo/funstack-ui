@@ -1,0 +1,67 @@
+// The one place that turns a date into text (design/dates.md 18.5). No directive: pure functions.
+import { toPlainDate } from "./calendar-date.js";
+
+/** What the `Intl` constructors take (conventions 14.2). */
+export type Locale = string | readonly string[] | undefined;
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * A formatter in the Gregorian calendar and UTC (18.5 rule 1), cached by locale and options. The
+ * consumer's `calendar` and `timeZone` do not apply: a date has no zone.
+ */
+function formatterFor(locale: Locale, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify([locale, options]);
+  let formatter = formatters.get(key);
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat(locale as string | string[] | undefined, {
+      ...options,
+      calendar: "gregory",
+      timeZone: "UTC",
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Never a Temporal object into `Intl` (Node 26 and CJK), nor `Date.UTC` (the years 0 to 99). */
+function instantOf(date: string): number {
+  return toPlainDate(date).toZonedDateTime("UTC").epochMilliseconds;
+}
+
+/** `date` as text. A month is the text of its first day with month and year options. */
+export function formatDate(
+  date: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return formatterFor(locale, options).format(instantOf(date));
+}
+
+const DAY: Intl.DateTimeFormatOptions = { day: "numeric" };
+
+/** The day's number in the locale's digits, without a word (`15`, where Japanese writes `15日`). */
+export function formatDayNumber(date: string, locale: Locale): string {
+  const parts = formatterFor(locale, DAY).formatToParts(instantOf(date));
+  return parts.find((part) => part.type === "day")!.value;
+}
+
+/** The locale the texts are in (for the `lang` check of conventions 14.2 rule 2). */
+export function resolvedLocale(locale: Locale): string {
+  return formatterFor(locale, DAY).resolvedOptions().locale;
+}
+
+const weekInfos = new Map<string, Intl.WeekInfo>();
+
+/** The locale's week (18.5 rule 6): `firstDay` and `weekend` in `1` (Monday) to `7` (Sunday). */
+export function weekInfoOf(locale: Locale): Intl.WeekInfo {
+  const first = typeof locale === "string" ? locale : locale?.[0];
+  // The given tag, not the resolved one, which has lost `-u-fw-`.
+  const tag = first ?? resolvedLocale(undefined);
+  let info = weekInfos.get(tag);
+  if (info === undefined) {
+    info = new Intl.Locale(tag).getWeekInfo();
+    weekInfos.set(tag, info);
+  }
+  return info;
+}

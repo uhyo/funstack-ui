@@ -28,7 +28,7 @@ import { toast, Toast } from "../toast/index.js";
 import { Toggle } from "../toggle/index.js";
 import { EventLogProvider } from "./index.js";
 import type { EventLogEntry } from "./index.js";
-import { slide, stateRows } from "../__tests__/event-log-rows.js";
+import { runnableStateRows, slide } from "../__tests__/event-log-rows.js";
 import type { Props, StateRow } from "../__tests__/event-log-rows.js";
 
 type User = ReturnType<typeof setupUser>;
@@ -65,7 +65,7 @@ async function change(row: StateRow, user: User) {
   await row.change(user);
 }
 
-describe.each(stateRows)("$label", (row) => {
+describe.each(runnableStateRows)("$label", (row) => {
   it("uncontrolled with no action: one entry with the exact shape, and the change happens", async () => {
     const user = setupUser();
     const { entries } = setup(row, row.initial);
@@ -84,7 +84,7 @@ describe.each(stateRows)("$label", (row) => {
       [row.action]: (next: unknown, details: Record<string, unknown>) => {
         order.push("action");
         const { value, added, removed } = entries[0]!;
-        expect(value).toStrictEqual(next);
+        expect(value).toStrictEqual(row.needsTemporal ? String(next) : next);
         expect(added).toStrictEqual(details.added);
         expect(removed).toStrictEqual(details.removed);
         expect(entries[0]!.reason).toBe(details.reason);
@@ -126,7 +126,8 @@ describe.each(stateRows)("$label", (row) => {
     expect(action).toHaveBeenCalledTimes(1);
     const [next, { added, removed }] = action.mock.calls[0]!;
     expect({
-      value: next,
+      // The entry of a date is its ISO string, what the action receives a Temporal object.
+      value: row.needsTemporal ? String(next) : next,
       ...(added !== undefined && { added }),
       ...(removed !== undefined && { removed }),
     }).toStrictEqual(row.entry);

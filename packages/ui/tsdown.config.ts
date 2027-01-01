@@ -1,4 +1,5 @@
 import { defineConfig } from "tsdown";
+import { addTemporalReferences } from "./scripts/temporal-types.mjs";
 
 export default defineConfig({
   entry: [
@@ -28,6 +29,7 @@ export default defineConfig({
     "src/tag-group/index.ts",
     "src/tree/index.ts",
     "src/grid/index.ts",
+    "src/calendar/index.ts",
     "src/toast/index.ts",
     "src/slider/index.ts",
     "src/number-field/index.ts",
@@ -60,6 +62,8 @@ export default defineConfig({
   // `sourceMappingURL` comments behind.
   sourcemap: false,
   dts: { sourcemap: false },
+  // TypeScript's types of `Temporal` for every consumer, whatever its `lib` (design/dates.md 18.7).
+  hooks: { "build:done": ({ options }) => addTemporalReferences(options.outDir) },
   clean: true,
   // Generates the `exports` map (root entry plus per-component subpaths) from `entry`, and the
   // `bin` field. Without the explicit name, the bin would be named after the package ("ui").

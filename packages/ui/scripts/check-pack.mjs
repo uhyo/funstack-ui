@@ -3,6 +3,8 @@
 // prepack (copy-docs.mjs) too, so the docs must be built first.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { withoutTemporalReference } from "./temporal-types.mjs";
 
 // tsdown writes `bin` and `exports` into package.json on every build (tsdown.config.ts).
 const { bin, exports } = JSON.parse(
@@ -35,6 +37,12 @@ const required = [
 const missing = required.filter((path) => !paths.has(path));
 if (missing.length > 0) {
   console.error(`check-pack: missing from the tarball: ${missing.join(", ")}`);
+  process.exit(1);
+}
+// The declarations that name `Temporal` bring its types with them (design/dates.md 18.7).
+const untyped = withoutTemporalReference(fileURLToPath(new URL("../dist", import.meta.url)));
+if (untyped.length > 0) {
+  console.error(`check-pack: no lib reference for Temporal's types in ${untyped.join(", ")}`);
   process.exit(1);
 }
 const docs = [...paths].filter((path) => path.startsWith("dist/docs/") && path.endsWith(".md"));
