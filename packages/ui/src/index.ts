@@ -649,3 +649,4 @@ export type {
   UrgentHandler,
   WhilePending,
 } from "./types/index.js";
+export type { DateLike, MonthLike } from "./types/index.js";

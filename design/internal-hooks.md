@@ -466,7 +466,7 @@ Rules, which component docs cite instead of restating:
 ## The files of `internal/` (conventions 9.1)
 
 One line per file of `packages/ui/src/internal/` (not exported): the flat helpers first, then
-the four subfolders `action/`, `form/`, `overlay/` and `collection/` (the layering rule is in conventions
+the five subfolders `action/`, `form/`, `overlay/`, `collection/` and `date/` (the layering rule is in conventions
 9.1). A new shared helper gets a line here in the commit that adds it. "section N" in a comment
 is a section of `design/conventions.md` or of this document.
 
@@ -614,4 +614,9 @@ packages/ui/src/internal/
     list-navigation.ts    # navigateList, listMoveOf, PAGE_SIZE: the list shape's navigation function over a sequence (17.3 rule 5, 17.7); directive-free
     tree-navigation.ts    # navigateTree (the list moves plus "parent" and "first-child" over a sequence of { value, parent }), treeRemovalCandidates (next siblings, previous siblings, then the parent and upward: tree.md 5, 17.5 rule 4), treeSiblings (`*`); directive-free
     range-selection.ts    # rangeGesture, anchorAt, selectAllPatch: the range anchor, its base and the patch of a range or select-all (17.6 rules 5, 6); directive-free
+  date/                   # dates (dates.md 18); imports flat modules only
+    date-like.ts          # DateLike, MonthLike: the public input types (18.2), in a file of their own so that the other declarations do not name Temporal (18.7)
+    calendar-date.ts      # all date arithmetic, on ISO strings (18.2 rule 4, 18.4): parseDate, parseMonth, addToDate, addToMonth, weeksOfMonth, limits; createDateObjects (18.3 rule 2); requireTemporal (18.1 rule 4); directive-free
+    format-date.ts        # formatDate, formatDayNumber, weekInfoOf: the only text of a date (18.5); directive-free
+    use-today.ts          # useToday(prop): the browser's today as a store that the server render does not know (18.6)
 ```

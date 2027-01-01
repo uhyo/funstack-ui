@@ -4207,8 +4207,8 @@ packages/ui/src/
   `number-field/use-step-button.ts`). A pure module (no hook, no DOM write) carries no directive
   and says so in its header comment (7.1); a model worth testing on its own gets a colocated
   unit test (`toast-queue.test.ts`, `slider-arithmetic.test.ts`).
-- `internal/` is flat except for four subfolders, layered flat ← `action/` ← `form/`,
-  `overlay/` and `collection/`: a flat module imports from no subfolder, `action/` imports only
+- `internal/` is flat except for five subfolders, layered flat ← `action/` ← `form/`,
+  `overlay/` and `collection/`, and flat ← `date/` (18.4; only components import it): a flat module imports from no subfolder, `action/` imports only
   flat modules, and `form/`, `overlay/` and `collection/` import `action/` and flat modules but
   not each other (a helper goes in a subfolder only if it is about that subject;
   `scripts/check-internal-layers.mjs` enforces the direction). `collection/` is section 17.10.

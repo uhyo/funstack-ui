@@ -3,10 +3,12 @@
 //   flat modules  <-  action/  <-  form/
 //                              <-  overlay/
 //                              <-  collection/
+//                 <-  date/
 //
 // A flat module imports from no subfolder, `action/` imports only flat modules (and itself),
 // and `form/`, `overlay/` and `collection/` import `action/` and flat modules (and themselves)
-// but not each other (`collection/` is design/collection.md 17.10). Any other subfolder of `internal/` fails: a new one needs a decision and a line here.
+// but not each other (`collection/` is design/collection.md 17.10). `date/` (design/dates.md 18.4)
+// imports only flat modules, and only components import it. Any other subfolder of `internal/` fails: a new one needs a decision and a line here.
 //
 // Scans every file under `internal/`, tests included, for relative specifiers (`from "..."`,
 // `import "..."`, `import("...")`, `vi.mock("...")`) and checks those that resolve inside
@@ -26,6 +28,7 @@ const ALLOWED = {
   form: ["flat", "action", "form"],
   overlay: ["flat", "action", "overlay"],
   collection: ["flat", "action", "collection"],
+  date: ["flat", "date"],
 };
 
 function* walk(dir) {
