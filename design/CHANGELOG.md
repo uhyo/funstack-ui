@@ -29103,3 +29103,19 @@ Changed: `components/calendar.md` 6, 12. Built as designed; the design was silen
 - The month does not follow to the start of a range of which a month is on screen: after a pick from January to March, the calendar jumped back to January.
 - A reversed range in a prop is swapped. The example in section 6 did not take `null`.
 - **Open**: what the form posts between the two picks. Now the saved range.
+
+## 2027-01-02: DatePicker, the two inputs of a range (#356)
+
+Changed: `components/date-picker.md` 5. Design only, not prototyped; decided by the user. The section had left open what the
+user sees with half a range.
+
+- **One idea**: the two inputs are one field, and a half range is its draft. So one date alone shows no error while the focus is
+  in the pair, and refuses a form after it.
+- **Changed against the first text**: a close without the second pick keeps the picked start; before, the text named Escape
+  alone and left the other closes open. The case for it: the user picks the start and clicks into the end input to type the
+  end, which closes the popup by the rule of the focus that leaves. The case against: a start picked by mistake stays until
+  Escape or a correction, with an error when the user leaves the field.
+- **Not chosen: swapping** an end typed before the start.
+- **Rows to write**: one date alone, the focus moving between the two inputs and then out; a submission with half a range; the
+  first pick, then a light dismiss, a click into the end input, Escape; an end typed before the start, and a start typed after
+  the end; the focus after the second pick for a popup opened from the start input, the end input and the Trigger.

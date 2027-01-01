@@ -197,19 +197,32 @@ picked day.
 The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form works on
 `DateField.Root` without a calendar.
 
-- **Two inputs, each a DateField input** with its own draft and its own hidden
+- **Two inputs, one field.** Each is a DateField input with its own text and its own hidden
   `<input type="date">` (`startName`, `endName`). The Root is `role="group"`, named by the
-  Label.
+  Label. **A half range is the field's draft**: the four rules below follow from that.
 - **One request for the pair.** A commit of either input requests `{ start, end }` when both
   hold a date, the pair is valid and it differs from the value; both empty requests `null`.
-  One date alone is an unsaved draft and nothing is requested.
+- **One date alone** is an unsaved draft, and nothing is requested. The input with the date shows
+  it, the other is empty, the Root and both inputs have `data-unsaved`, and the saved range stays
+  the value. **Nothing shows while the focus is in either input**, so going from the start to the
+  end shows no error. When the focus leaves the pair, or at a submission, the empty input has the
+  browser's message for a required field (its hidden input is `required` while the other holds a
+  date), and the form is refused: it posts what it shows, or nothing (`field-form.md` 7.6).
 - **The order is the platform's check**: the hidden end input's `min` is the start (or `min`,
-  if that is later), so an end before the start is `rangeUnderflow` with the browser's message.
-  While one input holds a date, the other's hidden input is `required`. The library ships no
-  string for either.
-- **In the calendar**: the first pick is the anchor. The start input shows it and the end
-  input is empty, both as drafts. The second pick requests the pair and closes the popup.
-- **Escape** closes the popup and drops the anchor: the inputs show the saved range again.
+  if that is later), so an end typed before the start is `rangeUnderflow` on the end input, with
+  the browser's message, which names the start. **The two are not swapped**: that would move a
+  text the user typed into the other input. It shows as any invalid value does, at the commit
+  of the pair. The library ships no string for either message.
+- **In the calendar** the first pick is the anchor, and it is the same as typing the start: the
+  start input shows it and the end input is empty, both unsaved, although a range is saved. The
+  second pick requests the pair and closes the popup; the calendar orders its two picks itself
+  (`calendar.md` 6).
+- **A close without the second pick keeps that start**: a light dismiss, and the focus leaving
+  the popup (section 2), for example a click into the end input to type the end there. **Only
+  Escape takes it back**, in the popup as in an input: the anchor is dropped and the inputs show
+  the saved range again.
+- **Focus** after the second pick and after Escape goes where the single picker sends it
+  (section 2): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
   the calendar opens with.
 
