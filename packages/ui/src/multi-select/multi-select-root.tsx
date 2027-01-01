@@ -293,7 +293,7 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
       userEdit.current = false;
       return edit;
     },
-    true,
+    { name, attempts: true },
   );
 
   // --- Labels (B.7; the label cache of combobox.md 2.3) --------------------------------------

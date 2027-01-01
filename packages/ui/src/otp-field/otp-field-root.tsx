@@ -406,7 +406,7 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
     if (form == null) return;
     // The Field validated the browser's pre-filter text in its `input` listener; the commit
     // that re-validates the written text comes after this event. Refresh it now.
-    propsRef.current.notifyField?.(true);
+    propsRef.current.notifyField?.("named");
     form.requestSubmit();
   }, [propsRef]);
 
@@ -693,11 +693,14 @@ export function OTPFieldRoot(props: OTPFieldRootProps) {
   );
 
   // A write-back or a WebOTP fill changed the value with no event the Field heard after it.
-  useFieldValueChange(value, () => {
+  const takeEdit = () => {
     const edit = editRef.current;
     editRef.current = false;
     return edit;
-  });
+  };
+  // As one with a `name`, also without: the form has heard the `input` event of an edit, and this comes
+  // after the submit of a code that is complete.
+  useFieldValueChange(value, takeEdit, { name: name ?? "code" });
 
   // --- Development warnings -------------------------------------------------------------------
 

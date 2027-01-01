@@ -338,8 +338,8 @@ import { Form } from "@funstack/ui/form";
           wait.
         </li>
         <li>
-          <strong>To empty a composer at once</strong>, pass <code>{"autoReset={false}"}</code> and
-          clear the field yourself, as in <a href="#message-box">A message box</a>.
+          <strong>To empty a composer at once</strong>, clear the field yourself when the user
+          submits, as in <a href="#message-box">A message box</a>.
         </li>
         <li>
           <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
@@ -384,6 +384,31 @@ import { Form } from "@funstack/ui/form";
           typed. <code>Form.Root</code> resets it only if the result has no error. To keep the
           values after a success too, for example in a settings form, pass{" "}
           <code>{"autoReset={false}"}</code>.
+        </li>
+        <li id="edited-since">
+          <strong>A form that the user has edited since the submit is not reset.</strong> What they
+          typed while the form was pending stays, and the next submit sends it. The whole form is
+          kept, also the fields that they did not edit. What your code changes is no edit, such as a
+          new value of a hidden input.
+        </li>
+        <li>
+          <strong>
+            In a form that creates a record, the next submit then creates a second one
+          </strong>
+          , because the form is still filled. Show that the first one was saved, for example with a{" "}
+          <a href="/components/toast">Toast</a>, or go to the new record. In a dialog that closes,
+          this does not happen.
+        </li>
+        <li>
+          <strong>
+            Give a control a <code>name</code> if its own handler or action submits the form.
+          </strong>{" "}
+          Without one, its edit counts as made after the submit, and the form is not reset.
+        </li>
+        <li>
+          <strong>The form of a dialog that closes is always reset</strong>, also after such an
+          edit, and also if the user has closed the dialog already. With{" "}
+          <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited form is kept.
         </li>
         <li>
           <strong>If the action throws</strong>, the form stays with its values, nothing is reset
@@ -828,7 +853,7 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
             type: "boolean",
             default: "true",
             description:
-              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. With `false`, the form is never reset.",
+              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. A form that the user has [edited since the submit](#edited-since) is kept, unless its dialog closes or is closed already. With `false`, the form is never reset.",
           },
           {
             name: "whilePending",
@@ -1076,12 +1101,6 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
           </strong>
           , and not with <code>required</code>. The field is empty after every send, so a{" "}
           <code>required</code> field would show an error each time.
-        </li>
-        <li>
-          <strong>
-            Pass <code>{"autoReset={false}"}</code>.
-          </strong>{" "}
-          Otherwise the end of a submission would erase what the user types meanwhile.
         </li>
         <li>
           <strong>Give each message an id in a hidden input.</strong> Otherwise the same text sent

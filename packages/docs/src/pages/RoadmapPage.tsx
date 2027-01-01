@@ -83,6 +83,14 @@ export function RoadmapPage() {
       </p>
       <ul>
         <li>
+          <strong>Breaking:</strong> after a successful submission, the form is{" "}
+          <a href="/components/field#edited-since">no longer reset if the user has edited it</a>{" "}
+          since the submit. What they typed meanwhile stays, and the next submit sends it. To empty
+          a field at every submit, clear it in <code>onSubmit</code>, as in the{" "}
+          <a href="/components/field#message-box">message box recipe</a>. The form of a dialog that
+          closes is reset as before.
+        </li>
+        <li>
           While the user types in a <a href="/components/number-field">NumberField</a>, the form has
           the typed number, and not the last one: <code>requestSubmit()</code> submits it, and the{" "}
           <code>validate</code> of a Field gets it at every key. So once the user has left the

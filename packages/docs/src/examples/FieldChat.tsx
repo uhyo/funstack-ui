@@ -52,7 +52,6 @@ export function FieldChat() {
         ))}
       </ul>
       <Form.Root
-        autoReset={false}
         render={
           <form
             onSubmit={(event) => {

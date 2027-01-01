@@ -107,7 +107,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 
 **Forms**
 
-- `Field` and `Form` (both on `components/field.md`): `Field.Root`, `Label`, `Control`, `Description`, `Error`; `Form.Root`, `Submit`, `Error`. A textarea is `<Field.Control render={<textarea />} />`. Do not disable fields while submitting: style `form[data-pending]`. Use `Form.Submit`, not `useFormStatus()`, which can stay pending after the form has finished.
+- `Field` and `Form` (both on `components/field.md`): `Field.Root`, `Label`, `Control`, `Description`, `Error`; `Form.Root`, `Submit`, `Error`. A textarea is `<Field.Control render={<textarea />} />`. Do not disable fields while submitting: style `form[data-pending]`. A successful submit resets the form, but not if the user has edited it since; for a settings form, pass `autoReset={false}`. To empty a chat box at the send, clear it in `onSubmit`. Use `Form.Submit`, not `useFormStatus()`, which can stay pending after the form has finished.
 - `Checkbox`, `Switch`: `checked` / `checkedChangeAction`. Checkbox has `indeterminate`.
 - `CheckboxGroup`: `Root`, `Label`, `Item`, `Parent` (select all). `value` is an array.
 - `RadioGroup`: `Root`, `Label`, `Item`.

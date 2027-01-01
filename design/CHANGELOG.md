@@ -28803,6 +28803,101 @@ Changed: `components/field-form.md` 7.6. Both found by rev-329d-2.
   submission posted it without asking the action. There is no `"dismiss"` step in that mode: the step core has `onDropped`.
 - **Rounding** is now stated as the exception it is (arch-329). Refusing `1.239` would be a false message.
 
+## 2027-01-01: a form the user edited since the submission is not reset (#363)
+
+Design only, not built. Changed: `components/field-form.md` (decision 8, 3.2), `components/dialog.md` 8.1, `conventions.md` 2.3,
+`internal-hooks.md` 3.4. Decided by the user. Measurements: `memo/architect/363-364-proposals.md`.
+
+- **Before** (beta.30, Chromium and Firefox; an action of 400 ms, typing 100 ms after the submit): a composer that sent
+  `hello` was emptied with the ` world` typed meanwhile, and in one Firefox run the reset came in the middle of the typing and
+  left `orld`, which the next Send sent; a settings field edited meanwhile went back to the saved value. React's own
+  `<form action>` loses the text the same way.
+- **Now**: the Form resets only a form that still shows what was sent (3.2). With a temporary patch, in both engines:
+  `hello world` stays and the next Send sends it; the settings edit stays.
+- **A form in a dialog closes and resets as before**, also after a late edit (decided by the team lead and the user, against
+  the proposal): a dialog that stays open after a successful save looks failed, and the next Save creates the record twice.
+  Measured today: `helo` sent and corrected to `hello` meanwhile closes the dialog, and `helo` is saved.
+- **"Edited" needs an edit of the user, not only other entries.** The prototype compared the entries alone. That is not
+  enough: a hidden input that the save renders with a new value (a version, a token) would keep every such form from being
+  reset for good. Reasoned, not run. So the comparison is asked only after an `input` event of the form, or an edit that a
+  control of the library reported.
+- **Not chosen: field by field.** A half-reset form is a state no app designed. The cost: in a kept form a value the server
+  changed is not shown (measured: `new ` stays where `new` was saved).
+- **Not chosen for the page: the reset as before**, which keeps a second record impossible (the form is empty) and loses what
+  the user typed.
+- **The limit of "returned errors after a success that waits" is gone.** Today a second save's errors wait 1.3 s for 1.5 s of
+  data of the first success's transition, and never show if the user types meanwhile (measured, both engines). With a
+  temporary patch (the early end of `useOwnTransition` forced, the result written as an ordinary update) they show 114 to
+  124 ms after the second submit, with and without the typing. The patch was not a design of the code.
+- **Rows to write**: the composer, the settings form and the three dialog forms, with nothing else pending and with another
+  save pending, for a Form that owns its result and one with the props; typed and taken back is reset; an unnamed control's
+  edit keeps the form; a hidden input changed by the save does not; a control disabled while pending (`disabled={pending}`)
+  does not; an edit in a control of the library that fires no `input` event (a Combobox pick, a Slider drag) keeps it; a file
+  chosen meanwhile keeps it; `closeOnSettle={false}` follows the page; the next submit after a kept form is sent, not
+  ignored; the errors of a second save while the first waits for data, with and without an edit.
+- **Not verified**: WebKit; the rule with the edit of the user as its first condition (only the comparison was prototyped).
+- **Release notes, breaking**: "Form: after a successful submission the form is no longer reset if the user has edited it
+  since the submit, so text typed while the save was pending stays in the form (and is sent by the next submit). A form in a
+  dialog still closes and resets. To empty a composer at the send, pass `autoReset={false}` and clear the field yourself."
+
+## 2027-01-01: #363 as built
+
+Changed: `components/field-form.md` 3.2 and 7.1, `internal-hooks.md` 3.8. The rules held as designed, in jsdom, Chromium and Firefox.
+
+- **A reported edit says whether the control has a `name`** (`ReportedEdit`). Without that, a drag of a Slider without a name was lost at
+  the reset: no `input` event, and no entry that differs.
+- **Every control of the library reports its edit, in a Field and without one**: TextField, NumberField, DateField, Slider, OTPField, Checkbox, Switch,
+  CheckboxGroup (a Parent too), RadioGroup, Combobox, MultiSelect and Listbox have rows for both, with and without a `name`. Select is a native
+  `<select>` with its own `input` event, and has no row.
+- **The order of report and submit**: an edit is reported after React's commit. An OTPField without a `name` that submits its form would therefore
+  count as edited after the submit, so its report is always `"named"`.
+- **Text typed into the inner input of a Combobox, NumberField or DateField counts as an edit without a name**, as in 3.6: also when the user takes it
+  back, the form is kept.
+- **The Form asks the dialog** at the settle whether it closes for this success (`closesOnSuccess` of the form context). A dialog that the
+  user closed meanwhile does not, so an edited form in it (`keepMounted`) is kept.
+- **The early end**: `EndRun` may return `"now"`, an ordinary update whatever React waits for. The Form uses it only while an earlier success waits.
+- Rows: `form-edited-reset.test.tsx`, `form-success-commit.browser.test.tsx`. A row of `form-turns.test.tsx` changed: text typed after
+  the last submit now stays.
+
+## 2027-01-01: #363, a closed dialog, and a reset in between
+
+Changed: `components/field-form.md` 3.2, `components/dialog.md` 8.1. Corrects the entry "#363 as built": decided by the architect.
+
+- **A form whose dialog is closed already is reset**, edited or not. With `keepMounted` its content is in a hidden `<Activity>`, so the settle
+  is seen at the next open, when the dialog is open again: the Form tells the dialog that it was hidden.
+- **A reset in between takes the edits back** (added: a form that the user has reset has nothing of theirs to keep).
+- **A composer that clears its text at the submit needs no `autoReset={false}`** any more: the recipe of the docs has lost it. The prop
+  still makes the form over at the settle, without waiting for other actions.
+- **The limit of the inputs without a name** (Combobox, NumberField, DateField: typed and taken back keeps the form) ends for a control once its
+  hidden entry follows its text (field-form.md 7.6: DateField with #356, Combobox with #364, NumberField with #362): its visible input
+  then reports `"named"`, and the entries decide.
+- **Autofill** is an edit: browsers fire `input` for it. Reasoned, not run: no engine can be driven to autofill in the tests.
+
+## 2027-01-01: #363, after the review
+
+Changed: `components/field-form.md` 3.2. Found by the reviewer.
+
+- **A form that the app hid in an open dialog lost the late edit**: a success seen at the reveal counted as one of a closed dialog. It now
+  also needs that the dialog closed during this submission. The `close` listener of `Dialog.Form` outlives the hide of a `keepMounted`
+  content, which comes before the event.
+- **A control of another form** inside the form element is no edit of this form; a contenteditable is one, without a `name`.
+- **Written down as a limit**: a control without a `name` that submits its form itself (a Checkbox with `requestSubmit()` in its handler)
+  leaves the form as it is, where it was reset before. Give it a `name`.
+- **Closed and opened again before the success**: not in JS-free mode alone, a controlled `open` can do it too. The form is then open, and keeps the
+  edit.
+- **React's `act` does not return** from a close by a controlled `open` while the `Dialog.Form` and another action are pending, or with
+  `transition` while the form alone is (jsdom; the same before #363). In Chromium the same close takes a few commits, and React does nothing after
+  them. The cause is not known; those rows are browser tests.
+
+## 2027-01-02: #363, the docs of its two limits
+
+No rule changed.
+
+- **A control without a `name` that submits its form itself** stays a limit, since a fix is not a few lines: its edit is reported after the submit, and
+  nothing in the event tells it from the user's next one. The docs say to give it a `name`.
+- **In a create form on the page** the next submit after a kept form creates a second record. The docs say so, and what to do about it.
+- New row: a form in a Tabs panel of an open dialog, left and shown again meanwhile, keeps the late edit.
+
 ## 2027-01-01: Combobox, the form posts what the field shows, or is refused (#364)
 
 Design only, not built. Changed: `components/combobox.md` (decisions 8 and 9, 2.2, 5.3, section 8, 11.1, 11.1.1 new, 11.2, 15.8),
@@ -28907,3 +29002,20 @@ Built as designed in the entry before, both directions. `internal/form/press-hol
   `kept-panel.browser.test.tsx` (in a form, where a kept Panel's effects run on) now see it at the release.
 - **WebKit** is measured with the mouse, in CI. A real phone and a screen reader are not.
 - **Tests**: `field/press-hold.browser.test.tsx`, and the row of the submit button in `combobox-post.browser.test.tsx`.
+
+## 2027-01-02: Combobox, the review of #364
+
+Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found by the reviewer, except the last three.
+
+- **A script's `checkValidity()` counted as a refused submission**, so with one at every `input` the error of a search showed
+  while the user typed. The `invalid` event is now judged by `isAttempt`, as the Field does.
+- **A label without a selection** (`value` set to `null`, the text uncontrolled) was taken for the selection's text: the form
+  posted `""` under it, and with `allowCustomValue` the submission then dispatched the label.
+- **The app's own `setCustomValidity`** on an Input without a Field was lost after a search.
+- **Written down**: no `name`, `noValidate`, and Firefox's bubble over an open listbox.
+- **DateField and NumberField** had the same fault with `checkValidity()` for an unfinished text, and the same fix.
+- **An app that clears the message at every `input`** (`setCustomValidity("")`) let a search through: it is written again after
+  React's commit.
+- **With #363**: the commit at the submission is reported as no edit. Reported after the submit, it would have kept a form
+  whose Combobox has no `name` from its reset.
+- **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`.

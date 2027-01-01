@@ -4,7 +4,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FieldContext } from "./field-context.js";
-import type { FieldContextValue } from "./field-context.js";
+import type { FieldContextValue, ReportedEdit } from "./field-context.js";
 import { useFieldValueChange } from "./use-field-control.js";
 
 function Control({ value, takeEdit }: { value: unknown; takeEdit?: () => boolean }) {
@@ -13,7 +13,7 @@ function Control({ value, takeEdit }: { value: unknown; takeEdit?: () => boolean
 }
 
 function setup(first: unknown, takeEdit?: () => boolean) {
-  const notifyChange = vi.fn<(edit: boolean) => void>();
+  const notifyChange = vi.fn<(edit: ReportedEdit) => void>();
   // Only `notifyChange` is read by the hook.
   const field = { notifyChange } as unknown as FieldContextValue;
   const ui = (value: unknown) => (
@@ -73,7 +73,7 @@ describe("useFieldValueChange", () => {
     expect(takeEdit).not.toHaveBeenCalled();
     rerender("b");
     expect(takeEdit).toHaveBeenCalledTimes(1);
-    expect(notifyChange).toHaveBeenCalledExactlyOnceWith(true);
+    expect(notifyChange).toHaveBeenCalledExactlyOnceWith("unnamed");
   });
 
   it("without takeEdit a change is not an edit", () => {

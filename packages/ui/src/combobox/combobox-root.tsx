@@ -631,8 +631,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     locked: disabled || readOnly,
     name,
     values,
+    // With no selection, only the empty text: a controlled parent can take the selection away
+    // under its label.
     isSelectionText: (t) =>
-      t === labelText || t === labelFor(selection.optimistic) || isShownText(t),
+      selection.optimistic === null
+        ? t === ""
+        : t === labelText || t === labelFor(selection.optimistic) || isShownText(t),
     inputRef,
     hiddenRef,
     requiredRef,
@@ -642,11 +646,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Inside a Field: React writes the hidden input with no `input` / `change` event, so the Field
   // is told after the commit (its `validate` reads the hidden input; a user's pick dismisses a
   // shown server error like typing would).
-  useFieldValueChange(multiple ? multi.values : selection.optimistic, () => {
+  const takeEdit = () => {
     const edit = userEdit.current;
     userEdit.current = false;
     return edit;
-  });
+  };
+  useFieldValueChange(multiple ? multi.values : selection.optimistic, takeEdit, { name });
 
   // --- Announcements (design 6.4, 15.7) -----------------------------------------------------
 
@@ -721,6 +726,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       post.adopt();
       if (multiple || disabled || readOnly) return;
       if (allowCustomValue || textRef.current === "") commitText(event, false);
+      // The edit was before this submission, which has its value (field-form.md 3.2).
+      userEdit.current = false;
     },
   });
 

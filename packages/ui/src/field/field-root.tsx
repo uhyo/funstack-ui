@@ -19,6 +19,7 @@ import type {
   FieldReferencedIds,
   FieldState,
   FormFieldRegistration,
+  ReportedEdit,
 } from "../internal/form/field-context.js";
 import { reportDropped } from "../internal/action/report-dropped.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
@@ -764,12 +765,12 @@ export function FieldRoot({
   }, [registerField, latest, refresh, refreshAfterEdit]);
 
   const notifyChange = useCallback(
-    (edit: boolean) => {
-      if (edit) {
+    (edit: ReportedEdit) => {
+      if (edit !== false) {
         holdError();
         dismiss();
       }
-      refresh({ dismiss: edit, inEffect: true });
+      refresh({ dismiss: edit !== false, inEffect: true });
       latest.current.form?.refreshFields(formRegistration.current, edit);
     },
     [refresh, latest, dismiss, holdError],
