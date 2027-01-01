@@ -28500,3 +28500,14 @@ Changed: `components/date-field.md` 6.
 
 - Japanese, Chinese and Korean write the field's name after the number in a format with words. Replacing the number by the
   name gave `年年月月日日`; it is `年月日` now. Numeric formats are as before.
+
+## 2027-01-01: DateField, the message of a text that is not a date (#356, arch-329)
+
+Changed: `components/date-field.md` 1, 4, 5, 10, `components/field-form.md` 7.1.
+
+- **Reproduced** in Chromium, Firefox and WebKit, with the Field's part taken out: `zz` typed in a DateField in a Field, then
+  Enter or the submit button, posted `""` while `zz` stayed on screen. `date-field.browser.test.tsx` has the row.
+- **No other control has the hole** (same probe): NumberField and a Combobox without `allowCustomValue` put the saved value
+  back on screen and post that; a TextField of type `number` and an OTPField have native constraints.
+- **`validity.badInput`** alone in the Field's snapshot, where it was `customError`: an app can replace the message.
+- **The message** is joined with a colon, as Firefox does for a `title`: WebKit's has no full stop.

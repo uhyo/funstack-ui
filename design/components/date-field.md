@@ -71,7 +71,7 @@ name?: string; form?: string; required?: boolean; disabled?: boolean; readOnly?:
   many locales) is a development error: the field could not read its own text back (1926 and
   2026 would both show `26`).
 - **The field reads every text it can show**: the parser accepts the output of every `format`
-  (checked in the prototype for the four `dateStyle`s in ten locales).
+  (62 locales in 7 formats, in Node 26 and the three engines; the repository keeps 21 locales in 6 formats).
 
 ## 2. State and lanes
 
@@ -124,12 +124,12 @@ writes the year first, but last with an era), and the month and weekday names an
 5. **Otherwise the text is split** at everything that is not a letter or a digit. Any
    separator does: `5/9/2026`, `5.9.2026`, `5-9-2026`, `5 9 2026`.
    - A word that is a month name of the locale (long or short, with or without a final dot, or
-     the first three or more letters of exactly one month) is the month. A weekday name and the
+     the first three or more letters of exactly one month) is the month. A word can be a weekday and
+     a month (`mar` is Tuesday and March in Spanish and Italian): it is the weekday when another word
+     is the month (`mar 28 abr 2026`), else the month (`28 mar 2026`). A weekday name and the
      words of the locale's long formats (`de`, `г`, `日`) are ignored. **Any other word: not a
      date.**
-   - Two month names: not a date. A word can be a weekday and a month (`mar` is Tuesday and March
-     in Spanish and Italian): it is the weekday when another word is the month (`mar 28 abr
-     2026`), else the month (`28 mar 2026`).
+   - Two month names: not a date.
    - **The year** is the number with four to six digits, at the start or at the end. With none,
      it is the number in the locale's year position, and must have two digits (rule 6).
    - **Year first: month, then day**, in every locale (`2026-09-05`, `2026/9/5`).
@@ -177,7 +177,8 @@ the format is shown before the user types, and the day that was understood is sh
 - **The message** is the browser's own for a text that does not match a format (`"Please match
   the requested format."` in Chromium and Firefox, `"Match the requested format"` in WebKit,
   localised by the browser), followed by the text of the mounted `DateField.Format` (without one,
-  the format's field names). The library ships no string for it (conventions 11). It is read
+  the format's field names): `message + ": " + format` without the message's final full stop, as
+  Firefox writes a `title` ("Please match the requested format: day/month/year"). The library ships no string for it (conventions 11). It is read
   from a `pattern` input that is never in the document.
 - **Another locale or limit** does not read the text again: the next blur or Enter does. (A day
   kept because of `min` or `max` is committed when it becomes valid, and it is the day that was
@@ -187,8 +188,9 @@ the format is shown before the user types, and the day that was understood is sh
 - **Inside a Field** the Field owns that slot, so the field hands it the message as its own
   constraint (`ownMessage`, field-form.md 7.1): the error is shown at the commit, spoken as a
   commit attempt is (conventions 3.3.1 rule 4), and blocks as `min` does. `validate` does not run
-  for it, since there is no day to judge. `Field.Error`'s function
-  form replaces the text.
+  for it, since there is no day to judge. `Field.Error`'s function form replaces the text, and tells the case by
+  `validity.badInput`, as for a native date input with a text it cannot read. It is the only flag
+  then: not `customError`, and not `valueMissing`, since the field is not empty.
 - **Outside a Field**: `:user-invalid` after the blur, `data-unsaved`, and the browser's bubble
   at a submission attempt. In development the first such refusal that nobody can see is logged
   once (conventions 3.3.1 rule 4).
@@ -258,6 +260,7 @@ locale than the browser does: react-dom writes the client's text into an untouch
 
 Needs a device or a person:
 
+- Locales beyond the 62 that were read back (section 1).
 - Phones: the keyboard with and without `inputMode="numeric"`, autofill of `bday`.
 - A screen reader: the description, the announcement after a commit, the error.
 - Safari itself: the browser tests run Playwright's WebKit, which has its own locale data, where

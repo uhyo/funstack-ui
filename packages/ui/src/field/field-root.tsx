@@ -39,6 +39,7 @@ import {
   formDataWithin,
   normaliseErrorValue,
   snapshotValidity,
+  UNREADABLE,
   supportsUserInvalid,
   VALID,
   validityElementOf,
@@ -144,6 +145,8 @@ interface SlotRead {
   readonly el: ValidatableElement;
   readonly surface: ValidatableElement | null;
   readonly formData: FormData;
+  /** The control's own message is in the slot (`ownMessage`). */
+  readonly unreadable: boolean;
   readonly custom: readonly string[];
   readonly showServer: boolean;
   /** The server messages are in the slot: they block a submission. */
@@ -414,7 +417,7 @@ export function FieldRoot({
       ) {
         surface.setCustomValidity(el.validationMessage);
       }
-      return { el, surface, formData, custom, showServer, blocks };
+      return { el, surface, formData, unreadable: own !== "", custom, showServer, blocks };
     },
     [latest],
   );
@@ -431,7 +434,7 @@ export function FieldRoot({
         }
         return NONE;
       }
-      const { el, surface, formData, custom, blocks } = read;
+      const { el, surface, formData, unreadable, custom, blocks } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
       if (options.reset === true) {
@@ -443,7 +446,8 @@ export function FieldRoot({
         (supportsUserInvalid()
           ? (surface ?? el).matches(":user-invalid")
           : attempted.current && !el.validity.valid);
-      const validity = snapshotValidity(el.validity);
+      // As a native date input with a text it cannot read: told apart from `validate`'s messages.
+      const validity = unreadable ? UNREADABLE : snapshotValidity(el.validity);
       const messages = validity.valid
         ? NONE
         : validity.customError && !blocks && custom.length > 0

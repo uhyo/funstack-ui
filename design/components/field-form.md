@@ -1478,7 +1478,10 @@ so a message the control wrote there would be gone at the next refresh. The Fiel
 message at every refresh. While it is not `""`, the Field writes it into the slot, before the
 strings of `validate` and the server's, and does not run `validate`: the control has no value to
 judge. Everything else is as for a native constraint: it blocks a submission, shows at the commit
-or the attempt, is spoken, and is `validity.customError`.
+or the attempt, and is spoken. In the `validity` that the Field hands out (a snapshot) it is
+`badInput` alone, so `Field.Error`'s function form can tell it from `validate`; the platform's
+`ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
+is no constraint, and carries `keepDraft(message)` only.
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
