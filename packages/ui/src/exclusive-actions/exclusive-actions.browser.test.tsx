@@ -212,6 +212,8 @@ it.each([
             <Button
               data-testid="delete"
               action={async () => {
+                // The second round asks after an `await`, as after a request.
+                if (done.mock.calls.length > 0) await new Promise((next) => setTimeout(next, 50));
                 setAsking(true);
                 done(await new Promise<boolean>((resolve) => (answer.current = resolve)));
               }}
@@ -258,3 +260,40 @@ it.each([
     other.resolve();
   },
 );
+
+it("a confirm dialog that does the work itself needs no group of its own", async () => {
+  const saves = [deferred(), deferred()];
+  const remove = vi.fn(() => saves[1]!.promise);
+  render(
+    <ExclusiveActions>
+      <Button data-testid="archive" action={() => saves[0]!.promise}>
+        Archive
+      </Button>
+      <AlertDialog.Root>
+        <AlertDialog.Trigger data-testid="open">Delete…</AlertDialog.Trigger>
+        <AlertDialog.Popup data-testid="dialog">
+          <AlertDialog.Title>Delete?</AlertDialog.Title>
+          <AlertDialog.Description>For good.</AlertDialog.Description>
+          <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action data-testid="delete" action={remove}>
+            Delete
+          </AlertDialog.Action>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    </ExclusiveActions>,
+  );
+  const dialog = el("dialog") as HTMLDialogElement;
+  await userEvent.click(el("archive"));
+  await userEvent.click(el("open"));
+  await vi.waitFor(() => expect(dialog.open).toBe(true));
+  expect(el("delete")).toHaveAttribute("aria-disabled", "true");
+  saves[0]!.resolve();
+  await soon(() => expect(el("delete")).not.toHaveAttribute("aria-disabled"));
+  await userEvent.click(el("delete"));
+  expect(remove).toHaveBeenCalledTimes(1);
+  await soon(() => expect(el("archive")).toHaveAttribute("aria-disabled", "true"));
+  expect(dialog.open).toBe(true);
+  saves[1]!.resolve();
+  await vi.waitFor(() => expect(dialog.open).toBe(false));
+  await soon(() => expect(el("archive")).not.toHaveAttribute("aria-disabled"));
+});
