@@ -28844,3 +28844,20 @@ before left a double click on a dialog's Close button out, and it has the same f
   button under it; a `Dialog.Form` whose action takes 200 ms and one that takes 700 ms; a modal dialog over a page (the
   second press must not reach the page through the closed backdrop's place).
 - **Build order** (team lead): picks first, this as a second commit.
+
+## 2027-01-02: the double-click rule after dev-queue-1's measurements (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 5. Measured by dev-queue-1 with Menu and Combobox on master, in Chromium,
+Firefox and WebKit (touch in Chromium), before the build.
+
+- **Confirmed in the library**: at pauses of 0 to 200 ms the button under the popup gets `pointerdown`, `mousedown`, the focus
+  and the `click`, by mouse in the three engines and by a double tap; a CSS exit of 200 ms changes nothing.
+- **The end of the swallowed press was wrong for touch**: "with the release when no `click` follows" ends before the tap's
+  `mousedown`. Now the `click`, else the next `pointerdown` or 500 ms.
+- **With a view transition** the second press lands on the root element and the focus falls to the body: the rule says that
+  the focus stays there too.
+- **The Trigger under the option is not exempt.** A press at 60, 250 and 600 ms opened the popup again today. With the rule a
+  deliberate press at 250 ms, at the place of the pick, is swallowed; with an exemption a double click would open it again.
+- **`detail` stays unused**: a second tap has `detail` 2 on the button underneath in Chromium, which would follow the system's
+  setting, but it is known only at `mousedown`, and is not measured with a real mouse (the test mouse sets it itself).
+- **A second press before the hide** meets the option again; the pick ran once in every row. None of this rule's.
