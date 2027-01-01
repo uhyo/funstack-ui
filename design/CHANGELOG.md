@@ -28332,3 +28332,19 @@ Changed: `overlay-open-state.md` 3.9.20 items 5 and 6, `collection.md` 17.6 rule
   Enter cancelled the repeats of a Space that was still down. One record per key now, with a row in `held-key.browser.test.tsx`.
 - `cancelRestOfPress` no longer ends at the release of another key than Enter and Space.
 - **Not covered**, stated: a popup in a closed shadow root.
+
+## 2027-01-01: a failed pick is undone before any view transition (#359)
+
+Changed: `collection.md` 17.11 rule 1, `components/grid.md` 9, `components/listbox.md` 9, `components/tree.md` (server
+rendering). No rule changes: the texts named a rollback among the changes a `<ViewTransition>` around an item captures,
+which conventions 2.5 rule 7 ("a failed change leaves the screen at that moment") had made untrue; 17.11 rule 5 already
+said it.
+
+- **Measured by the developer** (#359), after the action settled: `aria-selected` back and `data-pending` gone after 3 ms
+  (Chromium) and 8 ms (Firefox); `startViewTransition` called after 11 and 36 ms. So the old snapshot already shows the
+  row unselected.
+- **Rows**: "a rejected pick rolls back inside the captured state of the view transition" (Grid, and the same claim for
+  Listbox and Tree in `listbox-vt-settle.browser.test.tsx`) assert what the rule does not promise. They should assert the
+  order instead: the row is unselected before a view transition starts.
+- **Not checked**: whether a tag that returns after a failed removal (`tag-group.md` 8) is still in the transition's
+  commit. The text about it is unchanged.
