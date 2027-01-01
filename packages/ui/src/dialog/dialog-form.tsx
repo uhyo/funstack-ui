@@ -155,6 +155,15 @@ export function useDialogForm(
   // its own action: that one runs the submission.
   const isFormElement = use(FormActionContext) === action;
 
+  const isAttached = useRef(false);
+  const onClose = useCallback(
+    (event: Event) => {
+      if (event.target !== event.currentTarget) return;
+      closedDuring.current = newest();
+      if (!isAttached.current) event.currentTarget?.removeEventListener("close", onClose);
+    },
+    [newest],
+  );
   const libraryRef = useCallback(
     (form: HTMLFormElement) => {
       const onSubmit = (event: Event) => {
@@ -166,17 +175,17 @@ export function useDialogForm(
         ownSubmission.current = { event, value: submitter?.value ?? "" };
       };
       const dialog = form.closest("dialog");
-      const onClose = (event: Event) => {
-        if (event.target === dialog) closedDuring.current = newest();
-      };
       form.addEventListener("submit", onSubmit, true);
       dialog?.addEventListener("close", onClose);
+      isAttached.current = true;
       return () => {
         form.removeEventListener("submit", onSubmit, true);
-        dialog?.removeEventListener("close", onClose);
+        // Not `onClose`: with `keepMounted` the commit that closes the dialog hides this form before
+        // the `close` event comes. It removes itself then.
+        isAttached.current = false;
       };
     },
-    [newest],
+    [onClose],
   );
 
   const closesOnSuccess = useCallback(
@@ -186,8 +195,11 @@ export function useDialogForm(
   // Asked by the Form at the settle, before or after the close itself. With `keepMounted` the
   // settle of a closed dialog is seen at the next open.
   const closesOrClosed = useCallback(
-    (wasHidden: boolean) => wasHidden || popupRef.current?.open !== true || closesOnSuccess(),
-    [closesOnSuccess, popupRef],
+    (wasHidden: boolean) =>
+      popupRef.current?.open !== true ||
+      closesOnSuccess() ||
+      (wasHidden && closedDuring.current === newest()),
+    [closesOnSuccess, popupRef, newest],
   );
 
   // `clean`: the action did not fail and its result has no error (always `true` without a

@@ -261,12 +261,47 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await expect.poll(isOpen).toBe(false);
     requests[0]!.resolve();
     if (save === "pending") other[0]!.resolve();
-    await quietPeriod(50, "the end of the submission");
+    await expect.poll(pending).toBe(false); // opened before, it would show the edited form
     await user.click(byId("open"));
     await expect.poll(isOpen).toBe(true);
     await expect.poll(() => input().value).toBe("");
     expect(pending()).toBe(false);
   });
+
+  // With `transition` the content is hidden in the commit that closes, before the `close` event.
+  it.each([undefined, "none"])(
+    "the same if the app closes it; transition: %s (#363)",
+    async (transition) => {
+      let setOpen!: (open: boolean) => void;
+      function App() {
+        const [open, set] = useState(true);
+        setOpen = set;
+        return (
+          <Dialog.Root open={open} openChangeAction={() => {}}>
+            <Dialog.Popup data-testid="popup" transition={transition} keepMounted aria-label="New">
+              <Dialog.Form data-testid="form" action={send} closeOnSettle={false}>
+                <input data-testid="a" name="a" autoComplete="off" />
+                <Form.Submit data-testid="submit">Create</Form.Submit>
+              </Dialog.Form>
+            </Dialog.Popup>
+          </Dialog.Root>
+        );
+      }
+      await show(<App />);
+      const isOpen = () => (byId("popup") as HTMLDialogElement).open;
+      await expect.poll(isOpen).toBe(true);
+      await submit("helo");
+      await user.type(input(), "!");
+      setOpen(false);
+      await expect.poll(isOpen).toBe(false);
+      requests[0]!.resolve();
+      if (save === "pending") other[0]!.resolve();
+      await expect.poll(pending).toBe(false); // opened before, it would show the edited form
+      setOpen(true);
+      await expect.poll(isOpen).toBe(true);
+      await expect.poll(() => input().value).toBe("");
+    },
+  );
 
   it("a dialog's form with autoReset={false}: pending until it closes", async () => {
     await show(

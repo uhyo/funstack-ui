@@ -570,7 +570,10 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
 
 - **Edited** means both of these. The user made an edit after the `submit` event: an `input` event from a control of the
   form (one outside its element too, with the `form` attribute), or an edit that a control of the library reports without one (7.1, `notifyChange` with `edit`; without a Field, `refreshFields`). And the form's
-  entries now differ from those at the `submit` event, or the edit was in a control without a `name`.
+  entries now differ from those at the `submit` event, or the edit was in a control without a `name` or in a
+  contenteditable inside the form: the data shows neither. A control that belongs to another form is not one of this form, also inside its element.
+- **A limit**: a control without a `name` that submits its form from its own handler or action counts as edited after the submit, because its
+  edit is heard only then, and the form is kept. With a `name` the entries decide, and the form is reset. `OTPField` is exempt (7.1).
 - **The entries** are those of the controls (`new FormData(form)`), so the name and value of the submit button play no part.
   They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
   draft keeps its entry in step with its text (7.6).
@@ -591,9 +594,10 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
 - **A form whose dialog closes for this success, or is closed already, is reset as before**, edited or not (`Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`;
   `dialog.md` 8.1): a dialog that stayed open after a successful save would look as if it had failed, and the next Save would
   create the record twice. A form in a dialog that the user has closed is not on screen, and with `keepMounted` a kept one
-  would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and
-  resets, at that open. The rule of the page applies in a dialog that is open and stays open: with
-  `closeOnSettle={false}`, or in JS-free mode when the user closed and opened it again meanwhile.
+  would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and resets, at that open. A form that the app hides in a dialog
+  that stays open (an `<Activity>`, Tabs) follows the rule of the page. The rule of the page applies in a dialog that is open and stays open: with
+  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (in JS-free mode, or by a
+  controlled `open`; an open by the Trigger waits for the pending action).
 - React's own path (a `formAction` submitter, a replayed submission, a plain `<form action>`) is React's: it resets the form
   at its commit.
 

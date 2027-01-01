@@ -1,7 +1,7 @@
 // A success does not reset a form that the user has edited since the submission (#363,
 // design/components/field-form.md 3.2). Typing in real engines: form-success-commit.browser.test.tsx.
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { startTransition, use, useActionState, useState } from "react";
+import { Activity, startTransition, use, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -298,6 +298,57 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     expect(title()).toHaveValue(editsAgain ? "b" : cancels ? "a" : "");
   });
 
+  it("an open dialog whose form the app hides meanwhile: the page's rule", async () => {
+    await startOther();
+    const request = deferred();
+    const ui = (mode: "visible" | "hidden") => (
+      <Dialog.Root defaultOpen>
+        <Dialog.Popup aria-label="d">
+          <Activity mode={mode}>
+            <Dialog.Form data-testid="form" action={() => request.promise} closeOnSettle={false}>
+              <input aria-label="Title" name="title" />
+            </Dialog.Form>
+          </Activity>
+        </Dialog.Popup>
+      </Dialog.Root>
+    );
+    const view = render(ui("visible"));
+    const user = setupUser();
+    await flushTasks(2);
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b");
+    await act(async () => view.rerender(ui("hidden")));
+    await act(async () => request.resolve());
+    await other.end();
+    await act(async () => view.rerender(ui("visible")));
+    await flushTasks(2);
+    expect(title()).toHaveValue("ab");
+  });
+
+  it.each([
+    ["a control of another form", false],
+    ["a contenteditable", true],
+  ])("an edit inside the form, in %s: kept is %s", async (what, kept) => {
+    await startOther();
+    const request = deferred();
+    render(
+      <>
+        <form id="other" />
+        <TitleForm action={() => request.promise}>
+          {kept ? (
+            <div data-testid="inside" contentEditable suppressContentEditableWarning />
+          ) : (
+            <input data-testid="inside" form="other" />
+          )}
+        </TitleForm>
+      </>,
+    );
+    await setupUser().type(title(), "a{Enter}");
+    fireEvent.input(screen.getByTestId("inside"));
+    await settle(request);
+    expect(title()).toHaveValue(kept ? "a" : "");
+  });
+
   it("an inline create form: a late correction stays beside the created record", async () => {
     await startOther();
     const request = deferred();
@@ -424,6 +475,42 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await flushTasks(2);
     expect([popup.open, title().value]).toEqual(reopened ? [true, "ab"] : [false, ""]);
   });
+});
+
+// With another save pending, and with `transition`: form-success-commit.browser.test.tsx. React's `act` never returns from
+// that close.
+describe("a dialog closed by the app", () => {
+  it.each([true, false])(
+    "a keepMounted dialog closed by a controlled `open`; closeOnSettle: %s: reset",
+    async (closeOnSettle) => {
+      const request = deferred();
+      const ui = (open: boolean) => (
+        <Dialog.Root open={open} openChangeAction={() => {}}>
+          <Dialog.Popup data-testid="popup" keepMounted aria-label="d">
+            <Dialog.Form
+              data-testid="form"
+              action={() => request.promise}
+              closeOnSettle={closeOnSettle}
+            >
+              <input aria-label="Title" name="title" />
+            </Dialog.Form>
+          </Dialog.Popup>
+        </Dialog.Root>
+      );
+      const view = render(ui(true));
+      const user = setupUser();
+      await flushTasks(2);
+      await user.type(title(), "a{Enter}");
+      await user.type(title(), "b");
+      await act(async () => view.rerender(ui(false)));
+      await flushTasks(3);
+      await act(async () => request.resolve());
+      await act(async () => view.rerender(ui(true)));
+      await flushTasks(3);
+      expect(screen.getByTestId<HTMLDialogElement>("popup").open).toBe(true);
+      expect(title()).toHaveValue("");
+    },
+  );
 });
 
 describe("an edit in a control of the library", () => {

@@ -613,7 +613,8 @@ export function FormRoot(props: FormRootProps) {
         const { name, form: owner } = target as HTMLInputElement;
         const inData = Boolean(name) && owner === form;
         if (!inData) editedUnnamed.current = true;
-        noteEdit(submission.current, inData);
+        // A control of another form is not this form's. Without an owner at all: a contenteditable.
+        if (owner === form || owner === undefined) noteEdit(submission.current, inData);
       };
       // A control elsewhere on the page that belongs to the form (its `form` attribute, a portal).
       const onInputOutside = ({ target }: Event) => {

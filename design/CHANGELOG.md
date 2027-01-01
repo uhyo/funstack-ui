@@ -28847,3 +28847,19 @@ Changed: `components/field-form.md` 3.2, `components/dialog.md` 8.1. Corrects th
   hidden entry follows its text (field-form.md 7.6: DateField with #356, Combobox with #364, NumberField with #362): its visible input
   then reports `"named"`, and the entries decide.
 - **Autofill** is an edit: browsers fire `input` for it. Reasoned, not run: no engine can be driven to autofill in the tests.
+
+## 2027-01-01: #363, after the review
+
+Changed: `components/field-form.md` 3.2. Found by the reviewer.
+
+- **A form that the app hid in an open dialog lost the late edit**: a success seen at the reveal counted as one of a closed dialog. It now
+  also needs that the dialog closed during this submission. The `close` listener of `Dialog.Form` outlives the hide of a `keepMounted`
+  content, which comes before the event.
+- **A control of another form** inside the form element is no edit of this form; a contenteditable is one, without a `name`.
+- **Written down as a limit**: a control without a `name` that submits its form itself (a Checkbox with `requestSubmit()` in its handler)
+  leaves the form as it is, where it was reset before. Give it a `name`.
+- **Closed and opened again before the success**: not in JS-free mode alone, a controlled `open` can do it too. The form is then open, and keeps the
+  edit.
+- **React's `act` does not return** from a close by a controlled `open` while the `Dialog.Form` and another action are pending, or with
+  `transition` while the form alone is (jsdom; the same before #363). In Chromium the same close takes a few commits, and React does nothing after
+  them. The cause is not known; those rows are browser tests.
