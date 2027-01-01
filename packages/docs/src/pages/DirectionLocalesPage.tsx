@@ -146,9 +146,10 @@ export function DirectionLocalesPage() {
       <p>
         Components that format or parse numbers or dates take a <code>locale</code> prop on their
         Root. These are <a href="/components/number-field">NumberField</a>,{" "}
-        <a href="/components/calendar">Calendar</a>, <a href="/components/progress">Progress</a> and{" "}
-        <a href="/components/meter">Meter</a>. The prop accepts what the <code>Intl</code>{" "}
-        constructors accept: a language tag, or a list of tags in order of preference.
+        <a href="/components/calendar">Calendar</a>, <a href="/components/date-field">DateField</a>,{" "}
+        <a href="/components/progress">Progress</a> and <a href="/components/meter">Meter</a>. The
+        prop accepts what the <code>Intl</code> constructors accept: a language tag, or a list of
+        tags in order of preference.
       </p>
       <ul>
         <li>
@@ -157,8 +158,8 @@ export function DirectionLocalesPage() {
         </li>
         <li>
           <strong>Pass it when the page is server-rendered.</strong> The server's locale and the
-          browser's can differ, and the text would then not match at hydration. A NumberField or a
-          Calendar without <code>locale</code> warns in development when{" "}
+          browser's can differ, and the text would then not match at hydration. A NumberField, a
+          Calendar or a DateField without <code>locale</code> warns in development when{" "}
           <code>{"<html lang>"}</code> names another language.
         </li>
         <li>

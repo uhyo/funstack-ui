@@ -40,7 +40,30 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
-      <h3 id="next-release">Changes in 0.1.0-beta.30</h3>
+      <h3 id="next-release">Changes in the next release</h3>
+      <p>
+        <strong>New components</strong>
+      </p>
+      <ul>
+        <li>
+          <a href="/components/date-field">DateField</a>, a text field that reads a date as the user
+          types it. It needs <a href="/concepts/dates">Temporal</a>, as the Calendar does.
+        </li>
+      </ul>
+      <p>
+        <strong>Forms</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>Breaking:</strong> after a successful submission, the form is{" "}
+          <a href="/components/field#edited-since">no longer reset if the user has edited it</a>{" "}
+          since the submit. What they typed meanwhile stays, and the next submit sends it. To empty
+          a field at every submit, clear it in <code>onSubmit</code>, as in the{" "}
+          <a href="/components/field#message-box">message box recipe</a>. The form of a dialog that
+          closes is reset as before.
+        </li>
+      </ul>
+      <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}
         <a href="https://github.com/uhyo/funstack-ui/releases">release notes</a> have the rest, and
@@ -142,8 +165,9 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        Ranges in the <a href="/components/calendar">Calendar</a>, a date field and a date picker.
-        After them, more components, toward a full set. Ideas and bug reports are welcome as{" "}
+        A date picker, and ranges in the <a href="/components/calendar">Calendar</a> and the{" "}
+        <a href="/components/date-field">DateField</a>. After them, more components, toward a full
+        set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.
       </p>
     </DocPage>

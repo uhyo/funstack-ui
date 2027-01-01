@@ -41,6 +41,7 @@ import {
   formDataWithin,
   normaliseErrorValue,
   snapshotValidity,
+  UNREADABLE,
   supportsUserInvalid,
   VALID,
   validityElementOf,
@@ -148,6 +149,8 @@ interface SlotRead {
   readonly el: ValidatableElement;
   readonly surface: ValidatableElement | null;
   readonly formData: FormData;
+  /** The control's own message is in the slot (`ownMessage`). */
+  readonly unreadable: boolean;
   readonly custom: readonly string[];
   readonly showServer: boolean;
   /** The server messages are in the slot: they block a submission. */
@@ -387,8 +390,9 @@ export function FieldRoot({
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
       const formData = options.formData ?? formDataOf(el, rootRef.current ?? registration.element);
+      const own = readOnly ? "" : (registration.ownMessage?.() ?? "");
       let custom: readonly string[] = NONE;
-      if (validate !== undefined && !readOnly) {
+      if (validate !== undefined && !readOnly && own === "") {
         try {
           custom = normaliseErrorValue(validate(entryOf(formData, name), formData));
           ruleFailed.current = false;
@@ -406,13 +410,18 @@ export function FieldRoot({
       const showServer = serverShown && options.dismiss !== true && pendingEdit.current === null;
       // It blocks only the values it is about (design 3.4).
       const blocks =
-        showServer && !released.current && latest.current.form?.changedSinceSent(formData) !== true;
+        own === "" &&
+        showServer &&
+        !released.current &&
+        latest.current.form?.changedSinceSent(formData) !== true;
       if (slotElement.current !== null && slotElement.current !== el) {
         slotElement.current.setCustomValidity("");
       }
       slotElement.current = el;
       // Read-only: nothing in the slot, so neither `validate` nor a server error blocks.
-      el.setCustomValidity(readOnly ? "" : blocks ? serverMessages.join("\n") : custom.join("\n"));
+      el.setCustomValidity(
+        readOnly ? "" : own !== "" ? own : blocks ? serverMessages.join("\n") : custom.join("\n"),
+      );
       // Mirror onto the surface so its `:user-invalid` read below sees the new state (the control
       // writes the same derived value after each of its own writes).
       if (
@@ -422,7 +431,7 @@ export function FieldRoot({
       ) {
         surface.setCustomValidity(el.validationMessage);
       }
-      return { el, surface, formData, custom, showServer, blocks };
+      return { el, surface, formData, unreadable: own !== "", custom, showServer, blocks };
     },
     [latest],
   );
@@ -439,7 +448,7 @@ export function FieldRoot({
         }
         return NONE;
       }
-      const { el, surface, formData, custom, blocks } = read;
+      const { el, surface, formData, unreadable, custom, blocks } = read;
       const { name, serverMessages, formPending, form } = latest.current;
 
       if (options.reset === true) {
@@ -447,11 +456,13 @@ export function FieldRoot({
         commitAttempted.current = null;
       }
       const userInvalid =
-        (commitAttempted.current === el && !el.validity.valid) ||
-        (supportsUserInvalid()
-          ? (surface ?? el).matches(":user-invalid")
-          : attempted.current && !el.validity.valid);
-      const validity = snapshotValidity(el.validity);
+        controlRef.current?.isUnfinished?.() !== true &&
+        ((commitAttempted.current === el && !el.validity.valid) ||
+          (supportsUserInvalid()
+            ? (surface ?? el).matches(":user-invalid")
+            : attempted.current && !el.validity.valid));
+      // As a native date input with a text it cannot read: told apart from `validate`'s messages.
+      const validity = unreadable ? UNREADABLE : snapshotValidity(el.validity);
       const messages = validity.valid
         ? NONE
         : validity.customError && !blocks && custom.length > 0
@@ -614,6 +625,7 @@ export function FieldRoot({
       beforeAttempt: (event, formData) => {
         const { name, validate, readOnly } = latest.current;
         if (validate === undefined || readOnly || target()?.validity.customError !== true) return;
+        if ((control.ownMessage?.() ?? "") !== "") return;
         const data = formData();
         try {
           if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
@@ -722,7 +734,7 @@ export function FieldRoot({
     console.error(
       "Field.Root: no form control registered. Render a Field.Control or a FUNSTACK form " +
         "control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, MultiSelect, " +
-        "Slider, NumberField, OTPField, TextField) inside it.",
+        "Slider, NumberField, OTPField, TextField, DateField) inside it.",
     );
   }, []);
 

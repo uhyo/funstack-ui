@@ -11,11 +11,13 @@ import {
   flushTasks,
   setupUser,
 } from "../__tests__/helpers.js";
+import { hasTemporal } from "../__tests__/temporal.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Combobox } from "../combobox/index.js";
+import { DateField } from "../date-field/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { Field } from "../field/index.js";
@@ -314,108 +316,118 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
 describe("an edit in a control of the library", () => {
   type User = ReturnType<typeof setupUser>;
   const option = (name: string) => screen.getByRole("option", { name, hidden: true });
-  const CONTROLS: Record<string, [(name?: string) => ReactNode, (user: User) => Promise<unknown>]> =
-    {
-      TextField: [
-        (name) => <TextField aria-label="c" {...(name && { name })} />,
-        (user) => user.type(screen.getByLabelText("c"), "x"),
-      ],
-      "NumberField, a step": [
-        (name) => (
-          <NumberField.Root defaultValue={1} {...(name && { name })}>
-            <NumberField.Input aria-label="c" />
-            <NumberField.Increment>+</NumberField.Increment>
-          </NumberField.Root>
+  type Control = [(name?: string) => ReactNode, (user: User) => Promise<unknown>];
+  const CONTROLS: Record<string, Control> = {
+    TextField: [
+      (name) => <TextField aria-label="c" {...(name && { name })} />,
+      (user) => user.type(screen.getByLabelText("c"), "x"),
+    ],
+    "NumberField, a step": [
+      (name) => (
+        <NumberField.Root defaultValue={1} {...(name && { name })}>
+          <NumberField.Input aria-label="c" />
+          <NumberField.Increment>+</NumberField.Increment>
+        </NumberField.Root>
+      ),
+      async (user) => {
+        screen.getByLabelText("c").focus();
+        await user.keyboard("{ArrowUp}");
+      },
+    ],
+    "Slider, a key": [
+      (name) => (
+        <Slider.Root orientation="vertical" defaultValue={40} {...(name && { name })}>
+          <Slider.Track>
+            <Slider.Thumb aria-label="c" />
+          </Slider.Track>
+        </Slider.Root>
+      ),
+      async () => void fireEvent.keyDown(screen.getByLabelText("c"), { key: "ArrowRight" }),
+    ],
+    ...(hasTemporal && {
+      DateField: [
+        (name?: string) => (
+          <DateField.Root locale="en-US" {...(name && { name })}>
+            <DateField.Input aria-label="c" />
+          </DateField.Root>
         ),
-        async (user) => {
-          screen.getByLabelText("c").focus();
-          await user.keyboard("{ArrowUp}");
-        },
-      ],
-      "Slider, a key": [
-        (name) => (
-          <Slider.Root orientation="vertical" defaultValue={40} {...(name && { name })}>
-            <Slider.Track>
-              <Slider.Thumb aria-label="c" />
-            </Slider.Track>
-          </Slider.Root>
-        ),
-        async () => void fireEvent.keyDown(screen.getByLabelText("c"), { key: "ArrowRight" }),
-      ],
-      OTPField: [
-        (name) => (
-          <OTPField.Root length={1} {...(name && { name })}>
-            <OTPField.Input aria-label="c" />
-          </OTPField.Root>
-        ),
-        (user) => user.type(screen.getByLabelText("c"), "1"),
-      ],
-      Checkbox: [
-        (name) => <Checkbox aria-label="c" {...(name && { name })} />,
-        (user) => user.click(screen.getByLabelText("c")),
-      ],
-      Switch: [
-        (name) => <Switch aria-label="c" {...(name && { name })} />,
-        (user) => user.click(screen.getByLabelText("c")),
-      ],
-      "CheckboxGroup, its Parent": [
-        (name) => (
-          <CheckboxGroup.Root {...(name && { name })}>
-            <CheckboxGroup.Parent values={["a"]} aria-label="all" />
-            <CheckboxGroup.Item value="a" aria-label="c" />
-          </CheckboxGroup.Root>
-        ),
-        (user) => user.click(screen.getByLabelText("all")),
-      ],
-      RadioGroup: [
-        (name) => (
-          <RadioGroup.Root {...(name && { name })}>
-            <RadioGroup.Item value="a" aria-label="c" />
-          </RadioGroup.Root>
-        ),
-        (user) => user.click(screen.getByLabelText("c")),
-      ],
-      "Combobox, a pick": [
-        (name) => (
-          <Combobox.Root {...(name && { name })}>
-            <Combobox.Input aria-label="c" />
-            <Combobox.Popup>
-              <Combobox.List>
-                <Combobox.Option value="a">A</Combobox.Option>
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Root>
-        ),
-        async (user) => {
-          screen.getByLabelText("c").focus();
-          await user.keyboard("{ArrowDown}");
-          await user.click(option("A"));
-        },
-      ],
-      "MultiSelect, a pick": [
-        (name) => (
-          <MultiSelect.Root defaultOpen {...(name && { name })}>
-            <MultiSelect.Trigger aria-label="c" />
-            <MultiSelect.Popup>
-              <MultiSelect.List>
-                <MultiSelect.Option value="a">A</MultiSelect.Option>
-              </MultiSelect.List>
-            </MultiSelect.Popup>
-          </MultiSelect.Root>
-        ),
-        (user) => user.click(option("A")),
-      ],
-      Listbox: [
-        (name) => (
-          <Listbox.Root {...(name && { name })}>
-            <Listbox.List aria-label="c">
-              <Listbox.Option value="a">A</Listbox.Option>
-            </Listbox.List>
-          </Listbox.Root>
-        ),
-        (user) => user.click(option("A")),
-      ],
-    };
+        (user: User) => user.type(screen.getByLabelText("c"), "1"),
+      ] as Control,
+    }),
+    OTPField: [
+      (name) => (
+        <OTPField.Root length={1} {...(name && { name })}>
+          <OTPField.Input aria-label="c" />
+        </OTPField.Root>
+      ),
+      (user) => user.type(screen.getByLabelText("c"), "1"),
+    ],
+    Checkbox: [
+      (name) => <Checkbox aria-label="c" {...(name && { name })} />,
+      (user) => user.click(screen.getByLabelText("c")),
+    ],
+    Switch: [
+      (name) => <Switch aria-label="c" {...(name && { name })} />,
+      (user) => user.click(screen.getByLabelText("c")),
+    ],
+    "CheckboxGroup, its Parent": [
+      (name) => (
+        <CheckboxGroup.Root {...(name && { name })}>
+          <CheckboxGroup.Parent values={["a"]} aria-label="all" />
+          <CheckboxGroup.Item value="a" aria-label="c" />
+        </CheckboxGroup.Root>
+      ),
+      (user) => user.click(screen.getByLabelText("all")),
+    ],
+    RadioGroup: [
+      (name) => (
+        <RadioGroup.Root {...(name && { name })}>
+          <RadioGroup.Item value="a" aria-label="c" />
+        </RadioGroup.Root>
+      ),
+      (user) => user.click(screen.getByLabelText("c")),
+    ],
+    "Combobox, a pick": [
+      (name) => (
+        <Combobox.Root {...(name && { name })}>
+          <Combobox.Input aria-label="c" />
+          <Combobox.Popup>
+            <Combobox.List>
+              <Combobox.Option value="a">A</Combobox.Option>
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Root>
+      ),
+      async (user) => {
+        screen.getByLabelText("c").focus();
+        await user.keyboard("{ArrowDown}");
+        await user.click(option("A"));
+      },
+    ],
+    "MultiSelect, a pick": [
+      (name) => (
+        <MultiSelect.Root defaultOpen {...(name && { name })}>
+          <MultiSelect.Trigger aria-label="c" />
+          <MultiSelect.Popup>
+            <MultiSelect.List>
+              <MultiSelect.Option value="a">A</MultiSelect.Option>
+            </MultiSelect.List>
+          </MultiSelect.Popup>
+        </MultiSelect.Root>
+      ),
+      (user) => user.click(option("A")),
+    ],
+    Listbox: [
+      (name) => (
+        <Listbox.Root {...(name && { name })}>
+          <Listbox.List aria-label="c">
+            <Listbox.Option value="a">A</Listbox.Option>
+          </Listbox.List>
+        </Listbox.Root>
+      ),
+      (user) => user.click(option("A")),
+    ],
+  };
   const rows = Object.keys(CONTROLS).flatMap((control) =>
     ["in a Field", "without a Field"].flatMap((where) =>
       ["with a name", "without a name"].map((named) => [control, where, named] as const),

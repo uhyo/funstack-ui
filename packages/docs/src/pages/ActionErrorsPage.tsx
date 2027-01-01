@@ -42,7 +42,7 @@ export function ActionErrorsPage() {
             "The menu has closed at the click, and stays closed. The user can open it and try again.",
           ],
           [
-            "TextField and NumberField",
+            "TextField, NumberField and DateField",
             "The typed text stays, with `data-unsaved`. The commit key tries again.",
           ],
           [

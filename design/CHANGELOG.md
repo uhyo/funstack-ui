@@ -28605,6 +28605,144 @@ values of `whilePending`, and one in `form-success-commit.browser.test.tsx`.
 Changed: `components/field-form.md` 3.2, text only. With nothing else pending, errors that follow a success whose own transition still loads
 data wait for that data (measured by the review in Chromium and Firefox with a load of 1.5 s). Nothing is reset or closed over them. No row.
 
+## 2027-01-01: Calendar accepted; DateField proposed (#356)
+
+Changed: `components/calendar.md` and `dates.md` (status). New: `components/date-field.md`.
+
+- **The user accepted the Calendar design as proposed**: `Calendar.Month` owns its Suspense boundary, keeping the old month
+  is not offered, a range holds no disabled day that is shown, Gregorian only for now.
+- **DateField**: one text input read at the commit. The reading takes the order from the locale and never chooses between
+  two dates; a text that is not a date stays in the field with the browser's format message; the format is shown by a
+  part, and the day that was understood is shown in words and announced.
+- **From the parser prototype** (`memo/architect/356-date-parser.mjs`): year first means month then day in every locale;
+  a month is also the first letters of exactly one month name; a year-last text in a year-first locale is refused.
+- Nothing of DateField is built.
+
+## 2027-01-01: DatePicker and the range fields proposed (#356)
+
+New: `components/date-picker.md`. Changed: conventions 11 (one string), `components/date-field.md` 9.
+
+- **DatePicker** joins DateField, Popover and Calendar: `DatePicker.Calendar` is a `Calendar.Root` wired to the picker and
+  the Calendar's parts are used inside it as they are. One value and one `valueChangeAction`; a pick closes the popup at
+  once and the save goes on.
+- **A range** is two inputs with one request for the pair; the order of the two and a missing half are the hidden
+  inputs' native validity (`min`, `required`), so no string is shipped.
+- When it is built, `DatePicker.Root` joins the owners of an overlay's open state (overlay-open-state.md 3.9).
+- Nothing is built or prototyped for this document.
+
+## 2027-01-01: DateField and DatePicker accepted; the close of a pick is a fact (#356)
+
+Changed: `components/date-field.md`, `components/date-picker.md` (status, 2.1), `components/number-field.md` 4.1.
+
+- **Accepted by the user as proposed**: a refused text stays with an error; era years and dates without a year are refused at
+  first; `valueChangeAction` is the shared name; no default `inputmode`; the popup closes at the pick, focus returns to the
+  Trigger, a press on the input closes the popup. Build order: Calendar, DateField, DatePicker, ranges.
+- **Prototyped** (Chromium, Firefox; `memo/architect/356-dates.md`): pick, close and focus return with the Popover. A close
+  made as a request on a Root with `openChangeAction` waited for the pick's save (about 800 ms of 800); as a fact it took
+  0 ms. So the pick hides the popup itself and tells `openChangeAction` with `kind: "fact"`.
+- **Stated in both documents** why a text that cannot be read reverts in NumberField and stays in DateField.
+
+## 2027-01-01: DateField, as built (#356)
+
+Changed: `components/date-field.md` (1, 4, 5, 8, 10), `components/field-form.md` (2.2, 7.1, 7.5), `conventions.md`
+(1.1, 2.4, 2.4.2, 3.3.1, 3.6, 5.3, 16.5, 16.7: DateField beside TextField and NumberField), `dates.md` (status).
+
+- **A text that is not a date, inside a Field** (`date-field.md` 5): the design passed it through `reportRefusal`, which
+  is no constraint and is not spoken, and the Field rewrites the custom-validity slot at every blur and edit, so the
+  form would have gone out without the day. The control now hands the Field a message of its own (`field-form.md` 7.1).
+- **The parser** read back 62 locales in 7 formats (20,832 texts) in Node 26 and the three engines, after two rules were
+  added: a word that is a weekday and a month (`mar`), and the order of the numbers from the field's own numeric format.
+- **Node's texts equal the three engines'** for the numeric and the long formats of the locales in
+  `internal/date/read-date-round-trip.ts` (and of 18 tried once), so a server-rendered field hydrates there.
+- **A day kept for `min` or `max` keeps its reading**: the late commit does not read the text again, because a new
+  `locale` would find another day in it.
+
+## 2027-01-01: DateField, a format in words names each field once (#356)
+
+Changed: `components/date-field.md` 6.
+
+- Japanese, Chinese and Korean write the field's name after the number in a format with words. Replacing the number by the
+  name gave `年年月月日日`; it is `年月日` now. Numeric formats are as before.
+
+## 2027-01-01: DateField, the message of a text that is not a date (#356, arch-329)
+
+Changed: `components/date-field.md` 1, 4, 5, 10, `components/field-form.md` 7.1.
+
+- **Reproduced** in Chromium, Firefox and WebKit, with the Field's part taken out: `zz` typed in a DateField in a Field, then
+  Enter or the submit button, posted `""` while `zz` stayed on screen. `date-field.browser.test.tsx` has the row.
+- **No other control has the hole** (same probe): NumberField and a Combobox without `allowCustomValue` put the saved value
+  back on screen and post that; a TextField of type `number` and an OTPField have native constraints.
+- **`validity.badInput`** alone in the Field's snapshot, where it was `customError`: an app can replace the message.
+- **The message** is joined with a colon, as Firefox does for a `title`: WebKit's has no full stop.
+
+## 2027-01-01: the form posts what the field shows, or is refused (#356, #362)
+
+New: `components/field-form.md` 7.6. Decided with the team lead after the review of DateField, which could post the old
+day (or none) for text that was typed and not committed: `requestSubmit()` with the focus in the field, autofill.
+
+- **One rule for every control with a draft.** A control with a hidden input keeps it in step with the draft at every
+  `input` event; a submission is a commit; text that arrives without the focus is committed at once.
+- **A two-digit year in an uncommitted draft refuses the form** (Ctrl+S, an autosave): only the user's own blur or Enter
+  expands it. The user is informed.
+- **Text typed before hydration** is read with the locale the control rendered, not the browser's.
+- **NumberField** posts the old number today and gets the rule in #362, after DateField. TextField needs nothing.
+- Not prototyped by the architect; DateField is being built with it.
+
+## 2027-01-01: DateField, the review: no wrong day saved or posted (#356)
+
+Changed: `components/date-field.md` 2, 3, 4, 7, 8, `components/number-field.md` (`aria-required`). Rules by the architect, accepted by the
+team lead; `components/field-form.md` 7.6 is the entry before.
+
+- **Found in review**: `20050312` was 20 May 312 in `en-GB`; `5/9/20266` and `5/9/0206` were saved; `min` moved last year's
+  two-digit year a century ahead; `requestSubmit()` while typing posted the old day; text typed into a server's `en-US` text was read
+  by the browser's `en-GB`.
+- **A weekday is checked now**, which needed two rules of its own: the era is a name (Thai `ค.ศ.` ends like the short Friday, Vietnamese `Sau CN`
+  like the short Sunday), and a name keeps all that it can be (Slovak `st` and `št`, equal without accents).
+- **Read from the rule "exactly four digits"**: a leading 0 is refused (`0206`).
+- **Run in the three engines before it was built**: a hidden date input written in the `input` event is validated and posted right by a
+  `requestSubmit()` in that event, in a microtask, in a task, on a timer, by a click and by Enter.
+- **The draft is read in a listener on the input itself**: React's `onInput` on a `<form>` runs before the `onChange` of the input.
+
+## 2027-01-01: DateField, a two-digit year blocks without an error (#356)
+
+Changed: `components/field-form.md` 7.1 (`isUnfinished`). New with the rule that a draft speaks for itself (7.6).
+
+- **Found by driving the docs page**: a refused text, corrected to `1/2/80`, then a click on Send did nothing in Chromium, Firefox and WebKit.
+  The error stayed while the year had two digits, went at the blur of the press, and the button moved up before the `mouseup`.
+
+## 2027-01-01: DateField, a submission does not touch the text, and Value follows it (#356)
+
+Changed: `components/field-form.md` 7.6, `components/date-field.md` 1, 3, 4, 6. Decided by the architect after the entries before.
+
+- **A sentence of 7.6 was wrong**: "An autosave in the middle of typing posts no half value". Measured in `ja-JP` with an autosave at every
+  key of `2026/9/15`: `2026/9/1` is a date, was posted, and its text was re-formatted to `2026/09/01`, so that the next key made `2026/09/015`, which is
+  refused. Posting a whole date is the rule working; the re-format was the error. Now 1 September and then 15 September are posted.
+  Not chosen: to refuse a one-digit day at the end, which would refuse Ctrl+S on `2026/1/3`.
+- **`DateField.Value` was the saved day**: after a Reset of a required field it showed the old day beside an empty input.
+- **A leading 0 is allowed in a year with separators**, against the entry "no wrong day saved or posted". The cost, from the property test: one
+  slip makes `07/23/2047` into `07/23/0247`, which is saved unless there is a `min`.
+
+## 2027-01-01: DateField, the low points of the recheck (#356)
+
+Changed: `components/date-field.md` 1, 4. Found by the reviewer, decided by the team lead.
+
+- **`30年9月5日` was 2030**: an era year without its name. Chinese `26年9月5日` is refused with it; Korean `년` has no era and keeps two digits.
+- **`092026` was 20 September 2026 in `en-US`**. Six digits are not refused altogether: nothing is lost in a day-first locale and two days
+  of a month in a month-first one.
+- **Latvian refused its own short formats**: `gada` is `g.` there. Both short formats are learned now.
+- **The property test** also checks the month and the weekday of a text that has them as words.
+- **An autosave at every key, `ja-JP`, `2026/9/15`**, with a slow action, a slow form, and a first call that fails: 15 September is saved
+  last in the three engines, and the text is as typed.
+
+## 2027-01-01: DateField, a typed year before 1000 needs a `min` that early (#356)
+
+Changed: `components/date-field.md` 3, 4. Decided by the team lead, against the entry "a submission does not touch the text", which allowed
+every year with four digits: a slip that makes `2047` into `0247` is far more common than such a date.
+
+- **The input writes the year with four digits** (`05/09/0206`), asked for by the architect: the text of `Intl`, `05/09/206`, was refused once
+  its day was edited.
+- Written down: what the blur shows when a controlled parent did not adopt the day of a submission.
+
 ## 2027-01-01: a form the user edited since the submission is not reset (#363)
 
 Design only, not built. Changed: `components/field-form.md` (decision 8, 3.2), `components/dialog.md` 8.1, `conventions.md` 2.3,
@@ -28648,12 +28786,12 @@ Changed: `components/field-form.md` 3.2 and 7.1, `internal-hooks.md` 3.8. The ru
 
 - **A reported edit says whether the control has a `name`** (`ReportedEdit`). Without that, a drag of a Slider without a name was lost at
   the reset: no `input` event, and no entry that differs.
-- **Every control of the library reports its edit, in a Field and without one**: TextField, NumberField, Slider, OTPField, Checkbox, Switch,
+- **Every control of the library reports its edit, in a Field and without one**: TextField, NumberField, DateField, Slider, OTPField, Checkbox, Switch,
   CheckboxGroup (a Parent too), RadioGroup, Combobox, MultiSelect and Listbox have rows for both, with and without a `name`. Select is a native
   `<select>` with its own `input` event, and has no row.
 - **The order of report and submit**: an edit is reported after React's commit. An OTPField without a `name` that submits its form would therefore
   count as edited after the submit, so its report is always `"named"`.
-- **Text typed into the inner input of a Combobox or NumberField counts as an edit without a name**, as in 3.6: also when the user takes it
+- **Text typed into the inner input of a Combobox, NumberField or DateField counts as an edit without a name**, as in 3.6: also when the user takes it
   back, the form is kept.
 - **The Form asks the dialog** at the settle whether it closes for this success (`closesOnSuccess` of the form context). A dialog that the
   user closed meanwhile does not, so an edited form in it (`keepMounted`) is kept.

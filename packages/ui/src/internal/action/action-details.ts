@@ -43,7 +43,7 @@ function isVirtual(key: string | symbol): key is VirtualKey {
  * `attachReject` gave the object one, which `callAction` does when it calls an action with it. A
  * handler's details never gets one: `details.reject` is `undefined` and `"reject" in details` is
  * `false` there. `keepDraft` (conventions 2.4.2) is the third, served only once `attachReject`
- * was given one (the commit action of TextField and NumberField).
+ * was given one (the commit action of TextField, NumberField and DateField).
  *
  * Writing `event`, `reject` or `keepDraft` (`details.event = x`, `Object.defineProperty(details, "event",
  * ...)`) is rejected so that an own, enumerable one can never appear: in development it throws a

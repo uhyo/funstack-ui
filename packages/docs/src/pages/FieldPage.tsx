@@ -87,9 +87,9 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>Every form control of FUNSTACK UI works in a Field</strong> without a{" "}
           <code>Field.Control</code>: Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox,
-          MultiSelect, Slider, NumberField, TextField and OTPField. The <code>Field.Label</code>{" "}
-          also names a group, such as a RadioGroup or a Slider with several thumbs. See{" "}
-          <a href="#recipes">FUNSTACK controls in a Field</a>.
+          MultiSelect, Slider, NumberField, DateField, TextField and OTPField. The{" "}
+          <code>Field.Label</code> also names a group, such as a RadioGroup or a Slider with several
+          thumbs. See <a href="#recipes">FUNSTACK controls in a Field</a>.
         </li>
         <li>
           <strong>
@@ -235,10 +235,11 @@ import { Form } from "@funstack/ui/form";
       </p>
       <ul>
         <li>
-          <strong>TextField, NumberField, Slider and OTPField</strong> do not call their{" "}
-          <code>valueCommitAction</code> or <code>completeAction</code> with an invalid value. The
-          value stays on screen, and the Field shows its error at once, also after Enter. A screen
-          reader reads the error if the focus stays in the control.
+          <strong>TextField, NumberField, DateField, Slider and OTPField</strong> do not call the
+          action that saves (<code>valueCommitAction</code>, <code>completeAction</code>, the{" "}
+          <code>valueChangeAction</code> of a DateField) with an invalid value. The value stays on
+          screen, and the Field shows its error at once, also after Enter. A screen reader reads the
+          error if the focus stays in the control.
         </li>
         <li>
           <strong>The other controls</strong>, such as Checkbox and Select, call their action for an
@@ -253,10 +254,11 @@ import { Form } from "@funstack/ui/form";
         A failed save with a message: <code>details.keepDraft(message)</code>
       </h4>
       <p>
-        When a save of a <a href="/components/text-field#a-save-that-fails">TextField</a> or{" "}
-        <a href="/components/number-field#a-refused-commit-that-keeps-the-draft">NumberField</a>{" "}
-        fails, <code>details.keepDraft()</code> keeps the text of the user. If you pass a message,
-        it becomes the error of the field, and a screen reader reads it when the user comes back.
+        When a save of a <a href="/components/text-field#a-save-that-fails">TextField</a>,{" "}
+        <a href="/components/number-field#a-refused-commit-that-keeps-the-draft">NumberField</a> or{" "}
+        <a href="/components/date-field#a-save-that-fails">DateField</a> fails,{" "}
+        <code>details.keepDraft()</code> keeps the text of the user. If you pass a message, it
+        becomes the error of the field, and a screen reader reads it when the user comes back.
       </p>
       <p>
         The message goes away at the next edit. It does not block the form. Show a toast as well,
@@ -384,9 +386,9 @@ import { Form } from "@funstack/ui/form";
           new value of a hidden input.
         </li>
         <li>
-          <strong>The form of a dialog that closes is always reset</strong>, also after such an edit.
-          With <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited form is
-          kept.
+          <strong>The form of a dialog that closes is always reset</strong>, also after such an
+          edit. With <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited
+          form is kept.
         </li>
         <li>
           <strong>If the action throws</strong>, the form stays with its values, nothing is reset

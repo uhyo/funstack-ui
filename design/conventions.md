@@ -145,9 +145,9 @@ the control as a **visually hidden child** of its one styled element (`Slider.Th
 goes to the styled element, a documented `inputRef` to the control, and the props the control
 needs (`name`, `form`, the `aria-label` / `aria-labelledby` / `aria-describedby` trio) are
 listed as forwarded to it rather than landing on the styled element.
-A second exception (NumberField): a part whose user surface is itself a native input and
+A second exception (NumberField, DateField): a part whose user surface is itself a native input and
 whose form control must be a different element renders the control as a **visually hidden
-sibling immediately after it** (`NumberField.Input`): `ref` goes to the visible input, a
+sibling immediately after it** (`NumberField.Input`, `DateField.Input`): `ref` goes to the visible input, a
 documented `hiddenInputRef` to the control, and the props the control needs (`name`, `form`,
 `min`, `max`, `step`, `required`) are listed as forwarded to it.
 MultiSelect uses the same exception for constraint validation only: `MultiSelect.Trigger`
@@ -1234,7 +1234,7 @@ A consumer who shows its own message catches inside the action **and calls `deta
 as success: in uncontrolled mode the new value is committed.
 
 **Text.** A switch or a select that returns to its saved state costs the user one gesture. A
-text field that does costs them what they typed. So on TextField and NumberField a failed
+text field that does costs them what they typed. So on TextField, NumberField and DateField a failed
 commit keeps the text in the field, marked unsaved (2.4.2). `details.reject()` there is for
 text that must not stay.
 
@@ -1397,9 +1397,9 @@ contract below covers all three unless it says otherwise. The saved value stays 
 
 The contract:
 
-1. **Where it exists.** On the `details` of `valueCommitAction` of TextField and NumberField,
-   and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
-   other action the property is `undefined`. Those two are the controls with a draft stage
+1. **Where it exists.** On the `details` of `valueCommitAction` of TextField and NumberField and of
+   `valueChangeAction` of DateField (its one action, called at a commit), and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
+   other action the property is `undefined`. Those three are the controls with a draft stage
    (3.3.1); a Switch, a Select or a Slider has no place to hold "entered but not saved", and
    their values take one gesture to enter again. NumberField's step action
    (`valueChangeAction`) does not have it: a step writes no state.
@@ -2337,7 +2337,7 @@ mode (Slider 2.4).
 Matches implication #4 of `docs/research/react-async-apis.md` (probes in
 `memo/architect/conventions-notes.md`).
 
-#### 3.3.1 An invalid draft is not committed (TextField, NumberField)
+#### 3.3.1 An invalid draft is not committed (TextField, NumberField, DateField)
 
 The commit controls have a stage the others lack: the **draft**, the text the user is typing,
 which is not yet the value. A **kept draft** is a draft that a commit left in the field: it is
@@ -2348,7 +2348,7 @@ is the first: the text was invalid. The second is the action's own `details.keep
 A value that is invalid when it is committed is **not committed, and no commit action is
 called**, in both modes and for every reason. Invalid means: a native constraint of the element
 fails (`required`, `pattern`, `minLength`, `maxLength`, `type`; NumberField: `required`, `min`,
-`max`, `step`), or, inside a Field, `validate` returns a message. The control goes on showing
+`max`, `step`; DateField: `required`, `min`, `max`, and a text that is not a date), or, inside a Field, `validate` returns a message. The control goes on showing
 what the user (or the browser) entered, as a kept draft.
 
 ```tsx
@@ -2417,7 +2417,7 @@ what the user (or the browser) entered, as a kept draft.
    (A draft kept by `keepDraft()` has its own rule for unchanged text: the commit key tries
    again, a blur does not, 2.4.2.)
 7. **Every reason, every way to commit.**
-   - Typed text (TextField, NumberField): the draft is kept as typed.
+   - Typed text (TextField, NumberField, DateField): the draft is kept as typed.
    - A `"platform"` commit (a form reset, text adopted at mount): the field shows what the
      browser wrote, as a kept draft. A reset to an empty `required` title shows the empty
      field, unsaved, and does not save `""`.
@@ -2434,7 +2434,7 @@ what the user (or the browser) entered, as a kept draft.
    the change channel heard (a step, a reset) ends without a step of its own, it hears one
    `"dismiss"` step with the shown number; a typed one sends none.
 9. **`unsaved`.** A commit that keeps a draft marks the field: `state.unsaved` is `true` and
-   the element carries `data-unsaved` (TextField: the element; NumberField: Root and Input;
+   the element carries `data-unsaved` (TextField: the element; NumberField and DateField: Root and Input;
    Slider: Root), from that commit for an invalid value, and from the settle for one an action
    kept (2.4.2).
    It **outlasts the kept draft by the user's edit**: text they type
@@ -2699,8 +2699,8 @@ which the component doc records as its pre-hydration behaviour. The **custom-val
 holds the Field's `validate` result or the server error for the field, recomputed on the
 control's next `input`; a control never calls `setCustomValidity` itself, and attribute-based
 constraints such as CheckboxGroup's `required` are unaffected. A control whose **user surface**
-and **validity element** differ (NumberField: the visible text input and the hidden number
-input) keeps the Field's slot on the validity element, and both the Field (after each slot write)
+and **validity element** differ (NumberField, DateField: the visible text input and the hidden number
+or date input) keeps the Field's slot on the validity element, and both the Field (after each slot write)
 and the control (after each value write) mirror `validityElement.validationMessage` into the
 surface's own slot (`setCustomValidity`), so the surface is invalid exactly when the control is,
 with the platform's message, and the platform's report UI, `:user-invalid` and the Field's focus
@@ -3827,6 +3827,7 @@ Every component has a row:
 | Calendar | `fsui-calendar` (a pick: no kind, the value is one day); `fsui-calendar-next` / `fsui-calendar-prev` (the shown month, by the direction of the change) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
+| DateField | `fsui-date-field` (a typed day: no kind) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
 | OTPField | `fsui-otp-field`, `fsui-otp-field-complete` (each `completeAction` run) |
 | Field, Form | none (an urgent validity mirror and a form whose own commits display nothing, section 5.1) |
@@ -4765,6 +4766,10 @@ result-count announcement through `ariaNotify`). Rules:
 - Calendar adds two **static** strings, `"Previous month"` and `"Next month"` (the default
   `aria-label`s of `Calendar.Previous` and `Calendar.Next`), overridden through `aria-label` /
   `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5).
+- DatePicker adds one **static** string, `"Choose date"` (the default `aria-label` of
+  `DatePicker.Trigger`), overridden through `aria-label` / `aria-labelledby`. DateField adds
+  none: its format message is the browser's and its announcement is `Intl`'s
+  (`design/components/date-field.md` 5, 6).
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,
@@ -5229,6 +5234,7 @@ told a fact, so in library mode none has a `"fact"` entry.
 | `Grid` | `value` | `Grid.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
 | `Grid` | `sort` | `Grid.Root` `sortChangeAction` | `{ column, direction } \| null` | |
 | `Calendar` | `value` | `Calendar.Root` `valueChangeAction` | `string \| null`, the ISO string of the day (the action receives a `Temporal.PlainDate`) | |
+| `DateField` | `value` | `DateField.Root` `valueChangeAction` | typed (16.7): `string \| null`, the ISO string, when asked for | |
 | `Menu` | `checked` | `Menu.CheckboxItem` `checkedChangeAction` | `boolean` | |
 | `Menu` | `value` | `Menu.RadioGroup` `valueChangeAction` | `string` | |
 | `Slider` | `value` | `Slider.Root` `valueCommitAction` | `number`; several thumbs: `number[]` | |
@@ -5384,7 +5390,7 @@ part of the contract, and the default is what a developer can check by reading t
    | Class | States | `value` |
    | --- | --- | --- |
    | **Chosen**: the value is one the app's code wrote, or a number in a range it set | Every state of 16.5 but those below: `open`, `checked`, `pressed`, `sort`, every `value` that can only be an item's `value` prop, a Slider's number | Carried |
-   | **Typed**: the user typed the value, or may have | `TextField`'s `value`, `NumberField`'s `value`, the `value` of a `Combobox.Root` with `allowCustomValue` | Withheld, with `added` and `removed`; carried under a provider with `typedValues` |
+   | **Typed**: the user typed the value, or may have | `TextField`'s `value`, `NumberField`'s `value`, `DateField`'s `value` (a date of birth), the `value` of a `Combobox.Root` with `allowCustomValue` | Withheld, with `added` and `removed`; carried under a provider with `typedValues` |
    | **Secret** | A typed state whose input is a password, a one-time code or a payment-card field (item 4) | Never carried |
 
    The line is who wrote the value. A chosen value is a string from the app's own source, so
@@ -5418,7 +5424,7 @@ part of the contract, and the default is what a developer can check by reading t
    so every `onEvent` above receives the same entry. No part has a prop for it (16.1). The
    alternative, an `onEvent` that asks for typed values, would deliver every text below the
    listener, which at the root is every text in the app.
-4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField or a Combobox
+4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField, a DateField or a Combobox
    with `allowCustomValue` still withholds its value when, at the commit, its input has `type="password"`, or its
    `autocomplete` attribute has one of the tokens `current-password`, `new-password`,
    `one-time-code`, or any token that starts with `cc-` (expiry and holder included). There is

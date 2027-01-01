@@ -190,6 +190,8 @@ describe("Calendar in the browser", () => {
         async () => {
           await user.keyboard("{PageDown}");
           await eventually(look).toBe(FEB_BUSY);
+          // `frames` looks once a frame: the data must not come before it has seen the busy month.
+          await nextFrame();
           data.open("2027-02");
         },
         () => look() === FEB,

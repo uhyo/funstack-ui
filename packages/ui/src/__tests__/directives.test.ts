@@ -188,6 +188,13 @@ const clientFiles = [
   "calendar/calendar-grid.mjs",
   "calendar/calendar-month.mjs",
   "calendar/calendar-day.mjs",
+  // Every DateField part and its context (design/components/date-field.md 1).
+  "date-field/date-field-context.mjs",
+  "date-field/date-field-root.mjs",
+  "date-field/date-field-label.mjs",
+  "date-field/date-field-input.mjs",
+  "date-field/date-field-format.mjs",
+  "date-field/date-field-value.mjs",
   // Every Listbox part and its context are client modules, and the hooks of the collection base
   // (design/components/listbox.md, design/collection.md 17.10).
   "listbox/listbox-context.mjs",
@@ -355,6 +362,7 @@ const directiveFreeFiles = [
   "combobox/index.mjs",
   "multi-select/index.mjs",
   "calendar/index.mjs",
+  "date-field/index.mjs",
   // The Calendar's keys and its focus (design/components/calendar.md 5).
   "calendar/calendar-keyboard.mjs",
   "calendar/calendar-focus.mjs",
