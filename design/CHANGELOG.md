@@ -28057,3 +28057,15 @@ Additions to the rule:
   until the action had settled. The rule (conventions 2.5.2 rule 4) and the docs now say: around
   the Root. Rows added for a controlled AlertDialog and a context menu, closed and opened again.
 - The hold of a close ends when its part is hidden by `<Activity>`, not only at the unmount.
+
+## 2027-01-01: `ExclusiveActions` and a confirm dialog in the group (#357)
+
+- **Found**: an action that waits for a confirm dialog in the same group blocks the confirm button.
+  Only Cancel or Escape ends the wait. The membership rule stays; conventions 2.5.2 and the page give
+  the way out, a group of its own around that dialog. Rows: blocked, cancelled, confirmed with its own
+  group, and a "Reject…" dialog opened while Approve runs, which must stay blocked.
+- **Rejected**: exempting a dialog opened during a run, and a message when a click is ignored in one.
+  Both are wrong for that "Reject…" dialog.
+- **Rejected**: a development warning when a group unmounts while a member runs. The user may navigate
+  away, or close a dialog that is not opened again or is opened for another record; the library sees
+  the same unmount each time, so the warning would be a false alarm in correct apps.

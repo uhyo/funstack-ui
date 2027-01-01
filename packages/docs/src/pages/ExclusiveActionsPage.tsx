@@ -212,6 +212,30 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
     </>
   )}
 </ExclusiveActions>`}</CodeBlock>
+      <h4 id="confirm">An action that waits for a confirmation</h4>
+      <p>
+        If an action opens a confirm dialog and waits for the answer, put an{" "}
+        <code>ExclusiveActions</code> of its own around that dialog. Otherwise the running action
+        disables the confirm button that it waits for, and the user can only cancel.
+      </p>
+      <CodeBlock>{`<ExclusiveActions>
+  <Button
+    action={async () => {
+      if (await askUser()) await deleteRecord(id); // askUser opens the dialog below
+    }}
+  >
+    Delete
+  </Button>
+  <Button action={() => archive(id)}>Archive</Button>
+  <ExclusiveActions>
+    <AlertDialog.Root open={asking} openChangeAction={cancel}>…</AlertDialog.Root>
+  </ExclusiveActions>
+</ExclusiveActions>`}</CodeBlock>
+      <p>
+        You do not need this if the confirm button does the work itself. Then pass the work as the{" "}
+        <code>action</code> of <code>AlertDialog.Action</code>, and no other action waits for the
+        dialog.
+      </p>
       <h4 id="no-common-parent">Buttons without a common parent</h4>
       <p>
         Sometimes you cannot wrap only the buttons that exclude each other, for example if one is in

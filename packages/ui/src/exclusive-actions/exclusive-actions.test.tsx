@@ -520,3 +520,101 @@ describe("a close after the action", () => {
     expect(screen.queryByTestId("plain")).toBeNull();
   });
 });
+
+describe("an action that waits for a confirm dialog in the same group", () => {
+  /** Delete asks in a dialog; `own`: the dialog has a group of its own. */
+  function App({ done, own }: { done: (answer: boolean) => void; own: boolean }) {
+    const [ask, setAsk] = useState<((answer: boolean) => void) | null>(null);
+    const dialog = (
+      <AlertDialog.Root
+        open={ask !== null}
+        openChangeAction={(next) => void (next || ask?.(false))}
+      >
+        <AlertDialog.Popup aria-label="Sure?" aria-describedby="x">
+          <AlertDialog.Cancel data-testid="cancel">Cancel</AlertDialog.Cancel>
+          <AlertDialog.Action data-testid="confirm" action={() => ask?.(true)}>
+            Yes
+          </AlertDialog.Action>
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    );
+    return (
+      <ExclusiveActions>
+        <Button
+          data-testid="delete"
+          action={async () => {
+            const answer = await new Promise<boolean>((resolve) => {
+              // Outside the transition, or the dialog would wait for its own answer.
+              setTimeout(() => setAsk(() => resolve));
+            });
+            setAsk(null);
+            done(answer);
+          }}
+        >
+          Delete
+        </Button>
+        <Button data-testid="a" action={() => {}}>
+          Archive
+        </Button>
+        {own ? <ExclusiveActions>{dialog}</ExclusiveActions> : dialog}
+      </ExclusiveActions>
+    );
+  }
+  const ask = async () => {
+    await click("delete");
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+    await flushTasks(3);
+  };
+
+  it("the confirm button is blocked by the action that waits for it; Cancel ends the wait", async () => {
+    const done = vi.fn();
+    render(<App own={false} done={done} />);
+    await ask();
+    expectBlocked("confirm");
+    await click("confirm");
+    expect(done).not.toHaveBeenCalled();
+    await click("cancel");
+    await flushTasks(3);
+    expect(done.mock.calls).toEqual([[false]]);
+    expectFree("a");
+  });
+
+  it("with a group of its own around the dialog, it can be confirmed", async () => {
+    const done = vi.fn();
+    render(<App own done={done} />);
+    await ask();
+    expectBlocked("a");
+    expectFree("confirm");
+    await click("confirm");
+    await flushTasks(3);
+    expect(done.mock.calls).toEqual([[true]]);
+    expectFree("a");
+  });
+});
+
+it("a dialog opened while a member runs: its button is blocked (Reject asks for a reason)", async () => {
+  const save = deferred();
+  const reject = vi.fn();
+  render(
+    <ExclusiveActions>
+      <Button data-testid="a" action={() => save.promise}>
+        Approve
+      </Button>
+      <Dialog.Root openChangeAction={() => {}}>
+        <Dialog.Trigger data-testid="open">Reject…</Dialog.Trigger>
+        <Dialog.Popup aria-label="Reason">
+          <Dialog.Close data-testid="part" action={reject} />
+        </Dialog.Popup>
+      </Dialog.Root>
+    </ExclusiveActions>,
+  );
+  await click("a");
+  await click("open");
+  expectBlocked("part");
+  await click("part");
+  expect(reject).not.toHaveBeenCalled();
+  await act(async () => save.resolve());
+  await flushTasks(2);
+  await click("part");
+  expect(reject).toHaveBeenCalledTimes(1);
+});

@@ -1840,6 +1840,13 @@ disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as
 7. `children` may be a function of `{ pending: boolean }`, true while a member runs: for what is
    not a member (a Select, a form, the app's own element), `disabled={pending}`.
 
+**An action that waits for a member of its own group** (a confirm dialog whose Action is below the
+same provider) blocks the button it waits for. A Cancel without an action, or Escape, still answers.
+A dialog that an action waits for gets an `ExclusiveActions` of its own (the nearest provider wins).
+A dialog opened during a run is not exempt by itself: "Reject…" that asks for a reason in a dialog,
+opened while Approve runs, is what the group must block, and the library cannot tell the two apart.
+For the same reason there is no development message.
+
 Not members, and the reason: a value control (its changes wait their turn, 2.5; being ignored
 would lose the user's value); a `Form.Root` (its own rule, 2.7); a `Button` that submits with a
 function `formAction` (React's form channel: the library sees no promise).
