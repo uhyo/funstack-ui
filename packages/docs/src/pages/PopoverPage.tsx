@@ -101,7 +101,7 @@ export function PopoverPage() {
         rows={[
           [
             "Selected when",
-            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`",
+            "Root has none of `open`, `defaultOpen`, `openChangeAction`",
             "Root has any of them",
           ],
           [
@@ -117,7 +117,7 @@ export function PopoverPage() {
           [
             "Close by a dismissal (Escape, click outside, another popover)",
             "the browser",
-            "the browser, at once. `onOpenChange(false)` is called in the same event. Nothing is pending, and there is no view transition",
+            "the browser, at once. `openChangeAction(false)` is told in the same event. Nothing is pending, and there is no view transition",
           ],
           [
             "[Event log](/concepts/event-log#js-free) entries",
@@ -212,7 +212,7 @@ export function PopoverPage() {
           </p>
           <p>
             A close by one of them has already happened, so it is a fact.{" "}
-            <code>onOpenChange(false)</code> is called with <code>{'"activate"'}</code> for a
+            <code>openChangeAction(false)</code> is told it with <code>{'"activate"'}</code> for a
             button, and with <code>{'"dismiss"'}</code> for a script.
           </p>
         </li>
@@ -231,10 +231,9 @@ export function PopoverPage() {
             the popup is anchored to that element.
           </p>
           <p>
-            When the interest is lost, the popup closes, and <code>onOpenChange(false)</code> is
-            called with <code>{'"dismiss"'}</code>. If the open is still pending, it is cancelled
-            with <code>{'openChangeAction(false, { reason: "dismiss" })'}</code>. A popover that the
-            Trigger opened stays open.
+            When the interest is lost, the popup closes, which is a fact with the reason{" "}
+            <code>{'"dismiss"'}</code>. If the open is still pending, it is cancelled by a request
+            with the same reason. A popover that the Trigger opened stays open.
           </p>
           <p>
             <strong>In Firefox and Safari, this part does nothing.</strong> Render a{" "}
@@ -263,21 +262,21 @@ export function PopoverPage() {
         <strong>If the library closes the outer popup, the inner one steps out with it.</strong> For
         example, the user clicks the outer Close part with the keyboard, or you set{" "}
         <code>{"open={false}"}</code>. The inner popup leaves the screen, but its state stays open
-        and <code>onOpenChange</code> is not called. When the outer popup opens again, the inner one
-        is shown again, if it is still mounted. This also holds for popups inside a Dialog, an
+        and <code>openChangeAction</code> is not called. When the outer popup opens again, the inner
+        one is shown again, if it is still mounted. This also holds for popups inside a Dialog, an
         AlertDialog or a Drawer.
       </p>
       <p>
         <strong>If the browser closes popups, each one reports it.</strong> Escape closes the
         innermost popup only (
         <a href="/concepts/browser-owned-state#one-escape">One Escape closes one layer</a>). A press
-        outside both popups closes both, and each calls{" "}
-        <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>, the inner one first.
+        outside both popups closes both. Each calls its <code>openChangeAction(false)</code>, the
+        inner one first.
       </p>
       <p>
         A press inside the outer popup, but outside the inner one, closes the inner one. This
-        includes a press on the outer Close part: the inner <code>onOpenChange</code> runs first,
-        and then the outer <code>openChangeAction(false)</code>.
+        includes a press on the outer Close part: the inner <code>openChangeAction</code> is told
+        first, and then the outer one is asked.
       </p>
       <p>
         <strong>The same rules hold when something else around the popup hides.</strong> Examples
@@ -311,17 +310,17 @@ export function PopoverPage() {
         </li>
       </ul>
       <p>
-        A popup that closes calls <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once,
-        with no event. It is still closed when its surroundings come back. A Tooltip has no open
-        state, and is hidden too.
+        A popup that closes calls its <code>openChangeAction(false)</code> once. It is a fact with
+        the reason <code>{'"dismiss"'}</code> and no event. It is still closed when its surroundings
+        come back. A Tooltip has no open state, and is hidden too.
       </p>
       <p>
         You can refuse that close in controlled mode by keeping <code>open</code>. The popup is then
         hidden with its surroundings and shown again with them, without moving the focus.
       </p>
       <p>
-        Do not call <code>flushSync</code> in an <code>onOpenChange</code>, because it can run while
-        React commits.
+        Do not call <code>flushSync</code> in the action for a fact, because it can run while React
+        commits.
       </p>
 
       <h3 id="props">Props</h3>
@@ -334,7 +333,7 @@ export function PopoverPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the popover without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a popover that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -346,14 +345,8 @@ export function PopoverPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, PopoverOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, and with `false` for the Trigger or a Close. Runs in the Root\'s transition, and the popover opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"platform"` for a popover that a script opens or that was already open at hydration, and `"dismiss"` if the pointer leaves an `interestfor` button before the popover has opened. May be a Server Function. Selects library mode. ' +
+              `Asked before the Trigger opens the popover, and before the Trigger or a Close closes it: \`details.kind\` is \`"request"\`. Runs in the Root's transition, and the popover changes when it has resolved and the content is ready. Also told when a popover has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). It is \`"dismiss"\` for Escape, a click outside, another popover or dialog, a script that closes the popover, and a pointer that leaves an \`interestfor\` button before the popover has opened. It is \`"platform"\` for a popover that a script opens or that was already open at hydration. May be a Server Function. Selects library mode. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, PopoverOpenChangeDetails>",
-            description:
-              'Called with `false` when the popover has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change). Selects library mode.',
           },
           {
             name: "children",
@@ -625,7 +618,7 @@ export function PopoverPage() {
           [
             "Escape",
             "anywhere",
-            'Closes the innermost open popover, and returns the focus to its Trigger. `onOpenChange(false, { reason: "dismiss" })` is called.',
+            'Closes the innermost open popover, and returns the focus to its Trigger. `openChangeAction(false)` is told, with `reason: "dismiss"`.',
             "the browser (and the library for a nested popover)",
           ],
           [
@@ -779,7 +772,7 @@ export function PopoverPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'In JS-free mode, the browser owns the open state.\n\nIn library mode, an open and a part\'s close are requests, which call `openChangeAction`. A dismissal is a fact: the browser closes the popover at once, and `onOpenChange(false)` is called with `reason: "dismiss"`.'
+          'In JS-free mode, the browser owns the open state.\n\nIn library mode, an open and a part\'s close are requests, which call `openChangeAction`. A dismissal is a fact: the browser closes the popover at once, and the same action is told, with `details.kind: "fact"`.'
         }
       />
 

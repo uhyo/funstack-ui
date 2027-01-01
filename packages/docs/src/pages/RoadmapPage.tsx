@@ -102,18 +102,45 @@ export function RoadmapPage() {
           or radio item then loses its value, so control it.
         </li>
         <li>
-          One callback is enough: <code>{"openChangeAction={setOpen}"}</code> hears Escape too. If
-          your action does work for every <code>false</code>, check <code>details.reason</code>. If
-          you pass <code>onOpenChange</code> as well, it still gets the dismissals.
+          <p>
+            <code>onOpenChange</code> is removed from every overlay. <code>openChangeAction</code>{" "}
+            is the one callback: it is asked before an open or a part's close, and told a dismissal
+            such as Escape. The new{" "}
+            <a href="/concepts/browser-owned-state#request-or-fact">
+              <code>details.kind</code>
+            </a>{" "}
+            is <code>{'"request"'}</code> or <code>{'"fact"'}</code>. To change your code:
+          </p>
+          <ul>
+            <li>
+              In a controlled overlay, rename the prop: <code>{"openChangeAction={setOpen}"}</code>.
+              A part's close then runs in a transition, so <code>transition</code> animates it, and
+              you can refuse it.
+            </li>
+            <li>
+              If you passed both props, write one function that checks <code>details.kind</code>.
+            </li>
+            <li>
+              To hear only the dismissals, write{" "}
+              <code>{'if (details.kind === "fact") onDismiss(details)'}</code>.
+            </li>
+            <li>
+              To log, use the <a href="/concepts/event-log">EventLogProvider</a>.
+            </li>
+            <li>
+              A Close part can wait for a transition of your own, such as a navigation. If a close
+              must not wait, use your own button with{" "}
+              <code>{"onClick={() => setOpen(false)}"}</code>.
+            </li>
+          </ul>
         </li>
         <li>
-          In a controlled overlay, <code>onOpenChange</code> without an{" "}
-          <code>openChangeAction</code> is now called with <code>true</code> too, when a Trigger
-          asks for an open.
+          If your <code>openChangeAction</code> does work for every <code>false</code>, it now also
+          runs after Escape. Check <code>details.kind</code>.
         </li>
         <li>
-          Both callbacks may be async, and may use a router's setter or <code>startTransition</code>
-          .
+          <code>openChangeAction</code> may be async, and may use a router's setter or{" "}
+          <code>startTransition</code>.
         </li>
       </ul>
       <p>

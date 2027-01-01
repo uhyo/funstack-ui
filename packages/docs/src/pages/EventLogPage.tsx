@@ -143,15 +143,12 @@ export function EventLogPage() {
         until the request has finished.
       </p>
       <p>
-        An <code>on*</code> handler such as <code>onOpenChange</code> makes nothing wait, but next
-        to an <code>openChangeAction</code> it hears only the closes that the browser performed, and
-        most components have no such handler. The event log hears the opens too, and every{" "}
-        <a href="#coverage">state in its tables</a>.
+        An <code>on*</code> handler makes nothing wait, but most components have none. The event log
+        hears every <a href="#coverage">state in its tables</a>.
       </p>
       <p>
         An entry is a record, not a way to react to a change. To act when a popup opens, pass{" "}
-        <code>openChangeAction</code>. It hears dismissals too, unless you also pass an{" "}
-        <code>onOpenChange</code> for them.
+        <code>openChangeAction</code>. It hears dismissals too.
       </p>
 
       <h3 id="provider">The provider</h3>
@@ -218,12 +215,18 @@ export function EventLogPage() {
         </li>
         <li>
           <strong>
-            <code>kind</code>, <code>component</code> and <code>state</code> together name one prop.
+            <code>component</code> and <code>state</code> together name one action prop.
           </strong>{" "}
-          For example, <code>{'{ kind: "request", component: "Menu", state: "open" }'}</code> is the{" "}
-          <code>openChangeAction</code> of a <code>Menu.Root</code>, and{" "}
-          <code>{'{ kind: "fact", ... }'}</code> is its <code>onOpenChange</code>. The docs of that
-          prop say when it is called and with which <code>reason</code>.
+          For example, <code>{'{ component: "Menu", state: "open" }'}</code> is the{" "}
+          <code>openChangeAction</code> of a <code>Menu.Root</code>. The docs of that prop say when
+          it is called and with which <code>reason</code>.
+        </li>
+        <li>
+          <strong>
+            <code>kind</code> says whether the action is asked or told.
+          </strong>{" "}
+          For a popup or a dialog, it is the same as <code>details.kind</code> of the call (
+          <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a>).
         </li>
         <li>
           <strong>
@@ -346,7 +349,7 @@ export function EventLogPage() {
           ],
           [
             '`"fact"`',
-            "Every close without a part: Escape, a click outside, focus leaving, a swipe or your own invoker. It is logged whether or not there is an `onOpenChange`. Also a part's close on a controlled Root without `openChangeAction`.",
+            "Every close without a part: Escape, a click outside, focus leaving, a swipe or your own invoker. It is logged whether or not there is an `openChangeAction`.",
             "`false`",
           ],
           [
@@ -358,7 +361,7 @@ export function EventLogPage() {
       />
       <p>
         If the user dismisses a popup while a part's close is still pending, there are two entries:
-        a request and then a fact.
+        a request and then a fact. Your action is called once, for the request.
       </p>
       <p>
         <strong>One gesture can close several popups</strong>, and each logs its own fact. For
@@ -403,10 +406,9 @@ export function EventLogPage() {
       <h3 id="js-free">JS-free mode</h3>
       <p>
         A component is in <a href="/concepts/browser-owned-state#js-free-mode">JS-free mode</a> when
-        its Root has none of <code>open</code>, <code>defaultOpen</code>,{" "}
-        <code>openChangeAction</code> and <code>onOpenChange</code>. For a NavigationMenu, this is
-        decided on each <code>Item</code>. Popover, Dialog, AlertDialog, Drawer and NavigationMenu
-        have this mode.
+        its Root has none of <code>open</code>, <code>defaultOpen</code> and{" "}
+        <code>openChangeAction</code>. For a NavigationMenu, this is decided on each{" "}
+        <code>Item</code>. Popover, Dialog, AlertDialog, Drawer and NavigationMenu have this mode.
       </p>
       <p>
         A Collapsible is in JS-free mode when its Root has none of <code>open</code>,{" "}

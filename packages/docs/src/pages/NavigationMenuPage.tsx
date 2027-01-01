@@ -82,58 +82,70 @@ export function NavigationMenuPage() {
 
       <h3 id="how-it-works">How it works</h3>
       <p>
-        An Item without <code>open</code>, <code>defaultOpen</code>, <code>openChangeAction</code>{" "}
-        and <code>onOpenChange</code> is in <strong>JS-free mode</strong>: the browser opens and
+        An Item without <code>open</code>, <code>defaultOpen</code> and{" "}
+        <code>openChangeAction</code> is in <strong>JS-free mode</strong>: the browser opens and
         closes the panel, and its content is always mounted.
       </p>
       <p>
         Any of these props selects <strong>library mode</strong>. The content is then mounted when
         the panel opens. A click on the Trigger is a request, which waits for{" "}
-        <code>openChangeAction</code>. A dismissal by the browser is a fact, which{" "}
-        <code>onOpenChange</code> reports.
+        <code>openChangeAction</code>. A dismissal by the browser is a fact, which the same action
+        is told.
       </p>
       <p>The mode is fixed at mount. One navigation can have Items in both modes.</p>
       <Table
-        head={["Close", "Who", "Library mode channel", "`reason`"]}
+        head={["Close", "Who", "Library mode call", "`kind`", "`reason`"]}
         rows={[
           [
             "Trigger click while open",
             "the browser (JS-free); the library (library mode)",
             "`openChangeAction(false)`. The panel stays until it has settled",
+            '`"request"`',
             '`"activate"`',
           ],
           [
             "A followed Link inside the panel",
             "the library, after hydration",
             "`openChangeAction(false)`, awaited",
+            '`"request"`',
             '`"activate"`',
           ],
           [
             "Escape (focus returns to the Trigger)",
             "the browser",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
           ],
-          ["A press outside", "the browser", "`onOpenChange(false)`", '`"dismiss"`'],
+          [
+            "A press outside",
+            "the browser",
+            "`openChangeAction(false)`",
+            '`"fact"`',
+            '`"dismiss"`',
+          ],
           [
             "A right- or middle-click outside the panel and its Trigger, in every engine (Chromium's light dismiss alone would leave the panel open)",
             "the library, after hydration",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
           ],
           [
             "Another panel, any other `auto` popover or a dialog opening",
             "the browser",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
           ],
           [
             "Focus leaving the Item (Tab past the last link)",
             "the library, after hydration",
-            "`onOpenChange(false)`, or `openChangeAction(false)` if the open is still pending",
+            "`openChangeAction(false)`",
+            '`"fact"`, or `"request"` if the open is still pending',
             '`"dismiss"`',
           ],
-          ["Controlled `open={false}`", "the library", "none", "–"],
+          ["Controlled `open={false}`", "the library", "none", "–", "–"],
         ]}
       />
       <p>
@@ -239,7 +251,7 @@ export function NavigationMenuPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state of this Item's panel. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the panel without asking.",
+              "Controlled open state of this Item's panel. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a panel that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -251,14 +263,8 @@ export function NavigationMenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, NavigationMenuOpenChangeDetails>",
             description:
-              "Called with `true` or `false` for the Trigger, and with `false` when the user follows a Link. Runs in the Item's transition. The panel opens when the action has resolved and the content is ready, and a close waits for it too. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the panel does not change, and the error goes to the [ActionErrorProvider](/concepts/action-errors). May be a Server Function. " +
+              `Asked before the Trigger opens or closes the panel, and before a followed Link closes it: \`details.kind\` is \`"request"\`. Runs in the Item's transition, and the panel changes when it has resolved and the content is ready. Also told when a panel has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the panel does not change, and the error goes to the [ActionErrorProvider](/concepts/action-errors). The [table above](#how-it-works) lists the reasons. May be a Server Function. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>",
-            description:
-              'Called with `false` when the panel was dismissed: Escape, a click outside, another panel, a dialog that opens, or the focus leaving the Item. `details.reason` is `"dismiss"`. Called synchronously and not awaited. On a controlled Item without an `openChangeAction`, it also hears the Trigger and a followed Link, with `true` or `false` and `"activate"` ([nothing waits](/concepts/browser-owned-state#on-open-change)).',
           },
           ...functionProps(
             "NavigationMenuItemState",
@@ -494,7 +500,7 @@ export function NavigationMenuPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The browser owns Escape, light dismiss and the rule that one panel is open at a time. In JS-free mode, it owns the whole open state. In library mode, `onOpenChange` reports each dismissal, also the one when the focus leaves the Item."
+          "The browser owns Escape, light dismiss and the rule that one panel is open at a time. In JS-free mode, it owns the whole open state. In library mode, `openChangeAction` is told each dismissal, also the one when the focus leaves the Item."
         }
       />
 

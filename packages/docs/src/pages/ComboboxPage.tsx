@@ -498,7 +498,7 @@ if (shownLocale !== locale) {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the listbox without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a listbox that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -510,14 +510,8 @@ if (shownLocale !== locale) {
             name: "openChangeAction",
             type: "ChangeAction<boolean, ComboboxOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, for example by typing. Called with `false` when a part closes it: a picked option, the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. May be a Server Function. ' +
+              `Asked before the listbox opens, for example by typing, and before a part closes it: a picked option, the Trigger or Alt+ArrowUp. \`details.kind\` is then \`"request"\`. Runs in the Root's transition. Also told when a listbox has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). It is \`"dismiss"\` for Escape, a click outside, leaving the field, another popup and a script that closes the listbox. It is \`"platform"\` for a listbox that a script opens with \`showPopover()\`, before or after hydration. May be a Server Function. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>",
-            description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the field, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "allowCustomValue",
@@ -630,8 +624,7 @@ if (shownLocale !== locale) {
           <strong>
             <code>ComboboxOpenChangeDetails</code>
           </strong>{" "}
-          is <code>{"{ reason, event }"}</code>. See <code>openChangeAction</code> and{" "}
-          <code>onOpenChange</code> above.
+          is <code>{"{ kind, reason, event }"}</code>. See <code>openChangeAction</code> above.
         </li>
       </ul>
       <p>
@@ -1135,7 +1128,7 @@ if (shownLocale !== locale) {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Escape, a click outside, another popup and leaving the field close the listbox at once. Each is a fact, which `onOpenChange` reports with `reason: "dismiss"`.'
+          'Escape, a click outside, another popup and leaving the field close the listbox at once. Each is a fact, which `openChangeAction(false)` is told, with `reason: "dismiss"`.'
         }
       />
 
