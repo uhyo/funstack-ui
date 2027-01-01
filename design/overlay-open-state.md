@@ -112,7 +112,8 @@ made while the telling waits replaces it: the dismissal is never told, and the r
 when the open that ran has succeeded.
 
 **One call for one close.** The telling is left out when the call before it was a `false` that
-succeeded and the parent has not set `open={true}` since: a close was asked for, opened again before
+succeeded and the parent has not set `open={true}` since (a `false` that failed is followed by
+the telling, 3.9.5): a close was asked for, opened again before
 that settled, and dismissed. The same holds for a dismissal of a popup whose close has settled but is
 not on screen yet, since another pending action holds the parent's update. `navigation.back()` called
 twice would leave the page.
@@ -627,9 +628,31 @@ filter controlled state.
 
 | In flight when the fact arrives | What happens |
 | --- | --- |
-| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | Nothing is called, since the action is at work on this close already, and a save must not run twice; the event log still gets the fact. The popup is hidden at once. Uncontrolled: committed `false` now; the request keeps running and its outcome decides nothing. Controlled: the request's promise is the answer (3.9.4), so if it fails or the parent keeps `open`, the popup is shown again. "This close" is one open of the popup: a dismissal after the parent opened it again is told, when the close that runs has settled (3.9.1). |
+| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | The popup is hidden at once, and the event log gets the fact. Nothing is called yet: the action is at work on this close, and two calls of one prop do not overlap (2.5). What follows depends on how that call ends ("A dismissal that overtakes a part's close", below). "This close" is one open of the popup: a dismissal after the parent opened it again is told, when the close that runs has settled (3.9.1). |
 | A Close part's own `action` (the Close's transition; no Root request yet), then Escape | The fact, at once. The continuation's close request is a no-op (open-generation guard), so `openChangeAction(false)` is never called for this close. |
 | Trigger clicked twice while shown (close requested, then open requested again), then Escape | The fact wins: the pending open request does not show the popup again when it resolves. |
+
+**A dismissal that overtakes a part's close.** The user closed the popup twice over: a part
+asked, and before the answer came the browser closed it. The dismissal is the later act and it has
+happened, so it stands. How the pending call ends decides only whether the app still has to be told:
+
+| The pending `openChangeAction(false)` | Uncontrolled | Controlled |
+| --- | --- | --- |
+| resolves | closed (committed `false` since the dismissal); nothing more is called | the promise is the parent's answer (3.9.4). It adopted `false`: closed, nothing more is called. It keeps `open={true}`, or called `details.reject()`: the app has said that the popup stays open, and it is shown again, as after any refused dismissal |
+| throws or rejects | reported (2.4). Then **the dismissal is told**: `openChangeAction(false, details)` with `kind: "fact"`, the dismissal's `reason`, `event` and `returnValue`. Closed either way | reported. Then the dismissal is told, and the popup follows the answer to that call as to every fact (3.9.4): a parent that adopts leaves it closed |
+
+So a popup that the user dismissed never comes back because a save failed. It comes back only
+when the app keeps `open={true}`, which is the app's right after every dismissal (3.9.4). And a
+close that did happen has always had a call that was not a failure, or a second call: an action
+that records "closed" (`openChangeAction={markSeen}`) is not left without its record. The telling
+is one more call after a failed one, never next to it, so an action that saves for every `false`
+tries once more; one that should not reads `details.kind`. If that call fails too it is reported
+as well, and a controlled parent, which then has not adopted, gets the popup back.
+
+This is the same for every owner and every cause of a fact: a Dialog's Escape or backdrop, a
+Popover's click outside, a Drawer's swipe, a Menu's Tab. A dismissal during a Close part's own
+`action` (the next row of the table above) already stands: it is told at once, and the popup
+stays closed whatever the action does.
 
 A fact cannot arrive while an open is pending and nothing is shown; a cause that arrives then
 (lost interest) is a superseding request.
@@ -712,7 +735,7 @@ the library cuts the CSS transition around its own show and hide (5.1,
 | `openChangeAction`, told a fact (3.9.1), throws or its promise rejects | reported; the UI is untouched |
 | Controlled veto of an open, or of a part's close | snap-back |
 | Controlled refusal of a fact | re-open (3.9.4) |
-| A request in flight, superseded by a fact, rejects | reported (3.9.5) |
+| A request in flight, superseded by a fact, rejects | reported; a close that a dismissal overtook is then followed by the telling of that dismissal (3.9.5) |
 
 ### 3.9.10 Server Functions
 

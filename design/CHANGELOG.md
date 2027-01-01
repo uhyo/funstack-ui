@@ -28111,3 +28111,29 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   while another action is pending, as built and pinned by the suite.
 - `ChangeKind` (`"request" | "fact"`) is an internal alias shared by `details.kind` and the event
   log entry; not exported.
+
+## 2027-01-01: a dismissal that overtakes a part's pending close stands (#355)
+
+Changed: `overlay-open-state.md` 3.9.5 (new paragraph and table), 3.9.1, 3.9.9; `dialog.md`
+walkthrough 13. Decision of the team lead's question on the built removal; not built yet.
+
+- **The case**: a controlled popup, a part's `openChangeAction(false)` is pending, the user
+  presses Escape. The action is not called a second time while it runs. As built (and as 3.9.5
+  said since "one callback is enough"), a failure of that pending call then showed the popup
+  again: the user had dismissed it, the app was never told, and it came back because a save
+  failed. With `onOpenChange` the app was told at once and it stayed closed.
+- **Now**: when the pending close throws or rejects, the dismissal is told then (`kind: "fact"`),
+  one call after the failed one. A parent that adopts it leaves the popup closed. Uncontrolled
+  the popup was closed already; it is told as well, so that a close that happened is never left
+  with a failed call alone.
+- **A pending close that resolves stays the answer**: a parent that then keeps `open={true}`, or
+  an action that called `details.reject()`, has refused, and the popup is shown again, as after
+  every refused dismissal. Not told again there: the library cannot tell a refusal from an answer
+  that another pending action holds, and a second `navigation.back()` would leave the page.
+- **Rejected**: telling at once, next to the running call (two calls of one prop overlap, and an
+  action that saves for every `false` saves twice at the same time); keeping the re-open after
+  a failure (the reason above).
+- **Same for all**: the nine owners share the path, so a Popover's click outside and a Drawer's
+  swipe do the same. Rows: the table of 3.9.5 for Dialog, Popover and a Drawer swipe,
+  controlled and uncontrolled; the fact's call rejects too (two reports, controlled re-open);
+  `details.reject()` and a veto (no second call).

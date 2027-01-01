@@ -1911,12 +1911,12 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
     close is superseded, `C=false` urgently (uncontrolled), the event log gets the fact
     (`"dismiss"`); `held` may be set for the CSS fade. The consumer
     heard the request `openChangeAction(false, "activate")` and no second call: the action is
-    at work on this close already (conventions 3.9.5). Uncontrolled: whatever
-    the action then does changes nothing, the dialog stays closed; a rejection is reported.
-    Controlled: nobody told the parent a fact, so its answer to the request decides
-    (conventions 3.9.5): if it adopts `false` the dialog stays closed; if it keeps `open={true}`,
-    or the action rejects, the dialog is shown again when the action has settled, as after a
-    refused fact (5). `P` stays until it settles. If the Trigger re-opens the dialog
+    at work on this close already (conventions 3.9.5). The dismissal stands. If the action
+    resolves, nothing more is called: uncontrolled, and controlled with a parent that adopted
+    `false`, the dialog stays closed; a controlled parent that keeps `open={true}` has refused
+    and gets the re-open of 5. If the action rejects, that is reported, and the dismissal is told
+    then: `openChangeAction(false, { kind: "fact", reason: "dismiss", returnValue: "" })`; a parent
+    that adopts it leaves the dialog closed. `P` stays until the request settles. If the Trigger re-opens the dialog
     before the action settles (8), the dialog ends open, which is what the user asked for last.
 14. **Controlled parent vetoes a part-initiated close.** As 11 with `openChangeAction={(next,
     { returnValue }) => { if (next || returnValue !== "cancel" || !dirty) setOpen(next); }}`: the
