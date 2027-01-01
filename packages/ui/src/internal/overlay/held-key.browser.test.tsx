@@ -229,3 +229,89 @@ it.each(["Enter", "Space"] as const)(
     expect(change).toHaveBeenCalledTimes(1);
   },
 );
+
+describe("the release of a Space that closed or opened a popup at its keydown", () => {
+  // A button clicks at the release of Space. Only the button that got the `keydown` does.
+  it.each([0, 3])("the Trigger that gets the focus is not pressed (%s repeats)", async (times) => {
+    const asked: boolean[] = [];
+    render(
+      <Menu.Root openChangeAction={(open) => void asked.push(open)}>
+        <Menu.Trigger data-testid="trigger">Row</Menu.Trigger>
+        <Menu.Popup>
+          <Menu.Item data-testid="item" action={() => {}}>
+            Archive
+          </Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    el("trigger").focus();
+    await press();
+    await focused("item");
+    await holdKey("Space");
+    await focused("trigger");
+    if (times > 0) await holdKey("Space", times);
+    await releaseKey();
+    await quietPeriod(100, "the release acts");
+    expect(asked).toEqual([true, false]);
+  });
+
+  it.each([0, 3])("nor the button of a dialog that it opened (%s repeats)", async (times) => {
+    const act = vi.fn();
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Menu.Root>
+            <Menu.Trigger data-testid="trigger">Row</Menu.Trigger>
+            <Menu.Popup>
+              <Menu.Item data-testid="item" action={() => setOpen(true)}>
+                Delete
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Root>
+          <Dialog.Root open={open} openChangeAction={setOpen}>
+            <Dialog.Popup aria-label="Sure?">
+              <button data-testid="inside" onClick={act}>
+                Delete
+              </button>
+            </Dialog.Popup>
+          </Dialog.Root>
+        </>
+      );
+    }
+    render(<App />);
+    el("trigger").focus();
+    await press();
+    await focused("item");
+    await holdKey("Space");
+    await focused("inside");
+    if (times > 0) await holdKey("Space", times);
+    await releaseKey();
+    await quietPeriod(100, "the release acts");
+    expect(act).not.toHaveBeenCalled();
+  });
+});
+
+it("a key of an IME composition is left alone, and a lost `keyup` cancels no later press", async () => {
+  render(
+    <Popover.Root defaultOpen={false}>
+      <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+      <Popover.Popup aria-label="Popover">
+        <input data-testid="inside" autoFocus />
+      </Popover.Popup>
+    </Popover.Root>,
+  );
+  el("trigger").focus();
+  await press();
+  await focused("inside");
+  const down = (init: KeyboardEventInit): boolean =>
+    el("inside").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }),
+    );
+  // `false`: cancelled. No press was seen inside, so a repeat is foreign.
+  expect(down({ repeat: true })).toBe(false);
+  expect(down({ repeat: true, isComposing: true })).toBe(true);
+  // No `keyup` came: a press is no repeat, and its own repeats are its own.
+  expect(down({})).toBe(true);
+  expect(down({ repeat: true })).toBe(true);
+});

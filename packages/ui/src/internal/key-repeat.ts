@@ -1,5 +1,6 @@
 // No directive: a DOM helper (conventions 7.1).
 import { isEditableTarget } from "./editable-target.js";
+import { isComposingKey } from "./escape-key.js";
 
 /**
  * The `keydown` handler of an overlay's Trigger or Close: cancels the repeats of a held Enter or
@@ -28,7 +29,9 @@ export function cancelKeyRepeat(event: {
 export function cancelRestOfPress(doc: Document): void {
   const onKeyDown = (event: KeyboardEvent): void => {
     if (!event.repeat) stop();
-    else if (event.key === "Enter" || event.key === " ") event.preventDefault();
+    else if ((event.key === "Enter" || event.key === " ") && !isComposingKey(event)) {
+      event.preventDefault();
+    }
   };
   const stop = (): void => {
     doc.removeEventListener("keydown", onKeyDown, true);

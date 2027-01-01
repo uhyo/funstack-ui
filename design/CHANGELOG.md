@@ -28209,3 +28209,12 @@ Changed: `collection.md` 17.6 rule 4, `overlay-open-state.md` 3.9.20 items 6 and
 - **Not changed**: a Toggle and a Grid's `SortTrigger` that has the focus itself are native buttons, which repeat for a held
   Enter; a Tree row that is a link, whose Enter is the browser's.
 - New: `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key, three points stated (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 item 3. Asked for by the architect in the review.
+
+- **The release of Space** on a button that got the focus while the key was down clicks in no engine, with repeats in
+  between or without. Rows for a menu's Trigger and for a dialog's button.
+- **No "held" state to end**: only repeats are cancelled, so a lost `keyup` is harmless.
+- **IME**: a key of a composition is left alone. New in the code (`held-key.ts`, `cancelRestOfPress`).

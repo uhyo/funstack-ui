@@ -1,5 +1,6 @@
 // A held Enter or Space across the opening or closing of a popup (conventions 3.9.20). No
 // directive: DOM listeners only (conventions 7.1).
+import { isComposingKey } from "../escape-key.js";
 import { isShown } from "./press-during-transition.js";
 
 /**
@@ -14,6 +15,8 @@ const pressedInside = new WeakSet<HTMLElement>();
  * inside, and now repeating where the focus went when it closed. The key was not pressed for the
  * control that has the focus now, whatever that is (a button, a field that submits its form, a
  * link). A key pressed and held in the open popup repeats as the browser does it. In both modes.
+ * Only an event with `repeat` is cancelled, so a `keyup` that is lost (the window loses focus)
+ * leaves nothing behind: the next press is no repeat. A key of an IME composition is left alone.
  * Returns the cleanup.
  */
 export function cancelRepeatsAcross(popup: HTMLElement): () => void {
@@ -25,7 +28,10 @@ export function cancelRepeatsAcross(popup: HTMLElement): () => void {
     if (!event.repeat) {
       if (inside) pressedInside.add(popup);
       else pressedInside.delete(popup);
-    } else if (isShown(popup) ? inside && !pressedInside.has(popup) : pressedInside.has(popup)) {
+    } else if (
+      !isComposingKey(event) &&
+      (isShown(popup) ? inside && !pressedInside.has(popup) : pressedInside.has(popup))
+    ) {
       event.preventDefault();
     }
   };

@@ -1491,7 +1491,11 @@ through the Trigger, and ran the first item.
    form, a link, in both modes (`internal/overlay/held-key.ts`, in the Popup of every dialog and
    popover part). Pressed before the popup opened, its repeats are cancelled inside the popup;
    pressed inside, they are cancelled wherever the focus went when the popup closed, until the key
-   is released. In a text field too: the key was not pressed for it.
+   is released. In a text field too: the key was not pressed for it. The release of a Space presses
+   nothing either, in any engine: a button clicks at the release only if it got the `keydown`, and
+   the cancelled repeats do not count as one. Only an event with `repeat` is cancelled, so a lost
+   `keyup` (the window loses the focus) needs no end: the next press is no repeat. A key of an IME
+   composition is left alone.
 4. **A key pressed and held on one control repeats as in the browser**: a "+" `Button` in an open
    popup counts on. So the rule is the popup's, and `Button` has none.
 5. **`MultiSelect.Trigger`** keeps the focus while its listbox opens, so item 3 does not reach it: it
