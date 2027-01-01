@@ -28006,3 +28006,28 @@ point 1; the code is the same in the last release.
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
+## 2027-01-01: `ExclusiveActions`, triggers that must not run together (#357)
+
+Design only, not built; the user decides between it and a recipe. New: conventions 2.5.2.
+Comparison and measurements: `memo/architect/357-exclusive-buttons.md`.
+
+- **The case**: two Buttons on one record (trial 13, "Mark arrived" and "Mark done") both ran,
+  and the record ended on whichever answer came last. "One call at a time" (2.5) is per part.
+- **The recipe with what exists** (`useOptimistic` flag, `disabled` on each button) excludes, but
+  measured: with another save pending the pair stays disabled until that save ends (an action
+  of 0.4 s, still disabled at 0.6 s, until 1.5 s); written with `useState` it excludes only
+  while something else is pending.
+- **The rule**: `whilePending="ignore"` with the group as the unit. The other members are
+  disabled by the group, focusable, with `data-disabled`, from the call until the promise has
+  settled. No prop on the members and no new attribute.
+- **Not members**: value controls (their changes wait their turn), `Form.Root`, a `formAction`
+  Button. `children({ pending })` is for those.
+- **Rejected**: a hook that wraps each action and returns a flag for `disabled` (two things per
+  button, and a forgotten `disabled` ignores clicks with nothing to see); a prop naming a group
+  on each part; serialising the members (Reject after Approve is not what the user meant).
+- **To build**: the provider holds the counter and the urgent state that `usePureTrigger` holds
+  per part today; the parts read it through context. Rows: every part of button.md 16.1 as the
+  running and as the blocked member; same task; a failure; `whilePending="run"`; a synchronous
+  action; nested providers; the blocked member keeps focus and its Tooltip; with another save
+  pending, and with an app transition pending, the block ends with the promise.
