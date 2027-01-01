@@ -78,7 +78,8 @@ export interface ComboboxInputProps extends Omit<
   | "children"
 > {
   /**
-   * Native `required`: empty text is `valueMissing`. In multiple mode it means "at least one
+   * Native `required`, about the selection: empty text is `valueMissing`, and a text that is no
+   * selection does not meet it. In multiple mode it means "at least one
    * value": native `required` is rendered only while the selection is empty, and
    * `aria-required="true"` always.
    */
@@ -113,7 +114,8 @@ export interface ComboboxInputProps extends Omit<
  */
 export function ComboboxInput({ className, style, render, ...rest }: ComboboxInputProps) {
   const ctx = useComboboxContext("Combobox.Input");
-  const { popover, ids, inputRef } = ctx;
+  const { popover, ids, inputRef, post } = ctx;
+  const { ownMessage, isUnfinished, edited, refused } = post;
   const { triggerRef } = popover;
 
   const checkElement = useElementCheck(
@@ -131,16 +133,22 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
     (element: HTMLElement) => {
       checkElement?.(element);
       inputRef.current = element as HTMLInputElement;
+      // Before every listener of the form, and React's: one that submits must find the hidden input
+      // right (design 11.1.1).
+      element.addEventListener("input", edited, true);
+      element.addEventListener("invalid", refused, true);
       // The popover's "trigger" is the input: `showPopover({ source: input })` anchors the
       // listbox to it and stacks a nested listbox under its popover (design 5.1). It does not
       // exempt presses on the input from light dismiss; `onPointerDown` does that.
       const unregister = registerTrigger(triggerRef, element, "Combobox.Input");
       return () => {
+        element.removeEventListener("input", edited, true);
+        element.removeEventListener("invalid", refused, true);
         if (inputRef.current === element) inputRef.current = null;
         unregister();
       };
     },
-    [checkElement, inputRef, triggerRef],
+    [checkElement, edited, inputRef, refused, triggerRef],
   );
 
   // Inside a Field.Root (design/components/field-form.md 7.2) the Input is the Field's control:
@@ -152,6 +160,8 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
     readOnly: ctx.readOnly,
     id: rest.id,
     component: "Combobox.Input",
+    ownMessage,
+    isUnfinished,
   });
   const fieldRef = field.ref;
   const mergedRef = useMergedRefs<HTMLElement>(ref, fieldRef);
@@ -205,7 +215,7 @@ export function ComboboxInput({ className, style, render, ...rest }: ComboboxInp
     // (conventions 3.6.1 rule 9); it also bars the input from constraint validation.
     readOnly: ctx.readOnly,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      ctx.typed(event.currentTarget.value, event.nativeEvent);
+      post.changedBy(event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       ctx.keyDown(event.nativeEvent);

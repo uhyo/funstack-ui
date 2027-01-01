@@ -52,14 +52,14 @@ export interface FieldControlRegistration {
   readonly validityElement?: (() => ValidatableElement | null) | undefined;
   /**
    * A constraint of the control's own that no native one expresses (DateField: a text that is not a
-   * date): its message, `""` while it is met. The Field owns the custom-validity slot, so it writes
+   * date; Combobox: a search text that is not the selection): its message, `""` while it is met. The Field owns the custom-validity slot, so it writes
    * this there, before the message of `validate` (not run then: the control has no value to judge)
    * and the server's. Read at every refresh.
    */
   readonly ownMessage?: (() => string) | undefined;
   /**
    * `true` while the next commit of the control may meet `ownMessage`'s constraint without an edit (a
-   * two-digit year, field-form.md 7.6): it blocks a submission, and no error shows. One that goes
+   * two-digit year, field-form.md 7.6; a search, until a submission was refused for it): it blocks a submission, and no error shows. One that goes
    * at the blur of a press would move the submit button away from under the pointer.
    */
   readonly isUnfinished?: (() => boolean) | undefined;

@@ -400,3 +400,140 @@ describe("Combobox inside a Field.Root", () => {
     expect(input()).toBeDisabled();
   });
 });
+
+// Design 11.1.1. The submissions themselves, with the browser's message, are in
+// combobox-post.browser.test.tsx.
+describe("the text on screen and the form", () => {
+  const FRANCE = { name: "country", defaultValue: "fr", defaultInputValue: "France" } as const;
+  const MESSAGE = (() => {
+    const select = document.createElement("select");
+    select.required = true;
+    return select.validationMessage;
+  })();
+
+  it("has an English text where the browser gives no message", async () => {
+    const message = vi
+      .spyOn(HTMLSelectElement.prototype, "validationMessage", "get")
+      .mockReturnValue("");
+    try {
+      const user = setupUser();
+      render(<Harness root={FRANCE} />);
+      await typeText(user, "x");
+      expect(input().validationMessage).toBe("Select an option from the list.");
+    } finally {
+      message.mockRestore();
+    }
+  });
+
+  it("a search refuses with the browser's message of a select; an edit back to the label meets it", async () => {
+    const user = setupUser();
+    render(<Harness root={FRANCE} />);
+    await user.clear(input());
+    await typeText(user, "Ja");
+    expect(input().validationMessage).toBe(MESSAGE);
+    expect(hidden()).toHaveValue("fr");
+    await user.clear(input());
+    expect(input().validity.valid).toBe(true);
+    expect(hidden()).toHaveValue("");
+    await typeText(user, "France");
+    expect(input().validity.valid).toBe(true);
+    expect(hidden()).toHaveValue("fr");
+  });
+
+  it("works without a name", async () => {
+    const user = setupUser();
+    render(<Harness root={{ defaultValue: "fr", defaultInputValue: "France" }} />);
+    await typeText(user, "x");
+    expect(input().validationMessage).toBe(MESSAGE);
+  });
+
+  it.each([{ readOnly: true }, { disabled: true }])("%j: a search is not refused", async (lock) => {
+    const user = setupUser();
+    const { rerender } = render(<Harness root={FRANCE} />);
+    await typeText(user, "x");
+    expect(input().validity.customError).toBe(true);
+    rerender(<Harness root={{ ...FRANCE, ...lock }} />);
+    await flushTasks(1);
+    expect(input().validity.customError).toBe(false);
+    expect(hidden()).toHaveValue("fr");
+  });
+
+  it("Field.Error's function sees badInput alone; validate is not run for a search", async () => {
+    const user = setupUser();
+    const validate = vi.fn(() => "From validate");
+    render(
+      <form data-testid="form" onSubmit={(event) => event.preventDefault()}>
+        <Field.Root name="country" validate={validate}>
+          <Combobox.Root defaultValue="fr" defaultInputValue="France">
+            <Combobox.Input data-testid="input" aria-label="Country" />
+            <Combobox.Popup data-testid="popup">
+              <Combobox.List aria-label="Country">
+                {() => <Combobox.Option value="fr">France</Combobox.Option>}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Root>
+          <Field.Error data-testid="error">
+            {({ validity }) =>
+              `badInput ${validity?.badInput} customError ${validity?.customError}`
+            }
+          </Field.Error>
+        </Field.Root>
+      </form>,
+    );
+    await typeText(user, "x");
+    validate.mockClear();
+    expect(screen.queryByTestId("error")).toBeNull();
+    await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+    expect(screen.getByTestId("error")).toHaveTextContent("badInput true customError false");
+    expect(validate).not.toHaveBeenCalled();
+  });
+
+  renderBoth("an emptied input", (mode) => {
+    it("dispatches null when the focus leaves", async () => {
+      const user = setupUser();
+      const action = vi.fn<ValueAction>();
+      render(<ValueHarness mode={mode} action={action} root={FRANCE} />);
+      await user.clear(input());
+      await user.click(screen.getByTestId("elsewhere"));
+      await flushTasks(2);
+      expect(action.mock.calls.map(([next, d]) => [next, d.reason, d.custom])).toEqual([
+        [null, "activate", false],
+      ]);
+      expect(input()).toHaveValue("");
+      expect(hidden()).toHaveValue("");
+    });
+  });
+
+  it("an emptied input with a parent that does not adopt null", async () => {
+    const user = setupUser();
+    const action = vi.fn();
+    render(
+      <Harness
+        root={{
+          name: "country",
+          value: "fr",
+          defaultInputValue: "France",
+          valueChangeAction: (next) => action(next),
+        }}
+      />,
+    );
+    await user.clear(input());
+    await user.click(screen.getByTestId("elsewhere"));
+    await flushTasks(2);
+    expect(action.mock.calls).toEqual([[null]]);
+    // The rollback: the label is back, and the value with it.
+    expect([input().value, hidden()?.value]).toEqual(["France", "fr"]);
+  });
+
+  it("a search typed before hydration refuses after the mount", async () => {
+    await hydrateFromServer(<Harness root={FRANCE} />, {
+      mutate: (c) => {
+        c.querySelector<HTMLInputElement>('[role="combobox"]')!.value = "Ja";
+      },
+      flush: () => flushTasks(2),
+    });
+    expect(input()).toHaveValue("Ja");
+    expect(input().validationMessage).toBe(MESSAGE);
+    expect(hidden()).toHaveValue("fr");
+  });
+});

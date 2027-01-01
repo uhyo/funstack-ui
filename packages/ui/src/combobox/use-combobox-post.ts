@@ -1,0 +1,162 @@
+"use client";
+import { use, useCallback, useLayoutEffect, useRef } from "react";
+import type { RefObject } from "react";
+import { FieldContext } from "../internal/form/field-context.js";
+import { useLatest } from "../internal/use-latest.js";
+
+export interface ComboboxPostOptions {
+  readonly multiple: boolean;
+  readonly allowCustomValue: boolean;
+  /** Disabled or read-only: nothing is typed and nothing is refused. */
+  readonly locked: boolean;
+  /** The Root's (or the Field's) `name`. */
+  readonly name: string | undefined;
+  /** The optimistic selection: at most one value in single mode. */
+  readonly values: readonly string[];
+  /** Single mode: this text is the selection's (its label, or what the library put there as one). */
+  readonly isSelectionText: (text: string) => boolean;
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly hiddenRef: RefObject<HTMLInputElement | null>;
+  /** The Input's `required`. */
+  readonly requiredRef: RefObject<boolean>;
+  /** The text of an `input` event: writes it into the Root's state. */
+  readonly typed: (text: string, event: Event) => void;
+}
+
+export interface ComboboxPost {
+  /** The message of a search text, which refuses the form; `""` for any other text. */
+  readonly ownMessage: () => string;
+  /** A search that no submission was refused for yet: no error shows (field-form.md 7.1). */
+  readonly isUnfinished: () => boolean;
+  /** The Input's `input` event, before every listener of the form: brings the form in step. */
+  readonly edited: (event: Event) => void;
+  /** Writes the text of an `input` event that React's `onChange` has not brought yet. */
+  readonly adopt: () => void;
+  /** React's `onChange`: writes the text, unless `adopt` did for this event. */
+  readonly changedBy: (event: Event) => void;
+  /** The Input's `invalid` event: from now on the error shows, until the next edit. */
+  readonly refused: () => void;
+  /** The text changed without an `input` event: brings the form in step, and tells the Field. */
+  readonly changed: () => void;
+  /** `multiple` with `allowCustomValue`: the hidden input of the typed text. */
+  readonly textHiddenRef: RefObject<HTMLInputElement | null>;
+}
+
+/**
+ * What the browser says, in its language, for an empty required `<select>` (design 11.1.1); the
+ * English text where it says nothing.
+ */
+function selectMessage(doc: Document): string {
+  const select = doc.createElement("select");
+  select.required = true;
+  return select.validationMessage || "Select an option from the list.";
+}
+
+/**
+ * What a form posts while the user types (design/components/combobox.md 11.1.1): the hidden input
+ * follows the text on screen, and a search text, which is no value, refuses the form through the
+ * Input's custom validity. The text is read from the DOM: in the `input` event itself the Root has
+ * not rendered it yet.
+ */
+export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
+  const latest = useLatest(options);
+  const notifyChange = use(FieldContext)?.notifyChange;
+  const textHiddenRef = useRef<HTMLInputElement | null>(null);
+  const wasRefused = useRef(false);
+  /** The `input` event that the Root's state has not seen yet. */
+  const unseen = useRef<Event | null>(null);
+  const adopted = useRef<Event | null>(null);
+  /** What this hook wrote into the Input's custom validity (the rest is the Field's or the app's). */
+  const writtenMessage = useRef("");
+  /** What the text adds to the selection, at the last sync: the Field hears of a change. */
+  const told = useRef("");
+
+  const ownMessage = useCallback((): string => {
+    const { multiple, allowCustomValue, locked, values, isSelectionText, inputRef, requiredRef } =
+      latest.current;
+    const input = inputRef.current;
+    if (input === null || locked || allowCustomValue || input.value === "") return "";
+    const isSearch = multiple
+      ? requiredRef.current && values.length === 0
+      : !isSelectionText(input.value);
+    return isSearch ? selectMessage(input.ownerDocument) : "";
+  }, [latest]);
+
+  const isUnfinished = useCallback(() => !wasRefused.current && ownMessage() !== "", [ownMessage]);
+
+  const sync = useCallback(() => {
+    const o = latest.current;
+    const input = o.inputRef.current;
+    if (input === null) return;
+    const text = input.value;
+    let posted = "";
+    if (!o.multiple) {
+      const selected = o.values[0] ?? "";
+      const isDraft = !o.locked && !o.isSelectionText(text);
+      const next = isDraft && (text === "" || o.allowCustomValue) ? text : selected;
+      const hidden = o.hiddenRef.current;
+      if (hidden !== null && hidden.value !== next) hidden.value = next;
+      if (next !== selected) posted = `=${next}`;
+    } else if (textHiddenRef.current !== null) {
+      const isValue = !o.locked && text !== "" && !o.values.includes(text);
+      if (isValue) posted = `=${text}`;
+      textHiddenRef.current.value = isValue ? text : "";
+      // Without a name it posts nothing.
+      textHiddenRef.current.name = isValue ? (o.name ?? "") : "";
+    }
+    const own = ownMessage();
+    if (own === "") wasRefused.current = false;
+    if (writtenMessage.current !== own) {
+      writtenMessage.current = own;
+      // Inside a Field it writes the same again, with its own messages where this one is empty.
+      input.setCustomValidity(own);
+    }
+    told.current = `${own}${posted}`;
+  }, [latest, ownMessage]);
+
+  const edited = useCallback(
+    (event: Event) => {
+      unseen.current = event;
+      if (latest.current.locked) return;
+      wasRefused.current = false;
+      sync();
+    },
+    [latest, sync],
+  );
+
+  // A submission in the `input` event itself comes before React's `onChange`, and a commit that it
+  // causes (a pending state, an error) would write the old text back over the keystroke (#193).
+  const adopt = useCallback(() => {
+    const event = unseen.current;
+    const input = latest.current.inputRef.current;
+    unseen.current = null;
+    if (event === null || input === null) return;
+    adopted.current = event;
+    latest.current.typed(input.value, event);
+  }, [latest]);
+  const changedBy = useCallback(
+    (event: Event) => {
+      unseen.current = null;
+      const input = latest.current.inputRef.current;
+      if (adopted.current !== event && input !== null) latest.current.typed(input.value, event);
+      adopted.current = null;
+    },
+    [latest],
+  );
+
+  const refused = useCallback(() => {
+    wasRefused.current = true;
+    adopt();
+  }, [adopt]);
+
+  // After every commit: a pick, a revert, a rollback, a controlled change. React may have written
+  // the selection into the hidden input again.
+  const changed = useCallback(() => {
+    const before = told.current;
+    sync();
+    if (told.current !== before) notifyChange?.(false);
+  }, [notifyChange, sync]);
+  useLayoutEffect(changed);
+
+  return { ownMessage, isUnfinished, edited, adopt, changedBy, refused, changed, textHiddenRef };
+}
