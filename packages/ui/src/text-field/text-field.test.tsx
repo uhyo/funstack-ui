@@ -1446,4 +1446,23 @@ describe("TextField alignment rows", () => {
     expect(calls).toHaveLength(1);
     expect(String(calls[0]?.[0])).toMatch(/^TextField: /);
   });
+
+  it("inside a Field: the error of a refused text goes with it at Escape", async () => {
+    render(
+      <Form.Root data-testid="form" autoReset={false}>
+        <Field.Root name="title" validate={(value) => (value === "bad" ? "No" : null)}>
+          <TextField aria-label="Title" defaultValue="Plan" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await act(async () => {});
+    typeText("bad");
+    await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+    expect(screen.getByTestId("error")).toBeInTheDocument();
+    key("Escape");
+    await act(async () => {});
+    expect(field().value).toBe("Plan");
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
 });

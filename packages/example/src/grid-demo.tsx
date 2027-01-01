@@ -1,4 +1,4 @@
-import { Suspense, ViewTransition, startTransition, use, useState } from "react";
+import { Suspense, ViewTransition, startTransition, use, useId, useState } from "react";
 import { Grid } from "@funstack/ui/grid";
 import type { GridSort } from "@funstack/ui/grid";
 import { DemoActionErrors } from "./shared/DemoActionErrors.js";
@@ -43,8 +43,10 @@ function fetchMembers(sort: GridSort | null): Promise<readonly Member[]> {
 }
 
 function Rows({ sort, select }: { sort: GridSort | null; select: boolean }) {
+  // Two Grids on the page show the same members, and a name must be unique in the document.
+  const grid = useId();
   return use(fetchMembers(sort)).map((m) => (
-    <ViewTransition key={m.id} name={`gd-row-${m.id}`}>
+    <ViewTransition key={m.id} name={`gd-row-${grid}-${m.id}`}>
       <Grid.Row value={m.id} className="gd-row" disabled={m.role === "Owner"}>
         {select && (
           <Grid.Cell className="gd-check">

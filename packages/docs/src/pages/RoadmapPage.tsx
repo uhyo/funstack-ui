@@ -62,6 +62,14 @@ export function RoadmapPage() {
           <a href="/components/field#message-box">message box recipe</a>. The form of a dialog that
           closes is reset as before.
         </li>
+        <li>
+          While the user types in a <a href="/components/number-field">NumberField</a>, the form has
+          the typed number, and not the last one: <code>requestSubmit()</code> submits it, and the{" "}
+          <code>validate</code> of a Field gets it at every key. So once the user has left the
+          field, it can show an error while they type: <code>1</code> on the way to <code>12</code>,
+          if the minimum is 2. In your tests, give the input the focus before you type: text without
+          the focus is committed at once.
+        </li>
       </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>

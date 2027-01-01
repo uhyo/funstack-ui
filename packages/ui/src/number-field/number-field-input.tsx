@@ -12,6 +12,7 @@ import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
+import { LOCALE_ATTRIBUTE, listenToDraft } from "../internal/form/draft-input.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
@@ -75,7 +76,7 @@ const TEXT_TYPES = ["text", "search", "tel"];
  *
  * Owned keys on the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`,
  * `onKeyDown`, `onBlur`, `aria-invalid` and `aria-describedby` (Field, token-merged),
- * `data-pending`, `data-unsaved`, `data-disabled`, `data-invalid`. Defaults the consumer's own
+ * `data-pending`, `data-unsaved`, `data-disabled`, `data-invalid`, `data-locale`. Defaults the consumer's own
  * prop replaces: `inputMode`, `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}`.
  *
  * @see https://ui.funstack.work/components/number-field
@@ -88,7 +89,8 @@ export function NumberFieldInput({
   ...rest
 }: NumberFieldInputProps) {
   const ctx = useNumberFieldContext("NumberField.Input");
-  const { state, visibleRef, hiddenRef, syncHidden, onItemMounted } = ctx;
+  const { state, visibleRef, hiddenRef, typed, refuse, syncHidden, onItemMounted } = ctx;
+  const { ownMessage, isUnfinished } = ctx;
 
   // --- The Field contract (design 7.1): the visible input registers, the hidden one validates.
   const validityElement = useCallback(() => hiddenRef.current, [hiddenRef]);
@@ -100,6 +102,8 @@ export function NumberFieldInput({
     readOnly: state.readOnly,
     component: "NumberField.Input",
     validityElement,
+    ownMessage,
+    isUnfinished,
   });
 
   const restName = (rest as { name?: unknown }).name;
@@ -124,12 +128,15 @@ export function NumberFieldInput({
   const libraryRef = useCallback(
     (element: HTMLElement) => {
       checkElement?.(element);
-      visibleRef.current = element as HTMLInputElement;
+      const visible = element as HTMLInputElement;
+      visibleRef.current = visible;
+      const removeListeners = listenToDraft(visible, typed, refuse);
       return () => {
+        removeListeners();
         if (visibleRef.current === element) visibleRef.current = null;
       };
     },
-    [checkElement, visibleRef],
+    [checkElement, refuse, typed, visibleRef],
   );
   // Development check (conventions 9.5): without a `NumberField.Label` the input needs a name,
   // from a `<label for>`, a wrapping `<label>` (a `Field.Label` included), `aria-label` or
@@ -145,7 +152,7 @@ export function NumberFieldInput({
   const hiddenMergedRef = useMergedRefs<HTMLInputElement | null>(hiddenRef, hiddenInputRef);
 
   // After every commit: the hidden input holds the shown value (a rollback, a controlled change,
-  // a reset), or a kept draft's number (conventions 3.3.1), and the visible input mirrors its
+  // a reset), or a draft's number (field-form.md 7.6), and the visible input mirrors its
   // validity (a changed `min` / `max` / `required`).
   const { hiddenValue } = ctx;
   useLayoutEffect(() => {
@@ -203,11 +210,14 @@ export function NumberFieldInput({
     ...field.attributes,
     id: ctx.inputId,
     type,
+    [LOCALE_ATTRIBUTE]: ctx.textLocale,
+    suppressHydrationWarning: true,
     value: state.text,
     disabled: state.disabled,
     readOnly: state.readOnly,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
-      ctx.typed(event.currentTarget.value);
+      typed(event.currentTarget.value);
+      ctx.commitUnfocused(event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       ctx.keyDown(event.nativeEvent);

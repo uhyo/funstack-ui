@@ -1442,6 +1442,8 @@ The contract:
    - The library never tries again by itself: every dispatch is a key press or an edit of the
      user's, so there is no loop. The commit key followed by a blur is one dispatch (the
      commit cleared the draft). There is no part or method that commits from outside.
+   - A blur between the refusal and the commit of its rollback leaves the draft too: the refused value is
+     still the shown one then, which does not make the draft equal to the saved value.
 8. **What ends it** is what ends any kept draft (3.3.1 rule 5); the `unsaved` mark stays
    through an edit (3.3.1 rule 9). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop

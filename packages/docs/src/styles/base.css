@@ -38,7 +38,10 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* No `scroll-behavior: smooth`: Firefox then animates the scroll position that it restores, past
+     the correction in ClientApp.tsx. */
+  /* A section that is scrolled to starts below the sticky header */
+  scroll-padding-top: calc(var(--header-height) + 16px);
   scrollbar-gutter: stable;
 }
 

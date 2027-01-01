@@ -14,6 +14,7 @@ import { mergeTokenLists } from "../internal/merge-props.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
+import { LOCALE_ATTRIBUTE, listenToDraft } from "../internal/form/draft-input.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
@@ -23,7 +24,7 @@ import { useInlineStyle } from "../internal/use-inline-style.js";
 import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { DateFieldState } from "./date-field-root.js";
-import { LOCALE_ATTRIBUTE, useDateFieldContext } from "./date-field-context.js";
+import { useDateFieldContext } from "./date-field-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -130,14 +131,9 @@ export function DateFieldInput({
       checkElement?.(element);
       const visible = element as HTMLInputElement;
       visibleRef.current = visible;
-      // Before every listener of the form, and React's: one that submits must find the hidden input
-      // right (field-form.md 7.6).
-      const onInput = () => typed(visible.value);
-      visible.addEventListener("input", onInput, true);
-      visible.addEventListener("invalid", refuse, true);
+      const removeListeners = listenToDraft(visible, typed, refuse);
       return () => {
-        visible.removeEventListener("input", onInput, true);
-        visible.removeEventListener("invalid", refuse, true);
+        removeListeners();
         if (visibleRef.current === element) visibleRef.current = null;
       };
     },
