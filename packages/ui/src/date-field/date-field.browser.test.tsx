@@ -12,6 +12,7 @@ import { cdp, userEvent } from "vitest/browser";
 import { user } from "../__tests__/browser-user.js";
 import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { flushMicrotasks } from "../__tests__/helpers.js";
+import { ActionErrorProvider } from "../action-error/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { DateField } from "./index.js";
@@ -188,34 +189,76 @@ describe("DateField in an engine", () => {
     },
   );
 
-  it("the year first, an autosave at every key: every whole date on the way, and no key is lost", async () => {
-    const sent: unknown[] = [];
-    render(
-      <Form.Root
-        autoReset={false}
-        action={(data) => void sent.push(data.get("due"))}
-        onInput={(event) => event.currentTarget.requestSubmit()}
-      >
-        <Field.Root name="due">
-          <Field.Label>Due</Field.Label>
-          <Due defaultValue="2027-01-10" locale="ja-JP" />
-          <Field.Error />
-        </Field.Root>
-      </Form.Root>,
-    );
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await user.clear(input());
-    for (const key of "2026/9/15") {
-      await user.keyboard(key);
+  it.each([
+    ["at once", { day: 0, form: 0, fails: false }],
+    ["a slow valueChangeAction", { day: 120, form: 0, fails: false }],
+    ["a slow valueChangeAction whose first call fails", { day: 120, form: 0, fails: true }],
+    ["a first call that fails at once", { day: 0, form: 0, fails: true }],
+    ["a slow form", { day: 0, form: 120, fails: false }],
+    ["a slow form whose first call fails", { day: 0, form: 120, fails: true }],
+  ])(
+    "the year first, an autosave at every key, %s: the last day is saved last, and no key is lost",
+    async (_name, { day, form, fails }) => {
+      const sent: string[] = [];
+      const saved: string[] = [];
+      const onError = vi.fn();
+      const wait = (ms: number) =>
+        ms === 0 ? undefined : new Promise((resolve) => setTimeout(resolve, ms));
+      const failFirst = (calls: string[]) => {
+        if (fails && calls.length === 1) throw new Error("offline");
+      };
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      render(
+        <ActionErrorProvider onError={onError}>
+          <Form.Root
+            autoReset={false}
+            action={async (data) => {
+              const value = String(data.get("due"));
+              if (value !== "") sent.push(value);
+              await wait(form);
+              if (form > 0) failFirst(sent);
+            }}
+            onInput={(event) => event.currentTarget.requestSubmit()}
+          >
+            <Field.Root name="due">
+              <Field.Label>Due</Field.Label>
+              <Due
+                defaultValue="2027-01-10"
+                locale="ja-JP"
+                valueChangeAction={async (next) => {
+                  if (next === null) return;
+                  saved.push(next.toString());
+                  await wait(day);
+                  if (form === 0) failFirst(saved);
+                }}
+              />
+              <Field.Error />
+            </Field.Root>
+          </Form.Root>
+        </ActionErrorProvider>,
+      );
+      await user.clear(input());
+      for (const key of "2026/9/15") {
+        await user.keyboard(key);
+        await flushMicrotasks();
+      }
+      expect(input().value).toBe("2026/9/15");
+      await vi.waitFor(() => {
+        expect(saved).toEqual(["2026-09-01", "2026-09-15"]);
+        expect(sent).toEqual(["2026-09-01", "2026-09-15"]);
+        expect(input()).not.toHaveAttribute("data-pending");
+      });
+      expect(onError).toHaveBeenCalledTimes(fails ? 1 : 0);
+      expect(input().value).toBe("2026/9/15");
+      expect(input().selectionStart).toBe(9);
+      expect(input()).not.toHaveAttribute("data-unsaved");
+      await user.tab();
+      expect(input().value).toBe("2026/09/15");
+      expect(hidden().value).toBe("2026-09-15");
       await flushMicrotasks();
-    }
-    await vi.waitFor(() => expect(sent.at(-1)).toBe("2026-09-15"));
-    expect(sent.filter((day) => day !== "")).toEqual(["2026-09-01", "2026-09-15"]);
-    expect(input().value).toBe("2026/9/15");
-    expect(input().selectionStart).toBe(9);
-    await user.tab();
-    expect(input().value).toBe("2026/09/15");
-  });
+      expect(saved).toHaveLength(2);
+    },
+  );
 
   it("nothing is announced while a date is typed, also after a refusal", async () => {
     render(

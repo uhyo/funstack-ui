@@ -105,12 +105,15 @@ function spellingsOf(name: string, language: string): readonly string[] {
 const MONTH_FORMATS: readonly Intl.DateTimeFormatOptions[] = [
   { dateStyle: "long" },
   { dateStyle: "medium" },
+  // Latvian writes `gada` in the styles and `g.` here.
+  { year: "numeric", month: "short", day: "numeric" },
   { month: "long" },
   { month: "short" },
 ];
 /** The texts that have its weekdays. */
 const WEEKDAY_FORMATS: readonly Intl.DateTimeFormatOptions[] = [
   { dateStyle: "full" },
+  { weekday: "short", year: "numeric", month: "short", day: "numeric" },
   { weekday: "long" },
   { weekday: "short" },
 ];
@@ -255,7 +258,8 @@ function dateOf(year: number | null, month: string | number, day: string): strin
 
 /**
  * Rule 4. Eight digits are year first when that is a date: `20050312` is no 20 May of 312. A 0 at the
- * start is a day or a month, except where the locale itself begins with the year.
+ * start is a day or a month, except where the locale itself begins with the year. Six digits that are
+ * also a month and a year are neither: `092026` in en-US.
  */
 function readDigits(text: string, order: readonly Field[], options: ReadDateOptions) {
   if (text.length !== 8 && text.length !== 6) return undefined;
@@ -263,6 +267,9 @@ function readDigits(text: string, order: readonly Field[], options: ReadDateOpti
     const iso = dateOf(yearOf(text.slice(0, 4), options), text.slice(4, 6), text.slice(6));
     if (iso !== undefined) return iso;
   }
+  const [month, year] =
+    order[0] === "year" ? [text.slice(4), text.slice(0, 4)] : [text.slice(0, 2), text.slice(2)];
+  if (/^(0[1-9]|1[0-2])$/.test(month) && /^(19|20)\d\d$/.test(year)) return undefined;
   const field = { year: "", month: "", day: "" };
   let at = 0;
   for (const type of order) {
@@ -316,6 +323,8 @@ export function readDate(text: string, options: ReadDateOptions): string | null 
     cleaned,
   );
   if (marked !== null) {
+    // Two digits can be an era year without its name: `30年9月5日` is in 2018.
+    if (marked[1]!.length < 4 && /^\d+\s*年/.test(cleaned)) return undefined;
     const rest = partsOf(tokensIn(marked[4]!), vocabulary);
     return rest?.numbers.length === 0
       ? dateOfNames(yearOf(marked[1]!, options), marked[2]!, marked[3]!, rest.named)

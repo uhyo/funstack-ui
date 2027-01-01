@@ -86,7 +86,7 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
   });
 
   it("`whole`: a two-digit year is not a date yet", () => {
-    for (const text of ["5/9/20", "050926", "5 Sep 26", "26年9月5日"]) {
+    for (const text of ["5/9/20", "050926", "5 Sep 26", "26년 9월 5일"]) {
       expect(read(text, "en-GB")).not.toBe(undefined);
       expect(read(text, "en-GB", { whole: true })).toBe(undefined);
     }
@@ -102,6 +102,18 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     ["12032005", "fr-FR", "2005-03-12"],
     // A year has four digits, or two.
     ["5/9/20266", "en-GB", NO],
+    // An era year without the era; Korean has none.
+    ["30年9月5日", "ja-JP", NO],
+    ["26年9月5日", "zh-CN", NO],
+    ["26년 9월 5일", "ko-KR", SEP],
+    // Six digits that are a month and a year too: 20 September 2026, or September 2026.
+    ["092026", "en-US", NO],
+    ["051926", "en-US", NO],
+    ["200912", "ja-JP", NO],
+    ["092126", "en-US", "2026-09-21"],
+    ["200926", "en-GB", "2026-09-20"],
+    ["200912", "en-GB", "2012-09-20"],
+    ["260905", "ja-JP", SEP],
     ["5/9/0206", "en-GB", "0206-09-05"],
     ["0206/9/5", "en-GB", "0206-09-05"],
     ["5/9/0000", "en-GB", NO],

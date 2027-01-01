@@ -71,7 +71,7 @@ name?: string; form?: string; required?: boolean; disabled?: boolean; readOnly?:
   many locales) is a development error: the field could not read its own text back (1926 and
   2026 would both show `26`).
 - **The field reads every text it can show**: the parser accepts the output of every `format`
-  (73 locales in 6 formats, in Node 26 and the three engines; the repository keeps 26 locales).
+  (73 locales in 8 formats, in Node 26 and the three engines; the repository keeps 27 locales in 6).
 
 ## 2. State and lanes
 
@@ -124,11 +124,15 @@ writes the year first, but last with an era), and the month and weekday names an
    Devanagari).
 2. **Empty** is `null`.
 3. **Year, month and day markers** (`年月日`, `년월일`): the numbers before them, in every
-   locale. A weekday after them must be the day's.
+   locale. A weekday after them must be the
+   day's. **Before `年` the year has four digits**: two can be an era year without its name (`30年9月5日`, in
+   2018).
 4. **Digits only.** Eight digits are year first when that is a date (`20260905`, `20050312`), else in the
    locale's order (`05092026`). With a 0 at the start they are always in the locale's order: the 0 is a
    day's or a month's (`05091203` in `en-GB` is 5 September 1203). For the years 1900 to 2099 never both are dates. Six digits are in the
-   locale's order with a two-digit year.
+   locale's order with a two-digit year, but **not a date when they are a month and a year of 1900 to 2099
+   too**: `092026` in `en-US` is 20 September 2026 or September 2026. That is the 19th and the 20th of a month in a
+   month-first locale, and the days up to the 12th of 2019 and 2020 in a year-first one; nothing in a day-first one.
 5. **Otherwise the text is split** at everything that is not a letter or a digit. Any
    separator does: `5/9/2026`, `5.9.2026`, `5-9-2026`, `5 9 2026`.
    - **Names** are the months and weekdays of the locale and of its language (`Januar` in `de-AT`), long
@@ -164,8 +168,7 @@ application that wants no such year. `Intl` writes them without the zeros (`05/0
 refused once it is edited. So is the text of a value after 9999.
 
 **The test of these rules** (`read-date-slips.test.ts`) turns the question round: for random texts in
-11 locales, with and without slips (a digit too many, too few, doubled or swapped, another separator), the
-day that comes back is one the text is a way to write, or the text is refused.
+11 locales, with and without slips (a digit too many, too few, doubled or swapped, another separator), the day that comes back is one the text is a way to write, with the month and the weekday that were written as words, or the text is refused.
 
 What it returns (Node 26, today 2027-01-01; `read-date.test.ts`):
 
@@ -178,7 +181,8 @@ What it returns (Node 26, today 2027-01-01; `read-date.test.ts`):
 | `2026-09-05`, `2026/9/5`, `20260905` | 5 Sep 2026 | 5 Sep 2026 | 5 Sep 2026, shown `2026/09/05` |
 | `２０２６／９／５` (full-width) | 5 Sep 2026 | 5 Sep 2026 | 5 Sep 2026 |
 | `2026年9月5日` | 5 Sep 2026 | 5 Sep 2026 | 5 Sep 2026 |
-| `令和8年9月5日` | not a date | not a date | not a date (section 9) |
+| `令和8年9月5日`, `30年9月5日` | not a date | not a date | not a date (section 9) |
+| `092026` | not a date | not a date | not a date |
 | `31/02/2026`, `29/02/2027` | not a date | not a date | not a date |
 | `5 Sep 2026`, `September 5, 2026`, `Saturday, September 5, 2026` | 5 Sep 2026 | 5 Sep 2026 | not a date |
 | `5 septembre 2026` | not a date | not a date | not a date |

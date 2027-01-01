@@ -28721,3 +28721,15 @@ Changed: `components/field-form.md` 7.6, `components/date-field.md` 1, 3, 4, 6. 
 - **`DateField.Value` was the saved day**: after a Reset of a required field it showed the old day beside an empty input.
 - **A leading 0 is allowed in a year with separators**, against the entry "no wrong day saved or posted". The cost, from the property test: one
   slip makes `07/23/2047` into `07/23/0247`, which is saved unless there is a `min`.
+
+## 2027-01-01: DateField, the low points of the recheck (#356)
+
+Changed: `components/date-field.md` 1, 4. Found by the reviewer, decided by the team lead.
+
+- **`30年9月5日` was 2030**: an era year without its name. Chinese `26年9月5日` is refused with it; Korean `년` has no era and keeps two digits.
+- **`092026` was 20 September 2026 in `en-US`**. Six digits are not refused altogether: nothing is lost in a day-first locale and two days
+  of a month in a month-first one.
+- **Latvian refused its own short formats**: `gada` is `g.` there. Both short formats are learned now.
+- **The property test** also checks the month and the weekday of a text that has them as words.
+- **An autosave at every key, `ja-JP`, `2026/9/15`**, with a slow action, a slow form, and a first call that fails: 15 September is saved
+  last in the three engines, and the text is as typed.

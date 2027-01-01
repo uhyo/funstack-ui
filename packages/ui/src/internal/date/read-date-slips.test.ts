@@ -148,8 +148,16 @@ describe.runIf(hasTemporal).each(LOCALES)("dates typed in %s (%s)", (locale, ord
         if (typeof result !== "string") continue;
         const [Y, M, D] = result.split("-").map(Number) as [number, number, number];
         const numbers = ascii(slipped).match(/\d+/g) ?? [];
+        // No slip is in a word: the month and the weekday are the ones written.
+        const weekday = (date: string) => new Date(date).getUTCDay();
+        const isFull = text === formatDate(iso, locale, { dateStyle: "full" });
+        if (isFull && weekday(result) !== weekday(iso)) {
+          wrong.push(`${text} became ${slipped}, read ${result}: the weekday`);
+        }
         // With the month as a word, the day and the year are the numbers.
         const isNamed = /\p{L}/u.test(slipped) && numbers.length === 2;
+        if (isNamed && M !== day.M)
+          wrong.push(`${text} became ${slipped}, read ${result}: the month`);
         if (!writes(numbers, isNamed ? order.replace("M", "") : order, { Y, M, D })) {
           wrong.push(`${text} became ${slipped}, read ${result}`);
         }

@@ -16,9 +16,9 @@ const FORMATS: readonly Intl.DateTimeFormatOptions[] = [
 // and Italian (`mar` is Tuesday and March), Hebrew (a letter written onto the month), Vietnamese
 // (`tháng 9`), en-CA (its order depends on the format), Hungarian and Arabic; Slovak, Azerbaijani
 // (names that differ by an accent), Albanian (`sht`: Saturday and September) and Catalan (the era
-// `dC` and the Wednesday `dc`).
+// `dC` and the Wednesday `dc`), Latvian (`gada` is `g.` in the short formats).
 const LOCALES =
-  "en-US en-GB de-DE fr-FR es-ES ja-JP ko-KR zh-CN ru-RU ar-EG fa-IR th-TH hi-IN zh-TW it-IT he-IL vi-VN en-CA hu-HU pt-BR pl-PL sk-SK sq-AL az-AZ ca-ES de-AT".split(
+  "en-US en-GB de-DE fr-FR es-ES ja-JP ko-KR zh-CN ru-RU ar-EG fa-IR th-TH hi-IN zh-TW it-IT he-IL vi-VN en-CA hu-HU pt-BR pl-PL sk-SK sq-AL az-AZ ca-ES de-AT lv-LV".split(
     " ",
   );
 
