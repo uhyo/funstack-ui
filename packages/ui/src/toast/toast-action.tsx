@@ -29,7 +29,7 @@ import { useToastRootContext } from "./toast-context.js";
 export interface ToastActionState {
   /** This part's action is in flight. */
   readonly pending: boolean;
-  /** The `disabled` prop. Not set by pending. */
+  /** The `disabled` prop, or another button of its `ExclusiveActions` runs. Not set by pending. */
   readonly disabled: boolean;
   /** The toast this Action belongs to. */
   readonly toast: ToastItem;
@@ -132,7 +132,8 @@ export function ToastAction({
 
   // Its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
-  const { disabled } = avail;
+  // Not natively: a part that its group blocks keeps the focus (conventions 2.5.2).
+  const disabled = avail.disabled || trigger.blocked;
   const disabledProps = disabledButton(render, avail).props;
   const state: ToastActionState = { pending, disabled, toast: root.toast };
 

@@ -81,6 +81,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 **Buttons**
 
 - `Button`: `action`, `formAction`, `whilePending`.
+- `ExclusiveActions`: put it around buttons that must not run together (Approve and Reject). While one runs, the others are disabled. No `busy` state needed. Buttons without an `action` (Cancel) stay usable. For buttons in a dialog or a menu, put it around the `Root`, not in the `Popup`.
 - `Toggle`: `pressed` / `pressedChangeAction`.
 - `ToggleGroup`: `Root`, `Item`. `value` is an array, or `string | null` with `exclusive`.
 - `Toolbar`: `Root`, `Separator`. Put any focusable element inside. Disabled library buttons stay focusable.

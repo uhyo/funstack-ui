@@ -1,6 +1,7 @@
 import { AccordionDemo } from "./accordion-demo.js";
 import { CollapsibleDemo } from "./collapsible-demo.js";
 import { ButtonDemo } from "./button-demo.js";
+import { ExclusiveActionsDemo } from "./exclusive-actions-demo.js";
 import { ToggleDemo } from "./toggle-demo.js";
 import { TabsDemo } from "./tabs-demo.js";
 import { TooltipDemo } from "./tooltip-demo.js";
@@ -57,6 +58,7 @@ export function App() {
         </p>
         {/* Same order as the docs sidebar: buttons, disclosure, overlays, forms, output. */}
         <ButtonDemo />
+        <ExclusiveActionsDemo />
         <ToggleDemo />
         <ToolbarDemo />
         <TabsDemo />

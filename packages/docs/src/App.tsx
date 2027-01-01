@@ -64,6 +64,7 @@ export const routes = [
               page("/concepts/content-security-policy", "ContentSecurityPolicyPage"),
               page("/concepts/ai-agents", "AiAgentsPage"),
               page("/components/button", "ButtonPage"),
+              page("/components/exclusive-actions", "ExclusiveActionsPage"),
               page("/components/toggle", "TogglePage"),
               page("/components/tabs", "TabsPage"),
               page("/components/accordion", "AccordionPage"),

@@ -1799,6 +1799,88 @@ React's form status, a render value.
 "Await nothing" (`action={() => { void inc(); }}`) stays valid for "the UI must not wait" (2.3
 item 5), and such an action is never ignored.
 
+#### 2.5.2 Triggers that must not run together: `ExclusiveActions`
+
+The unit of 2.5 is one action prop of one part. Two buttons on one record (Approve and Reject,
+"Mark arrived" and "Mark done") are two units, so both can run, and the record ends on whichever
+answer comes last. `ExclusiveActions` makes the parts below it one unit:
+
+```tsx
+import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
+
+<ExclusiveActions>
+  <Button action={() => approve(id)}>Approve</Button>
+  <Button action={() => reject(id)}>Reject</Button>
+</ExclusiveActions>
+```
+
+It renders no element (a context provider; a client component that a Server Component may
+render). Its **members** are the pure triggers below it in the React tree that have a
+`whilePending` prop (16.1 of `design/components/button.md`: `Button`, the Close parts,
+`Menu.Item`, `Toast.Action`) and are given an `action`, each with its nearest `ExclusiveActions`.
+A part without one has nothing to exclude: a Cancel still closes its dialog while a member runs.
+
+**While a promise that the action of one member returned is unsettled, the other members are
+disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as the unit:
+
+1. **The member that runs** is as it is alone: `data-pending`, `aria-disabled="true"`, a repeat
+   ignored.
+2. **The others are unavailable** (3.6.2, "an outer part says so"): a click runs nothing and is
+   cancelled. They render as a disabled part that stays focusable (`focusableWhenDisabled`):
+   `aria-disabled="true"`, `data-disabled`, `state.disabled: true`, no native `disabled`, so the
+   focus and the tab order do not change for the length of a save. The app's style for a disabled
+   button is what the user sees, and no new attribute is needed.
+3. **It lasts as long as the member's own guard**: from the call until the promise has settled
+   (for a part that closes something, until that close has settled: 2.5.1), and no longer. It is
+   the urgent state that ends a Button's own `aria-disabled` (`awaiting`, internal-hooks.md 3.4),
+   held by the provider: it does not wait for a commit that React holds for another action.
+4. **The guard is synchronous**, a counter in a ref of the provider: two members activated in one
+   task are one run.
+   The hold belongs to the promise, so a member that unmounts while it runs still releases the
+   group when the promise settles; a close that it then asked for holds no longer than the part
+   is mounted and visible (a hidden `<Activity>` ends it). The hold is the provider's state: **a group
+   that unmounts forgets what runs**. For buttons in an overlay it goes around the Root, not inside the
+   Popup, whose content can unmount while the action runs (a dialog in library mode, a context menu).
+5. **A synchronous action blocks nothing**, as it is never ignored itself. A member with
+   `whilePending="run"` is outside the group in both directions: it is never blocked, and its runs
+   block nobody.
+6. **A failure ends it** like a success, and is reported as 2.4 says.
+7. `children` may be a function of `{ pending: boolean }`, true while a member runs: for what is
+   not a member (a Select, a form, the app's own element), `disabled={pending}`.
+
+**An action that waits for a member of its own group** (a confirm dialog whose Action is below the
+same provider) blocks the button it waits for. A Cancel without an action, or Escape, still answers.
+A dialog that an action waits for gets an `ExclusiveActions` of its own (the nearest provider wins).
+A dialog opened during a run is not exempt by itself: "Reject…" that asks for a reason in a dialog,
+opened while Approve runs, is what the group must block, and the library cannot tell the two apart:
+only the app knows what its action waits for. The inner group is the app's claim. It is safe because
+the outer action waits for that dialog, so the two do not compete; around a dialog that no running
+action waits for, it removes the protection.
+
+In development, a blocked press in a `<dialog>` that was not open when the run began logs advice once
+(`adviseOnce`), naming the inner group. It may be a false alarm in the "Reject…" case, on a button that
+is visibly disabled. No message when a group unmounts during a run: leaving the page looks the same.
+
+Not members, and the reason: a value control (its changes wait their turn, 2.5; being ignored
+would lose the user's value); a `Form.Root` (its own rule, 2.7); a `Button` that submits with a
+function `formAction` (React's form channel: the library sees no promise).
+
+**The recipe without it**, for triggers that no common parent can wrap, and why it is not the
+default. State set in the action must be optimistic state to show at once (`useState` shows
+nothing until the action has ended):
+
+```tsx
+const [busy, setBusy] = useOptimistic(false);
+<Button action={async () => { setBusy(true); await approve(id); }} disabled={busy}>Approve</Button>
+<Button action={async () => { setBusy(true); await reject(id); }} disabled={busy}>Reject</Button>
+```
+
+Measured (Chromium, `memo/architect/357-exclusive-buttons.md`): it excludes, and a failure ends
+it. But React ends an optimistic value with the last pending action, so while another save is
+pending the pair stays disabled until that save ends; the button that runs is disabled too; and
+the same code with `useState` excludes only while something else is pending, so it passes a
+quick try and fails in use.
+
 ### 2.6 The "no handlers" rule and urgent updates
 
 The library offers **action props**, which run in a transition unless one would be held
@@ -2853,7 +2935,7 @@ and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold 
    part with `disabled`, in each of its `render` forms, clicked while disabled.
 
 7. **A pure trigger's "ignore" is read at the click.** `renderElement` also takes
-   `ignoresNow: () => boolean`, the trigger's in-flight guard (`useActionTrigger`'s counter;
+   `ignoresNow: (click?) => boolean`, the trigger's in-flight guard (`useActionTrigger`'s counter;
    for a `Button` with a function `formAction`, the form status). It is called in the click:
    while it returns `true` the click runs no `onClick` and is cancelled, exactly as rule 1;
    otherwise every merged handler runs. It cannot be the rendered `pending` /

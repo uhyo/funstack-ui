@@ -494,7 +494,9 @@ toast({ title: "Link copied" });`}</CodeBlock>
         ]}
       />
       <PartFacts
-        state={"`ToastActionState` is `{ pending, disabled, toast }`. `disabled` is the prop."}
+        state={
+          "`ToastActionState` is `{ pending, disabled, toast }`. `disabled` is the prop, or another button of its [ExclusiveActions](/components/exclusive-actions) runs."
+        }
         owned={
           "`type` (on a `<button>` only), `disabled`, `onClick`, `aria-disabled`, `data-pending`, `data-disabled`."
         }
@@ -541,7 +543,11 @@ toast({ title: "Link copied" });`}</CodeBlock>
             "Action, Close",
             "On an Action that ignores a second click, while it is pending. Also on either part when a link or a component `render` is `disabled`",
           ],
-          ["`data-disabled`", "Action, Close", "The part's `disabled` prop"],
+          [
+            "`data-disabled`",
+            "Action, Close",
+            "The part's `disabled` prop. An Action is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
           [
             "`data-ending`",
             "Root",

@@ -28,7 +28,7 @@ export interface DialogCloseState {
    * close is entangled with). Also without `action`, in library mode.
    */
   readonly pending: boolean;
-  /** The `disabled` prop. */
+  /** The `disabled` prop, or another button of its `ExclusiveActions` runs. */
   readonly disabled: boolean;
 }
 

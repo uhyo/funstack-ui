@@ -144,7 +144,7 @@ export function ButtonPage() {
           [
             "`data-disabled`",
             "Button",
-            "The `disabled` prop. Not set by pending. Style this and not `:disabled`, which does not match a disabled Button that still has focus. A Button in a native `<fieldset disabled>` does not have it, and loses the focus.",
+            "The `disabled` prop, or another button of its [ExclusiveActions](/components/exclusive-actions) runs. Not set by its own pending. Style this and not `:disabled`, which does not match a disabled Button that still has focus. A Button in a native `<fieldset disabled>` does not have it, and loses the focus.",
           ],
           [
             "`aria-disabled`",
@@ -154,8 +154,8 @@ export function ButtonPage() {
         ]}
       />
       <p>
-        Pending is not disabled. <code>[data-disabled]</code> and <code>state.disabled</code>{" "}
-        reflect only your <code>disabled</code> prop, so you can style the two states differently.
+        Pending is not disabled. <code>[data-disabled]</code> and <code>state.disabled</code> do not
+        follow the Button's own action, so you can style the two states differently.
       </p>
 
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
@@ -213,6 +213,10 @@ export function ButtonPage() {
         <p>
           An ignored press does not move the focus. If your action moves the focus to a field, a
           double click leaves it there.
+        </p>
+        <p>
+          Another Button is not affected. If two Buttons must not run together, such as Approve and
+          Reject, put them in an <a href="/components/exclusive-actions">ExclusiveActions</a>.
         </p>
         <p>
           Only a promise makes the Button wait. A synchronous action runs on every click, also while

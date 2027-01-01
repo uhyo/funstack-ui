@@ -883,6 +883,9 @@ every other listener keeps working. `aria-disabled` is among each part's owned k
 `"run"` every activation runs and the part's close is requested once, when the last run in
 flight settles and only if the latest run resolved (conventions 2.5.1).
 
+Inside an `ExclusiveActions` (conventions 2.5.2), while another member runs, `data-disabled` and
+`state.disabled` are set as well, without native `disabled`.
+
 - **`Dialog.Close`** (dialog.md "Pending, in order"). The click is already always cancelled in
   library mode; with `action`, `run` returning `false` makes the handler return before
   `close()`. Pending and `aria-disabled` span the action **and** the close it requested (conventions
