@@ -1665,7 +1665,7 @@ is no constraint, and carries `keepDraft(message)` only.
 
 **An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, Combobox). While it is `true`, `ownMessage`
 blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
-year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). With the error shown, a Send button under the Field would move up when the text is finished, and down again at a refusal. A refused submission ends it: then the error
+year, 7.6), or drop it (a Combobox's search, `combobox.md` 11.1.1). An error there would be about a text that is not wrong: it would stay while the user types and go at the blur. A refused submission ends it: then the error
 shows, until the next edit. When the blur of a press then takes that error away, it goes after the release (2.4.1).
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
