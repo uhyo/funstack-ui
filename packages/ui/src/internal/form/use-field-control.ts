@@ -31,6 +31,8 @@ export interface UseFieldControlOptions {
   readonly validityElement?: (() => ValidatableElement | null) | undefined;
   /** `FieldControlRegistration.ownMessage`. Keep its identity stable. */
   readonly ownMessage?: (() => string) | undefined;
+  /** `FieldControlRegistration.isUnfinished`. Keep its identity stable. */
+  readonly isUnfinished?: (() => boolean) | undefined;
 }
 
 /** The ARIA and state attributes a part spreads into its owned layer. */
@@ -154,6 +156,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     component,
     validityElement,
     ownMessage,
+    isUnfinished,
   } = options;
   const field = use(FieldContext);
   const registerControl = field?.registerControl;
@@ -177,9 +180,19 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
         readOnly: resolvedReadOnly,
         validityElement,
         ownMessage,
+        isUnfinished,
       });
     },
-    [registerControl, labelable, required, disabled, resolvedReadOnly, validityElement, ownMessage],
+    [
+      registerControl,
+      labelable,
+      required,
+      disabled,
+      resolvedReadOnly,
+      validityElement,
+      ownMessage,
+      isUnfinished,
+    ],
   );
 
   useDevAdvice(

@@ -1487,6 +1487,12 @@ or the attempt, and is spoken. In the `validity` that the Field hands out (a sna
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
+**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField). While it is `true`, `ownMessage`
+blocks a submission and the Field shows no error: the next commit will read the text as it is (a two-digit
+year, 7.6). With the error shown, the blur of a press on the submit button would take it away, the
+button would move from under the pointer, and the click would be lost. A refused submission ends it: then the error
+shows, until the next edit.
+
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
 (MultiSelect's hidden validity `<select>`, a sibling of the Trigger) gets the Field's `invalid`

@@ -455,10 +455,11 @@ export function FieldRoot({
         commitAttempted.current = null;
       }
       const userInvalid =
-        (commitAttempted.current === el && !el.validity.valid) ||
-        (supportsUserInvalid()
-          ? (surface ?? el).matches(":user-invalid")
-          : attempted.current && !el.validity.valid);
+        controlRef.current?.isUnfinished?.() !== true &&
+        ((commitAttempted.current === el && !el.validity.valid) ||
+          (supportsUserInvalid()
+            ? (surface ?? el).matches(":user-invalid")
+            : attempted.current && !el.validity.valid));
       // As a native date input with a text it cannot read: told apart from `validate`'s messages.
       const validity = unreadable ? UNREADABLE : snapshotValidity(el.validity);
       const messages = validity.valid

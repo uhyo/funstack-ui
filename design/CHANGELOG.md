@@ -28550,3 +28550,25 @@ day (or none) for text that was typed and not committed: `requestSubmit()` with 
 - **Text typed before hydration** is read with the locale the control rendered, not the browser's.
 - **NumberField** posts the old number today and gets the rule in #362, after DateField. TextField needs nothing.
 - Not prototyped by the architect; DateField is being built with it.
+
+## 2027-01-01: DateField, the review: no wrong day saved or posted (#356)
+
+Changed: `components/date-field.md` 2, 3, 4, 7, 8, `components/number-field.md` (`aria-required`). Rules by the architect, accepted by the
+team lead; `components/field-form.md` 7.6 is the entry before.
+
+- **Found in review**: `20050312` was 20 May 312 in `en-GB`; `5/9/20266` and `5/9/0206` were saved; `min` moved last year's
+  two-digit year a century ahead; `requestSubmit()` while typing posted the old day; text typed into a server's `en-US` text was read
+  by the browser's `en-GB`.
+- **A weekday is checked now**, which needed two rules of its own: the era is a name (Thai `ค.ศ.` ends like the short Friday, Vietnamese `Sau CN`
+  like the short Sunday), and a name keeps all that it can be (Slovak `st` and `št`, equal without accents).
+- **Read from the rule "exactly four digits"**: a leading 0 is refused (`0206`).
+- **Run in the three engines before it was built**: a hidden date input written in the `input` event is validated and posted right by a
+  `requestSubmit()` in that event, in a microtask, in a task, on a timer, by a click and by Enter.
+- **The draft is read in a listener on the input itself**: React's `onInput` on a `<form>` runs before the `onChange` of the input.
+
+## 2027-01-01: DateField, a two-digit year blocks without an error (#356)
+
+Changed: `components/field-form.md` 7.1 (`isUnfinished`). New with the rule that a draft speaks for itself (7.6).
+
+- **Found by driving the docs page**: a refused text, corrected to `1/2/80`, then a click on Send did nothing in Chromium, Firefox and WebKit.
+  The error stayed while the year had two digits, went at the blur of the press, and the button moved up before the `mouseup`.

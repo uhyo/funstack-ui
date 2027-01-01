@@ -57,6 +57,12 @@ export interface FieldControlRegistration {
    * and the server's. Read at every refresh.
    */
   readonly ownMessage?: (() => string) | undefined;
+  /**
+   * `true` while the next commit of the control may meet `ownMessage`'s constraint without an edit (a
+   * two-digit year, field-form.md 7.6): it blocks a submission, and no error shows. One that goes
+   * at the blur of a press would move the submit button away from under the pointer.
+   */
+  readonly isUnfinished?: (() => boolean) | undefined;
 }
 
 /**
