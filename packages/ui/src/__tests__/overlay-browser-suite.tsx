@@ -51,7 +51,7 @@ type OpenChangeFn<D> = (next: boolean, details: D) => unknown;
  */
 export interface OverlayBrowserHarnessProps<D> {
   action?: OpenChangeFn<D>;
-  /** The Root's `onOpenChange` (facts: dismissals). */
+  /** What `openChangeAction` is told (facts: dismissals). */
   fact?: OpenChangeFn<D>;
   /** The Popup's class (the exit CSS). */
   className?: string;
@@ -127,7 +127,7 @@ interface AwaitedPress<D> extends PressBase<D> {
 
 /**
  * A browser-owned close (light dismiss, or a library hide shaped like one), hidden at once and
- * reported to `onOpenChange` with `"dismiss"` (a fact). A browser-owned close with another reason (Popover's foreign
+ * told to `openChangeAction` with `"dismiss"` (a fact). A browser-owned close with another reason (Popover's foreign
  * invoker, `"activate"`) is a bespoke row.
  */
 interface DismissedPress<D> extends PressBase<D> {
@@ -178,7 +178,7 @@ export interface OverlayBrowserConfig<D extends OverlayDetailsLike> {
    * Popover: the Trigger; Menu: Enter on the focused item).
    */
   readonly partClose: () => Promise<void>;
-  /** The event the platform's close fires and a dismissal's `onOpenChange` details carry. */
+  /** The event the platform's close fires and a dismissal's details carry. */
   readonly dismissEvent: "close" | "toggle";
   /**
    * The Trigger is a `popovertarget` invoker with no `aria-expanded`, whose exposed state the
@@ -242,7 +242,7 @@ export function addExitStyle(
 }
 
 /**
- * The `type` of the event a dismissal's `onOpenChange` carries (conventions 3.9.2.1): a dialog's
+ * The `type` of the event a dismissal's details carry (conventions 3.9.2.1): a dialog's
  * `close`, a popover part's closing `beforetoggle` (its hide ends at the `toggle`).
  */
 export function factEvent(dismissEvent: "close" | "toggle"): "close" | "beforetoggle" {
@@ -509,7 +509,7 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
       });
     }
 
-    it("Escape closes: a 'dismiss' fact to onOpenChange, nothing pending; focus returns to the Trigger", async () => {
+    it("Escape closes: a 'dismiss' fact, nothing pending; focus returns to the Trigger", async () => {
       const action = vi.fn<Action>();
       const fact = vi.fn<Action>();
       render(<Harness action={action} fact={fact} />);
@@ -616,8 +616,8 @@ export function describeOverlayInBrowser<D extends OverlayDetailsLike>(
             // The library's own close: no fact.
             expect(fact).not.toHaveBeenCalled();
           } else {
-            // Hidden by the platform (or the library's light dismiss) at once: a fact, reported
-            // to onOpenChange; nothing pending and no request.
+            // Hidden by the platform (or the library's light dismiss) at once: a fact, told;
+            // nothing pending and no request.
             await expect.poll(() => isOpen(), { timeout: 1000 }).toBe(false);
             await expect.poll(() => fact.mock.calls.length).toBe(1);
             const [next, details] = fact.mock.calls[0]!;

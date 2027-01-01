@@ -2,7 +2,7 @@
 // `popovertarget` button, or `commandfor` with a popover command) whose focus must not leave
 // (Menu, Combobox; design/components/menu.md 2.2, combobox.md 5.4, conventions 3.5). The Popup
 // prevents the press's `mousedown`, so focus stays where it was, the focus-leaving close never
-// runs, and the click's native toggle closes the popup: a fact reported to `onOpenChange` as
+// runs, and the click's native toggle closes the popup: a fact told as
 // `"activate"`, its event naming the button (#148). Without the guard Chromium and Firefox (and
 // Playwright's Linux WebKit, which focuses a
 // clicked button) hid it at the press as `"dismiss"`, and the click's toggle re-showed it. One
@@ -22,7 +22,8 @@ export interface ForeignInvokerPressConfig {
   /** The describe block's name. */
   readonly name: string;
   /**
-   * Renders the overlay with `openChangeAction={openAction}`, `onOpenChange={fact}` and a
+   * Renders the overlay with an `openChangeAction` that calls `openAction` for a request and
+   * `fact` for a fact, and a
    * `<button data-testid="foreign">` placed where a press on it, and a drag to its right, is clear
    * of the popup.
    */

@@ -58,6 +58,7 @@ import {
   openThroughTrigger,
 } from "../__tests__/popover-harness.js";
 import type { ActionFn } from "../__tests__/popover-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 describe("Popover", () => {
   describe("roles and ARIA", () => {
@@ -780,7 +781,7 @@ describe("Popover", () => {
       expect(warning).toBeDefined();
       expect(warning).not.toContain("JS-free mode");
       expect(warning).toContain("closes it through light dismiss before the click");
-      expect(warning).toContain("onOpenChange");
+      expect(warning).toContain("openChangeAction");
       expect(warning).toContain("cannot veto");
       expect(warning).toContain("no view transition");
     });
@@ -1179,15 +1180,15 @@ describe("Popover", () => {
       expect(error).toHaveBeenCalledWith(
         expect.stringContaining("Popover.Root: the mode changed after mount"),
       );
-      expect(error).toHaveBeenCalledWith(expect.stringContaining("`onOpenChange`"));
+      expect(error).toHaveBeenCalledWith(expect.stringContaining("`openChangeAction`"));
     });
 
     // #148, conventions 3.9.11
-    it("onOpenChange alone selects library mode (uncontrolled), and hears a dismissal", async () => {
+    it("openChangeAction alone selects library mode (uncontrolled), and hears a dismissal", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       render(
-        <Popover.Root onOpenChange={onOpenChange}>
+        <Popover.Root openChangeAction={byKind(undefined, onFact)}>
           <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="p">
             <span data-testid="content">content</span>
@@ -1201,7 +1202,7 @@ describe("Popover", () => {
       expect(content()).toBeInTheDocument();
       await act(async () => popup().hidePopover());
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false, expect.anything());
+      expect(onFact).toHaveBeenCalledExactlyOnceWith(false, expect.anything());
       expect(content()).toBeNull();
     });
 

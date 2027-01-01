@@ -3,8 +3,8 @@
 // `beforetoggle`, synchronously inside the hide, so the popover parts one gesture closes report
 // innermost first and before any dialog, in every engine, with no engine branch. Plus the end of
 // the hide at the `toggle` (the CSS exit holds the content, a refused fact is shown again) and a
-// non-button Trigger pressed while open (3.9.2.2). One shared log per row: both `onOpenChange`
-// handlers, or an `EventLogProvider` for JS-free Roots. The grouped Escape (no user activation)
+// non-button Trigger pressed while open (3.9.2.2). One shared log per row: the facts
+// told, or an `EventLogProvider` for JS-free Roots. The grouped Escape (no user activation)
 // is in close-watcher-group.browser.test.tsx; a right-click in outside-press.browser.test.tsx.
 import { act, render, screen } from "@testing-library/react";
 import { Activity, useState } from "react";
@@ -31,6 +31,7 @@ import type { EventLogEntry } from "../../event-log/index.js";
 import { Menu } from "../../menu/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => {
@@ -83,12 +84,12 @@ async function clickOutside(button: "left" | "right" | "middle" = "left"): Promi
   });
 }
 
-/** The inner popover parts of the Dialog stack rows, each with its own `onOpenChange`. */
-const insides: readonly (readonly [string, (onOpenChange: Handler) => ReactNode])[] = [
+/** The inner popover parts of the Dialog stack rows, each with its own fact spy. */
+const insides: readonly (readonly [string, (onFact: Handler) => ReactNode])[] = [
   [
     "Popover",
-    (onOpenChange) => (
-      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+    (onFact) => (
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger>Filters</Popover.Trigger>
         <Popover.Popup data-testid="inner" aria-label="Filters">
           filters
@@ -98,8 +99,8 @@ const insides: readonly (readonly [string, (onOpenChange: Handler) => ReactNode]
   ],
   [
     "Menu",
-    (onOpenChange) => (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+    (onFact) => (
+      <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger>Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner">
           <Menu.Item>Rename</Menu.Item>
@@ -109,8 +110,8 @@ const insides: readonly (readonly [string, (onOpenChange: Handler) => ReactNode]
   ],
   [
     "Combobox",
-    (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Country</Combobox.Label>
         <Combobox.Input />
         <Combobox.Popup data-testid="inner">
@@ -123,8 +124,8 @@ const insides: readonly (readonly [string, (onOpenChange: Handler) => ReactNode]
   ],
   [
     "MultiSelect",
-    (onOpenChange) => (
-      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+    (onFact) => (
+      <MultiSelect.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
         <MultiSelect.Trigger>
           <MultiSelect.Value placeholder="Choose" />
@@ -155,7 +156,7 @@ function DialogStack({
   return (
     <>
       <div data-testid="outside" />
-      <Dialog.Root defaultOpen modal={modal} onOpenChange={onDialog}>
+      <Dialog.Root defaultOpen modal={modal} openChangeAction={byKind(undefined, onDialog)}>
         <Dialog.Trigger>Edit</Dialog.Trigger>
         <Dialog.Popup
           data-testid="dialog"
@@ -191,7 +192,7 @@ describe("the facts of one gesture: popover parts innermost first, then dialogs 
       return (
         <DialogStack
           onDialog={handler("Dialog")}
-          inside={<ControlledPopover onOpenChange={handler("Popover")} />}
+          inside={<ControlledPopover onFact={handler("Popover")} />}
         />
       );
     }
@@ -253,14 +254,14 @@ describe("the facts of one gesture: popover parts innermost first, then dialogs 
     render(
       <>
         <div data-testid="outside" />
-        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger>Tools</Popover.Trigger>
           <Popover.Popup data-testid="outer" aria-label="Tools">
-            <Menu.Root defaultOpen onOpenChange={handler("Menu")}>
+            <Menu.Root defaultOpen openChangeAction={byKind(undefined, handler("Menu"))}>
               <Menu.Trigger>Actions</Menu.Trigger>
               <Menu.Popup data-testid="menu">
                 <Menu.Item>Rename</Menu.Item>
-                <Menu.Root defaultOpen onOpenChange={handler("submenu")}>
+                <Menu.Root defaultOpen openChangeAction={byKind(undefined, handler("submenu"))}>
                   <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
                   <Menu.Popup data-testid="sub">
                     <Menu.Item>Inbox</Menu.Item>
@@ -322,14 +323,14 @@ describe("the facts of one gesture: popover parts innermost first, then dialogs 
   // Popover, then the Dialog; the rows are in dialog/dialog-close-kept.browser.test.tsx.
 });
 
-function ControlledPopover({ onOpenChange }: { onOpenChange: Handler }) {
+function ControlledPopover({ onFact }: { onFact: Handler }) {
   const [open, setOpen] = useState(true);
   return (
     <Popover.Root
       open={open}
-      onOpenChange={(next, details) => {
+      openChangeAction={(next, details) => {
         setOpen(next);
-        onOpenChange(next, details);
+        onFact(next, details);
       }}
     >
       <Popover.Trigger>Filters</Popover.Trigger>
@@ -342,11 +343,11 @@ function ControlledPopover({ onOpenChange }: { onOpenChange: Handler }) {
 
 describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", () => {
   function Single({
-    onOpenChange,
+    onFact,
     transition,
     refuse = false,
   }: {
-    onOpenChange?: Handler;
+    onFact?: Handler;
     transition?: boolean;
     refuse?: boolean;
   }) {
@@ -356,11 +357,14 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
         <input data-testid="field" aria-label="Field" />
         <Popover.Root
           open={open}
-          openChangeAction={(next) => setOpen(next)}
-          onOpenChange={(next, details) => {
-            onOpenChange?.(next, details);
-            if (!refuse) setOpen(next);
-          }}
+
+          openChangeAction={byKind(
+            (next) => setOpen(next),
+            (next, details) => {
+              onFact?.(next, details);
+              if (!refuse) setOpen(next);
+            },
+          )}
         >
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup
@@ -384,9 +388,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
       render(
         <Single
           transition={transition}
-          onOpenChange={() =>
-            atFact.push([byId("popup").matches(":popover-open"), content() !== null])
-          }
+          onFact={() => atFact.push([byId("popup").matches(":popover-open"), content() !== null])}
         />,
       );
       await user.click(byId("trigger"));
@@ -430,7 +432,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
   it("a controlled parent that refuses, with a CSS exit: told once, shown again at the end of the hide, focus not moved", async () => {
     addExitStyle("held-exit", "60s", { openPseudo: ":popover-open", instantEnter: true });
     const fact = vi.fn<Handler>();
-    render(<Single refuse onOpenChange={fact} />);
+    render(<Single refuse onFact={fact} />);
     await user.click(byId("trigger"));
     await settle(() => expect(shown("popup")).toBe(true));
     await user.keyboard("{Escape}");
@@ -454,7 +456,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
       const [open, set] = useState(false);
       setOpen = set;
       return (
-        <Popover.Root open={open} onOpenChange={fact}>
+        <Popover.Root open={open} openChangeAction={fact}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="Filters" className="held-exit">
             <span data-testid="content">content</span>
@@ -496,7 +498,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
   // commit hides the Popup's `<Activity>` between the closing `beforetoggle` and the `toggle`, so
   // the `toggle` may reach no listener (Firefox, WebKit). The hide still ends, once, and the
   // Popover opens again after the reveal.
-  it("onOpenChange that hides an Activity around the Popover: told once, and it opens again after the reveal", async () => {
+  it("an action told a dismissal that hides an Activity around the Popover: told once, and it opens again after the reveal", async () => {
     const fact = vi.fn<Handler>();
     let reveal: () => void = () => {};
     function Hiding() {
@@ -505,10 +507,10 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
       return (
         <Activity mode={visible ? "visible" : "hidden"}>
           <Popover.Root
-            onOpenChange={(open, details) => {
+            openChangeAction={byKind(undefined, (open, details) => {
               fact(open, details);
               if (!open) setVisible(false);
-            }}
+            })}
           >
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -539,7 +541,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
   // `beforetoggle` (#308, conventions 3.9.2.1) ends its wait while the Popover is hidden, so the
   // refused fact is shown again after the reveal, quietly. (The step-out guard is pinned by the
   // "reveals it in a microtask" rows below; this one can no longer reach it.)
-  it("onOpenChange that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304, #308)", async () => {
+  it("an action told a dismissal that hides an Activity around the Popover, a click outside, the fact refused: told once, shown again after the reveal (#304, #308)", async () => {
     const fact = vi.fn<Handler>();
     let reveal: () => void = () => {};
     function Hiding() {
@@ -552,11 +554,11 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
           <Activity mode={visible ? "visible" : "hidden"}>
             <Popover.Root
               open={open}
-              openChangeAction={setOpen}
-              onOpenChange={(next, details) => {
+
+              openChangeAction={byKind(setOpen, (next, details) => {
                 fact(next, details);
                 if (!next) setVisible(false);
-              }}
+              })}
             >
               <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -597,7 +599,7 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
   // shown again after the `toggle`; adopted, it stays closed and opens again.
   for (const gesture of ["a click outside", "Escape"] as const) {
     for (const refused of [true, false]) {
-      it(`onOpenChange that hides an Activity and reveals it in a microtask, ${gesture}${refused ? ", the fact refused" : ""}: no error, told once (#304)`, async () => {
+      it(`an action told a dismissal that hides an Activity and reveals it in a microtask, ${gesture}${refused ? ", the fact refused" : ""}: no error, told once (#304)`, async () => {
         const errors: unknown[] = [];
         const onError = (event: ErrorEvent) => {
           errors.push(event.error);
@@ -615,14 +617,14 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
               <Activity mode={visible ? "visible" : "hidden"}>
                 <Popover.Root
                   open={open}
-                  openChangeAction={setOpen}
-                  onOpenChange={(next, details) => {
+
+                  openChangeAction={byKind(setOpen, (next, details) => {
                     fact(next, details);
                     if (next) return;
                     if (!refused) setOpen(false);
                     setVisible(false);
                     queueMicrotask(() => setVisible(true));
-                  }}
+                  })}
                 >
                   <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                   <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -659,10 +661,14 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
       render(
         <>
           <div data-testid="outside" />
-          <Dialog.Root defaultOpen modal={modal} onOpenChange={handler("Dialog")}>
+          <Dialog.Root
+            defaultOpen
+            modal={modal}
+            openChangeAction={byKind(undefined, handler("Dialog"))}
+          >
             <Dialog.Trigger data-testid="dialog-trigger">Edit</Dialog.Trigger>
             <Dialog.Popup data-testid="dialog" aria-label="Edit" lightDismiss keepMounted>
-              <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+              <Popover.Root defaultOpen openChangeAction={byKind(undefined, handler("Popover"))}>
                 <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                 <Popover.Popup data-testid="inner" aria-label="Filters">
                   content
@@ -689,8 +695,8 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
     });
   }
 
-  it("onOpenChange that moves focus out of the popup keeps it there (the platform restores none)", async () => {
-    render(<Single onOpenChange={(open) => !open && byId("field").focus()} />);
+  it("an action told a dismissal that moves focus out of the popup keeps it there (the platform restores none)", async () => {
+    render(<Single onFact={(open) => !open && byId("field").focus()} />);
     await user.click(byId("trigger"));
     await settle(() => expect(shown("popup")).toBe(true));
     await user.keyboard("{Tab}");
@@ -703,17 +709,11 @@ describe("the end of the hide at the toggle (#295, conventions 3.9.3, 3.9.4)", (
 
 // Conventions 3.9.2.2: a non-button Trigger pressed while open is a plain light dismiss.
 describe("a non-button Trigger pressed while open (#295)", () => {
-  function LinkTrigger({
-    onOpenChange,
-    log,
-  }: {
-    onOpenChange: Handler;
-    log: (e: EventLogEntry) => void;
-  }) {
+  function LinkTrigger({ onFact, log }: { onFact: Handler; log: (e: EventLogEntry) => void }) {
     return (
       <EventLogProvider onEvent={log}>
         <div data-testid="outside" />
-        <Popover.Root onOpenChange={onOpenChange}>
+        <Popover.Root openChangeAction={byKind(undefined, onFact)}>
           <Popover.Trigger
             data-testid="trigger"
             render={
@@ -735,7 +735,7 @@ describe("a non-button Trigger pressed while open (#295)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const fact = vi.fn<Handler>();
     const log = vi.fn<(e: EventLogEntry) => void>();
-    render(<LinkTrigger onOpenChange={fact} log={log} />);
+    render(<LinkTrigger onFact={fact} log={log} />);
     await user.click(byId("trigger"));
     await settle(() => expect(shown("popup")).toBe(true));
     log.mockClear();
@@ -787,7 +787,7 @@ describe("a non-button Trigger pressed while open (#295)", () => {
   });
 });
 
-// Conventions 3.9.2.3 (#307): `onOpenChange(false)` runs inside the browser's hide, and so does
+// Conventions 3.9.2.3 (#307): the telling runs inside the browser's hide, and so does
 // the commit of the state it sets (a click outside runs those microtasks mid-hide in every engine;
 // Escape too, except in Playwright's Firefox, whose key dispatch defers them, so the Escape
 // variant pins nothing there). A `showPopover()` the library makes in that commit is blocked by
@@ -841,7 +841,7 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
   ] as const;
   for (const [what, mode] of mountedOpen) {
     for (const gesture of gestures) {
-      it(`a Popover's onOpenChange(false) mounts ${what}, ${gesture}: shown a task later, no error`, async () => {
+      it(`a Popover's action, told a dismissal, mounts ${what}, ${gesture}: shown a task later, no error`, async () => {
         const errors = trapErrors();
         const fact = vi.fn<Handler>();
         function App() {
@@ -849,18 +849,18 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
           const [confirmOpen, setConfirmOpen] = useState(false);
           const confirmProps =
             mode === "controlled"
-              ? { open: confirmOpen, onOpenChange: setConfirmOpen }
+              ? { open: confirmOpen, openChangeAction: setConfirmOpen }
               : { defaultOpen: true };
           return (
             <>
               <div data-testid="outside" />
               <Popover.Root
-                onOpenChange={(open, details) => {
+                openChangeAction={byKind(undefined, (open, details) => {
                   fact(open, details);
                   if (open) return;
                   setConfirm(true);
                   setConfirmOpen(true);
-                }}
+                })}
               >
                 <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                 <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -898,7 +898,7 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
     }
   }
 
-  it("a Popover's onOpenChange(false) mounts a Popover open and unmounts it in a microtask: nothing shown, no error", async () => {
+  it("a Popover's action, told a dismissal, mounts a Popover open and unmounts it in a microtask: nothing shown, no error", async () => {
     const errors = trapErrors();
     const show = vi.spyOn(HTMLElement.prototype, "showPopover");
     function App() {
@@ -907,11 +907,11 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
         <>
           <div data-testid="outside" />
           <Popover.Root
-            onOpenChange={(open) => {
+            openChangeAction={byKind(undefined, (open) => {
               if (open) return;
               setConfirm(true);
               queueMicrotask(() => setConfirm(false));
-            }}
+            })}
           >
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -946,7 +946,7 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
     await settle(() => expect(shown("popup")).toBe(true));
   });
 
-  it("a Menu's onOpenChange(false) mounts a Popover open, a click outside: shown a task later, no error", async () => {
+  it("a Menu's action, told a dismissal, mounts a Popover open, a click outside: shown a task later, no error", async () => {
     const errors = trapErrors();
     const fact = vi.fn<Handler>();
     function App() {
@@ -955,10 +955,10 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
         <>
           <div data-testid="outside" />
           <Menu.Root
-            onOpenChange={(open, details) => {
+            openChangeAction={byKind(undefined, (open, details) => {
               fact(open, details);
               if (!open) setConfirm(true);
-            }}
+            })}
           >
             <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
             <Menu.Popup data-testid="popup">
@@ -1015,11 +1015,10 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
         function App() {
           const [childOpen, setChildOpen] = useState(false);
           const [visible, setVisible] = useState(true);
-          const controlled =
-            child === "uncontrolled" ? {} : { open: childOpen, openChangeAction: setChildOpen };
+          const controlled = child === "uncontrolled" ? {} : { open: childOpen };
           return (
             <Activity mode={visible ? "visible" : "hidden"}>
-              <Popover.Root onOpenChange={parentFacts}>
+              <Popover.Root openChangeAction={byKind(undefined, parentFacts)}>
                 <Popover.Trigger data-testid="parent-trigger">Parent</Popover.Trigger>
                 <Popover.Popup data-testid="parent" aria-label="Parent">
                   <button type="button" data-testid="first">
@@ -1030,13 +1029,13 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
                   </div>
                   <Popover.Root
                     {...controlled}
-                    onOpenChange={(next, details) => {
+                    openChangeAction={byKind(setChildOpen, (next, details) => {
                       childFacts(next, details);
                       if (next) return;
                       if (child === "adopted") setChildOpen(false);
                       setVisible(false);
                       queueMicrotask(() => setVisible(true));
-                    }}
+                    })}
                   >
                     <Popover.Trigger data-testid="child-trigger">Child</Popover.Trigger>
                     <Popover.Popup data-testid="child" aria-label="Child">
@@ -1044,7 +1043,11 @@ describe("a show blocked by a popover's hide is made a task later (#307)", () =>
                     </Popover.Popup>
                   </Popover.Root>
                   {withDialog && (
-                    <Dialog.Root defaultOpen modal={false} onOpenChange={dialogFacts}>
+                    <Dialog.Root
+                      defaultOpen
+                      modal={false}
+                      openChangeAction={byKind(undefined, dialogFacts)}
+                    >
                       <Dialog.Popup
                         data-testid="dialog"
                         aria-label="Note"
@@ -1137,17 +1140,17 @@ describe("a hide that gets no toggle still ends (#308)", () => {
     return counted;
   }
 
-  // R1 to R3: the consumer's own `<dialog>` from `onOpenChange(false)`.
+  // R1 to R3: the consumer's own `<dialog>` from an action told a dismissal.
   const plainRows = [
     ["Popover", "showModal"],
     ["Popover", "show"],
     ["Menu", "showModal"],
   ] as const;
   for (const [kind, call] of plainRows) {
-    it(`a ${kind}'s onOpenChange(false) calls a plain <dialog>'s ${call}(), a click outside: the ${kind} opens again`, async () => {
+    it(`a ${kind}'s action, told a dismissal, calls a plain <dialog>'s ${call}(), a click outside: the ${kind} opens again`, async () => {
       const errors = trapErrors();
       const fact = vi.fn<Handler>();
-      const onOpenChange = (open: boolean, details: { readonly reason: string }) => {
+      const onFact = (open: boolean, details: { readonly reason: string }) => {
         fact(open, details);
         if (open) return;
         const plain = byId("plain") as HTMLDialogElement;
@@ -1159,14 +1162,14 @@ describe("a hide that gets no toggle still ends (#308)", () => {
           <div data-testid="outside" />
           <dialog data-testid="plain">plain</dialog>
           {kind === "Popover" ? (
-            <Popover.Root onOpenChange={onOpenChange}>
+            <Popover.Root openChangeAction={byKind(undefined, onFact)}>
               <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Filters">
                 <button type="button">Inside</button>
               </Popover.Popup>
             </Popover.Root>
           ) : (
-            <Menu.Root onOpenChange={onOpenChange}>
+            <Menu.Root openChangeAction={byKind(undefined, onFact)}>
               <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
               <Menu.Popup data-testid="popup">
                 <Menu.Item>Rename</Menu.Item>
@@ -1192,7 +1195,7 @@ describe("a hide that gets no toggle still ends (#308)", () => {
   }
 
   // R4: a nested popover whose handler hides the popover around it.
-  it("a nested Popover's onOpenChange(false) hides the parent's popup, a click outside: the child opens again with the parent", async () => {
+  it("a nested Popover's action, told a dismissal, hides the parent's popup, a click outside: the child opens again with the parent", async () => {
     const errors = trapErrors();
     const child = vi.fn<Handler>();
     render(
@@ -1202,10 +1205,10 @@ describe("a hide that gets no toggle still ends (#308)", () => {
           <Popover.Trigger data-testid="parent-trigger">Parent</Popover.Trigger>
           <Popover.Popup data-testid="parent" aria-label="Parent">
             <Popover.Root
-              onOpenChange={(open, details) => {
+              openChangeAction={byKind(undefined, (open, details) => {
                 child(open, details);
                 if (!open) byId("parent").hidePopover();
-              }}
+              })}
             >
               <Popover.Trigger data-testid="trigger">Child</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Child">
@@ -1231,10 +1234,10 @@ describe("a hide that gets no toggle still ends (#308)", () => {
     expect(errors).toEqual([]);
   });
 
-  // R5: a library Dialog mounted open from `onOpenChange(false)` waits for the hide to end.
+  // R5: a library Dialog mounted open from an action told a dismissal waits for the hide to end.
   for (const modal of [true, false]) {
     for (const gesture of ["a click outside", "Escape"] as const) {
-      it(`a Popover's onOpenChange(false) mounts a ${modal ? "modal" : "non-modal"} Dialog open, ${gesture}: the hide ends with its toggle, the Dialog opens after it, the Popover opens again`, async () => {
+      it(`a Popover's action, told a dismissal, mounts a ${modal ? "modal" : "non-modal"} Dialog open, ${gesture}: the hide ends with its toggle, the Dialog opens after it, the Popover opens again`, async () => {
         const errors = trapErrors();
         const fact = vi.fn<Handler>();
         function App() {
@@ -1243,10 +1246,10 @@ describe("a hide that gets no toggle still ends (#308)", () => {
             <>
               <div data-testid="outside" />
               <Popover.Root
-                onOpenChange={(open, details) => {
+                openChangeAction={byKind(undefined, (open, details) => {
                   fact(open, details);
                   if (!open) setConfirm(true);
-                }}
+                })}
               >
                 <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                 <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -1299,13 +1302,16 @@ describe("a hide that gets no toggle still ends (#308)", () => {
             <div data-testid="outside" />
             <Popover.Root
               open={open}
-              openChangeAction={(next) => {
-                if (next) setOpen(true);
-              }}
-              onOpenChange={(next, details) => {
-                fact(next, details);
-                if (!next) setConfirm(true);
-              }}
+
+              openChangeAction={byKind(
+                (next) => {
+                  if (next) setOpen(true);
+                },
+                (next, details) => {
+                  fact(next, details);
+                  if (!next) setConfirm(true);
+                },
+              )}
             >
               <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Filters">
@@ -1346,7 +1352,7 @@ describe("a hide that gets no toggle still ends (#308)", () => {
   }
 
   // R7: the Dialog the handler mounts is hidden by an `<Activity>` before its held show runs.
-  it("a Popover's onOpenChange(false) mounts a Dialog open inside an Activity it hides in a microtask: not shown, no error", async () => {
+  it("a Popover's action, told a dismissal, mounts a Dialog open inside an Activity it hides in a microtask: not shown, no error", async () => {
     const errors = trapErrors();
     function App() {
       const [confirm, setConfirm] = useState(false);
@@ -1355,11 +1361,11 @@ describe("a hide that gets no toggle still ends (#308)", () => {
         <>
           <div data-testid="outside" />
           <Popover.Root
-            onOpenChange={(open) => {
+            openChangeAction={byKind(undefined, (open) => {
               if (open) return;
               setConfirm(true);
               queueMicrotask(() => setVisible(false));
-            }}
+            })}
           >
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="popup" aria-label="Filters">

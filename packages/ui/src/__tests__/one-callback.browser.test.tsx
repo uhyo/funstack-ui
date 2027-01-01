@@ -1,4 +1,4 @@
-// #329 step 4 (conventions 3.9.1, 3.9.4, 3.9.14): a controlled overlay with one callback, with the
+// #329 step 4 (conventions 3.9.1, 3.9.4): a controlled overlay and its one callback, with the
 // platform's own Escape and light dismiss. The rows of every overlay are in
 // overlay-one-callback-suite.tsx (jsdom); these assert what the user sees: when the popup is in the
 // top layer, frame by frame, and where focus is. Outside React's act environment.
@@ -19,8 +19,7 @@ type Change = (open: boolean, details: { readonly reason: string }) => unknown;
 interface SceneProps {
   readonly root: {
     readonly open: boolean;
-    readonly openChangeAction?: Change;
-    readonly onOpenChange?: Change;
+    readonly openChangeAction: Change;
   };
 }
 
@@ -85,16 +84,14 @@ async function pressOutside(): Promise<void> {
 function Page({
   scene: Scene,
   change,
-  prop = "openChangeAction",
 }: {
   readonly scene: ComponentType<SceneProps>;
   readonly change: (setOpen: (open: boolean) => void) => Change;
-  readonly prop?: "openChangeAction" | "onOpenChange";
 }): ReactNode {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ minHeight: "90vh" }}>
-      <Scene root={{ open, [prop]: change(setOpen) }} />
+      <Scene root={{ open, openChangeAction: change(setOpen) }} />
     </div>
   );
 }
@@ -123,42 +120,40 @@ beforeEach(() => {
 
 describe("one callback (#329)", () => {
   for (const [name, { ui, press }] of Object.entries(scenes)) {
-    for (const prop of ["openChangeAction", "onOpenChange"] as const)
-      it(`${name}, ${prop}={setOpen}: the Trigger, Escape and a press outside, each told once`, async () => {
-        const heard = vi.fn<Change>();
-        render(
-          <Page
-            scene={ui}
-            prop={prop}
-            change={(setOpen) => (open, details) => {
-              heard(open, details);
-              setOpen(open);
-            }}
-          />,
-        );
-        for (const close of [() => userEvent.keyboard("{Escape}"), press]) {
-          await userEvent.click(trigger());
-          await expect.poll(isOpen).toBe(true);
-          const stop = watchFrames();
-          await close();
-          await expect.poll(isOpen).toBe(false);
-          await quietPeriod(100, "the popup must not come back");
-          // Shown, then hidden for good.
-          expect(
-            stop()
-              .join()
-              .replace(/^(true,?)*(false,?)*$/, ""),
-          ).toBe("");
-          expect(trigger()).not.toHaveAttribute("data-open");
-          expect(document.querySelector("[data-pending]")).toBeNull();
-        }
-        expect(heard.mock.calls.map(([open, { reason }]) => [open, reason])).toEqual([
-          [true, "activate"],
-          [false, "dismiss"],
-          [true, "activate"],
-          [false, "dismiss"],
-        ]);
-      });
+    it(`${name}, openChangeAction={setOpen}: the Trigger, Escape and a press outside, each told once`, async () => {
+      const heard = vi.fn<Change>();
+      render(
+        <Page
+          scene={ui}
+          change={(setOpen) => (open, details) => {
+            heard(open, details);
+            setOpen(open);
+          }}
+        />,
+      );
+      for (const close of [() => userEvent.keyboard("{Escape}"), press]) {
+        await userEvent.click(trigger());
+        await expect.poll(isOpen).toBe(true);
+        const stop = watchFrames();
+        await close();
+        await expect.poll(isOpen).toBe(false);
+        await quietPeriod(100, "the popup must not come back");
+        // Shown, then hidden for good.
+        expect(
+          stop()
+            .join()
+            .replace(/^(true,?)*(false,?)*$/, ""),
+        ).toBe("");
+        expect(trigger()).not.toHaveAttribute("data-open");
+        expect(document.querySelector("[data-pending]")).toBeNull();
+      }
+      expect(heard.mock.calls.map(([open, { reason }]) => [open, reason])).toEqual([
+        [true, "activate"],
+        [false, "dismiss"],
+        [true, "activate"],
+        [false, "dismiss"],
+      ]);
+    });
 
     it(`${name}, async (open) => { await save(); setOpen(open) }: Escape closes for good, before the save ends`, async () => {
       let saved = () => {};

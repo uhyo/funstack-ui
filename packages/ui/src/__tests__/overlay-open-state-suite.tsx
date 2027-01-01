@@ -2,7 +2,7 @@
 // Dialog, Popover and Menu (#106, audit T8). It pins the Root's contract through the public
 // components: `openChangeAction` plumbing and `details`, optimistic open and pending, part-initiated
 // closes (requests, library-owned: awaited, then the library closes) against dismissals (facts:
-// the platform closed; `onOpenChange(false)` synchronously, committed `false` urgently, nothing
+// the platform closed; told `openChangeAction(false)` synchronously, committed `false` urgently, nothing
 // pending; #148, conventions 3.9), rejection and revert, controlled
 // refusal (an immediate re-open) and veto, overlapping and superseded dispatches (a fact supersedes
 // every request), suspending content, the platform path (an open found on hydration, a controlled
@@ -54,10 +54,10 @@ import type { DispatchPath } from "./dispatch-path.js";
 
 /**
  * `"static"`: no open-state props, JS-free mode (Dialog, Popover). `"urgent"`: `defaultOpen` and
- * no `openChangeAction`, the urgent path of conventions 2.3 (#206). `"handler-only"`: `open` and
- * `onOpenChange` with no `openChangeAction` (conventions 3.9.14, #256).
+ * no `openChangeAction`, the urgent path of conventions 2.3 (#206). `"read-only"`: `open` and no
+ * `openChangeAction` (conventions 3.9.13).
  */
-export type OverlayHarnessMode = ControlMode | "static" | "urgent" | "handler-only";
+export type OverlayHarnessMode = ControlMode | "static" | "urgent" | "read-only";
 
 /** What every overlay's `openChangeAction` details have (Dialog's add `returnValue`). */
 export interface OverlayDetailsLike {
@@ -73,48 +73,42 @@ export interface OverlayRootProps<D> {
   open?: boolean;
   defaultOpen?: boolean;
   openChangeAction?: (next: boolean, details: D & Rejectable) => Promise<void>;
-  onOpenChange?: (next: boolean, details: D) => void;
 }
 
 export interface OverlayHarnessProps<D> {
   mode: OverlayHarnessMode;
   /** Initial committed open state. */
   initialOpen?: boolean;
-  /** The consumer's work, awaited by the harness's `openChangeAction`. */
+  /** The consumer's work for a request, awaited by the harness's `openChangeAction`. */
   action?: OpenChangeFn<D & Rejectable>;
   /**
-   * The consumer's `onOpenChange` body (a fact, #148): called by the harness's handler before it
-   * adopts the value; what it returns is returned to the library (a promise's rejection goes to
-   * `reportError`).
+   * The consumer's work for a fact (`details.kind: "fact"`, #148): called by the harness's
+   * `openChangeAction` before it adopts the value; what it returns is returned to the library.
    */
   fact?: OpenChangeFn<D>;
   /**
-   * How the harness's `onOpenChange` adopts a fact: `"urgent"` (default: `setOpen(next)` in the
-   * handler, as the docs say), `"transition"` (the late-adoption mistake: inside
-   * `startTransition`), or `"omit"` (no `onOpenChange` at all: `openChangeAction` is the only
-   * callback, and hears the facts; with `mode="handler-only"`, neither: the W1 warning's case).
+   * How the harness's `openChangeAction` adopts a fact: `"urgent"` (default: `setOpen(next)` in the
+   * event, as `openChangeAction={setOpen}` does), `"transition"` (inside `startTransition`), or
+   * `"as-request"` (not told apart: `action`, and the value after its `await`).
    */
-  factAdoption?: "urgent" | "transition" | "omit";
+  factAdoption?: "urgent" | "transition" | "as-request";
   /** Catch errors thrown by `action` (turns a rejection into success for the library). */
   catchErrors?: boolean;
   /** With `catchErrors`: call `details.reject()` after catching (conventions 2.4.1). */
   rejectCaught?: boolean;
   /**
-   * Controlled mode: never adopt `false` (a parent that refuses to close), from the action or
-   * from `onOpenChange`.
+   * Controlled mode: never adopt `false` (a parent that refuses to close), asked or told.
    */
   refuseClose?: boolean;
   /**
-   * With `mode="controlled"`: the Root gets `open` and this as its only callback (conventions
-   * 3.9.1), instead of the harness's own two.
+   * With `mode="controlled"`: the Root gets `open` and this as its `openChangeAction` (conventions
+   * 3.9.1), instead of the harness's own.
    */
   onlyAction?: (
     next: boolean,
     details: D & Rejectable,
     setOpen: (open: boolean) => void,
   ) => unknown;
-  /** The same with `onOpenChange` as the only callback (conventions 3.9.14). */
-  onlyHandler?: (next: boolean, details: D, setOpen: (open: boolean) => void) => unknown;
   /** Controlled mode: never adopt `true` (a parent that vetoes the open). */
   refuseOpen?: boolean;
   /** Wrap the Root in an `EventLogProvider` with this `onEvent` (#288, conventions 16). */
@@ -131,13 +125,13 @@ export interface OverlayHarnessProps<D> {
 
 /**
  * Controlled/uncontrolled parity harness. The controlled variant follows "update on success"
- * (`startTransition` after the await, design 2.2) for requests and adopts facts in `onOpenChange`
+ * (`startTransition` after the await, design 2.2) for requests and adopts facts
  * directly (urgent, conventions 3.9.4); both modes mirror what the consumer was told in
  * `data-testid="committed"`. `renderRoot` renders the component's Root with `rootProps` and the
  * component's own harness props; the parts must carry the test ids `trigger`, `popup` and (in the
  * default content) `content`.
  */
-export function createOverlayHarness<D, P extends object>(
+export function createOverlayHarness<D extends OverlayDetailsLike, P extends object>(
   renderRoot: (rootProps: OverlayRootProps<D>, props: P) => ReactNode,
 ): (props: OverlayHarnessProps<D> & P) => ReactNode {
   return function Harness({
@@ -151,7 +145,6 @@ export function createOverlayHarness<D, P extends object>(
     refuseClose = false,
     refuseOpen = false,
     onlyAction,
-    onlyHandler,
     errors,
     log,
     suspense = false,
@@ -161,7 +154,7 @@ export function createOverlayHarness<D, P extends object>(
   }: OverlayHarnessProps<D> & P) {
     const [open, setOpen] = useState(initialOpen);
 
-    const openChangeAction = async (next: boolean, details: D & Rejectable) => {
+    const request = async (next: boolean, details: D & Rejectable) => {
       try {
         await action?.(next, details);
       } catch (error) {
@@ -173,17 +166,18 @@ export function createOverlayHarness<D, P extends object>(
       startTransition(() => setOpen(next));
     };
 
-    // `void` to the library, but the body's result is passed on: a returned promise is the
-    // consumer's (its rejection goes to `reportError`).
-    const onOpenChange = (next: boolean, details: D): void => {
+    const told = (next: boolean, details: D): Promise<void> => {
       const result = fact?.(next, details);
       if (!(next && refuseOpen) && !(!next && refuseClose)) {
         if (factAdoption === "transition") startTransition(() => setOpen(next));
         else setOpen(next);
       }
-      return result as void;
+      return result as Promise<void>;
     };
-    const handler = factAdoption === "omit" ? {} : { onOpenChange };
+    const openChangeAction = (next: boolean, details: D & Rejectable): Promise<void> =>
+      details.kind === "fact" && factAdoption !== "as-request"
+        ? told(next, details)
+        : request(next, details);
 
     const rootProps: OverlayRootProps<D> =
       onlyAction !== undefined
@@ -192,17 +186,15 @@ export function createOverlayHarness<D, P extends object>(
             openChangeAction: (next, details) =>
               onlyAction(next, details, setOpen) as Promise<void>,
           }
-        : onlyHandler !== undefined
-          ? { open, onOpenChange: (next, details) => onlyHandler(next, details, setOpen) as void }
-          : mode === "static"
-            ? {}
-            : mode === "controlled"
-              ? { open, openChangeAction, ...handler }
-              : mode === "urgent"
-                ? { defaultOpen: initialOpen, ...handler }
-                : mode === "handler-only"
-                  ? { open, ...handler }
-                  : { defaultOpen: initialOpen, openChangeAction, ...handler };
+        : mode === "static"
+          ? {}
+          : mode === "controlled"
+            ? { open, openChangeAction }
+            : mode === "urgent"
+              ? { defaultOpen: initialOpen }
+              : mode === "read-only"
+                ? { open }
+                : { defaultOpen: initialOpen, openChangeAction };
 
     let overlay = renderRoot(rootProps, rest as unknown as P);
     if (log) overlay = <EventLogProvider onEvent={log}>{overlay}</EventLogProvider>;
@@ -311,7 +303,7 @@ export interface OverlayOpenStateConfig<D extends OverlayDetailsLike> {
    */
   readonly dismiss: (value?: string) => void;
   /**
-   * The `type` of the event a dismissal's `onOpenChange` carries: `"close"` for a dialog,
+   * The `type` of the event a dismissal's `details` carry: `"close"` for a dialog,
    * `"beforetoggle"` for a popover part (conventions 3.9.2.1).
    */
   readonly dismissEvent: string;
@@ -477,7 +469,7 @@ export function describeOverlayOpenState<D extends OverlayDetailsLike>(
 }
 
 /** The development warning of conventions 3.9.13. */
-const CONTROLLED_WARNING = "without `openChangeAction` or `onOpenChange`";
+const CONTROLLED_WARNING = "`open` is set without `openChangeAction`";
 
 function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
   config: OverlayOpenStateConfig<D>,
@@ -591,7 +583,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           expect(action).toHaveBeenCalledTimes(2);
         });
 
-        it("the library's own close is no fact: onOpenChange is not called", async () => {
+        it("the library's own close is no fact: nothing is told", async () => {
           const user = setupUser();
           const fact = vi.fn<Action>();
           render(<Harness mode={mode} fact={fact} />);
@@ -692,10 +684,10 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           });
 
       for (const kind of triggerKinds)
-        it(`dismissal: a fact, onOpenChange(false, 'dismiss') in the platform's event; committed false at once, nothing pending${kindName(kind)}`, async () => {
+        it(`dismissal: a fact, told (false, 'dismiss') in the platform's event; committed false at once, nothing pending${kindName(kind)}`, async () => {
           const user = setupUser();
           const action = vi.fn<Action>();
-          // The fact handler returns a promise that never settles (a Server Function): not awaited.
+          // A promise that never settles: not awaited.
           const fact = vi.fn<Action>(() => new Promise(() => {}));
           render(<Harness mode={mode} {...triggerProps(kind)} action={action} fact={fact} />);
           await openThroughTrigger(user);
@@ -717,7 +709,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           if (hasReturnValue) expect(returnValueOf(details)).toBe("x");
           expect(details.event!.type).toBe(config.dismissEvent);
           expect(Object.keys(details).sort()).toEqual(config.detailsKeys);
-          // A request channel only: openChangeAction heard the open, nothing else.
+          // Asked for the open, and nothing else.
           expect(action).toHaveBeenCalledTimes(1);
           // No pending state for a fact; committed (content) and optimistic (data-open) agree.
           expectNotPending(trigger());
@@ -781,7 +773,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
       });
 
       for (const part of partCloses)
-        it(`a dismissal during a pending part-initiated close is reported at once and supersedes it (overlay-open-change.md 2.5)${partName(part)}`, async () => {
+        it(`a dismissal during a pending part-initiated close supersedes it, and is no second call (3.9.5)${partName(part)}`, async () => {
           const user = setupUser();
           const action = vi.fn<Action>();
           const fact = vi.fn<Action>();
@@ -797,12 +789,9 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           await act(async () => dismiss());
           await flushTasks(2);
           expect(isOpen()).toBe(false);
-          // Asked, then told: both callbacks were called.
-          expect(fact.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
-            [false, "dismiss"],
-          ]);
-          expect(committedText()).toBe("false");
-          expect(content()).toBeNull();
+          // Controlled, the parent has yet to answer the close it was asked for.
+          const answered = mode === "uncontrolled";
+          expect(content() === null).toBe(answered);
           expect(trigger()).not.toHaveAttribute("data-open");
           // The superseded request is still running: React's pending reports it (2.5, the one
           // honest leftover), without `data-open`.
@@ -814,7 +803,9 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
             [true, "activate"],
             [false, "activate"],
           ]);
-          expect(fact).toHaveBeenCalledTimes(1);
+          // The action was at work on this close already: not told.
+          expect(fact).not.toHaveBeenCalled();
+          expect(committedText()).toBe("false");
           // The apply effect found the popup closed: no second close.
           expect(close).not.toHaveBeenCalled();
           expect(isOpen()).toBe(false);
@@ -823,7 +814,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         });
 
       for (const part of partCloses)
-        it(`a superseded part close that rejects after the fact is reported and changes nothing${partName(part)}`, async () => {
+        it(`a superseded part close that rejects after the fact is reported; a parent that stays open gets the popup back${partName(part)}`, async () => {
           const user = setupUser();
           const errors = errorProbe();
           const action = vi.fn<Action>();
@@ -839,7 +830,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           await flushTasks(2);
           expectReported(errors, err);
           expect(screen.getByTestId("popup")).toBeInTheDocument();
-          expect(isOpen()).toBe(false);
+          expect(isOpen()).toBe(mode === "controlled");
           expectNotPending(trigger());
         });
     });
@@ -993,7 +984,7 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           expect(isOpen()).toBe(mode === "controlled");
         });
 
-      it("a promise onOpenChange returns rejects: reportError, not the provider, the UI untouched", async () => {
+      it("a promise returned for a fact rejects: reported as the action's, the UI untouched", async () => {
         const user = setupUser();
         silenceErrors();
         const reportError = vi.fn();
@@ -1004,14 +995,14 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         await openThroughTrigger(user);
         await act(async () => dismiss());
         await flushTasks(2);
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expectReported(errors);
+        expectReported(errors, err);
+        expect(reportError).not.toHaveBeenCalled();
         expect(screen.getByTestId("popup")).toBeInTheDocument();
         expect(isOpen()).toBe(false);
         expect(committedText()).toBe("false");
       });
 
-      it("onOpenChange throws: reportError, not the provider, and the fact still stands (committed false)", async () => {
+      it("a throw while told a fact: reported as the action's, and the fact still stands (committed false)", async () => {
         const user = setupUser();
         silenceErrors();
         const reportError = vi.fn();
@@ -1030,8 +1021,8 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         await openThroughTrigger(user);
         await act(async () => dismiss());
         await flushTasks(2);
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(err);
-        expectReported(errors);
+        expectReported(errors, err);
+        expect(reportError).not.toHaveBeenCalled();
         // The library's bookkeeping ran before the call: committed `false`. The controlled
         // harness adopts after the body, so it never adopted: the popup re-opened.
         expect(isOpen()).toBe(mode === "controlled");
@@ -1102,9 +1093,9 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         expectNotPending(trigger());
       });
 
-      it("a controlled Root with neither callback warns once and re-opens after a dismissal", async () => {
+      it("a controlled Root without openChangeAction warns once and re-opens after a dismissal", async () => {
         const errors = silenceErrors();
-        render(<Harness mode="handler-only" factAdoption="omit" initialOpen />);
+        render(<Harness mode="read-only" initialOpen />);
         await flushTasks(2);
         expect(isOpen()).toBe(true);
         const warnings = () =>
@@ -1119,14 +1110,9 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         expect(warnings()).toHaveLength(1);
       });
 
-      it("no warning with either callback, nor in uncontrolled mode with none", async () => {
+      it("no warning with openChangeAction, nor in uncontrolled mode without it", async () => {
         const errors = silenceErrors();
-        for (const props of [
-          { mode: "controlled" },
-          { mode: "controlled", factAdoption: "omit" },
-          { mode: "handler-only" },
-          { mode: "urgent", factAdoption: "omit" },
-        ] as const) {
+        for (const props of [{ mode: "controlled" }, { mode: "urgent" }] as const) {
           const { unmount } = render(<Harness {...props} />);
           await flushTasks(1);
           unmount();
@@ -1244,12 +1230,15 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
               const open = spyOpen();
               await act(async () => dismiss());
               await flushTasks(2);
-              expect(fact).toHaveBeenCalledTimes(1);
               // The stale optimistic `true` was dropped in the fact's commit.
+              expect(isOpen()).toBe(false);
               expect(trigger()).not.toHaveAttribute("data-open");
-              expect(content()).toBeNull();
+              if (mode === "uncontrolled") expect(content()).toBeNull();
               await act(async () => closing.resolve());
               await flushTasks(2);
+              // The close that ran was the last word: the dismissal is not told after it (3.9.1).
+              expect(fact).not.toHaveBeenCalled();
+              expect(content()).toBeNull();
               expect(action).toHaveBeenCalledTimes(2);
               expectNotPending(trigger());
               expect(isOpen()).toBe(false);
@@ -1962,140 +1951,106 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
       expectNotPending(trigger());
     });
   });
-  // #256 (conventions 3.9.14): a controlled Root with no `openChangeAction` has nobody to ask, so
-  // the library performs a part's close in the event and tells `onOpenChange(false, "activate")`
-  // as a fact. An open requested there is dropped with a development warning.
-  describe(`${config.name} open state: a controlled Root without openChangeAction holds no close (#256)`, () => {
-    /**
-     * The handler-only harness with an unrelated action pending (started first: a click outside
-     * light-dismisses a popover-like popup), opened by the parent's own urgent `setOpen(true)`.
-     */
-    async function renderHandlerOnly(
-      user: User,
-      props: Omit<OverlaySuiteHarnessProps<D>, "mode" | "outside" | "outsideUrgent">,
-    ): Promise<Deferred<void>> {
-      const unrelated = deferred();
-      render(
-        <Harness
-          mode="handler-only"
-          {...props}
-          outside={() => <Unrelated until={unrelated.promise} />}
-          outsideUrgent={(setOpen) => (
-            <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
-              Open
-            </button>
-          )}
-        />,
-      );
-      await user.click(screen.getByTestId("unrelated"));
-      expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
-      await user.click(screen.getByTestId("app-open"));
-      await flushTasks(2);
-      expect(isOpen()).toBe(true);
-      return unrelated;
-    }
-    for (const part of partCloses)
-      it(`a part's close is performed in the event and told to onOpenChange(false, "activate"); nothing pending${partName(part)}`, async () => {
-        const user = setupUser();
-        const fact = vi.fn<Action>();
-        const unrelated = await renderHandlerOnly(user, { fact });
-        const close = spyClose();
-        await part.close(user);
-        // Performed in the event, not held by the unrelated action, nothing pending anywhere.
-        expect(close).toHaveBeenCalledTimes(1);
-        expect(close).toHaveBeenCalledWith(...part.closeArgs);
-        expect(isOpen()).toBe(false);
-        expect(document.querySelector("[data-pending]")).toBeNull();
-        await flushTasks(2);
-        expect(fact).toHaveBeenCalledTimes(1);
-        const [next, details] = fact.mock.calls[0]!;
-        expect(next).toBe(false);
-        expect(details.reason).toBe("activate");
-        expect(details.event?.type).toBe("click");
-        if (hasReturnValue) expect(returnValueOf(details)).toBe(part.closeArgs[0]);
-        expect(committedText()).toBe("false");
-        expect(screen.getByTestId("unrelated")).toHaveAttribute("data-busy", "");
-        expect(document.querySelector("[data-pending]")).toBeNull();
-        if (config.popoverTarget || !config.triggerToggles)
-          expect(trigger()).not.toHaveAttribute("data-open");
-        await act(async () => unrelated.resolve());
-        await flushTasks(2);
-        expect(isOpen()).toBe(false);
-        expect(fact).toHaveBeenCalledTimes(1);
-      });
+  // Conventions 3.9.13: `open` without `openChangeAction` is React's `value` without `onChange`. A
+  // part's open or close calls nothing and changes nothing; the browser's close is undone.
+  describe(`${config.name} open state: a controlled Root without openChangeAction is read-only`, () => {
+    type Entry = [kind: string, value: unknown, reason: string];
+    const opensOf = (log: Mock<(entry: EventLogEntry) => void>): Entry[] =>
+      log.mock.calls.filter(([e]) => e.state === "open").map(([e]) => [e.kind, e.value, e.reason]);
 
     for (const part of partCloses)
-      it(`a refusing parent gets the re-open of a fact (3.9.4)${partName(part)}`, async () => {
+      it(`a part's close changes nothing, and the popup never hides${partName(part)}`, async () => {
+        silenceErrors();
         const user = setupUser();
-        const fact = vi.fn<Action>();
-        const unrelated = await renderHandlerOnly(user, { fact, refuseClose: true });
-        await part.close(user);
-        await flushTasks(2);
-        expect(fact).toHaveBeenCalledTimes(1);
-        // The parent's answer may be in a transition that the pending action holds: the popup
-        // stays hidden until then. A handler's details have no `reject()` to say no at once.
-        expect(isOpen()).toBe(false);
-        expect(trigger()).not.toHaveAttribute("data-open");
-        await act(async () => unrelated.resolve());
+        const log = vi.fn<(entry: EventLogEntry) => void>();
+        render(<Harness mode="read-only" initialOpen log={log} />);
         await flushTasks(2);
         expect(isOpen()).toBe(true);
-        expect(committedText()).toBe("true");
-        expect(fact).toHaveBeenCalledTimes(1);
+        const node = content();
+        const [open, close] = [spyOpen(), spyClose()];
+        for (const times of [1, 2]) {
+          await part.close(user);
+          await flushTasks(2);
+          // Each is an attempt of its own.
+          expect(opensOf(log)).toEqual(Array(times).fill(["request", false, "activate"]));
+          expect(isOpen()).toBe(true);
+          expect(content()).toBe(node);
+          expect(trigger()).toHaveAttribute("data-open", "");
+          expectNotPending(trigger());
+        }
+        expect(open).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
       });
 
-    it("a Trigger click while closed is told, and opens when the parent adopts it (#329)", async () => {
+    it("a Trigger click while closed changes nothing, each time", async () => {
+      silenceErrors();
       const user = setupUser();
-      const errors = vi.spyOn(console, "error");
-      const fact = vi.fn<Action>();
-      render(<Harness mode="handler-only" fact={fact} />);
-      await user.click(trigger());
-      // Told in the event: nothing is asked, so nothing is pending.
-      expect(fact.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
-        [true, "activate"],
-      ]);
-      expect(fact.mock.calls[0]![1].event?.type).toBe("click");
-      expect(Object.keys(fact.mock.calls[0]![1]).sort()).toEqual([...config.detailsKeys]);
-      expect("reject" in fact.mock.calls[0]![1]).toBe(false);
-      expect(committedText()).toBe("true");
-      expect(trigger()).toHaveAttribute("data-open", "");
-      await flushTasks(2);
-      expect(isOpen()).toBe(true);
-      expect(content()).toBeInTheDocument();
-      expectNotPending(trigger());
-      expect(fact).toHaveBeenCalledTimes(1);
-      expect(errors).not.toHaveBeenCalled();
-    });
-
-    it("a parent that does not adopt the open shows nothing, and is told again by the next click", async () => {
-      const user = setupUser();
-      const fact = vi.fn<Action>();
+      const log = vi.fn<(entry: EventLogEntry) => void>();
       const open = spyOpen();
-      render(<Harness mode="handler-only" fact={fact} refuseOpen />);
+      render(<Harness mode="read-only" log={log} />);
       for (const times of [1, 2]) {
         await user.click(trigger());
         await flushTasks(2);
-        expect(fact).toHaveBeenCalledTimes(times);
-        expect(fact).toHaveBeenLastCalledWith(true, expect.anything());
+        expect(opensOf(log)).toEqual(Array(times).fill(["request", true, "activate"]));
         expect(trigger()).not.toHaveAttribute("data-open");
         expectNotPending(trigger());
+        expect(content()).toBeNull();
       }
       expect(open).not.toHaveBeenCalled();
     });
 
-    it("no warning for a Trigger-less Root opened and closed by the app", async () => {
+    it("with another action pending, a part's close shows on the Trigger until that action ends; the popup stays", async () => {
+      silenceErrors();
       const user = setupUser();
-      const errors = silenceErrors();
-      const fact = vi.fn<Action>();
-      const unrelated = await renderHandlerOnly(user, { fact, trigger: false });
-      await act(async () => dismiss());
+      const unrelated = deferred();
+      render(
+        <Harness
+          mode="read-only"
+          initialOpen
+          outside={() => <Unrelated until={unrelated.promise} />}
+        />,
+      );
+      await flushTasks(2);
+      await act(async () => screen.getByTestId("unrelated").click());
+      const close = spyClose();
+      await partCloses[0].close(user);
+      await flushTasks(2);
+      // As every controlled component without its action: the Trigger shows the wish until React
+      // ends the other transition (conventions 2.3); the popup follows `open`.
+      const during = {
+        shown: isOpen(),
+        content: content() !== null,
+        open: trigger().hasAttribute("data-open"),
+        pending: trigger().hasAttribute("data-pending"),
+      };
+      await act(async () => unrelated.resolve());
+      await flushTasks(2);
+      expect(during).toEqual({ shown: true, content: true, open: false, pending: true });
+      expect(close).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+      expect(trigger()).toHaveAttribute("data-open", "");
+      expectNotPending(trigger());
+    });
+
+    it("the app's own open and close, after a part's close that changed nothing", async () => {
+      silenceErrors();
+      const user = setupUser();
+      let set!: (open: boolean) => void;
+      render(
+        <Harness mode="read-only" initialOpen outsideUrgent={(setOpen) => void (set = setOpen)} />,
+      );
+      await flushTasks(2);
+      await partCloses[0].close(user);
+      await flushTasks(2);
+      const close = spyClose();
+      await act(async () => set(false));
       await flushTasks(2);
       expect(isOpen()).toBe(false);
-      expect(fact).toHaveBeenCalledTimes(1);
-      expect(fact.mock.calls[0]![1].reason).toBe("dismiss");
-      expect(
-        errors.mock.calls.filter(([m]) => String(m).includes(CONTROLLED_WARNING)),
-      ).toHaveLength(0);
-      await act(async () => unrelated.resolve());
+      // Not the `returnValue` of the part that changed nothing.
+      expect(close).toHaveBeenCalledExactlyOnceWith(...config.controlledCloseArgs);
+      await act(async () => set(true));
+      await flushTasks(2);
+      expect(isOpen()).toBe(true);
     });
   });
 

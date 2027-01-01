@@ -2,7 +2,6 @@ import { Suspense, startTransition, use, useState } from "react";
 import { Dialog } from "@funstack/ui/dialog";
 import { Field } from "@funstack/ui/field";
 import { MultiSelect } from "@funstack/ui/multi-select";
-import type { MultiSelectOpenChangeDetails } from "@funstack/ui/multi-select";
 import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { fakeSave, sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
@@ -115,15 +114,17 @@ function Schedule() {
           <Field.Label className="ms-label">Office days</Field.Label>
           <MultiSelect.Root
             open={open}
-            onOpenChange={(next, { reason }: MultiSelectOpenChangeDetails) => {
-              setLog(`onOpenChange(${next}, "${reason}")`);
-              setOpen(next);
-            }}
-            openChangeAction={async (next, { reason }) => {
-              setLog(`openChangeAction(${next}, "${reason}"): running…`);
+            openChangeAction={async (next, { kind, reason }) => {
+              // A dismissal: the browser has closed the listbox already.
+              if (kind === "fact") {
+                setLog(`fact: open=${next}, ${reason}`);
+                setOpen(next);
+                return;
+              }
+              setLog(`request: open=${next}, ${reason}, running…`);
               await sleep(700);
               startTransition(() => {
-                setLog(`openChangeAction(${next}, "${reason}"): settled`);
+                setLog(`request: open=${next}, ${reason}, settled`);
                 setOpen(next);
               });
             }}

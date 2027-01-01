@@ -26,7 +26,7 @@ describe("Combobox multiple transition types", () => {
           name="c"
           defaultValue={["jp"]}
           open
-          onOpenChange={() => {}}
+          openChangeAction={() => {}}
         >
           <Combobox.Label>Countries</Combobox.Label>
           <Combobox.Input />

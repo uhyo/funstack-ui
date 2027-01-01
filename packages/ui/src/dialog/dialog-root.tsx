@@ -8,7 +8,6 @@ import type {
   ChangeKind,
   ChangeReason,
   StateValue,
-  UrgentChangeHandler,
 } from "../internal/types.js";
 import { intendedValue } from "../internal/action/use-controllable-action.js";
 import { useOverlayRoot } from "../internal/overlay/use-overlay-root.js";
@@ -17,7 +16,7 @@ import { resolveStateValue } from "../internal/use-render.js";
 import { DialogContext } from "./dialog-context.js";
 import type { DialogContextValue, DialogNamespace } from "./dialog-context.js";
 
-/** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
+/** Details passed as the second argument of `openChangeAction`. */
 export interface DialogOpenChangeDetails extends ActionDetails {
   /**
    * `"request"`: asked, before the change. What the action returns is awaited, and
@@ -61,11 +60,10 @@ export interface DialogRootState {
  */
 export interface DialogRootProps {
   /**
-   * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`,
-   * `openChangeAction` and `onOpenChange` also absent, JS-free mode). A controlled Root needs one
-   * callback: `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every
-   * change, also when the browser closes the dialog without asking (development warns when both are
-   * missing).
+   * Controlled open state. `undefined` means uncontrolled (and, with `defaultOpen`
+   * and `openChangeAction` also absent, JS-free mode). A controlled Root needs
+   * `openChangeAction={setOpen}`, which hears every change, also when the browser closes the dialog
+   * without asking (development warns when it is missing).
    */
   open?: boolean;
   /**
@@ -74,34 +72,30 @@ export interface DialogRootProps {
    */
   defaultOpen?: boolean;
   /**
-   * Requests. Awaited for `true` (the dialog opens when it resolves and the content has rendered)
-   * and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form` submit or settled
-   * action, a foreign close command: the dialog closes with `details.returnValue` when it resolves,
-   * with a view transition if the Popup's `transition` is set; a controlled parent that keeps
-   * `open` vetoes it). A dismissal goes to `onOpenChange`; without that prop it is told here
-   * (`false`, `"dismiss"`), in its event and not awaited: the dialog is closed already. On a controlled Root it stays closed
-   * until a returned promise settles, and `details.reject()` shows it again. May be a Server Function. A rejection leaves `open` as it was
-   * and is reported to the nearest `ActionErrorProvider`.
+   * The one callback of `open`.
+   *
+   * **Asked for a request** (`details.kind: "request"`), and awaited: for `true` (the dialog opens
+   * when it resolves and the content has rendered) and for a `false` the user asked a part for
+   * (`Dialog.Close`, a `Dialog.Form` submit or settled action, a foreign close command: the dialog
+   * closes with `details.returnValue` when it resolves, with a view transition if the Popup's
+   * `transition` is set; a controlled parent that keeps `open` vetoes it). May be a Server
+   * Function. A rejection leaves `open` as it was and is reported to the nearest
+   * `ActionErrorProvider`.
+   *
+   * **Told a fact** (`details.kind: "fact"`, always `false`): the dialog was closed without the
+   * library closing it (Escape, Android back, an assistive-technology dismiss, a click outside with
+   * `lightDismiss`, script `close()` / `requestClose()`), with the `returnValue` the browser left.
+   * Called synchronously in the platform's `close` event (the dialog is already closed), outside
+   * any Transition, and not awaited: nothing is pending and no view transition runs. Set your state
+   * here (`openChangeAction={setOpen}`). On a controlled Root the dialog stays closed until a
+   * returned promise settles; `details.reject()`, or a parent that keeps `open={true}`, shows it
+   * again. It may run inside a React commit: do not call `flushSync`. A dismissal during a part's
+   * close supersedes that close; the action, still at work on it, is not called again.
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, DialogOpenChangeDetails>;
-  /**
-   * Facts: the dialog was closed without the library closing it (Escape, Android back, an
-   * assistive-technology dismiss, a click outside with `lightDismiss`, script `close()` /
-   * `requestClose()`). Called with `false` and the `returnValue` the browser left. On a controlled
-   * Root without `openChangeAction` it is also told each open a part asks for (`true`). Called
-   * synchronously in the platform's `close` event, outside any Transition, and not awaited: nothing
-   * is pending and no view transition runs; the dialog is already closed and its committed state is
-   * already `false` (uncontrolled). A dismissal while a part's close is in flight is reported at
-   * once and supersedes that close.
-   *
-   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the dialog
-   * stays closed until it settles, so you may also set it after an `await`. A parent that keeps
-   * `open={true}` gets the dialog re-opened. A rejection or a throw goes to `reportError`.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
   /**
    * `showModal()` (top layer, backdrop, inert page, Escape) or `show()`.
    *
@@ -122,26 +116,17 @@ const dialogDetails = (
 const isDialogOpen = (dialog: HTMLDialogElement): boolean => dialog.open;
 
 /**
- * A part's close on a controlled Root with no `openChangeAction` (conventions 3.9.14): `close()`,
- * not `requestClose()` (no `cancel` veto, as for any part close), with the part's `returnValue`.
- */
-const closeDialog = (dialog: HTMLDialogElement, returnValue: string): void => {
-  dialog.close(returnValue);
-};
-
-/**
  * Owns the ids, the mode, the open state and the context. Renders no DOM, so it has no `ref`,
  * `className` or `style`; `pending` is exposed through `children(state)` and the Trigger.
  *
- * Without `open`, `defaultOpen`, `openChangeAction` and `onOpenChange` the Dialog runs in **JS-free
- * mode**: the Trigger is a native `command="show-modal"` invoker and the browser owns everything
- * (an `EventLogProvider` above still logs each open and close, as facts, once hydrated). With any
- * of them it runs in **library mode**: opening is a request, a transition (the Trigger shows
+ * Without `open`, `defaultOpen` and `openChangeAction` the Dialog runs in **JS-free mode**: the
+ * Trigger is a native `command="show-modal"` invoker and the browser owns everything (an
+ * `EventLogProvider` above still logs each open and close, as facts, once hydrated). With any of
+ * them it runs in **library mode**: opening is a request, a transition (the Trigger shows
  * `data-pending`, content renders from committed state, `showModal()` runs when it has committed),
  * and so is a close a part asks for (Close, Form, a foreign close command:
  * `openChangeAction(false)` is awaited, `close(returnValue)` runs when it has committed).
- * Dismissals (Escape, a click outside) are the browser's facts, told to `onOpenChange`, or to
- * `openChangeAction` when it is the only callback.
+ * Dismissals (Escape, a click outside) are the browser's facts, told to `openChangeAction`.
  *
  * @see https://ui.funstack.work/components/dialog
  */
@@ -168,9 +153,10 @@ export interface DialogRootOptions {
  * (drawer.md 9).
  */
 export function useDialogRoot(
-  { open, defaultOpen, openChangeAction, onOpenChange, children }: Omit<DialogRootProps, "modal">,
+  props: Omit<DialogRootProps, "modal">,
   { namespace, modal, component }: DialogRootOptions,
 ): ReactNode {
+  const { open, defaultOpen, openChangeAction, children } = props;
   // The popover machinery (design/components/popover.md 14.1) with the `<dialog>`'s `open` and
   // `returnValue` in the details: an open's `returnValue` is an own `undefined`.
   const root = useOverlayRoot<DialogOpenChangeDetails, HTMLDialogElement, [returnValue: string]>({
@@ -179,10 +165,9 @@ export function useDialogRoot(
     open,
     defaultOpen,
     openChangeAction,
-    onOpenChange,
+    props,
     details: dialogDetails,
     isShown: isDialogOpen,
-    hide: closeDialog,
   });
   const { mode, intended, latestInFlight, optimistic, requestClose: closeRoot } = root;
 

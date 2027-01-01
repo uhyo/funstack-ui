@@ -26,6 +26,7 @@ import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "./index.js";
 import type { ToastItem, ToastManager, ToastViewportState } from "./index.js";
 import { addStyle, flushFor, onCleanup, sleep, settle } from "../__tests__/browser-helpers.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 async function call<T>(fn: () => T): Promise<T> {
   let result!: T;
@@ -432,7 +433,7 @@ describe("Toast (browser)", () => {
     });
   });
 
-  // Conventions 3.9.2.3 (#307): `toast()` from a Popover's `onOpenChange(false)` is added inside
+  // Conventions 3.9.2.3 (#307): `toast()` from a Popover's action told a dismissal is added inside
   // the Popover's hide, where HTML blocks the region's `showPopover()`; the Viewport commits again
   // a task later and shows the region then. A click outside runs the fact mid-hide in every
   // engine.
@@ -449,16 +450,16 @@ describe("Toast (browser)", () => {
     }
 
     for (const already of [false, true]) {
-      it(`toast() from a Popover's onOpenChange(false), a click outside${already ? ", a toast already shown (the re-raise)" : ""}: the region is shown, no error`, async () => {
+      it(`toast() from a Popover's action told a dismissal, a click outside${already ? ", a toast already shown (the re-raise)" : ""}: the region is shown, no error`, async () => {
         addStyle(PLAIN_CSS);
         const errors = trapErrors();
         render(
           <Viewport
             before={
               <Popover.Root
-                onOpenChange={(open) => {
+                openChangeAction={byKind(undefined, (open) => {
                   if (!open) manager({ title: "Closed", duration: null });
-                }}
+                })}
               >
                 <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                 <Popover.Popup

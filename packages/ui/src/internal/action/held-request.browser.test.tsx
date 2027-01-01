@@ -14,6 +14,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Tabs } from "../../tabs/index.js";
 import { Toggle } from "../../toggle/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 let endSave: () => void = () => {};
 beforeEach(() => {
@@ -182,8 +183,11 @@ describe("a controlled owner in the URL, during a save", () => {
           <Save />
           <Dialog.Root
             open={dialog === "true"}
-            openChangeAction={(next) => setDialog(String(next))}
-            onOpenChange={(next) => setDialog(String(next))}
+
+            openChangeAction={byKind(
+              (next) => setDialog(String(next)),
+              (next) => setDialog(String(next)),
+            )}
           >
             <Dialog.Trigger data-testid="edit">Edit</Dialog.Trigger>
             <Dialog.Popup data-testid="popup">
@@ -192,11 +196,11 @@ describe("a controlled owner in the URL, during a save", () => {
           </Dialog.Root>
           <Menu.Root
             open={menu}
-            openChangeAction={(next) => {
+
+            openChangeAction={byKind((next) => {
               asked(next);
               setMenu(next);
-            }}
-            onOpenChange={setMenu}
+            }, setMenu)}
           >
             <Menu.Trigger data-testid="actions">Actions</Menu.Trigger>
             <Menu.Popup data-testid="menu">

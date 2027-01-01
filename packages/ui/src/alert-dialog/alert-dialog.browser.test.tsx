@@ -18,6 +18,7 @@ import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.j
 import { deferred } from "../__tests__/helpers.js";
 import { AlertDialog } from "./index.js";
 import type { AlertDialogOpenChangeDetails, AlertDialogRootProps } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const trigger = () => screen.getByTestId("trigger");
 const popup = () => screen.getByTestId("popup") as HTMLDialogElement;
@@ -115,9 +116,7 @@ describe("AlertDialog (browser)", () => {
     it("opens with focus on the Cancel; a backdrop click does nothing; Escape is a 'dismiss' fact", async () => {
       const request = vi.fn<(next: boolean, details: AlertDialogOpenChangeDetails) => void>();
       const fact = vi.fn<(next: boolean, details: AlertDialogOpenChangeDetails) => void>();
-      render(
-        <Confirm root={{ defaultOpen: false, openChangeAction: request, onOpenChange: fact }} />,
-      );
+      render(<Confirm root={{ defaultOpen: false, openChangeAction: byKind(request, fact) }} />);
       await user.click(trigger());
       await settle(() => expect(popup().open).toBe(true));
       expect(popup().matches(":modal")).toBe(true);
@@ -272,7 +271,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <AlertDialog.Root {...rootProps}>
       <AlertDialog.Trigger data-testid="vt-trigger">Delete</AlertDialog.Trigger>

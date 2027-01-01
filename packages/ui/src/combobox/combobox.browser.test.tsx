@@ -59,6 +59,7 @@ import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.j
 import { centre, mouse, toPagePoint } from "../__tests__/browser-commands.js";
 import { expectInlineEdges } from "../__tests__/placement-browser.js";
 import { describeForeignInvokerPressInBrowser } from "../__tests__/foreign-invoker-press-browser-suite.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type ValueAction = (next: string | null, details: ComboboxValueChangeDetails) => unknown;
 type TextAction = (next: string, details: ComboboxInputValueChangeDetails) => void;
@@ -256,7 +257,7 @@ describe("Combobox (browser)", () => {
   describe("Escape", () => {
     it("the platform closes the listbox: a 'dismiss' fact; focus and text stay", async () => {
       const openAction = vi.fn<OpenAction>();
-      render(<Harness root={{ onOpenChange: openAction }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, openAction) }} />);
       await typeInto("ja");
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{Escape}");
@@ -269,10 +270,10 @@ describe("Combobox (browser)", () => {
     });
 
     // #118
-    it("aria-expanded on the Input is false right after Escape; nothing pends while a slow onOpenChange runs", async () => {
+    it("aria-expanded on the Input is false right after Escape; nothing pends while an action told it still runs", async () => {
       const work = deferred();
       const fact = vi.fn<OpenAction>(() => work.promise);
-      render(<Harness root={{ onOpenChange: fact }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, fact) }} />);
       await typeInto("ja");
       await expect.poll(() => isOpen()).toBe(true);
       await expect.poll(() => input().getAttribute("aria-expanded")).toBe("true");
@@ -1278,7 +1279,7 @@ describe("Combobox (browser)", () => {
       const fact = vi.fn<OpenAction>();
       render(
         <>
-          <Box root={{ open: true, openChangeAction: () => {}, onOpenChange: fact }} />
+          <Box root={{ open: true, openChangeAction: byKind(() => {}, fact) }} />
           <input data-testid="after" aria-label="After" />
         </>,
       );
@@ -1297,7 +1298,12 @@ describe("Combobox (browser)", () => {
     it("a link render pressed while open: light-dismissed at the press, one (false, dismiss), no re-open", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const openAction = vi.fn<OpenAction>();
-      render(<Harness root={{ onOpenChange: openAction }} trigger={{ render: <a href="#" /> }} />);
+      render(
+        <Harness
+          root={{ openChangeAction: byKind(undefined, openAction) }}
+          trigger={{ render: <a href="#" /> }}
+        />,
+      );
       expect(trigger().tagName).toBe("A");
       expect(trigger()).not.toHaveAttribute("popovertarget");
       // No invoker: the link exposes the shown mirror itself (#118, #121).
@@ -1330,7 +1336,7 @@ describe("Combobox (browser)", () => {
       const openAction = vi.fn<OpenAction>();
       render(
         <Harness
-          root={{ onOpenChange: openAction }}
+          root={{ openChangeAction: byKind(undefined, openAction) }}
           trigger={{ disabled: true, render: <PlainButton /> }}
         />,
       );
@@ -1586,7 +1592,14 @@ describe("Combobox (browser)", () => {
       async () => {
         const openAction = vi.fn<OpenAction>();
         const valueAction = vi.fn<ValueAction>();
-        render(<Harness root={{ onOpenChange: openAction, valueChangeAction: valueAction }} />);
+        render(
+          <Harness
+            root={{
+              openChangeAction: byKind(undefined, openAction),
+              valueChangeAction: valueAction,
+            }}
+          />,
+        );
         await typeInto("j");
         await settle(() => expect(isOpen()).toBe(true));
         openAction.mockClear();
@@ -1759,7 +1772,7 @@ describe("Combobox (browser)", () => {
             defaultValue: "fr",
             defaultInputValue: "France",
             valueChangeAction: valueAction,
-            onOpenChange: openAction,
+            openChangeAction: byKind(undefined, openAction),
           }}
         />,
       );
@@ -1791,7 +1804,7 @@ describe("Combobox (browser)", () => {
             defaultValue: "fr",
             defaultInputValue: "France",
             valueChangeAction: valueAction,
-            onOpenChange: openAction,
+            openChangeAction: byKind(undefined, openAction),
           }}
         />,
       );
@@ -1915,8 +1928,8 @@ describe("Combobox (browser)", () => {
           <Box
             root={{
               valueChangeAction: valueAction,
-              openChangeAction: openAction,
-              onOpenChange: fact,
+
+              openChangeAction: byKind(openAction, fact),
             }}
           />
         </>,
@@ -1942,7 +1955,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Combobox.Root {...rootProps}>
       <Combobox.Input data-testid="vt-input" aria-label="Country" />

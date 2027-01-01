@@ -25,6 +25,7 @@ import { Menu } from "../../menu/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 // The item's centre: inside the popup, and over the page's own button behind it.
 const ITEM = [200, 195] as const;
@@ -73,7 +74,7 @@ const itemButton = (item: () => void) => (
 
 const parts = {
   Popover: ({ fact, item }: Calls) => (
-    <Popover.Root onOpenChange={fact}>
+    <Popover.Root openChangeAction={byKind(undefined, fact)}>
       <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
       <Popover.Popup {...popupProps} aria-label="Popup">
         {itemButton(item)}
@@ -81,7 +82,7 @@ const parts = {
     </Popover.Root>
   ),
   Menu: ({ fact, item }: Calls) => (
-    <Menu.Root onOpenChange={fact}>
+    <Menu.Root openChangeAction={byKind(undefined, fact)}>
       <Menu.Trigger {...triggerProps}>Open</Menu.Trigger>
       <Menu.Popup {...popupProps}>
         <Menu.Item {...itemProps} action={item}>
@@ -91,7 +92,7 @@ const parts = {
     </Menu.Root>
   ),
   MultiSelect: ({ fact, item }: Calls) => (
-    <MultiSelect.Root onOpenChange={fact} valueChangeAction={item}>
+    <MultiSelect.Root openChangeAction={byKind(undefined, fact)} valueChangeAction={item}>
       <MultiSelect.Trigger {...triggerProps} aria-label="Toppings">
         Open
       </MultiSelect.Trigger>
@@ -105,7 +106,7 @@ const parts = {
     </MultiSelect.Root>
   ),
   Combobox: ({ fact, item }: Calls) => (
-    <Combobox.Root onOpenChange={fact} valueChangeAction={item}>
+    <Combobox.Root openChangeAction={byKind(undefined, fact)} valueChangeAction={item}>
       <Combobox.Input aria-label="Country" className="input" />
       <Combobox.Trigger {...triggerProps} aria-label="Show all">
         Open
@@ -122,7 +123,7 @@ const parts = {
   NavigationMenu: ({ fact, item }: Calls) => (
     <NavigationMenu.Root aria-label="Main">
       <NavigationMenu.List>
-        <NavigationMenu.Item onOpenChange={fact}>
+        <NavigationMenu.Item openChangeAction={byKind(undefined, fact)}>
           <NavigationMenu.Trigger {...triggerProps}>Open</NavigationMenu.Trigger>
           <NavigationMenu.Popup {...popupProps}>{itemButton(item)}</NavigationMenu.Popup>
         </NavigationMenu.Item>
@@ -130,7 +131,7 @@ const parts = {
     </NavigationMenu.Root>
   ),
   Dialog: ({ fact, item }: Calls) => (
-    <Dialog.Root modal={false} onOpenChange={fact}>
+    <Dialog.Root modal={false} openChangeAction={byKind(undefined, fact)}>
       <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
       <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss>
         {itemButton(item)}
@@ -138,7 +139,7 @@ const parts = {
     </Dialog.Root>
   ),
   "Dialog, native closedby": ({ fact, item }: Calls) => (
-    <Dialog.Root modal={false} onOpenChange={fact}>
+    <Dialog.Root modal={false} openChangeAction={byKind(undefined, fact)}>
       <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
       <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss experimental_closedBy>
         {itemButton(item)}
@@ -146,7 +147,7 @@ const parts = {
     </Dialog.Root>
   ),
   "modal Dialog": ({ fact, item }: Calls) => (
-    <Dialog.Root onOpenChange={fact}>
+    <Dialog.Root openChangeAction={byKind(undefined, fact)}>
       <Dialog.Trigger {...triggerProps}>Open</Dialog.Trigger>
       <Dialog.Popup {...popupProps} aria-label="Popup" lightDismiss>
         {itemButton(item)}
@@ -154,7 +155,7 @@ const parts = {
     </Dialog.Root>
   ),
   AlertDialog: ({ fact, item }: Calls) => (
-    <AlertDialog.Root onOpenChange={fact}>
+    <AlertDialog.Root openChangeAction={byKind(undefined, fact)}>
       <AlertDialog.Trigger {...triggerProps}>Open</AlertDialog.Trigger>
       <AlertDialog.Popup {...popupProps} aria-label="Popup" aria-describedby="none">
         {itemButton(item)}
@@ -162,7 +163,7 @@ const parts = {
     </AlertDialog.Root>
   ),
   Drawer: ({ fact, item }: Calls) => (
-    <Drawer.Root onOpenChange={fact}>
+    <Drawer.Root openChangeAction={byKind(undefined, fact)}>
       <Drawer.Trigger {...triggerProps}>Open</Drawer.Trigger>
       <Drawer.Popup {...popupProps} aria-label="Popup" lightDismiss side="left">
         {itemButton(item)}
@@ -170,7 +171,7 @@ const parts = {
     </Drawer.Root>
   ),
   HoverCard: ({ fact, item }: Calls) => (
-    <HoverCard.Root open onOpenChange={fact}>
+    <HoverCard.Root open openChangeAction={fact}>
       <HoverCard.Trigger {...triggerProps} href="#card">
         Open
       </HoverCard.Trigger>
@@ -456,7 +457,7 @@ describe("a press on an open popup while something else animates (#333)", () => 
       render(
         <>
           <Queued />
-          <Popover.Root onOpenChange={facts}>
+          <Popover.Root openChangeAction={byKind(undefined, facts)}>
             <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
             <Popover.Popup {...popupProps} aria-label="Popup">
               <Queued />
@@ -501,7 +502,7 @@ describe("a press on an open popup while something else animates (#333)", () => 
       });
       const Late = () => <p style={{ height: 80 }}>{use(text)}</p>;
       render(
-        <Popover.Root onOpenChange={facts}>
+        <Popover.Root openChangeAction={byKind(undefined, facts)}>
           <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
           <Popover.Popup {...popupProps} className="popup grows" aria-label="Popup">
             <ViewTransition default="other">
@@ -632,7 +633,7 @@ describe("a press on an open popup while something else animates (#333)", () => 
     addStyle(CSS);
     const submitted = vi.fn();
     render(
-      <Popover.Root onOpenChange={() => {}}>
+      <Popover.Root openChangeAction={() => {}}>
         <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
         <Popover.Popup {...popupProps} aria-label="Popup">
           <form
@@ -818,9 +819,9 @@ describe("which popup the press is on", () => {
         width: 110px; height: 100px; padding: 0; border: 0; }`);
       const facts = vi.fn();
       render(
-        <Dialog.Root modal={modal} defaultOpen onOpenChange={facts}>
+        <Dialog.Root modal={modal} defaultOpen openChangeAction={byKind(undefined, facts)}>
           <Dialog.Popup data-testid="outer" className="outer" aria-label="Outer" lightDismiss>
-            <Popover.Root onOpenChange={facts}>
+            <Popover.Root openChangeAction={byKind(undefined, facts)}>
               <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
               <Popover.Popup {...popupProps} aria-label="Popup">
                 {itemButton(() => {})}
@@ -852,7 +853,7 @@ describe("which popup the press is on", () => {
       height: 100%; max-height: none; padding: 0; border: 0; transition: none; }`);
       const facts = vi.fn();
       render(
-        <Drawer.Root defaultOpen onOpenChange={facts} openChangeAction={facts}>
+        <Drawer.Root defaultOpen openChangeAction={facts}>
           <Drawer.Popup
             data-testid="outer"
             className="drawer"
@@ -860,7 +861,7 @@ describe("which popup the press is on", () => {
             side="left"
             swipeDismiss
           >
-            <Popover.Root onOpenChange={facts}>
+            <Popover.Root openChangeAction={byKind(undefined, facts)}>
               <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
               <Popover.Popup {...popupProps} aria-label="Popup">
                 {itemButton(() => {})}
@@ -897,7 +898,7 @@ describe("which popup the press is on", () => {
             Below
           </Dialog.Popup>
         </Dialog.Root>
-        <Popover.Root onOpenChange={() => {}}>
+        <Popover.Root openChangeAction={() => {}}>
           <Popover.Trigger {...triggerProps}>Open</Popover.Trigger>
           <Popover.Popup {...inner} aria-label="Top">
             {itemButton(top)}

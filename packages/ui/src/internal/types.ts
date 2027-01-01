@@ -60,10 +60,10 @@ export type ChangeAction<T, Details extends ActionDetails = ActionDetails> = Act
 
 /**
  * A change **handler**: the library reports a fact about a state, a change it could not hold
- * (conventions 2.1, the handler rule). Called synchronously in the event that reports
- * it, outside any Transition, and not awaited: nothing is pending or optimistic for it, so
- * `(next) => setOpen(next)` is an urgent update. Used by Combobox's `onInputValueChange` (the
- * text of a controlled input) and the overlay Roots' `onOpenChange` (a dismissal). Not an action.
+ * (conventions 2.1, the handler rule). Called synchronously in the event that reports it, outside
+ * any Transition, and not awaited: nothing is pending or optimistic for it, so `(next) =>
+ * setText(next)` is an urgent update. Used by Combobox's `onInputValueChange` and OTPField's
+ * `onValueChange` (the text of a controlled input). Not an action.
  *
  * It may return a promise (an `async` function, a Server Function): a rejection, like a synchronous
  * throw, is passed to `reportError`. It is not an action's error, so `ActionErrorProvider` is not
@@ -90,14 +90,12 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
  * - `"activate"`: the user acted on a trigger part (click, Enter/Space, label click, focus in an
  *   automatic-activation mode), or on the app's own invoker button of a popup. `details.event` is
  *   the native event.
- * - `"dismiss"`: the user closed the component without acting on one of its parts: Escape,
- *   Android back, an assistive-technology dismiss gesture, or a click outside (light dismiss);
- *   also a close nobody caused through the component (script, another top-layer element, focus
- *   leaving). `details.event` is the platform's `close` event (a dialog) or closing
- *   `beforetoggle` event (a popover). On an overlay Root most
- *   such closes are facts, told to `onOpenChange`, or to `openChangeAction` when it is the only
- *   callback
- *   (conventions 3.9.5).
+ * - `"dismiss"`: the user closed the component without acting on one of its parts: Escape, Android
+ *   back, an assistive-technology dismiss gesture, or a click outside (light dismiss); also a close
+ *   nobody caused through the component (script, another top-layer element, focus leaving).
+ *   `details.event` is the platform's `close` event (a dialog) or closing `beforetoggle` event (a
+ *   popover). On an overlay Root most such closes are facts, told to `openChangeAction` with
+ *   `details.kind: "fact"` (conventions 3.9.2).
  * - `"platform"`: the state changed in the browser and the library saw no user event for it. A
  *   change the browser made (find-in-page, a form reset, restored or autofilled form state, a
  *   link into a closed section), and also anything the user did before the page was hydrated:
@@ -126,8 +124,8 @@ export type ChangeKind = "request" | "fact";
  */
 export interface EventLogEntry {
   /**
-   * Asked (where the owner's action is or would be called) or told (where its fact handler is,
-   * or what the browser did in JS-free mode, an open included: conventions 16.6, 16.8).
+   * Asked (where the owner's action is or would be called) or told (a fact: a dismissal, or what
+   * the browser did in JS-free mode, an open included: conventions 16.6, 16.8).
    */
   readonly kind: ChangeKind;
   /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`, `"Checkbox"`. */

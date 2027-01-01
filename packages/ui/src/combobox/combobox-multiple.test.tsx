@@ -37,6 +37,7 @@ import type {
   ComboboxMultipleValueChangeDetails,
   ComboboxOpenChangeDetails,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 describeValueAction(comboboxMultipleDriver);
 
@@ -507,9 +508,13 @@ describe("Combobox multiple (jsdom)", () => {
 
   describe("chip focus and keys (15.6)", () => {
     it("the inline-start arrow at the caret's start moves focus to the last chip and closes the listbox; text is kept", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const user = setupUser();
-      render(<Harness root={{ defaultValue: ["jp", "fr"], onOpenChange }} />);
+      render(
+        <Harness
+          root={{ defaultValue: ["jp", "fr"], openChangeAction: byKind(undefined, onFact) }}
+        />,
+      );
       await typeText(user, "j");
       expect(isOpen()).toBe(true);
       // The caret is after "j": the arrow moves it.
@@ -519,7 +524,7 @@ describe("Combobox multiple (jsdom)", () => {
       await flushTasks(2);
       expect(document.activeElement).toBe(chip("fr"));
       expect(isOpen()).toBe(false);
-      expect(onOpenChange).toHaveBeenLastCalledWith(
+      expect(onFact).toHaveBeenLastCalledWith(
         false,
         expect.objectContaining({ reason: "dismiss" }),
       );
@@ -1097,15 +1102,15 @@ describe("Combobox multiple (jsdom)", () => {
         opens.push(d);
         return d.promise;
       });
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const user = setupUser();
       render(
-        <Harness root={{ defaultValue: ["jp"], openChangeAction: openAction, onOpenChange }} />,
+        <Harness root={{ defaultValue: ["jp"], openChangeAction: byKind(openAction, onFact) }} />,
       );
       await typeText(user, "j");
       await user.keyboard("{Home}{ArrowLeft}");
       expect(document.activeElement).toBe(chip("jp"));
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       await act(async () => opens[0]!.resolve());
       await flushTasks(2);
       expect(openAction.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
@@ -1113,7 +1118,7 @@ describe("Combobox multiple (jsdom)", () => {
         [false, "activate"],
       ]);
       expect(openAction.mock.calls[1]![1].event?.type).toBe("focusin");
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       await act(async () => opens[1]!.resolve());
       await flushTasks(2);
       expect(isOpen()).toBe(false);

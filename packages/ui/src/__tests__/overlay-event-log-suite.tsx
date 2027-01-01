@@ -1,9 +1,8 @@
 // Shared event log rows (#288, conventions 16, testing.md 10.1 "Event log"), run for every
 // overlay on the shared open-state suite through `describeOverlayOpenState`
 // (overlay-open-state-suite.tsx): under an `EventLogProvider`, one plain-data entry where the
-// Root's `openChangeAction` is or would be called (`"request"`) and where its `onOpenChange` is or
-// would be called (`"fact"`), before that callback; no second entry for one change (the close of
-// 3.9.14 is one fact); a dropped request has none; the provider never holds a change.
+// Root's `openChangeAction` is or would be asked (`"request"`) or told (`"fact"`), before that call;
+// no second entry for one change; a dropped request has none; the provider never holds a change.
 import { act, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import type { ReactNode } from "react";
@@ -132,26 +131,19 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
           expect(rows()).toEqual([request(false)]);
         });
 
-      for (const withHandler of [true, false])
-        it(`a dismissal is one fact entry (false, 'dismiss'), ${withHandler ? "with" : "without"} onOpenChange`, async () => {
+      for (const withAction of [true, false])
+        it(`a dismissal is one fact entry (false, 'dismiss'), ${withAction ? "with" : "without"} openChangeAction`, async () => {
           const user = setupUser();
           const { log, rows } = logger();
           const factFn = vi.fn<Fn>();
-          render(
-            <Harness
-              mode="uncontrolled"
-              log={log}
-              fact={factFn}
-              factAdoption={withHandler ? "urgent" : "omit"}
-            />,
-          );
+          render(<Harness mode={withAction ? "uncontrolled" : "urgent"} log={log} fact={factFn} />);
           await openThroughTrigger(user);
           log.mockClear();
           await act(async () => dismiss());
           await flushTasks(2);
           expect(isOpen()).toBe(false);
           expect(rows()).toEqual([fact()]);
-          expect(factFn).toHaveBeenCalledTimes(withHandler ? 1 : 0);
+          expect(factFn).toHaveBeenCalledTimes(withAction ? 1 : 0);
         });
 
       it("a disabled Trigger logs nothing", async () => {
@@ -212,7 +204,7 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
         expect(order).toEqual(["log", "action"]);
       });
 
-      it("the fact entry, then onOpenChange", async () => {
+      it("the fact entry, then openChangeAction", async () => {
         const user = setupUser();
         const order: string[] = [];
         const log = vi.fn(() => void order.push("log"));
@@ -350,46 +342,6 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
         expect(isOpen()).toBe(true);
         expectNotPending(trigger());
         expect(log).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    // 16.2 item 2, 3.9.14: a controlled Root without `openChangeAction`.
-    describe("no double report (3.9.14)", () => {
-      for (const part of partCloses)
-        it(`a part's close is exactly one fact entry ('activate')${partName(part)}`, async () => {
-          const user = setupUser();
-          const { log, rows } = logger();
-          render(
-            <Harness
-              mode="handler-only"
-              log={log}
-              fact={() => {}}
-              outsideUrgent={(setOpen) => (
-                <button type="button" data-testid="app-open" onClick={() => setOpen(true)}>
-                  Open
-                </button>
-              )}
-            />,
-          );
-          await user.click(screen.getByTestId("app-open"));
-          await flushTasks(2);
-          expect(isOpen()).toBe(true);
-          // The app's own `setOpen(true)` is no call of the Root's.
-          expect(log).not.toHaveBeenCalled();
-          await part.close(user);
-          await flushTasks(2);
-          expect(isOpen()).toBe(false);
-          expect(rows()).toEqual([fact("activate")]);
-        });
-
-      it("an open asked for there, told to onOpenChange, is exactly one request entry", async () => {
-        const user = setupUser();
-        const { log, rows } = logger();
-        render(<Harness mode="handler-only" log={log} fact={() => {}} />);
-        await user.click(trigger());
-        await flushTasks(2);
-        expect(isOpen()).toBe(true);
-        expect(rows()).toEqual([request(true, "activate")]);
       });
     });
 

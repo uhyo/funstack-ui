@@ -49,6 +49,7 @@ import {
   unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
 import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type ActionFn = (next: boolean, details: DialogOpenChangeDetails) => unknown;
 
@@ -69,14 +70,14 @@ function Library({
   children,
 }: {
   action?: ActionFn;
-  /** The Root's `onOpenChange` (facts). */
+  /** What `openChangeAction` is told (facts). */
   fact?: ActionFn;
   popup?: Partial<DialogPopupProps>;
   children?: ReactNode;
 }) {
   return (
     <div style={{ padding: 40 }}>
-      <Dialog.Root defaultOpen={false} openChangeAction={action} onOpenChange={fact}>
+      <Dialog.Root defaultOpen={false} openChangeAction={byKind(action, fact)}>
         <Dialog.Trigger data-testid="trigger">Edit</Dialog.Trigger>
         <Dialog.Popup data-testid="popup" {...popupProps} style={{ width: 300, height: 200 }}>
           <Dialog.Title>Edit profile</Dialog.Title>
@@ -108,7 +109,7 @@ function Plain({
 }: OverlayViewTransitionProps & { keepMounted?: boolean; modal?: boolean }) {
   const [open, setOpen] = useState(false);
   const rootProps = controlled
-    ? { open, openChangeAction: (next: boolean) => setOpen(next), onOpenChange: setOpen }
+    ? { open, openChangeAction: byKind((next: boolean) => setOpen(next), setOpen) }
     : { defaultOpen: false };
   return (
     <Dialog.Root {...rootProps} modal={modal}>
@@ -692,7 +693,7 @@ describe("Dialog (browser)", () => {
     it("stopPropagation() inside: a non-modal dialog still closes (the late path), one fact", async () => {
       const fact = vi.fn<ActionFn>();
       render(
-        <Dialog.Root defaultOpen={false} modal={false} onOpenChange={fact}>
+        <Dialog.Root defaultOpen={false} modal={false} openChangeAction={byKind(undefined, fact)}>
           <Dialog.Trigger data-testid="trigger">Help</Dialog.Trigger>
           <Dialog.Popup data-testid="popup" aria-label="Help">
             <input data-testid="field" onKeyDown={(event) => event.stopPropagation()} />
@@ -1074,8 +1075,8 @@ describe("Dialog (browser)", () => {
           <Dialog.Root
             defaultOpen={false}
             modal={false}
-            openChangeAction={action}
-            onOpenChange={fact}
+
+            openChangeAction={byKind(action, fact)}
           >
             <Dialog.Trigger data-testid="trigger">Help</Dialog.Trigger>
             <Dialog.Popup
@@ -1333,7 +1334,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Dialog.Root {...rootProps}>
       <Dialog.Trigger data-testid="vt-trigger">Open</Dialog.Trigger>
@@ -1376,7 +1380,7 @@ describe("a refused light dismiss re-opens a non-modal Dialog; the clicked outsi
     const fact = vi.fn();
     render(
       <>
-        <Dialog.Root open modal={false} openChangeAction={() => {}} onOpenChange={fact}>
+        <Dialog.Root open modal={false} openChangeAction={byKind(() => {}, fact)}>
           <Dialog.Trigger data-testid="refused-trigger">Open</Dialog.Trigger>
           <Dialog.Popup data-testid="refused" aria-label="Filters" lightDismiss>
             <input data-testid="refused-inner" />

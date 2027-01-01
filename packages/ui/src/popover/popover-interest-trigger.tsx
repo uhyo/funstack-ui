@@ -62,16 +62,16 @@ function takesInterestFor(element: HTMLElement): boolean {
 
 /**
  * Experimental (Chromium 142+): an element that opens the Popover **by interest only** (hover,
- * keyboard focus, long-press): `<button type="button" interestfor>` naming the Popup, the
- * attribute written through the ref after hydration. Interest opens the popup through the Root
- * (library mode: `openChangeAction(true)`, anchored to this element), and lost interest hides it
- * (`onOpenChange(false, { reason: "dismiss" })`); in JS-free mode the platform does both. The
- * click does nothing to the popup (design/components/popover.md 2.9: an element that opens the
- * popup on activation must not also carry `interestfor` for it; that is `Popover.Trigger`). Does
- * nothing in engines without `interestfor` (Firefox, WebKit): render a `Popover.Trigger` too, or
- * use a HoverCard, where the popup must be reachable everywhere. An interest open of a default
- * `<dialog>` Popup runs the dialog focusing steps, so a hover moves focus into the popup (out of
- * a field being typed in): give such a Popup `render={<div />}` (design 3.7).
+ * keyboard focus, long-press): `<button type="button" interestfor>` naming the Popup, the attribute
+ * written through the ref after hydration. Interest opens the popup through the Root (library mode:
+ * `openChangeAction(true)`, anchored to this element), and lost interest hides it (a fact, told to
+ * `openChangeAction`); in JS-free mode the platform does both. The click does nothing to the popup
+ * (design/components/popover.md 2.9: an element that opens the popup on activation must not also
+ * carry `interestfor` for it; that is `Popover.Trigger`). Does nothing in engines without
+ * `interestfor` (Firefox, WebKit): render a `Popover.Trigger` too, or use a HoverCard, where the
+ * popup must be reachable everywhere. An interest open of a default `<dialog>` Popup runs the
+ * dialog focusing steps, so a hover moves focus into the popup (out of a field being typed in):
+ * give such a Popup `render={<div />}` (design 3.7).
  *
  * Owned keys (conventions 1.2), omitted from the props type: `type` (on a `<button>`),
  * `interestfor` (written through the ref; kept through a detach of the same element, #274),

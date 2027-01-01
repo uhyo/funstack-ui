@@ -286,13 +286,12 @@ const gates = new WeakMap<Element, OwnLayerGate>();
 
 /**
  * The one helper for a fact hide the library performs on a shown layer (#259; nested-popups.md
- * 2.4): Menu's Tab-out, right-click, scroll and drag
- * closes, Combobox's and MultiSelect's focus-leaving close, the lost-interest hide, HoverCard's
- * Escape and press outside, NavigationMenu's focus-leaving close, a Menubar closing one of its
- * menus, the fact hide of conventions 3.9.14 and the hide half of Menu's move. The popups shown
- * inside step out first (a submenu is closed with it), then `hidePopover()`, whose `toggle` is
- * the fact as before. No library-mode code calls `hidePopover()` on a layer without it; the
- * apply effect's own hide walks the same way.
+ * 2.4): Menu's Tab-out, right-click, scroll and drag closes, Combobox's and MultiSelect's
+ * focus-leaving close, the lost-interest hide, HoverCard's Escape and press outside,
+ * NavigationMenu's focus-leaving close, a Menubar closing one of its menus, and the hide half of
+ * Menu's move. The popups shown inside step out first (a submenu is closed with it), then
+ * `hidePopover()`, whose `toggle` is the fact as before. No library-mode code calls `hidePopover()`
+ * on a layer without it; the apply effect's own hide walks the same way.
  */
 export function hideLayer(element: HTMLElement): void {
   gates.get(element)?.closeNested();

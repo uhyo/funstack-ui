@@ -654,20 +654,18 @@ describe("Dialog", () => {
     });
   });
 });
-// #256 (conventions 3.9.14): a Dialog.Form submission on a Root with only `open` + `onOpenChange`
-// is a part's close with nobody to ask: performed in the event, told once as a fact.
-describe("Dialog.Form on a controlled Root without openChangeAction (#256)", () => {
-  it("a method='dialog' submit closes in the event; onOpenChange(false, activate, the submitter's value) once", async () => {
+// Conventions 3.9.13: a controlled Root with no `openChangeAction` is read-only.
+describe("Dialog.Form on a controlled Root without openChangeAction", () => {
+  it("a method='dialog' submit does not close the dialog", async () => {
+    silenceErrors();
     const user = setupUser();
-    const fact = vi.fn<ActionFn>();
-    let submitEvent: Event | undefined;
+    const onSubmit = vi.fn();
     render(
       <Harness
-        mode="handler-only"
+        mode="read-only"
         initialOpen
-        fact={fact}
         content={
-          <Dialog.Form onSubmit={(e) => (submitEvent = e.nativeEvent)}>
+          <Dialog.Form onSubmit={onSubmit}>
             <button type="submit" value="ok">
               OK
             </button>
@@ -676,19 +674,12 @@ describe("Dialog.Form on a controlled Root without openChangeAction (#256)", () 
       />,
     );
     await flushTasks(2);
-    expect(popup().open).toBe(true);
     const close = spyClose();
     await user.click(screen.getByRole("button", { name: "OK" }));
-    expect(close).toHaveBeenCalledExactlyOnceWith("ok");
-    expect(popup().open).toBe(false);
-    expectNotPending(trigger());
     await flushTasks(2);
-    expect(fact).toHaveBeenCalledTimes(1);
-    const [next, details] = fact.mock.calls[0]!;
-    expect(next).toBe(false);
-    expect(details).toMatchObject({ reason: "activate", returnValue: "ok" });
-    expect(details.event).toBe(submitEvent);
-    expect(popup().returnValue).toBe("ok");
-    expect(screen.getByTestId("committed")).toHaveTextContent("false");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(popup().open).toBe(true);
+    expectNotPending(trigger());
   });
 });

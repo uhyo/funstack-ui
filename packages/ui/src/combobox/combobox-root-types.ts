@@ -43,7 +43,7 @@ export interface ComboboxInputValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-/** Details passed as the second argument of `Combobox.Root`'s `openChangeAction` and `onOpenChange`. */
+/** Details passed as the second argument of `Combobox.Root`'s `openChangeAction`. */
 export interface ComboboxOpenChangeDetails extends ActionDetails {
   /**
    * `"request"`: asked, before the change. What the action returns is awaited, and
@@ -152,9 +152,9 @@ export interface ComboboxRootBaseProps {
   onInputValueChange?: UrgentChangeHandler<string, ComboboxInputValueChangeDetails>;
 
   /**
-   * Controlled open state. `undefined`: uncontrolled. A controlled Root needs one callback:
-   * `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every change, also
-   * when the browser closes the listbox without asking (development warns when both are missing).
+   * Controlled open state. `undefined`: uncontrolled. A controlled Root needs
+   * `openChangeAction={setOpen}`, which hears every change, also when the browser closes the listbox
+   * without asking (development warns when it is missing).
    */
   open?: boolean;
   /**
@@ -164,25 +164,23 @@ export interface ComboboxRootBaseProps {
    */
   defaultOpen?: boolean;
   /**
-   * Requests: awaited for opens and for the close after an accepted option (or the
-   * Trigger, or Alt+ArrowUp; in multiple mode, the cancel of an open still on its way when a
-   * chip takes focus). A dismissal goes to `onOpenChange`; without
-   * that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the listbox is
-   * closed already. On a controlled Root it stays closed until a returned promise settles, and
-   * `details.reject()` shows it again.
+   * The one callback of `open`.
+   *
+   * **Asked for a request** (`details.kind: "request"`), and awaited: for opens and for the close
+   * after an accepted option (or the Trigger, or Alt+ArrowUp; in multiple mode, the cancel of an
+   * open still on its way when a chip takes focus). A rejection leaves `open` as it was and is
+   * reported to the nearest `ActionErrorProvider`.
+   *
+   * **Told a fact** (`details.kind: "fact"`, always `false`): the listbox was closed without the
+   * library closing it on request (Escape, light dismiss, focus leaving the combobox, another
+   * top-layer element, a foreign invoker, script). Called synchronously in the platform's closing
+   * `beforetoggle` event (the listbox is still shown), outside any Transition, and not awaited:
+   * nothing is pending and no view transition runs. Set your state here
+   * (`openChangeAction={setOpen}`). On a controlled Root the listbox stays closed until a returned
+   * promise settles; `details.reject()`, or a parent that keeps `open={true}`, shows it again. It
+   * may run inside a React commit: do not call `flushSync`.
    */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
-  /**
-   * Facts: the listbox was closed without the library closing it on request (Escape, focus
-   * leaving the input, a click outside, Clear while open, a foreign invoker, script). Always
-   * `false`, except on a controlled Root without `openChangeAction`: it is also told each open a
-   * part asks for. Called synchronously in the closing `beforetoggle` (the listbox still shown),
-   * outside any Transition, and not awaited: nothing is pending.
-   * Controlled: set your state **directly** here (`onOpenChange={setOpen}`); a parent that keeps
-   * `open={true}` gets the listbox re-opened. May return a promise; a rejection or a throw goes
-   * to `reportError`.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
    * Free text is a value: Enter with no active option, or focus leaving with text that is not

@@ -1,6 +1,6 @@
 // #259: a menu that closes, for any cause, closes its open submenus as a fact (design 7, "A menu
 // closes its submenus"; conventions 3.9.16, "Parts of one widget close together"): exactly one
-// `onOpenChange(false, { reason: "dismiss" })` on each submenu Root, whether the submenu's
+// a `"dismiss"` fact on each submenu Root, whether the submenu's
 // `toggle` is heard (the parent's `hidePopover()` hides it) or the close commit already hid the
 // content (`transition` on the root Popup: no event, `details.event` is `undefined`). The menu
 // reopens at its first level. Before #259 the `transition` cells reported nothing, and a
@@ -15,8 +15,9 @@ import { flushFor, settle } from "../__tests__/browser-helpers.js";
 import { Collapsible } from "../collapsible/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Menu } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => screen.queryByTestId(id)?.matches(":popover-open") ?? false;
@@ -25,31 +26,33 @@ interface HarnessOptions {
   readonly keepMounted: boolean;
   readonly transition: boolean;
   readonly controlled: boolean;
-  readonly onSub: OnOpenChange;
-  readonly onSubSub?: OnOpenChange;
+  readonly onSub: OpenChange;
+  readonly onSubSub?: OpenChange;
 }
 
 /** A submenu Root, controlled (adopting every change) or uncontrolled, starting closed. */
 function Sub({
   controlled,
-  onOpenChange,
+  onFact,
   children,
 }: {
   controlled: boolean;
-  onOpenChange: OnOpenChange;
+  onFact: OpenChange;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const props = controlled
     ? {
         open,
-        onOpenChange: (next: boolean, details: { reason: string; event?: Event }) => {
-          onOpenChange(next, details);
-          setOpen(next);
-        },
-        openChangeAction: setOpen,
+        openChangeAction: byKind(
+          setOpen,
+          (next: boolean, details: { reason: string; event?: Event }) => {
+            onFact(next, details);
+            setOpen(next);
+          },
+        ),
       }
-    : { onOpenChange };
+    : { openChangeAction: byKind(undefined, onFact) };
   return <Menu.Root {...props}>{children}</Menu.Root>;
 }
 
@@ -63,7 +66,7 @@ function Harness({ keepMounted, transition, controlled, onSub, onSubSub }: Harne
       <button type="button" data-testid="outside">
         Outside
       </button>
-      <Menu.Root open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+      <Menu.Root open={open} openChangeAction={setOpen}>
         <Menu.Trigger data-testid="trigger">More</Menu.Trigger>
         <Menu.Popup
           data-testid="root"
@@ -71,12 +74,12 @@ function Harness({ keepMounted, transition, controlled, onSub, onSubSub }: Harne
           transition={transition ? "none" : undefined}
         >
           <Menu.Item data-testid="first">Rename</Menu.Item>
-          <Sub controlled={controlled} onOpenChange={onSub}>
+          <Sub controlled={controlled} onFact={onSub}>
             <Menu.SubmenuTrigger data-testid="sub-trigger">Move to</Menu.SubmenuTrigger>
             <Menu.Popup data-testid="sub">
               <Menu.Item data-testid="sub-item">Inbox</Menu.Item>
               {onSubSub !== undefined && (
-                <Sub controlled={controlled} onOpenChange={onSubSub}>
+                <Sub controlled={controlled} onFact={onSubSub}>
                   <Menu.SubmenuTrigger data-testid="sub-sub-trigger">Archive</Menu.SubmenuTrigger>
                   <Menu.Popup data-testid="sub-sub">
                     <Menu.Item data-testid="sub-sub-item">2025</Menu.Item>
@@ -146,7 +149,7 @@ for (const keepMounted of [false, true]) {
       describe(`a root menu closed with its submenu open (${variant}) (#259)`, () => {
         for (const [cause, close] of Object.entries(CAUSES) as [Cause, () => Promise<void>][]) {
           it(`${cause}: one 'dismiss' on the submenu Root; reopened at the first level`, async () => {
-            const onSub = vi.fn<OnOpenChange>();
+            const onSub = vi.fn<OpenChange>();
             render(<Harness {...{ keepMounted, transition, controlled, onSub }} />);
             await openToSubmenu(1);
             await close();
@@ -180,8 +183,8 @@ describe("two levels of submenus: one call each (#259)", () => {
     for (const transition of [false, true]) {
       for (const cause of ["item activation", "open={false}"] as const) {
         it(`${cause}, ${keepMounted ? "keepMounted" : "unmounting"}${transition ? ', transition="none"' : ""}`, async () => {
-          const onSub = vi.fn<OnOpenChange>();
-          const onSubSub = vi.fn<OnOpenChange>();
+          const onSub = vi.fn<OpenChange>();
+          const onSubSub = vi.fn<OpenChange>();
           render(
             <Harness
               keepMounted={keepMounted}
@@ -213,15 +216,15 @@ describe("two levels of submenus: one call each (#259)", () => {
 describe("a menu closes with what is around it, and its submenus with it (#263)", () => {
   for (const transition of [false, true]) {
     it(`a root Menu with a submenu open inside a keepMounted Dialog that closes${transition ? ' (transition="none")' : ""}: one dismissal each, neither back`, async () => {
-      const onRoot = vi.fn<OnOpenChange>();
-      const onSub = vi.fn<OnOpenChange>();
+      const onRoot = vi.fn<OpenChange>();
+      const onSub = vi.fn<OpenChange>();
       const dialog = { setOpen: (_open: boolean) => {} };
       const inner = (
-        <Menu.Root defaultOpen onOpenChange={onRoot}>
+        <Menu.Root defaultOpen openChangeAction={byKind(undefined, onRoot)}>
           <Menu.Trigger data-testid="trigger">More</Menu.Trigger>
           <Menu.Popup data-testid="root">
             <Menu.Item data-testid="first">Rename</Menu.Item>
-            <Menu.Root defaultOpen onOpenChange={onSub}>
+            <Menu.Root defaultOpen openChangeAction={byKind(undefined, onSub)}>
               <Menu.SubmenuTrigger data-testid="sub-trigger">Move to</Menu.SubmenuTrigger>
               <Menu.Popup data-testid="sub">
                 <Menu.Item data-testid="sub-item">Inbox</Menu.Item>
@@ -234,7 +237,7 @@ describe("a menu closes with what is around it, and its submenus with it (#263)"
         const [open, setOpen] = useState(true);
         dialog.setOpen = setOpen;
         return (
-          <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Root open={open} openChangeAction={setOpen}>
             <Dialog.Popup
               data-testid="dialog"
               keepMounted
@@ -271,7 +274,7 @@ describe("a menu closes with what is around it, and its submenus with it (#263)"
 
 describe("a submenu removed after its menu closed with a panel (review of #259, N2; #263)", () => {
   it("a root Menu in a Collapsible that closes: the submenu reported once, at the close; its removal then adds nothing", async () => {
-    const onSub = vi.fn<OnOpenChange>();
+    const onSub = vi.fn<OpenChange>();
     const host = { setShowSub: (_show: boolean) => {}, setPanel: (_open: boolean) => {} };
     function Host() {
       const [showSub, setShowSub] = useState(true);
@@ -287,7 +290,7 @@ describe("a submenu removed after its menu closed with a panel (review of #259, 
               <Menu.Popup data-testid="root">
                 <Menu.Item>Rename</Menu.Item>
                 {showSub && (
-                  <Menu.Root defaultOpen onOpenChange={onSub}>
+                  <Menu.Root defaultOpen openChangeAction={byKind(undefined, onSub)}>
                     <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
                     <Menu.Popup data-testid="sub">
                       <Menu.Item>Inbox</Menu.Item>

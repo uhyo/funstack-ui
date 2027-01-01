@@ -80,7 +80,7 @@ function Layout() {
   const [log, setLog] = useState<readonly string[]>([]);
   const note = (line: string) => setLog((lines) => [...lines.slice(-5), line]);
   const describe = (next: boolean, details: NavigationMenuOpenChangeDetails) =>
-    `${next ? "open" : "close"} (${details.reason})`;
+    `${next ? "open" : "close"} (${details.kind}, ${details.reason})`;
 
   return (
     <>
@@ -106,7 +106,6 @@ function Layout() {
           {/* Library mode: the content loads on the first open, the Trigger is data-pending. */}
           <NavigationMenu.Item
             openChangeAction={(next, details) => note(`Recent: ${describe(next, details)}`)}
-            onOpenChange={(next, details) => note(`Recent: ${describe(next, details)}, a fact`)}
           >
             <NavigationMenu.Trigger className="nm-trigger">Recent</NavigationMenu.Trigger>
             <NavigationMenu.Popup className="nm-panel" transition="nm-panel">
@@ -116,7 +115,6 @@ function Layout() {
           {/* Library mode without a view transition. */}
           <NavigationMenu.Item
             openChangeAction={(next, details) => note(`Docs: ${describe(next, details)}`)}
-            onOpenChange={(next, details) => note(`Docs: ${describe(next, details)}, a fact`)}
           >
             <NavigationMenu.Trigger className="nm-trigger">Docs</NavigationMenu.Trigger>
             <NavigationMenu.Popup className="nm-panel">

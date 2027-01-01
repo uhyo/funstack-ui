@@ -1,29 +1,11 @@
 import { startTransition, use, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
-import type { DialogOpenChangeDetails } from "@funstack/ui/dialog";
 import { sleep } from "./shared/fake-backend.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
 import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import "./dialog-demo.css";
-
-function logChange(label: string) {
-  return (open: boolean, { reason, returnValue }: DialogOpenChangeDetails) => {
-    console.log(
-      `[${label}] openChangeAction open=${open} reason=${reason} returnValue=${JSON.stringify(returnValue)}`,
-    );
-  };
-}
-
-/** A fact (a dismissal): `onOpenChange`, called synchronously and not awaited. */
-function logFact(label: string) {
-  return (open: boolean, { reason, returnValue }: DialogOpenChangeDetails) => {
-    console.log(
-      `[${label}] onOpenChange open=${open} reason=${reason} returnValue=${JSON.stringify(returnValue)}`,
-    );
-  };
-}
 
 /* 1. JS-free ------------------------------------------------------------------------------ */
 
@@ -96,11 +78,7 @@ function OrderRow({ id }: { id: string }) {
   return (
     <li className="dlg-row">
       <span>Order #{id}</span>
-      <Dialog.Root
-        defaultOpen={false}
-        openChangeAction={logChange(`order ${id}`)}
-        onOpenChange={logFact(`order ${id}`)}
-      >
+      <Dialog.Root defaultOpen={false}>
         <Dialog.Trigger className="dlg-btn">
           {({ pending }) => (pending ? <Spinner className="dlg-spinner" /> : "Details")}
         </Dialog.Trigger>
@@ -168,11 +146,7 @@ function FormDemo() {
         "fail" to see a rejected save: the dialog stays open with the typed name and shows the
         message. Current name: <strong>{name}</strong>
       </p>
-      <Dialog.Root
-        defaultOpen={false}
-        openChangeAction={logChange("profile dialog")}
-        onOpenChange={logFact("profile dialog")}
-      >
+      <Dialog.Root defaultOpen={false}>
         <Dialog.Trigger className="dlg-btn">Edit profile</Dialog.Trigger>
         <Dialog.Popup className="dlg" initialFocus="[name=name]">
           <Dialog.Title>Edit profile</Dialog.Title>
@@ -246,15 +220,8 @@ function DismissDemo() {
         key={modal ? "modal" : "non-modal"}
         defaultOpen={false}
         modal={modal}
-        openChangeAction={(open, { reason, returnValue }) => {
-          if (!open)
-            startTransition(() =>
-              setLast(`openChangeAction reason=${reason} returnValue="${returnValue}"`),
-            );
-        }}
-        onOpenChange={(_open, { reason, returnValue }) => {
-          // A fact: urgent, not awaited.
-          setLast(`onOpenChange reason=${reason} returnValue="${returnValue}"`);
+        openChangeAction={(open, { kind, reason, returnValue }) => {
+          if (!open) setLast(`${kind}, reason=${reason} returnValue="${returnValue}"`);
         }}
       >
         <Dialog.Trigger className="dlg-btn">
@@ -308,15 +275,11 @@ function NestedDemo() {
       </p>
       <Dialog.Root
         open={open}
-        openChangeAction={(next, details) => {
-          logChange("editor")(next, details);
+        openChangeAction={(next, { kind, returnValue }) => {
           setOpen(next);
-          if (!next) setLast(`closed: returnValue="${details.returnValue}"`);
-        }}
-        onOpenChange={(next, details) => {
-          logFact("editor")(next, details);
-          setOpen(next);
-          setLast(`dismissed: returnValue="${details.returnValue}"`);
+          if (!next) {
+            setLast(`${kind === "fact" ? "dismissed" : "closed"}: returnValue="${returnValue}"`);
+          }
         }}
       >
         <Dialog.Trigger className="dlg-btn">Open editor</Dialog.Trigger>
@@ -373,10 +336,10 @@ function TransitionDemo() {
         <code>transition</code> on the Popup: the opening commit and every close a part asks for
         (Close, the <code>method="dialog"</code> OK button, the controlled close below) run in a
         view transition, so the exit animates in Firefox too. Escape and a click outside are
-        dismissals, facts: the browser closes them with the CSS exit and <code>onOpenChange</code>{" "}
-        is called at once (not <code>openChangeAction</code>). With "refuse" on, the controlled
-        parent keeps <code>open</code> for a part's close (snap-back, a real veto); a refused
-        dismissal re-opens.
+        dismissals, facts: the browser closes them with the CSS exit and{" "}
+        <code>openChangeAction</code> is told at once (<code>kind: "fact"</code>). With "refuse" on,
+        the controlled parent keeps <code>open</code> for a part's close (snap-back, a real veto); a
+        refused dismissal re-opens.
       </p>
       <fieldset className="dlg-flags">
         <legend>Options</legend>
@@ -394,20 +357,17 @@ function TransitionDemo() {
       </p>
       <Dialog.Root
         open={open}
-        openChangeAction={async (next, details) => {
-          logChange("transition")(next, details);
-          const { reason, returnValue } = details;
-          if (slow) await sleep(800);
-          startTransition(() => {
-            setLast(`open=${next} reason=${reason} returnValue=${JSON.stringify(returnValue)}`);
+        openChangeAction={async (next, { kind, reason, returnValue }) => {
+          const apply = () => {
+            setLast(
+              `${kind}: open=${next} reason=${reason} returnValue=${JSON.stringify(returnValue)}`,
+            );
             if (next || !refuse) setOpen(next);
-          });
-        }}
-        onOpenChange={(next, details) => {
-          // A fact: set state directly (urgent), never after an await.
-          logFact("transition")(next, details);
-          setLast(`onOpenChange reason=${details.reason}`);
-          if (!refuse) setOpen(next);
+          };
+          // A fact: set the state in the event, never after an await.
+          if (kind === "fact") return apply();
+          if (slow) await sleep(800);
+          startTransition(apply);
         }}
       >
         <Dialog.Trigger className="dlg-btn">
@@ -450,7 +410,7 @@ function TransitionDemo() {
 
 export function DialogDemo() {
   return (
-    <Demo title="Dialog">
+    <Demo title="Dialog" eventLog>
       <p>
         Built on <code>&lt;dialog&gt;</code> and Invoker Commands. The stylesheet carries the
         documented recipes: enter/exit animation with <code>@starting-style</code> and{" "}
