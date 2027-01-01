@@ -28743,6 +28743,41 @@ every year with four digits: a slip that makes `2047` into `0247` is far more co
   its day was edited.
 - Written down: what the blur shows when a controlled parent did not adopt the day of a submission.
 
+## A `<label>` around a component with a popup (2027-01-01, #361, #358)
+
+New: `overlay-open-state.md` 3.9.2.5; `combobox.md` 8 and `multi-select.md` B.4 refer to it. Found by the reviewer of #358 for
+Popover. Measured in Chromium before the change: a click on text closed a Popover and a NavigationMenu panel in both modes,
+and a press on the backdrop of a modal JS-free Dialog with `lightDismiss` closed it and opened it again. A Drawer and a
+library Dialog were right. A HoverCard's Trigger is a link, which no label forwards to. The check in the Combobox's and
+MultiSelect's own click handlers (#358) is replaced by one helper for all popups. Cancelling the first click instead would
+also keep the focus where it is, but would show the app's handlers a cancelled click and depends on what counts as interactive.
+
+## A refused tab and nothing on screen to report (2027-01-01)
+
+`tabs.md` 5.5 point 5, from the review of #350; the rule is agreed with arch-329. With `details.reject()` in an inner or a middle
+Tabs, the outer tab had already changed: Save was hidden, the focus was on `<body>` (taken for a move by the user) and
+nothing was spoken. With Save on screen the focus stayed, and nothing was spoken either, also for a single Tabs. Measured in
+Chromium; the rows run in all engines. Rejected: a visible message of the library, and rolling back the outer tab, whose
+change may be saved.
+
+## The docs advise the Label part over a `<label>` around the component (2027-01-01, #361)
+
+`overlay-open-state.md` 3.9.2.5, asked for by arch-329 in the review of that section. The Combobox and MultiSelect pages say it
+at their Label part.
+
+## A `<label>` whose control is another part of the Combobox (2027-01-01, #361)
+
+`overlay-open-state.md` 3.9.2.5. Found by rev-329-2, measured in Chromium and Firefox: with `Combobox.Clear` before the Input inside
+the `<label>`, `valueChangeAction` was called with the option and then with `null`. The parts tell the helper that they belong to the
+popup (`belongsToPopup`).
+
+## A refusal in the event itself, and after a server error (2027-01-01)
+
+`tabs.md` 5.5 point 5 and `field-form.md` 3.5. Found by rev-329-2: the Root noticed a refusal only after a commit with the
+optimistic value, which a synchronous `details.reject()` never has. The request now has a number that is committed with it. For a
+server error the focus was not lost in any measured case, as the inner Root is asked before the outer one, but nothing was
+announced: the same answer as for a refused submission, with the server's message.
+
 ## 2027-01-01: a form the user edited since the submission is not reset (#363)
 
 Design only, not built. Changed: `components/field-form.md` (decision 8, 3.2), `components/dialog.md` 8.1, `conventions.md` 2.3,

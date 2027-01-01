@@ -8,6 +8,7 @@ import type {
   ReactNode,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { belongsToPopup } from "../internal/overlay/label-click.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import {
   nonInvokerMessage,
@@ -144,17 +145,19 @@ export function ComboboxTrigger({
   // light dismiss exempts a press on an invoker of the open popover. Written here, not rendered,
   // so the server HTML has no `popovertarget` and a click before hydration opens nothing. A flip
   // of `invoker` re-runs the ref, which adds or removes the attribute.
+  const { triggerRef } = popover;
   const ref = useCallback(
     (element: HTMLElement) => {
       checkName?.(element);
       checkElement?.(element);
+      belongsToPopup(element, triggerRef);
       if (element.tagName !== "BUTTON" || !invoker) return () => {};
       element.setAttribute("popovertarget", popupId);
       return () => {
         element.removeAttribute("popovertarget");
       };
     },
-    [checkName, checkElement, popupId, invoker],
+    [checkName, checkElement, popupId, invoker, triggerRef],
   );
 
   const state: ComboboxTriggerState = {

@@ -41,7 +41,9 @@ import { useElementCheck } from "../internal/use-element-check.js";
 import { useLatest } from "../internal/use-latest.js";
 import { resolveStateValue, useRender } from "../internal/use-render.js";
 import { isRendered } from "../internal/is-rendered.js";
+import { announceHidden, placeAfterRefusal } from "../internal/form/refused-reveal.js";
 import { claimReveal } from "../internal/reveal.js";
+import type { RevealAnswer } from "../internal/reveal.js";
 import { hasFormError, normaliseErrorValue } from "../internal/form/validity.js";
 import type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
 
@@ -881,13 +883,23 @@ export function FormRoot(props: FormRootProps) {
       // Hidden content comes on screen first (tabs.md 5.5). If it does not, the first error that
       // is on screen gets the focus, unless the user has moved it meanwhile. A control that nothing
       // will show (`type="hidden"`, the app's own CSS) is passed over.
-      const answered = (revealed: boolean): void => {
-        if (submission.current !== settled || !form.isConnected) return;
-        if (revealed || form.ownerDocument.activeElement === focused) focusFirst();
-      };
+      const answer =
+        (control: Element): RevealAnswer =>
+        (revealed, tab = null) => {
+          if (submission.current !== settled || !form.isConnected) return;
+          if (revealed) return focusFirst();
+          const place = placeAfterRefusal(form.ownerDocument, focused, tab);
+          if (place === null) return;
+          const fieldsShown = shownErrors(fields.current);
+          if (fieldsShown.some(({ target }) => isRendered(target))) return focusFirst();
+          const messages =
+            fieldsShown.find(({ target }) => target === control)?.field.serverMessages() ??
+            normaliseErrorValue(errors?.[(control as HTMLInputElement).name]);
+          announceHidden(control, messages.join(" "), place, formMessages);
+        };
       for (const control of controls) {
         if (isRendered(control)) break;
-        if (claimReveal(control, answered)) return;
+        if (claimReveal(control, answer(control))) return;
       }
       focusFirst();
       return;

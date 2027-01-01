@@ -486,6 +486,24 @@ A consumer's cancelable opening `beforetoggle` listener on the Dialog Popup that
 undo that: a dialog whose open is cancelled by a listener is outside what the Root's state
 describes already.
 
+#### 3.9.2.5 A click in the popup that a `<label>` forwards to the Trigger
+
+A `<label>` around a whole component is also around its popup, and the browser forwards a click on text in it
+to the label's control. If that is the component's Trigger (the Input of a Combobox) or another control of it (a
+`Combobox.Clear`, `Combobox.Trigger` or `Combobox.ChipRemove` before the Input), the user has not clicked it: **the forwarded click is stopped**, in both modes, before the browser acts on it and before any
+listener of the Trigger hears it. Otherwise it would close a Popover, a NavigationMenu panel or a MultiSelect
+listbox, clear the value of a Combobox that was just picked, and open a Combobox or a JS-free Dialog again that the same press has just closed.
+
+- One helper, `stopLabelClicks` (`internal/overlay/label-click.ts`), attached with the popup element by the shared popup
+  hook and by the Dialog Popup. It listens on the window for the next click in the task, on the Trigger, after the listeners
+  of the first one: a script's `trigger.click()` comes during it and works. The first click is not
+  cancelled, as the content may need it.
+- The focus still moves to the Trigger, as the label does that too. A Menu in a `<label>` therefore closes at a click
+  on a group's name (focus leaves it). Before hydration the browser forwards the click.
+- The docs advise against a `<label>` around a whole component with a popup, and name its Label part: this rule repairs the
+  click, not the focus.
+- A label's control that is not the component's (a checkbox of the app before the component) gets its click: that is the platform's.
+
 ### 3.9.3 Uncontrolled: what a fact does
 
 In the listener of the fact's event (3.9.2.1), in this order, in one batch:

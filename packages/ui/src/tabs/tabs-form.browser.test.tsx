@@ -23,6 +23,7 @@ import {
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Combobox } from "../combobox/index.js";
+import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import type { FormErrors } from "../form/index.js";
@@ -103,6 +104,24 @@ function CodeField() {
       <Field.Error data-testid="code-error" />
     </Field.Root>
   );
+}
+
+/** What is announced, and on which element. */
+function spyAnnouncements() {
+  const notify = vi.fn<(message: string, on: Element) => void>();
+  const proto = Element.prototype as { ariaNotify?: (message: string) => void };
+  const own = Object.getOwnPropertyDescriptor(proto, "ariaNotify");
+  Object.defineProperty(proto, "ariaNotify", {
+    configurable: true,
+    value(this: Element, message: string) {
+      notify(message, this);
+    },
+  });
+  onCleanup(() => {
+    if (own) Object.defineProperty(proto, "ariaNotify", own);
+    else delete proto.ariaNotify;
+  });
+  return notify;
 }
 
 // Firefox keeps the bubble of a native report over the next row's page, where it swallows a click,
@@ -303,14 +322,7 @@ describe("a submission from another tab", () => {
     "nested Tabs, %s: the field is reported once, so the focus moves and nothing is spoken",
     async (how) => {
       leaveActEnvironment();
-      const proto = Element.prototype as { ariaNotify?: (message: string) => void };
-      const own = Object.getOwnPropertyDescriptor(proto, "ariaNotify");
-      const notify = vi.fn();
-      Object.defineProperty(proto, "ariaNotify", { configurable: true, value: notify });
-      onCleanup(() => {
-        if (own) Object.defineProperty(proto, "ariaNotify", own);
-        else delete proto.ariaNotify;
-      });
+      const notify = spyAnnouncements();
       const code = (
         <Field.Root name="code" required>
           <Field.Control data-testid="code" />
@@ -331,6 +343,198 @@ describe("a submission from another tab", () => {
       expect(notify).not.toHaveBeenCalled();
     },
   );
+
+  describe("a refused tab and no invalid control on screen: the field is named and announced", () => {
+    let answer: Promise<unknown>;
+    beforeEach(() => void (answer = sleep(20)));
+    const refuse: TabsRootProps["valueChangeAction"] = async (_next, details) => {
+      await answer;
+      details.reject();
+    };
+    type Refusal = Partial<TabsRootProps>;
+    const REFUSALS: [string, () => Refusal][] = [
+      ["details.reject() after a while", () => ({ valueChangeAction: refuse })],
+      [
+        "details.reject() at once",
+        () => ({ valueChangeAction: (_next, details) => details.reject() }),
+      ],
+      [
+        "a throw",
+        () => ({
+          valueChangeAction: () => {
+            throw new Error("no");
+          },
+        }),
+      ],
+      ["a parent that keeps its value", () => ({ value: null, valueChangeAction: () => {} })],
+    ];
+    const code = (
+      <Field.Root name="code" required>
+        <Field.Label>Code</Field.Label>
+        <Field.Control data-testid="code" />
+        <Field.Error />
+      </Field.Root>
+    );
+    /** Tabs A > B > C around the field; Save is in the first panel of the outermost, or outside. */
+    function setup(
+      refusing: string,
+      saveInside: boolean,
+      field: ReactNode = code,
+      refusal: Refusal = { valueChangeAction: refuse },
+    ) {
+      const level = (name: string, first: ReactNode, second: ReactNode) => (
+        <Sections
+          keepMounted
+          {...(name === refusing && {
+            ...refusal,
+            ...(refusal.value === null && { value: `${name}1` }),
+          })}
+          panels={{ [`${name}1`]: first, [`${name}2`]: second }}
+        />
+      );
+      const notify = spyAnnouncements();
+      const advice = vi.spyOn(console, "warn").mockImplementation(() => {});
+      onCleanup(() => advice.mockRestore());
+      leaveActEnvironment();
+      render(
+        <Around>
+          {level("A", saveInside ? save : "a", level("B", "b", level("C", "c", field)))}
+          {!saveInside && save}
+        </Around>,
+      );
+      return { notify, advice };
+    }
+    const message = () => `Code: ${byId("code").validationMessage}`;
+
+    it.each(["B", "C"])("the Tabs %s: the focus that Save lost goes to its tab", async (name) => {
+      const { notify, advice } = setup(name, true);
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(tab(`${name}1`)));
+      await quietPeriod(100, "the focus moves on, or the message is spoken again");
+      expect(document.activeElement).toBe(tab(`${name}1`));
+      expect(selected("A2")).toBe(true);
+      expect(notify.mock.calls).toEqual([[message(), tab(`${name}1`)]]);
+      expect(advice.mock.calls).toEqual([
+        [expect.stringContaining("a submission was refused because of a field in a hidden Panel")],
+      ]);
+    });
+
+    describe.each(REFUSALS)("%s", (_how, refusal) => {
+      it.each([
+        ["A", false],
+        ["B", true],
+        ["C", true],
+        ["C", false],
+      ])("the Tabs %s, Save inside: %s", async (name, inside) => {
+        vi.spyOn(globalThis, "reportError").mockImplementation(() => {});
+        const { notify, advice } = setup(name, inside, code, refusal());
+        const button = screen.getByRole("button", { name: "Save" });
+        button.focus();
+        await user.keyboard("{Enter}");
+        await expect.poll(() => notify.mock.calls.length).toBe(1);
+        await quietPeriod(100, "the message is spoken again");
+        const place = inside ? tab(`${name}1`) : button;
+        expect(document.activeElement).toBe(place);
+        expect(notify.mock.calls).toEqual([[message(), place]]);
+        // A throw without an ActionErrorProvider has an advice of its own.
+        const given = advice.mock.calls.filter(([text]) => String(text).includes("hidden Panel"));
+        expect(given).toHaveLength(1);
+      });
+    });
+
+    it("nothing is left of a refusal: opening the tab later does not move the focus", async () => {
+      let refusing = true;
+      const { notify } = setup("A", false, code, {
+        valueChangeAction: (_next, details) => {
+          if (refusing) details.reject();
+        },
+      });
+      screen.getByRole("button", { name: "Save" }).focus();
+      await user.keyboard("{Enter}");
+      await expect.poll(() => notify.mock.calls.length).toBe(1);
+      refusing = false;
+      for (const name of ["A2", "B2", "C2"]) await user.click(tab(name));
+      await settle(() => expect(byId("code").checkVisibility()).toBe(true));
+      await quietPeriod(100, "the focus jumps into the field");
+      expect(document.activeElement).toBe(tab("C2"));
+    });
+
+    it.each(["A", "B", "C"])("the Tabs %s, Save on screen: it keeps the focus", async (name) => {
+      const { notify, advice } = setup(name, false);
+      const button = screen.getByRole("button", { name: "Save" });
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        button.focus();
+        await user.keyboard("{Enter}");
+        await expect.poll(() => notify.mock.calls.length).toBe(attempt);
+        await quietPeriod(100, "the message is spoken again");
+        expect(document.activeElement).toBe(button);
+        expect(notify.mock.calls).toEqual(Array(attempt).fill([message(), button]));
+      }
+      expect(advice).toHaveBeenCalledTimes(1);
+    });
+
+    it("in a Dialog", async () => {
+      const notify = spyAnnouncements();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      leaveActEnvironment();
+      render(
+        <Dialog.Root defaultOpen>
+          <Dialog.Popup aria-label="Profile">
+            <Around>
+              <Sections
+                keepMounted
+                panels={{
+                  A1: save,
+                  A2: (
+                    <Sections
+                      keepMounted
+                      valueChangeAction={(_next, details) => details.reject()}
+                      panels={{ B1: <p>b</p>, B2: code }}
+                    />
+                  ),
+                }}
+              />
+            </Around>
+          </Dialog.Popup>
+        </Dialog.Root>,
+      );
+      await submit();
+      await settle(() => expect(document.activeElement).toBe(tab("B1")));
+      await quietPeriod(100, "the message is spoken again");
+      expect(notify.mock.calls).toEqual([[message(), tab("B1")]]);
+    });
+
+    it("the user has moved the focus meanwhile: nothing", async () => {
+      const pending = deferred();
+      answer = pending.promise;
+      const { notify } = setup("C", true);
+      await submit();
+      await settle(() => expect(selected("B2")).toBe(true));
+      tab("A2").focus();
+      pending.resolve();
+      await quietPeriod(150, "the focus moves, or the message is spoken");
+      expect(document.activeElement).toBe(tab("A2"));
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "its <label>",
+        <label key="1">
+          Name <input data-testid="code" required />
+        </label>,
+        "Name: ",
+      ],
+      ["its aria-label", <input key="2" aria-label="Nick" data-testid="code" required />, "Nick: "],
+      ["no name", <input key="3" data-testid="code" required />, ""],
+    ])("without a Field: %s", async (_name, field, before) => {
+      const { notify } = setup("A", false, field);
+      screen.getByRole("button", { name: "Save" }).focus();
+      await user.keyboard("{Enter}");
+      await expect.poll(() => notify.mock.calls.length).toBe(1);
+      expect(notify.mock.calls[0]![0]).toBe(before + byId("code").validationMessage);
+    });
+  });
 
   it("nested Tabs, the outer tab is refused: what is on screen gets the focus", async () => {
     render(
@@ -650,6 +854,74 @@ describe("server errors", () => {
     for (const name of ["A2", "A1", "B"]) await go(name);
     await submit();
     await settle(() => expect(document.activeElement).toBe(byId("a2")));
+  });
+
+  describe("a refused tab and no error on screen: the field is named and its error announced", () => {
+    const refuse: TabsRootProps["valueChangeAction"] = (_next, details) => {
+      if (details.reason === "platform") details.reject();
+    };
+    const byActivity = (name: string) => <input name={name} aria-label="Nick" defaultValue="n" />;
+    it.each([
+      ["a Field", field("code"), "code: Taken"],
+      ["a control without a Field", byActivity("code"), "Nick: Taken"],
+    ])(
+      "%s, the inner Tabs refuses: the outer one stays, and Save keeps the focus",
+      async (_what, control, said) => {
+        const notify = spyAnnouncements();
+        const advice = vi.spyOn(console, "warn").mockImplementation(() => {});
+        onCleanup(() => advice.mockRestore());
+        leaveActEnvironment();
+        render(
+          <Server answers={[{ code: "Taken" }]}>
+            <Sections
+              keepMounted
+              panels={{
+                A1: save,
+                A2: (
+                  <Sections
+                    keepMounted
+                    valueChangeAction={refuse}
+                    panels={{ B1: <p>b</p>, B2: control }}
+                  />
+                ),
+              }}
+            />
+          </Server>,
+        );
+        const button = screen.getByRole("button", { name: "Save" });
+        button.focus();
+        await user.keyboard("{Enter}");
+        await expect.poll(() => notify.mock.calls.length).toBe(1);
+        await quietPeriod(100, "the message is spoken again");
+        expect(notify.mock.calls).toEqual([[said, button]]);
+        expect(document.activeElement).toBe(button);
+        expect(selected("A1")).toBe(true);
+        expect(advice).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("Save on screen keeps the focus", async () => {
+      const notify = spyAnnouncements();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      leaveActEnvironment();
+      render(
+        <Server answers={[{ code: "Taken" }]}>
+          <Sections
+            keepMounted
+            valueChangeAction={refuse}
+            panels={{ A1: <p>a</p>, A2: field("code") }}
+          />
+          {save}
+        </Server>,
+      );
+      const button = screen.getByRole("button", { name: "Save" });
+      button.focus();
+      await user.keyboard("{Enter}");
+      await expect.poll(() => notify.mock.calls.length).toBe(1);
+      await quietPeriod(100, "the focus moves");
+      expect(notify.mock.calls).toEqual([["code: Taken", button]]);
+      expect(document.activeElement).toBe(button);
+    });
   });
 
   it("the error of a Field in the shown panel of a hidden Tabs goes on blocking", async () => {

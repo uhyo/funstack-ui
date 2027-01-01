@@ -24,6 +24,7 @@ import { noteClosing, noteOpening } from "./running-hides.js";
 import { registerPopoverPart } from "./dialog-show-hides.js";
 import { endTransitionOnPress } from "./press-during-transition.js";
 import { cancelRepeatsAcross } from "./held-key.js";
+import { stopLabelClicks } from "./label-click.js";
 import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
 import { notePopupOf } from "./trigger-popup.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
@@ -737,6 +738,7 @@ export function usePopoverPopup(
       const unregister = registerPopoverPart(element, shown.source);
       const unlistenPress = endTransitionOnPress(element);
       const unlistenHeldKey = cancelRepeatsAcross(element);
+      const unlistenLabel = stopLabelClicks(element, triggerRef);
       // A pre-hydration open is shown from the first commit; a popup removed while open fires no
       // `toggle`, so the detach clears the mirror.
       if (isLibrary) setShown(isPopoverOpen(element));
@@ -762,6 +764,7 @@ export function usePopoverPopup(
         unregister();
         unlistenPress();
         unlistenHeldKey();
+        unlistenLabel();
         stopDisplayCheck?.();
         stopListeningWhileShown();
         if (isLibrary) setShown(false);
