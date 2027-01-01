@@ -1,5 +1,13 @@
 "use client";
-import { createContext, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormStatus } from "react-dom";
@@ -46,7 +54,9 @@ export interface FormPendingProviderProps {
   /** React runs a submission (a `formAction` submitter, a replay): its form status counts. */
   readonly reacts: boolean;
   readonly onStatusChange: (pending: boolean, data: FormData | null) => void;
-  /** The pending has ended, and what the submission brought is on screen. */
+  /** In the commit that ends the pending, before any code of the app can submit again. */
+  readonly onEnd: () => void;
+  /** After that commit, maybe some milliseconds: what the submission brought is on screen. */
   readonly onSettled: () => void;
   readonly children: ReactNode;
 }
@@ -60,12 +70,18 @@ export function FormPendingProvider({
   own,
   reacts,
   onStatusChange,
+  onEnd,
   onSettled,
   children,
 }: FormPendingProviderProps) {
   const status = useFormStatus();
   const pending = own || (reacts && status.pending);
   const { data } = status;
+  const wasPending = useRef(false);
+  useInsertionEffect(() => {
+    if (wasPending.current && !pending) onEnd();
+    wasPending.current = pending;
+  }, [pending, onEnd]);
   usePendingEdge(status.pending, (next) => onStatusChange(next, data));
   usePendingEdge(pending, (next) => {
     if (!next) onSettled();

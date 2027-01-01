@@ -338,7 +338,7 @@ function DialogFormSettle({
   // Boundary, so its end is never seen.
   usePendingEdge(useFormPending() && watches, (pending) => {
     onPendingChange(pending);
-    if (!pending) onSettled(clean);
+    if (!pending) onSettled(clean && form?.isSuperseded() !== true);
   });
   return null;
 }

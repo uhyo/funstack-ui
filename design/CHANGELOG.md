@@ -29021,3 +29021,21 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
   whose Combobox has no `name` from its reset.
 - **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
   (`field-form.md` 2.4.1) has rows for DateField and Select.
+
+## 2027-01-02: a submit between the end of the pending and the settle effect (#369)
+
+Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the same in beta.30.
+
+- **The settle effect read the newest submission**, and a submit after the commit that ended the pending was already the newest. It was
+  taken for the success of the one before: the form was reset while the second save ran, whose error then had no text to show at, and a dialog
+  closed for it. Reproduced in Chromium and Firefox with a `MutationObserver` on `data-pending`, also with no other action pending.
+- **The commit notes what it ends** (an insertion effect, before any layout effect of the app), and the effects compare.
+- **The same data in that moment is a duplicate** when the form is about to be reset or closed: it was sent twice. Code that submits
+  the same data again at the end of each submission, from an effect, needs `autoReset={false}`.
+- Not chosen: the settle as a layout effect. There would be no gap, but the reset and the focus would run before the effects of the app.
+- Rows: `form-settle-gap.test.tsx` (the submit comes from a layout effect, so always in the gap), `form-success-commit.browser.test.tsx`.
+
+## 2027-01-02: #363, a success while the dialog is closing
+
+Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
+`keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
