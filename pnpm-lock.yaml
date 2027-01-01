@@ -75,6 +75,9 @@ importers:
       mdast-util-to-markdown:
         specifier: ^2.2.5
         version: 2.2.5
+      playwright:
+        specifier: ~1.66.0
+        version: 1.66.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
