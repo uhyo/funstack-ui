@@ -12,6 +12,7 @@ import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
 import { Calendar } from "../calendar/index.js";
 import { DateField } from "../date-field/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Grid } from "../grid/index.js";
 import type { GridSort } from "../grid/index.js";
@@ -75,6 +76,8 @@ const type = (text: string) => (): void => {
   fireEvent.input(input);
   fireEvent.keyDown(input, { key: "Enter" });
 };
+const day = (n: string) => (): void =>
+  void fireEvent.click(screen.getByRole("cell", { name: new RegExp(` ${n}, `) }));
 const slide = (value: string) => (): void => {
   const input = part().querySelector("input")!;
   setNativeValue(input, value);
@@ -440,6 +443,29 @@ const controls: readonly Control[] = [
           press: type("01/15/2027"),
           pressOther: type("01/20/2027"),
           keepsText: true,
+        } satisfies Control,
+        {
+          name: "DatePicker, a pick",
+          initial: "2027-01-10",
+          ui: (value, action) => (
+            <DatePicker.Root
+              locale="en-US"
+              defaultOpen
+              closeOnPick={false}
+              {...value}
+              valueChangeAction={action}
+            >
+              <DatePicker.Input data-testid="part" aria-label="N" />
+              <DatePicker.Popup aria-label="N">
+                <DatePicker.Calendar>
+                  <Calendar.Heading />
+                  <Calendar.Grid />
+                </DatePicker.Calendar>
+              </DatePicker.Popup>
+            </DatePicker.Root>
+          ),
+          press: day("15"),
+          pressOther: day("20"),
         } satisfies Control,
       ]
     : []),

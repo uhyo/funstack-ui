@@ -179,8 +179,10 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
 - `latestInFlight()` is the base of the residual paths (3.8 rule 1, `intendedValue`);
   `adopt(next)` takes a browser default without a dispatch (uncontrolled Select, 3.8).
 - **Every dispatch writes.** An invalid typed draft is not dispatched at all (conventions
-  3.3.1): TextField, NumberField and DateField keep it and mark it unsaved themselves, in the event.
+  3.3.1): TextField, NumberField and DateField (and DatePicker, through its hook) keep it and mark it unsaved themselves, in the event.
   `onReject` (any dispatch) runs when the action rejects, before the error is reported.
+- `dispatch(next, details, { keepDraft: "when-asked" })`: `details.keepDraft` exists, but a throw or a rejection is
+  rolled back as without the opt-in (the pick of a DatePicker, whose day is no typed text).
 - `dispatch(next, details, { keepDraft: true, onReject })` (conventions 2.4.2, #300):
   the action's `details` gets `keepDraft`, a third virtual property next to `event` and
   `reject`, served only with the opt-in, so every other action's `details.keepDraft` is

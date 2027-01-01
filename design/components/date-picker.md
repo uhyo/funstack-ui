@@ -123,10 +123,16 @@ took its entry day first, so the focus was on the saved day while the typed one 
 - A commit that is refused (not a date, outside `min` / `max`) opens all the same, on the saved day. The text and its
   error stay.
 - A press that moved the focus to the Trigger has committed by its blur. Nothing is requested twice.
+- A draft that the action has refused is not requested again by an opening, as it is not by a blur. Enter asks again.
 
 **A pick ends any draft, with its error**: the input shows the picked day. So does a pick of the day that is the
 value, without a request. If the save of the pick fails, the input shows the saved day and not the old
 text, which the user replaced by the pick.
+
+- **`details.keepDraft(message?)`** on a pick keeps the picked day in the input as an unsaved text, with the message as the Field's error:
+  the action asked for it. A throw and a rejection do not.
+- **A picked day that a Field's `validate` refuses** is not requested. It stays in the input as an unsaved text with its
+  error, as a typed one does (3.3.1).
 
 ## 3. Focus, keys, ARIA
 
@@ -199,5 +205,4 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 - Real Safari: a Trigger that takes no focus by mouse was only simulated.
 - Alt+ArrowDown in the input on macOS (Option+Down moves the caret to the end of a field
   there).
-- A controlled `open`, and a month that is still loading when the popup opens.
 - A screen reader: the Trigger's name, the dialog's name, the day that takes focus.

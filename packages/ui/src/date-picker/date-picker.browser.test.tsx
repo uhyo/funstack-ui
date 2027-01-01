@@ -1,0 +1,298 @@
+// DatePicker rows that need a real engine (design/components/date-picker.md 2.1, 2.2, 3): where focus goes
+// at the opening and at each kind of close, by mouse and by keys; that a slow save holds neither; the
+// anchor; a popup of the browser before hydration; a real submission.
+import { act, render, screen } from "@testing-library/react";
+import { use, useState } from "react";
+import type { ReactNode } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { mouse } from "../__tests__/browser-commands.js";
+import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
+import { user } from "../__tests__/browser-user.js";
+import { Calendar } from "../calendar/index.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
+import { DatePicker } from "./index.js";
+import type { DatePickerRootProps } from "./index.js";
+
+const SAVE = 700;
+const q = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.querySelector<T>(`[data-testid="${id}"]`)!;
+const input = () => q<HTMLInputElement>("input");
+const isOpen = () => q("popup")?.matches(":popover-open") ?? false;
+const at = () => {
+  const active = document.activeElement!;
+  return active.getAttribute("data-testid") ?? active.getAttribute("aria-label") ?? active.tagName;
+};
+
+function Picker({
+  children,
+  keepsFocus = false,
+  ...props
+}: Omit<DatePickerRootProps, "children"> & {
+  readonly children?: ReactNode;
+  /** As Safari on a Mac: a press on the button moves no focus. */
+  readonly keepsFocus?: boolean;
+}) {
+  return (
+    <DatePicker.Root
+      data-testid="root"
+      locale="en-US"
+      today="2027-01-05"
+      defaultValue="2027-01-10"
+      style={{ width: 300, marginTop: 20 }}
+      {...props}
+    >
+      <DatePicker.Label>Due</DatePicker.Label>
+      <DatePicker.Input data-testid="input" />
+      <DatePicker.Trigger
+        data-testid="trigger"
+        onMouseDown={(event) => keepsFocus && event.preventDefault()}
+      >
+        Open
+      </DatePicker.Trigger>
+      <DatePicker.Popup data-testid="popup" style={{ margin: 0 }}>
+        <DatePicker.Calendar>
+          <Calendar.Heading data-testid="heading" />
+          <Calendar.Grid>{children}</Calendar.Grid>
+        </DatePicker.Calendar>
+      </DatePicker.Popup>
+    </DatePicker.Root>
+  );
+}
+
+/** Without `act`, whose flushes would hide what waits for a save. */
+async function mount(ui: ReactNode): Promise<void> {
+  onCleanup(leaveActEnvironment());
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  onCleanup(() => {
+    root.unmount();
+    host.remove();
+  });
+  root.render(ui);
+  await expect.poll(() => q("trigger")).not.toBeNull();
+  await sleep(50);
+}
+
+async function press(element: Element): Promise<void> {
+  const box = element.getBoundingClientRect();
+  const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+  await mouse.move(x, y);
+  await mouse.down(x, y);
+  await mouse.up(x, y);
+}
+async function write(text: string): Promise<void> {
+  await user.click(input());
+  input().select();
+  await user.keyboard(text);
+}
+const opened = () => expect.poll(isOpen, { timeout: SAVE }).toBe(true);
+const closed = () => expect.poll(isOpen, { timeout: SAVE }).toBe(false);
+const dayAt = (label: string) => document.querySelector(`td[aria-label="${label}"]`)!;
+const JAN10 = "Sunday, January 10, 2027";
+const JAN11 = "Monday, January 11, 2027";
+
+const openers = {
+  "a press on the Trigger": {
+    by: () => press(q("trigger")),
+    returns: "trigger",
+    keepsFocus: false,
+  },
+  "a press that takes no focus, from the Input": {
+    by: () => press(q("trigger")),
+    returns: "input",
+    keepsFocus: true,
+  },
+  "Alt+ArrowDown": {
+    by: () => user.keyboard("{Alt>}{ArrowDown}{/Alt}"),
+    returns: "input",
+    keepsFocus: false,
+  },
+} as const;
+
+describe("DatePicker in an engine", () => {
+  describe.each(Object.entries(openers))("opened by %s", (_name, { by, returns, keepsFocus }) => {
+    const ends: readonly (readonly [string, () => Promise<unknown>, string])[] = [
+      ["a click", () => press(dayAt(JAN11)), "01/11/2027"],
+      ["Enter", () => user.keyboard("{ArrowRight}{Enter}"), "01/11/2027"],
+      ["Space", () => user.keyboard("{ArrowRight} "), "01/11/2027"],
+      ["Enter on the day that is the value", () => user.keyboard("{Enter}"), "01/10/2027"],
+      ["Escape", () => user.keyboard("{Escape}"), "01/10/2027"],
+    ];
+    it.each(ends)(
+      "focus on the chosen day; %s closes without waiting for the save, and focus returns",
+      async (_how, end, text) => {
+        const action = vi.fn(() => sleep(SAVE));
+        const onOpen = vi.fn();
+        await mount(
+          <Picker keepsFocus={keepsFocus} valueChangeAction={action} openChangeAction={onOpen} />,
+        );
+        await user.click(input());
+        await by();
+        await opened();
+        await expect.poll(at).toBe(JAN10);
+        await end();
+        await closed();
+        expect(at()).toBe(returns);
+        expect(input().value).toBe(text);
+        if (text === "01/11/2027") expect(q("root")).toHaveAttribute("data-pending");
+        // The keyup of a pick by Space lands on the Trigger; the save ends.
+        await sleep(SAVE + 200);
+        expect(isOpen()).toBe(false);
+        expect(at()).toBe(returns);
+        expect(input().value).toBe(text);
+        expect(action).toHaveBeenCalledTimes(text === "01/11/2027" ? 1 : 0);
+        expect(onOpen).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("a typed draft: saved once, the popup opens on that day before the save ends", async () => {
+      const action = vi.fn((_next: Temporal.PlainDate | null) => sleep(SAVE));
+      await mount(<Picker keepsFocus={keepsFocus} valueChangeAction={action} />);
+      await write("2/15/27");
+      await by();
+      await opened();
+      await expect.poll(at).toBe("Monday, February 15, 2027");
+      expect(q("root")).toHaveAttribute("data-pending");
+      expect(action.mock.calls.map(([next]) => `${next}`)).toEqual(["2027-02-15"]);
+      await user.keyboard("{Escape}");
+      await closed();
+      expect(at()).toBe(returns);
+      await sleep(SAVE);
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it("a text that is not a date: opens on the saved day; a pick ends the text and its error", async () => {
+      await mount(
+        <Field.Root name="due">
+          <Picker keepsFocus={keepsFocus} />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+      await write("31/2/2026");
+      await by();
+      await opened();
+      await expect.poll(at).toBe(JAN10);
+      expect(input().value).toBe("31/2/2026");
+      await user.keyboard("{Enter}");
+      await closed();
+      await expect.poll(() => input().value).toBe("01/10/2027");
+      await expect.poll(() => q("error")).toBeNull();
+    });
+  });
+
+  it("opened by a script, with the focus elsewhere: it returns to the Trigger", async () => {
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button data-testid="other" onClick={() => setTimeout(() => setOpen(true), 50)}>
+            Other
+          </button>
+          <Picker open={open} openChangeAction={setOpen} />
+        </>
+      );
+    }
+    await mount(<App />);
+    await user.click(q("other"));
+    await opened();
+    await expect.poll(at).toBe(JAN10);
+    await user.keyboard("{Escape}");
+    await closed();
+    expect(at()).toBe("trigger");
+  });
+
+  it("a click outside closes it, and leaves the focus where the press puts it", async () => {
+    await mount(
+      <>
+        <Picker />
+        <button data-testid="other" style={{ position: "fixed", right: 0, bottom: 0 }}>
+          Other
+        </button>
+      </>,
+    );
+    await user.click(q("trigger"));
+    await opened();
+    await press(q("other"));
+    await closed();
+    expect(at()).not.toBe("trigger");
+  });
+
+  it("the popup is below the Root, at its start", async () => {
+    await mount(<Picker />);
+    await user.click(q("trigger"));
+    await opened();
+    const [root, popup] = [q("root"), q("popup")].map((e) => e.getBoundingClientRect());
+    expect(Math.abs(popup!.left - root!.left)).toBeLessThan(2);
+    expect(Math.abs(popup!.top - root!.bottom)).toBeLessThan(2);
+  });
+
+  it("a month that is loading: the popup opens, and focus gets to the day when the month is there", async () => {
+    let done!: () => void;
+    const loaded = new Promise<void>((resolve) => void (done = resolve));
+    function Days() {
+      use(loaded);
+      return <Calendar.Days />;
+    }
+    await mount(
+      <Picker>
+        <Calendar.Weekdays />
+        <Calendar.Month>
+          <Days />
+        </Calendar.Month>
+      </Picker>,
+    );
+    await user.click(q("trigger"));
+    await opened();
+    expect(q("popup").contains(document.activeElement)).toBe(true);
+    done();
+    await expect.poll(at).toBe(JAN10);
+  });
+
+  it("a submission right after the pick posts the picked day", async () => {
+    const posted = vi.fn();
+    await mount(
+      <Form.Root action={(data: FormData) => posted(data.getAll("due"))}>
+        <Field.Root name="due">
+          <Picker valueChangeAction={() => sleep(SAVE)} />
+        </Field.Root>
+        <button data-testid="send">Send</button>
+      </Form.Root>,
+    );
+    await user.click(q("trigger"));
+    await opened();
+    await user.keyboard("{ArrowRight}{Enter}");
+    q("send").click();
+    await expect.poll(() => posted.mock.calls, { timeout: 3 * SAVE }).toEqual([[["2027-01-11"]]]);
+  });
+
+  it("opened before hydration: it stays open, and the calendar picks after it", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    onCleanup(() => host.remove());
+    const action = vi.fn((_next: Temporal.PlainDate | null) => {});
+    const ui = <Picker valueChangeAction={action} />;
+    host.innerHTML = renderToString(ui);
+    await user.click(q("trigger"));
+    expect(isOpen()).toBe(true);
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => void (root = hydrateRoot(host, ui)));
+    onCleanup(() => act(() => root.unmount()));
+    await expect.poll(() => dayAt(JAN11)).not.toBeNull();
+    expect(isOpen()).toBe(true);
+    await user.click(dayAt(JAN11));
+    await expect.poll(isOpen).toBe(false);
+    expect(action.mock.calls.map(([next]) => `${next}`)).toEqual(["2027-01-11"]);
+    expect(screen.getByTestId<HTMLInputElement>("input").value).toBe("01/11/2027");
+  });
+
+  it("the Calendar is named by its Heading, the popup by the Label", async () => {
+    render(<Picker defaultOpen />);
+    await expect.poll(isOpen).toBe(true);
+    expect(screen.getByRole("dialog", { name: "Due" })).toBe(q("popup"));
+    expect(screen.getByRole("grid", { name: "January 2027" })).toBeVisible();
+  });
+});

@@ -1396,8 +1396,8 @@ contract below covers all three unless it says otherwise. The saved value stays 
 The contract:
 
 1. **Where it exists.** On the `details` of `valueCommitAction` of TextField and NumberField and of
-   `valueChangeAction` of DateField (its one action, called at a commit), and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
-   other action the property is `undefined`. Those three are the controls with a draft stage
+   `valueChangeAction` of DateField and DatePicker (their one action, called at a commit), and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
+   other action the property is `undefined`. Those are the controls with a draft stage
    (3.3.1); a Switch, a Select or a Slider has no place to hold "entered but not saved", and
    their values take one gesture to enter again. NumberField's step action
    (`valueChangeAction`) does not have it: a step writes no state.
@@ -3828,6 +3828,7 @@ Every component has a row:
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | DateField | `fsui-date-field` (a typed day: no kind) |
+| DatePicker | `fsui-date-picker` (a day, typed or picked: no kind), `fsui-date-picker-open`, `fsui-date-picker-close` (Root open state); the month of its Calendar: `fsui-calendar-next` / `-prev` |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
 | OTPField | `fsui-otp-field`, `fsui-otp-field-complete` (each `completeAction` run) |
 | Field, Form | none (an urgent validity mirror and a form whose own commits display nothing, section 5.1) |
@@ -5194,7 +5195,7 @@ has no `part` field. The log covers every state a component owns and asks about:
 
 #### The overlays' `open`
 
-The nine owners of an overlay's `open` (the list of 2.1), with `state: "open"`:
+The ten owners of an overlay's `open` (the list of 2.1), with `state: "open"`:
 
 | `kind` | Emitted | `value` |
 | --- | --- | --- |
@@ -5235,6 +5236,7 @@ told a fact, so in library mode none has a `"fact"` entry.
 | `Grid` | `sort` | `Grid.Root` `sortChangeAction` | `{ column, direction } \| null` | |
 | `Calendar` | `value` | `Calendar.Root` `valueChangeAction` | `string \| null`, the ISO string of the day (the action receives a `Temporal.PlainDate`) | |
 | `DateField` | `value` | `DateField.Root` `valueChangeAction` | typed (16.7): `string \| null`, the ISO string, when asked for | |
+| `DatePicker` | `value` | `DatePicker.Root` `valueChangeAction` (typed or picked) | typed (16.7), a picked day too: as `DateField` | |
 | `Menu` | `checked` | `Menu.CheckboxItem` `checkedChangeAction` | `boolean` | |
 | `Menu` | `value` | `Menu.RadioGroup` `valueChangeAction` | `string` | |
 | `Slider` | `value` | `Slider.Root` `valueCommitAction` | `number`; several thumbs: `number[]` | |
@@ -5390,7 +5392,7 @@ part of the contract, and the default is what a developer can check by reading t
    | Class | States | `value` |
    | --- | --- | --- |
    | **Chosen**: the value is one the app's code wrote, or a number in a range it set | Every state of 16.5 but those below: `open`, `checked`, `pressed`, `sort`, every `value` that can only be an item's `value` prop, a Slider's number | Carried |
-   | **Typed**: the user typed the value, or may have | `TextField`'s `value`, `NumberField`'s `value`, `DateField`'s `value` (a date of birth), the `value` of a `Combobox.Root` with `allowCustomValue` | Withheld, with `added` and `removed`; carried under a provider with `typedValues` |
+   | **Typed**: the user typed the value, or may have | `TextField`'s `value`, `NumberField`'s `value`, `DateField`'s and `DatePicker`'s `value` (a date of birth; of a DatePicker also a picked one: the class follows the control, not the gesture), the `value` of a `Combobox.Root` with `allowCustomValue` | Withheld, with `added` and `removed`; carried under a provider with `typedValues` |
    | **Secret** | A typed state whose input is a password, a one-time code or a payment-card field (item 4) | Never carried |
 
    The line is who wrote the value. A chosen value is a string from the app's own source, so
@@ -5424,7 +5426,7 @@ part of the contract, and the default is what a developer can check by reading t
    so every `onEvent` above receives the same entry. No part has a prop for it (16.1). The
    alternative, an `onEvent` that asks for typed values, would deliver every text below the
    listener, which at the root is every text in the app.
-4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField, a DateField or a Combobox
+4. **Secrets are not opted in.** Under `typedValues` a TextField, a NumberField, a DateField, a DatePicker or a Combobox
    with `allowCustomValue` still withholds its value when, at the commit, its input has `type="password"`, or its
    `autocomplete` attribute has one of the tokens `current-password`, `new-password`,
    `one-time-code`, or any token that starts with `cc-` (expiry and holder included). There is

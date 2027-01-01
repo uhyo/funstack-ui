@@ -224,9 +224,10 @@ export interface DispatchOptions {
    * The action's `details` gets `keepDraft` (conventions 2.4.2): the commit of a draft control
    * (TextField, NumberField, DateField). A `keepDraft()` call, a throw and a rejection
    * all keep the text (`onReject` with `keptDraft: true`). Default `false`: every other action's `details.keepDraft`
-   * is `undefined`.
+   * is `undefined`. `"when-asked"`: only the call keeps the text, a throw or a rejection undoes the change (a day
+   * picked in a DatePicker's calendar).
    */
-  readonly keepDraft?: boolean | undefined;
+  readonly keepDraft?: boolean | "when-asked" | undefined;
   /**
    * Called when the action rejects (a throw, `details.reject()` or `details.keepDraft()`),
    * before the error is reported. The caller puts the dispatched text
@@ -689,7 +690,7 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
     (next: T, details: Details, options?: DispatchOptions): void => {
       const { whole = false, onReject } = options ?? {};
       const keepDraft: KeepDraftRecord | undefined = options?.keepDraft
-        ? { message: undefined }
+        ? { message: undefined, onlyAsked: options.keepDraft === "when-asked" }
         : undefined;
       // Read once, at the call, as the per-render closure did: the mode and the previous value
       // belong to the UI the user acted on, even after the `await`.

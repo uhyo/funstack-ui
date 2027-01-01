@@ -199,13 +199,13 @@ export interface CalendarRootProps extends Omit<
 
 const NONE: readonly string[] = [];
 
-function parseOptional(value: DateLike | undefined, prop: string): string | null {
-  return value === undefined ? null : parseDate(value, `Calendar.Root ${prop}`);
+function parseOptional(value: DateLike | undefined, name: string): string | null {
+  return value === undefined ? null : parseDate(value, name);
 }
 
 /** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
-function parseValue(value: DateLike | null | undefined, prop: string): string | null | undefined {
-  return value === undefined || value === null ? value : parseDate(value, `Calendar.Root ${prop}`);
+function parseValue(value: DateLike | null | undefined, name: string): string | null | undefined {
+  return value === undefined || value === null ? value : parseDate(value, name);
 }
 
 /**
@@ -218,37 +218,54 @@ function parseValue(value: DateLike | null | undefined, prop: string): string | 
  *
  * @see https://ui.funstack.work/components/calendar
  */
-export function CalendarRoot({
-  value: valueProp,
-  defaultValue: defaultValueProp,
-  valueChangeAction,
-  month: monthProp,
-  defaultMonth,
-  onMonthChange,
-  min: minProp,
-  max: maxProp,
-  today: todayProp,
-  locale: localeProp,
-  weekStartsOn: weekStartsOnProp,
-  disabled = false,
-  readOnly = false,
-  name,
-  form,
-  className,
-  style,
-  children,
-  render,
-  ...rest
-}: CalendarRootProps) {
-  requireTemporal("Calendar.Root");
-  const controlled = parseValue(valueProp, "value");
-  const defaultValue = parseValue(defaultValueProp, "defaultValue");
+export function CalendarRoot(props: CalendarRootProps) {
+  return useCalendarRoot(props, "Calendar.Root");
+}
+
+CalendarRoot.displayName = "CalendarRoot";
+
+/** A component around the calendar that has the value and makes the request (`DatePicker.Calendar`). */
+export interface CalendarOwner {
+  readonly optimistic: string | null;
+  readonly committed: string | null;
+  readonly pending: boolean;
+  /** Every pick, also of the day that is the value. */
+  readonly pick: (date: string, event: Event) => void;
+}
+
+/** `Calendar.Root` and `DatePicker.Calendar`. `part` is the name in messages. */
+export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: CalendarOwner) {
+  const {
+    value: valueProp,
+    defaultValue: defaultValueProp,
+    valueChangeAction,
+    month: monthProp,
+    defaultMonth,
+    onMonthChange,
+    min: minProp,
+    max: maxProp,
+    today: todayProp,
+    locale: localeProp,
+    weekStartsOn: weekStartsOnProp,
+    disabled = false,
+    readOnly = false,
+    name,
+    form,
+    className,
+    style,
+    children,
+    render,
+    ...rest
+  } = props;
+  requireTemporal(part);
+  const controlled = owner === undefined ? parseValue(valueProp, `${part} value`) : owner.committed;
+  const defaultValue = parseValue(defaultValueProp, `${part} defaultValue`);
   const controlledMonth =
-    monthProp === undefined ? undefined : parseMonth(monthProp, "Calendar.Root month");
-  const min = parseOptional(minProp, "min");
-  const max = parseOptional(maxProp, "max");
+    monthProp === undefined ? undefined : parseMonth(monthProp, `${part} month`);
+  const min = parseOptional(minProp, `${part} min`);
+  const max = parseOptional(maxProp, `${part} max`);
   const today = useToday(
-    todayProp === undefined ? undefined : parseDate(todayProp, "Calendar.Root today"),
+    todayProp === undefined ? undefined : parseDate(todayProp, `${part} today`),
   );
   // An array of locales is often a new one at every render.
   const localeKey = JSON.stringify(localeProp);
@@ -258,9 +275,10 @@ export function CalendarRoot({
 
   useDevWarning(
     min !== null && max !== null && compareDates(min, max) > 0,
-    isDev && `Calendar.Root: \`min\` (${min}) is after \`max\` (${max}); every day is disabled.`,
+    isDev && `${part}: \`min\` (${min}) is after \`max\` (${max}); every day is disabled.`,
   );
-  useLocaleWarning("Calendar", locale, resolvedLocale(locale));
+  // An owner has warned for both.
+  useLocaleWarning("Calendar", owner === undefined ? locale : null, resolvedLocale(locale));
 
   const id = useId();
   const headingId = `${id}-heading`;
@@ -281,10 +299,10 @@ export function CalendarRoot({
     ) as ChangeAction<string | null, CalendarValueChangeDetails> | undefined,
     consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: () => transitionTypes("calendar"),
-    warn: { component: "Calendar.Root", prop: "value" },
+    warn: { component: part, prop: "value" },
     log: { component: "Calendar", state: "value" },
   });
-  const { committed, optimistic, pending } = value;
+  const { committed, optimistic, pending } = owner ?? value;
 
   const detailsOf = (event: Event, reason: ChangeReason): CalendarValueChangeDetails =>
     createActionDetails(event, {
@@ -295,12 +313,12 @@ export function CalendarRoot({
   // --- The shown month (calendar.md 2, 3) ----------------------------------------------------
 
   const [ownMonth, setOwnMonth] = useState<string | null>(() => {
-    if (defaultMonth !== undefined) return parseMonth(defaultMonth, "Calendar.Root defaultMonth");
-    const first = controlled ?? defaultValue ?? today;
+    if (defaultMonth !== undefined) return parseMonth(defaultMonth, `${part} defaultMonth`);
+    const first = owner?.optimistic ?? controlled ?? defaultValue ?? today;
     return first === null ? null : monthOf(first);
   });
   useModeWarnings(controlledMonth !== undefined, defaultMonth !== undefined, {
-    component: "Calendar.Root",
+    component: part,
     prop: "month",
   });
   // Today is known right after the hydration. Kept from then on: midnight moves no month.
@@ -308,8 +326,8 @@ export function CalendarRoot({
   const month = controlledMonth ?? ownMonth;
   if (isDev && month === null) {
     adviseOnce(
-      "Calendar.Root:month",
-      "Calendar.Root: the server does not know which month to show, so its HTML has no days. " +
+      `${part}:month`,
+      `${part}: the server does not know which month to show, so its HTML has no days. ` +
         "Pass `today` (in the user's time zone) or `defaultMonth`.",
     );
   }
@@ -387,7 +405,12 @@ export function CalendarRoot({
 
   const editable = !disabled && !readOnly;
   const pick = (date: string, event: Event): void => {
-    if (!editable || optimistic === date) return;
+    if (!editable) return;
+    if (owner !== undefined) {
+      owner.pick(date, event);
+      return;
+    }
+    if (optimistic === date) return;
     value.dispatch(date, detailsOf(event, "activate"));
   };
 
@@ -462,6 +485,11 @@ export function CalendarRoot({
     [],
   );
   useFormReset(formElement, (event) => {
+    if (owner !== undefined) {
+      // The owner resets the value; a month that the user went to during a save does not stay.
+      userMoved.current = false;
+      return;
+    }
     const from = intendedValue(value.latestInFlight, optimistic);
     if (resetTarget === from && value.latestInFlight() === null) return;
     // The user asked for it after the moves: its month shows.
@@ -567,5 +595,3 @@ export function CalendarRoot({
     </CalendarContext>
   );
 }
-
-CalendarRoot.displayName = "CalendarRoot";

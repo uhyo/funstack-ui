@@ -28826,3 +28826,18 @@ presses held 80 ms, the same in the three engines.
   at once although the save ran. Only where the popup opened before React had rendered (the Popover's JS-free mode), it was the 5th again.
 - **The pick over `31/2/2026`** was saved, but the input kept the text and the form posted nothing: a DateField keeps its draft over a
   new `value`.
+
+## 2027-01-01: DatePicker, the single day (#356)
+
+Changed: `components/date-picker.md` 2.2, 4, 7, `conventions.md` 2.4.2, 5 (the types), 16.5, 16.7, `internal-hooks.md` 3.4,
+`overlay-open-state.md` 3.9, 3.9.19, `placement.md` 13. `DatePicker.Root` runs on the hook of `DateField.Root`, and
+`DatePicker.Calendar` on that of `Calendar.Root` with the picker as the owner of the value.
+
+Settled while building, where the design was silent:
+
+- **`details.keepDraft()` on a pick** keeps the picked day as an unsaved text, because the action asked for it. A throw or a rejection
+  does not (2.2), so the dispatch has the option `keepDraft: "when-asked"`.
+- **A picked day that is not valid** (only a Field's `validate` can say so, the calendar disables the rest) is not requested and
+  stays in the input as an unsaved text with its error, as a typed one.
+- **A draft that the action refused is not requested again by an opening.** The opening commits as a blur does.
+- **The anchor is the `source` of the show**, so the popup counts as nested in a popover that the picker is in.
