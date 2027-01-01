@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callAction, chainAction } from "../internal/action/call-action.js";
+import { afterDispatch } from "../internal/after-dispatch.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
@@ -33,6 +34,7 @@ import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { toSet } from "../internal/value-set.js";
 import type { SetPatch } from "../internal/value-set.js";
 import { ComboboxContext } from "./combobox-context.js";
+import { useComboboxPost } from "./use-combobox-post.js";
 import { useComboboxForm } from "./use-combobox-form.js";
 import { createComboboxKeyDown } from "./combobox-keyboard.js";
 import type { ComboboxEarlyEnter, ComboboxMultipleKeys } from "./combobox-keyboard.js";
@@ -269,7 +271,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
 
   // --- Text: the urgent lane (design 4) ------------------------------------------------------
 
-  const { text, query, isLabel, stale, textRef, writeText, markLabel, writeCountRef } =
+  const { text, query, isLabel, labelText, stale, textRef, writeText, markLabel, writeCountRef } =
     useComboboxText({
       inputValue: inputValueProp,
       defaultInputValue,
@@ -448,16 +450,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       ? multi.pending && multi.optimistic.has(v) !== multi.committed.has(v)
       : selection.pending && selection.optimistic === v;
 
-  // Inside a Field: React writes the hidden input with no `input` / `change` event, so the Field
-  // is told after the commit (its `validate` reads the hidden input; a user's pick dismisses a
-  // shown server error like typing would).
-  const takeEdit = () => {
-    const edit = userEdit.current;
-    userEdit.current = false;
-    return edit;
-  };
-  useFieldValueChange(multiple ? multi.values : selection.optimistic, takeEdit, { name });
-
   // --- Option registry and the active option (design 2, 6.5) --------------------------------
 
   // Read by the registration below (an Option's layout effect, after this commit's insertion
@@ -630,6 +622,37 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     }
   });
 
+  // --- What the form posts while the user types (design 11.1.1) -------------------------------
+
+  // After the effect above, which learns the labels that tell the selection's text from a search.
+  const post = useComboboxPost({
+    multiple,
+    allowCustomValue,
+    locked: disabled || readOnly,
+    name,
+    values,
+    // With no selection, only the empty text: a controlled parent can take the selection away
+    // under its label.
+    isSelectionText: (t) =>
+      selection.optimistic === null
+        ? t === ""
+        : t === labelText || t === labelFor(selection.optimistic) || isShownText(t),
+    inputRef,
+    hiddenRef,
+    requiredRef,
+    typed: (next, event) => typed(next, event),
+  });
+
+  // Inside a Field: React writes the hidden input with no `input` / `change` event, so the Field
+  // is told after the commit (its `validate` reads the hidden input; a user's pick dismisses a
+  // shown server error like typing would).
+  const takeEdit = () => {
+    const edit = userEdit.current;
+    userEdit.current = false;
+    return edit;
+  };
+  useFieldValueChange(multiple ? multi.values : selection.optimistic, takeEdit, { name });
+
   // --- Announcements (design 6.4, 15.7) -----------------------------------------------------
 
   const baseState = {
@@ -698,6 +721,13 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       const next = (resetTarget as string | null | undefined) ?? null;
       if (next === selection.optimistic) return;
       dispatchValue(next, event, { reason: "platform", custom: false }, undefined);
+    },
+    submitted: (event) => {
+      post.adopt();
+      if (multiple || disabled || readOnly) return;
+      if (allowCustomValue || textRef.current === "") commitText(event, false);
+      // The edit was before this submission, which has its value (field-form.md 3.2).
+      userEdit.current = false;
     },
   });
 
@@ -809,8 +839,9 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const next = typed === "" ? null : typed;
     if (next === current) return false;
     if (next !== null) labels.set(next, typed);
-    // Design 6.2 rule 1: the committed free text is the selection's label.
-    markLabel(typed);
+    // Design 6.2 rule 1: the committed free text is the selection's label. Not under an open
+    // listbox at a submission: the user is still searching with it.
+    if (event.type !== "submit" || !popover.intended()) markLabel(typed);
     dispatchValue(next, event, { reason: "activate", custom: next !== null }, typed);
     // Enter (design 5.3): the close is the pick's own request, as for an option (5.2).
     if (close) popover.requestClose(event, "activate");
@@ -860,6 +891,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (activeRef.current !== null) setActive(null);
     autoArmedRef.current = true;
     popover.requestOpen(event, "activate");
+    // A controlled parent that keeps its text: react-dom writes it back with no commit.
+    if (inputValueProp !== undefined) afterDispatch(event, post.changed);
   };
 
   const removeLast = (event: Event): void => {
@@ -987,7 +1020,8 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     const label = labelFor(selection.optimistic);
     // The old label an Option refreshed under unedited text gives way to the new one, in both
     // modes (design 2.2, fourth row; 2.3).
-    if (allowCustomValue && !isShownText(textRef.current)) {
+    // An emptied input is no selection, in both modes (design 5.3).
+    if ((allowCustomValue || textRef.current === "") && !isShownText(textRef.current)) {
       commitText(event, false);
       return;
     }
@@ -1097,6 +1131,7 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     disabled,
     readOnly,
     inputRef,
+    post,
     requiredRef,
     listRef,
     registerOption,
@@ -1106,7 +1141,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     setActive: hover,
     accept,
     clear,
-    typed,
     keyDown,
     focusIn,
     focusOut,
@@ -1135,13 +1169,19 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
       );
     } else {
       hidden = (
-        <HiddenValues
-          name={name}
-          form={form}
-          values={multi.values}
-          inputRef={hiddenRef}
-          disabled={disabled}
-        />
+        <>
+          <HiddenValues
+            name={name}
+            form={form}
+            values={multi.values}
+            inputRef={hiddenRef}
+            disabled={disabled}
+          />
+          {/* The typed text, one more value (design 15.8): `post` writes its name and value. */}
+          {allowCustomValue && (
+            <input ref={post.textHiddenRef} type="hidden" form={form} disabled={disabled} />
+          )}
+        </>
       );
     }
   }

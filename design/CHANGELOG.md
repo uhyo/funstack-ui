@@ -28898,6 +28898,130 @@ No rule changed.
 - **In a create form on the page** the next submit after a kept form creates a second record. The docs say so, and what to do about it.
 - New row: a form in a Tabs panel of an open dialog, left and shown again meanwhile, keeps the late edit.
 
+## 2027-01-01: Combobox, the form posts what the field shows, or is refused (#364)
+
+Design only, not built. Changed: `components/combobox.md` (decisions 8 and 9, 2.2, 5.3, section 8, 11.1, 11.1.1 new, 11.2, 15.8),
+`components/field-form.md` 7.1 and 7.6, `conventions.md` 11. Decided by the user. Measurements and the comparison with other libraries:
+`memo/architect/363-364-proposals.md`.
+
+- **Before** (beta.30, Chromium and Firefox, `requestSubmit()` with the focus in the input): a search text posted the old
+  selection; with `allowCustomValue` the old selection was posted where the blur would post the text; `required` with no selection
+  passed for `zz` and posted `""`, in single and multiple mode; multiple with `allowCustomValue` posted nothing for a tag that
+  the blur would add; an emptied input went back to the selection's label at the blur, so the keyboard could not clear a Combobox
+  without `Combobox.Clear`.
+- **Now**: 11.1.1. Free text is posted as it stands; a search refuses the form; an emptied input is no selection; `required` is
+  about the selection.
+- **The message is the browser's**, not a string of the library, against the wording of the proposal: an empty required
+  `<select>` that the library creates gives `"Please select an item in the list."` in Chromium and Firefox, attached to a
+  document or not. So conventions 11 keeps "no text for visible UI"; the proposal's English sentence is the fallback.
+- **Prototyped** with a temporary patch on `dev/356-field` (`224fb1ce`), in Chromium and Firefox, in a plain form and in a Field
+  of a `Form.Root`: every row of the table of 11.1.1; the error of a search shows only after the refused submission, goes at the
+  next edit, and a pick then posts; the emptied input posts `""` and dispatches `null` at the submission or the blur; free text
+  is posted and its action runs at the submission; multiple with `allowCustomValue` posts the typed tag, which is a chip after
+  the blur; `required` in multiple mode refuses a search.
+- **Not chosen: posting the selection for a search, as before.** An autosave on every `input` event then harms nothing, but
+  Ctrl+S with `Banana` typed and not picked saves Apple while the screen says Banana.
+- **Not chosen: a chip at the submission** in multiple mode: an autosave at every key would add every prefix.
+- **For the builder**: the Enter of 5.3 commits in `flushSync` so that the hidden input is right for the implicit submission;
+  the hidden input is now right from the `input` event, so that may no longer be needed for the post. Keep it unless its row
+  passes without it in the three engines.
+- **To measure when it is built, and to report if it fails**: with the error of a search on screen, a press on a submit button
+  blurs the Input, the text reverts and the error goes; if the button moves before the `mouseup`, the click is lost (the case
+  of `isUnfinished` in 7.1).
+- **Not verified**: WebKit (the message of the `<select>`, every row); screen readers; a phone.
+- **Rows to write**: the table of 11.1.1 in a plain form and in a Field, with `requestSubmit()` in the `input` event itself, in a
+  task, and by Enter in a closed listbox; the error's life in a Field (none while typing, after a refusal, gone at an edit, a
+  pick, Escape, the blur); `Field.Error`'s function form sees `badInput`; read-only and disabled are not refused; an emptied
+  input with a controlled parent that does not adopt `null`; the multiple rows; text typed before hydration blocks after the
+  mount; the fallback text where the browser gives no message (jsdom).
+- **Release notes, breaking**: "Combobox: a form is no longer submitted while the input shows a search text that is not the
+  selection (the browser's 'select an item' message is shown); with `allowCustomValue` the typed text is posted without
+  waiting for the blur; and emptying the input now clears the selection in every single-selection Combobox, where it used to
+  go back to the selected option's label at the blur."
+
+## 2027-01-01: Combobox, the form posts what the field shows, as built (#364)
+
+Built as designed in the entry of the same day; `combobox/use-combobox-post.ts` holds the rule of `components/combobox.md` 11.1.1.
+
+- **A submission in the `input` event itself** comes before React's `onChange`. The commit it causes (a pending state, an error)
+  wrote the old text back over the keystroke. So the Root takes the typed text at the form's `submit` or the Input's `invalid`,
+  and the `onChange` of the same event is then ignored.
+- **A submission under an open listbox** does not mark the free text as the selection's label (6.2 rule 1): the mark clears the
+  query, and the options would lose their filter while the user types.
+- **A controlled `inputValue` whose parent keeps its text**: react-dom writes the text back without a commit, so the form is
+  brought in step once more after the event.
+- **The message of the `<select>`** is there in Chromium and Firefox. jsdom has one too ("Constraints not satisfied"), so the
+  row of the fallback blanks it. WebKit has one too (CI).
+- **The lost click**: with the error on screen and the submit button under it, the blur of the press removed the error, the button
+  moved, and `pointerup` and `click` landed on the body, in Chromium and Firefox. Solved in Field (2.4.1, the next two entries).
+- **The `flushSync` of Enter** (5.3) is kept; whether it can go is not measured.
+- **Tests**: `combobox-post.browser.test.tsx`, and the last block of `combobox-forms.test.tsx`.
+
+## 2027-01-01: while a press is on, a Field's shown error does not change (#354, #364)
+
+Design only, not built. New: `components/field-form.md` 2.4.1; changed: 7.1 ("An unfinished text"), `components/combobox.md` 11.1.1.
+Decided by the architect and the team lead.
+
+- **Found twice.** #354: an error that appears at the blur of a press moves Save down, and the release lands beside it. #364
+  (dev-329-2, Chromium and Firefox): the error of a Combobox's search goes at the blur of the press, the button moves up from
+  y=39 to y=21, `pointerup`, `mouseup` and `click` land on the body, nothing is posted.
+- **Prototyped without the library** (a plain form, an error of 40 px shown in `blur`, a press of 80 ms): the click lands on the
+  form in Chromium and Firefox; with the hold the button gets it, and the error shows after the click.
+- **A touch tap loses it too** (Chromium, one finger through CDP): the order is `pointerup`, `mousedown`, blur, `mouseup`,
+  `click`, so a hold that ends with the `pointerup` is over before the blur. With `mousedown` and `mouseup` as well the click
+  arrives. The first wording of the rule ("touch needs nothing") was wrong.
+- **Not chosen: a time limit.** A slow press would lose its click again. The hold ends by events instead (2.4.1).
+- **Not chosen: holding the errors of a settle.** They are not the press's, and they come with a focus move.
+- **Not chosen: documentation alone** (room for the error in the layout), which #354 listed.
+- **Not covered**: the app's own `:user-invalid` CSS, which the browser changes at the blur.
+- **Not verified**: WebKit; a real phone; a release outside the window; a screen reader's activation; the rule inside Field.
+- **Rows to write**, in the three engines where the input exists: a mouse press and a touch tap (Chromium) on a button below the
+  Field, for an error that appears and one that goes; a press that never ends (`pointercancel`, no `pointerup`, then a key, a
+  pointer move without a button, the window's blur); a slow press (1 s); a click that submits an invalid form: the error, the
+  focus and the announcement once; a drag that starts in another field; Tab and Enter unchanged, in the same task; server
+  errors that arrive during a press show at once; a change undone before the release shows nothing.
+- **Docs**: one sentence on the Field page: nothing to do for it, and style `[data-invalid]`, since `:user-invalid` changes at
+  once.
+- **Release notes** (no API change): "Field: an error no longer appears or disappears while a mouse button or a finger is
+  down, so a press on a button below the field is not lost when the error changes the layout."
+
+## 2027-01-01: a Field's shown error during a press, as built (#354, #364)
+
+Built as designed in the entry before, both directions. `internal/form/press-hold.ts` knows the press of a document;
+`field-root.tsx` has the rest.
+
+- **What is held is the view, not the state.** The mirror, the dismissal and the refusal are written as before; at the first
+  write during a press the Field keeps what it shows now (`invalid`, `messages`, `validity`) on screen until the end. So the
+  validity never waits, and a change that is undone shows nothing. A Field without a change renders nothing at a press.
+- **A settle** is per Field: those of the form show what they held in the commit of the result, before the focus, and hold
+  nothing more during that press. Another form's result ends nothing, so an autosave elsewhere does not lose a click.
+- **A submission attempt** ends the press for the whole document. A Field without a `Field.Error` is not told attempts from a
+  script's check (2.5), so there an `invalid` event ends only a press that is released already, as in a click. Now in 2.4.1.
+- **A pointer move without a button** counts for the pointer that went down: a mouse may hover while a finger is down.
+- **Two rows changed** that expected an error in the middle of a drag: `late-commit.browser.test.tsx` and
+  `kept-panel.browser.test.tsx` (in a form, where a kept Panel's effects run on) now see it at the release.
+- **WebKit** is measured with the mouse, in CI. A real phone and a screen reader are not.
+- **Tests**: `field/press-hold.browser.test.tsx`, and the row of the submit button in `combobox-post.browser.test.tsx`.
+
+## 2027-01-02: Combobox, the review of #364
+
+Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found by the reviewer, except the last three.
+
+- **A script's `checkValidity()` counted as a refused submission**, so with one at every `input` the error of a search showed
+  while the user typed. The `invalid` event is now judged by `isAttempt`, as the Field does.
+- **A label without a selection** (`value` set to `null`, the text uncontrolled) was taken for the selection's text: the form
+  posted `""` under it, and with `allowCustomValue` the submission then dispatched the label.
+- **The app's own `setCustomValidity`** on an Input without a Field was lost after a search.
+- **Without a `name`**, a `required` or a Field a search no longer refuses the form (decided by the team lead).
+- **Written down**: `noValidate`, and Firefox's bubble over an open listbox.
+- **DateField and NumberField** had the same fault with `checkValidity()` for an unfinished text, and the same fix.
+- **An app that clears the message at every `input`** (`setCustomValidity("")`) let a search through: it is written again after
+  React's commit.
+- **With #363**: the commit at the submission is reported as no edit. Reported after the submit, it would have kept a form
+  whose Combobox has no `name` from its reset.
+- **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
+  (`field-form.md` 2.4.1) has rows for DateField and Select.
+
 ## 2027-01-02: a submit between the end of the pending and the settle effect (#369)
 
 Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the same in beta.30.

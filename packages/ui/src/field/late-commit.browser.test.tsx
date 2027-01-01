@@ -287,7 +287,8 @@ describe("waits while the user is in the middle of something else", () => {
       let p = at(50);
       await mouse.down(p.x, p.y);
       await flushTasks(2);
-      expect(screen.getByTestId("error")).toHaveTextContent("Too much");
+      // The error waits for the release (field-form.md 2.4.1).
+      expect(screen.queryByTestId("error")).toBeNull();
       p = at(20);
       await mouse.move(p.x, p.y);
       await flushTasks(4);

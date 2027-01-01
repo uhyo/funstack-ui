@@ -5,6 +5,7 @@ import type { ChangeReason } from "../internal/types.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
+import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 
 export interface ComboboxFormOptions {
   /** The Root's text props, for the text's reset target. */
@@ -25,6 +26,8 @@ export interface ComboboxFormOptions {
    * Root computes the target per mode (design 11.1, 15.8).
    */
   readonly resetValue: (event: Event) => void;
+  /** The form is submitted: a submission is a commit (design 11.1.1). */
+  readonly submitted: (event: Event) => void;
 }
 
 /**
@@ -83,6 +86,8 @@ export function useComboboxForm(options: ComboboxFormOptions): void {
       }
     },
   );
+
+  useFormOwnerEvent(formElement, "submit", options.submitted);
 
   // Walkthrough 11: react-dom keeps a hydrated text input's DOM value and fires no `onChange`.
   const reconciled = useRef(false);
