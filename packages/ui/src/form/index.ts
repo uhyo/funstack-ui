@@ -15,6 +15,12 @@ import { FormSubmit } from "./form-submit.js";
  */
 export const Form = { Root: FormRoot, Submit: FormSubmit, Error: FormError } as const;
 
-export type { FormRootProps, FormRootState, FormErrors, FieldErrorValue } from "./form-root.js";
+export type {
+  FormActionResult,
+  FormRootProps,
+  FormRootState,
+  FormErrors,
+  FieldErrorValue,
+} from "./form-root.js";
 export type { FormSubmitProps, FormSubmitState } from "./form-submit.js";
 export type { FormErrorProps, FormErrorState } from "./form-error.js";

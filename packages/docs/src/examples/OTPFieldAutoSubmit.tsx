@@ -1,25 +1,20 @@
 "use client";
-import { useActionState } from "react";
+import { useState } from "react";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
-import type { FormErrors } from "@funstack/ui/form";
+import type { FormActionResult } from "@funstack/ui/form";
 import { OTPField } from "@funstack/ui/otp-field";
 import { sleep } from "./fake-api.js";
 
 const SLOTS = [0, 1, 2, 3, 4, 5];
 
-interface VerifyState {
-  readonly errors?: FormErrors;
-  readonly signedIn?: boolean;
-}
-
 // A pretend Server Function: it checks the code and returns a field error for a wrong one.
-async function verify(_prev: VerifyState, formData: FormData): Promise<VerifyState> {
+async function verify(formData: FormData): Promise<FormActionResult> {
   await sleep(900);
   if (formData.get("code") !== "123456") {
     return { errors: { code: "That code has expired. We sent you a new one." } };
   }
-  return { signedIn: true };
+  return {};
 }
 
 // The code is submitted as soon as it is complete (`submitOnComplete`): the form's pending
@@ -27,12 +22,19 @@ async function verify(_prev: VerifyState, formData: FormData): Promise<VerifySta
 // and the next keystroke dismisses it. The description says so before the field (WCAG 3.2.2),
 // and the button stays for a user who wants to check the code first. Try 111111, then 123456.
 export function OTPFieldAutoSubmit() {
-  const [state, formAction] = useActionState(verify, {});
-  if (state.signedIn === true) {
+  const [signedIn, setSignedIn] = useState(false);
+  if (signedIn) {
     return <p className="demo-readout">Signed in.</p>;
   }
   return (
-    <Form.Root action={formAction} errors={state.errors} className="demo-form">
+    <Form.Root
+      action={async (formData) => {
+        const result = await verify(formData);
+        if (!result.errors) setSignedIn(true);
+        return result;
+      }}
+      className="demo-form"
+    >
       <Field.Root name="code" required className="demo-fieldset">
         <Field.Label className="demo-label">Sign-in code</Field.Label>
         <Field.Description className="demo-description">

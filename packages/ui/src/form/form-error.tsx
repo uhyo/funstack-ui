@@ -1,9 +1,9 @@
 "use client";
 import { use, useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
-import { useFormStatus } from "react-dom";
 import { dataAttr } from "../internal/data-attr.js";
 import { FormContext } from "../internal/form/field-context.js";
+import { useFormPending } from "../internal/form/form-pending.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 
@@ -14,7 +14,7 @@ import { useRender } from "../internal/use-render.js";
 export interface FormErrorState {
   /** The form-level messages: `Form.Root error`, normalised. Never empty while the part renders. */
   readonly messages: readonly string[];
-  /** The enclosing form's submission is in flight (`useFormStatus().pending`). */
+  /** A submission of the enclosing `Form.Root` is not over; in a plain `<form>`, `useFormStatus().pending`. */
   readonly pending: boolean;
 }
 
@@ -75,7 +75,7 @@ function FormErrorElement({
   render,
   ...rest
 }: FormErrorProps & { readonly messages: readonly string[] }) {
-  const { pending } = useFormStatus();
+  const pending = useFormPending();
   const state: FormErrorState = { messages, pending };
   return useRender<ComponentPropsWithRef<"div">, FormErrorState>({
     defaultElement: "div",

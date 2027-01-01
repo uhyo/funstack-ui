@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
-import { useFormStatus } from "react-dom";
 import { dataAttr } from "../internal/data-attr.js";
+import { useFormPending } from "../internal/form/form-pending.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import {
@@ -18,7 +18,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * `render`.
  */
 export interface FormSubmitState {
-  /** The enclosing form's submission is in flight (`useFormStatus().pending`). */
+  /** A submission of the enclosing `Form.Root` is not over; in a plain `<form>`, `useFormStatus().pending`. */
   readonly pending: boolean;
   /** The `disabled` prop (never set by the library while pending). */
   readonly disabled: boolean;
@@ -54,8 +54,8 @@ export interface FormSubmitProps extends Omit<
 }
 
 /**
- * The form's submit button: `<button type="submit">` with `data-pending` while the enclosing
- * form's submission is in flight (`useFormStatus`). Works in any React-rendered form
+ * The form's submit button: `<button type="submit">` with `data-pending` while a
+ * submission of the enclosing form is not over. Works in any React-rendered form
  * (`Form.Root`, `Dialog.Form`, a plain `<form action>`). Never disabled while pending: block
  * repeat clicks with CSS on `[data-pending]` if you need to.
  *
@@ -73,7 +73,7 @@ export function FormSubmit({
   render,
   ...rest
 }: FormSubmitProps) {
-  const { pending } = useFormStatus();
+  const pending = useFormPending();
   const ref = useElementCheck(
     isDev &&
       ((el) => {

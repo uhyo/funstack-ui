@@ -1,15 +1,9 @@
 "use client";
-import { useActionState } from "react";
 import { Dialog } from "@funstack/ui/dialog";
 import { Field } from "@funstack/ui/field";
 import { Form } from "@funstack/ui/form";
-import type { FieldErrorValue, FormErrors } from "@funstack/ui/form";
+import type { FormActionResult } from "@funstack/ui/form";
 import { sleep } from "./fake-api.js";
-
-interface TaskState {
-  readonly errors?: FormErrors;
-  readonly error?: FieldErrorValue;
-}
 
 let attempts = 0;
 
@@ -17,7 +11,7 @@ let attempts = 0;
 // error, about that value, which blocks the same title until it is edited. Every other first
 // attempt "cannot reach the server": a form-level error, which keeps the dialog open and lets
 // the same values be submitted again (the retry succeeds).
-async function createTask(_prev: TaskState, formData: FormData): Promise<TaskState> {
+async function createTask(formData: FormData): Promise<FormActionResult> {
   await sleep(700);
   const title = String(formData.get("title"));
   if (title.toLowerCase() === "groceries")
@@ -27,16 +21,11 @@ async function createTask(_prev: TaskState, formData: FormData): Promise<TaskSta
   return {};
 }
 
-// `useActionState` lives inside the Popup: its content is unmounted while the dialog is closed,
-// so the next open starts with no error. It could be above the `Dialog.Root` too.
+// The dialog closes only if the result has no error. The Popup's content is unmounted while the
+// dialog is closed, so the next open starts with an empty form and no error.
 function NewTaskForm() {
-  const [state, formAction] = useActionState(createTask, {});
   return (
-    <Dialog.Form
-      action={formAction}
-      render={<Form.Root errors={state.errors} error={state.error} />}
-      className="demo-dialog-form"
-    >
+    <Dialog.Form action={createTask} className="demo-dialog-form">
       <Form.Error className="demo-form-error" />
       <Field.Root name="title" required className="demo-fieldset">
         <Field.Label className="demo-label">Title</Field.Label>

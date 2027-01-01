@@ -2,7 +2,7 @@
 import { useDialogForm } from "../dialog/dialog-form.js";
 import type { DialogFormProps, DialogFormState } from "../dialog/dialog-form.js";
 
-/** State of `AlertDialog.Form`: Dialog's (`useFormStatus().pending` of this form). */
+/** State of `AlertDialog.Form`: Dialog's (this form's submission is not over). */
 export type AlertDialogFormState = DialogFormState;
 
 /**

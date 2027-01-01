@@ -1,4 +1,5 @@
 import { useActionState, useState } from "react";
+import { Button } from "@funstack/ui/button";
 import { Checkbox } from "@funstack/ui/checkbox";
 import { Combobox } from "@funstack/ui/combobox";
 import { Field } from "@funstack/ui/field";
@@ -185,6 +186,40 @@ function LockedProfile() {
   );
 }
 
+/**
+ * The action returns its result (`FormActionResult`), so the form is over with its own request, also
+ * while the slow save next to it is pending (field-form.md 3.2).
+ */
+function ReturnedResult() {
+  return (
+    <>
+      <Button action={() => sleep(5000)}>Slow save (5 s)</Button>
+      <Form.Root
+        className="ff-form"
+        action={async (formData) => {
+          await sleep(500);
+          const tag = formData.get("tag");
+          if (tag === "taken") return { errors: { tag: "This tag exists already." } };
+          if (tag === "down") return { error: "The server is down. Try again." };
+          return undefined;
+        }}
+      >
+        <Form.Error className="ff-error" />
+        <Field.Root name="tag" required className="ff-field">
+          <Field.Label>Tag (try "taken" and "down")</Field.Label>
+          <Field.Control className="ff-input" autoComplete="off" />
+          <Field.Error className="ff-error" />
+        </Field.Root>
+        <div className="ff-row">
+          <Form.Submit className="ff-submit">
+            {({ pending }) => (pending ? "Adding…" : "Add")}
+          </Form.Submit>
+        </div>
+      </Form.Root>
+    </>
+  );
+}
+
 export function FieldFormDemo() {
   return (
     <Demo title="Field and Form">
@@ -196,6 +231,8 @@ export function FieldFormDemo() {
       <DemoActionErrors className="ff-error-box">
         <SignUp />
       </DemoActionErrors>
+      <h3>The action returns its errors</h3>
+      <ReturnedResult />
       <h3>Read-only</h3>
       <p>
         <code>Field.Root readOnly</code> on every control: focus, read and submit the values;

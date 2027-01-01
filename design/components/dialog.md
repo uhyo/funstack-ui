@@ -1060,7 +1060,7 @@ export interface DialogFormProps
 }
 
 export interface DialogFormState {
-  /** `useFormStatus().pending` of this form, exposed for `className` / `children` functions. */
+  /** This form's submission is not over: the pending of the `Form.Root` it renders (field-form.md 3.2), or `useFormStatus().pending` of a plain form. */
   readonly pending: boolean;
 }
 ```
@@ -1071,7 +1071,7 @@ plain navigating form that does not close the dialog (the page navigates); only 
 `method` prop apply (`method="post"` with a URL action is the consumer's form). The base
 `method` is omitted and re-declared so that its doc comment states this rule; a `render`
 element's `method` is overridden in the owned cases. `DialogFormState.pending`
-is the one place the library reads `useFormStatus`: it is this form's own status, not folded into
+is this form's own pending (the `Form.Root`'s with a function `action`, field-form.md 3.2), not folded into
 any control's `pending`, so conventions 2.7 is respected. `data-pending` is **not** emitted on
 the form element (the status is read by a child component, which cannot write the parent's
 attributes without a second render); submit buttons read `useFormStatus` as React intends.
@@ -1519,13 +1519,17 @@ With `action`, React overrides `method` and calls the action with the `FormData`
 **not** close by itself (verified). The Form renders `<form action={action}>` with the action
 **unwrapped** (a client closure around a Server Function would lose React's progressive
 enhancement: the server HTML would carry a throwing `javascript:` action instead of the real
-endpoint and hidden fields) and a child `<FormStatusWatcher>` that reads `useFormStatus()`. A
+endpoint and hidden fields) and a child that reads the form's pending (`useFormPending`, field-form.md 3.2). A
 native `submit` listener on the form records the submitter's `value`. When `pending` goes from
 `true` to `false`, the watcher's effect performs the **settle close**: in library mode
 `requestClose(submitEvent, "activate", returnValue)` (the Root's transition then shows on the
 Trigger, and the dialog closes when `openChangeAction(false)` has settled, with the view
 transition if set); in JS-free mode it records the intent and calls `dialog.close(returnValue)`
-as before. Because `useFormStatus().pending` covers the action's whole transition, a result
+as before. The edge is the Form's settle (field-form.md 3.2). With a function `action` the part renders a
+`Form.Root`: an action that returns its result (`{ errors, error }`), or a form with no result
+props, closes the dialog when the action's promise has settled, also while another component's
+save is pending; with `errors` / `error` props (`useActionState`) it closes when React shows
+the result. With nothing else pending, a result
 that re-renders suspending content keeps the dialog open until that content has committed,
 which is the Suspense-native order. One visible consequence of React's own behaviour: React
 resets an uncontrolled form after a successful function action in the action's commit, which

@@ -384,7 +384,7 @@ export function DialogPage() {
             type: "boolean",
             default: "true",
             description:
-              "Closes the dialog when a function `action` has settled without throwing. If you pass the returned `errors` or `error` with `render={<Form.Root />}`, the dialog stays open while they are not empty ([Dialog.Form as Form.Root](/components/field#dialog-form)). Without them, the Form cannot know that the action returned an error, and it closes the dialog. With `false`, close the dialog yourself, with a `Dialog.Close` or a controlled `open`. If the dialog was closed while the action ran, it is not closed again, even if the user has opened it again.",
+              "Closes the dialog when a function `action` has settled without throwing. If the action returns an error, as `{ errors, error }`, the dialog stays open ([Field and Form: in a Dialog](/components/field#dialog-form)). If the error is in state of your own, pass it with `render={<Form.Root errors={…} error={…} />}`. Otherwise the Form does not know it, and closes the dialog. With `false`, close the dialog yourself, with a `Dialog.Close` or a controlled `open`. If the dialog was closed while the action ran, it is not closed again, even if the user has opened it again.",
           },
           {
             name: "method",
@@ -398,24 +398,21 @@ export function DialogPage() {
       />
       <PartFacts
         state={
-          "`DialogFormState` is `{ pending }`, which is the `useFormStatus().pending` of this form. With a function `action`, the form has `data-pending` during the submission."
+          "`DialogFormState` is `{ pending }`, which is `true` during the submission. With a function `action`, the form then has `data-pending` too."
         }
         owned={"`action`, and `method` unless `action` is a string."}
       />
       <p>
-        For field errors from <code>useActionState</code>, pass them with a <code>Form.Root</code>{" "}
-        in <code>render</code>:{" "}
-        <code>
-          {"<Dialog.Form action={dispatch} render={<Form.Root errors={state.errors} />}>"}
-        </code>
-        . The <code>Form.Root</code> runs the action and gives the errors to its fields. The dialog
-        closes only on a result with no field error. Otherwise it stays open, with the focus on the
-        first field that has an error.
+        For errors of fields, return them from the action:{" "}
+        <code>{'return { errors: { title: "Already exists" } }'}</code>. The dialog then stays open,
+        and the first field with an error gets the focus. Errors from <code>useActionState</code>{" "}
+        are passed with a <code>Form.Root</code> in <code>render</code>:{" "}
+        <code>{"render={<Form.Root errors={state.errors} />}"}</code>.
       </p>
       <p>
         This needs a function <code>action</code>. The form is reset on success, before the dialog
         closes. If your exit animation would show the empty fields, pass{" "}
-        <code>{"autoReset={false}"}</code> to the <code>Form.Root</code>. See{" "}
+        <code>{"render={<Form.Root autoReset={false} />}"}</code>. See{" "}
         <a href="/components/field#dialog-form">Field and Form: in a Dialog</a>.
       </p>
 
@@ -725,8 +722,8 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       </Example>
       <ol>
         <li>
-          The user submits, and the Form runs the action. In the Save button,{" "}
-          <code>useFormStatus().pending</code> is <code>true</code>. The dialog stays open.
+          The user submits, and the Form runs the action. The <code>Form.Submit</code> is pending.
+          The dialog stays open.
         </li>
         <li>
           If the action resolves, the name changes, and the Form asks the Root to close the dialog.{" "}
@@ -780,8 +777,8 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           <strong>
             The <code>action</code> of <code>Dialog.Form</code>
           </strong>{" "}
-          is React's form action, with <code>useFormStatus</code> for its pending state. The dialog
-          never shows it as its own.
+          is the action of the form, and the pending state is the form's. The dialog never shows it
+          as its own.
         </li>
       </ul>
 
