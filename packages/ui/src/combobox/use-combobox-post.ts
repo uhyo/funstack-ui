@@ -80,15 +80,18 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   const told = useRef("");
 
   const ownMessage = useCallback((): string => {
-    const { multiple, allowCustomValue, locked, values, isSelectionText, inputRef, requiredRef } =
+    const { multiple, locked, name, values, isSelectionText, inputRef, requiredRef } =
       latest.current;
     const input = textControl(inputRef.current);
-    if (input === null || locked || allowCustomValue || input.value === "") return "";
+    if (input === null || locked || latest.current.allowCustomValue || input.value === "")
+      return "";
+    // It posts nothing and nobody asks for a value: not the form's business.
+    if (!name && !inField && !requiredRef.current) return "";
     const isSearch = multiple
       ? requiredRef.current && values.length === 0
       : !isSelectionText(input.value);
     return isSearch ? selectMessage(input.ownerDocument) : "";
-  }, [latest]);
+  }, [inField, latest]);
 
   const isUnfinished = useCallback(() => !wasRefused.current && ownMessage() !== "", [ownMessage]);
 

@@ -1178,12 +1178,13 @@ if (shownLocale !== locale) {
           <p>
             Without a <code>Field.Root</code>, the browser shows the message in its own bubble. In
             Firefox, the bubble can cover the first options of an open listbox, and the next click
-            only closes it.
+            only closes it. Use a <code>Field.Root</code> to avoid that.
           </p>
           <p>
-            The form is refused also if the Combobox has no <code>name</code>. With{" "}
-            <code>noValidate</code> on the form or <code>formNoValidate</code> on the button, the
-            browser checks nothing, and a search submits the old selection.
+            A Combobox without a <code>name</code> submits nothing, so a search in it does not stop
+            the form, unless the Input is <code>required</code> or in a <code>Field.Root</code>.
+            With <code>noValidate</code> on the form or <code>formNoValidate</code> on the button,
+            the browser checks nothing, and a search submits the old selection.
           </p>
         </li>
         <li>

@@ -440,11 +440,36 @@ describe("the text on screen and the form", () => {
     expect(hidden()).toHaveValue("fr");
   });
 
-  it("works without a name", async () => {
-    const user = setupUser();
-    render(<Harness root={{ defaultValue: "fr", defaultInputValue: "France" }} />);
-    await typeText(user, "x");
-    expect(input().validationMessage).toBe(MESSAGE);
+  describe("without a name", () => {
+    const root = (
+      <Combobox.Root defaultValue="fr" defaultInputValue="France">
+        <Combobox.Input data-testid="input" aria-label="Country" />
+      </Combobox.Root>
+    );
+    it("a search does not refuse the form: nothing is posted", async () => {
+      const user = setupUser();
+      render(root);
+      await user.type(input(), "x");
+      expect(input().validity.valid).toBe(true);
+    });
+
+    it("it does where the Input is required", async () => {
+      const user = setupUser();
+      render(
+        <Combobox.Root defaultValue="fr" defaultInputValue="France">
+          <Combobox.Input data-testid="input" aria-label="Country" required />
+        </Combobox.Root>,
+      );
+      await user.type(input(), "x");
+      expect(input().validationMessage).toBe(MESSAGE);
+    });
+
+    it("it does in a Field", async () => {
+      const user = setupUser();
+      render(<Field.Root>{root}</Field.Root>);
+      await user.type(input(), "x");
+      expect(input().validationMessage).toBe(MESSAGE);
+    });
   });
 
   it.each([{ readOnly: true }, { disabled: true }])("%j: a search is not refused", async (lock) => {
