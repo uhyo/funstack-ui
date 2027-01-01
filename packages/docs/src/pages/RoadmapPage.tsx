@@ -5,11 +5,11 @@ export function RoadmapPage() {
     <DocPage
       title={"Roadmap & changelog"}
       description={
-        "How stable FUNSTACK UI is, what changes in the next release, and what is planned."
+        "How stable FUNSTACK UI is, what changed in the newest release, and what is planned."
       }
     >
       <p className="page-intro">
-        FUNSTACK UI is in beta. This page says what that means for you, what changes in the next
+        FUNSTACK UI is in beta. This page says what that means for you, what changed in the newest
         release, and what is planned.
       </p>
       <h3 id="stability">Stability</h3>
@@ -40,11 +40,11 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
-      <h3 id="next-release">Changes in the next release</h3>
+      <h3 id="next-release">Changes in 0.1.0-beta.30</h3>
       <p>
-        Most of these changes come from{" "}
-        <a href="https://github.com/uhyo/funstack-ui/issues/329">#329</a>, and most of them let you
-        delete code.
+        These are the new components, and the changes that can need work in your app. The{" "}
+        <a href="https://github.com/uhyo/funstack-ui/releases">release notes</a> have the rest, and
+        the changes of earlier releases.
       </p>
       <p>
         <strong>New components</strong>
@@ -55,66 +55,15 @@ export function RoadmapPage() {
           one. It is the first component that needs <a href="/concepts/dates">Temporal</a>: a server
           that renders it must run Node 26 or a polyfill.
         </li>
-      </ul>
-      <p>
-        <strong>Failed actions</strong>
-      </p>
-      <ul>
         <li>
-          The error of an action goes to the{" "}
-          <a href="/concepts/action-errors">ActionErrorProvider</a>, and not to an Error Boundary.
-          Render one at the root of your app. To keep the old behaviour, throw the error again in{" "}
-          <code>onError</code>.
-        </li>
-        <li>
-          A toast with <code>{'type: "error"'}</code> or <code>{'priority: "high"'}</code> no longer
-          waits behind other toasts. Up to <code>limit</code> of them show in addition to the
-          others, so leave room for twice the <code>limit</code>, or let the Viewport scroll.
-        </li>
-        <li>
-          After a failed save, a TextField and a NumberField keep the typed text, and the Form of a
-          dialog stays open. To go back to the saved text, call <code>details.reject()</code>.
-        </li>
-      </ul>
-      <p>
-        <strong>Order of calls</strong>
-      </p>
-      <ul>
-        <li>
-          A component{" "}
-          <a href="/concepts/action-props#overlapping-actions">makes one call at a time</a>. Delete
-          your own queues, and code that ignores old responses. Compute new state with a function:{" "}
-          <code>{"setTags((tags) => tags.filter(…))"}</code>.
-        </li>
-        <li>
-          A button ignores a second click while its action is pending, and a form ignores a second
-          submit with the same data. Delete your own guards. If every click must run, set{" "}
-          <code>{'whilePending="run"'}</code>.
-        </li>
-        <li>An action no longer waits for an action of another component.</li>
-        <li>
-          New: <a href="/components/exclusive-actions">ExclusiveActions</a> is for buttons that must
-          not run together, such as Approve and Reject. Delete your shared <code>busy</code> flag.
+          <a href="/components/exclusive-actions">ExclusiveActions</a> is for buttons that must not
+          run together, such as Approve and Reject. Delete your shared <code>busy</code> flag.
         </li>
       </ul>
       <p>
         <strong>Overlays</strong>
       </p>
       <ul>
-        <li>
-          A menu <a href="/components/menu#how-it-works">closes when an item is chosen</a>, and does
-          not wait for the item's <code>action</code>. The Trigger has <code>data-pending</code>{" "}
-          until the action has settled, so give it a style for that. The items stay mounted that
-          long. A failed action, or <code>details.reject()</code>, no longer keeps the menu open. To
-          close the menu after the work, see{" "}
-          <a href="/components/menu#close-after-work">Close the menu when the work has succeeded</a>
-          .
-        </li>
-        <li>
-          A <a href="/components/context-menu#pending-item">context menu</a> starts with new items
-          each time it opens or moves, also with <code>keepMounted</code>. An uncontrolled checkbox
-          or radio item then loses its value, so control it.
-        </li>
         <li>
           <p>
             <code>onOpenChange</code> is removed from every overlay. <code>openChangeAction</code>{" "}
@@ -164,53 +113,9 @@ export function RoadmapPage() {
         </li>
       </ul>
       <p>
-        <strong>Tabs</strong>
-      </p>
-      <ul>
-        <li>
-          A panel that the user has visited{" "}
-          <a href="/components/tabs#kept-panels">stays mounted, hidden</a>, with its state. To keep
-          the old behaviour, set <code>{"keepMounted={false}"}</code> on the panel.
-        </li>
-        <li>
-          In a form around the Tabs,{" "}
-          <a href="/components/tabs#form-price">hidden panels stay active</a>: they render with
-          every update, their effects go on, and data that loads in them can hold up the page. Set{" "}
-          <code>{"keepMounted={false}"}</code> on a heavy panel without fields.
-        </li>
-        <li>
-          Panels with <code>keepMounted</code> are{" "}
-          <a href="/components/tabs#kept-panels">in the server HTML</a>. If such a panel loads data,
-          put a <code>{"<Suspense>"}</code> inside it. Otherwise the page waits for the data.
-        </li>
-      </ul>
-      <p>
         <strong>Forms</strong>
       </p>
       <ul>
-        <li>
-          After a refused submit, a call of <code>reportValidity()</code> in your own code{" "}
-          <a href="/components/field#how-it-works">shows the message of the browser</a>. For a
-          Listbox and a MultiSelect it returns <code>false</code> and shows nothing.
-        </li>
-        <li>
-          In a form with <code>noValidate</code>, check at the start of <code>onSubmit</code>. After
-          an <code>await</code>, <code>checkValidity()</code> no longer moves the focus to the
-          invalid field.
-        </li>
-        <li>
-          <code>valueCommitAction</code> and <code>completeAction</code> are{" "}
-          <a href="/concepts/action-details#commit-valid">never called with an invalid value</a>,
-          and their <code>details</code> have no <code>valid</code>. Delete the check.
-        </li>
-        <li>
-          Invalid text now stays in a controlled field too. If the action must hear it, remove the
-          constraint, and check the text in the action.
-        </li>
-        <li>
-          A NumberField without a <code>step</code> accepts every number. For whole numbers, set{" "}
-          <code>{"step={1}"}</code>.
-        </li>
         <li>
           The action of a <code>Form.Root</code> can{" "}
           <a href="/components/field#how-it-works">return its errors</a>:{" "}
@@ -233,39 +138,6 @@ export function RoadmapPage() {
           <code>Form.Submit</code> can end before <code>useFormStatus()</code>, which waits for
           every pending action. Use <code>Form.Submit</code>, or the <code>pending</code> of the{" "}
           <code>Form.Root</code>.
-        </li>
-        <li>A Form that mounts again does not show the errors of the last submission.</li>
-        <li>
-          An error in the <code>errors</code> of a <code>Form.Root</code> blocks the form only until
-          the user edits any control in it, and not until the edit of its own field. The message can
-          then still show while the control is valid, so style <code>[data-invalid]</code>, and not{" "}
-          <code>:invalid</code>.
-        </li>
-      </ul>
-      <p>
-        <strong>Combobox</strong>
-      </p>
-      <ul>
-        <li>
-          Enter picks the first match, because <code>autoHighlight</code> is on by default. For a
-          list that does not filter by the text, set <code>{"autoHighlight={false}"}</code>. With{" "}
-          <code>allowCustomValue</code>, a tag picker adds the typed text only when nothing matches.
-          In single mode with <code>allowCustomValue</code>, the default is still off, and Enter
-          uses the typed text.
-        </li>
-        <li>
-          If you already used <code>autoHighlight</code>, opening the listbox without typing no
-          longer makes the first option active.
-        </li>
-      </ul>
-      <p>
-        <strong>Disabled buttons</strong>
-      </p>
-      <ul>
-        <li>
-          A button that is disabled while it has the focus keeps the focus, with{" "}
-          <code>aria-disabled</code> and not <code>disabled</code>. Style{" "}
-          <code>[data-disabled]</code>, and not <code>:disabled</code>.
         </li>
       </ul>
       <h3>Planned</h3>
