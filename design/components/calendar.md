@@ -35,7 +35,7 @@ A "section N" below is a section of this document; "18.x" is `design/dates.md`, 
 import { Calendar } from "@funstack/ui/calendar";
 
 // The shortest Calendar. `Calendar.Grid` with no children renders the weekday names and the days.
-<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => saveDue(date.toString())}>
+<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => saveDue(date!.toString())}>
   <Calendar.Previous>‹</Calendar.Previous>
   <Calendar.Heading />
   <Calendar.Next>›</Calendar.Next>
@@ -122,7 +122,7 @@ The days of a month need no data; only what the application knows about them doe
 (availability, a price). The component that reads that data suspends inside `Calendar.Month`:
 
 ```tsx
-<Calendar.Root today={today} min={today} valueChangeAction={(date) => book(date.toString())}>
+<Calendar.Root today={today} min={today} valueChangeAction={(date) => book(date!.toString())}>
   <Calendar.Previous>‹</Calendar.Previous>
   <Calendar.Heading />
   <Calendar.Next>›</Calendar.Next>
@@ -373,10 +373,4 @@ busy days show at once and the loaded days animate in, with the same types.
 - With a screen reader (none was used): what is announced for the focus moving to a busy day and
   again to the loaded day of the same date; `aria-selected` on the chosen day only; the live
   Heading together with the focused day's label.
-- The 50 ms hold of the busy days: no busy frame for a month whose data is there, in the three
-  engines.
-- Streaming: a `Suspense` boundary in a `tbody`, the busy days first and the loaded days after,
-  in the three engines.
-- Firefox and WebKit for everything measured here (the prototypes ran in Chromium).
-- The hidden rows of the month that is being replaced are not reachable by keys, by a click or
-  by find-in-page.
+- Safari itself (Playwright's WebKit was used), and a touch screen.

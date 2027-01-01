@@ -273,6 +273,7 @@ export function EventLogPage() {
         head={["component", "state", "value", "added, removed"]}
         rows={[
           ['`"Accordion"`', '`"value"`', "`string[]`. With `exclusive`: `string | null`", "yes"],
+          ['`"Calendar"`', '`"value"`', "`string | null`, the day as an ISO string", ""],
           ['`"Checkbox"`, `"Switch"`', '`"checked"`', "`boolean`", ""],
           ['`"CheckboxGroup"`', '`"value"`', "`string[]`", "yes"],
           ['`"Collapsible"`', '`"open"`', "`boolean`", ""],

@@ -28191,3 +28191,11 @@ and `packages/ui/src/internal/date/`.
   warning of NumberField is now shared).
 - **Tests**: `calendar.test.tsx`, `calendar.browser.test.tsx`, `calendar-transition-types.test.tsx`,
   `calendar.types.test.tsx` and rows in the shared suites, which leave the Calendar out where there is no `Temporal`.
+
+## 2027-01-01: Calendar, the docs (#356)
+
+- **`date!` in the examples** (`calendar.md` 1 and 3, `dates.md` 18.3): `next` can be `null` (a form reset to no day), so
+  the examples without the `!` did not compile in strict mode.
+- **`calendar.md` 13** keeps what is still to verify: a screen reader, Safari itself, a touch screen. The other points
+  are verified (the entry before).
+- **Docs**: `/components/calendar` and `/concepts/dates`.

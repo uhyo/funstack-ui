@@ -151,8 +151,8 @@ interface Rejectable {
           <code>on*</code> handler
         </Term>{" "}
         is a callback for something that has already happened, such as{" "}
-        <code>onInputValueChange</code> of a Combobox or <code>onClose</code> of a toast. It follows
-        other rules than an action:
+        <code>onInputValueChange</code> of a Combobox, <code>onMonthChange</code> of a Calendar or{" "}
+        <code>onClose</code> of a toast. It follows other rules than an action:
       </p>
       <ul>
         <li>It is called in the event itself, and not in a transition.</li>

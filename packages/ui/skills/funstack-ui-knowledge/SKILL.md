@@ -54,7 +54,7 @@ import { Toast, toast } from "@funstack/ui/toast";
 
 ## Things agents get wrong
 
-1. **No `onClick`, `onChange` or `onValueChange`.** Use the action prop. There is no `onOpenChange`: `openChangeAction` is also told a dismissal. The only `on*` props report what has already happened: `onInputValueChange` (Combobox), `onValueChange` (only OTPField) and `onClose` (toast). A DOM handler that a part does not accept goes on its `render` element.
+1. **No `onClick`, `onChange` or `onValueChange`.** Use the action prop. There is no `onOpenChange`: `openChangeAction` is also told a dismissal. The only `on*` props report what has already happened: `onInputValueChange` (Combobox), `onValueChange` (only OTPField), `onMonthChange` (Calendar) and `onClose` (toast). A DOM handler that a part does not accept goes on its `render` element.
 2. **No extra machinery around an action.** Write no `startTransition` around it, no `useOptimistic` or pending flag for the control's own value, no double-click guard, no queue and no check for old responses. If every click of an async action must run, set `whilePending="run"`.
 3. **No `asChild`, no `as`.** Use `render={<MyButton />}`, a component that accepts `ref` and spreads its props. `concepts/render.md`
 4. **Never set `display` on the class of a Popup.** It shows the closed popup. Write `.card:popover-open { display: grid }`, or `:open` for a `<dialog>`.
@@ -71,7 +71,8 @@ import { Toast, toast } from "@funstack/ui/toast";
 15. **No casts on `next`.** A `value` of a declared union types it. A literal `defaultValue` gives `string`, so name the type: `<RadioGroup.Root<Visibility>>`. `concepts/action-details.md`
 16. **No polyfills, no provider for direction or locale.** Use the `dir` attribute and the `locale` prop. `experimental_*` props may do nothing in some browsers.
 17. **A `ref` to a closed Popup with a `transition` is `null` in mount effects.** Read it in a handler.
-18. **`console.error` from the library is a bug in your code; `console.warn` is advice.**
+18. **Dates are `Temporal`, not `Date`.** A date prop takes a `Temporal.PlainDate` or a string such as `"2027-01-15"`, and an action gets a `Temporal.PlainDate`. React cannot send one to a Server Function: write `valueChangeAction={(date) => save(date!.toString())}` (`null` comes only from a form reset). Server rendering needs Node 26. `concepts/dates.md`
+19. **`console.error` from the library is a bug in your code; `console.warn` is advice.**
 
 ## Component index
 
@@ -114,6 +115,7 @@ The import path is `@funstack/ui/<name>`, and the page is `components/<name>.md`
 - `Combobox`: `Root`, `Label`, `Input`, `Trigger`, `Clear`, `Popup`, `List`, `Option`, `Group`, `GroupLabel`, `Empty`, `Status`; with `selectionMode="multiple"` also `Chips`, `Chip`, `ChipRemove`. You filter the options: `List` takes a function of `{ query }`. The text is `inputValue` / `onInputValueChange`. Render chip text from your own data. For a "create new" option, set `value` and `inputValue` in one update.
 - `TextField`: one element that saves itself on blur or Enter, with `valueCommitAction`. For a plain input, use `<input>` or `Field.Control`.
 - `NumberField`: `Root`, `Label`, `Input`, `Increment`, `Decrement`. `value` is `number | null`. Without `step`, every number is valid.
+- `Calendar`: `Root`, `Previous`, `Heading`, `Next`, `Grid`, `Weekdays`, `Month`, `Days`, `Day`. `Grid` without children renders the days. To load data for a month, call `use()` in a component inside `Month`, which is the `<Suspense>` boundary: add none. Cache one promise per month. In a server-rendered page, pass `today` and `locale`.
 - `Slider`: `Root`, `Label`, `Track`, `Indicator`, `Thumb`, `Value`. Save in `valueCommitAction`, which runs once for a drag.
 - `OTPField`: `Root` (`length`), `Input`, `Slot`. `completeAction` runs for a complete code. For a wrong code, show a message, and do not throw.
 - Every form control has `readOnly`: style `[data-readonly]`.
