@@ -28852,3 +28852,15 @@ Changed: `components/date-picker.md` 1, 2.2, 3. Found by rev-329d-2.
 - **A pick was silent**, and the Trigger that gets the focus does not say the day. It is announced now, and so is the error of a picked day that
   `validate` refuses (arch-329).
 - **The Trigger's name** has the field's label.
+
+## 2027-01-02: DatePicker, focus that leaves the popup closes it (#356)
+
+Changed: `components/date-picker.md` 2, 3; `components/calendar.md` 5. Decided by arch-329 after a finding of rev-329d-2: Tab led to the Input with the popup open, so
+the user could type under it, and Alt+ArrowDown did not lead back.
+
+- **The rule is the picker's alone**; Popover's ("Tab leaves, the popup stays") is untouched.
+- **Measured in plain DOM** (Chromium, Firefox, Playwright's WebKit): with the Root as `source`, Tab goes to the Input and Shift+Tab to
+  what is before the Root. With the Trigger as `source` it would be the element after the Trigger, and the Trigger.
+- **Changed in the Calendar too** (`components/calendar.md` 5): in WebKit, Tab never left a Calendar in a popup, also in a plain
+  Popover: day, Previous, Next, day. It takes Tab from an element with `tabindex="-1"` to the first stop of a popover that has a
+  `source`. The focused day is `tabindex="0"` now, while the Grid is `-1`; in plain DOM that is enough, and changes nothing in the other engines.

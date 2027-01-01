@@ -23,6 +23,7 @@ import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { nextFrame } from "../__tests__/stream-late.js";
 import { Dialog } from "../dialog/index.js";
+import { Popover } from "../popover/index.js";
 import { Calendar } from "./index.js";
 import type { CalendarMonthProps, CalendarRootProps } from "./index.js";
 
@@ -544,5 +545,33 @@ describe("Calendar in the browser", () => {
       expect(node.role?.value).toBe("gridcell");
       expect(node.name?.value).toBe("Sunday, January 10, 2027");
     }
+  });
+
+  it("in a Popover, Tab from a day leaves the popup, and the Grid is one Tab stop", async () => {
+    mount(
+      <>
+        <Popover.Root defaultOpen={false}>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Popup aria-label="Day" initialFocus='[role="grid"]'>
+            <Calendar.Root locale="en-US" defaultValue="2027-01-10">
+              <Calendar.Previous>p</Calendar.Previous>
+              <Calendar.Grid aria-label="Days" data-testid="tab-grid" />
+            </Calendar.Root>
+          </Popover.Popup>
+        </Popover.Root>
+        <button data-testid="after-popover">After</button>
+      </>,
+    );
+    await user.click(await screen.findByText("Open"));
+    const grid = screen.getByTestId("tab-grid");
+    await expect.poll(() => document.activeElement?.tagName).toBe("TD");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(1);
+    expect(grid).toHaveAttribute("tabindex", "-1");
+    await user.keyboard("{ArrowRight}");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(1);
+    await user.keyboard("{Tab}");
+    expect(document.activeElement).toBe(screen.getByTestId("after-popover"));
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(0);
+    expect(grid).toHaveAttribute("tabindex", "0");
   });
 });

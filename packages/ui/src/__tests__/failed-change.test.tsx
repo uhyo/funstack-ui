@@ -466,6 +466,7 @@ const controls: readonly Control[] = [
           ),
           press: day("15"),
           pressOther: day("20"),
+          values: ["2027-01-10", "2027-01-15", "2027-01-20"],
         } satisfies Control,
       ]
     : []),

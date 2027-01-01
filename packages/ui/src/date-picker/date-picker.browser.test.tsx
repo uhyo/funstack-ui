@@ -15,7 +15,7 @@ import { Calendar } from "../calendar/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { DatePicker } from "./index.js";
-import type { DatePickerRootProps } from "./index.js";
+import type { DatePickerOpenChangeDetails, DatePickerRootProps } from "./index.js";
 
 const SAVE = 700;
 const q = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -58,6 +58,7 @@ function Picker({
       <DatePicker.Popup data-testid="popup" keepMounted={keepMounted} style={{ margin: 0 }}>
         <DatePicker.Calendar>
           <Calendar.Heading data-testid="heading" />
+          <Calendar.Next data-testid="next">n</Calendar.Next>
           <Calendar.Grid>{children}</Calendar.Grid>
         </DatePicker.Calendar>
       </DatePicker.Popup>
@@ -277,6 +278,87 @@ describe("DatePicker in an engine", () => {
       expect(action).toHaveBeenCalledTimes(1);
     },
   );
+
+  describe("focus that leaves the popup closes it, and stays where the user sent it", () => {
+    async function scene() {
+      const onOpen = vi.fn((_next: boolean, _details: DatePickerOpenChangeDetails) => {});
+      await mount(
+        <>
+          <button data-testid="before">Before</button>
+          <Picker openChangeAction={onOpen} />
+          <button data-testid="after">After</button>
+        </>,
+      );
+      await user.click(q("trigger"));
+      await opened();
+      await expect.poll(at).toBe(JAN10);
+      onOpen.mockClear();
+      return () => onOpen.mock.calls.map(([next, d]) => [next, d.kind, d.reason, d.event?.type]);
+    }
+    const LEFT = [[false, "fact", "dismiss", "focusout"]];
+
+    // The Root is the `source` of the popup: after the popup comes what is in the Root, before it what
+    // is before the Root.
+    it.each([
+      ["{Tab}", "input"],
+      ["{Shift>}{Tab}{/Shift}", "before"],
+    ])("by %s", async (keys, where) => {
+      const told = await scene();
+      // Backwards through Calendar.Next first.
+      for (let i = 0; i < 2 && isOpen(); i++) {
+        await user.keyboard(keys);
+        await sleep(50);
+      }
+      expect(isOpen()).toBe(false);
+      await sleep(100);
+      expect(at()).toBe(where);
+      expect(told()).toEqual(LEFT);
+    });
+
+    it("by a script, on into the page", async () => {
+      const told = await scene();
+      q("after").focus();
+      await closed();
+      await sleep(50);
+      expect(at()).toBe("after");
+      expect(told()).toEqual(LEFT);
+    });
+
+    it("by a click into the Input, where the user then types", async () => {
+      await scene();
+      await user.click(input());
+      await closed();
+      await user.keyboard("{End}8");
+      expect(at()).toBe("input");
+      expect(input().value).toBe("01/10/20278");
+    });
+
+    it("not by Tab inside the popup, nor by a month that goes with the focused day", async () => {
+      const told = await scene();
+      q("next").focus();
+      await user.keyboard("{Enter}");
+      await expect.poll(() => q("heading").textContent).toBe("February 2027");
+      await user.keyboard("{Tab}{PageDown}{PageDown}");
+      await expect.poll(() => q("heading").textContent).toBe("April 2027");
+      await sleep(100);
+      expect(isOpen()).toBe(true);
+      expect(q("popup").contains(document.activeElement)).toBe(true);
+      (document.activeElement as HTMLElement).blur();
+      await sleep(100);
+      expect(isOpen()).toBe(true);
+      expect(told()).toEqual([]);
+    });
+
+    it("a press on the Trigger closes by its click, once, and does not open it again", async () => {
+      const told = await scene();
+      await press(q("trigger"));
+      await closed();
+      await sleep(100);
+      expect(isOpen()).toBe(false);
+      expect(at()).toBe("trigger");
+      expect(told()).toEqual([[false, "request", "activate", "click"]]);
+    });
+  });
 
   it("a click outside closes it, and leaves the focus where the press puts it", async () => {
     await mount(

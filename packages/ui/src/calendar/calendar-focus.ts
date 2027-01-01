@@ -49,6 +49,18 @@ export function createCalendarFocus(
   /** Focus is put on the container for a moment: no hand-over. */
   let parking = false;
 
+  /**
+   * The focused day is a Tab stop while the Grid is none. WebKit, in a popover with a `source`, takes
+   * Tab from an element with `tabindex="-1"` to the first stop of the popover: the user could not leave it.
+   */
+  let stop: Element | null = null;
+  const setStop = (element: Element | null): void => {
+    if (stop === element) return;
+    stop?.setAttribute("tabindex", "-1");
+    stop = element;
+    stop?.setAttribute("tabindex", "0");
+  };
+
   const isHidden = (element: Element): boolean => element.closest("[hidden]") !== null;
 
   /** The entry of a day on screen: not one of the month that the busy days cover. */
@@ -143,6 +155,7 @@ export function createCalendarFocus(
   /** Focus left the Grid. */
   const leave = (): void => {
     unwatch();
+    setStop(null);
     container?.setAttribute("tabindex", "0");
     wanted = null;
   };
@@ -160,12 +173,14 @@ export function createCalendarFocus(
       const onFocusIn = (event: FocusEvent): void => {
         unwatch();
         if (event.target === element) {
+          setStop(null);
           element.setAttribute("tabindex", "0");
           if (!parking) handOver(matchesFocusVisible(element));
           return;
         }
         element.setAttribute("tabindex", "-1");
         const target = event.target as Element;
+        setStop(dates.has(target) ? target : null);
         watch(target);
         // Other content is not waiting for a day: its Enter and Space are its own. The day is where
         // focus goes on.
@@ -191,12 +206,14 @@ export function createCalendarFocus(
       if (active === element) handOver(matchesFocusVisible(element));
       else if (element.contains(active)) {
         element.setAttribute("tabindex", "-1");
+        setStop(dates.has(active!) ? active : null);
         watch(active!);
       }
       return () => {
         element.removeEventListener("focusin", onFocusIn);
         element.removeEventListener("focusout", onFocusOut);
         unwatch();
+        setStop(null);
         if (container === element) container = null;
       };
     },

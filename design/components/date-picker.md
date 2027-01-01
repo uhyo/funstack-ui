@@ -61,7 +61,7 @@ import { Calendar } from "@funstack/ui/calendar";
 | Presses the Trigger (or Alt+ArrowDown in the input) | An open draft is committed first (section 2.2). The popup opens; the calendar shows the month of the shown value, else of today; focus goes to the entry day (`calendar.md` 5) |
 | Picks a day | `valueChangeAction(next, details)` is requested. At once: the input shows the day, the popup closes, focus returns to where the user opened it from (section 3). `data-pending` on the Root, the Input and the Trigger until the action settles |
 | The action rejects | The input returns to the saved date and the error is reported (conventions 2.4). The popup does not open again |
-| Escape, a click outside | The popup closes (a fact, 3.9). Nothing is requested for the value |
+| Escape, a click outside, focus that leaves the popup (section 3) | The popup closes (a fact, 3.9). Nothing is requested for the value |
 | Picks the day that is the value | The popup closes as for any pick; nothing is requested for the value |
 
 - **Open state** is an overlay's (3.9): the Trigger asks; a dismissal and the close of a pick
@@ -71,8 +71,8 @@ import { Calendar } from "@funstack/ui/calendar";
 - **A draft that is not a date** when the popup opens stays in the field; the calendar shows the saved value. A pick ends the draft (section 2.2).
 - **The field and the calendar never show two values**: both render the Root's optimistic
   value.
-- **Typing while the popup is open** does not happen: focus is in the popup, and a press on
-  the input is a click outside.
+- **Typing while the popup is open** does not happen: focus that gets to the input, by a key or a press, has left the
+  popup and closed it (section 3). The exception is a parent that keeps `open={true}`.
 - **Availability that loads**: `Calendar.Month` inside `DatePicker.Calendar`, unchanged. A
   typed date is checked by `min` / `max`, by a Field's `validate` and by the action; the
   library does not know the days a month that is not shown would disable.
@@ -148,11 +148,18 @@ text, which the user replaced by the pick.
   invoker, conventions 3.2).
 - Input: Alt+ArrowDown opens the popup. The plain arrow keys stay the caret's.
 - Popup: focus moves to the Calendar's Grid, which hands it to the entry day. Tab moves through
-  the calendar's controls and leaves the popup, as in a Popover (no trap). On close focus
+  the calendar's controls and leaves the popup (no trap). On close focus
   returns to the Input if the Input had it when the popup opened (Alt+ArrowDown, or a Trigger that takes no
   focus by mouse, as in Safari on a Mac), so that a user who was typing goes on there. Else it goes to
   the Trigger, never to another element of the page.
 - In the popup the keys are the Calendar's.
+- **Focus that leaves the popup for another element closes it**, as a Combobox's listbox: a dismissal (`"dismiss"`, a fact, with the
+  `focusout` as its event). Focus stays where the user sent it. Judged by where it arrives (`relatedTarget`): focus that
+  falls to nothing (a day that goes with its month, a window switch) is no leave. Focus that leaves the document is one. Not as in
+  a Popover, which stays open (`popover.md` 6.3). A press on the Trigger moves no focus while the popup is open: it would
+  close the popup, and its click would open it again.
+- **Where Tab goes**: the Root is the `source` of the popup, so the browser puts the popup right after the Root's start. Tab
+  leads to the Input, Shift+Tab to what is before the Root.
 
 ## 4. Forms and Field
 

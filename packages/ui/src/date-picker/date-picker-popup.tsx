@@ -1,7 +1,11 @@
 "use client";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
+import { onFocusLeftDocument } from "../internal/focus-leave.js";
 import { mergeTokenLists } from "../internal/merge-props.js";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
+import { dismissShown } from "../internal/overlay/fact-hide.js";
+import type { CauseRecorder } from "../internal/overlay/fact-hide.js";
+import { listenInvokerPresses } from "../internal/overlay/invokers.js";
 import { listenOutsidePress } from "../internal/overlay/outside-press.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
@@ -75,6 +79,21 @@ export interface DatePickerPopupProps extends Omit<
 const GRID = '[role="grid"]';
 
 /**
+ * Focus that goes to an element outside the popup closes it, and stays there (design 3). Not focus that
+ * falls to nothing (a day that goes, a window switch).
+ */
+function listenFocusLeave(popup: HTMLElement, root: CauseRecorder): () => void {
+  const onFocusOut = (event: FocusEvent): void => {
+    const next = event.relatedTarget;
+    const left = (): void => void dismissShown(popup, root, event);
+    if (!(next instanceof Node)) onFocusLeftDocument(popup, (node) => popup.contains(node), left);
+    else if (!popup.contains(next)) left();
+  };
+  popup.addEventListener("focusout", onFocusOut);
+  return () => popup.removeEventListener("focusout", onFocusOut);
+}
+
+/**
  * The calendar's container: `<div popover="auto" role="dialog">`, not modal, named by the Label and
  * placed against the Root. Opening moves focus to the Grid. Style it with `:popover-open`.
  *
@@ -107,8 +126,15 @@ export function DatePickerPopup({
     transition,
     source: () => ctx.rootRef.current,
     whenHidden: () => "returns",
-    whileShown: (element, shown) =>
-      listenOutsidePress(element, { root: popover, source: shown.source, sparesInvokers: true }),
+    whileShown: (element, shown) => {
+      const stops = [
+        listenFocusLeave(element, popover),
+        // A press on the Trigger would move the focus there, which closes, and its click open it again.
+        listenInvokerPresses(element),
+        listenOutsidePress(element, { root: popover, source: shown.source, sparesInvokers: true }),
+      ];
+      return () => stops.forEach((stop) => stop());
+    },
   });
   const placement = useAnchoredPlacement({ side: sideProp, align: alignProp });
   const ref = useMergedRefs(setElement, placement.ref);

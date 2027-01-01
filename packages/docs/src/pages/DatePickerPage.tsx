@@ -80,7 +80,8 @@ import { DatePicker } from "@funstack/ui/date-picker";
           no action.
         </li>
         <li>
-          <strong>Escape and a click outside</strong> close the popup, and the date stays as it was.
+          <strong>Escape, a click outside, and focus that moves out</strong> close the popup, and
+          the date stays as it was.
         </li>
         <li>
           <strong>The calendar opens at the month of the date</strong>, or at today's if the field
@@ -182,7 +183,7 @@ import { DatePicker } from "@funstack/ui/date-picker";
             name: "openChangeAction",
             type: "ChangeAction<boolean, DatePickerOpenChangeDetails>",
             description:
-              'Asked before the Trigger or Alt+ArrowDown opens the popup, and before the Trigger closes it: `details.kind` is `"request"`, and the popup waits for it. Also told when the popup has closed by a pick or a dismissal: `details.kind` is then `"fact"`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"` for the Trigger, the key and a pick, and `"dismiss"` for Escape and a click outside.',
+              'Asked before the Trigger or Alt+ArrowDown opens the popup, and before the Trigger closes it: `details.kind` is `"request"`, and the popup waits for it. Also told when the popup has closed by a pick or a dismissal: `details.kind` is then `"fact"`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"` for the Trigger, the key and a pick, and `"dismiss"` for Escape, a click outside and focus that moves out.',
           },
           ...functionProps("DatePickerState", "The parts. The function form receives the state."),
           renderProp("div", "DatePickerState"),
@@ -344,7 +345,11 @@ import { DatePicker } from "@funstack/ui/date-picker";
             "Moves between the days, as in a [Calendar](/components/calendar#keyboard-and-aria).",
           ],
           ["Enter / Space", "a day", "Picks the day."],
-          ["Tab", "Popup", "Moves through the calendar, and then out of the popup."],
+          [
+            "Tab",
+            "Popup",
+            "Moves through the calendar, and then out of the popup, which closes it.",
+          ],
           ["Escape", "Popup", "Closes the popup."],
         ]}
       />
