@@ -260,7 +260,8 @@ function searchCountries(query: string) {
         Enter, Tab and leaving the field all dispatch the typed text, with{" "}
         <code>details.custom: true</code>. An empty text dispatches <code>null</code>. To pick an
         option, the user moves to it with the arrow keys and presses Enter, or clicks it. If the
-        listbox is closed, Enter also submits the form, with the new text.
+        listbox is closed, Enter also submits the form. A form that is submitted while the user
+        types gets the typed text.
       </p>
       <p>
         Set <code>autoHighlight</code> if the user should mostly pick an option. Enter then picks
@@ -274,8 +275,13 @@ function searchCountries(query: string) {
         Combobox by default.
       </p>
       <p>
-        Without <code>allowCustomValue</code>, a text that is not the label of the selection goes
-        back to the label when the user leaves the field.
+        Without <code>allowCustomValue</code>, a text that is not the label of the selection is only
+        a search. It goes back to the label when the user leaves the field, and until then the{" "}
+        <a href="#search-refused">form is not submitted</a>.
+      </p>
+      <p>
+        In both cases, a user who empties the field and leaves it clears the selection:{" "}
+        <code>valueChangeAction</code> is called with <code>null</code>.
       </p>
 
       <h4 id="multiple">Multiple selection</h4>
@@ -518,7 +524,7 @@ if (shownLocale !== locale) {
             type: "boolean",
             default: "false",
             description:
-              'The user may enter a value that is not in the list. Enter when no option is active, and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`.',
+              'The user may enter a value that is not in the list. Enter when no option is active, and leaving the field, dispatch the text with `details.custom: true`. With `selectionMode="multiple"`, they add it to the selection. Without this prop, such a text is undone, or cleared with `selectionMode="multiple"`. An emptied text selects nothing, with or without this prop.',
           },
           {
             name: "autoHighlight",
@@ -664,7 +670,7 @@ if (shownLocale !== locale) {
             name: "required",
             type: "boolean",
             description:
-              'The native attribute, with the browser\'s own message: the text must not be empty. With `selectionMode="multiple"`, there must be at least one value.',
+              'The native attribute, with the browser\'s own message: something must be selected, or entered with `allowCustomValue`. With `selectionMode="multiple"`, there must be at least one value.',
           },
           ...stylingProps("ComboboxInputState"),
           renderProp("input", "ComboboxInputState"),
@@ -992,7 +998,7 @@ if (shownLocale !== locale) {
           [
             "Enter",
             "listbox closed",
-            "Submits the form, as in any text field. With `allowCustomValue`, first commits the text.",
+            "Submits the form, as in any text field. With `allowCustomValue`, first commits the text. Without it, a text that is not the label of the selection [stops the submission](#search-refused).",
           ],
           ["Escape", "listbox open", "The platform closes the listbox; focus and text stay."],
           [
@@ -1013,7 +1019,7 @@ if (shownLocale !== locale) {
           [
             "Tab / Shift+Tab",
             "anywhere",
-            "Moves on, and closes the listbox. A text that is not the label of the selection is undone, or committed with `allowCustomValue`. Tab never picks the active option.",
+            "Moves on, and closes the listbox. A text that is not the label of the selection is undone, or committed with `allowCustomValue`. An emptied text clears the selection. Tab never picks the active option.",
           ],
           [
             "Home / End / ArrowLeft / ArrowRight",
@@ -1151,6 +1157,30 @@ if (shownLocale !== locale) {
           </strong>{" "}
           submits the text as well. <code>required</code> belongs to the Input.
         </li>
+        <li id="search-refused">
+          <p>
+            <strong>A search is not submitted.</strong> While the Input shows a text that is neither
+            empty nor the label of the selection, the browser refuses the form with its message for
+            an unselected option, such as "Please select an item in the list." With{" "}
+            <code>allowCustomValue</code>, the text is submitted instead.
+          </p>
+          <p>
+            Clicking a submit button is not refused, because the click leaves the field and the text
+            goes back first. Ctrl+S, or any other <code>requestSubmit()</code> while the user types,
+            can be refused.
+          </p>
+          <p>
+            Inside a <code>Field.Root</code>, the message appears in <code>Field.Error</code> after
+            a refused submission, not while the user types. To write your own, pass a function to{" "}
+            <code>Field.Error</code>: <code>validity.badInput</code> is <code>true</code> for such a
+            text.
+          </p>
+        </li>
+        <li>
+          <strong>To save automatically</strong>, save in <code>valueChangeAction</code>. A{" "}
+          <code>requestSubmit()</code> at every <code>input</code> event is refused while the user
+          searches, and shows the message each time.
+        </li>
         <li>
           <strong>
             With <code>{'selectionMode="multiple"'}</code>
@@ -1158,7 +1188,9 @@ if (shownLocale !== locale) {
           , there is one hidden input for each value, so read them with{" "}
           <code>formData.getAll(name)</code>. Inside a <code>Field.Root</code>,{" "}
           <code>validate</code> receives the first value. Read the others from the{" "}
-          <code>FormData</code> too.
+          <code>FormData</code> too. A search does not stop the form, unless the Input is{" "}
+          <code>required</code> and nothing is selected. With <code>allowCustomValue</code>, the
+          typed text is submitted as one more value, before it becomes a chip.
         </li>
         <li>
           <strong>A form reset</strong> calls <code>valueChangeAction</code> with{" "}

@@ -50,6 +50,24 @@ export function RoadmapPage() {
           types it. It needs <a href="/concepts/dates">Temporal</a>, as the Calendar does.
         </li>
       </ul>
+      <p>
+        <strong>Combobox</strong>
+      </p>
+      <ul>
+        <li>
+          A form is no longer submitted while the Input shows a{" "}
+          <a href="/components/combobox#search-refused">search text that is not the selection</a>.
+          The browser's "select an item" message is shown.
+        </li>
+        <li>
+          With <code>allowCustomValue</code>, the typed text is submitted without waiting until the
+          user leaves the field.
+        </li>
+        <li>
+          Emptying the Input now clears the selection in every Combobox with a single selection. The
+          text used to go back to the label of the selected option.
+        </li>
+      </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}
