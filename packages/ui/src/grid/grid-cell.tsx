@@ -3,6 +3,7 @@ import { use, useCallback, useLayoutEffect, useRef } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { useCollectionStore } from "../internal/collection/use-collection-store.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { cancelKeyRepeat } from "../internal/key-repeat.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
@@ -292,7 +293,7 @@ function triggerState(s: GridSnapshot, column: string): number {
  * nothing. Throws outside a ColumnHeader with a `column`.
  *
  * Owned keys (conventions 1.2): `type` (on a `<button>`), `disabled`, `aria-disabled` (link or
- * component `render`), `onClick`, `data-sort`, `data-pending`, `data-disabled`.
+ * component `render`), `onClick`, `onKeyDown`, `data-sort`, `data-pending`, `data-disabled`.
  *
  * @see https://ui.funstack.work/components/grid
  */
@@ -331,6 +332,7 @@ export function GridSortTrigger({
       if (event.defaultPrevented) return;
       events.sort(column, firstDirection, event.nativeEvent);
     },
+    onKeyDown: cancelKeyRepeat,
     "data-sort": sort ?? undefined,
     "data-pending": dataAttr(pending),
     "data-disabled": dataAttr(disabled),

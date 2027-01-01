@@ -1,14 +1,22 @@
-// A held Enter or Space in the parts that pick or move the focus without a popup (collection.md
-// 17.6 rule 4, conventions 3.9.20 item 6): one press, one activation, as a native checkbox. Real
+// A held Enter or Space in the parts that are on or off, pick, or move the focus without a popup
+// (conventions 3.9.20, collection.md 17.6 rule 4): one press, one change, as a native checkbox. Real
 // key repeats. The popups' rows are in internal/overlay/held-key.browser.test.tsx.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Accordion } from "../accordion/index.js";
+import { Button } from "../button/index.js";
+import { Checkbox } from "../checkbox/index.js";
+import { Collapsible } from "../collapsible/index.js";
 import { Grid } from "../grid/index.js";
 import { Listbox } from "../listbox/index.js";
+import { Menu } from "../menu/index.js";
+import { Switch } from "../switch/index.js";
 import { TagGroup } from "../tag-group/index.js";
 import { Toast, createToastManager } from "../toast/index.js";
+import { Toggle } from "../toggle/index.js";
+import { ToggleGroup } from "../toggle-group/index.js";
 import { Tree } from "../tree/index.js";
 import { holdKey, releaseKey } from "./browser-commands.js";
 import { leaveActEnvironment, quietPeriod } from "./browser-helpers.js";
@@ -131,6 +139,104 @@ const parts: readonly [string, string, readonly ("Enter" | "Space")[], (act: Act
       ),
     ],
     ["a Grid cell with one button", "one", both, (act) => <Members act={act} />],
+    [
+      "a Grid's SortTrigger",
+      "target",
+      both,
+      (act) => (
+        <Grid.Root sortChangeAction={act}>
+          <Grid.Table aria-label="Members">
+            <Grid.Head>
+              <Grid.Row>
+                <Grid.ColumnHeader column="name">
+                  <Grid.SortTrigger data-testid="target">Name</Grid.SortTrigger>
+                </Grid.ColumnHeader>
+              </Grid.Row>
+            </Grid.Head>
+          </Grid.Table>
+        </Grid.Root>
+      ),
+    ],
+    [
+      "a Toggle",
+      "target",
+      both,
+      (act) => (
+        <Toggle data-testid="target" pressedChangeAction={act}>
+          Bold
+        </Toggle>
+      ),
+    ],
+    [
+      "a Toggle rendered as a link",
+      "target",
+      ["Enter"],
+      (act) => (
+        <Toggle data-testid="target" render={<a href="#bold" />} pressedChangeAction={act}>
+          Bold
+        </Toggle>
+      ),
+    ],
+    [
+      "an item of a multiple ToggleGroup",
+      "target",
+      both,
+      (act) => (
+        <ToggleGroup.Root aria-label="Style" valueChangeAction={act}>
+          <ToggleGroup.Item value="bold" data-testid="target">
+            Bold
+          </ToggleGroup.Item>
+        </ToggleGroup.Root>
+      ),
+    ],
+    [
+      "an item of an exclusive ToggleGroup",
+      "target",
+      both,
+      (act) => (
+        <ToggleGroup.Root exclusive aria-label="Align" valueChangeAction={act}>
+          <ToggleGroup.Item value="left" data-testid="target">
+            Left
+          </ToggleGroup.Item>
+        </ToggleGroup.Root>
+      ),
+    ],
+    [
+      "an Accordion Trigger",
+      "target",
+      both,
+      (act) => (
+        <Accordion.Root defaultValue={[]} valueChangeAction={act}>
+          <Accordion.Item value="a">
+            <Accordion.Trigger data-testid="target">A</Accordion.Trigger>
+            <Accordion.Panel>Text</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>
+      ),
+    ],
+    [
+      "a Collapsible Trigger",
+      "target",
+      both,
+      (act) => (
+        <Collapsible.Root defaultOpen={false} openChangeAction={act}>
+          <Collapsible.Trigger data-testid="target">More</Collapsible.Trigger>
+          <Collapsible.Panel>Text</Collapsible.Panel>
+        </Collapsible.Root>
+      ),
+    ],
+    [
+      "a Switch",
+      "target",
+      ["Space"],
+      (act) => <Switch data-testid="target" aria-label="Wi-Fi" checkedChangeAction={act} />,
+    ],
+    [
+      "a Checkbox",
+      "target",
+      ["Space"],
+      (act) => <Checkbox data-testid="target" aria-label="Agree" checkedChangeAction={act} />,
+    ],
   ];
 
 describe.each(parts)("%s", (_name, id, keys, ui) => {
@@ -219,4 +325,106 @@ it("Toast.Close: a held Enter does not press the button that gets the focus back
   expect(act).not.toHaveBeenCalled();
   await holdKey("Enter");
   expect(act).toHaveBeenCalledTimes(1);
+});
+
+it("a Button goes on repeating, also one inside an Accordion Trigger", async () => {
+  const act = vi.fn();
+  render(
+    <>
+      <Button data-testid="more" action={() => act("more")}>
+        +
+      </Button>
+      <Accordion.Root defaultValue={[]} valueChangeAction={() => act("toggle")}>
+        <Accordion.Item value="a">
+          <Accordion.Trigger>
+            A <Button data-testid="nested" action={() => act("nested")} />
+          </Accordion.Trigger>
+          <Accordion.Panel>Text</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>
+    </>,
+  );
+  for (const id of ["more", "nested"]) {
+    act.mockClear();
+    el(id).focus();
+    await hold("Enter");
+    expect(act.mock.calls).toEqual(Array.from({ length: 6 }, () => [id]));
+  }
+});
+
+describe("typeahead: a held Space is one character, and picks nothing", () => {
+  const act = vi.fn();
+  beforeEach(() => {
+    act.mockClear();
+  });
+
+  async function search(): Promise<void> {
+    await holdKey("n");
+    await releaseKey();
+    for (let i = 0; i < 4; i++) await holdKey("Space");
+    await releaseKey();
+    await holdKey("y");
+    await releaseKey();
+    await vi.waitFor(() => expect(el("york")).toHaveFocus());
+    expect(act).not.toHaveBeenCalled();
+  }
+
+  it("Listbox", async () => {
+    render(
+      <Listbox.Root multiple valueChangeAction={act}>
+        <Listbox.List aria-label="City">
+          <Listbox.Option value="nice" data-testid="first">
+            N ice
+          </Listbox.Option>
+          <Listbox.Option value="new">N ew</Listbox.Option>
+          <Listbox.Option value="york" data-testid="york">
+            N york
+          </Listbox.Option>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+    el("first").focus();
+    await search();
+  });
+
+  it("Tree", async () => {
+    render(
+      <Tree.Root selectionMode="multiple" valueChangeAction={act}>
+        <Tree.List aria-label="City">
+          <Tree.Item value="nice">
+            <Tree.Row data-testid="first">N ice</Tree.Row>
+          </Tree.Item>
+          <Tree.Item value="new">
+            <Tree.Row>N ew</Tree.Row>
+          </Tree.Item>
+          <Tree.Item value="york">
+            <Tree.Row data-testid="york">N york</Tree.Row>
+          </Tree.Item>
+        </Tree.List>
+      </Tree.Root>,
+    );
+    el("first").focus();
+    await search();
+  });
+
+  it("Menu", async () => {
+    render(
+      <Menu.Root>
+        <Menu.Trigger data-testid="trigger">City</Menu.Trigger>
+        <Menu.Popup>
+          <Menu.Item data-testid="first" action={act}>
+            N ice
+          </Menu.Item>
+          <Menu.Item action={act}>N ew</Menu.Item>
+          <Menu.Item data-testid="york" action={act}>
+            N york
+          </Menu.Item>
+        </Menu.Popup>
+      </Menu.Root>,
+    );
+    el("trigger").click();
+    await vi.waitFor(() => expect(el("first")).toBeVisible());
+    el("first").focus();
+    await search();
+  });
 });

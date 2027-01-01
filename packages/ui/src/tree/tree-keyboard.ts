@@ -157,6 +157,16 @@ export function createTreeKeyDown({
       return;
     }
 
+    // A held key acts once, as a native checkbox, and is one character of a typeahead
+    // (collection.md 17.6 rule 4). Not the Enter of a link Row, which is the browser's.
+    if (
+      event.repeat &&
+      (key === " " || (key === "Enter" && !(current !== null && isLinkRow(current.element))))
+    ) {
+      event.preventDefault();
+      return;
+    }
+
     const buffer = typeahead.current;
     // Space belongs to a live typeahead buffer; otherwise it is the row's own action (17.7).
     if (isPrintable(key) && (key !== " " || isTypingAhead(buffer))) {
@@ -182,13 +192,11 @@ export function createTreeKeyDown({
         // A link Row: Enter is the browser's (it follows the link); Space clicks it (tree.md 7).
         if (key === "Enter") return;
         event.preventDefault();
-        if (!event.repeat) current.element.click();
+        current.element.click();
         return;
       }
       // Enter does not submit an enclosing form; Space does not scroll the page.
       event.preventDefault();
-      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
-      if (event.repeat) return;
       if (key === " " && event.shiftKey && multiple) {
         range(current.value, current.value, event);
         return;

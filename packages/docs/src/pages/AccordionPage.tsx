@@ -279,7 +279,7 @@ export function AccordionPage() {
       <Table
         head={["Key", "Where", "Behaviour"]}
         rows={[
-          ["Enter / Space", "Trigger", "Toggles the Item (native)."],
+          ["Enter / Space", "Trigger", "Toggles the Item, in library mode once for a held key."],
           ["Tab / Shift+Tab", "anywhere", "Every Trigger is a Tab stop."],
           [
             "ArrowDown / ArrowUp",

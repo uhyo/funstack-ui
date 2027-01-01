@@ -113,7 +113,7 @@ sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => vo
 - **The library does not sort.** Rows are the consumer's children (17.2). `sort` is state the
   consumer reads to order or fetch its data; `sortChangeAction` is the request (2.1), in the
   Root's transition, optimistic, awaited, rolled back on rejection.
-- **A press on a `SortTrigger`** requests its column: ascending first (`firstDirection`
+- **A press on a `SortTrigger`** (a held key is one, conventions 3.9.20) requests its column: ascending first (`firstDirection`
   changes that), then it flips. A press on another column starts at that column's first
   direction. There is no third "unsorted" step in v1; `null` is reachable only from props.
 - **`details` is `{ reason, column, previous }`.** `reason` is `"activate"`: the press is the only

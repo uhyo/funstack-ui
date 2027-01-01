@@ -2,6 +2,7 @@
 import { useCallback } from "react";
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { cancelKeyRepeat } from "../internal/key-repeat.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import {
@@ -78,7 +79,7 @@ export interface ToggleGroupItemProps<V extends string = string> extends Omit<
  *
  * Owned keys (conventions 1.5): `type` (on a `<button>`), `tabIndex` (the engine's),
  * `aria-pressed`, `disabled`, `aria-disabled` (inside a Toolbar, or a link or component
- * `render`), `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, and
+ * `render`), `data-pressed`, `data-pending`, `data-disabled`, `data-orientation`, `onClick`, `onKeyDown`, and
  * `focusgroupstart` (on the first pressed Item while the Root renders `focusgroup`, removed
  * otherwise); while disabled and not natively disabled, also `commandfor`, `command` and
  * `popoverTarget`, removed (conventions 3.6.2 rule 5).
@@ -138,6 +139,8 @@ export function ToggleGroupItem({
       // Owned as `undefined` while the Root renders no `focusgroup` (conventions 1.5).
       focusgroupstart: ctx.focusgroupStartValue === value ? "" : undefined,
       // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
+      // Once for a held Enter (conventions 3.9.20).
+      onKeyDown: cancelKeyRepeat,
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         ctx.toggle(value, event.nativeEvent);
       },

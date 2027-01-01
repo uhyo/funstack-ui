@@ -86,6 +86,13 @@ export function createListboxKeyDown({
       return;
     }
 
+    // A held key acts once, as a native checkbox, and is one character of a typeahead
+    // (collection.md 17.6 rule 4).
+    if (event.repeat && (key === " " || key === "Enter")) {
+      event.preventDefault();
+      return;
+    }
+
     const buffer = typeahead.current;
     // Space belongs to a live typeahead buffer; otherwise it picks (17.7).
     if (isPrintable(key) && (key !== " " || isTypingAhead(buffer))) {
@@ -107,8 +114,6 @@ export function createListboxKeyDown({
     if (key === " " || key === "Enter") {
       // Enter does not submit an enclosing form; Space does not scroll the page.
       event.preventDefault();
-      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
-      if (event.repeat) return;
       if (current === null) return;
       if (key === " " && event.shiftKey && multiple) {
         range(current.value, current.value, event);

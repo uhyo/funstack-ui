@@ -28218,3 +28218,20 @@ Changed: `overlay-open-state.md` 3.9.20 item 3. Asked for by the architect in th
   between or without. Rows for a menu's Trigger and for a dialog's button.
 - **No "held" state to end**: only repeats are cancelled, so a lost `keyup` is harmless.
 - **IME**: a key of a composition is left alone. New in the code (`held-key.ts`, `cancelRestOfPress`).
+
+## 2027-01-01: one press, one act (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 (written again as one rule; the items have new numbers), `collection.md` 17.6 rule 4,
+`components/toggle.md` 5, `components/toggle-group.md`, `components/accordion.md`, `components/collapsible.md` (key tables), `components/grid.md` 3.
+Decided by the team lead: everything of ours that is on or off changes once per press, whatever element it is made of; Button and
+NumberField's steps go on repeating.
+
+- **New under the rule**: Toggle, ToggleGroup's items, the Triggers of Accordion and Collapsible in library mode, and a Grid's
+  `SortTrigger`. Each changed six times for one press and five repeats of Enter. This replaces "Not changed" of the entry
+  before for Toggle and `SortTrigger`. A Switch and a Checkbox did it right already (native inputs).
+- **Typeahead** (asked for by the architect): a held Space put one space per repeat into the buffer. In Menu too.
+- **The release of Space, what ends the guard, IME** (the entry "three points stated"): now items 4 and 5, for
+  `cancelRestOfPress` as well.
+- **JS-free Accordion and Collapsible**: the browser toggles a `<details>` at each repeat of Enter (Chromium and Firefox), as a
+  plain one. Left to it.
+- Rows: more in `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.

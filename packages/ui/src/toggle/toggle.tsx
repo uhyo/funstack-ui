@@ -2,6 +2,7 @@
 import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { dataAttr } from "../internal/data-attr.js";
+import { cancelKeyRepeat } from "../internal/key-repeat.js";
 import { useToolbarContext } from "../internal/toolbar-context.js";
 import { transitionTypes } from "../internal/transition-types.js";
 import type {
@@ -99,7 +100,7 @@ export interface ToggleProps extends Omit<
  *
  * Owned keys (conventions 1.5): `type` (on a `<button>`), `aria-pressed`, `disabled`,
  * `aria-disabled` (inside a Toolbar, or a link or component `render`), `data-pressed`,
- * `data-pending`, `data-disabled`, `onClick`; while disabled and not natively disabled, also
+ * `data-pending`, `data-disabled`, `onClick`, `onKeyDown`; while disabled and not natively disabled, also
  * `commandfor`, `command` and `popoverTarget`, removed (conventions 3.6.2 rule 5).
  *
  * @see https://ui.funstack.work/components/toggle
@@ -155,6 +156,8 @@ export function Toggle({
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
       // Replaced by `cancelClick` while unavailable (conventions 3.6.2).
+      // Once for a held Enter (conventions 3.9.20).
+      onKeyDown: cancelKeyRepeat,
       onClick: (event: MouseEvent<HTMLButtonElement>) => {
         dispatch(!optimistic, createActionDetails(event.nativeEvent, { reason: "activate" }));
       },

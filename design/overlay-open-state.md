@@ -1475,34 +1475,34 @@ capture phase, only while a popup is shown.
 
 ### 3.9.20 A held Enter or Space
 
-An overlay that opens or closes moves the focus while the key is still down, and the key's repeats
-go to the element that has it now. Enter held on a menu item closed the menu, opened it again
-through the Trigger, and ran the first item.
+**One press of Enter or Space is one act.** The repeats (`event.repeat`) of a key that is held
+change nothing more on a control of ours that is on or off, open or closed, selected, sorted or
+removed by it, whatever element it is made of, and nothing at all on a control that the key was
+not pressed for. A native checkbox is the measure. Otherwise Enter held on a menu item closed the
+menu, opened it again through the Trigger that got the focus, and ran the first item.
 
-1. **A repeat (`event.repeat`) of Enter or Space activates nothing** on a menu item of any kind, on
-   the Triggers of Popover, Menu, Menubar, NavigationMenu, Dialog, AlertDialog and Drawer, and on
-   the Close parts. The `keydown` is cancelled (`internal/key-repeat.ts`), so the browser does not
-   click either. A Space held on the element itself still clicks at its release.
-   In a text field (a Trigger rendered as an `<input>`) the repeats are the user's text and are left
-   alone. Only where the library installs the click handler, so not in JS-free mode.
-2. **Arrow keys go on repeating.**
+1. **What goes on repeating**: a `Button`, NumberField's steps, and the app's own controls. There a
+   repeat is what the user holds the key for (a "+" button), and the library does not know better.
+   The arrow keys repeat everywhere.
+2. **On the control itself** the `keydown` of a repeat is cancelled (`internal/key-repeat.ts`, or the
+   part's own key handling), so the browser does not click either. A Space held on a button still
+   clicks at its release. In a text field (a Trigger rendered as an `<input>`) the repeats are the
+   user's text and are left alone; in a typeahead a held Space is one character.
 3. **A key that was pressed on the other side of a popup's opening or closing activates nothing**,
    whatever control has the focus now: a `Button`, a native button, a field whose Enter submits its
-   form, a link, in both modes (`internal/overlay/held-key.ts`, in the Popup of every dialog and
-   popover part). Pressed before the popup opened, its repeats are cancelled inside the popup;
-   pressed inside, they are cancelled wherever the focus went when the popup closed, until the key
-   is released. In a text field too: the key was not pressed for it. The release of a Space presses
-   nothing either, in any engine: a button clicks at the release only if it got the `keydown`, and
-   the cancelled repeats do not count as one. Only an event with `repeat` is cancelled, so a lost
-   `keyup` (the window loses the focus) needs no end: the next press is no repeat. A key of an IME
-   composition is left alone.
-4. **A key pressed and held on one control repeats as in the browser**: a "+" `Button` in an open
-   popup counts on. So the rule is the popup's, and `Button` has none.
-5. **`MultiSelect.Trigger`** keeps the focus while its listbox opens, so item 3 does not reach it: it
-   ignores the repeats of Enter and Space itself, as the Combobox does those of Enter.
-6. **Other parts that move the focus on a press** follow the same rule: `TagGroup.Remove` cancels the
-   repeats as a Close part, and `cancelRestOfPress` (`internal/key-repeat.ts`) cancels them until the
-   key is released where a Toast gives the focus back and where Enter moves it into a Grid cell.
-   The picks of a collection: `collection.md` 17.6 rule 4.
-7. **Not covered**: a JS-free Trigger whose popup takes no focus. The key stays on the button it was
-   pressed on, and the browser toggles the popup at every repeat.
+   form, a link (`internal/overlay/held-key.ts`, in the Popup of every dialog and popover part, in
+   both modes). Pressed before the popup opened, its repeats are cancelled inside the popup; pressed
+   inside, they are cancelled wherever the focus went when the popup closed, until the key is
+   released. In a text field too: the key was not pressed for it. So the rule is the popup's, and
+   `Button` has none: one that is held in an open popup counts on.
+   `cancelRestOfPress` (`internal/key-repeat.ts`) does the same where the library moves the focus
+   without a popup's opening or closing: a Toast that gives it back, Enter into a Grid cell.
+4. **The release of a Space** presses nothing where the focus went, in any engine: a button clicks at
+   the release only if it got the `keydown`, and the cancelled repeats do not count as one.
+5. **What ends it.** Only an event with `repeat` is ever cancelled. So a lost `keyup` (the window
+   loses the focus with the key down) needs no end: the next real press is no repeat, and what
+   item 3 remembers of the last press is written anew by it. A key of an IME composition is left
+   alone.
+6. **Left to the browser**: what it does itself in JS-free mode (a `popovertarget` or command button
+   whose popup takes no focus, a `<details>`), and the Enter that follows a link (a Tree row). It
+   repeats them.
