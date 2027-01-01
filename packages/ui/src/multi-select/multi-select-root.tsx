@@ -18,6 +18,7 @@ import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { setEntries } from "../internal/form/validity.js";
 import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
+import { isForwardedFromPopup } from "../internal/overlay/label-click.js";
 import { toggleFromTrigger } from "../internal/overlay/use-popover-trigger.js";
 import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-root.js";
 import { createTypeaheadBuffer } from "../internal/typeahead.js";
@@ -406,6 +407,8 @@ export function MultiSelectRoot(props: MultiSelectRootProps) {
     // library opens the listbox), so the click toggles against the state the user saw (B.4).
     event.preventDefault();
     if (disabled || readOnly) return;
+    // A click in the listbox, when a `<label>` is around the whole MultiSelect (B.4).
+    if (isForwardedFromPopup(event, popover.popupRef.current)) return;
     // WebKit does not focus a button on a mouse press; the keys and the leave rule need focus.
     const trigger = triggerRef.current;
     if (trigger !== null && trigger.ownerDocument.activeElement !== trigger) trigger.focus();

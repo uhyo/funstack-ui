@@ -28441,3 +28441,12 @@ selected or pending. That does not depend on the speed of the machine; the Grid'
   boundary animates it. `tag-group.md` 8 is right as it is; the row in `tag-group.browser.test.tsx` checks it for both.
 - Rows replaced: "a rejected pick rolls back inside the captured state of the view transition" (Grid), "a rejected pick
   rolls back, and data-pending clears, in the captured state" (Listbox, Tree).
+
+## A click in a listbox inside a `<label>` (2027-01-01, #358)
+
+Found by a developer, fixed without a new rule. A `<label>` around a whole Combobox or MultiSelect is also around its listbox,
+so the browser forwards a click in the listbox to the control. Measured in Chromium and Firefox: a Combobox with `openOnClick`
+was asked `true, false, true` by one pick and stayed open; a MultiSelect closed at each pick, and at a click on a group's
+name. `combobox.md` 8 and `multi-select.md` B.4: the forwarded click does nothing. It is told by a click in the popup in
+the same task and a label of the control that contains the popup. Cancelling the first click instead would also cancel what the
+app puts into the popup.
