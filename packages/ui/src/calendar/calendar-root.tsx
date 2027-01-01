@@ -417,6 +417,9 @@ export function CalendarRoot({
         return;
       }
       event.preventDefault();
+      // A held key acts once (collection.md 17.6 rule 4): it can have begun on a Retry, which gave
+      // focus to the days.
+      if (event.repeat) return;
       if (wanted === null && focus.entry(date)?.unavailable === false) pick(date, event);
       return;
     }

@@ -222,6 +222,7 @@ As every single value (conventions 2.3, 2.5, 3.2):
   (2.5).
 - **Nothing is disabled while pending**, and the month can change.
 - `details` is `{ reason, event, previous }`.
+- **A held Enter or Space picks once** (17.6 rule 4), and not at all when the press began elsewhere.
 - **Not picked**: a disabled day, a busy day, any day of a `disabled` or `readOnly` Root, and by
   a click on interactive content in the day (a link, a button, an input), as in a Grid's row
   (`grid.md` 4; `internal/interactive-content.ts`).

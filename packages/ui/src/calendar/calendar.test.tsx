@@ -548,6 +548,15 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
       expect(selected()).toEqual(["2027-01-16"]);
     });
 
+    it.each(["Enter", " "])("a held %j that began elsewhere does not pick", (key) => {
+      const action = vi.fn();
+      render(<Cal valueChangeAction={action} />);
+      focusDay("2027-01-15");
+      const repeat = { key, repeat: true };
+      expect(fireEvent.keyDown(day("2027-01-15"), repeat)).toBe(false);
+      expect(action).not.toHaveBeenCalled();
+    });
+
     it("the chosen day again does nothing", async () => {
       const action = vi.fn();
       render(<Cal defaultValue="2027-01-10" valueChangeAction={action} />);
