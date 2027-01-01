@@ -40,6 +40,7 @@ export const guideNavItems: NavItem[] = [
 // Grouped by kind, so a reader looking for "a form control" or "an overlay" scans a few names.
 export const componentNavItems: NavItem[] = [
   { path: "/components/button", label: "Button", group: "Buttons" },
+  { path: "/components/exclusive-actions", label: "ExclusiveActions", group: "Buttons" },
   { path: "/components/toggle", label: "Toggle", group: "Buttons" },
   { path: "/components/toggle-group", label: "ToggleGroup", group: "Buttons" },
   { path: "/components/toolbar", label: "Toolbar", group: "Buttons" },

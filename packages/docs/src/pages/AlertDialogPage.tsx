@@ -402,7 +402,11 @@ export function AlertDialogPage() {
             "Cancel, Action",
             '`"true"` until the part\'s `action` and the close after it have settled, unless `whilePending="run"`.',
           ],
-          ["`data-disabled`", "Trigger, Cancel, Action", "The `disabled` prop."],
+          [
+            "`data-disabled`",
+            "Trigger, Cancel, Action",
+            "The `disabled` prop. A Cancel or an Action is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
         ]}
       />
       <p>

@@ -374,7 +374,11 @@ export function DrawerPage() {
             "Close",
             "From the click until the drawer has closed. This includes the part's `action` and, in library mode, the Root's `openChangeAction`.",
           ],
-          ["`data-disabled`", "Trigger, Close", "The `disabled` prop."],
+          [
+            "`data-disabled`",
+            "Trigger, Close",
+            "The `disabled` prop. A Close is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
         ]}
       />
 
