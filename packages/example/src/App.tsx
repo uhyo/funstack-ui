@@ -18,6 +18,7 @@ import { CheckboxGroupDemo } from "./checkbox-group-demo.js";
 import { SelectDemo } from "./select-demo.js";
 import { ComboboxDemo } from "./combobox-demo.js";
 import { MultiSelectDemo } from "./multi-select-demo.js";
+import { CalendarDemo } from "./calendar-demo.js";
 import { ListboxDemo } from "./listbox-demo.js";
 import { TagGroupDemo } from "./tag-group-demo.js";
 import { TreeDemo } from "./tree-demo.js";
@@ -82,6 +83,7 @@ export function App() {
         <TagGroupDemo />
         <TreeDemo />
         <GridDemo />
+        <CalendarDemo />
         <SliderDemo />
         <NumberFieldDemo />
         <OTPFieldDemo />
