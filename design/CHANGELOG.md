@@ -28461,3 +28461,9 @@ again, as an inline rule runs at every render; a submission in between reports i
 
 `field-form.md` 2.5. The collector takes a second `invalid` of a control for the next attempt. An app's `checkValidity()` in `onBlur`
 fires one while the collector moves the focus, inside the attempt. Events during that `focus()` call are not collected.
+
+## Nested Tabs report a refused field once (2027-01-01, #350)
+
+`tabs.md` 5.5 point 4. Each Root around the control still selects its tab for the same `invalid` event, but each also reported the
+control, so the Field moved the focus and then spoke its message. The outermost Root that takes the event reports; its request
+goes through the Roots inside first, as before.
