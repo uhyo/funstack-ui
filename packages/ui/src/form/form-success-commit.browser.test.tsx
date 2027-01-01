@@ -179,6 +179,43 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     expect(sent).toEqual(["hello", "hello world"]);
   });
 
+  it.each([true, false])(
+    "a submit in the milliseconds after the pending ends; edited: %s (#369)",
+    async (edits) => {
+      await show(
+        <TitleForm
+          action={async (data) => {
+            await send(data);
+            return sent.length > 1 ? { errors: { a: "Taken" } } : undefined;
+          }}
+        />,
+      );
+      await submit("hello");
+      if (edits) await user.type(input(), "!");
+      const form = byId("form") as HTMLFormElement;
+      const observer = new MutationObserver(() => {
+        if (pending()) return;
+        observer.disconnect();
+        // Where React has run the effects already, the form is reset: no gap.
+        if (input().value !== "") form.requestSubmit();
+      });
+      observer.observe(form, { attributeFilter: ["data-pending"] });
+      onCleanup(() => observer.disconnect());
+      requests[0]!.resolve();
+      if (save === "pending") other[0]!.resolve();
+      if (edits) {
+        await expect.poll(() => sent).toEqual(["hello", "hello!"]);
+        requests[1]!.resolve();
+        await expect.poll(() => byId("error").textContent).toBe("Taken");
+        expect(input().value).toBe("hello!");
+      } else {
+        await expect.poll(() => input().value).toBe("");
+        await quietPeriod(50, "a second submission");
+        expect(sent).toEqual(["hello"]);
+      }
+    },
+  );
+
   it("a Slider dragged while the form is saved keeps its value, with and without a name", async () => {
     for (const name of ["volume", undefined]) {
       requests = sequencedDeferreds<void>(3);
