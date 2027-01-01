@@ -28836,3 +28836,31 @@ Built as designed in the entry of the same day; `combobox/use-combobox-post.ts` 
   button moves, and `pointerup` and `click` land on the body, in Chromium and Firefox. The row is an `it.todo`.
 - **The `flushSync` of Enter** (5.3) is kept; whether it can go is not measured.
 - **Tests**: `combobox-post.browser.test.tsx`, and the last block of `combobox-forms.test.tsx`.
+
+## 2027-01-01: while a press is on, a Field's shown error does not change (#354, #364)
+
+Design only, not built. New: `components/field-form.md` 2.4.1; changed: 7.1 ("An unfinished text"), `components/combobox.md` 11.1.1.
+Decided by the architect and the team lead.
+
+- **Found twice.** #354: an error that appears at the blur of a press moves Save down, and the release lands beside it. #364
+  (dev-329-2, Chromium and Firefox): the error of a Combobox's search goes at the blur of the press, the button moves up from
+  y=39 to y=21, `pointerup`, `mouseup` and `click` land on the body, nothing is posted.
+- **Prototyped without the library** (a plain form, an error of 40 px shown in `blur`, a press of 80 ms): the click lands on the
+  form in Chromium and Firefox; with the hold the button gets it, and the error shows after the click.
+- **A touch tap loses it too** (Chromium, one finger through CDP): the order is `pointerup`, `mousedown`, blur, `mouseup`,
+  `click`, so a hold that ends with the `pointerup` is over before the blur. With `mousedown` and `mouseup` as well the click
+  arrives. The first wording of the rule ("touch needs nothing") was wrong.
+- **Not chosen: a time limit.** A slow press would lose its click again. The hold ends by events instead (2.4.1).
+- **Not chosen: holding the errors of a settle.** They are not the press's, and they come with a focus move.
+- **Not chosen: documentation alone** (room for the error in the layout), which #354 listed.
+- **Not covered**: the app's own `:user-invalid` CSS, which the browser changes at the blur.
+- **Not verified**: WebKit; a real phone; a release outside the window; a screen reader's activation; the rule inside Field.
+- **Rows to write**, in the three engines where the input exists: a mouse press and a touch tap (Chromium) on a button below the
+  Field, for an error that appears and one that goes; a press that never ends (`pointercancel`, no `pointerup`, then a key, a
+  pointer move without a button, the window's blur); a slow press (1 s); a click that submits an invalid form: the error, the
+  focus and the announcement once; a drag that starts in another field; Tab and Enter unchanged, in the same task; server
+  errors that arrive during a press show at once; a change undone before the release shows nothing.
+- **Docs**: one sentence on the Field page: nothing to do for it, and style `[data-invalid]`, since `:user-invalid` changes at
+  once.
+- **Release notes** (no API change): "Field: an error no longer appears or disappears while a mouse button or a finger is
+  down, so a press on a button below the field is not lost when the error changes the layout."

@@ -1610,7 +1610,8 @@ where a single Combobox shows its value, so while the user types it is one of fo
   text is not an option". Inside a Field it is `ownMessage` with `isUnfinished` (`field-form.md`
   7.1): the form is blocked and **no error shows while the user searches**; after a refused
   submission (the Input's `invalid` event) the error shows, until the next edit, a pick, or a
-  revert (Escape, focus leaving). `validate` is not run for it, and in the `validity` that the
+  revert (Escape, focus leaving). A revert by the blur of a press takes it away after the release
+  (`field-form.md` 2.4.1), so a press on a submit button below the Field is not lost. `validate` is not run for it, and in the `validity` that the
   Field hands out it is `badInput` alone. Outside a Field the Combobox writes the message into the
   Input's custom validity, so the browser reports it in its bubble at the attempt, on the Input,
   where the focus is.
