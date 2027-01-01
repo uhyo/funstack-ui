@@ -29,7 +29,7 @@
 
 .demo-menubar-trigger[data-pending] {
   cursor: progress;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .demo-menubar-trigger[aria-disabled="true"] {

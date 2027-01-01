@@ -46,7 +46,7 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
-.tabs-tab:hover:not([aria-disabled="true"]) {
+.tabs-tab:hover:not([aria-disabled="true"], [data-selected]) {
   color: #222;
 }
 .tabs-tab:focus-visible {
