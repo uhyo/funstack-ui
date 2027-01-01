@@ -614,6 +614,7 @@ prop, section 1.5):
 | --- | --- | --- |
 | `onInputValueChange` | `Combobox.Root` | the text of the input changed (2.6) |
 | `onValueChange` | `OTPField.Root` | the text of its input changed (2.6): an edit, a reset, text adopted at hydration, a WebOTP fill. The state is called `value` because it is the field's only state and its form value |
+| `onMonthChange` | `Calendar.Root` | the shown month changed: by a key, a month button, or a value that changed from outside. Urgent, so that a pending action does not hold it (`components/calendar.md` 2) |
 | `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, …, and a part's close on a controlled owner that has no `openChangeAction` to ask (3.9.14) (always `false`; 3.9) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 | `onEvent` | `EventLogProvider` | an entry for each request and each fact of the state owners below it (section 16). Not a part's prop; typed `(entry: EventLogEntry) => void` |
@@ -3720,6 +3721,7 @@ Every component has a row:
 | TagGroup | `fsui-tag-group`, `fsui-tag-group-remove` (every `removeAction` dispatch) |
 | Tree | `fsui-tree`; `fsui-tree-open` / `fsui-tree-close` (an open dispatch whose `details.added` / `details.removed` is non-empty; `*` and a rollback may carry several values); `fsui-tree-select` / `fsui-tree-deselect` (a value dispatch, as Listbox) |
 | Grid | `fsui-grid`; `fsui-grid-sort` with `fsui-grid-sort-ascending` / `fsui-grid-sort-descending` (a sort dispatch); `fsui-grid-select` / `fsui-grid-deselect` (a value dispatch, as Listbox) |
+| Calendar | `fsui-calendar` (a pick: no kind, the value is one day); `fsui-calendar-next` / `fsui-calendar-prev` (the shown month, by the direction of the change) |
 | Slider | `fsui-slider`, `fsui-slider-change` (each step), `fsui-slider-commit` (each gesture's commit) |
 | NumberField | `fsui-number-field`, `fsui-number-field-change` (each step), `fsui-number-field-commit` (each gesture's commit) |
 | TextField | `fsui-text-field`, `fsui-text-field-commit` (each `valueCommitAction` run) |
@@ -5123,6 +5125,7 @@ fact handler, so in library mode none has a `"fact"` entry.
 | `Tree` | `open` | `Tree.Root` `openChangeAction` | `string[]` (the open branches) | yes |
 | `Grid` | `value` | `Grid.Root` `valueChangeAction` | `string \| null`; `"multiple"`: `string[]` | `"multiple"` only |
 | `Grid` | `sort` | `Grid.Root` `sortChangeAction` | `{ column, direction } \| null` | |
+| `Calendar` | `value` | `Calendar.Root` `valueChangeAction` | `string \| null`, the ISO string of the day (the action receives a `Temporal.PlainDate`) | |
 | `Menu` | `checked` | `Menu.CheckboxItem` `checkedChangeAction` | `boolean` | |
 | `Menu` | `value` | `Menu.RadioGroup` `valueChangeAction` | `string` | |
 | `Slider` | `value` | `Slider.Root` `valueCommitAction` | `number`; several thumbs: `number[]` | |
@@ -5153,6 +5156,7 @@ fact handler, so in library mode none has a `"fact"` entry.
 | --- | --- |
 | Pure triggers: `action` (`Button`, `Menu.Item`, the Close parts, `AlertDialog.Action`, `Toast.Action`), `completeAction` (`OTPField.Root`), `removeAction` (`TagGroup.Root`), `Form.Root`'s `action` | **Not in this phase; a later entry kind may cover them.** They have no state to name, several parts of one component have an `action`, and each already has an action of the app's where it is logged at no cost (the trigger is on the awaited path whenever it does anything). The open question for that kind is how a trigger is named without a part field: a name the app gives, or one trigger name per component. Item 5 of 16.2 keeps the entry open for it. |
 | `OTPField`'s `value` (`onValueChange`), `Combobox`'s `inputValue` (`onInputValueChange`) | Each call is one keystroke: a step, and steps are not logged. Neither state has a commit: an OTPField's is `completeAction` (a pure trigger, the row above), a Combobox's text ends in a `value` request or in nothing. So no entry ever carries a one-time code or a search text. |
+| `Calendar`'s `month` (`onMonthChange`) | Which month is shown is a place in the view, as scroll and the active item are. Nothing is requested: the handler is not awaited and has no `reject`. |
 | A toast: `toast()`, `onClose` | A toast is created by a command of the app's and has no controlled state; its `onClose` is a fact with no state (2.1). With the pure triggers, for the later kind. |
 | `Tooltip` | No state prop, no action and no handler (2.1). |
 | `Field`, `Form` validity; `Avatar`'s image status; `Progress`, `Meter` | Mirrors of a browser fact or of props, with no request and no consumer callback. |

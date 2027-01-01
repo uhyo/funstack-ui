@@ -489,6 +489,7 @@ packages/ui/src/internal/
   use-dev-warning.ts      # useDevWarning(condition, isDev && message) (7.2), console.error; useDevAdvice, the same with console.warn (9.5); useModeWarnings(controlled, hasDefault, name): the both-set and mode-switch warnings of every controllable state, urgent ones included (conventions 3.1)
   use-element-check.ts    # useElementCheck(isDev && (el) => ...): the rendered-element dev check, once per instance (7.2)
   use-name-warning.ts     # useNameWarning / useShownNameWarning: the accessible-name dev checks; BUTTON_NAME / TEXT_NAME (7.2); useShownDescriptionWarning (AlertDialog's missing Description, judged over the first showing)
+  use-locale-warning.ts   # useLocaleWarning(component, locale, resolved): the warning that no `locale` was given and the runtime's differs from `<html lang>` (NumberField, Calendar)
   dev-warn.ts             # warnOnce (console.error) and adviseOnce (console.warn) for directive-free parts
   paragraph-break.ts      # paragraphBrokenBy(element) / paragraphBreakMessage(part, element, span): the Popup-inside-<p> dev check (conventions 9.5, #221); directive-free
   use-copy-check.ts       # useCopyCheck(): the two-copies warning, registered by useRender (conventions 9.5, #219); registerMountedCopy / resetCopyCheck for the tests

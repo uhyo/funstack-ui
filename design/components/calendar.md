@@ -1,7 +1,9 @@
 # Calendar
 
-Status: **proposed** (#356). The first date component; `design/dates.md` (conventions 18) holds
-the rules it shares with `DateField` and `DatePicker`, and this document does not repeat them.
+Status: **accepted** (#356; decided by the user on 2027-01-01); the single day is implemented in
+`packages/ui/src/calendar/`, ranges (section 6) are not. The first date component;
+`design/dates.md` (conventions 18) holds the rules it shares with `DateField` and `DatePicker`,
+and this document does not repeat them.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.3, 2.5, 3.2, 6), `design/dates.md`,
 `design/collection.md` (17.4, 17.5, 17.11), `docs/research/date-temporal.md` (sections 3, 6,
@@ -153,9 +155,11 @@ The user presses PageDown on 10 January. The data of February takes 600 ms.
 | The data of April arrives | The days of April, the taken ones disabled. `aria-busy` gone | 10 April, the loaded cell, in that commit | A pick works |
 
 - **The busy days are the library's**: `Calendar.Month` renders its `fallback` (default
-  `<Calendar.Days busy />`) for the month that was asked for, and keeps rendering the
-  application's days from the deferred month next to it, hidden while they are of another
-  month. React finishes that deferred render when the data is there, and the same commit shows
+  `<Calendar.Days busy />`) for the month that was asked for in a second `<tbody>`, and keeps
+  rendering the application's days from the deferred month in the first one, which is `hidden`
+  and `display: none` while it is of another month. Two elements, because the first may hold a
+  boundary that is not hydrated yet, whose rows React cannot hide one by one. `ref` and `id` are
+  the first one's; `className`, `style` and `render` apply to both. React finishes that deferred render when the data is there, and the same commit shows
   the loaded days and removes the busy ones.
 - **No minimum time.** Measured in Chromium: with data that takes 20, 50, 150 and 600 ms the
   loaded days replaced the busy ones after 81 to 98, 67 to 93, 167 to 193 and 639 to 647 ms.
@@ -245,10 +249,14 @@ start of a range); else today; else the first enabled day of the month; else its
   date takes focus in that commit, before paint (the mechanism of 17.5).
 - **Month moves keep the day of the month they started from**: PageDown from 31 January goes
   to 28 February, and again to 31 March.
+- **No day on screen** (the month failed to load, or is not hydrated yet): focus stays on the
+  Grid, and the move keys count from the number of the day that last had focus, else from the
+  entry day.
 - **Disabled and busy days take focus** (3.10 rule 3): a user can read why a day cannot be
   chosen.
 - **`min` and `max`**: a move beyond the limit goes to the limit's day.
-- **`Previous` and `Next`** change the month and keep focus on the button.
+- **`Previous` and `Next`** change the month and keep focus on the button, also when the last
+  month is reached (`aria-disabled`, never the native `disabled`).
 - **A popup inside a day** owns its own events (17.12).
 
 ## 6. Ranges
@@ -321,7 +329,8 @@ boundary animates the old days out and the new ones in. Types: `fsui-calendar`;
 
 Stated cost: React holds later deferred commits until a running view transition ends
 (conventions 5.1), so with a `transition` repeated PageDown shows each month only after the
-animation before it. Without the prop there is no boundary and no wait.
+animation before it. Without the prop there is no boundary and no wait. In a month that loads, the
+busy days show at once and the loaded days animate in, with the same types.
 
 ## 10. Server rendering and hydration
 

@@ -29,6 +29,7 @@ export default defineConfig({
     "src/tag-group/index.ts",
     "src/tree/index.ts",
     "src/grid/index.ts",
+    "src/calendar/index.ts",
     "src/toast/index.ts",
     "src/slider/index.ts",
     "src/number-field/index.ts",

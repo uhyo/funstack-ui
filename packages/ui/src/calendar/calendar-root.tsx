@@ -1,0 +1,557 @@
+"use client";
+import {
+  addTransitionType,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import { createActionDetails } from "../internal/action/action-details.js";
+import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
+import {
+  intendedValue,
+  useControllableAction,
+} from "../internal/action/use-controllable-action.js";
+import {
+  useCollectionStoreMirror,
+  useSettled,
+  useSettling,
+} from "../internal/collection/use-collection-store.js";
+import { dataAttr } from "../internal/data-attr.js";
+import {
+  addToMonth,
+  clampDate,
+  compareDates,
+  createDateObjects,
+  dayInMonth,
+  dayOfMonth,
+  monthOf,
+  parseDate,
+  parseMonth,
+  requireTemporal,
+} from "../internal/date/calendar-date.js";
+import type { DateLike, MonthLike } from "../internal/date/date-like.js";
+import { resolvedLocale, weekInfoOf } from "../internal/date/format-date.js";
+import { useToday } from "../internal/date/use-today.js";
+import { adviseOnce } from "../internal/dev-warn.js";
+import { isPlainKey } from "../internal/arrow-keys.js";
+import { isComposingKey } from "../internal/escape-key.js";
+import { HiddenValues } from "../internal/form/hidden-values.js";
+import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
+import { isFromPopup } from "../internal/popup-boundary.js";
+import { instanceTransitionType, transitionTypes } from "../internal/transition-types.js";
+import type {
+  ActionDetails,
+  ChangeAction,
+  ChangeReason,
+  RenderProp,
+  StateValue,
+  UrgentChangeHandler,
+} from "../internal/types.js";
+import { useDevWarning, useModeWarnings } from "../internal/use-dev-warning.js";
+import { useLatest } from "../internal/use-latest.js";
+import { useLocaleWarning } from "../internal/use-locale-warning.js";
+import { usePartPresence } from "../internal/use-part-presence.js";
+import { useRegisterCount } from "../internal/use-register-count.js";
+import { useRender } from "../internal/use-render.js";
+import type { DataAttributes } from "../internal/use-render.js";
+import {
+  CalendarContext,
+  CalendarShownMonthContext,
+  CalendarSnapshotContext,
+} from "./calendar-context.js";
+import type {
+  CalendarContextValue,
+  CalendarSnapshot,
+  CalendarStoreState,
+} from "./calendar-context.js";
+import { createCalendarFocus } from "./calendar-focus.js";
+import { calendarMove } from "./calendar-keyboard.js";
+
+const isDev = process.env.NODE_ENV !== "production";
+
+/**
+ * How long the old month may stay while the new one renders (calendar.md 3.1): without it the busy
+ * days of a month whose data is there would show for one frame, and focus would move twice.
+ */
+const BUSY_DELAY = 50;
+
+/** Details passed as the second argument of `Calendar.Root`'s `valueChangeAction`. */
+export interface CalendarValueChangeDetails extends ActionDetails {
+  /** `"activate"`: the user picked a day. `"platform"`: a form reset. */
+  readonly reason: ChangeReason;
+  /** The saved day before this change. */
+  readonly previous: Temporal.PlainDate | null;
+}
+
+/** Details passed as the second argument of `Calendar.Root`'s `onMonthChange`. */
+export interface CalendarMonthChangeDetails extends ActionDetails {
+  /**
+   * `"activate"`: a key, or `Calendar.Previous` / `Calendar.Next`. `"platform"`: the month followed
+   * a value that changed from outside.
+   */
+  readonly reason: ChangeReason;
+}
+
+/** State of `Calendar.Root`. */
+export interface CalendarRootState {
+  /** The chosen day, optimistic. Content rendered from it must not suspend. */
+  readonly value: Temporal.PlainDate | null;
+  /** A `valueChangeAction` is in flight. */
+  readonly pending: boolean;
+  /** The `disabled` prop. */
+  readonly disabled: boolean;
+  /** The `readOnly` prop. */
+  readonly readOnly: boolean;
+}
+
+/**
+ * Props of `Calendar.Root`.
+ *
+ * @see https://ui.funstack.work/components/calendar
+ */
+export interface CalendarRootProps extends Omit<
+  ComponentPropsWithRef<"div">,
+  "role" | "defaultValue" | "className" | "style" | "children"
+> {
+  /** Controlled chosen day: a `Temporal.PlainDate` or its ISO string. `null`: none. */
+  value?: DateLike | null;
+  /**
+   * Initial day in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `null`
+   */
+  defaultValue?: DateLike | null;
+  /**
+   * Runs inside the Root's transition when the user picks a day that is not chosen, or the form
+   * resets (the only time `next` can be `null`). Awaited; a rejection rolls the choice back. A
+   * Server Function receives a string: wrap it, `(date) => save(date.toString())`.
+   */
+  valueChangeAction?: ChangeAction<Temporal.PlainDate | null, CalendarValueChangeDetails>;
+  /** Controlled shown month: a `Temporal.PlainYearMonth` or its ISO string (`"2027-01"`). */
+  month?: MonthLike;
+  /**
+   * The month shown first in uncontrolled mode.
+   *
+   * @defaultValue the month of the value, else of `today`
+   */
+  defaultMonth?: MonthLike;
+  /**
+   * The shown month changes. Called in the event and not awaited: set the state with a plain
+   * `setState`. The days of the new month may load afterwards (`Calendar.Month`).
+   */
+  onMonthChange?: UrgentChangeHandler<Temporal.PlainYearMonth, CalendarMonthChangeDetails>;
+  /** The first day that can be picked. The days before it are disabled. */
+  min?: DateLike;
+  /** The last day that can be picked. The days after it are disabled. */
+  max?: DateLike;
+  /**
+   * Today: the mark on the day, the first month when nothing else says it, and the day that takes
+   * focus then. Pass it in a server-rendered page, in the user's time zone.
+   *
+   * @defaultValue the browser's, not known in the server render
+   */
+  today?: DateLike;
+  /**
+   * The locale of every text. Pass it in a server-rendered page.
+   *
+   * @defaultValue the runtime's locale
+   */
+  locale?: string | readonly string[];
+  /**
+   * The first day of the week, `1` (Monday) to `7` (Sunday).
+   *
+   * @defaultValue the locale's
+   */
+  weekStartsOn?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /**
+   * No day can be picked, and the value is not submitted. The keys and the month buttons still
+   * work.
+   *
+   * @defaultValue `false`
+   */
+  disabled?: boolean;
+  /**
+   * No day can be picked; the value is submitted.
+   *
+   * @defaultValue `false`
+   */
+  readOnly?: boolean;
+  /** Form participation: a hidden input with the day's ISO string; nothing posted without a day. */
+  name?: string;
+  /** The `form` attribute of the hidden input. */
+  form?: string;
+  /** Class name, or a function of the part's state that returns one. */
+  className?: StateValue<string | undefined, CalendarRootState>;
+  /** Inline style, or a function of the part's state that returns one. */
+  style?: StateValue<CSSProperties | undefined, CalendarRootState>;
+  /** The parts, or a function of the Root's state. */
+  children?: StateValue<ReactNode, CalendarRootState>;
+  /** Replace the default `<div>` (element form) or take over rendering (function form). */
+  render?: RenderProp<ComponentPropsWithRef<"div">, CalendarRootState>;
+}
+
+const NONE: readonly string[] = [];
+
+function parseOptional(value: DateLike | undefined, prop: string): string | null {
+  return value === undefined ? null : parseDate(value, `Calendar.Root ${prop}`);
+}
+
+/** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
+function parseValue(value: DateLike | null | undefined, prop: string): string | null | undefined {
+  return value === undefined || value === null ? value : parseDate(value, `Calendar.Root ${prop}`);
+}
+
+/**
+ * One month of days from which the user picks one (design/components/calendar.md): `<div
+ * role="group">`, named by the `Calendar.Heading`. Owns the chosen day (a transition, optimistic),
+ * the shown month (urgent), the keys and the focus of the Grid, and the hidden input with `name`.
+ *
+ * Owned keys (conventions 1.2): `role`, `aria-labelledby` (token-merged, while a Heading is
+ * mounted), `data-pending`, `data-disabled`, `data-readonly`.
+ *
+ * @see https://ui.funstack.work/components/calendar
+ */
+export function CalendarRoot({
+  value: valueProp,
+  defaultValue: defaultValueProp,
+  valueChangeAction,
+  month: monthProp,
+  defaultMonth,
+  onMonthChange,
+  min: minProp,
+  max: maxProp,
+  today: todayProp,
+  locale: localeProp,
+  weekStartsOn: weekStartsOnProp,
+  disabled = false,
+  readOnly = false,
+  name,
+  form,
+  className,
+  style,
+  children,
+  render,
+  ...rest
+}: CalendarRootProps) {
+  requireTemporal("Calendar.Root");
+  const controlled = parseValue(valueProp, "value");
+  const defaultValue = parseValue(defaultValueProp, "defaultValue");
+  const controlledMonth =
+    monthProp === undefined ? undefined : parseMonth(monthProp, "Calendar.Root month");
+  const min = parseOptional(minProp, "min");
+  const max = parseOptional(maxProp, "max");
+  const today = useToday(
+    todayProp === undefined ? undefined : parseDate(todayProp, "Calendar.Root today"),
+  );
+  // An array of locales is often a new one at every render.
+  const localeKey = JSON.stringify(localeProp);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const locale = useMemo(() => localeProp, [localeKey]);
+  const weekStartsOn = weekStartsOnProp ?? weekInfoOf(locale).firstDay;
+
+  useDevWarning(
+    min !== null && max !== null && compareDates(min, max) > 0,
+    isDev && `Calendar.Root: \`min\` (${min}) is after \`max\` (${max}); every day is disabled.`,
+  );
+  useLocaleWarning("Calendar", locale, resolvedLocale(locale));
+
+  const id = useId();
+  const headingId = `${id}-heading`;
+  const instanceType = instanceTransitionType(id);
+  const [objects] = useState(createDateObjects);
+
+  // --- The chosen day (calendar.md 4) --------------------------------------------------------
+
+  const { epoch, settleAfter } = useSettling();
+  const value = useControllableAction<string | null, CalendarValueChangeDetails>({
+    controlled,
+    defaultValue,
+    initialValue: null,
+    action: settleAfter(
+      valueChangeAction &&
+        ((next, details) => valueChangeAction(next === null ? null : objects.date(next), details)),
+      controlled !== undefined,
+    ) as ChangeAction<string | null, CalendarValueChangeDetails> | undefined,
+    consumer: { prop: "valueChangeAction", action: valueChangeAction },
+    transitionTypes: () => transitionTypes("calendar"),
+    warn: { component: "Calendar.Root", prop: "value" },
+    log: { component: "Calendar", state: "value" },
+  });
+  const { committed, optimistic, pending } = value;
+
+  const detailsOf = (event: Event, reason: ChangeReason): CalendarValueChangeDetails =>
+    createActionDetails(event, {
+      reason,
+      previous: committed === null ? null : objects.date(committed),
+    });
+
+  // --- The shown month (calendar.md 2, 3) ----------------------------------------------------
+
+  const [ownMonth, setOwnMonth] = useState<string | null>(() => {
+    if (defaultMonth !== undefined) return parseMonth(defaultMonth, "Calendar.Root defaultMonth");
+    const first = controlled ?? defaultValue ?? today;
+    return first === null ? null : monthOf(first);
+  });
+  useModeWarnings(controlledMonth !== undefined, defaultMonth !== undefined, {
+    component: "Calendar.Root",
+    prop: "month",
+  });
+  // Today is known right after the hydration. Kept from then on: midnight moves no month.
+  if (ownMonth === null && today !== null) setOwnMonth(monthOf(today));
+  const month = controlledMonth ?? ownMonth;
+  if (isDev && month === null) {
+    adviseOnce(
+      "Calendar.Root:month",
+      "Calendar.Root: the server does not know which month to show, so its HTML has no days. " +
+        "Pass `today` (in the user's time zone) or `defaultMonth`.",
+    );
+  }
+  // The content of a month renders deferred: the one before it stays until its data is there, and
+  // no pending action holds it. Before the first month is known there is none to keep.
+  const shownMonth = useDeferredValue(month) ?? month;
+  const loading = month !== shownMonth;
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setCovering(true), BUSY_DELAY);
+    return () => {
+      clearTimeout(timer);
+      setCovering(false);
+    };
+  }, [loading]);
+
+  /** Where focus goes when it enters the Grid, after the day that last had it (calendar.md 5). */
+  const preferred = useLatest([optimistic, today]);
+  const [focus] = useState(() => createCalendarFocus(() => preferred.current));
+
+  /** Gives the deferred commit its transition types (internal-hooks.md 3.4, "companion"). */
+  const [, setTypeTick] = useState(0);
+  /** Counts the requests, so that a parent that refuses one is seen in a commit. */
+  const [request, setRequest] = useState(0);
+
+  const changeMonth = (next: string, event: Event | undefined, reason: ChangeReason): void => {
+    if (month === null || next === month) return;
+    const forward = compareDates(dayInMonth(next, 1), dayInMonth(month, 1)) > 0;
+    setOwnMonth(next);
+    setRequest((count) => count + 1);
+    startTransition(() => {
+      for (const type of transitionTypes("calendar", forward ? "next" : "prev")) {
+        addTransitionType(type);
+      }
+      addTransitionType(instanceType);
+      setTypeTick((tick) => tick + 1);
+    });
+    callUrgentHandler(
+      onMonthChange,
+      objects.month(next),
+      createActionDetails(event, { reason }) as CalendarMonthChangeDetails,
+    );
+  };
+
+  // The day a key moved to is not coming when the parent kept its month.
+  useLayoutEffect(() => {
+    const wanted = focus.wanted();
+    if (wanted !== null && month !== null && monthOf(wanted) !== month) focus.drop();
+  }, [focus, request, month]);
+
+  // The month follows a value that changed from outside (a typed date, a form reset), not the
+  // user's own pick, whose save may end after the user has gone on to another month.
+  const picked = useRef<string | null>(null);
+  const followed = useRef(committed);
+  useLayoutEffect(() => {
+    if (followed.current !== committed) {
+      followed.current = committed;
+      if (committed !== null && committed !== picked.current) {
+        // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
+        changeMonth(monthOf(committed), undefined, "platform");
+      }
+    }
+    if (!pending) picked.current = null;
+  });
+
+  // --- Picks and keys (calendar.md 4, 5) -----------------------------------------------------
+
+  const editable = !disabled && !readOnly;
+  const pick = (date: string, event: Event): void => {
+    if (!editable || optimistic === date) return;
+    picked.current = date;
+    value.dispatch(date, detailsOf(event, "activate"));
+  };
+
+  /**
+   * Where the keys count from while no day is there to have focus: the month failed to load, or is
+   * not hydrated yet. The number of the last focused day, else the entry day.
+   */
+  const dayOff = (shown: string): string => {
+    const last = focus.last();
+    if (last !== null) return dayInMonth(shown, dayOfMonth(last));
+    const entry = [optimistic, today].find((date) => date !== null && monthOf(date) === shown);
+    return entry ?? dayInMonth(shown, 1);
+  };
+
+  /** The last move by months: the day it began from, for the next one (31 January and on). */
+  const monthMove = useRef<{ readonly date: string; readonly day: number } | null>(null);
+
+  const keyDown = (event: KeyboardEvent): void => {
+    const grid = focus.container();
+    if (grid === null || month === null || !isPlainKey(event) || isComposingKey(event)) return;
+    if (isFromPopup(grid, event)) return;
+    const wanted = focus.wanted();
+    const date = focus.current() ?? dayOff(month);
+    if (event.key === " " || event.key === "Enter") {
+      // A button in a day, and a day that is not on screen yet.
+      if (event.target !== grid && event.target !== focus.entry(date)?.element) {
+        if (wanted !== null) event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      if (wanted === null && focus.entry(date)?.unavailable === false) pick(date, event);
+      return;
+    }
+    const kept = monthMove.current?.date === date ? monthMove.current.day : dayOfMonth(date);
+    const move = calendarMove(event.key, date, {
+      shiftKey: event.shiftKey,
+      rtl: getComputedStyle(grid).direction === "rtl",
+      weekStartsOn,
+      dayToKeep: kept,
+    });
+    if (move === null) return;
+    event.preventDefault();
+    if (move.date === null) return;
+    const target = clampDate(move.date, min, max);
+    monthMove.current = move.byMonth ? { date: target, day: kept } : null;
+    changeMonth(monthOf(target), event, "activate");
+    focus.goTo(target);
+  };
+
+  const stepMonth = (step: 1 | -1, event: Event): void => {
+    const next = month === null ? null : addToMonth(month, { months: step });
+    if (next !== null) changeMonth(next, event, "activate");
+  };
+
+  // --- Form (design/dates.md 18.3) -----------------------------------------------------------
+
+  const hiddenRef = useRef<HTMLInputElement | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const resetTarget = useResetTarget(controlled, defaultValue) ?? null;
+  const formElement = useMemo(
+    () => ({
+      get current(): Element | null {
+        return hiddenRef.current ?? rootRef.current;
+      },
+      set current(_ignored) {},
+    }),
+    [],
+  );
+  useFormReset(formElement, (event) => {
+    const from = intendedValue(value.latestInFlight, optimistic);
+    if (resetTarget === from && value.latestInFlight() === null) return;
+    value.dispatch(resetTarget, detailsOf(event, "platform"));
+  });
+
+  // --- What the parts read (calendar.md 10, collection.md 17.11) -----------------------------
+
+  const { present: hasHeading, register: registerHeading } = usePartPresence();
+  const { count: busyCount, register: registerBusy } = useRegisterCount();
+  const snapshot = useMemo<CalendarSnapshot>(
+    () => ({
+      value: optimistic,
+      committed,
+      pending,
+      disabled,
+      readOnly,
+      min,
+      max,
+      today,
+      locale,
+      weekStartsOn,
+    }),
+    [optimistic, committed, pending, disabled, readOnly, min, max, today, locale, weekStartsOn],
+  );
+  const facts = useMemo(
+    () => ({ committed, disabled, readOnly, min, max, today, locale, weekStartsOn }),
+    [committed, disabled, readOnly, min, max, today, locale, weekStartsOn],
+  );
+  const settled = useSettled(snapshot, epoch, facts);
+  const store = useCollectionStoreMirror<CalendarStoreState>({
+    snapshot,
+    base: settled,
+    month,
+    covering: covering && loading,
+    busy: month === null || busyCount > 0,
+    hasHeading,
+  });
+
+  const latestHandlers = useLatest({ stepMonth, pick, keyDown });
+  const context = useMemo<CalendarContextValue>(
+    () => ({
+      headingId,
+      instanceType,
+      store,
+      objects,
+      focus,
+      registerHeading,
+      registerBusy,
+      stepMonth: (step, event) => latestHandlers.current.stepMonth(step, event),
+      pick: (date, event) => latestHandlers.current.pick(date, event),
+      keyDown: (event) => latestHandlers.current.keyDown(event),
+    }),
+    [headingId, instanceType, store, objects, focus, registerHeading, registerBusy, latestHandlers],
+  );
+
+  const state: CalendarRootState = {
+    value: optimistic === null ? null : objects.date(optimistic),
+    pending,
+    disabled,
+    readOnly,
+  };
+  const attachRoot = useCallback((element: HTMLElement) => {
+    rootRef.current = element;
+    return () => {
+      if (rootRef.current === element) rootRef.current = null;
+    };
+  }, []);
+  const root = useRender<ComponentPropsWithRef<"div">, CalendarRootState>({
+    defaultElement: "div",
+    render,
+    state,
+    className,
+    style,
+    children,
+    props: rest,
+    libraryProps: {
+      role: "group",
+      ...(hasHeading && { "aria-labelledby": headingId }),
+      "data-pending": dataAttr(pending),
+      "data-disabled": dataAttr(disabled),
+      "data-readonly": dataAttr(readOnly),
+    } satisfies ComponentPropsWithRef<"div"> & DataAttributes,
+    ref: attachRoot,
+  });
+  const values = useMemo(() => (optimistic === null ? NONE : [optimistic]), [optimistic]);
+  return (
+    <CalendarContext value={context}>
+      <CalendarSnapshotContext value={settled}>
+        <CalendarShownMonthContext value={shownMonth}>
+          <HiddenValues
+            name={name}
+            form={form}
+            values={values}
+            inputRef={hiddenRef}
+            disabled={disabled}
+          />
+          {root}
+        </CalendarShownMonthContext>
+      </CalendarSnapshotContext>
+    </CalendarContext>
+  );
+}
+
+CalendarRoot.displayName = "CalendarRoot";

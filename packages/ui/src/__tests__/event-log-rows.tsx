@@ -5,6 +5,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Accordion } from "../accordion/index.js";
+import { Calendar } from "../calendar/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -25,6 +26,7 @@ import { ToggleGroup } from "../toggle-group/index.js";
 import { Toggle } from "../toggle/index.js";
 import { Tree } from "../tree/index.js";
 import { flushTasks } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 import type { setupUser } from "./helpers.js";
 
 type User = ReturnType<typeof setupUser>;
@@ -36,6 +38,8 @@ type Values = Pick<EventLogEntry, "value" | "added" | "removed">;
 export interface StateRow {
   readonly label: string;
   readonly component: string;
+  /** Not rendered where the runtime has no `Temporal` (Node 24). */
+  readonly needsTemporal?: boolean;
   readonly state: string;
   /** The action prop that `kind` + `component` + `state` names (16.2 item 3). */
   readonly action: string;
@@ -391,6 +395,30 @@ export const stateRows: readonly StateRow[] = [
   },
   {
     ...ONE,
+    label: "Calendar value",
+    component: "Calendar",
+    needsTemporal: true,
+    initial: { defaultValue: "2027-01-14" },
+    controlled: { value: "2027-01-14" },
+    entry: { value: "2027-01-15" },
+    render: (props) => (
+      <Calendar.Root name="day" locale="en-US" {...props}>
+        <Calendar.Heading />
+        <Calendar.Grid>
+          <Calendar.Month>
+            <Calendar.Days>
+              {(date) => <Calendar.Day date={date} data-testid={date.toString()} />}
+            </Calendar.Days>
+          </Calendar.Month>
+        </Calendar.Grid>
+      </Calendar.Root>
+    ),
+    change: click("2027-01-15"),
+    shown: () => attr(q("2027-01-15"), "aria-selected"),
+    reset: { value: "2027-01-14" },
+  },
+  {
+    ...ONE,
     label: "Listbox value",
     component: "Listbox",
     render: listbox,
@@ -571,3 +599,6 @@ export const stateRows: readonly StateRow[] = [
     reset: { value: "a" },
   },
 ];
+
+/** The rows this runtime can render. */
+export const runnableStateRows = stateRows.filter((row) => hasTemporal || !row.needsTemporal);

@@ -28025,3 +28025,20 @@ boundary), 11 (two strings), 14.2 rule 5 (locale stays a prop), `collection.md` 
   month and the server render; the range rules.
 - **Measured**: tsdown drops the `lib` reference from emitted declarations, so the build adds it (18.7).
 - Nothing is built.
+
+## 2027-01-01: Calendar, the single day is built (#356)
+
+Implemented: `dates.md` 18 and `components/calendar.md` without section 6 (ranges). Code: `packages/ui/src/calendar/`
+and `packages/ui/src/internal/date/`.
+
+- **Verified in Chromium, Firefox and WebKit** (section 13 of `calendar.md`): no busy frame for a month whose data is
+  there; busy days after the 50 ms hold and the loaded ones as soon as the data is there; the first month streamed into a
+  `tbody`, busy first, and hydrated without an error, also with three PageDowns while it is still streaming; the
+  hidden rows are `display: none`. Not verified: a screen reader.
+- **Written down because the build needed it**: the busy days are in a second `tbody`; where the keys count from when
+  no day is on screen; the month buttons are never natively disabled; the types of a month that loads.
+- **Changed**: conventions 2.1 (`onMonthChange` in the list of handlers), 5.3 (types), 9.1 (`internal/date/`), 16.5
+  (`Calendar`'s `value` is logged as an ISO string, `month` is not logged); `internal-hooks.md` (files; the locale
+  warning of NumberField is now shared).
+- **Tests**: `calendar.test.tsx`, `calendar.browser.test.tsx`, `calendar-transition-types.test.tsx`,
+  `calendar.types.test.tsx` and rows in the shared suites, which leave the Calendar out where there is no `Temporal`.
