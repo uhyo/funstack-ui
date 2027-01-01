@@ -29,7 +29,7 @@ import { Calendar } from "@funstack/ui/calendar";
 <DatePicker.Root name="due" defaultValue="2026-09-05" valueChangeAction={(date) => saveDue(date?.toString() ?? null)}>
   <DatePicker.Label>Due date</DatePicker.Label>
   <DatePicker.Input />
-  <DatePicker.Trigger>📅</DatePicker.Trigger>
+  <DatePicker.Trigger><CalendarIcon /></DatePicker.Trigger>
   <DatePicker.Format />
   <DatePicker.Popup>
     <DatePicker.Calendar>
@@ -50,7 +50,7 @@ import { Calendar } from "@funstack/ui/calendar";
 | `Popup` | `div popover="auto"` | `role="dialog"`, named by the Label. Anchored to the Root; `side`, `align`, `transition` and content mounting as `Popover.Popup`. |
 | `Calendar` | `Calendar.Root`'s `div` | A Calendar wired to the picker: `value`, `valueChangeAction`, `min`, `max`, `today`, `locale`, `weekStartsOn`, `disabled`, `readOnly`. It takes `month` / `defaultMonth` / `onMonthChange` and nothing else of its own. |
 
-The emoji in the example is the application's content; the library renders no icon.
+`CalendarIcon` is the application's; the library renders no icon.
 
 ## 2. What happens
 
