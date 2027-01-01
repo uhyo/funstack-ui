@@ -689,7 +689,7 @@ describe("with another save pending", () => {
         },
       );
 
-      it.each(["returned errors", "a rejection"])(
+      it.each(["returned errors", "a rejection", "a foreign error"])(
         "the commit of the success resets nothing after %s",
         async (how) => {
           const endOther = await startOtherSave();
@@ -699,7 +699,7 @@ describe("with another save pending", () => {
             .mockResolvedValueOnce(undefined)
             .mockImplementationOnce(async () => {
               if (how === "a rejection") throw new Error("offline");
-              return { error: "Not saved" };
+              return { error: how === "a foreign error" ? { code: 1 } : "Not saved" };
             });
           render(
             <ErrorWatch probe={probe}>
@@ -712,14 +712,70 @@ describe("with another save pending", () => {
           await user.type(title(), "y{Enter}");
           await flushTasks(2);
           expectNotPending(form());
-          const shown = how === "a rejection" ? null : "Not saved";
+          const shown = how === "returned errors" ? "Not saved" : null;
           expect([formError(), title().value]).toEqual([shown, "xy"]);
           await endOther();
           expectNotPending(form());
           expect([formError(), title().value]).toEqual([shown, "xy"]);
-          expect(probe.reported).toHaveBeenCalledTimes(how === "a rejection" ? 1 : 0);
+          expect(probe.reported).toHaveBeenCalledTimes(how === "returned errors" ? 0 : 1);
         },
       );
+    },
+  );
+
+  it.each(["Form.Root", "Dialog"])(
+    "%s: errors after a success that waits, an edit, then the commit of the success",
+    async (kind) => {
+      const endOther = await startOtherSave();
+      const close = vi.fn();
+      const answers: (FormActionResult | undefined)[] = [
+        undefined,
+        { errors: { title: "Taken" } },
+        undefined,
+      ];
+      function App() {
+        const [rows, setRows] = useState<string[]>([]);
+        const action = async (data: FormData) => {
+          const answer = answers.shift();
+          await Promise.resolve();
+          if (answer === undefined) {
+            startTransition(() => setRows((prev) => [...prev, String(data.get("title"))]));
+          }
+          return answer;
+        };
+        return (
+          <>
+            <output>{rows.join()}</output>
+            {kind === "Dialog" ? (
+              <Dialog.Root defaultOpen openChangeAction={close}>
+                <Dialog.Popup keepMounted aria-label="d">
+                  <Dialog.Form action={action} render={<SaveForm />} />
+                </Dialog.Popup>
+              </Dialog.Root>
+            ) : (
+              <SaveForm action={action} />
+            )}
+          </>
+        );
+      }
+      const { container } = render(<App />);
+      const rows = () => container.querySelector("output")!.textContent;
+      const user = setupUser();
+      await flushTasks(2);
+      await user.type(title(), "x{Enter}");
+      await flushTasks(2);
+      await user.type(title(), "y{Enter}");
+      await flushTasks(2);
+      expect(fieldError()).toBe("Taken");
+      await user.type(title(), "z");
+      await endOther();
+      // The row of the success is there, and what the user types stays.
+      expect([rows(), title().value]).toEqual(["x", "xyz"]);
+      expect(close).not.toHaveBeenCalled();
+      await user.type(title(), "{Enter}");
+      await flushTasks(3);
+      expect([rows(), title().value]).toEqual(["x,xyz", ""]);
+      expect(close).toHaveBeenCalledTimes(kind === "Dialog" ? 1 : 0);
     },
   );
 
