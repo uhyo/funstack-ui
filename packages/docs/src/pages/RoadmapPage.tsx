@@ -130,8 +130,11 @@ export function RoadmapPage() {
             <li>
               If you passed both props, write one function that checks <code>details.kind</code>.
               Calls do not overlap, so an Escape during an open's action is told only when that
-              action has settled. Do not await long work in <code>openChangeAction</code> after the
-              popup is open. Start it separately.
+              action has settled, and an Escape during a close that fails is told after the failure.
+              Until then your <code>open</code> is still <code>true</code>, so{" "}
+              <code>setOpen(true)</code> in your own code does nothing. The Trigger works. Do not
+              await long work in <code>openChangeAction</code> after the popup is open. Start it
+              separately.
             </li>
             <li>
               To hear only the dismissals, write{" "}
