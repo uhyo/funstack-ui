@@ -28604,3 +28604,40 @@ values of `whilePending`, and one in `form-success-commit.browser.test.tsx`.
 
 Changed: `components/field-form.md` 3.2, text only. With nothing else pending, errors that follow a success whose own transition still loads
 data wait for that data (measured by the review in Chromium and Firefox with a load of 1.5 s). Nothing is reset or closed over them. No row.
+
+## 2027-01-01: a form the user edited since the submission is not reset (#363)
+
+Design only, not built. Changed: `components/field-form.md` (decision 8, 3.2), `components/dialog.md` 8.1, `conventions.md` 2.3,
+`internal-hooks.md` 3.4. Decided by the user. Measurements: `memo/architect/363-364-proposals.md`.
+
+- **Before** (beta.30, Chromium and Firefox; an action of 400 ms, typing 100 ms after the submit): a composer that sent
+  `hello` was emptied with the ` world` typed meanwhile, and in one Firefox run the reset came in the middle of the typing and
+  left `orld`, which the next Send sent; a settings field edited meanwhile went back to the saved value. React's own
+  `<form action>` loses the text the same way.
+- **Now**: the Form resets only a form that still shows what was sent (3.2). With a temporary patch, in both engines:
+  `hello world` stays and the next Send sends it; the settings edit stays.
+- **A form in a dialog closes and resets as before**, also after a late edit (decided by the team lead and the user, against
+  the proposal): a dialog that stays open after a successful save looks failed, and the next Save creates the record twice.
+  Measured today: `helo` sent and corrected to `hello` meanwhile closes the dialog, and `helo` is saved.
+- **"Edited" needs an edit of the user, not only other entries.** The prototype compared the entries alone. That is not
+  enough: a hidden input that the save renders with a new value (a version, a token) would keep every such form from being
+  reset for good. Reasoned, not run. So the comparison is asked only after an `input` event of the form, or an edit that a
+  control of the library reported.
+- **Not chosen: field by field.** A half-reset form is a state no app designed. The cost: in a kept form a value the server
+  changed is not shown (measured: `new ` stays where `new` was saved).
+- **Not chosen for the page: the reset as before**, which keeps a second record impossible (the form is empty) and loses what
+  the user typed.
+- **The limit of "returned errors after a success that waits" is gone.** Today a second save's errors wait 1.3 s for 1.5 s of
+  data of the first success's transition, and never show if the user types meanwhile (measured, both engines). With a
+  temporary patch (the early end of `useOwnTransition` forced, the result written as an ordinary update) they show 114 to
+  124 ms after the second submit, with and without the typing. The patch was not a design of the code.
+- **Rows to write**: the composer, the settings form and the three dialog forms, with nothing else pending and with another
+  save pending, for a Form that owns its result and one with the props; typed and taken back is reset; an unnamed control's
+  edit keeps the form; a hidden input changed by the save does not; a control disabled while pending (`disabled={pending}`)
+  does not; an edit in a control of the library that fires no `input` event (a Combobox pick, a Slider drag) keeps it; a file
+  chosen meanwhile keeps it; `closeOnSettle={false}` follows the page; the next submit after a kept form is sent, not
+  ignored; the errors of a second save while the first waits for data, with and without an edit.
+- **Not verified**: WebKit; the rule with the edit of the user as its first condition (only the comparison was prototyped).
+- **Release notes, breaking**: "Form: after a successful submission the form is no longer reset if the user has edited it
+  since the submit, so text typed while the save was pending stays in the form (and is sent by the next submit). A form in a
+  dialog still closes and resets. To empty a composer at the send, pass `autoReset={false}` and clear the field yourself."

@@ -1554,7 +1554,10 @@ dialog open while `Form.Root` focuses the first errored field. Three outcomes: t
 (the dialog stays open with its values, the error is reported, conventions 2.4), returns errors
 (open, values kept, first errored field focused, nothing reset), or settles clean (`Form.Root`
 resets, then the settle close through the Root with `reason: "activate"` and the submitter's
-`value`). The reset runs in the settle effect and the close commits later, so an exit animation
+`value`). **The close and the reset do not ask whether the user edited the form meanwhile**
+(field-form.md 3.2 keeps such a form on the page): a late correction is lost, as before, because a
+dialog that stays open after a successful save reads as a failure and invites a second record. With
+`closeOnSettle={false}` nothing closes, and the form is kept when it was edited. The reset runs in the settle effect and the close commits later, so an exit animation
 shows the fields at their defaults, as React's own path already does for a plain `Dialog.Form`
 (below); with the default content mounting the next open mounts fresh fields anyway, so a
 consumer whose exit is visible passes `autoReset={false}` on the `Form.Root` element (keep the
