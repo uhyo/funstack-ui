@@ -25,7 +25,7 @@ import { nextFrame } from "../__tests__/stream-late.js";
 import { Dialog } from "../dialog/index.js";
 import { Popover } from "../popover/index.js";
 import { Calendar } from "./index.js";
-import type { CalendarMonthProps, CalendarRootProps } from "./index.js";
+import type { CalendarMonthProps, CalendarRootSingleProps } from "./index.js";
 
 /** Loads a month in `delay` ms, or when `open` is called (`null`). */
 function monthData(delay: number | null) {
@@ -69,7 +69,7 @@ function App({
   data,
   transition,
   ...props
-}: Omit<CalendarRootProps, "children"> & {
+}: Omit<CalendarRootSingleProps, "children"> & {
   data: MonthData;
   transition?: CalendarMonthProps["transition"];
 }): ReactNode {

@@ -3,7 +3,7 @@
 //
 // Inside the library a day is its ISO string ("2027-01-15") and a month is "2027-01" (18.2 rule
 // 4); these functions take and return those. Temporal objects exist at the edges only.
-import type { DateLike, MonthLike } from "./date-like.js";
+import type { DateLike, DateRange, MonthLike } from "./date-like.js";
 
 /** The one calendar there is (18.4). The functions read its months and weeks, never `12` or `7`. */
 const CALENDAR = "iso8601";
@@ -75,6 +75,8 @@ export function monthOf(date: string): string {
 
 /** Below zero, zero or above zero; not an order of strings (a year beyond 9999 has a sign). */
 export function compareDates(a: string, b: string): number {
+  // Years of four digits: the order of the strings. Every day on screen compares at each move of a range.
+  if (a.length === 10 && b.length === 10) return a < b ? -1 : a > b ? 1 : 0;
   return a === b ? 0 : temporal().PlainDate.compare(toPlainDate(a), toPlainDate(b));
 }
 
@@ -212,11 +214,14 @@ export function systemToday(): string {
 export interface DateObjects {
   readonly date: (iso: string) => Temporal.PlainDate;
   readonly month: (iso: string) => Temporal.PlainYearMonth;
+  /** Of `"2027-01-10/2027-01-14"` (18.2 rule 4). */
+  readonly range: (iso: string) => DateRange;
 }
 
 export function createDateObjects(): DateObjects {
   const dates = new Map<string, Temporal.PlainDate>();
   const months = new Map<string, Temporal.PlainYearMonth>();
+  const ranges = new Map<string, DateRange>();
   const keep = <T>(map: Map<string, T>, iso: string, make: (iso: string) => T): T => {
     let object = map.get(iso);
     if (object === undefined) {
@@ -225,8 +230,14 @@ export function createDateObjects(): DateObjects {
     }
     return object;
   };
+  const date = (iso: string): Temporal.PlainDate => keep(dates, iso, toPlainDate);
   return {
-    date: (iso) => keep(dates, iso, toPlainDate),
+    date,
     month: (iso) => keep(months, iso, toPlainYearMonth),
+    range: (iso) =>
+      keep(ranges, iso, (text) => {
+        const [start, end] = text.split("/") as [string, string];
+        return { start: date(start), end: date(end) };
+      }),
   };
 }

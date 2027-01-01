@@ -29083,3 +29083,14 @@ the user could type under it, and Alt+ArrowDown did not lead back.
 - **Changed in the Calendar too** (`components/calendar.md` 5): in WebKit, Tab never left a Calendar in a popup, also in a plain
   Popover: day, Previous, Next, day. It takes Tab from an element with `tabindex="-1"` to the first stop of a popover that has a
   `source`. The focused day is `tabindex="0"` now, while the Grid is `-1`; in plain DOM that is enough, and changes nothing in the other engines.
+
+## 2027-01-02: Calendar, ranges as built (#356)
+
+Changed: `components/calendar.md` 6, 12. Built as designed; the design was silent on these, which the implementation decided:
+
+- The preview has the two end attributes, follows `pointermove`, and only the anchor is `aria-selected`.
+- Escape works from the month buttons too, and is consumed. A reset, `disabled`, `readOnly` and an anchor that becomes disabled drop the anchor.
+- The days that no range can reach are shown as disabled ones.
+- The month does not follow to the start of a range of which a month is on screen: after a pick from January to March, the calendar jumped back to January.
+- A reversed range in a prop is swapped. The example in section 6 did not take `null`.
+- **Open**: what the form posts between the two picks. Now the saved range.

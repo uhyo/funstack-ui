@@ -1,7 +1,7 @@
 "use client";
 import { createContext, use } from "react";
 import type { RefObject } from "react";
-import type { CalendarRootProps } from "../calendar/calendar-root.js";
+import type { CalendarRootSingleProps } from "../calendar/calendar-root.js";
 import type { CalendarOwner } from "../calendar/calendar-root.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 
@@ -18,7 +18,7 @@ export interface DatePickerContextValue {
   readonly owner: CalendarOwner;
   /** What the calendar takes from the Root. */
   readonly calendar: Pick<
-    CalendarRootProps,
+    CalendarRootSingleProps,
     "min" | "max" | "today" | "locale" | "weekStartsOn" | "disabled" | "readOnly"
   >;
   /** `disabled` or `readOnly`: the calendar cannot be opened. */

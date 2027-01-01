@@ -11,7 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
+import type {
+  ComponentPropsWithRef,
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
+} from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { callUrgentHandler } from "../internal/action/call-urgent-handler.js";
 import {
@@ -31,17 +36,18 @@ import {
   createDateObjects,
   dayInMonth,
   dayOfMonth,
+  isOutside,
   monthOf,
   parseDate,
   parseMonth,
   requireTemporal,
 } from "../internal/date/calendar-date.js";
-import type { DateLike, MonthLike } from "../internal/date/date-like.js";
+import type { DateLike, DateRange, DateRangeLike, MonthLike } from "../internal/date/date-like.js";
 import { resolvedLocale, weekInfoOf } from "../internal/date/format-date.js";
 import { useToday } from "../internal/date/use-today.js";
 import { adviseOnce } from "../internal/dev-warn.js";
 import { isPlainKey } from "../internal/arrow-keys.js";
-import { isComposingKey } from "../internal/escape-key.js";
+import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
 import { HiddenValues } from "../internal/form/hidden-values.js";
 import { useFormReset, useResetTarget } from "../internal/form/use-form-reset.js";
 import { isFromPopup } from "../internal/popup-boundary.js";
@@ -57,6 +63,7 @@ import type {
 import { useDevWarning, useModeWarnings } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
 import { useLocaleWarning } from "../internal/use-locale-warning.js";
+import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
 import { useRender } from "../internal/use-render.js";
@@ -73,6 +80,8 @@ import type {
 } from "./calendar-context.js";
 import { createCalendarFocus } from "./calendar-focus.js";
 import { calendarMove } from "./calendar-keyboard.js";
+import { endsOf, includes, joinRange, limitsAround } from "./calendar-range.js";
+import type { Choosing } from "./calendar-range.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -90,6 +99,14 @@ export interface CalendarValueChangeDetails extends ActionDetails {
   readonly previous: Temporal.PlainDate | null;
 }
 
+/** Details passed as the second argument of `Calendar.Root selectionMode="range"`'s `valueChangeAction`. */
+export interface CalendarRangeValueChangeDetails extends ActionDetails {
+  /** `"activate"`: the user picked the second of the two days. `"platform"`: a form reset. */
+  readonly reason: ChangeReason;
+  /** The saved range before this change. */
+  readonly previous: DateRange | null;
+}
+
 /** Details passed as the second argument of `Calendar.Root`'s `onMonthChange`. */
 export interface CalendarMonthChangeDetails extends ActionDetails {
   /**
@@ -99,10 +116,7 @@ export interface CalendarMonthChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
 }
 
-/** State of `Calendar.Root`. */
-export interface CalendarRootState {
-  /** The chosen day, optimistic. Content rendered from it must not suspend. */
-  readonly value: Temporal.PlainDate | null;
+interface CalendarRootCommonState {
   /** A `valueChangeAction` is in flight. */
   readonly pending: boolean;
   /** The `disabled` prop. */
@@ -111,29 +125,25 @@ export interface CalendarRootState {
   readonly readOnly: boolean;
 }
 
-/**
- * Props of `Calendar.Root`.
- *
- * @see https://ui.funstack.work/components/calendar
- */
-export interface CalendarRootProps extends Omit<
+/** State of `Calendar.Root`. */
+export interface CalendarRootState extends CalendarRootCommonState {
+  /** The chosen day, optimistic. Content rendered from it must not suspend. */
+  readonly value: Temporal.PlainDate | null;
+}
+
+/** State of `Calendar.Root selectionMode="range"`. */
+export interface CalendarRootRangeState extends CalendarRootCommonState {
+  /** The chosen range, optimistic. Content rendered from it must not suspend. */
+  readonly value: DateRange | null;
+  /** The first of the two picks, while the second is to come; the calendar shows no value then. */
+  readonly anchor: Temporal.PlainDate | null;
+}
+
+/** What both modes of `Calendar.Root` have. */
+interface CalendarRootCommonProps extends Omit<
   ComponentPropsWithRef<"div">,
   "role" | "defaultValue" | "className" | "style" | "children"
 > {
-  /** Controlled chosen day: a `Temporal.PlainDate` or its ISO string. `null`: none. */
-  value?: DateLike | null;
-  /**
-   * Initial day in uncontrolled mode; also the form-reset target (the latest value).
-   *
-   * @defaultValue `null`
-   */
-  defaultValue?: DateLike | null;
-  /**
-   * Runs inside the Root's transition when the user picks a day that is not chosen, or the form
-   * resets (the only time `next` can be `null`). Awaited; a rejection rolls the choice back. A
-   * Server Function receives a string: wrap it, `(date) => date && save(date.toString())`.
-   */
-  valueChangeAction?: ChangeAction<Temporal.PlainDate | null, CalendarValueChangeDetails>;
   /** Controlled shown month: a `Temporal.PlainYearMonth` or its ISO string (`"2027-01"`). */
   month?: MonthLike;
   /**
@@ -183,10 +193,39 @@ export interface CalendarRootProps extends Omit<
    * @defaultValue `false`
    */
   readOnly?: boolean;
+  /** The `form` attribute of the hidden inputs. */
+  form?: string;
+}
+
+/**
+ * Props of `Calendar.Root` for one day (the default).
+ *
+ * @see https://ui.funstack.work/components/calendar
+ */
+export interface CalendarRootSingleProps extends CalendarRootCommonProps {
+  /**
+   * One day (the default). `"range"`: the user picks the first and the last day of a range (see
+   * `CalendarRootRangeProps`). Fixed at mount.
+   *
+   * @defaultValue `"single"`
+   */
+  selectionMode?: "single";
+  /** Controlled chosen day: a `Temporal.PlainDate` or its ISO string. `null`: none. */
+  value?: DateLike | null;
+  /**
+   * Initial day in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `null`
+   */
+  defaultValue?: DateLike | null;
+  /**
+   * Runs inside the Root's transition when the user picks a day that is not chosen, or the form
+   * resets (the only time `next` can be `null`). Awaited; a rejection rolls the choice back. A
+   * Server Function receives a string: wrap it, `(date) => date && save(date.toString())`.
+   */
+  valueChangeAction?: ChangeAction<Temporal.PlainDate | null, CalendarValueChangeDetails>;
   /** Form participation: a hidden input with the day's ISO string; nothing posted without a day. */
   name?: string;
-  /** The `form` attribute of the hidden input. */
-  form?: string;
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, CalendarRootState>;
   /** Inline style, or a function of the part's state that returns one. */
@@ -197,6 +236,68 @@ export interface CalendarRootProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, CalendarRootState>;
 }
 
+/**
+ * Props of `Calendar.Root selectionMode="range"`: the user picks the first and the last day, in any
+ * order, and one request is made for both.
+ *
+ * @see https://ui.funstack.work/components/calendar
+ */
+export interface CalendarRootRangeProps extends CalendarRootCommonProps {
+  /** The value is a range of days. Fixed at mount. */
+  selectionMode: "range";
+  /** Controlled range: two days, each a `Temporal.PlainDate` or its ISO string. `null`: none. */
+  value?: DateRangeLike | null;
+  /**
+   * Initial range in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `null`
+   */
+  defaultValue?: DateRangeLike | null;
+  /**
+   * Runs inside the Root's transition when the user has picked both days of a range that is not the
+   * chosen one, or the form resets (the only time `next` can be `null`). Awaited; a rejection rolls the
+   * choice back. No disabled day that the user has seen is in `next`; check the other days here. A
+   * Server Function receives strings: wrap it.
+   */
+  valueChangeAction?: ChangeAction<DateRange | null, CalendarRangeValueChangeDetails>;
+  /** Form participation: a hidden input with the ISO string of the first day; nothing posted without a range. */
+  startName?: string;
+  /** Form participation: a hidden input with the ISO string of the last day. */
+  endName?: string;
+  /** Class name, or a function of the part's state that returns one. */
+  className?: StateValue<string | undefined, CalendarRootRangeState>;
+  /** Inline style, or a function of the part's state that returns one. */
+  style?: StateValue<CSSProperties | undefined, CalendarRootRangeState>;
+  /** The parts, or a function of the Root's state. */
+  children?: StateValue<ReactNode, CalendarRootRangeState>;
+  /** Replace the default `<div>` (element form) or take over rendering (function form). */
+  render?: RenderProp<ComponentPropsWithRef<"div">, CalendarRootRangeState>;
+}
+
+/**
+ * Props of `Calendar.Root`, discriminated on `selectionMode`.
+ *
+ * @see https://ui.funstack.work/components/calendar
+ */
+export type CalendarRootProps = CalendarRootSingleProps | CalendarRootRangeProps;
+
+/** Both modes' props as the implementation reads them. */
+type InternalProps = CalendarRootCommonProps & {
+  selectionMode?: "single" | "range";
+  value?: DateLike | DateRangeLike | null;
+  defaultValue?: DateLike | DateRangeLike | null;
+  valueChangeAction?: (next: never, details: never) => unknown;
+  name?: string;
+  startName?: string;
+  endName?: string;
+  className?: StateValue<string | undefined, never>;
+  style?: StateValue<CSSProperties | undefined, never>;
+  children?: StateValue<ReactNode, never>;
+  render?: RenderProp<ComponentPropsWithRef<"div">, never>;
+};
+type AnyState = CalendarRootState & CalendarRootRangeState;
+type AnyDetails = CalendarValueChangeDetails & CalendarRangeValueChangeDetails;
+
 const NONE: readonly string[] = [];
 
 function parseOptional(value: DateLike | undefined, name: string): string | null {
@@ -204,21 +305,39 @@ function parseOptional(value: DateLike | undefined, name: string): string | null
 }
 
 /** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
-function parseValue(value: DateLike | null | undefined, name: string): string | null | undefined {
-  return value === undefined || value === null ? value : parseDate(value, name);
+function parseValue(
+  value: DateLike | DateRangeLike | null | undefined,
+  name: string,
+  isRange: boolean,
+): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  if (!isRange) return parseDate(value as DateLike, name);
+  const { start, end } = value as DateRangeLike;
+  const first = parseDate(start, `${name}.start`);
+  const last = parseDate(end, `${name}.end`);
+  if (isDev && compareDates(first, last) > 0) {
+    adviseOnce(
+      `${name}:order`,
+      `${name}: \`start\` (${first}) is after \`end\` (${last}); the two are swapped.`,
+    );
+  }
+  return joinRange(first, last);
 }
 
 /**
- * One month of days from which the user picks one (design/components/calendar.md): `<div
+ * One month of days from which the user picks one, or a range (design/components/calendar.md): `<div
  * role="group">`, named by the `Calendar.Heading`. Owns the chosen day (a transition, optimistic),
- * the shown month (urgent), the keys and the focus of the Grid, and the hidden input with `name`.
+ * the shown month (urgent), the keys and the focus of the Grid, and the hidden inputs.
  *
  * Owned keys (conventions 1.2): `role`, `aria-labelledby` (token-merged, while a Heading is
  * mounted), `data-pending`, `data-disabled`, `data-readonly`.
  *
  * @see https://ui.funstack.work/components/calendar
  */
-export function CalendarRoot(props: CalendarRootProps) {
+export function CalendarRoot(props: CalendarRootRangeProps): ReactNode;
+export function CalendarRoot(props: CalendarRootSingleProps): ReactNode;
+export function CalendarRoot(props: CalendarRootProps): ReactNode;
+export function CalendarRoot(props: CalendarRootProps): ReactNode {
   return useCalendarRoot(props, "Calendar.Root");
 }
 
@@ -245,8 +364,13 @@ interface Away {
 }
 
 /** `Calendar.Root` and `DatePicker.Calendar`. `part` is the name in messages. */
-export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: CalendarOwner) {
+export function useCalendarRoot(
+  props: CalendarRootProps,
+  part: string,
+  owner?: CalendarOwner,
+): ReactNode {
   const {
+    selectionMode: selectionModeProp = "single",
     value: valueProp,
     defaultValue: defaultValueProp,
     valueChangeAction,
@@ -261,16 +385,26 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
     disabled = false,
     readOnly = false,
     name,
+    startName,
+    endName,
     form,
     className,
     style,
     children,
     render,
     ...rest
-  } = props;
+  } = props as InternalProps;
   requireTemporal(part);
-  const controlled = owner === undefined ? parseValue(valueProp, `${part} value`) : owner.committed;
-  const defaultValue = parseValue(defaultValueProp, `${part} defaultValue`);
+  const isRange =
+    useMountFixed(
+      selectionModeProp,
+      isDev &&
+        `${part}: \`selectionMode\` changed after mount. It selects the value type and is read once; ` +
+          "use a `key` to switch it.",
+    ) === "range";
+  const controlled =
+    owner === undefined ? parseValue(valueProp, `${part} value`, isRange) : owner.committed;
+  const defaultValue = parseValue(defaultValueProp, `${part} defaultValue`, isRange);
   const controlledMonth =
     monthProp === undefined ? undefined : parseMonth(monthProp, `${part} month`);
   const min = parseOptional(minProp, `${part} min`);
@@ -299,15 +433,18 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   // --- The chosen day (calendar.md 4) --------------------------------------------------------
 
   const { epoch, settleAfter } = useSettling();
-  const value = useControllableAction<string | null, CalendarValueChangeDetails>({
+  const objectOf = (iso: string | null): (Temporal.PlainDate & DateRange) | null =>
+    iso === null ? null : ((isRange ? objects.range(iso) : objects.date(iso)) as never);
+  const value = useControllableAction<string | null, AnyDetails>({
     controlled,
     defaultValue,
     initialValue: null,
     action: settleAfter(
       valueChangeAction &&
-        ((next, details) => valueChangeAction(next === null ? null : objects.date(next), details)),
+        ((next: string | null, details: AnyDetails) =>
+          valueChangeAction(objectOf(next) as never, details as never)),
       controlled !== undefined,
-    ) as ChangeAction<string | null, CalendarValueChangeDetails> | undefined,
+    ) as ChangeAction<string | null, AnyDetails> | undefined,
     consumer: { prop: "valueChangeAction", action: valueChangeAction },
     transitionTypes: () => transitionTypes("calendar"),
     warn: { component: part, prop: "value" },
@@ -315,18 +452,26 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   });
   const { committed, optimistic, pending } = owner ?? value;
 
-  const detailsOf = (event: Event, reason: ChangeReason): CalendarValueChangeDetails =>
-    createActionDetails(event, {
-      reason,
-      previous: committed === null ? null : objects.date(committed),
-    });
+  const detailsOf = (event: Event, reason: ChangeReason): AnyDetails =>
+    createActionDetails(event, { reason, previous: objectOf(committed) }) as AnyDetails;
+
+  // --- Between the two picks of a range (calendar.md 6) --------------------------------------
+
+  const editable = !disabled && !readOnly;
+  const [choosing, setChoosing] = useState<Choosing | null>(null);
+  if (choosing !== null && !editable) setChoosing(null);
+  /** The disabled days that were ever shown. Another month may hide them again. */
+  const [disabledDays] = useState(() => new Set<string>());
+  const limitsOf = (from: string) => limitsAround(from, disabledDays);
+  /** The day that came first when the user last chose: where focus enters the Grid. */
+  const chosen = choosing?.anchor ?? (optimistic === null ? null : endsOf(optimistic)[0]);
 
   // --- The shown month (calendar.md 2, 3) ----------------------------------------------------
 
   const [ownMonth, setOwnMonth] = useState<string | null>(() => {
     if (defaultMonth !== undefined) return parseMonth(defaultMonth, `${part} defaultMonth`);
     const first = owner?.optimistic ?? controlled ?? defaultValue ?? today;
-    return first === null ? null : monthOf(first);
+    return first === null ? null : monthOf(endsOf(first)[0]);
   });
   // A day that an owner got while the calendar was away (typed, and still being saved): the calendar opens
   // on it. In the render that opens, so that the other month is never on screen nor gets the focus.
@@ -375,7 +520,7 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   }, [loading]);
 
   /** Where focus goes when it enters the Grid, after the day that last had it (calendar.md 5). */
-  const preferred = useLatest([optimistic, today]);
+  const preferred = useLatest([chosen, today]);
   const [focus] = useState(() => createCalendarFocus(() => preferred.current));
 
   /** Gives the deferred commit its transition types (internal-hooks.md 3.4, "companion"). */
@@ -413,6 +558,12 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   // When nothing is pending, the value's month shows, unless the user has gone to another one
   // since the first pending pick. (Since the newest: if its save fails after an older one
   // succeeded, the month would go back to the older day.)
+  /** A range that ends in the shown month is there already: the user has just picked its end. */
+  const showsPartOf = (range: string): boolean => {
+    if (month === null) return false;
+    const [start, end] = endsOf(range);
+    return includes(joinRange(dayInMonth(monthOf(start), 1), end), dayInMonth(month, 1));
+  };
   /** The value the month has followed; `undefined`: whatever comes (a form reset). */
   const followed = useRef<string | null | undefined>(committed);
   const monthBefore = useRef(month);
@@ -437,19 +588,38 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
       const stay = userMoved.current || followed.current === committed;
       userMoved.current = false;
       followed.current = committed;
-      // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
-      if (!stay && committed !== null) changeMonth(monthOf(committed), undefined, "platform");
+      if (!stay && committed !== null && !showsPartOf(committed)) {
+        // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
+        changeMonth(monthOf(endsOf(committed)[0]), undefined, "platform");
+      }
     }
     monthBefore.current = month;
   });
 
   // --- Picks and keys (calendar.md 4, 5) -----------------------------------------------------
 
-  const editable = !disabled && !readOnly;
+  const pickInRange = (date: string, event: Event): void => {
+    const withShift = (event as MouseEvent | KeyboardEvent).shiftKey;
+    const from = choosing?.anchor ?? (withShift ? chosen : null);
+    if (from === null) {
+      setChoosing({ anchor: date, over: date, ...limitsOf(date) });
+      return;
+    }
+    // From the saved start no limit has shown yet: a range over a disabled day is refused here.
+    const { low, high } = choosing ?? limitsOf(from);
+    if (disabledDays.has(from) || isOutside(from, min, max) || isOutside(date, low, high)) return;
+    setChoosing(null);
+    const next = joinRange(from, date);
+    if (next !== optimistic) value.dispatch(next, detailsOf(event, "activate"));
+  };
   const pick = (date: string, event: Event): void => {
     if (!editable) return;
     if (owner !== undefined) {
       owner.pick(date, event);
+      return;
+    }
+    if (isRange) {
+      pickInRange(date, event);
       return;
     }
     if (optimistic === date) return;
@@ -463,7 +633,7 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   const dayOff = (shown: string): string => {
     const last = focus.last();
     if (last !== null) return dayInMonth(shown, dayOfMonth(last));
-    const entry = [optimistic, today].find((date) => date !== null && monthOf(date) === shown);
+    const entry = [chosen, today].find((date) => date !== null && monthOf(date) === shown);
     return entry ?? dayInMonth(shown, 1);
   };
 
@@ -507,6 +677,33 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
     focus.goTo(target);
   };
 
+  /** Wherever focus is in the Root: the user can have gone to `Next` between the picks. */
+  const escape = (event: KeyboardEvent): void => {
+    if (choosing === null || !isEscapeRequest(event)) return;
+    if (rootRef.current !== null && isFromPopup(rootRef.current, event)) return;
+    consumeEscape(event);
+    setChoosing(null);
+  };
+
+  const moveOver = (date: string | null): void => {
+    setChoosing((now) => {
+      if (now === null) return null;
+      const active = focus.container()?.ownerDocument.activeElement ?? null;
+      const over = date ?? focus.dateOf(active) ?? now.anchor;
+      return over === now.over ? now : { ...now, over };
+    });
+  };
+  const knowDay = (date: string, isDisabled: boolean): void => {
+    if (!isRange || disabledDays.has(date) === isDisabled) return;
+    if (isDisabled) disabledDays.add(date);
+    else disabledDays.delete(date);
+    // Also a first pick that is not free any more.
+    setChoosing((now) => {
+      if (now === null) return null;
+      return disabledDays.has(now.anchor) ? null : { ...now, ...limitsOf(now.anchor) };
+    });
+  };
+
   const stepMonth = (step: 1 | -1, event: Event): void => {
     const next = month === null ? null : addToMonth(month, { months: step });
     if (next !== null) changeMonth(next, event, "activate");
@@ -534,6 +731,7 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
       userMoved.current = false;
       return;
     }
+    setChoosing(null);
     const from = intendedValue(value.latestInFlight, optimistic);
     if (resetTarget === from && value.latestInFlight() === null) return;
     // The user asked for it after the moves: its month shows.
@@ -551,6 +749,7 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
       value: optimistic,
       committed,
       pending,
+      choosing,
       disabled,
       readOnly,
       min,
@@ -559,7 +758,19 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
       locale,
       weekStartsOn,
     }),
-    [optimistic, committed, pending, disabled, readOnly, min, max, today, locale, weekStartsOn],
+    [
+      optimistic,
+      committed,
+      pending,
+      choosing,
+      disabled,
+      readOnly,
+      min,
+      max,
+      today,
+      locale,
+      weekStartsOn,
+    ],
   );
   const facts = useMemo(
     () => ({ committed, disabled, readOnly, min, max, today, locale, weekStartsOn }),
@@ -575,7 +786,8 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
     hasHeading,
   });
 
-  const latestHandlers = useLatest({ stepMonth, pick, keyDown });
+  const latestHandlers = useLatest({ stepMonth, pick, keyDown, moveOver }); // The days tell in their layout effects, before the Root's own: what they call reads no render.
+  const [know] = useState(() => knowDay);
   const context = useMemo<CalendarContextValue>(
     () => ({
       headingId,
@@ -583,56 +795,84 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
       store,
       objects,
       focus,
+      isRange,
       registerHeading,
       registerBusy,
+      knowDay: know,
+      moveOver: (date) => latestHandlers.current.moveOver(date),
       stepMonth: (step, event) => latestHandlers.current.stepMonth(step, event),
       pick: (date, event) => latestHandlers.current.pick(date, event),
       keyDown: (event) => latestHandlers.current.keyDown(event),
     }),
-    [headingId, instanceType, store, objects, focus, registerHeading, registerBusy, latestHandlers],
+    [
+      headingId,
+      instanceType,
+      store,
+      objects,
+      focus,
+      isRange,
+      registerHeading,
+      registerBusy,
+      know,
+      latestHandlers,
+    ],
   );
 
-  const state: CalendarRootState = {
-    value: optimistic === null ? null : objects.date(optimistic),
+  const state = {
+    value: objectOf(optimistic),
     pending,
     disabled,
     readOnly,
-  };
+    ...(isRange && { anchor: choosing === null ? null : objects.date(choosing.anchor) }),
+  } as AnyState;
   const attachRoot = useCallback((element: HTMLElement) => {
     rootRef.current = element;
     return () => {
       if (rootRef.current === element) rootRef.current = null;
     };
   }, []);
-  const root = useRender<ComponentPropsWithRef<"div">, CalendarRootState>({
+  const root = useRender<ComponentPropsWithRef<"div">, AnyState>({
     defaultElement: "div",
-    render,
+    render: render as RenderProp<ComponentPropsWithRef<"div">, AnyState> | undefined,
     state,
-    className,
-    style,
-    children,
+    className: className as StateValue<string | undefined, AnyState> | undefined,
+    style: style as StateValue<CSSProperties | undefined, AnyState> | undefined,
+    children: children as StateValue<ReactNode, AnyState> | undefined,
     props: rest,
     libraryProps: {
       role: "group",
       ...(hasHeading && { "aria-labelledby": headingId }),
+      onKeyDown: isRange
+        ? (event: ReactKeyboardEvent<HTMLDivElement>) => escape(event.nativeEvent)
+        : undefined,
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
       "data-readonly": dataAttr(readOnly),
     } satisfies ComponentPropsWithRef<"div"> & DataAttributes,
     ref: attachRoot,
   });
-  const values = useMemo(() => (optimistic === null ? NONE : [optimistic]), [optimistic]);
+  const [starts, ends] =
+    optimistic === null ? [NONE, NONE] : endsOf(optimistic).map((day) => [day]);
   return (
     <CalendarContext value={context}>
       <CalendarSnapshotContext value={settled}>
         <CalendarShownMonthContext value={shownMonth}>
           <HiddenValues
-            name={name}
+            name={isRange ? startName : name}
             form={form}
-            values={values}
+            values={starts!}
             inputRef={hiddenRef}
             disabled={disabled}
           />
+          {isRange && (
+            <HiddenValues
+              name={endName}
+              form={form}
+              values={ends!}
+              inputRef={startName === undefined ? hiddenRef : undefined}
+              disabled={disabled}
+            />
+          )}
           {root}
         </CalendarShownMonthContext>
       </CalendarSnapshotContext>

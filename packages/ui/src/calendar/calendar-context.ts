@@ -9,15 +9,18 @@ import type {
 import type { DateObjects } from "../internal/date/calendar-date.js";
 import type { Locale } from "../internal/date/format-date.js";
 import type { CalendarFocus } from "./calendar-focus.js";
+import type { Choosing } from "./calendar-range.js";
 
 /** What the days and the other parts render from (design/collection.md 17.11 rule 2). Days and months are ISO strings (design/dates.md 18.2). */
 export interface CalendarSnapshot {
-  /** The optimistic value. */
+  /** The optimistic value: a day, or a range as one string (calendar.md 6). */
   readonly value: string | null;
   /** The committed value: a day is pending while its selection in the two differs. */
   readonly committed: string | null;
   /** The value action is in flight. */
   readonly pending: boolean;
+  /** Between the two picks of a range; the value does not show then. */
+  readonly choosing: Choosing | null;
   readonly disabled: boolean;
   readonly readOnly: boolean;
   readonly min: string | null;
@@ -48,6 +51,12 @@ export interface CalendarContextValue {
   /** The Temporal objects the parts give out (design/dates.md 18.3 rule 2). */
   readonly objects: DateObjects;
   readonly focus: CalendarFocus;
+  /** `selectionMode="range"`. */
+  readonly isRange: boolean;
+  /** A day on screen that has loaded tells whether its own `disabled` is on (calendar.md 6). */
+  readonly knowDay: (date: string, disabled: boolean) => void;
+  /** The user moved to a day, or (`null`) the pointer left the days. */
+  readonly moveOver: (date: string | null) => void;
   readonly registerHeading: () => () => void;
   readonly registerBusy: () => () => void;
   /** `Previous` / `Next`: one month back or on. */

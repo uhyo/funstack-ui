@@ -1,6 +1,6 @@
 "use client";
 import { useCalendarRoot } from "../calendar/calendar-root.js";
-import type { CalendarRootProps, CalendarRootState } from "../calendar/calendar-root.js";
+import type { CalendarRootSingleProps, CalendarRootState } from "../calendar/calendar-root.js";
 import { useDatePickerContext } from "./date-picker-context.js";
 
 /** State of `DatePicker.Calendar`: `Calendar.Root`'s. */
@@ -12,7 +12,8 @@ export type DatePickerCalendarState = CalendarRootState;
  * @see https://ui.funstack.work/components/date-picker
  */
 export type DatePickerCalendarProps = Omit<
-  CalendarRootProps,
+  CalendarRootSingleProps,
+  | "selectionMode"
   | "value"
   | "defaultValue"
   | "valueChangeAction"

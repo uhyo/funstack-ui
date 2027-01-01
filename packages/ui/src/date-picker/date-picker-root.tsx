@@ -1,6 +1,6 @@
 "use client";
 import { use, useCallback, useId, useMemo, useRef } from "react";
-import type { CalendarRootProps } from "../calendar/calendar-root.js";
+import type { CalendarRootSingleProps } from "../calendar/calendar-root.js";
 import { DateFieldContext } from "../date-field/date-field-context.js";
 import type { DateFieldContextValue } from "../date-field/date-field-context.js";
 import { useDateFieldRoot } from "../date-field/date-field-root.js";
@@ -76,7 +76,7 @@ export interface DatePickerRootProps extends DateFieldRootProps {
    *
    * @defaultValue the locale's
    */
-  weekStartsOn?: CalendarRootProps["weekStartsOn"];
+  weekStartsOn?: CalendarRootSingleProps["weekStartsOn"];
   /** Controlled open state of the popup. Needs `openChangeAction={setOpen}`. */
   open?: boolean;
   /**

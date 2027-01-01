@@ -31,7 +31,7 @@ import { hasTemporal } from "../__tests__/temporal.js";
 import { describeValueAction } from "../__tests__/value-action-suite.js";
 import { Tabs } from "../tabs/index.js";
 import { Calendar } from "./index.js";
-import type { CalendarRootProps } from "./index.js";
+import type { CalendarRootSingleProps } from "./index.js";
 
 const day = (date: string) => screen.getByTestId(date);
 /** Not by its role: a query by role computes the styles of all the days each time. */
@@ -57,7 +57,7 @@ const weekdays = () => [...grid().querySelectorAll("th")].map((th) => th.textCon
 function Cal({
   children,
   ...props
-}: Omit<CalendarRootProps, "children"> & { children?: ReactNode }): ReactNode {
+}: Omit<CalendarRootSingleProps, "children"> & { children?: ReactNode }): ReactNode {
   return (
     <Calendar.Root data-testid="root" locale="en-US" today="2027-01-05" {...props}>
       <Calendar.Previous data-testid="previous" />

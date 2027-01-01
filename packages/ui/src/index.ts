@@ -421,7 +421,11 @@ export type {
   DateFieldValueState,
 } from "./date-field/index.js";
 export type {
+  CalendarRangeValueChangeDetails,
   CalendarRootProps,
+  CalendarRootRangeProps,
+  CalendarRootRangeState,
+  CalendarRootSingleProps,
   CalendarRootState,
   CalendarValueChangeDetails,
   CalendarMonthChangeDetails,
@@ -713,4 +717,4 @@ export type {
   UrgentHandler,
   WhilePending,
 } from "./types/index.js";
-export type { DateLike, MonthLike } from "./types/index.js";
+export type { DateLike, DateRange, DateRangeLike, MonthLike } from "./types/index.js";

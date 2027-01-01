@@ -1,7 +1,7 @@
 # Calendar
 
-Status: **accepted** (#356; decided by the user on 2027-01-01); the single day is implemented in
-`packages/ui/src/calendar/`, ranges (section 6) are not. The first date component;
+Status: **accepted** (#356; decided by the user on 2027-01-01); implemented in
+`packages/ui/src/calendar/`. The first date component;
 `design/dates.md` (conventions 18) holds the rules it shares with `DateField` and `DatePicker`,
 and this document does not repeat them.
 
@@ -286,34 +286,46 @@ to the first stop of the popover around the calendar, and the user cannot leave 
 <Calendar.Root
   selectionMode="range"
   defaultValue={{ start: "2027-01-10", end: "2027-01-14" }}
-  valueChangeAction={({ start, end }) => saveStay(start.toString(), end.toString())}
+  valueChangeAction={(range) => range && saveStay(range.start.toString(), range.end.toString())}
 />
 ```
 
 ```ts
 interface DateRange { readonly start: Temporal.PlainDate; readonly end: Temporal.PlainDate }
 interface DateRangeLike { readonly start: DateLike; readonly end: DateLike }
-// value / defaultValue: DateRangeLike | null; the action receives DateRange | null
+// value / defaultValue: DateRangeLike | null; the action receives DateRange | null (null: a form reset)
 ```
 
 - **Two picks.** The first sets the **anchor**: urgent state of the library, nothing is
   dispatched. While there is an anchor, the range from it to the focused or hovered day shows as
   a preview (`data-range-preview`), and the saved range does not show. The second pick
   dispatches one request with `start` before or equal to `end`. Picking the anchor again is a
-  range of one day.
+  range of one day. The range that is the value already is no request.
+- **The preview** goes to the day that the user last moved to, by focus or by the pointer; when the pointer leaves the Grid,
+  to the focused day. By `pointermove`, not `pointerover`, which also comes when a month changes under a pointer that
+  rests. Not for touch. It goes only as far as a range can (below). It has `data-range-start` and `data-range-end` on
+  its ends as a range has. Only the anchor is `aria-selected`.
 - **Escape drops the anchor**, and the saved range shows again. Focus may leave the Grid
-  between the two picks (to press `Next`); the anchor stays.
+  between the two picks (to press `Next`); the anchor stays, and Escape drops it from anywhere in the Root. That Escape is consumed, so
+  that a popup around the calendar stays open. A form reset drops the anchor too, and so does a Root that becomes `disabled` or
+  `readOnly`, and an anchor whose day becomes disabled. The end of an older save, and a value from outside, do not.
 - **Shift+click, Shift+Enter, Shift+Space** pick the end from the start there is (the anchor,
-  else the saved start) in one step. There are no Shift+arrow ranges: Shift+PageUp is the year.
+  else the saved start) in one step. Without either it is a first pick. From a saved start that is disabled, or over a disabled
+  day, nothing happens. There are no Shift+arrow ranges: Shift+PageUp is the year. A press with Shift selects no text.
 - **A range holds no disabled day that is shown.** While there is an anchor, the days beyond
-  the nearest disabled day on either side cannot be picked as the end. A month that was never
+  the nearest disabled day on either side cannot be picked as the end: they are disabled meanwhile (`aria-disabled`, `data-disabled`).
+  The disabled days of every month that was shown count, as they were last. Busy days say nothing. A month that was never
   shown between the two ends is not known to the library: the application's action refuses
   such a range with `details.reject()`.
 - **Shown as**: `aria-multiselectable="true"` on the Grid; `aria-selected="true"` and
   `data-selected` on every day of the range; `data-range-start` and `data-range-end` on its
   ends. Pending as section 4, on the days whose selection differs.
+- **The month** follows a value that changes (section 2) to the range's first month, unless a month of the range shows: the user who has
+  picked an end in March stays there. Focus enters at the anchor, else at the start.
+- **Two ends in the wrong order** in a prop are swapped, with a development warning.
 - **Inside**, a range is one string (`"2027-01-10/2027-01-14"`, 18.2 rule 4).
-- **In a form**: `startName` and `endName`, two hidden inputs.
+- **In a form**: `startName` and `endName`, two hidden inputs. Between the two picks they have the saved range. Open: whether a submission should be refused then, as
+  a DateField's with an unsaved text is.
 - Two months side by side are `Calendar.Grid offset={1}` (section 12).
 
 ## 7. `min`, `max`, `disabled`, today
@@ -381,7 +393,6 @@ busy days show at once and the loaded days animate in, with the same types.
 
 ## 12. Not in the first version
 
-- **Ranges** (section 6) ship after the single day.
 - **Several months** side by side: `Calendar.Grid offset={n}` shows the month `n` after the
   Root's. The arithmetic and the focus rules are written for it.
 - The days of the neighbouring months in the first and last week; a fixed number of six weeks.

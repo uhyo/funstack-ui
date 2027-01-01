@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { describe, expectTypeOf, it } from "vitest";
-import type { DateLike, MonthLike } from "../index.js";
+import type { DateLike, DateRange, MonthLike } from "../index.js";
 import type { Rejectable } from "../internal/types.js";
 import { Calendar } from "./index.js";
 import type {
   CalendarDayState,
   CalendarMonthChangeDetails,
+  CalendarRangeValueChangeDetails,
+  CalendarRootRangeState,
   CalendarRootState,
   CalendarValueChangeDetails,
 } from "./index.js";
@@ -73,8 +75,35 @@ describe("Calendar types", () => {
     const a = <Calendar.Root value={new Date()} />;
     // @ts-expect-error No timestamps.
     const b = <Calendar.Root min={0} />;
-    // @ts-expect-error Ranges are not built (#356).
-    const c = <Calendar.Root selectionMode="range" />;
-    void [a, b, c];
+    // @ts-expect-error A range is two days.
+    const c = <Calendar.Root selectionMode="range" value="2027-01-10" />;
+    // @ts-expect-error The two ends are posted under two names.
+    const d = <Calendar.Root selectionMode="range" name="stay" />;
+    // @ts-expect-error One day has one name.
+    const e = <Calendar.Root startName="from" />;
+    void [a, b, c, d, e];
+  });
+
+  it("a range: strings or Temporal values in, Temporal values out", () => {
+    void (
+      <Calendar.Root
+        selectionMode="range"
+        defaultValue={{ start: "2027-01-10", end: date }}
+        valueChangeAction={(next, details) => {
+          expectTypeOf(next).toEqualTypeOf<DateRange | null>();
+          expectTypeOf(details).toEqualTypeOf<CalendarRangeValueChangeDetails & Rejectable>();
+        }}
+      >
+        {(state) => {
+          expectTypeOf(state).toEqualTypeOf<CalendarRootRangeState>();
+          return null;
+        }}
+      </Calendar.Root>
+    );
+    function App() {
+      const [value, setValue] = useState<DateRange | null>(null);
+      return <Calendar.Root selectionMode="range" value={value} valueChangeAction={setValue} />;
+    }
+    void App;
   });
 });

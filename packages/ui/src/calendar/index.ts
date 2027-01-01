@@ -9,7 +9,7 @@ import { CalendarDays, CalendarMonth } from "./calendar-month.js";
 import { CalendarRoot } from "./calendar-root.js";
 
 /**
- * One month of days from which the user picks one: `Root` (`div[role=group]`) > `Previous`,
+ * One month of days from which the user picks one, or a range (`selectionMode="range"`): `Root` (`div[role=group]`) > `Previous`,
  * `Heading` (a live region), `Next`, `Grid` (`table[role=grid][tabindex=0]`, the one Tab stop) >
  * `Weekdays` (`thead`), `Month` (`tbody`, a Suspense boundary) > `Days` (`tr`s) > `Day`
  * (`td[tabindex=-1]`, real focus). Dates are `Temporal.PlainDate` values, or ISO strings in props.
@@ -31,7 +31,11 @@ export const Calendar = {
 } as const;
 
 export type {
+  CalendarRangeValueChangeDetails,
   CalendarRootProps,
+  CalendarRootRangeProps,
+  CalendarRootRangeState,
+  CalendarRootSingleProps,
   CalendarRootState,
   CalendarValueChangeDetails,
   CalendarMonthChangeDetails,
