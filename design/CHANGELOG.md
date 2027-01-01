@@ -28441,3 +28441,29 @@ selected or pending. That does not depend on the speed of the machine; the Grid'
   boundary animates it. `tag-group.md` 8 is right as it is; the row in `tag-group.browser.test.tsx` checks it for both.
 - Rows replaced: "a rejected pick rolls back inside the captured state of the view transition" (Grid), "a rejected pick
   rolls back, and data-pending clears, in the captured state" (Listbox, Tree).
+
+## A click in a listbox inside a `<label>` (2027-01-01, #358)
+
+Found by a developer, fixed without a new rule. A `<label>` around a whole Combobox or MultiSelect is also around its listbox,
+so the browser forwards a click in the listbox to the control. Measured in Chromium and Firefox: a Combobox with `openOnClick`
+was asked `true, false, true` by one pick and stayed open; a MultiSelect closed at each pick, and at a click on a group's
+name. `combobox.md` 8 and `multi-select.md` B.4: the forwarded click does nothing. It is told by a click in the popup in
+the same task and a label of the control that contains the popup. Cancelling the first click instead would also cancel what the
+app puts into the popup.
+
+## A `validate` that throws in an effect (2027-01-01, #351)
+
+`field-form.md` 2.1. The rule for a submission (#349: reported, does not refuse) now also holds where the Field runs `validate`
+in a layout effect, where the error unmounted the tree up to the nearest Error Boundary. Reported once until the rule answers
+again, as an inline rule runs at every render; a submission in between reports it too, once each.
+
+## A check in `blur` during the first-invalid focus (2027-01-01, #353)
+
+`field-form.md` 2.5. The collector takes a second `invalid` of a control for the next attempt. An app's `checkValidity()` in `onBlur`
+fires one while the collector moves the focus, inside the attempt. Events during that `focus()` call are not collected.
+
+## Nested Tabs report a refused field once (2027-01-01, #350)
+
+`tabs.md` 5.5 point 4. Each Root around the control still selects its tab for the same `invalid` event, but each also reported the
+control, so the Field moved the focus and then spoke its message. The outermost Root that takes the event reports; its request
+goes through the Roots inside first, as before.

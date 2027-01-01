@@ -408,7 +408,7 @@ with "the Trigger" for "the input", except the rows below.
 | Cause | What happens | Call, `reason` |
 | --- | --- | --- |
 | Trigger click while closed; Enter, Space, ArrowDown, ArrowUp, Alt+ArrowDown, Home, End, a printable character on the closed Trigger | `requestOpen`; the initial active option of B.8 | `openChangeAction(true)`, `"activate"` |
-| Trigger click while open; Alt+ArrowUp | `requestClose`; `hidePopover()` in the apply effect of the close commit; the `<ViewTransition>` exit when `transition` is set | `openChangeAction(false)`, `"activate"` |
+| Trigger click while open (not one that the browser forwards from a click in the listbox, when a `<label>` is around the whole MultiSelect: that one does nothing); Alt+ArrowUp | `requestClose`; `hidePopover()` in the apply effect of the close commit; the `<ViewTransition>` exit when `transition` is set | `openChangeAction(false)`, `"activate"` |
 | Escape | the auto popover's close watcher; focus stays on the Trigger | `openChangeAction(false, { kind: "fact" })`, `"dismiss"` |
 | Light dismiss; another `auto` popover or modal dialog opening | browser | `openChangeAction(false, { kind: "fact" })`, `"dismiss"` |
 | Focus leaving the Trigger for anything outside the Popup (Tab, a click elsewhere), or leaving something inside the Popup for anything outside the Trigger and the Popup (combobox.md 7.1, #296) | the library's immediate `hidePopover()` (`useDeferredLeave`, combobox.md 5.4; the Popup's `focusout` through `usePopupFocusLeave`); an open still on its way is cancelled by a close request (combobox.md 5.4) | `openChangeAction(false, { kind: "fact" })`, `"dismiss"`; on its way: `openChangeAction(false)`, `"activate"` |
