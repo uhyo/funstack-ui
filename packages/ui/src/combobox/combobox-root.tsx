@@ -16,7 +16,6 @@ import { afterDispatch } from "../internal/after-dispatch.js";
 import { announce, canAnnounce } from "../internal/announce.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { dismissOrCancelOpen } from "../internal/overlay/fact-hide.js";
-import { isForwardedFromPopup } from "../internal/overlay/label-click.js";
 import { isPopoverOpen } from "../internal/overlay/popover-open.js";
 import { capturePointer } from "../internal/pointer-capture.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
@@ -1085,8 +1084,6 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     // input): that press was the dismissal, told at its `beforetoggle` (conventions 3.9.2.1), and
     // it opens nothing, as a non-button Trigger's (3.9.2.2).
     if (popover.hiddenBeforeToggle()) return;
-    // A click in the listbox, when a `<label>` is around the whole Combobox (design 8).
-    if (isForwardedFromPopup(event, popover.popupRef.current)) return;
     popover.requestOpen(event, "activate");
   };
 

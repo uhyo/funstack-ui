@@ -7,6 +7,15 @@ import type { BrowserCommand } from "vitest/node";
 import { isolatedTestFiles } from "./src/__tests__/isolated-files.ts";
 
 const browserTypes = { chromium, firefox, webkit } as const;
+
+/**
+ * No form history: with it, headless Firefox drops a few in 1000 mouse presses that follow typing in an
+ * `<input>` (9 of 1527, and 0 of 1632 without). The page gets `pointerup`, and no `pointerdown` or `click`, also
+ * without React and the library.
+ */
+const FIREFOX = {
+  launchOptions: { firefoxUserPrefs: { "browser.formfill.enable": false } },
+};
 type BrowserName = keyof typeof browserTypes;
 const allBrowsers = Object.keys(browserTypes) as BrowserName[];
 
@@ -225,7 +234,9 @@ export default defineConfig({
             // pointer-capture state between the pages of the browser, so another file's
             // Playwright pointer input lands in a running drag or click (#62).
             instances: selectBrowsers().map((browser) =>
-              browser === "firefox" ? { browser, fileParallelism: false } : { browser },
+              browser === "firefox"
+                ? { browser, fileParallelism: false, provider: playwright(FIREFOX) }
+                : { browser },
             ),
           },
         },
