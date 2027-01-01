@@ -115,8 +115,9 @@ export function RoadmapPage() {
       <ul>
         <li>
           <a href="/components/calendar">Calendar</a>, one month of days from which the user picks
-          one. It is the first component that needs <a href="/concepts/dates">Temporal</a>: a server
-          that renders it must run Node 26 or a polyfill.
+          one, or a range. It is the first component that needs{" "}
+          <a href="/concepts/dates">Temporal</a>: a server that renders it must run Node 26 or a
+          polyfill.
         </li>
         <li>
           <a href="/components/exclusive-actions">ExclusiveActions</a> is for buttons that must not
@@ -205,8 +206,7 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        Ranges of dates in the <a href="/components/calendar">Calendar</a>, the{" "}
-        <a href="/components/date-field">DateField</a> and the{" "}
+        Ranges of dates in the <a href="/components/date-field">DateField</a> and the{" "}
         <a href="/components/date-picker">DatePicker</a>. After them, more components, toward a full
         set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.

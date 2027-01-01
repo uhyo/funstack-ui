@@ -76,6 +76,11 @@
   background: var(--color-primary);
   color: var(--color-bg);
 }
+/* Between the two picks of a range: the days that the second pick would take. */
+.demo-calendar-grid td[data-range-preview]:not([data-selected]) {
+  background: var(--color-bg-secondary);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
 .demo-calendar-grid td[data-pending] {
   opacity: 0.6;
   cursor: progress;

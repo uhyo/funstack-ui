@@ -8,17 +8,18 @@ import { CalendarBooking } from "../examples/CalendarBooking.js";
 import { CalendarDueDate } from "../examples/CalendarDueDate.js";
 import { CalendarForm } from "../examples/CalendarForm.js";
 import { CalendarLoadError } from "../examples/CalendarLoadError.js";
+import { CalendarRange } from "../examples/CalendarRange.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function CalendarPage() {
   return (
     <DocPage
       title="Calendar"
-      description="A month of days in the page, from which the user picks one: days that load per month without a Suspense boundary of yours, an optimistic pick, the date grid keys, min and max, Temporal dates or ISO strings, server rendering and forms."
+      description="A month of days in the page, from which the user picks one, or a range: days that load per month without a Suspense boundary of yours, an optimistic pick, the date grid keys, min and max, Temporal dates or ISO strings, server rendering and forms."
     >
       <p className="page-intro">
-        A Calendar shows one month of days, from which the user picks one. What your app knows about
-        the days, such as which ones are booked, can load for each month.
+        A Calendar shows one month of days, from which the user picks one, or a range. What your app
+        knows about the days, such as which ones are booked, can load for each month.
       </p>
       <p>
         Dates are native <code>Temporal</code> values or ISO strings such as{" "}
@@ -167,12 +168,49 @@ export function CalendarPage() {
         </p>
       </Callout>
 
+      <h3 id="ranges">Ranges</h3>
+      <p>
+        With <code>selectionMode="range"</code>, the user picks the first and the last day, in any
+        order. Your action runs once, after the second pick.
+      </p>
+      <Example file="CalendarRange.tsx" css="calendar.css">
+        <CalendarRange />
+      </Example>
+      <ul>
+        <li>
+          <strong>The value is two days</strong>, <code>{"{ start, end }"}</code>, and both belong
+          to the range. For one day, they are equal.
+        </li>
+        <li>
+          <strong>Between the two picks</strong>, the Calendar shows the first day and a preview,
+          not the saved range. Style <code>[data-range-preview]</code>. The user can change the
+          month meanwhile. Escape drops the first pick. The <code>anchor</code> of the Root's state
+          is the first pick, for a hint as in the example.
+        </li>
+        <li>
+          <strong>Shift with a click, Enter or Space</strong> moves the end of the saved range in
+          one step.
+        </li>
+        <li>
+          <strong>A range never goes over a disabled day that the user has seen.</strong> After the
+          first pick, the days behind it are disabled too. The Calendar does not know a month that
+          the user skipped, or that had not loaded, so check the whole range in your action.
+        </li>
+      </ul>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>Calendar.Root</code>
       </h4>
       <PropsTable
         rows={[
+          {
+            name: "selectionMode",
+            type: '"single" | "range"',
+            default: '"single"',
+            description:
+              "One day, or a [range](#ranges). In a range, `value`, `defaultValue`, the first argument of `valueChangeAction` and `details.previous` are `{ start, end }` or `null`. In the props, each of the two can be a string. Fixed at mount.",
+          },
           {
             name: "value",
             type: "Temporal.PlainDate | string | null",
@@ -262,13 +300,19 @@ export function CalendarPage() {
             name: "name",
             type: "string",
             description:
-              "Submits the day as an ISO string, in a hidden input (see [Forms](#forms)). Without it, nothing is submitted.",
+              "Submits the day as an ISO string, in a hidden input (see [Forms](#forms)). Without it, nothing is submitted. Not for a range.",
+          },
+          {
+            name: "startName, endName",
+            type: "string",
+            description:
+              "For a range, in place of `name`: each submits one of the two days as an ISO string.",
           },
           {
             name: "form",
             type: "string",
             description:
-              "The `id` of the form that the hidden input belongs to. Without a `name`, it has no effect.",
+              "The `id` of the form that the hidden inputs belong to. Without a name, it has no effect.",
           },
           ...functionProps(
             "CalendarRootState",
@@ -279,7 +323,7 @@ export function CalendarPage() {
       />
       <PartFacts
         state={
-          "`CalendarRootState` is `{ value, pending, disabled, readOnly }`. `value` is the optimistic day, a `Temporal.PlainDate` or `null`."
+          "`CalendarRootState` is `{ value, pending, disabled, readOnly }`. `value` is the optimistic day, a `Temporal.PlainDate` or `null`. For a range it is `CalendarRootRangeState`: `value` is `{ start, end }` or `null`, and `anchor` is the first pick while the second is to come."
         }
         owned={
           "`role`, `aria-labelledby` (the Heading's id, merged with yours), `data-pending`, `data-disabled`, `data-readonly`."
@@ -358,7 +402,7 @@ export function CalendarPage() {
           "`CalendarGridState` is `{ busy, pending, disabled, readOnly }`. `busy` is `true` while the days of the month load."
         }
         owned={
-          "`role`, `tabIndex`, `aria-labelledby` (merged with yours), `aria-busy`, `aria-disabled`, `aria-readonly`, `onKeyDown`, `data-pending`, `data-disabled`, `data-readonly`."
+          "`role`, `tabIndex`, `aria-labelledby` (merged with yours), `aria-multiselectable`, `aria-busy`, `aria-disabled`, `aria-readonly`, `onKeyDown`, `data-pending`, `data-disabled`, `data-readonly`."
         }
       />
 
@@ -468,7 +512,7 @@ export function CalendarPage() {
       />
       <PartFacts
         state={
-          "`CalendarDayState` is `{ date, selected, pending, disabled, busy, today }`. `selected` is optimistic. `pending` is `true` while an action runs that changes this day. `disabled` includes the Root's `disabled`, `min` and `max`."
+          "`CalendarDayState` is `{ date, selected, pending, disabled, busy, today, rangeStart, rangeEnd, rangePreview }`. `selected` is optimistic, and `true` for every day of a range. `pending` is `true` while an action runs that changes this day. `disabled` includes the Root's `disabled`, `min` and `max`."
         }
         owned={
           "`tabIndex`, `aria-selected`, `aria-current`, `aria-disabled`, `onClick`, and the data attributes below."
@@ -482,14 +526,28 @@ export function CalendarPage() {
       <Table
         head={["Attribute", "On", "Meaning"]}
         rows={[
-          ["`data-selected`", "Day", "The picked day, optimistic."],
+          [
+            "`data-selected`",
+            "Day",
+            "The picked day, or each day of the picked range, optimistic. Between the two picks of a range, only the first pick.",
+          ],
+          [
+            "`data-range-start`, `data-range-end`",
+            "Day",
+            "The first and the last day of a range, or of the preview.",
+          ],
+          [
+            "`data-range-preview`",
+            "Day",
+            "Between the two picks: the day is in the range that the second pick would give.",
+          ],
           ["`data-today`", "Day", "Today."],
           ["`data-weekend`", "Day", "A day of the weekend in the `locale`."],
           ["`data-busy`", "Day", "The data of the day is loading."],
           [
             "`data-disabled`",
             "Root, Grid, Day, Previous, Next",
-            "On the Root and the Grid, the Root's `disabled`. On a Day, also its own `disabled` or a day outside `min` and `max`. On a button, its own `disabled` or no month to go to.",
+            "On the Root and the Grid, the Root's `disabled`. On a Day, also its own `disabled`, a day outside `min` and `max`, or, between the two picks of a range, a day behind a disabled one. On a button, its own `disabled` or no month to go to.",
           ],
           [
             "`data-pending`",
@@ -525,7 +583,11 @@ export function CalendarPage() {
             "Focuses the first or last day that can be picked. From a day outside them, a key that leads further away does nothing.",
           ],
           ["Enter / Space", "Picks the focused day. Enter does not submit the form."],
-          ["Escape", "Not handled."],
+          ["Shift+Enter / Shift+Space", "In a range, picks the end, from the saved start."],
+          [
+            "Escape",
+            "Between the two picks of a range, drops the first pick. A popup around the Calendar stays open then. Otherwise not handled.",
+          ],
           [
             "Any of these with Alt, Ctrl or Meta, or already default-prevented",
             "Not handled: the key is the browser's.",
@@ -591,6 +653,12 @@ export function CalendarPage() {
           submits the day as an ISO string. If no day is picked, nothing is submitted.
         </li>
         <li>
+          <strong>
+            <code>startName</code> and <code>endName</code>
+          </strong>{" "}
+          submit the two days of a range. Between the two picks, they submit the saved range.
+        </li>
+        <li>
           <strong>A form reset</strong> is one dispatch with <code>{'reason: "platform"'}</code>. An
           uncontrolled Calendar returns to the latest <code>defaultValue</code> and shows its month.
         </li>
@@ -616,7 +684,7 @@ export function CalendarPage() {
       <h3 id="not-included">Not included</h3>
       <ul>
         <li>
-          <strong>Ranges of days, and several days.</strong> Ranges are planned.
+          <strong>Several separate days</strong>, and a range that skips disabled days.
         </li>
         <li>
           <strong>A popup.</strong> Use a <a href="/components/date-picker">DatePicker</a>.
