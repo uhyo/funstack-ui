@@ -27,6 +27,7 @@ function FruitPicker() {
         are not rendered; <code>select[data-pending]</code> still styles the select).
       </p>
       <Select.Root
+        aria-label="Fruit"
         className="sel-select"
         name="fruit"
         defaultValue=""
@@ -83,6 +84,7 @@ function RejectingDemo() {
       </p>
       <DemoActionErrors className="sel-error-box">
         <Select.Root
+          aria-label="Size"
           className="sel-select"
           defaultValue="m"
           valueChangeAction={(next) => fakeSave("size", next, { fail: next === "l" })}
@@ -124,6 +126,7 @@ function LateOptionsDemo() {
         which React alone would not do.
       </p>
       <Select.Root
+        aria-label="Country"
         className="sel-select"
         value={country}
         valueChangeAction={(next) => {
@@ -160,6 +163,7 @@ function ShippingDemo() {
         whenever its content changes.
       </p>
       <Select.Root
+        aria-label="Shipping"
         className="sel-select"
         defaultValue="standard"
         valueChangeAction={(next) => fakeSave("shipping", next)}
