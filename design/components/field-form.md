@@ -1710,7 +1710,7 @@ is no constraint, and carries `keepDraft(message)` only.
 `true`, `ownMessage` blocks a submission and the Field shows no error: the next commit settles the text without one
 (DateField reads a two-digit year, 7.6; NumberField puts the saved number back for a text that is none; a Combobox drops a
 search, `combobox.md` 11.1.1). An error there would be about a text that is not wrong: it would stay while the user types and
-go at the blur. A refused submission ends it: then the error shows, until the next edit. When the blur of a press then takes
+go at the blur. A refused submission ends it, not a script's check (2.5): then the error shows, until the next edit. When the blur of a press then takes
 that error away, it goes after the release (2.4.1).
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its

@@ -1175,6 +1175,16 @@ if (shownLocale !== locale) {
             <code>Field.Error</code>: <code>validity.badInput</code> is <code>true</code> for such a
             text.
           </p>
+          <p>
+            Without a <code>Field.Root</code>, the browser shows the message in its own bubble. In
+            Firefox, the bubble can cover the first options of an open listbox, and the next click
+            only closes it.
+          </p>
+          <p>
+            The form is refused also if the Combobox has no <code>name</code>. With{" "}
+            <code>noValidate</code> on the form or <code>formNoValidate</code> on the button, the
+            browser checks nothing, and a search submits the old selection.
+          </p>
         </li>
         <li>
           <strong>To save automatically</strong>, save in <code>valueChangeAction</code>. A{" "}

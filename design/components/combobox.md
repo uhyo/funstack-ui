@@ -1625,6 +1625,14 @@ where a single Combobox shows its value, so while the user types it is one of fo
 - **Not refused**: a read-only or disabled Combobox (the platform bars both from validation), and
   a press on a submit button: the blur reverts the text first (2.2), so the screen shows the
   selection that is posted.
+- **With no selection, only the empty text is the selection's.** A controlled parent can set `value` to `null` and leave the
+  label in an uncontrolled text; that text is then free text or a search, as if it had been typed.
+- **Without a `name`** nothing is posted, and a search refuses the form all the same, as a native `required` does.
+- **With `noValidate` or `formnovalidate`** the browser checks nothing, so a submission during a search posts the selection
+  that is not on screen. The app has asked for it; the page says so.
+- **A script's `checkValidity()` is no refused submission** (`field-form.md` 2.5): no error shows for it.
+- **Outside a Field, a message that the app wrote** with `setCustomValidity` on the Input stays, and refuses the form in place
+  of the Combobox's.
 - **Enter in a closed listbox** needs no rule of its own: the key's default runs and meets the
   same constraint.
 
