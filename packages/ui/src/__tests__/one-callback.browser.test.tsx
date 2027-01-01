@@ -341,4 +341,56 @@ describe("a dismissal while a Close part's openChangeAction(false) runs, and tha
         expectReported(errors, error);
         await expect.poll(() => trigger().hasAttribute("data-pending")).toBe(false);
       });
+
+  it("the click that dismisses a Popover opens another one: the failure leaves that one open, with the focus in its field", async () => {
+    const errors = errorProbe();
+    const error = new Error("not saved");
+    const facts = vi.fn();
+    let fail = () => {};
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <ErrorWatch probe={errors}>
+          <Popover.Root
+            open={open}
+            openChangeAction={async (next, { kind }) => {
+              if (kind === "fact") facts(next);
+              else if (!next) await new Promise((_, reject) => (fail = () => reject(error)));
+              setOpen(next);
+            }}
+          >
+            <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+            <Popover.Popup data-testid="popup" aria-label="First" side="right">
+              <Popover.Close data-testid="close">Close</Popover.Close>
+            </Popover.Popup>
+          </Popover.Root>
+          <div style={{ height: 200 }} />
+          <Popover.Root defaultOpen={false}>
+            <Popover.Trigger data-testid="other">Other</Popover.Trigger>
+            <Popover.Popup data-testid="other-popup" aria-label="Second" side="right">
+              <input aria-label="Name" />
+            </Popover.Popup>
+          </Popover.Root>
+        </ErrorWatch>
+      );
+    }
+    render(<App />);
+    const otherOpen = () => screen.getByTestId("other-popup").matches(":popover-open");
+    await userEvent.click(trigger());
+    await expect.poll(isOpen).toBe(true);
+    await userEvent.click(screen.getByTestId("close"));
+    await userEvent.click(screen.getByTestId("other"));
+    await expect.poll(otherOpen).toBe(true);
+    expect(isOpen()).toBe(false);
+    const field = screen.getByLabelText("Name");
+    await expect.poll(() => document.activeElement).toBe(field);
+    const stop = watchFrames();
+    fail();
+    await expect.poll(() => facts.mock.calls).toEqual([[false]]);
+    await quietPeriod(150, "the first popup must not come back");
+    expect(stop()).not.toContain(true);
+    expect(otherOpen()).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expectReported(errors, error);
+  });
 });

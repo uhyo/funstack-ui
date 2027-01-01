@@ -28038,6 +28038,12 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   setOpen(false)}>` 5 ms; an uncontrolled Root with no action 5 ms. With nothing pending every
   shape took 5 to 9 ms. A pending action the library does see (every action prop, `Form.Root`)
   holds nothing: the event path. So the replacement for that one case is the app's own button.
+- **What an app loses, the second**: a dismissal told at once in every case. Two calls of one prop do
+  not overlap (2.5), so with `async (open) => { await load(); setOpen(open); if (open) await slow(); }`
+  an Escape during `slow()` hides the popup at once and is told when `slow()` has settled; until then
+  the parent's `open` is still `true`, and its own `setOpen(true)` changes nothing. `onOpenChange`
+  was called in the event. Accepted. The advice: do not await long work in `openChangeAction`
+  after the popup is open; start it separately.
 - **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
   neither React nor anything else would say why a popup does not follow. One check in
   `useOverlayRoot`, on the props object each owner passes in. No shim.
@@ -28080,7 +28086,9 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   // 1. Controlled: rename. A part's close is now asked (a transition, a view transition, a veto).
   <Dialog.Root open={open} openChangeAction={setOpen}>
 
-  // 2. Both props: one function.
+  // 2. Both props: one function. Calls do not overlap: a dismissal during an open's own action is
+  //    told when that action has settled. So do not await long work in `openChangeAction` after
+  //    the popup is open; start it separately.
   <Drawer.Root
     defaultOpen={false}
     openChangeAction={(open, { kind, event }) => {

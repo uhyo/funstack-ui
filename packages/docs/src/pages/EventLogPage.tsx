@@ -186,8 +186,8 @@ export function EventLogPage() {
       <h3 id="entry">The entry</h3>
       <CodeBlock language="typescript">{`interface EventLogEntry {
   /**
-   * Asked (where the action is or would be called) or told (where the fact handler is, or
-   * what the browser did in JS-free mode, an open included).
+   * Asked (a change that the action can still refuse) or told (a dismissal, or what the browser
+   * did in JS-free mode, an open included).
    */
   readonly kind: "request" | "fact";
   /** The component as imported: "Menu", "AlertDialog", "Checkbox". */

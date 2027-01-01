@@ -166,7 +166,7 @@ crossovers:
 | `kind` | `reason` | Where |
 | --- | --- | --- |
 | `"fact"` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. |
-| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending. |
+| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending, a Menubar's switch away from a menu whose open is still pending, focus leaving a NavigationMenu Item whose open is still pending; a Combobox or MultiSelect that becomes `readOnly` while its listbox is open. |
 
 No fact is told for a change the consumer made through the `open` prop, for the
 library's own hide after a request, for the library's re-open of a refused fact, for removal

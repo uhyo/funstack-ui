@@ -119,6 +119,9 @@ export function RoadmapPage() {
             </li>
             <li>
               If you passed both props, write one function that checks <code>details.kind</code>.
+              Calls do not overlap, so an Escape during an open's action is told only when that
+              action has settled. Do not await long work in <code>openChangeAction</code> after the
+              popup is open. Start it separately.
             </li>
             <li>
               To hear only the dismissals, write{" "}

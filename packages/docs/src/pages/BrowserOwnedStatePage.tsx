@@ -135,6 +135,12 @@ export function BrowserOwnedStatePage() {
         it fails, it is then told the dismissal, as a fact.
       </p>
       <p>
+        If the user presses Escape while your action still runs for the open, the overlay closes at
+        once too, and your action is told when it has settled. Do not await long work in it after
+        the overlay is open, because everything that you do for a dismissal then comes late. Start
+        that work separately.
+      </p>
+      <p>
         Do not call <code>flushSync</code> for a fact, because the call can come while React
         commits.
       </p>
