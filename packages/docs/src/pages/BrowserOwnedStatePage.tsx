@@ -131,7 +131,8 @@ export function BrowserOwnedStatePage() {
 >`}</CodeBlock>
       <p>
         If the user presses Escape while your action runs for a part's close, the overlay closes at
-        once. Your action is not called again, because it is already at work on this close.
+        once. Your action is not called again, because it is already at work on this close. Only if
+        it fails, it is then told the dismissal, as a fact.
       </p>
       <p>
         Do not call <code>flushSync</code> for a fact, because the call can come while React

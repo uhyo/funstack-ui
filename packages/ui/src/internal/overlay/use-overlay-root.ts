@@ -553,12 +553,12 @@ export function useOverlayRoot<
       const wait = (step: UnansweredFact["step"]): void => {
         if (!refused) setUnanswered({ id, step });
       };
+      const answered = (): void =>
+        setUnanswered((latest) =>
+          latest?.id === id && latest.step === "waiting" ? { id, step: "answered" } : latest,
+        );
       const waitFor = (answer: PromiseLike<unknown>, failed: (error: unknown) => void): void => {
         wait("waiting");
-        const answered = (): void =>
-          setUnanswered((latest) =>
-            latest?.id === id && latest.step === "waiting" ? { id, step: "answered" } : latest,
-          );
         answer.then(answered, (error: unknown) => {
           answered();
           failed(error);
@@ -569,21 +569,12 @@ export function useOverlayRoot<
         wait("answered");
         return;
       }
-      // Conventions 3.9.5: the action is still at work on this close (it was asked for by a
-      // part). Not called again; its failure is reported by the request.
-      const asked = askedClose.current;
-      if (asked !== null && asked.of === generation.current) {
-        waitFor(asked.answer, () => {});
-        return;
-      }
       // Conventions 3.9.1: the action hears the fact too, under the handler's rule but with an
       // action's failures (2.4). `details.reject()`: shown again now.
       const reject = (): void => {
         refused = true;
         setUnanswered((latest) => (latest?.id === id ? null : latest));
       };
-      // Until the turn, `open` may become `true` by the answer to the request before the fact.
-      if (callbacks.current.open !== undefined) setUnanswered({ id, step: "untold" });
       const call = (repeats: boolean): unknown => {
         let answer: unknown;
         try {
@@ -596,6 +587,26 @@ export function useOverlayRoot<
         else wait("answered");
         return answer;
       };
+      // Conventions 3.9.5: the action is still at work on this close (it was asked for by a part).
+      // If it resolves, that is the answer. If it fails (the request reports that), the fact is told
+      // at the next turn, and the popup waits for that answer; not when the popup was opened again
+      // meanwhile, which also replaces the telling.
+      const asked = askedClose.current;
+      if (asked !== null && asked.of === generation.current) {
+        wait("waiting");
+        asked.answer.then(answered, () => {
+          if (asked.of !== generation.current) answered();
+          else
+            tell(
+              false,
+              () => call(false),
+              () => !refused,
+            );
+        });
+        return;
+      }
+      // Until the turn, `open` may become `true` by the answer to the request before the fact.
+      if (callbacks.current.open !== undefined) setUnanswered({ id, step: "untold" });
       tell(false, call, () => !refused);
     },
     [isLibrary, callbacks, adoptFact, tell, logName, report],

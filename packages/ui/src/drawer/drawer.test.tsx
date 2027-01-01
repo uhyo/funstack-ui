@@ -25,9 +25,12 @@ import {
 } from "../__tests__/drawer-harness.js";
 import type { DrawerActionFn } from "../__tests__/drawer-harness.js";
 import {
+  ErrorWatch,
   deferred,
+  errorProbe,
   expectNotPending,
   expectPending,
+  expectReported,
   flushTasks,
   setupUser,
   silenceErrors,
@@ -821,6 +824,67 @@ describe("Drawer", () => {
       expect(popup().open).toBe(false);
       expectNotPending(trigger());
     });
+
+    // Conventions 3.9.5, "A dismissal that overtakes a part's close".
+    for (const mode of ["controlled", "uncontrolled"] as const)
+      for (const outcome of ["fails, the swipe adopted", "fails twice", "refused"] as const)
+        it(`a swipe while openChangeAction(false) is awaited, ${mode}, that close ${outcome}`, async () => {
+          const user = setupUser();
+          const closing = deferred();
+          const errors = errorProbe();
+          const [first, second] = [new Error("first"), new Error("second")];
+          const fact = vi.fn<DrawerActionFn>();
+          const request = vi.fn<DrawerActionFn>();
+          function App() {
+            const [open, setOpen] = useState(false);
+            return (
+              <ErrorWatch probe={errors}>
+                <Sheet
+                  root={{
+                    ...(mode === "controlled" ? { open } : { defaultOpen: false }),
+                    openChangeAction: async (next, details) => {
+                      if (details.kind === "fact") {
+                        fact(next, details);
+                        if (outcome === "fails twice") throw second;
+                      } else {
+                        request(next, details);
+                        if (!next) await closing.promise;
+                        if (!next && outcome === "refused") return;
+                      }
+                      setOpen(next);
+                    },
+                  }}
+                />
+              </ErrorWatch>
+            );
+          }
+          render(<App />);
+          await openSheet(user);
+          await user.click(screen.getByTestId("close"));
+          dragBy(handle(), [20, 80]);
+          releaseAt(handle(), 80);
+          await flushTasks(2);
+          expect(popup().open).toBe(false);
+          expect(fact).not.toHaveBeenCalled();
+          const fails = outcome !== "refused";
+          await act(async () => (fails ? closing.reject(first) : closing.resolve()));
+          await flushTasks(4);
+          expect(fact).toHaveBeenCalledTimes(fails ? 1 : 0);
+          if (fails) {
+            const [next, details] = fact.mock.calls[0]!;
+            expect([next, details.reason, details.returnValue]).toEqual([false, "dismiss", ""]);
+            expect(details.event!.type).toBe("pointerup");
+          }
+          expect(request).toHaveBeenCalledTimes(2);
+          expectReported(
+            errors,
+            ...(!fails ? [] : outcome === "fails twice" ? [first, second] : [first]),
+          );
+          expect(popup().open).toBe(
+            mode === "controlled" && outcome !== "fails, the swipe adopted",
+          );
+          expectNotPending(trigger());
+        });
   });
 
   describe("development warnings (design 5.1, 7)", () => {

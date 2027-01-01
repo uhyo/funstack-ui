@@ -361,7 +361,8 @@ export function EventLogPage() {
       />
       <p>
         If the user dismisses a popup while a part's close is still pending, there are two entries:
-        a request and then a fact. Your action is called once, for the request.
+        a request and then a fact. Your action is called for the request, and for the fact only if
+        the request fails.
       </p>
       <p>
         <strong>One gesture can close several popups</strong>, and each logs its own fact. For

@@ -814,25 +814,75 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
         });
 
       for (const part of partCloses)
-        it(`a superseded part close that rejects after the fact is reported; a parent that stays open gets the popup back${partName(part)}`, async () => {
-          const user = setupUser();
-          const errors = errorProbe();
-          const action = vi.fn<Action>();
-          render(<Harness mode={mode} action={action} fact={() => {}} errors={errors} />);
-          await openThroughTrigger(user);
-          const closing = deferred();
-          action.mockImplementation(() => closing.promise);
-          await part.close(user);
-          await act(async () => dismiss());
-          await flushTasks(2);
-          const err = new Error("superseded");
-          await act(async () => closing.reject(err));
-          await flushTasks(2);
-          expectReported(errors, err);
-          expect(screen.getByTestId("popup")).toBeInTheDocument();
-          expect(isOpen()).toBe(mode === "controlled");
-          expectNotPending(trigger());
-        });
+        for (const second of ["adopted", "refused", "fails too"] as const)
+          it(`a superseded part close that rejects: reported, then the dismissal is told once, ${second} (3.9.5)${partName(part)}`, async () => {
+            const user = setupUser();
+            const errors = errorProbe();
+            const action = vi.fn<Action>();
+            const again = new Error("again");
+            const fact = vi.fn<Action>(() => (second === "fails too" ? Promise.reject(again) : {}));
+            render(
+              <Harness
+                mode={mode}
+                action={action}
+                fact={fact}
+                refuseClose={second === "refused"}
+                factAdoption={second === "fails too" ? "as-request" : "urgent"}
+                errors={errors}
+              />,
+            );
+            await openThroughTrigger(user);
+            const closing = deferred();
+            const err = new Error("superseded");
+            action.mockImplementationOnce(() => closing.promise);
+            if (second === "fails too") action.mockImplementation(() => Promise.reject(again));
+            await part.close(user);
+            await act(async () => dismiss());
+            await flushTasks(2);
+            expect(isOpen()).toBe(false);
+            expect(action).toHaveBeenCalledTimes(2);
+            expect(fact).not.toHaveBeenCalled();
+            await act(async () => closing.reject(err));
+            await flushTasks(4);
+            // Told once: nothing loops on a second failure.
+            const told = second === "fails too" ? action.mock.calls.slice(2) : fact.mock.calls;
+            expect(told.map(([next, d]) => [next, d.kind, d.reason])).toEqual([
+              [false, "fact", "dismiss"],
+            ]);
+            expect(errors.reported.mock.calls.map(([error]) => error)).toEqual(
+              second === "fails too" ? [err, again] : [err],
+            );
+            expect(screen.getByTestId("popup")).toBeInTheDocument();
+            expect(isOpen()).toBe(mode === "controlled" && second !== "adopted");
+            expectNotPending(trigger());
+          });
+
+      for (const part of partCloses)
+        for (const refusal of ["a veto", "details.reject()"] as const)
+          it(`a superseded part close that ends with ${refusal}: no second call (3.9.5)${partName(part)}`, async () => {
+            const user = setupUser();
+            const errors = errorProbe();
+            const action = vi.fn<Action>();
+            const fact = vi.fn<Action>();
+            render(<Harness mode={mode} action={action} fact={fact} refuseClose errors={errors} />);
+            await openThroughTrigger(user);
+            const closing = deferred();
+            action.mockImplementationOnce(async (_next, details) => {
+              await closing.promise;
+              if (refusal === "details.reject()") (details as Partial<Rejectable>).reject!();
+            });
+            await part.close(user);
+            await act(async () => dismiss());
+            await flushTasks(2);
+            expect(isOpen()).toBe(false);
+            await act(async () => closing.resolve());
+            await flushTasks(4);
+            expect(action).toHaveBeenCalledTimes(2);
+            expect(fact).not.toHaveBeenCalled();
+            expect(errors.reported).not.toHaveBeenCalled();
+            expect(isOpen()).toBe(mode === "controlled");
+            expectNotPending(trigger());
+          });
     });
 
     renderBoth("rejection", (mode) => {
@@ -1330,7 +1380,8 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           const user = setupUser();
           const errors = errorProbe();
           const action = vi.fn<Action>();
-          render(<Harness mode={mode} action={action} fact={() => {}} errors={errors} />);
+          const fact = vi.fn<Action>();
+          render(<Harness mode={mode} action={action} fact={fact} errors={errors} />);
           await openThroughTrigger(user);
           const older = deferred();
           const newer = deferred();
@@ -1341,6 +1392,8 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
           await flushTasks(2);
           await user.click(trigger());
           await settle(errors, action, older, newer);
+          // The re-open replaced the telling (3.9.1), also of a close that failed.
+          expect(fact).not.toHaveBeenCalled();
         });
       });
 

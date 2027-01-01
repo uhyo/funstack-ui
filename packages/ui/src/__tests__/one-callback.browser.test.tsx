@@ -4,7 +4,7 @@
 // top layer, frame by frame, and where focus is. Outside React's act environment.
 import { render, screen } from "@testing-library/react";
 import { startTransition, useState } from "react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { userEvent } from "vitest/browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Button } from "../button/index.js";
@@ -14,6 +14,7 @@ import { Menu } from "../menu/index.js";
 import { Popover } from "../popover/index.js";
 import { leaveActEnvironment, onCleanup, quietPeriod } from "./browser-helpers.js";
 import { mouse } from "./browser-commands.js";
+import { errorProbe, ErrorWatch, expectReported } from "./helpers.js";
 
 type Change = (open: boolean, details: { readonly reason: string }) => unknown;
 interface SceneProps {
@@ -227,10 +228,14 @@ describe("one callback (#329)", () => {
   }, 60_000);
 
   it("Popover: opened by its Trigger while a dismissal is unanswered, it takes focus as any open", async () => {
+    // Settled after the row: the re-open waits for it, and React would hold every later row's too.
+    let settle = () => {};
+    const answer = new Promise<void>((resolve) => (settle = resolve));
+    onCleanup(() => settle());
     render(
       <Page
         scene={scenes["Popover"]!.ui}
-        change={(setOpen) => (open) => (open ? setOpen(true) : new Promise<void>(() => {}))}
+        change={(setOpen) => (open) => (open ? setOpen(true) : answer)}
       />,
     );
     await userEvent.click(trigger());
@@ -264,4 +269,76 @@ describe("one callback (#329)", () => {
       expect(isOpen()).toBe(true);
     }
   });
+});
+
+// Conventions 3.9.5, "A dismissal that overtakes a part's close", with the platform's own dismissal.
+describe("a dismissal while a Close part's openChangeAction(false) runs, and that close fails", () => {
+  const overlays = {
+    "Dialog, Escape": {
+      ui: (root: ComponentProps<typeof Dialog.Root>) => (
+        <Dialog.Root {...root}>
+          <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
+          <Dialog.Popup data-testid="popup" aria-label="Edit">
+            <Dialog.Close data-testid="close">Close</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Root>
+      ),
+      dismiss: () => userEvent.keyboard("{Escape}"),
+    },
+    "Popover, a click outside": {
+      ui: (root: ComponentProps<typeof Dialog.Root>) => (
+        <Popover.Root {...(root as ComponentProps<typeof Popover.Root>)}>
+          <Popover.Trigger data-testid="trigger">Open</Popover.Trigger>
+          <Popover.Popup data-testid="popup" aria-label="Filters">
+            <Popover.Close data-testid="close">Close</Popover.Close>
+          </Popover.Popup>
+        </Popover.Root>
+      ),
+      dismiss: pressOutside,
+    },
+  };
+  for (const [name, { ui, dismiss }] of Object.entries(overlays))
+    for (const mode of ["controlled", "uncontrolled"] as const)
+      it(`${name}, ${mode}: told once after the failure; the popup never comes back`, async () => {
+        const errors = errorProbe();
+        const error = new Error("not saved");
+        const heard: string[] = [];
+        let fail = () => {};
+        function App() {
+          const [open, setOpen] = useState(false);
+          return (
+            <ErrorWatch probe={errors}>
+              <div style={{ minHeight: "90vh" }}>
+                {ui({
+                  ...(mode === "controlled" ? { open } : { defaultOpen: false }),
+                  openChangeAction: async (next, { kind, reason }) => {
+                    heard.push(`${next} ${kind} ${reason}`);
+                    if (!next && kind === "request") {
+                      await new Promise((_, reject) => (fail = () => reject(error)));
+                    }
+                    setOpen(next);
+                  },
+                })}
+              </div>
+            </ErrorWatch>
+          );
+        }
+        render(<App />);
+        await userEvent.click(trigger());
+        await expect.poll(isOpen).toBe(true);
+        await userEvent.click(screen.getByTestId("close"));
+        await dismiss();
+        await expect.poll(isOpen).toBe(false);
+        const stop = watchFrames();
+        await quietPeriod(100, "the popup must stay hidden while the close runs");
+        expect(heard).toEqual(["true request activate", "false request activate"]);
+        fail();
+        await expect.poll(() => heard.length).toBe(3);
+        await quietPeriod(150, "the popup must not come back, nor the action be called again");
+        expect(heard[2]).toBe("false fact dismiss");
+        expect(heard).toHaveLength(3);
+        expect(stop()).not.toContain(true);
+        expectReported(errors, error);
+        await expect.poll(() => trigger().hasAttribute("data-pending")).toBe(false);
+      });
 });

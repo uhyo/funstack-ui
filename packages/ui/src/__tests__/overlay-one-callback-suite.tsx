@@ -417,11 +417,12 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
 
     for (const mode of ["controlled", "uncontrolled"] as const)
       for (const outcome of ["closes", "keeps `open`", "fails"] as const)
-        it(`a dismissal during a part's awaited close calls nothing: hidden, the close that runs decides [${mode}, ${outcome}]`, async () => {
+        it(`a dismissal during a part's awaited close calls nothing while it runs: hidden, told only if that close fails [${mode}, ${outcome}]`, async () => {
           const user = setupUser();
           const probe = errorProbe();
           const save = deferred();
-          const only = vi.fn<Only>(async (next, _details, setOpen) => {
+          const only = vi.fn<Only>(async (next, details, setOpen) => {
+            if (details.kind === "fact") return setOpen(next);
             await save.promise;
             if (outcome === "closes") setOpen(next);
           });
@@ -433,6 +434,7 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
                 mode="uncontrolled"
                 initialOpen
                 action={(next, details) => only(next, details, () => {})}
+                fact={(next, details) => only(next, details as Parameters<Only>[1], () => {})}
                 errors={probe}
                 log={log}
               />,
@@ -454,10 +456,13 @@ export function describeOverlayOneCallback<D extends OverlayDetailsLike>(
           await act(async () => (outcome === "fails" ? save.reject(error) : save.resolve()));
           await flushTasks(3);
           // Uncontrolled, the dismissal is the state already; nobody keeps `open`.
-          const back = mode === "controlled" && outcome !== "closes";
+          const back = mode === "controlled" && outcome === "keeps `open`";
           expect(isOpen()).toBe(back);
           expect(open).toHaveBeenCalledTimes(back ? 1 : 0);
-          expect(only).toHaveBeenCalledTimes(1);
+          expect(calls(only)).toEqual([
+            [false, "activate"],
+            ...(outcome === "fails" ? [[false, "dismiss"]] : []),
+          ]);
           expectReported(probe, ...(outcome === "fails" ? [error] : []));
           expectNotPending(trigger());
         });
