@@ -882,10 +882,12 @@ export function useDialogPopup(
   const visible = ctx.deferred || exit.held;
 
   const content = (s: DialogPopupState): ReactNode =>
-    renderOverlayContent({ isLibrary, keepMounted, visible, wrapContent, layer }, () =>
-      wrapChildren === undefined
-        ? resolveStateValue(children, s)
-        : wrapChildren(resolveStateValue(children, s)),
+    renderOverlayContent(
+      { isLibrary, keepMounted, visible, wrapContent, holdRef: ctx.holdKept, layer },
+      () =>
+        wrapChildren === undefined
+          ? resolveStateValue(children, s)
+          : wrapChildren(resolveStateValue(children, s)),
     );
 
   const libraryProps: ComponentPropsWithRef<"dialog"> & DataAttributes = {

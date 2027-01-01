@@ -191,6 +191,8 @@ export interface OverlayRootRefs<Popup extends HTMLElement> {
    * Menu.ContextTrigger) counts it as rendered.
    */
   readonly popupsInStepOne: RefObject<number>;
+  /** The hold of a `keepMounted` Popup's content (`KeptContent`), called at every fact. */
+  readonly holdKept: RefObject<(() => void) | null>;
 }
 
 /**
@@ -537,6 +539,7 @@ export function useOverlayRoot<
     [isLibrary, intended, send],
   );
 
+  const holdKept = useRef<(() => void) | null>(null);
   const notifyClosed = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
       if (!isLibrary) return;
@@ -547,6 +550,8 @@ export function useOverlayRoot<
       // Supersede the requests in flight and write committed `false` (urgent), then tell the
       // consumer; both in the platform event, so one discrete commit follows (design 2.3).
       adoptFact(false);
+      // Conventions 5.5: the content is hidden with no dispatch, whose transition would do the same.
+      holdKept.current?.();
       // Conventions 16.2: a fact, where `openChangeAction` is or would be called.
       emitEventLog(eventLog, "fact", logName, "open", false, reason);
       // Conventions 3.9.4: until the parent has answered, a controlled popup is not shown again.
@@ -661,6 +666,7 @@ export function useOverlayRoot<
       triggerRef,
       popupRef,
       popupsInStepOne,
+      holdKept,
       recordCloseIntent,
       takeCloseIntent,
     }),

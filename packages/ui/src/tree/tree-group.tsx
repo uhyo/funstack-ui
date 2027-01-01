@@ -1,6 +1,7 @@
 "use client";
-import { Activity, memo, use, useLayoutEffect, useMemo } from "react";
+import { memo, use, useLayoutEffect, useMemo } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
+import { KeptContent } from "../internal/action/kept-content.js";
 import { STATUS_ROW_ATTRIBUTE } from "../internal/collection/use-collection-registry.js";
 import {
   useCollectionStore,
@@ -101,9 +102,9 @@ export function TreeGroup(props: TreeGroupProps) {
   // The mode changes with the deferred open set only, in the commit that adopts it, so a nested
   // `<ViewTransition>` gets enter / exit (conventions 3.7, 5.5).
   return (
-    <Activity mode={shown ? "visible" : "hidden"}>
+    <KeptContent visible={shown}>
       <GroupView props={props} value={item.value} rootId={rootId} shown={shown} />
-    </Activity>
+    </KeptContent>
   );
 }
 

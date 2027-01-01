@@ -29039,3 +29039,47 @@ Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the
 
 Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
 `keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
+
+
+## 2027-01-02: `keepMounted` content is shown again during an action inside (#372)
+
+Changed: `conventions.md` 5.5, `components/tabs.md` 5.7 rule 2, `components/field-form.md` 3.2, `internal-hooks.md` 9. Found by the reviewer of #363.
+
+- **Measured** with an action of 1.5 s started inside, hidden 100 ms later and shown again after 200 ms more (Chromium, Firefox): Dialog, AlertDialog,
+  Drawer and Popover showed their content only when the action ended, opened by the Trigger as well as by a controlled `open`; now after 19 to 143 ms.
+  A plain `<Activity>` with `useTransition` does the same, so it is React (#344).
+- **Tabs' hold, for every action of the library and at its start.** Before, an action called it only when its owner was hidden, and Tabs made an
+  update at every switch. An overlay has no dispatch for a controlled close or a dismissal.
+- **Not chosen: an update in a layout effect at the hide.** It covers the app's own transitions too. But after a component has run an
+  async transition, an `act` without `await` drops what such an effect schedules, and React renders nothing any more in that test file.
+- **Consequence for forms**: a dialog that is opened again by its Trigger during the save is open at the success, so it stays open and an edited form is kept
+  (field-form.md 3.2). Before, it opened after the success, with the form reset.
+
+## 2027-01-02: `keepMounted` content and an action of the app's own (#372)
+
+Changed: `conventions.md` 5.5. Proposed by the architect, against the limit of the entry "`keepMounted` content is shown again during an action inside".
+
+- **A fact calls the hold too**, in its event. Measured in Chromium and Firefox with `useTransition`, a plain `<form action>` and `useActionState` inside Dialog, and
+  `useTransition` inside AlertDialog, Drawer and Popover: after Escape the content is back 7 to 46 ms after the next open (1.2 s without it).
+  After a close by a part it was so already: the dispatch runs the Root's transition.
+- **What is left**: a close by a controlled parent (1.2 s), and an action that starts while the content is hidden.
+- No jsdom test hangs: the update is made in the event, not in an effect.
+- **The outcome of a dialog opened again during its form's save has changed** with #372: it is open at the success and stays open; an edited form is
+  kept, an unedited one is reset. Rows for both.
+
+## 2027-01-02: `keepMounted` content, a controlled overlay and its Trigger (#372)
+
+Changed: `conventions.md` 5.5. Corrects the entry before, which says for every overlay that the content is back at once after Escape.
+
+- **A controlled overlay opened by its Trigger still waits** for the app's pending action (1.0 to 1.2 s in all four overlays, Chromium and Firefox), and its
+  close by a part waits too (1.5 s). The parent sets `open` in a transition, which React commits together with the pending action. Opened by
+  the parent with a plain `setState`, it is back at once, and so is an uncontrolled one opened by its Trigger.
+- **The update on the Root instead of the kept content** was measured too, with the same result in every row. The kept content was chosen because a
+  part without `keepMounted` then does nothing.
+
+## 2027-01-02: `keepMounted` content, the review of #372
+
+Changed: `conventions.md` 5.5. Found by the reviewer.
+
+- **`formAction` counts as an action of the app's own**, on our Button and on a submit button in a `Form.Root`: after a close by a controlled parent the next
+  open waits for it (1.1 s measured with an action of 1.3 s, Chromium and Firefox).

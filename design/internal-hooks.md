@@ -557,7 +557,8 @@ packages/ui/src/internal/
     use-hide-effect.ts    # section 3.8 rule 12: useHideEffect(onHide), called when an <Activity> hides the owner, not at its unmount
     use-own-transition.ts # section 3.4: useOwnTransition, useTransition whose pending state lasts until the commit of what the action wrote
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
-    reveal-hold.ts        # RevealHoldContext, useRevealHold: an action that starts in hidden content tells the Tabs around it (tabs.md 5.7 rule 2)
+    reveal-hold.ts        # RevealHoldContext, useRevealHold: an action tells the parts around it that hide their content in an `<Activity>` (tabs.md 5.7 rule 2, conventions 5.5)
+    kept-content.tsx      # KeptContent: the `<Activity>` of `keepMounted` in the overlays and Tree.Group, with that hold
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` is or would be asked or told, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler
