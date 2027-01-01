@@ -83,8 +83,8 @@ describe("the event log's inventory (16.5)", () => {
     expect([...publicStates()].sort()).toEqual([...decided].sort());
   });
 
-  it("the table is conventions 16.5's: 23 states", () => {
-    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(23);
+  it("the table is conventions 16.5's: 24 states", () => {
+    expect(new Set(stateRows.map((row) => `${row.component} ${row.state}`)).size).toBe(24);
   });
 
   it("only the overlays' Root passes no `log`: it emits by itself", () => {

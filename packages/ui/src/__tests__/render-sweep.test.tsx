@@ -18,6 +18,7 @@ import { AlertDialog } from "../alert-dialog/index.js";
 import { Avatar } from "../avatar/index.js";
 import { Button } from "../button/index.js";
 import { Calendar } from "../calendar/index.js";
+import { DateField } from "../date-field/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -84,6 +85,11 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "Calendar.Weekdays": true,
   "Calendar.Month": true,
   "Calendar.Day": true,
+  "DateField.Root": true,
+  "DateField.Label": true,
+  "DateField.Input": true,
+  "DateField.Format": true,
+  "DateField.Value": true,
   Checkbox: true,
   "CheckboxGroup.Root": true,
   "CheckboxGroup.Label": true,
@@ -833,6 +839,21 @@ const TREES: readonly SweepTree[] = [
             </Calendar.Root>
           ),
         } satisfies SweepTree,
+        {
+          name: "DateField",
+          ui: (r) => (
+            <DateField.Root
+              defaultValue="2027-01-15"
+              locale="en-US"
+              render={r("DateField.Root", "div")}
+            >
+              <DateField.Label render={r("DateField.Label", "label")}>Due</DateField.Label>
+              <DateField.Input render={r("DateField.Input", "input")} />
+              <DateField.Format render={r("DateField.Format", "span")} />
+              <DateField.Value render={r("DateField.Value", "span")} />
+            </DateField.Root>
+          ),
+        } satisfies SweepTree,
       ]
     : []),
   {
@@ -924,7 +945,7 @@ describe("every part with render, under a render element that merges refs old-st
   it("the trees cover every part that accepts render", () => {
     // The date components need `Temporal`, which Node 24 has not.
     const expected = Object.keys(RENDER_PARTS).filter(
-      (part) => hasTemporal || !part.startsWith("Calendar."),
+      (part) => hasTemporal || !/^(Calendar|DateField)\./.test(part),
     );
     expect([...swept].sort()).toEqual(expected.sort());
   });
@@ -1697,6 +1718,7 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   "Calendar.Root": { exempt: "owner: the days; the month buttons stay on" },
   "Calendar.Previous": "row",
   "Calendar.Next": "row",
+  "DateField.Root": { exempt: "native input" },
   "Calendar.Day": { exempt: "a <td>: no element form that a click activates; calendar.test.tsx" },
   Checkbox: { exempt: "native input: always natively disabled" },
   "CheckboxGroup.Root": { exempt: "native inputs" },

@@ -44,6 +44,7 @@
     "./collapsible": "./dist/collapsible/index.mjs",
     "./combobox": "./dist/combobox/index.mjs",
     "./csp": "./dist/csp/index.mjs",
+    "./date-field": "./dist/date-field/index.mjs",
     "./dialog": "./dist/dialog/index.mjs",
     "./drawer": "./dist/drawer/index.mjs",
     "./event-log": "./dist/event-log/index.mjs",

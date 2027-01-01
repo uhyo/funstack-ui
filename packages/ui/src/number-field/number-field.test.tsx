@@ -135,6 +135,7 @@ describe("NumberField", () => {
       expect(input()).toHaveAttribute("spellcheck", "false");
       expect(input()).not.toHaveAttribute("name");
       expect(input()).not.toHaveAttribute("required");
+      expect(input()).toBeRequired();
       expect(input().value).toBe("1");
       const h = hidden();
       expect(h.type).toBe("number");
@@ -1527,6 +1528,7 @@ describe("NumberField", () => {
       expect(hidden().required).toBe(true);
       expect(input()).not.toHaveAttribute("name");
       expect(input()).not.toHaveAttribute("required");
+      expect(input()).toBeRequired();
       expect(input()).toBeDisabled();
       expect(hidden()).toBeDisabled();
       expect(inc()).toBeDisabled();

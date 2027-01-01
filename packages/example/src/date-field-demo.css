@@ -1,0 +1,17 @@
+.date-demo .date-root {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.date-demo input[data-pending] {
+  opacity: 0.6;
+}
+
+.date-demo input[data-unsaved] {
+  outline: 2px solid #d97706;
+}
+
+.date-demo [data-invalid] input {
+  outline-color: #dc2626;
+}

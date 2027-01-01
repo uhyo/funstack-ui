@@ -7,6 +7,7 @@ import { Accordion } from "../accordion/index.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Calendar } from "../calendar/index.js";
+import { DateField } from "../date-field/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -283,6 +284,17 @@ export const actionPropRows: readonly ActionPropRow[] = [
         </Calendar.Grid>
       </Calendar.Root>
     ),
+  },
+  {
+    part: "DateField.Root",
+    prop: "valueChangeAction",
+    needsTemporal: true,
+    ui: (action) => (
+      <DateField.Root locale="en-US" valueChangeAction={action}>
+        <DateField.Input data-testid="part" aria-label="Due" />
+      </DateField.Root>
+    ),
+    activate: () => type("1/15/2027", "Enter"),
   },
   {
     part: "Listbox.Root",

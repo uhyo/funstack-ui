@@ -517,7 +517,9 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
   the input shows the committed value's text again; no dispatch, no error. React Aria's rule.
   The alternative, keeping the text and flagging it, needs a built-in message (the hidden input
   cannot be made `badInput` by script: an invalid string sets it to `""`) and is section 13.
-  Product-owner item 4.
+  Product-owner item 4. DateField keeps such a text instead, on purpose: a text that is not a
+  date is usually an attempt at one, and its format text gives the message
+  (`design/components/date-field.md` 5).
 - An **empty** draft commits `null` (if the value was not already `null`). With `required` the
   hidden input is `valueMissing`.
 - A draft that parses to the **same** value commits nothing and re-formats (typing `1.0` in a
@@ -1070,7 +1072,7 @@ the next click submits with `quantity=12` in `FormData`.
 | --- | --- |
 | Root `div` | `role="group"`, no name (a consumer's `aria-label` / `aria-labelledby` passes through) |
 | Label | `for` → the visible input |
-| Visible input | `type="text"`, `id`, `inputmode`, `aria-describedby` / `aria-invalid` (Field), `readonly`, `disabled`; **no `role`**, no `aria-valuenow` / `-min` / `-max` / `-valuetext`, no `aria-roledescription` (8.2) |
+| Visible input | `type="text"`, `id`, `inputmode`, `aria-describedby` / `aria-invalid` (Field), `aria-required` (the native `required` is on the hidden input; a default, the consumer's own replaces it), `readonly`, `disabled`; **no `role`**, no `aria-valuenow` / `-min` / `-max` / `-valuetext`, no `aria-roledescription` (8.2) |
 | Hidden input | `aria-hidden="true"`, `tabindex="-1"` |
 | Buttons | `type="button"`, `tabindex="-1"`, `id`, `aria-label` `"Increase"` / `"Decrease"`, `aria-labelledby` → the button itself, then the label (8.4), `aria-controls` → the visible input, `disabled` at the bound |
 

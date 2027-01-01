@@ -234,6 +234,8 @@ export function NumberFieldInput({
       autoComplete: "off",
       autoCorrect: "off",
       spellCheck: false,
+      // The `required` of the hidden input is not in the accessibility tree.
+      "aria-required": state.required || undefined,
       ...rest,
     },
     libraryProps,

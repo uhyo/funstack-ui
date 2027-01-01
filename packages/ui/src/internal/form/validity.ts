@@ -28,7 +28,7 @@ export interface FieldValidity {
   readonly rangeOverflow: boolean;
   /** The value is not on the `step` grid. */
   readonly stepMismatch: boolean;
-  /** The browser cannot convert the input to a value. */
+  /** The browser cannot convert the input to a value, or a DateField cannot read its text as a date. */
   readonly badInput: boolean;
   /** A custom message is set (`validate`, or a server error for these values). */
   readonly customError: boolean;
@@ -63,6 +63,9 @@ export const VALID: FieldValidity = Object.freeze({
   customError: false,
   valid: true,
 });
+
+/** The control's own message is set (`FieldControlRegistration.ownMessage`): a text it cannot read. */
+export const UNREADABLE: FieldValidity = Object.freeze({ ...VALID, badInput: true, valid: false });
 
 export function snapshotValidity(validity: ValidityState): FieldValidity {
   const result = {} as Record<keyof FieldValidity, boolean>;
