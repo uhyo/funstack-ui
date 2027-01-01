@@ -285,7 +285,10 @@ if (!started) event.preventDefault();                        // ignored while pe
   go through `usePureTrigger({ whilePending, openGeneration?, target? })`
   (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? "ignore") === "ignore"`
   per render, cancels an ignored activation (`runActivation`) and returns the owned pending
-  keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). The continuous controls
+  keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). It also joins the nearest `ExclusiveActions`
+  (`useExclusiveMember`, conventions 2.5.2): `ignoresNow`, `run` and `pendingProps` include the group,
+  the part adds `blocked` to its `disabled`, and passes `hold` to `useOwnerRequest` so that the close
+  after the action holds the group too. The continuous controls
   reach `useActionTrigger` without `usePureTrigger` (through `useStepCommit`) and run every
   step.
 - `then` runs once per burst of overlapping runs: when the last run in flight settles, and only
@@ -499,6 +502,7 @@ packages/ui/src/internal/
   user-input.ts           # watchUserInput(view): whether a press or an edit is under way in this task, and the number of edits (tabs.md 5.5 point 1); directive-free
   reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
+  exclusive-context.ts    # conventions 2.5.2: ExclusiveContext (who holds the group, as rendered and now), provided by ExclusiveActions, read by useExclusiveMember
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
@@ -536,6 +540,7 @@ packages/ui/src/internal/
     use-controllable-action.ts # section 3.4; also intendedValue (3.8 rule 1)
     use-action-trigger.ts # section 3.4: pure triggers
     use-pure-trigger.ts   # usePureTrigger: the whilePending wiring of the four pure triggers with the prop (2.5.1, 3.6)
+    use-exclusive-member.ts # useExclusiveMember: a pure trigger as a member of the nearest ExclusiveActions (conventions 2.5.2)
     use-step-commit.ts    # the step / commit core of the continuous controls, Slider and NumberField (2.3; slider.md 2.4)
     action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it)
     action-scope.ts       # section 3.4: which path a dispatch takes (takesEventPath), React's action scope for the event path (openActionScope), and writes outside or with an action (afterScope, commitWithAction)

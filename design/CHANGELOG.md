@@ -28031,3 +28031,20 @@ Comparison and measurements: `memo/architect/357-exclusive-buttons.md`.
   running and as the blocked member; same task; a failure; `whilePending="run"`; a synchronous
   action; nested providers; the blocked member keeps focus and its Tooltip; with another save
   pending, and with an app transition pending, the block ends with the promise.
+
+## 2027-01-01: `ExclusiveActions` built (#357)
+
+The user decided for the component. Built as conventions 2.5.2 says, on each trigger's own guard:
+`usePureTrigger` consults the group, and the group is held by the promise that the action returned.
+Additions to the rule:
+
+- **A member needs an `action`.** A Close, Cancel or item without one passes `whilePending="run"`
+  internally, so it is outside in both directions: Cancel closes its dialog while a member runs.
+- **The close after an action** holds the group through the part's owner request, as it holds the
+  part's own guard. This includes the close after a synchronous action.
+- **Unmounting**: the promise still releases the group. A close requested by a part that is no longer
+  mounted holds nothing, and one that is pending when the part goes is released then, so the group
+  can never stay blocked.
+- **Tests**: `exclusive-actions.test.tsx` (every member as running and as blocked, one task, failure,
+  unmounting, the close) and `exclusive-actions.browser.test.tsx` (focus, Tooltip, the length beside
+  another component's action and a transition of the app).

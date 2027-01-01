@@ -26,7 +26,7 @@ export interface MenuItemActionDetails extends ActionDetails {}
 export interface MenuItemState {
   /** This item's `action` is in flight, or the close it asked for. */
   readonly pending: boolean;
-  /** The `disabled` prop. */
+  /** The `disabled` prop, or another button of its `ExclusiveActions` runs. */
   readonly disabled: boolean;
 }
 
@@ -135,11 +135,12 @@ export function MenuItem({
   });
   // The close it requested: the item shows the Root's `pending` for it (conventions 4.3), and does
   // not run its action again meanwhile (2.5.1).
-  const request = useOwnerRequest(menu.root.popover.pending);
+  const request = useOwnerRequest(menu.root.popover.pending, trigger.hold);
   const pending = trigger.pending || request.pending;
   // Disabled by its prop, its `render` element's `disabled` or an outer part (conventions 3.6.2).
   const avail = availability(rest, render, { disabled: disabledProp });
-  const { disabled } = avail;
+  // Or by its group (conventions 2.5.2).
+  const disabled = avail.disabled || trigger.blocked;
 
   const { libraryProps } = useMenuItem({
     part: "Menu.Item",

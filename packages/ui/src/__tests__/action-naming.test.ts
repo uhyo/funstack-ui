@@ -90,6 +90,7 @@ type OwnHandlerKeys<P> = Exclude<Extract<keyof P, `on${string}`>, DomPassThrough
 
 type PublicProps = {
   ActionErrorProviderProps: UI.ActionErrorProviderProps;
+  ExclusiveActionsProps: UI.ExclusiveActionsProps;
   AccordionItemProps: UI.AccordionItemProps;
   AccordionPanelProps: UI.AccordionPanelProps;
   AccordionRootBaseProps: UI.AccordionRootBaseProps;
@@ -310,6 +311,7 @@ type PublicProps = {
 
 const listedKeys = {
   ActionErrorProviderProps: true,
+  ExclusiveActionsProps: true,
   AccordionItemProps: true,
   AccordionPanelProps: true,
   AccordionRootBaseProps: true,

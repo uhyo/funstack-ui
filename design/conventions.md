@@ -1809,7 +1809,8 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
 It renders no element (a context provider; a client component that a Server Component may
 render). Its **members** are the pure triggers below it in the React tree that have a
 `whilePending` prop (16.1 of `design/components/button.md`: `Button`, the Close parts,
-`Menu.Item`, `Toast.Action`), each with its nearest `ExclusiveActions`.
+`Menu.Item`, `Toast.Action`) and are given an `action`, each with its nearest `ExclusiveActions`.
+A part without one has nothing to exclude: a Cancel still closes its dialog while a member runs.
 
 **While a promise that the action of one member returned is unsettled, the other members are
 disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as the unit:
@@ -1827,6 +1828,9 @@ disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as
    held by the provider: it does not wait for a commit that React holds for another action.
 4. **The guard is synchronous**, a counter in a ref of the provider: two members activated in one
    task are one run.
+   The hold belongs to the promise, so a member that unmounts while it runs still releases the
+   group when the promise settles; a close that it then asked for holds no longer than the part
+   is mounted.
 5. **A synchronous action blocks nothing**, as it is never ignored itself. A member with
    `whilePending="run"` is outside the group in both directions: it is never blocked, and its runs
    block nobody.
