@@ -1837,7 +1837,7 @@ disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as
    group when the promise settles; a close that it then asked for holds no longer than the part
    is mounted and visible (a hidden `<Activity>` ends it). The hold is the provider's state: **a group
    that unmounts forgets what runs**. For buttons in an overlay it goes around the Root, not inside the
-   Popup, whose content can unmount while the action runs (a controlled dialog, a context menu).
+   Popup, whose content can unmount while the action runs (a dialog in library mode, a context menu).
 5. **A synchronous action blocks nothing**, as it is never ignored itself. A member with
    `whilePending="run"` is outside the group in both directions: it is never blocked, and its runs
    block nobody.
@@ -1849,8 +1849,14 @@ disabled by the group.** It is `whilePending="ignore"` (2.5.1) with the group as
 same provider) blocks the button it waits for. A Cancel without an action, or Escape, still answers.
 A dialog that an action waits for gets an `ExclusiveActions` of its own (the nearest provider wins).
 A dialog opened during a run is not exempt by itself: "Reject…" that asks for a reason in a dialog,
-opened while Approve runs, is what the group must block, and the library cannot tell the two apart.
-For the same reason there is no development message.
+opened while Approve runs, is what the group must block, and the library cannot tell the two apart:
+only the app knows what its action waits for. The inner group is the app's claim. It is safe because
+the outer action waits for that dialog, so the two do not compete; around a dialog that no running
+action waits for, it removes the protection.
+
+In development, a blocked press in a `<dialog>` that was not open when the run began logs advice once
+(`adviseOnce`), naming the inner group. It may be a false alarm in the "Reject…" case, on a button that
+is visibly disabled. No message when a group unmounts during a run: leaving the page looks the same.
 
 Not members, and the reason: a value control (its changes wait their turn, 2.5; being ignored
 would lose the user's value); a `Form.Root` (its own rule, 2.7); a `Button` that submits with a
@@ -2926,7 +2932,7 @@ and 3.6, and an ignoring one `aria-disabled="true"` (3.6). The rules below hold 
    part with `disabled`, in each of its `render` forms, clicked while disabled.
 
 7. **A pure trigger's "ignore" is read at the click.** `renderElement` also takes
-   `ignoresNow: () => boolean`, the trigger's in-flight guard (`useActionTrigger`'s counter;
+   `ignoresNow: (click?) => boolean`, the trigger's in-flight guard (`useActionTrigger`'s counter;
    for a `Button` with a function `formAction`, the form status). It is called in the click:
    while it returns `true` the click runs no `onClick` and is cancelled, exactly as rule 1;
    otherwise every merged handler runs. It cannot be the rendered `pending` /

@@ -25,6 +25,8 @@ export interface PureTriggerOptions {
 export interface PureTrigger extends ActionTrigger {
   /** The resolved `whilePending` is `"ignore"`: a run during an unsettled one starts nothing. */
   readonly ignoring: boolean;
+  /** The guard at a click; the click is for a development message (`useExclusiveMember`). */
+  readonly ignoresNow: (click?: { readonly currentTarget: Element }) => boolean;
   /**
    * Another trigger of the `ExclusiveActions` around it runs (conventions 2.5.2): the part joins it
    * to `state.disabled` and `data-disabled`, never to native `disabled`. `pendingProps`,
@@ -75,9 +77,10 @@ export function usePureTrigger(options: PureTriggerOptions): PureTrigger {
     ignoreWhilePending: ignoring,
   });
   const group = useExclusiveMember(ignoring && options.action !== undefined);
-  const ignoresNow = () => own.ignoresNow() || group.blockedNow();
+  const ignoresNow: PureTrigger["ignoresNow"] = (click) =>
+    own.ignoresNow() || group.blockedNow(click?.currentTarget);
   const run: ActionTrigger["run"] = (work, then, inTransition) =>
-    !group.blockedNow() && own.run(() => group.holdWhile(work()), then, inTransition);
+    !group.blockedNow() && own.run(() => group.holdWhile(work), then, inTransition);
   const { pending, awaiting } = own;
   return {
     pending,

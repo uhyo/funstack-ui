@@ -311,7 +311,7 @@ export function Button({
     // Ignoring while pending (conventions 2.5.1, 3.6.2): the unsettled promise, or for a
     // function `formAction` React's form status (design 6.2), so a held-commit window still
     // accepts an `action` click (design 5.2).
-    ignoresNow: ignoring ? () => formPending || trigger.ignoresNow() : undefined,
+    ignoresNow: ignoring ? (click) => formPending || trigger.ignoresNow(click) : undefined,
   });
 
   return useTransitionBoundary("Button", transition, instanceType, element, pending);

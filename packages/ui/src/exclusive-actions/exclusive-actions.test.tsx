@@ -13,6 +13,7 @@ import {
   expectPending,
   expectReported,
   flushTasks,
+  silenceWarnings,
 } from "../__tests__/helpers.js";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
@@ -568,10 +569,19 @@ describe("an action that waits for a confirm dialog in the same group", () => {
 
   it("the confirm button is blocked by the action that waits for it; Cancel ends the wait", async () => {
     const done = vi.fn();
+    const warnings = silenceWarnings();
     render(<App own={false} done={done} />);
     await ask();
     expectBlocked("confirm");
+    expect(warnings).not.toHaveBeenCalled();
     await click("confirm");
+    await click("confirm");
+    expect(warnings.mock.calls).toEqual([
+      [
+        "This button is blocked because another action of the same ExclusiveActions is running. " +
+          "If that action waits for this dialog, put an ExclusiveActions of its own around the dialog.",
+      ],
+    ]);
     expect(done).not.toHaveBeenCalled();
     await click("cancel");
     await flushTasks(3);
@@ -581,6 +591,7 @@ describe("an action that waits for a confirm dialog in the same group", () => {
 
   it("with a group of its own around the dialog, it can be confirmed", async () => {
     const done = vi.fn();
+    const warnings = silenceWarnings();
     render(<App own done={done} />);
     await ask();
     expectBlocked("a");
@@ -589,10 +600,14 @@ describe("an action that waits for a confirm dialog in the same group", () => {
     await flushTasks(3);
     expect(done.mock.calls).toEqual([[true]]);
     expectFree("a");
+    expectFree("delete");
+    expectNotPending(el("delete"));
+    expect(warnings).not.toHaveBeenCalled();
   });
 });
 
 it("a dialog opened while a member runs: its button is blocked (Reject asks for a reason)", async () => {
+  silenceWarnings(); // The advice, which cannot tell this dialog from an awaited one.
   const save = deferred();
   const reject = vi.fn();
   render(
@@ -617,4 +632,43 @@ it("a dialog opened while a member runs: its button is blocked (Reject asks for 
   await flushTasks(2);
   await click("part");
   expect(reject).toHaveBeenCalledTimes(1);
+});
+
+it("no advice for a blocked press outside dialogs, or in a dialog that was open at the start", async () => {
+  const warnings = silenceWarnings();
+  const saves = [deferred(), deferred()];
+  let call = 0;
+  const run = () => saves[call++]!.promise;
+  render(
+    <ExclusiveActions>
+      <Button data-testid="a" action={run}>
+        A
+      </Button>
+      <Button data-testid="b" action={run}>
+        B
+      </Button>
+      <Dialog.Root openChangeAction={() => {}}>
+        <Dialog.Trigger data-testid="open">Open</Dialog.Trigger>
+        <Dialog.Popup aria-label="D">
+          <Button data-testid="c" action={run}>
+            C
+          </Button>
+          <Button data-testid="d" action={run}>
+            D
+          </Button>
+        </Dialog.Popup>
+      </Dialog.Root>
+    </ExclusiveActions>,
+  );
+  await click("a");
+  await click("b");
+  await act(async () => saves[0]!.resolve());
+  await flushTasks(2);
+  await click("open");
+  await click("c");
+  expectBlocked("d");
+  await click("d");
+  expect(call).toBe(2);
+  expect(warnings).not.toHaveBeenCalled();
+  await act(async () => saves[1]!.resolve());
 });

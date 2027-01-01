@@ -216,7 +216,8 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
       <p>
         If an action opens a confirm dialog and waits for the answer, put an{" "}
         <code>ExclusiveActions</code> of its own around that dialog. Otherwise the running action
-        disables the confirm button that it waits for, and the user can only cancel.
+        disables the confirm button that it waits for: Cancel works, and Confirm does nothing. In
+        development, a press on that button logs a message.
       </p>
       <CodeBlock>{`<ExclusiveActions>
   <Button
@@ -231,6 +232,11 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
     <AlertDialog.Root open={asking} openChangeAction={cancel}>…</AlertDialog.Root>
   </ExclusiveActions>
 </ExclusiveActions>`}</CodeBlock>
+      <p>
+        Do this only for a dialog that the action waits for. For example, a "Reject…" dialog that
+        asks for a reason must stay in the group of Approve. With a group of its own, both could
+        run.
+      </p>
       <p>
         You do not need this if the confirm button does the work itself. Then pass the work as the{" "}
         <code>action</code> of <code>AlertDialog.Action</code>, and no other action waits for the

@@ -202,7 +202,9 @@ export function MenuItem({
     },
     unavailable: avail.unavailable,
     // Ignoring while its own promise or the close after it is unsettled (conventions 2.5.1, 3.6.2).
-    ignoresNow: trigger.ignoring ? () => trigger.ignoresNow() || request.isPending() : undefined,
+    ignoresNow: trigger.ignoring
+      ? (click) => trigger.ignoresNow(click) || request.isPending()
+      : undefined,
   });
 }
 

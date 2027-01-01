@@ -40,6 +40,7 @@ const NO_HOLDERS: readonly ExclusiveMember[] = [];
 export function ExclusiveActions({ children }: ExclusiveActionsProps) {
   const [holders, setHolders] = useState(NO_HOLDERS);
   const now = useRef(NO_HOLDERS);
+  const dialogsAtStart = useRef<readonly Element[]>([]);
   const holdersNow = useCallback(() => now.current, []);
   const hold = useCallback((member: ExclusiveMember) => {
     let held = true;
@@ -56,7 +57,7 @@ export function ExclusiveActions({ children }: ExclusiveActionsProps) {
     };
   }, []);
   const group = useMemo<ExclusiveGroup>(
-    () => ({ holders, holdersNow, hold }),
+    () => ({ holders, holdersNow, hold, dialogsAtStart }),
     [holders, holdersNow, hold],
   );
   return (

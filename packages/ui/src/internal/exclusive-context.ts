@@ -12,6 +12,11 @@ export interface ExclusiveGroup {
   readonly holdersNow: () => readonly ExclusiveMember[];
   /** `member` holds the group until the returned function is called (again: no effect). Stable. */
   readonly hold: (member: ExclusiveMember) => () => void;
+  /**
+   * Development only: the dialogs that were open when the last run began, written before its action
+   * was called. For the message about a blocked press in a dialog opened since. Stable.
+   */
+  readonly dialogsAtStart: { current: readonly Element[] };
 }
 
 export const ExclusiveContext = createContext<ExclusiveGroup | null>(null);
