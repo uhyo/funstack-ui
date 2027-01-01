@@ -3930,7 +3930,10 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   runs the Root's transition anyway, and a fact (Escape, a light dismiss) calls the hold of the kept content (`holdKept`). Not in an effect at
   the hide: an effect that starts a transition can leave React stuck in a test that uses `act` without `await`.
   **The limit**: with an action of the app's own pending, the open waits for it after a close by a controlled parent, which
-  the library hears only in the commit, and when that action started while the content was hidden. 
+  the library hears only in the commit, and when that action started while the content was hidden.
+  **A controlled overlay that a part opens or closes** waits for the app's pending action in any case: the parent sets
+  `open` in the transition of the dispatch, and React commits that together with the pending action (2.3 item 5).
+  The update is on the kept content so that a part without `keepMounted` does nothing; on the Root it works as well.
 
 ---
 

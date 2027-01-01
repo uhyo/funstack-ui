@@ -29066,3 +29066,13 @@ Changed: `conventions.md` 5.5. Proposed by the architect, against the limit of t
 - No jsdom test hangs: the update is made in the event, not in an effect.
 - **The outcome of a dialog opened again during its form's save has changed** with #372: it is open at the success and stays open; an edited form is
   kept, an unedited one is reset. Rows for both.
+
+## 2027-01-02: `keepMounted` content, a controlled overlay and its Trigger (#372)
+
+Changed: `conventions.md` 5.5. Corrects the entry before, which says for every overlay that the content is back at once after Escape.
+
+- **A controlled overlay opened by its Trigger still waits** for the app's pending action (1.0 to 1.2 s in all four overlays, Chromium and Firefox), and its
+  close by a part waits too (1.5 s). The parent sets `open` in a transition, which React commits together with the pending action. Opened by
+  the parent with a plain `setState`, it is back at once, and so is an uncontrolled one opened by its Trigger.
+- **The update on the Root instead of the kept content** was measured too, with the same result in every row. The kept content was chosen because a
+  part without `keepMounted` then does nothing.
