@@ -207,7 +207,8 @@ the format is shown before the user types, and the day that was understood is sh
 
 - **`DateField.Format`** renders the field's `format` with each field replaced by its name in
   the locale (`Intl.DisplayNames`, type `dateTimeField`), so the text is the platform's and
-  the separators are the locale's. With `example` it renders that day in the field's format;
+  the separators are the locale's. A name that the text itself has after the number is written
+  once (`2026年9月5日` is `年月日`). With `example` it renders that day in the field's format;
   a day above 12 shows the order without a word. Function `children` receive `{ text }`.
 - It is the description of the input (`aria-describedby`), not a `placeholder`: a placeholder
   is gone once the user types. The library sets no placeholder.

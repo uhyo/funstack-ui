@@ -28466,3 +28466,10 @@ Changed: `components/date-field.md` (1, 4, 5, 8, 10), `components/field-form.md`
   `internal/date/read-date-round-trip.ts` (and of 18 tried once), so a server-rendered field hydrates there.
 - **A day kept for `min` or `max` keeps its reading**: the late commit does not read the text again, because a new
   `locale` would find another day in it.
+
+## 2027-01-01: DateField, a format in words names each field once (#356)
+
+Changed: `components/date-field.md` 6.
+
+- Japanese, Chinese and Korean write the field's name after the number in a format with words. Replacing the number by the
+  name gave `年年月月日日`; it is `年月日` now. Numeric formats are as before.

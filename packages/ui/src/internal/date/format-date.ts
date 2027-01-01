@@ -47,16 +47,30 @@ export function formatDateToParts(
   return formatterFor(locale, options).formatToParts(instantOf(date));
 }
 
-/** `options` as text with each field's name in the locale (`day/month/year`, `年/月/日`). */
+/**
+ * `options` as text with each field's name in the locale (`day/month/year`, `年/月/日`). A text that
+ * already says the name after the number (`2027年`) gives it once: `年月日`, not `年年月月日日`.
+ */
 export function formatPattern(locale: Locale, options: Intl.DateTimeFormatOptions): string {
   const names = new Intl.DisplayNames(resolvedLocale(locale), { type: "dateTimeField" });
-  return formatDateToParts("2026-11-25", locale, options)
-    .map(({ type, value }) =>
-      type === "year" || type === "month" || type === "day" || type === "weekday" || type === "era"
-        ? (names.of(type) ?? value)
-        : value,
-    )
-    .join("");
+  let previous = "";
+  let text = "";
+  for (const { type, value } of formatDateToParts("2026-11-25", locale, options)) {
+    if (
+      type === "year" ||
+      type === "month" ||
+      type === "day" ||
+      type === "weekday" ||
+      type === "era"
+    ) {
+      previous = names.of(type) ?? value;
+      text += previous;
+    } else {
+      text += previous !== "" && value.startsWith(previous) ? value.slice(previous.length) : value;
+      previous = "";
+    }
+  }
+  return text;
 }
 
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric" };
