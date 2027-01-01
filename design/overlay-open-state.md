@@ -648,6 +648,8 @@ that records "closed" (`openChangeAction={markSeen}`) is not left without its re
 is one more call after a failed one, never next to it, so an action that saves for every `false`
 tries once more; one that should not reads `details.kind`. If that call fails too it is reported
 as well, and a controlled parent, which then has not adopted, gets the popup back.
+A popup that comes back after a refusal is shown as any other: it closes another Popover that
+the user opened meanwhile, and focus leaves that one's content for its Trigger.
 
 This is the same for every owner and every cause of a fact: a Dialog's Escape or backdrop, a
 Popover's click outside, a Drawer's swipe, a Menu's Tab. A dismissal during a Close part's own

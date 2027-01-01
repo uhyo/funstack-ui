@@ -28042,7 +28042,8 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   not overlap (2.5), so with `async (open) => { await load(); setOpen(open); if (open) await slow(); }`
   an Escape during `slow()` hides the popup at once and is told when `slow()` has settled; until then
   the parent's `open` is still `true`, and its own `setOpen(true)` changes nothing. `onOpenChange`
-  was called in the event. Accepted. The advice: do not await long work in `openChangeAction`
+  was called in the event. The same while a part's close that will fail is running (3.9.5); a
+  Trigger works in that time, since its open is a request that waits for the turn. Accepted. The advice: do not await long work in `openChangeAction`
   after the popup is open; start it separately.
 - **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
   neither React nor anything else would say why a popup does not follow. One check in
@@ -28087,7 +28088,9 @@ unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` princi
   <Dialog.Root open={open} openChangeAction={setOpen}>
 
   // 2. Both props: one function. Calls do not overlap: a dismissal during an open's own action is
-  //    told when that action has settled. So do not await long work in `openChangeAction` after
+  //    told when that action has settled, and one during a close that fails is told after the
+  //    failure. Until then your `open` is still `true`, so your own `setOpen(true)` does nothing;
+  //    the Trigger works. So do not await long work in `openChangeAction` after
   //    the popup is open; start it separately.
   <Drawer.Root
     defaultOpen={false}
@@ -28164,4 +28167,5 @@ Changed: `overlay-open-state.md` 3.9.5. Found by the developer while adding the 
   setting it again is no change. The text said "opened the popup again", which cannot be seen.
 - **A script's open is a request**, so it is the first case (it replaces the telling), not the second.
 - The row for the second case is added (`open` to `false`, then `true`, the close rejects: nothing more is called and
-  the popup stays open). The script's open has no row of its own.
+  the popup stays open). The script's open has a row too: asked for when the close fails, and nothing
+  is told.

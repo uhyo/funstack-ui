@@ -151,6 +151,36 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
         expect(fact).not.toHaveBeenCalled();
       });
 
+      it("a script's open after a dismissal that overtook a part's close: it replaces the telling, and is asked for when that close fails (3.9.5)", async () => {
+        const user = setupUser();
+        const errors = errorProbe();
+        const action = vi.fn<Action>();
+        const fact = vi.fn<Action>();
+        render(<Harness mode={mode} action={action} fact={fact} errors={errors} />);
+        await user.click(trigger());
+        await flushTasks(2);
+        action.mockClear();
+        const d = deferred();
+        action.mockImplementationOnce(() => d.promise);
+        await partCloses[0].close(user);
+        await act(async () => dismiss());
+        await flushTasks(2);
+        const event = await run(script);
+        expect(event.defaultPrevented).toBe(true);
+        expect(action).toHaveBeenCalledTimes(1);
+        const error = new Error("not saved");
+        await act(async () => d.reject(error));
+        await flushTasks(3);
+        expect(action.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
+          [false, "activate"],
+          [true, "platform"],
+        ]);
+        expect(fact).not.toHaveBeenCalled();
+        expectReported(errors, error);
+        expect(isOpen()).toBe(true);
+        expectNotPending(trigger());
+      });
+
       it("an action that calls details.reject(): nothing is shown, nothing more is told", async () => {
         const fact = vi.fn<Action>();
         render(
