@@ -19,6 +19,9 @@ interface Batch {
 /** The submission attempt in progress: every target added during the current task. */
 let batch: Batch | null = null;
 
+/** Inside the `focus()` of `focusFirst`. */
+let focusing = false;
+
 /**
  * Adds a control whose `invalid` event (fired on `source`) a Field cancelled during a submission
  * attempt, and focuses the first collected control in document order in a microtask, so the
@@ -38,12 +41,15 @@ let batch: Batch | null = null;
  * A Field also adds its control for a commit of invalid text by a key (`showCommitError`), with a
  * source of its own: if the key submits the form as well, the message is spoken once.
  *
+ * An `invalid` that arrives while the focus itself is being moved comes from the app, which checks the
+ * form in a `blur` or `focus` handler. It belongs to no new attempt and is left out (#353).
+ *
  * Skips the focus when focus moved during the attempt to an element that is not one of the
  * collected targets: a plain `<input required>` with no Field kept the platform's behaviour
  * (bubble and focus), and the library does not fight it.
  */
 export function collectInvalid(target: HTMLElement | null, message: string, source: object): void {
-  if (target === null) return;
+  if (target === null || focusing) return;
   if (batch !== null && batch.sources.has(source)) batch = null;
   if (batch === null) {
     const created: Batch = {
@@ -86,7 +92,12 @@ function focusFirst(current: Batch): void {
   const first = sortByDocumentOrder(connected, (t) => t)[0]!;
   if (active !== first) {
     current.moved = true;
-    first.focus();
+    focusing = true;
+    try {
+      first.focus();
+    } finally {
+      focusing = false;
+    }
   } else if (!current.moved && current.announced !== first) {
     // Focus was already on the first invalid control (an implicit submission with Enter): the
     // cancelled bubble was the only announcement, so speak the message instead.

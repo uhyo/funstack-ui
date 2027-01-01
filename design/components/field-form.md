@@ -223,6 +223,9 @@ Fields with a `validate`:
   submit button writes. `form.submit()` validates nothing, as in the platform.
 - **A `validate` that throws here** does not refuse: the form could never be sent, and no message would say why. The error goes to the global
   `reportError`, and the other Fields are asked.
+- **Where React runs it in an effect** (at mount, after a settle, a new `validate`, a changed value with no event) a throw would
+  unmount the page. It is reported the same way and the slot holds no message of `validate`. Once per Field until `validate` answers again:
+  an inline function runs at every render. In an event listener the error is an uncaught one, and the page stays.
 - **Before the browser validates** (a click on a submit button, Enter in an input), a Field whose slot holds a custom message runs
   its `validate`: one that accepts the value now, or throws, does not block. A click is heard twice, on the way down and, after the app's
   handlers, on the way up: an `onClick` can correct the value (trim it), or stop the event. A `requestSubmit()` has no such event: a stale refusal cancels
@@ -382,7 +385,8 @@ focus move (finding 4), which is why the library does it; focusing in a microtas
 document order" independent of the browser's dispatch order and of how many forms are on the page.
 The collector skips the focus when something inside the same form already received focus during
 the attempt (a plain `<input required>` with no Field keeps the native behaviour, bubble and
-focus, and the library does not fight it).
+focus, and the library does not fight it). An `invalid` that arrives during the collector's own `focus()` call comes from an
+app that checks its form in `blur` or `focus`: it is no new attempt, and is not collected.
 
 The focus target is the control; for a group (`<fieldset>`) it is the first enabled **named**
 member (RadioGroup: the checked radio if any, else the first; CheckboxGroup: the first Item, never

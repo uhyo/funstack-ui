@@ -595,7 +595,8 @@ control inside one of its hidden panels:
    slow action, a panel that loads): the tab opens, and the focus is not moved.
 4. **Nested Tabs.** In a form every Root has its effects, hidden panel or not, so each Root
    around the control selects its own tab for the same `invalid` event, and the report waits
-   until no hidden panel is left around the control. A Root in a panel hidden by `<Activity>`
+   until no hidden panel is left around the control. Only the outermost of them reports: a second report would
+   find the focus on the control and speak the message as well. A Root in a panel hidden by `<Activity>`
    has no effects: the outer Root acts alone, and once its panel shows, the passed-on request
    reaches the inner Root, which selects in turn.
 5. **A refusal.** A controlled `value` whose parent does not follow, an action that rejects or

@@ -7,7 +7,7 @@ import type {
   ReactNode,
   ViewTransitionClass,
 } from "react";
-import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+import { listenListboxPresses } from "../internal/overlay/label-click.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { usePopoverPopup } from "../internal/overlay/use-popover-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
@@ -134,7 +134,7 @@ export function MultiSelectPopup({
     // rather than step out (conventions 3.9.16.1).
     whenHidden: () => "closes",
     // While shown, a press on an invoker of the popup (the Trigger included) moves no focus.
-    whileShown: listenInvokerPresses,
+    whileShown: listenListboxPresses,
   });
 
   const devRef = useElementCheck(

@@ -8,7 +8,7 @@ import type {
   ViewTransitionClass,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
-import { listenInvokerPresses } from "../internal/overlay/invokers.js";
+import { listenListboxPresses } from "../internal/overlay/label-click.js";
 import { useTwoStepMount } from "../internal/overlay/overlay-popup.js";
 import { useTransitionBoundary } from "../internal/transition-boundary.js";
 import { keepFocusOnPress } from "../internal/popup-boundary.js";
@@ -146,7 +146,7 @@ export function ComboboxPopup({
     whenHidden: () => "closes",
     // While shown, a press on a foreign invoker of the popup keeps focus in the input (design
     // 5.4).
-    whileShown: listenInvokerPresses,
+    whileShown: listenListboxPresses,
   });
 
   const devRef = useElementCheck(
