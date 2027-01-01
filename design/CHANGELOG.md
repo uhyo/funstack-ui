@@ -29021,6 +29021,7 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
   whose Combobox has no `name` from its reset.
 - **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
   (`field-form.md` 2.4.1) has rows for DateField and Select.
+
 ## 2027-01-02: a submit between the end of the pending and the settle effect (#369)
 
 Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the same in beta.30.
@@ -29048,11 +29049,14 @@ Combobox too. It needed code, and it is not done for Combobox.
 - **DateField and NumberField** tell the Form which hidden input has the entry of their text (`draftEntryOf`). With a `name`, an edit
   in them counts by the entries and by their text.
 - **The entries alone would lose text**: nothing sent, then `1/` typed meanwhile, has the same empty entry, and `1.50` has the one of
-  `1.5`. So the Form keeps the texts of the `submit` event and compares them at the settle. A text that the blur has formatted meanwhile
-  (`12.0`, now `12`) differs as well: with an edit, the form is kept.
+  `1.5`. So the Form keeps the texts of the `submit` event, and at the settle compares those of the inputs that the user has typed in since.
+  Where nobody typed, a text that the blur has formatted (`1234`, now `1,234`) is no edit (found by the reviewer: the form was kept).
+  Typed, taken back and then formatted, it differs, and the form is kept.
 - **Combobox stays as it was** (decided by the team lead): the entry of a search is the selection's, so the form would be reset
   and the search deleted.
 - **Repeats are as before** (3.6): after any typing in such an input the next submit is sent, also with the same data. As a repeat,
   the `-1.50` of a NumberField that saves itself at every key was not sent after `-1.5` (found by its row).
+- **Known, not changed here**: a NumberField without a `name` reports its own commit at the submission (Ctrl+S, `requestSubmit()`) as an
+  edit, so its form is kept with no typing since.
 - **The limit of a Combobox without a `name`** is stated in 11.1.1 and on its page (agreed with the architect).
 - **Tests**: `form-edited-reset.test.tsx`; the filter in a form in `combobox-post.browser.test.tsx`.

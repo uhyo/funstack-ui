@@ -614,7 +614,8 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   draft keeps its entry in step with its text (7.6).
 - **The visible input of a DateField or a NumberField** has no `name`, and counts by the entry of its hidden input: with a `name`
   on the control, text typed and taken back is no edit. The entry does not tell every text: `1.5` and `1.50` are one number, and
-  `1/` has the entry of an empty text. So the text itself must also be the one of the `submit` event. **A Combobox
+  `1/` has the entry of an empty text. So a text that the user has typed in since must also be the one of the `submit`
+  event. Without typing the entry alone counts: a blur that formats the sent text (`1234`, now `1,234`) is no edit. **A Combobox
   is not counted so**: a search has no entry and no sign of its own in the data, and a reset would delete it. Any typing in
   its Input keeps the form, also when it is taken back.
 - **What the app changed is no edit**: a hidden input that the save renders with a new value (a version, a token), a default

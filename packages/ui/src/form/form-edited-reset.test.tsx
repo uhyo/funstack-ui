@@ -728,7 +728,14 @@ describe("an edit in a control of the library", () => {
   // The visible input has no `name`; the entry of the hidden one follows its text (#366).
   const DRAFTS: Record<
     string,
-    { ui: (name?: string) => ReactNode; value: string; part: string; unread: string }
+    {
+      ui: (name?: string) => ReactNode;
+      value: string;
+      part: string;
+      unread: string;
+      /** A text that the blur writes in another way. */
+      loose?: [typed: string, formatted: string];
+    }
   > = {
     NumberField: {
       ui: (name) => (
@@ -739,6 +746,7 @@ describe("an edit in a control of the library", () => {
       value: "12",
       part: "3",
       unread: "x",
+      loose: ["1234", "1,234"],
     },
     ...(hasTemporal && {
       DateField: {
@@ -750,6 +758,7 @@ describe("an edit in a control of the library", () => {
         value: "1/2/2027",
         part: "{Backspace}8",
         unread: "1/",
+        loose: ["1/2/2027", "01/02/2027"] as [string, string],
       },
     }),
     "Combobox, a search": {
@@ -770,7 +779,7 @@ describe("an edit in a control of the library", () => {
       ),
     ),
   )("text typed meanwhile in a %s, %s, %s", (control, where, named) => {
-    const { ui, value, part, unread } = DRAFTS[control]!;
+    const { ui, value, part, unread, loose } = DRAFTS[control]!;
     const name = named === "with a name" ? "x" : undefined;
     const box = () => screen.getByLabelText<HTMLInputElement>("c");
     async function submitted(text: string) {
@@ -783,6 +792,7 @@ describe("an edit in a control of the library", () => {
           ) : (
             ui(name)
           )}
+          <input name="other" aria-label="other" />
           <Form.Submit>Save</Form.Submit>
         </Form.Root>,
       );
@@ -827,6 +837,38 @@ describe("an edit in a control of the library", () => {
         expect(box().value).toBe("1.50");
       },
     );
+
+    // Without a name, a NumberField reports its commit at the submission as an edit: it is kept.
+    const isFormatted = loose !== undefined && name !== undefined;
+    describe.runIf(isFormatted)("nothing typed, and the blur formats the text", () => {
+      const [typed, formatted] = loose ?? ["", ""];
+
+      it("reset", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        expect(box().value).toBe(formatted);
+        await settle();
+        expect(onReset).toHaveBeenCalledTimes(1);
+        expect(box().value).toBe("");
+      });
+
+      it("text typed in another field and taken back: reset", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        expect(box().value).toBe(formatted);
+        await user.keyboard("a{Backspace}");
+        await settle();
+        expect(onReset).toHaveBeenCalledTimes(1);
+      });
+
+      it("text typed in another field: it stays", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        await user.keyboard("a");
+        await settle();
+        expect(onReset).not.toHaveBeenCalled();
+      });
+    });
 
     it("taken back and submitted again: sent, as the Form cannot tell (3.6)", async () => {
       const { user, settle, action } = await submitted(value);
