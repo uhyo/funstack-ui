@@ -7,3 +7,7 @@
   React's rollback commit, when the refused value is still the shown one.
 - Rows that only look after `await` do not see a missing synchronous write of the hidden input: the layout
   effect repairs it. Read inside the event (`act` around `fireEvent` and the read).
+- A value that ends where it began tells the Field nothing: after a draft ends on the saved value, notify by hand
+  (`reverts` in both Roots).
+- A rollback has two ways in `use-step-commit.ts`: uncontrolled a `"dismiss"` step, controlled `dropFailed`. Run rows
+  about a rejection in both modes.

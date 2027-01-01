@@ -123,6 +123,57 @@ describe.each([
     expect(input().value).toBe("13");
     expect(hidden().value).toBe("13");
   });
+
+  it("details.reject() of a submission's number: back to the saved one, unless the user typed on", async () => {
+    let gate = deferred();
+    const commit = vi.fn<Commit>(async (_next, details) => {
+      await gate.promise;
+      details.reject();
+      return false;
+    });
+    render(<Harness isControlled={isControlled} commit={commit} />);
+    typeText("12");
+    await submitted();
+    await act(async () => gate.resolve());
+    await flushMicrotasks(3);
+    expect(input().value).toBe("5");
+    expect(hidden().value).toBe("5");
+    gate = deferred();
+    typeText("12");
+    await submitted();
+    typeText("123");
+    await act(async () => gate.resolve());
+    await flushMicrotasks(3);
+    expect(input().value).toBe("123");
+    expect(hidden().value).toBe("123");
+  });
+
+  it.each(["in the event", "after an await"])(
+    "after details.reject() %s the next submission posts the saved number",
+    async (when) => {
+      const commit = vi.fn<Commit>((_next, details) => {
+        if (when === "in the event") return (details.reject(), false);
+        return Promise.resolve().then(() => (details.reject(), false));
+      });
+      const heard: unknown[] = [];
+      render(
+        <Harness
+          isControlled={isControlled}
+          commit={commit}
+          valueChangeAction={(next) => void heard.push(next)}
+        />,
+      );
+      typeText("12");
+      expect(await submitted()).toBe("12");
+      await flushMicrotasks(3);
+      expect(input().value).toBe("5");
+      expect(hidden().value).toBe("5");
+      expect(root()).not.toHaveAttribute("data-unsaved");
+      expect(await submitted()).toBe("5");
+      expect(asked(commit)).toEqual([12]);
+      expect(heard).toEqual(isControlled ? [12] : [12, 5]);
+    },
+  );
 });
 
 describe("NumberField: the form posts what the field shows, or is refused", () => {
@@ -247,30 +298,6 @@ describe("NumberField: the form posts what the field shows, or is refused", () =
     expect(commit).toHaveBeenCalledTimes(2);
   });
 
-  it("details.reject() of a submission's number: back to the saved one, unless the user typed on", async () => {
-    let gate = deferred();
-    const commit = vi.fn<Commit>(async (_next, details) => {
-      await gate.promise;
-      details.reject();
-      return false;
-    });
-    render(<Harness commit={commit} />);
-    typeText("12");
-    await submitted();
-    await act(async () => gate.resolve());
-    await flushMicrotasks(3);
-    expect(input().value).toBe("5");
-    expect(hidden().value).toBe("5");
-    gate = deferred();
-    typeText("12");
-    await submitted();
-    typeText("123");
-    await act(async () => gate.resolve());
-    await flushMicrotasks(3);
-    expect(input().value).toBe("123");
-    expect(hidden().value).toBe("123");
-  });
-
   it("a parent that does not adopt the number is not asked again by the blur", async () => {
     const commit = vi.fn<Commit>(() => false);
     render(<Harness isControlled commit={commit} />);
@@ -332,6 +359,56 @@ describe("NumberField: the form posts what the field shows, or is refused", () =
     await act(async () => form().requestSubmit());
     await flushMicrotasks(3);
     expect(onSubmit).toHaveBeenCalledWith("12");
+  });
+
+  it("a parent that takes every step and refuses a submission's one: the saved number is back", async () => {
+    render(
+      <form data-testid="form">
+        <NumberField.Root
+          name="n"
+          locale="en-US"
+          value={5}
+          valueChangeAction={(_next, details) => details.reject()}
+        >
+          <NumberField.Input data-testid="input" aria-label="N" />
+        </NumberField.Root>
+      </form>,
+    );
+    typeText("12");
+    await submitted();
+    await flushMicrotasks(3);
+    expect(input().value).toBe("5");
+    expect(await submitted()).toBe("5");
+  });
+
+  // Otherwise the blur of a press on Send removes it, the button moves and the click is lost.
+  it.each([
+    ["abc", "Escape"],
+    ["abc", "Enter"],
+    ["abc", "ArrowUp"],
+    ["1", "Escape"],
+    ["3", "Escape"],
+  ])("inside a Field: the error of a refused %s goes with the text at %s", async (text, name) => {
+    render(
+      <Form.Root data-testid="form" autoReset={false}>
+        <Field.Root name="n" validate={(value) => (value === "3" ? "Not 3" : null)}>
+          <NumberField.Root locale="en-US" defaultValue={6} min={2} max={6}>
+            <NumberField.Input data-testid="input" aria-label="N" />
+          </NumberField.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await flushMicrotasks();
+    typeText(text);
+    await act(async () => form().requestSubmit());
+    await flushMicrotasks(3);
+    expect(screen.getByTestId("error")).toBeInTheDocument();
+    key(name);
+    await flushMicrotasks();
+    expect(input().value).toBe("6");
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(input()).toHaveAttribute("aria-invalid", "false");
   });
 
   describe("text typed before hydration, on a server that writes another locale", () => {

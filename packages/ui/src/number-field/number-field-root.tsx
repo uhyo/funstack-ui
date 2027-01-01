@@ -553,6 +553,17 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     [ownMessage],
   );
 
+  /** Counts the drafts that ended on the saved number: the Field hears of no change of the value. */
+  const [reverts, setReverts] = useState(0);
+  const revertDraft = useCallback(
+    (next: number | null) => {
+      clearDraft();
+      syncHidden(next);
+      setReverts((n) => n + 1);
+    },
+    [clearDraft, syncHidden],
+  );
+
   // The step and commit core (design 2.4), shared with Slider.
   const {
     shown,
@@ -636,6 +647,12 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     },
     // `keepRefused` is declared below; this runs at a settle, long after the render.
     onKeptDraft: (next, source, message) => keepRefused(next, source, message),
+    // A submission left its text in the field. Not one that was edited since.
+    onDropped: (saved) => {
+      if (typingRef.current?.isCommitted !== true) return;
+      commitWithAction(clearDraft);
+      syncHidden(saved);
+    },
   });
 
   const text = draft ?? formatter.format(shown);
@@ -664,6 +681,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   // for the value (the hidden input is written by script): tell it at the commit (design 7.2).
   // A kept draft writes the hidden input with no committed value either (conventions 3.3.1).
   useFieldValueChange(kept ?? optimistic, takeEdit);
+  useFieldValueChange(reverts);
 
   const latest = useLatest({
     formatter,
@@ -715,10 +733,10 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       const owed = owesDismiss.current;
       owesDismiss.current = false;
       if (stepped) return;
-      syncHidden(shownRef.current);
+      revertDraft(shownRef.current);
       if (owed) notifyDismiss();
     },
-    [notifyDismiss, shownRef, syncHidden],
+    [notifyDismiss, revertDraft, shownRef],
   );
 
   /** A one-step gesture: a key press, a wheel event, a click activation. */
@@ -831,8 +849,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       }
       // Unparsable: revert to the committed value's text, no dispatch, no error.
       if (off || ro || parsed === undefined || isShown || (isCommitted && !byKey)) {
-        clearDraft();
-        syncHidden(shownRef.current);
+        revertDraft(shownRef.current);
         return;
       }
       if (isRefused) return;
@@ -868,7 +885,6 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     },
     [
       adviseUnseen,
-      clearDraft,
       commit,
       showCommitError,
       keepInvalid,
@@ -877,6 +893,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       nextValidity,
       openGesture,
       readDraft,
+      revertDraft,
       shownRef,
       step,
       syncHidden,
@@ -967,10 +984,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
         if (open === latest.current.formatter.format(shownRef.current)) return;
         const { isCommitted = false, value } = typingRef.current ?? {};
         if (isCommitted && Object.is(value, shownRef.current)) return;
-        if (!endKept()) {
-          clearDraft();
-          syncHidden(shownRef.current);
-        }
+        if (!endKept()) revertDraft(shownRef.current);
         consumeEscape(event);
         return;
       }
@@ -980,7 +994,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       event.preventDefault();
       oneStep(compute, "keyboard", event);
     },
-    [clearDraft, commitDraft, endKept, latest, oneStep, shownRef, syncHidden],
+    [commitDraft, endKept, latest, oneStep, revertDraft, shownRef],
   );
 
   const wheel = useCallback(

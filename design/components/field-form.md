@@ -1905,6 +1905,13 @@ is not yet its value while the user types (a draft, conventions 3.3.1), with or 
   complete (DateField: a two-digit year), an uncommitted draft does not: for the form it is a
   text that cannot be read. A text that is a value already is posted as it stands, also when the user is on the way to
   another one (`2026/9/1` before `2026/9/15`); only what would need a guess is held back.
+- **One exception to "what the field shows"**: the form posts the value that the field will write at the blur. In a
+  NumberField, a number with more fraction digits than its format allows is posted rounded (`1.239` posts 1.24), which
+  the user sees at the blur.
+- **A draft that ends on the saved value** (Escape; in a NumberField also Enter, the blur or a step) tells the
+  Field, although the value has not changed: the error of the refused text goes with the text.
+- **After `details.reject()`** the field shows the saved value, also when the submission made the commit
+  and the focus is in the field, controlled or not. A text edited since stays.
 - **Text typed before hydration** is read by the format the user saw: the control renders the
   locale it formatted with, and reads text found at mount with the locale in the DOM. Without one the text is not read: an unsaved draft in a DateField, the saved number
   again in a NumberField.

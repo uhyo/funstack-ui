@@ -28792,3 +28792,13 @@ field-form.md 7.6, decided with DateField (#356); the code that both share is `i
 ## 2027-01-01: DateField, a limit written down (#356)
 
 Changed: `components/date-field.md` 9. A saved date of a year before 1000 cannot be edited without a `min` in such a year. No change of behaviour.
+
+## 2027-01-01: two fixes to a submission while the user types (#362)
+
+Changed: `components/field-form.md` 7.6. Both found by rev-329d-2.
+
+- **An error outlived its text**, in NumberField and DateField: a text refused by a submission, then Escape. The value had not
+  changed, so the Field was not told; the blur of a press on Send then removed the error, the button moved and the click was lost.
+- **A controlled NumberField kept a number refused with `details.reject()`** when a submission had made the commit, and the next
+  submission posted it without asking the action. There is no `"dismiss"` step in that mode: the step core has `onDropped`.
+- **Rounding** is now stated as the exception it is (arch-329). Refusing `1.239` would be a false message.

@@ -467,6 +467,17 @@ export function DateFieldRoot({
     setDraft(null);
   }, [markUnsaved, setKeptDraft, setTypingDay, showRefusal]);
 
+  /** Counts the drafts that ended on the saved day: the Field hears of no change of the value. */
+  const [reverts, setReverts] = useState(0);
+  const revertDraft = useCallback(
+    (day: string | null) => {
+      clearDraft();
+      syncHidden(day);
+      setReverts((n) => n + 1);
+    },
+    [clearDraft, syncHidden],
+  );
+
   /** The text stays as it is, and its day is requested. */
   const leave = useCallback(
     (day: string | null) => {
@@ -624,8 +635,7 @@ export function DateFieldRoot({
         (isCommitted && !byKey) ||
         (draftLocale.current === null && open === toText(shown))
       ) {
-        clearDraft();
-        syncHidden(shown);
+        revertDraft(shown);
         return;
       }
       const finish = (day: string | null) => {
@@ -639,7 +649,11 @@ export function DateFieldRoot({
       const isLost = keptRef.current?.kind === "unread" && keptRef.current.isLost === true;
       const next = refused !== null ? refused.value : isLost ? undefined : read(open);
       if (next === shown) {
-        finish(shown);
+        if (!stays) {
+          revertDraft(shown);
+          return;
+        }
+        leave(shown);
         syncHidden(shown);
         return;
       }
@@ -674,6 +688,7 @@ export function DateFieldRoot({
       nextValidity,
       read,
       rendersState,
+      revertDraft,
       save,
       say,
       showCommitError,
@@ -719,6 +734,7 @@ export function DateFieldRoot({
   useFieldValueChange(
     kept?.kind === "unread" ? `unread ${formatPattern(locale, format)}` : (kept ?? optimistic),
   );
+  useFieldValueChange(reverts);
 
   // The refusal message lives only while the control is unsaved (conventions 2.4.2, "The message").
   useLayoutEffect(() => {
@@ -747,11 +763,10 @@ export function DateFieldRoot({
       if (open === null || open === toText(shown)) return;
       const { isCommitted = false, value } = typingRef.current ?? {};
       if (isCommitted && value === shown) return;
-      clearDraft();
-      syncHidden(shown);
+      revertDraft(shown);
       consumeEscape(event);
     },
-    [clearDraft, commitDraft, latest, syncHidden],
+    [commitDraft, latest, revertDraft],
   );
 
   // --- Text typed before hydration, form reset (design 8) ---------------------------------------

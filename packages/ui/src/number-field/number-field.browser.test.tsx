@@ -777,6 +777,39 @@ describe("NumberField (browser)", () => {
     await vi.waitFor(() => expect(sent).toEqual(["12"]));
   });
 
+  it.each(["{Escape}", "{Enter}", "{ArrowUp}"])(
+    "a refused text that ends with %s takes its error along, so one click on Send is enough",
+    async (ending) => {
+      const sent: unknown[] = [];
+      render(
+        <Form.Root
+          autoReset={false}
+          data-testid="form"
+          action={(data) => void sent.push(data.get("n"))}
+        >
+          <Field.Root name="n">
+            <Fixture defaultValue={7} max={7} />
+            <div>
+              <Field.Error data-testid="error" />
+            </div>
+          </Field.Root>
+          <button>Send</button>
+        </Form.Root>,
+      );
+      await focusInput();
+      input().select();
+      await userEvent.keyboard("x");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+      await vi.waitFor(() => expect(screen.getByTestId("error")).toBeVisible());
+      await userEvent.keyboard(ending);
+      await vi.waitFor(() => expect(screen.queryByTestId("error")).toBeNull());
+      // Enter has submitted already.
+      sent.length = 0;
+      await user.click(screen.getByText("Send"));
+      await vi.waitFor(() => expect(sent).toEqual(["7"]));
+    },
+  );
+
   it("text typed before hydration is adopted once with platform", async () => {
     const onCommit = vi.fn<Fn>();
     function App() {
