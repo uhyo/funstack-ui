@@ -213,38 +213,18 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
     </>
   )}
 </ExclusiveActions>`}</CodeBlock>
-      <h4 id="confirm">Ask for a confirmation</h4>
+      <h4 id="confirm">An action that waits for a confirmation</h4>
       <p>
-        Ask before the action, and not inside it. Make the button the Trigger of an{" "}
-        <a href="/components/alert-dialog">AlertDialog</a>, and give the work to{" "}
-        <code>AlertDialog.Action</code>. One <code>ExclusiveActions</code> around everything is then
-        enough:
-      </p>
-      <CodeBlock>{`<ExclusiveActions>
-  <Button action={() => archive(id)}>Archive</Button>
-  <AlertDialog.Root>
-    <AlertDialog.Trigger>Delete…</AlertDialog.Trigger>
-    <AlertDialog.Popup>
-      <AlertDialog.Title>Delete the record?</AlertDialog.Title>
-      <AlertDialog.Description>This cannot be undone.</AlertDialog.Description>
-      <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
-      <AlertDialog.Action action={() => deleteRecord(id)}>Delete</AlertDialog.Action>
-    </AlertDialog.Popup>
-  </AlertDialog.Root>
-</ExclusiveActions>`}</CodeBlock>
-      <p>
-        The user can open the dialog while Archive runs, but its Delete button is disabled until
-        Archive has finished.
-      </p>
-      <h4 id="confirm-in-action">An action that must ask in the middle</h4>
-      <p>
-        Some actions know only after a request whether they must ask. Such an action opens the
-        dialog itself and waits for the answer.
+        Usually no action has to wait. Let the button only open an{" "}
+        <a href="/components/alert-dialog">AlertDialog</a>, and pass the work as the{" "}
+        <code>action</code> of <code>AlertDialog.Action</code>, as in <a href="#anatomy">Anatomy</a>
+        .
       </p>
       <p>
-        Put an <code>ExclusiveActions</code> of its own around that dialog. Otherwise the running
-        action disables the confirm button that it waits for: Cancel works, and Confirm does
-        nothing. In development, a press on that button logs a message.
+        If an action opens a confirm dialog and waits for the answer, put an{" "}
+        <code>ExclusiveActions</code> of its own around that dialog. Otherwise the running action
+        disables the confirm button that it waits for: Cancel works, and Confirm does nothing. In
+        development, a press on that button logs a message.
       </p>
       <Example file="ExclusiveActionsConfirm.tsx" css="dialog.css">
         <ExclusiveActionsConfirm />
