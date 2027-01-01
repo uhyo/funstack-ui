@@ -12,6 +12,7 @@ import {
   ErrorWatch,
   expectReported,
   flushMicrotasks,
+  flushTasks,
   silenceErrors,
 } from "../../__tests__/helpers.js";
 import type { Deferred, ErrorProbe } from "../../__tests__/helpers.js";
@@ -67,7 +68,6 @@ const Save = ({ work }: { work: Deferred<void> }) => (
     Save
   </Button>
 );
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const save = () => act(() => screen.getByTestId("save").click());
 
 beforeEach(() => {
@@ -219,34 +219,56 @@ describe("the action of a turn", () => {
   });
 });
 
+// Each call settles when the row says so, and a whole task passes before the row looks: no timer of
+// an action races one of the row, which a slow machine lost.
 describe("an act made at the moment of the settle", () => {
-  it.each([0, 1, 2, 3, 4, 5, 6, 8, 10])(
-    "%i microtasks after it: the calls never overlap, and the newest is the last",
-    async (ticks) => {
-      let running = 0;
-      const nexts: string[] = [];
-      const overlaps: string[] = [];
-      const first = deferred();
-      const action = async (next: string) => {
-        nexts.push(next);
-        if (++running > 1) overlaps.push(next);
-        await (next === "b" ? first.promise : sleep(5));
-        running--;
-      };
-      render(<Owner action={action} />);
-      act(() => dispatch("b"));
-      act(() => dispatch("c"));
-      await act(async () => {
-        first.resolve();
-        for (let i = 0; i < ticks; i++) await Promise.resolve();
-        dispatch("d");
-        await sleep(40);
-      });
-      expect(overlaps).toEqual([]);
-      expect(nexts.filter((next) => next !== "c")).toEqual(["b", "d"]);
-      expect(shown()).toBe("d|d|false");
-    },
-  );
+  describe.each(["an act waits", "nothing waits"])("%s", (before) => {
+    it.each([0, 1, 2, 3, 4, 5, 6, 8, 10])(
+      "%i microtasks after it: the calls never overlap, and the newest is the last",
+      async (ticks) => {
+        const works: Record<string, Deferred<void>> = {
+          b: deferred(),
+          c: deferred(),
+          d: deferred(),
+        };
+        const nexts: string[] = [];
+        const running = new Set<string>();
+        const overlaps: string[] = [];
+        const action = async (next: string) => {
+          nexts.push(next);
+          if (running.size > 0) overlaps.push(next);
+          running.add(next);
+          await works[next]!.promise;
+          running.delete(next);
+        };
+        render(<Owner action={action} />);
+        act(() => dispatch("b"));
+        if (before === "an act waits") act(() => dispatch("c"));
+        await act(async () => {
+          works.b!.resolve();
+          for (let i = 0; i < ticks; i++) await Promise.resolve();
+          dispatch("d");
+        });
+        await flushTasks();
+        // "d" has replaced "c", or waits for it when "c" had got its turn already.
+        const replaced = !nexts.includes("c");
+        if (before === "nothing waits" || ticks === 0) expect(replaced).toBe(true);
+        else if (ticks === 10) expect(replaced).toBe(false);
+        if (!replaced) {
+          expect(nexts).toEqual(["b", "c"]);
+          works.c!.resolve();
+          await flushTasks();
+        }
+        expect(nexts).toEqual(replaced ? ["b", "d"] : ["b", "c", "d"]);
+        expect([...running]).toEqual(["d"]);
+        works.d!.resolve();
+        await flushTasks();
+        expect(overlaps).toEqual([]);
+        expect(shown()).toBe("d|d|false");
+        expect(isActionPending()).toBe(false);
+      },
+    );
+  });
 });
 
 describe("an owner that leaves gets its call all the same, once", () => {

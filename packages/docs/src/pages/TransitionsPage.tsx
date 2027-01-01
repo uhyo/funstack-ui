@@ -141,6 +141,13 @@ export function TransitionsPage() {
           is not visible on a part that did not change.
         </li>
       </ul>
+      <p>
+        <strong>A map can also play again when another action ends.</strong> While an action is
+        pending, React also gives a type to the changes that come after it. For example, a dialog
+        opens and closes during a save. Its close then has the classes of both types, and the map
+        can start one more view transition when the save ends. A string does not start this second
+        one.
+      </p>
       <h4 id="controlled">A change that you make yourself</h4>
       <p>
         A string does not animate an update from your own code, such as a shortcut that opens a
