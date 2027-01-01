@@ -3,7 +3,7 @@
 import { screen } from "@testing-library/react";
 import { use } from "react";
 import type { ReactNode } from "react";
-import { expect } from "vitest";
+import { describe, expect } from "vitest";
 import {
   createOverlayHarness,
   describeOverlayOpenState,
@@ -39,7 +39,7 @@ const Harness = createOverlayHarness<DatePickerOpenChangeDetails, HarnessProps>(
   ),
 );
 
-if (hasTemporal) {
+describe.runIf(hasTemporal)("DatePicker", () => {
   describeOverlayOpenState<DatePickerOpenChangeDetails>({
     ...popoverLikeDriver(),
     name: "DatePicker",
@@ -66,4 +66,4 @@ if (hasTemporal) {
       useIntents: () => use(DatePickerContext)!.popover,
     },
   });
-}
+});

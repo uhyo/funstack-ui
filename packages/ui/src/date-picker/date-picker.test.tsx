@@ -250,6 +250,29 @@ describe.runIf(hasTemporal)("DatePicker", () => {
     });
   });
 
+  it("keepMounted: opens again at the month that the user last looked at", async () => {
+    render(
+      <DatePicker.Root locale="en-US" defaultValue={DAY}>
+        <DatePicker.Input aria-label="Due" />
+        <DatePicker.Trigger data-testid="trigger">Open</DatePicker.Trigger>
+        <DatePicker.Popup keepMounted aria-label="Due" data-testid="popup">
+          <DatePicker.Calendar>
+            <Calendar.Heading data-testid="heading" />
+            <Calendar.Next data-testid="next">n</Calendar.Next>
+            <Calendar.Grid />
+          </DatePicker.Calendar>
+        </DatePicker.Popup>
+      </DatePicker.Root>,
+    );
+    await open();
+    await act(async () => screen.getByTestId("next").click());
+    await flushTasks(3);
+    await open();
+    expect(isOpen()).toBe(false);
+    await open();
+    expect(screen.getByTestId("heading")).toHaveTextContent("February 2027");
+  });
+
   describe("a pick", () => {
     it("is the Root's request; the popup closes at once, as a fact, and the save goes on", async () => {
       const save = deferred();

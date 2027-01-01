@@ -1904,7 +1904,7 @@ describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", 
   it("every part with `disabled` has a row or a recorded exemption", () => {
     const rowParts = new Set(UNAVAILABLE_ROWS.map((row) => row.part));
     for (const [part, entry] of Object.entries(UNAVAILABLE_PARTS)) {
-      if (!hasTemporal && part.startsWith("Calendar.")) continue;
+      if (!hasTemporal && /^(Calendar|DatePicker)\./.test(part)) continue;
       if (entry === "row") expect.soft(rowParts.has(part as DisabledPart), part).toBe(true);
     }
   });
