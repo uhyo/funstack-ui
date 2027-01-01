@@ -6,10 +6,11 @@ import { use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { mouse } from "../__tests__/browser-commands.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mouse, touch } from "../__tests__/browser-commands.js";
 import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
+import { browserName } from "../__tests__/engine.js";
 import { Calendar } from "../calendar/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
@@ -83,6 +84,11 @@ async function press(element: Element): Promise<void> {
   await mouse.move(x, y);
   await mouse.down(x, y);
   await mouse.up(x, y);
+}
+async function tap(element: Element): Promise<void> {
+  const box = element.getBoundingClientRect();
+  await touch.start(box.left + box.width / 2, box.top + box.height / 2);
+  await touch.end();
 }
 async function write(text: string): Promise<void> {
   await user.click(input());
@@ -181,6 +187,40 @@ describe("DatePicker in an engine", () => {
       await closed();
       await expect.poll(() => input().value).toBe("01/10/2027");
       await expect.poll(() => q("error")).toBeNull();
+    });
+  });
+
+  describe.runIf(browserName === "chromium")("by touch", () => {
+    afterEach(() => touch.releaseHeld());
+
+    it("a tap opens, a tap picks: closed before the save ends, and one request", async () => {
+      const action = vi.fn((_next: Temporal.PlainDate | null) => sleep(SAVE));
+      await mount(<Picker valueChangeAction={action} />);
+      await tap(q("trigger"));
+      await opened();
+      await expect.poll(at).toBe(JAN10);
+      await tap(dayAt(JAN11));
+      await closed();
+      expect(q("root")).toHaveAttribute("data-pending");
+      expect(input().value).toBe("01/11/2027");
+      expect(at()).toBe("trigger");
+      await sleep(SAVE + 200);
+      expect(isOpen()).toBe(false);
+      expect(action.mock.calls.map(([next]) => `${next}`)).toEqual(["2027-01-11"]);
+    });
+
+    it("a tap with a typed draft saves it once and opens on it; a tap outside closes", async () => {
+      const action = vi.fn((_next: Temporal.PlainDate | null) => sleep(SAVE));
+      await mount(<Picker valueChangeAction={action} />);
+      await write("2/15/27");
+      await tap(q("trigger"));
+      await opened();
+      await expect.poll(at).toBe("Monday, February 15, 2027");
+      await touch.start(window.innerWidth - 5, window.innerHeight - 5);
+      await touch.end();
+      await closed();
+      await sleep(SAVE);
+      expect(action.mock.calls.map(([next]) => `${next}`)).toEqual(["2027-02-15"]);
     });
   });
 

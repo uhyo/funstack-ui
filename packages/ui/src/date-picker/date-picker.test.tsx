@@ -571,6 +571,27 @@ describe.runIf(hasTemporal)("DatePicker", () => {
     ]);
   });
 
+  it("a form reset while a save runs: the calendar goes to the month of the day, from the one the user looked at", async () => {
+    const save = deferred();
+    let calls = 0;
+    render(
+      <form data-testid="form">
+        <Picker closeOnPick={false} action={() => (calls++ === 0 ? save.promise : undefined)} />
+      </form>,
+    );
+    typeText("3/15/2027");
+    await open();
+    expect(screen.getByTestId("heading")).toHaveTextContent("March 2027");
+    await act(async () => screen.getByTestId("next").click());
+    await flushTasks(3);
+    expect(screen.getByTestId("heading")).toHaveTextContent("April 2027");
+    await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+    await act(async () => save.resolve());
+    await flushTasks(5);
+    expect(field().value).toBe("01/10/2027");
+    expect(screen.getByTestId("heading")).toHaveTextContent("January 2027");
+  });
+
   it("a form reset puts the day back, in the field and in the open calendar: one request", async () => {
     const log: EventLogEntry[] = [];
     render(

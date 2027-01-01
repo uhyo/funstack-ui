@@ -486,7 +486,9 @@ export function useCalendarRoot(props: CalendarRootProps, part: string, owner?: 
   );
   useFormReset(formElement, (event) => {
     if (owner !== undefined) {
-      // The owner resets the value; a month that the user went to during a save does not stay.
+      // The owner resets the value. During a save the day that comes back can be the one the month has
+      // followed already; without one, a day that changes is followed anyway.
+      if (pending) followed.current = undefined;
       userMoved.current = false;
       return;
     }
