@@ -209,6 +209,55 @@ describe("what counts as a result", () => {
   });
 });
 
+describe("a returned object of another shape", () => {
+  const wrong: [string, unknown][] = [
+    ["error: an object", { data: null, error: { message: "db" } }],
+    ["error: false", { error: false }],
+    ["error: 0", { error: 0 }],
+    ["error: 500", { error: 500 }],
+    ["error: mixed strings", { error: ["a", { message: "b" }] }],
+    ["errors: an object in an entry", { errors: { title: { message: "db" } } }],
+    ["errors: a list", { errors: [{ path: "title", message: "db" }] }],
+    ["errors: a string", { errors: "nope" }],
+  ];
+  it.each(wrong)("%s: ignored as before, with one message", async (_, value) => {
+    const spy = silenceErrors();
+    render(<SaveForm action={async () => value} />);
+    const user = setupUser();
+    for (const text of ["one", "two"]) {
+      await user.type(title(), text);
+      await user.click(save());
+      await flushTasks(2);
+      expect([fieldError(), formError(), title().value]).toEqual([null, null, ""]);
+    }
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy.mock.calls[0]![0]).toContain("Form.Root: the action returned");
+  });
+
+  it.each<[string, unknown]>([
+    ["errors: null", { errors: null }],
+    ["error: null", { data: {}, error: null }],
+    ["an entry that is null", { errors: { title: null } }],
+  ])("%s: no error, and no message", async (_, value) => {
+    const spy = silenceErrors();
+    render(<SaveForm action={async () => value} />);
+    await setupUser().type(title(), "one{Enter}");
+    await flushTasks(2);
+    expect([fieldError(), formError(), title().value]).toEqual([null, null, ""]);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("what is right next to it is shown", async () => {
+    silenceErrors();
+    render(
+      <SaveForm action={async () => ({ errors: { title: "Taken", x: 1 }, error: { code: 1 } })} />,
+    );
+    await setupUser().type(title(), "one{Enter}");
+    await flushTasks(2);
+    expect([fieldError(), formError(), title().value]).toEqual(["Taken", null, "one"]);
+  });
+});
+
 describe("with an `errors` or `error` prop the result is the parent's", () => {
   it.each<[string, Pick<FormRootProps, "errors" | "error">]>([
     ["errors", { errors: undefined }],

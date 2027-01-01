@@ -533,7 +533,8 @@ When a submission is over depends on whose the result is, and on nothing else:
 also while it is `undefined`, so `errors={undefined}` written out counts as having the prop: that is
 what it is on the first render. An action that returns **neither a promise nor a result** ends with the
 transition too, without the props as well: it may be a `useActionState` dispatch, whose work the
-Form cannot see.
+Form cannot see. An `async` action that calls a dispatch and does not await it resolves at once, and is over:
+pass the dispatch itself, or the props.
 
 This is the pair every state in the library has (conventions 3): a result the Form holds is
 uncontrolled and is written when the action has resolved; a result in props is controlled, and
@@ -560,6 +561,9 @@ export interface FormActionResult {
 
 - Read when the promise has settled: a non-null object with an own `errors` or `error` key. Any
   other value is a success with no result (an action may return what its own caller needs).
+- `action` returns `unknown`, so the object can be the app's own, with another meaning of the two names
+  (`{ data, error: { message } }`). A part that is not a `FieldErrorValue`, or an `errors` that is not an
+  object of them, is left out, development logs one message per Form, and the rest is shown. `null` is no error.
 - The Form keeps it as state and gives it to the Fields and `Form.Error` exactly as the props
   would (3.3, 3.4, 3.7). The newest submission's result replaces it; a success clears it; a throw
   or a rejection leaves it as it was (3.6). It is gone with the Form: the rule of 3.6.1 for a Form
@@ -635,7 +639,11 @@ the plain call fires the same `reset` event every native-input component and eve
 listens to (conventions 3.8), in the same task as the settle commit. A reset after success is
 what React does by default and what a "create" form expects; a "save settings" form whose values
 should persist passes `autoReset={false}`, and a settings form whose defaults come from the
-server gets the new defaults applied before the reset anyway (React's `defaultValue` rule).
+server gets the new defaults applied before the reset (React's `defaultValue` rule), **if they are on
+screen at the settle**. They are not while another action is pending and the defaults were set in a
+transition (`startTransition` after the `await`, a refreshed Server Component) and the Form owns its
+result: the reset then goes back to the old defaults until React shows the new ones. Such a form passes
+`autoReset={false}`.
 
 ### 3.3 `errors`
 

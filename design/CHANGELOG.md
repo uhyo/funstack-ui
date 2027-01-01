@@ -28242,3 +28242,16 @@ From arch-329's check. Changed: `components/field-form.md` 3.2.
 
 Changed: `components/field-form.md` 3.2, text only. A part of the portalled plain form that mounts only while React's status is idle and the
 Form still pending has seen no other status object, and shows the Form's pending until that ends (arch-329, read from the code, no row).
+
+## 2027-01-01: #345, findings of the review
+
+Changed: `components/field-form.md` 3.2.
+
+- **A returned object of another shape threw in the render** (`{ data, error: { message } }`: "value.filter is not a function"). Its parts are
+  checked now: what is no message is left out, with one development message. Left out, not shown in some form: the library cannot know what
+  the value means, and before #345 it was ignored too.
+- **Costs that only show while another action is pending**, for a Form that owns its result: new defaults set in a transition are not on
+  screen at the reset, so the field shows the old value until React shows them (reproduced in Chromium); an `async` action that only
+  calls a `useActionState` dispatch is over at once; an `errors` prop that is spread in only when there are errors makes the Form the
+  owner of the success before it. Documented.
+- Rows: `form-returned-result.test.tsx`, "a returned object of another shape".

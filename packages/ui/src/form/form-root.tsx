@@ -86,7 +86,8 @@ export interface FormRootProps extends Omit<
    * first is pending (`whilePending`).
    *
    * It may return, or resolve to, a `FormActionResult` (`{ errors, error }`): the form shows it, and
-   * the submission is over when the promise has settled. Any other value is ignored. Not together
+   * the submission is over when the promise has settled. Any other value is ignored, also
+   * an `error` that is not a string or a list of strings. Not together
    * with the `errors` or `error` prop, and not for a submission made before hydration: for that, use
    * `useActionState` and the props.
    *
@@ -231,6 +232,34 @@ function hasFieldErrors(errors: FormErrors | undefined): boolean {
 function returnedResult(value: unknown): FormActionResult | null {
   if (typeof value !== "object" || value === null) return null;
   return Object.hasOwn(value, "errors") || Object.hasOwn(value, "error") ? value : null;
+}
+
+/**
+ * The parts of a returned result that are errors. The object can be the app's own, with an `error`
+ * that means something else (`{ data, error: { message } }`), and `action` is typed `unknown`: such a
+ * part is left out, and `wrong` gets its name.
+ */
+function checkedResult(
+  { errors, error }: FormActionResult,
+  wrong: (name: string) => void,
+): FormActionResult {
+  const isError = (value: unknown, name: string): boolean => {
+    const list: readonly unknown[] = Array.isArray(value) ? value : [value ?? ""];
+    const valid = list.every((message) => typeof message === "string");
+    if (!valid) wrong(name);
+    return valid;
+  };
+  const given: unknown = errors ?? {};
+  const isMap = typeof given === "object" && !Array.isArray(given);
+  if (!isMap) wrong("errors");
+  return {
+    errors: Object.fromEntries(
+      Object.entries(isMap ? (given as FormErrors) : {}).filter(([name, value]) =>
+        isError(value, `errors.${name}`),
+      ),
+    ),
+    error: isError(error, "error") ? error : undefined,
+  };
 }
 
 /** By identity; two `errors` without an entry are the same. */
@@ -574,10 +603,21 @@ export function FormRoot(props: FormRootProps) {
     // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
     const takesTurns = whilePending === "ignore";
     const waits = takesTurns && turns.taken();
+    const warnWrong = (name: string): void => {
+      if (!isDev || warnedReturned.current) return;
+      warnedReturned.current = true;
+      console.error(
+        `Form.Root: the action returned an object whose \`${name}\` is not a message, so it is ` +
+          "ignored. `error` is a string or a list of strings, and `errors` has one for each field " +
+          "name. To show a failure, return its message.",
+      );
+    };
     /** Shows the Form's own result, unless a newer submission has begun. */
     const show = (result: FormActionResult | null): true => {
       release(id);
-      if (submission.current === current) commitWithAction(() => setReturned(result));
+      if (submission.current !== current) return true;
+      const checked = result === null ? null : checkedResult(result, warnWrong);
+      commitWithAction(() => setReturned(checked));
       return true;
     };
     /** The end of a run whose action returned its result; `null`: it did not, or the props have it. */
