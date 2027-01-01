@@ -28242,3 +28242,11 @@ Additions to the rule:
 - **Corrects "where the group goes"**: what decides is the mode, not controlled or uncontrolled
   (rev-329-2). In JS-free mode the content is always mounted; in library mode it unmounts.
 - `onOpenChange` is gone (#355); nothing in the group used it.
+
+## 2027-01-01: `ExclusiveActions`, the confirm recipe in full (#357, review)
+
+- The dialog that an action awaits must be opened by optimistic state: a `useState` update belongs to
+  the action's transition, so the dialog never opens. The page has it as a live example, and the browser
+  tests run the same code (Confirm and Cancel, twice each, also beside another pending save).
+- **Known limit** of the development message: a dialog in a shadow root is not found by
+  `document.querySelectorAll`, so one that was open at the start gets the advice too. Left as it is.

@@ -3,6 +3,7 @@ import { Example } from "../components/Example.js";
 import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
+import { ExclusiveActionsConfirm } from "../examples/ExclusiveActionsConfirm.js";
 import { ExclusiveActionsReview } from "../examples/ExclusiveActionsReview.js";
 
 export function ExclusiveActionsPage() {
@@ -206,7 +207,7 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
       <CodeBlock>{`<ExclusiveActions>
   {({ pending }) => (
     <>
-      <Select.Root disabled={pending} value={reviewer} valueChangeAction={setReviewer}>…</Select.Root>
+      <Select.Root disabled={pending} name="reviewer">…</Select.Root>
       <Button action={() => approve(id)}>Approve</Button>
       <Button action={() => reject(id)}>Reject</Button>
     </>
@@ -219,19 +220,14 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
         disables the confirm button that it waits for: Cancel works, and Confirm does nothing. In
         development, a press on that button logs a message.
       </p>
-      <CodeBlock>{`<ExclusiveActions>
-  <Button
-    action={async () => {
-      if (await askUser()) await deleteRecord(id); // askUser opens the dialog below
-    }}
-  >
-    Delete
-  </Button>
-  <Button action={() => archive(id)}>Archive</Button>
-  <ExclusiveActions>
-    <AlertDialog.Root open={asking} openChangeAction={cancel}>…</AlertDialog.Root>
-  </ExclusiveActions>
-</ExclusiveActions>`}</CodeBlock>
+      <Example file="ExclusiveActionsConfirm.tsx" css="dialog.css">
+        <ExclusiveActionsConfirm />
+      </Example>
+      <p>
+        The flag that opens the dialog comes from <code>useOptimistic</code>. With{" "}
+        <code>useState</code>, the dialog would never open: the update waits for the action to end,
+        and the action waits for the dialog.
+      </p>
       <p>
         Do this only for a dialog that the action waits for. For example, a "Reject…" dialog that
         asks for a reason must stay in the group of Approve. With a group of its own, both could

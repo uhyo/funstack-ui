@@ -1,7 +1,7 @@
 // ExclusiveActions (conventions 2.5.2) with real input and outside React's act environment: the
 // focus, the Tooltip of a blocked button, and the length of the block beside other pending work.
 import { render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { leaveActEnvironment } from "../__tests__/browser-helpers.js";
@@ -188,3 +188,73 @@ it.each([
   await userEvent.click(el("save"));
   expect(save).toHaveBeenCalledTimes(1);
 });
+
+// The code of the docs' ExclusiveActionsConfirm.tsx: the flag must be optimistic to open the dialog.
+it.each([
+  ["Confirm", true, false],
+  ["Confirm", true, true],
+  ["Cancel", false, false],
+  ["Cancel", false, true],
+])(
+  "an awaited dialog with its own group: %s (answer %s, other save pending %s)",
+  async (press, answered, busy) => {
+    const other = deferred();
+    const done = vi.fn();
+    function App() {
+      const [asking, setAsking] = useOptimistic(false);
+      const answer = useRef<(yes: boolean) => void>(undefined);
+      return (
+        <>
+          <Button data-testid="other" action={() => other.promise}>
+            Other
+          </Button>
+          <ExclusiveActions>
+            <Button
+              data-testid="delete"
+              action={async () => {
+                setAsking(true);
+                done(await new Promise<boolean>((resolve) => (answer.current = resolve)));
+              }}
+            >
+              Delete
+            </Button>
+            <Button data-testid="archive" action={() => {}}>
+              Archive
+            </Button>
+            <ExclusiveActions>
+              <AlertDialog.Root
+                open={asking}
+                openChangeAction={(open) => {
+                  setAsking(open);
+                  if (!open) answer.current?.(false);
+                }}
+              >
+                <AlertDialog.Popup data-testid="dialog">
+                  <AlertDialog.Title>Delete?</AlertDialog.Title>
+                  <AlertDialog.Description>For good.</AlertDialog.Description>
+                  <AlertDialog.Cancel data-testid="Cancel">Cancel</AlertDialog.Cancel>
+                  <AlertDialog.Action data-testid="Confirm" action={() => answer.current?.(true)}>
+                    Confirm
+                  </AlertDialog.Action>
+                </AlertDialog.Popup>
+              </AlertDialog.Root>
+            </ExclusiveActions>
+          </ExclusiveActions>
+        </>
+      );
+    }
+    render(<App />);
+    if (busy) await userEvent.click(el("other"));
+    const isOpen = () => document.querySelector("dialog")?.open ?? false;
+    for (let round = 1; round <= 2; round++) {
+      await userEvent.click(el("delete"));
+      await vi.waitFor(() => expect(isOpen()).toBe(true));
+      expect(el("archive")).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(el(press));
+      await vi.waitFor(() => expect(isOpen()).toBe(false));
+      await soon(() => expect(el("archive")).not.toHaveAttribute("aria-disabled"));
+      expect(done.mock.calls).toEqual(Array.from({ length: round }, () => [answered]));
+    }
+    other.resolve();
+  },
+);

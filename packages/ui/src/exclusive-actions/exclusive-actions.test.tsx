@@ -672,3 +672,30 @@ it("no advice for a blocked press outside dialogs, or in a dialog that was open 
   expect(warnings).not.toHaveBeenCalled();
   await act(async () => saves[1]!.resolve());
 });
+
+it("the advice, for a dialog that the action itself opens before it returns its promise", async () => {
+  const warnings = silenceWarnings();
+  const save = deferred();
+  render(
+    <ExclusiveActions>
+      <Button
+        data-testid="a"
+        action={() => {
+          (el("dialog") as HTMLDialogElement).setAttribute("open", "");
+          return save.promise;
+        }}
+      >
+        A
+      </Button>
+      <dialog data-testid="dialog">
+        <Button data-testid="b" action={() => {}}>
+          B
+        </Button>
+      </dialog>
+    </ExclusiveActions>,
+  );
+  await click("a");
+  await click("b");
+  expect(warnings).toHaveBeenCalledTimes(1);
+  await act(async () => save.resolve());
+});

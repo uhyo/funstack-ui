@@ -13,7 +13,7 @@ export function ExclusiveActionsReview() {
     <div className="demo-row">
       <ExclusiveActions>
         <Button
-          className="demo-btn demo-btn-primary"
+          className="demo-btn"
           action={async () => {
             await fakeSave("the approval", { ms: 1500 });
             setStatus("Approved");
