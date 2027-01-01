@@ -45,6 +45,7 @@ import { useClosedDisplayCheck } from "../internal/overlay/closed-display-check.
 import { popoverHideRunning } from "../internal/overlay/running-hides.js";
 import { hidePopoversForDialogShow } from "../internal/overlay/dialog-show-hides.js";
 import { endTransitionOnPress } from "../internal/overlay/press-during-transition.js";
+import { rememberClicks } from "../internal/overlay/second-press.js";
 import { cancelRepeatsAcross } from "../internal/overlay/held-key.js";
 import { stopLabelClicks } from "../internal/overlay/label-click.js";
 import { useLatest } from "../internal/use-latest.js";
@@ -828,6 +829,9 @@ export function useDialogPopup(
 
   // A held Enter or Space across the opening or closing (conventions 3.9.20).
   useEffect(() => (dialog === null ? undefined : cancelRepeatsAcross(dialog)), [dialog]);
+
+  // A double click on a button that closes the dialog (conventions 3.9.21).
+  useEffect(() => (dialog === null ? undefined : rememberClicks(dialog)), [dialog]);
 
   // A `<label>` around the whole Dialog (conventions 3.9.2.5).
   useEffect(

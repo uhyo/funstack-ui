@@ -17,6 +17,7 @@ import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { isThenable } from "../action/is-thenable.js";
 import { tellAction } from "../action/tell-action.js";
 import { isPopoverOpen } from "./popover-open.js";
+import { swallowSecondPress } from "./second-press.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
 import type { ActionDetails, ChangeAction, ChangeKind, ChangeReason } from "../types.js";
 import { intendedValue, useControllableAction } from "../action/use-controllable-action.js";
@@ -498,6 +499,8 @@ export function useOverlayRoot<
       if (options?.unlessRecorded === true && closeIntent.current !== undefined) return;
       closeIntent.current = intent;
       if (intent !== undefined) {
+        // A close that the browser makes itself (JS-free mode): conventions 3.9.21, as below.
+        if (intent.reason === "activate") swallowSecondPress(popupRef.current, intent.event);
         clearLater(closeIntent, intent, popupRef, callbacks.current.isShown);
       }
     },
@@ -622,7 +625,10 @@ export function useOverlayRoot<
 
   const requestClose = useCallback(
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
-      if (isLibrary && intended()) send(false, event, reason, args);
+      if (!isLibrary || !intended()) return;
+      // Conventions 3.9.21: whatever lies under the popup does not get a double click's second press.
+      if (reason === "activate") swallowSecondPress(popupRef.current, event);
+      send(false, event, reason, args);
     },
     [isLibrary, intended, send],
   );

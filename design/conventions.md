@@ -3013,7 +3013,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.20). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.21). In one line: an
 overlay Root's `open` has two kinds of change and one callback: `openChangeAction` is asked for a
 request (a transition, awaited, can be refused) and told a fact (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight; `details.kind: "fact"`).

@@ -29083,3 +29083,112 @@ Changed: `conventions.md` 5.5. Found by the reviewer.
 
 - **`formAction` counts as an action of the app's own**, on our Button and on a submit button in a `Form.Root`: after a close by a controlled parent the next
   open waits for it (1.1 s measured with an action of 1.3 s, Chromium and Firefox).
+
+## 2027-01-02: the second press of a double click on a pick is swallowed (#371)
+
+Design only, not built. New: `overlay-open-state.md` 3.9.21; `conventions.md` 3.9 (the range of numbers). Found by the review
+of DatePicker (people double-click days); decided by the architect and the team lead.
+
+- **Measured with a plain popover** (Chromium and Firefox; a button in the popup hides it at its `click`, a button lies under
+  it): the second press, 60 ms after the pick, gives the button underneath `pointerdown`, `mousedown`, the focus and the
+  `click`. It is the same for every popup that closes on a pick.
+- **Prototyped**: a guard of 500 ms and 6 px, on `pointerdown`, that stops the five events of the press in capture and
+  prevents the default of `mousedown` and `click`. The press at 60 ms reaches nothing and the focus stays on the field; a press
+  at 700 ms works as before. Both engines.
+- **Not chosen: `detail > 1`.** `pointerdown` has no `detail`, so a control that acts on `pointerdown` would still be pressed;
+  and the test mouse reports 1 for every click, so it could not be verified here.
+- **Not chosen: the popup's whole area.** A double click is at one place; a quick press elsewhere in that area is another act.
+- **Against #348**: a press on a Trigger right after a close opens again. The second press of a double click is the exception.
+- **Not covered**: a pick that leaves the popup open; a dialog's Close button; a double tap's zoom.
+- **Not verified**: WebKit; touch (a row with the CDP finger in Chromium); whether `dblclick` needs stopping at all once the
+  second `click` is stopped; the 500 ms against a system set to a longer time.
+- **Rows to write**: for Select, Combobox, Menu and DatePicker, a second press at 60 ms on a button under the option reaches
+  nothing, and at 700 ms reaches it; the Trigger under the option does not open again, and does by Enter; a Menu item that
+  opens a dialog under the pointer; a press 10 px away is not swallowed; a right click is not; a second press that becomes a
+  drag ends with its release; a close that waits for `openChangeAction`; a pick that leaves the popup open is unchanged; a
+  touch double tap (Chromium).
+- **Release notes** (no API change): "Select, Combobox, Menu, DatePicker: the second click of a double click on an option no
+  longer reaches what lies under the closed popup."
+
+## 2027-01-02: the second press after a `Close` part is swallowed too (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 (the title, the first paragraph, items 1 and 9). Asked for by the team lead: the entry
+before left a double click on a dialog's Close button out, and it has the same fault. Design only.
+
+- **One rule**: a close with `"activate"` whose event is a pointer's `click` inside the popup, whatever part was pressed:
+  a pick, `Close`, an AlertDialog's `Cancel` and `Action`, the submit button of a `Dialog.Form`.
+- **The time runs from the `click`, not from the hide**, also for a close that waits (an action, an exit in a transition). A
+  second press before the hide meets the dialog, where one action at a time already answers it; counting from the hide would
+  swallow a press that the user makes on the page half a second after a slow save has closed the dialog.
+- **Not prototyped** for a dialog: the guard is the one of the entry before, which knows no part.
+- **Rows to add**: a double click on `Dialog.Close`, `Popover.Close`, `Drawer.Close`, and on an AlertDialog's `Cancel`, with a
+  button under it; a `Dialog.Form` whose action takes 200 ms and one that takes 700 ms; a modal dialog over a page (the
+  second press must not reach the page through the closed backdrop's place).
+- **Build order** (team lead): picks first, this as a second commit.
+
+## 2027-01-02: the double-click rule after dev-queue-1's measurements (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 5. Measured by dev-queue-1 with Menu and Combobox on master, in Chromium,
+Firefox and WebKit (touch in Chromium), before the build.
+
+- **Confirmed in the library**: at pauses of 0 to 200 ms the button under the popup gets `pointerdown`, `mousedown`, the focus
+  and the `click`, by mouse in the three engines and by a double tap; a CSS exit of 200 ms changes nothing.
+- **The end of the swallowed press was wrong for touch**: "with the release when no `click` follows" ends before the tap's
+  `mousedown`. Now the `click`, else the next `pointerdown` or 500 ms.
+- **With a view transition** the second press lands on the root element and the focus falls to the body: the rule says that
+  the focus stays there too.
+- **The Trigger under the option is not exempt.** A press at 60, 250 and 600 ms opened the popup again today. With the rule a
+  deliberate press at 250 ms, at the place of the pick, is swallowed; with an exemption a double click would open it again.
+- **`detail` stays unused**: a second tap has `detail` 2 on the button underneath in Chromium, which would follow the system's
+  setting, but it is known only at `mousedown`, and is not measured with a real mouse (the test mouse sets it itself).
+- **A second press before the hide** meets the option again; the pick ran once in every row. None of this rule's.
+
+## 2027-01-02: the second press of a double click on a pick, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 4; `internal-hooks.md` (the new file). Built for the picks of Menu and Combobox:
+`internal/overlay/second-press.ts`, called by `requestClose`. Select is the native `<select>`, and there is no DatePicker yet.
+
+- **New in item 4: only trusted events.** user-event in jsdom has every element at (0, 0), so an app's test that picks an option
+  and then clicks a button would lose the click.
+- **Measured before** (Chromium, Firefox and WebKit, the last in CI; pauses of 0 to 200 ms): the press reaches the button under
+  the option in all three, with a CSS exit too, and so does the second tap of a double tap (Chromium; its `mousedown` comes
+  after the `pointerup`). During a view transition it lands on `<html>` and the focus goes to `<body>`. A press before the hide
+  meets the option, and the pick runs once.
+- **Rows**: `second-press.browser.test.tsx`. Without the guard 11 of 19 fail in Chromium and 9 of 17 in Firefox.
+- **Tests**: the browser teardown ends the wait, because the rows of a file press at the same place.
+
+## 2027-01-02: the second press after a `Close` part, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 10; `internal-hooks.md` (the line of `second-press.ts`).
+
+- **Item 10 was wrong**: it said that JS-free mode has no such case. A JS-free `Dialog.Close`, `Popover.Close` and
+  `<form method="dialog">` have it. Their closes are the browser's, and the popup's listeners hear them.
+- **A close whose event is not the `click`** (a `submit`, a `command`): the popup remembers its last pointer click, and a
+  `submit` keeps its own, because the close of a `Dialog.Form` comes after the action.
+- **Rows**: "a button that closes its popup" in `second-press.browser.test.tsx`. With the code of the entry before, the
+  JS-free ones, both `<form method="dialog">` and the `Dialog.Form` fail; the other `Close` parts passed already.
+- **Measured, not covered: a Toast's `Close`** (Chromium and Firefox, pauses of 0 to 300 ms). A double click on the first of
+  three toasts dismisses the next one too, when the first has left the list by the second press: at once without an exit
+  animation, after about 150 ms with one of 150 ms. The last of the list has none to follow it.
+
+## 2027-01-02: the end of a swallowed press, and `dblclick` (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 2: without a `click`, the press ends 500 ms after its release, not 500 ms after its
+`pointerdown`.
+
+- **Why**: with the time from the `pointerdown`, a second press held for 700 ms gave the button underneath its `pointerup` and
+  its `click` (Chromium).
+- **`dblclick` needs stopping**: without it, a double tap still sends one to the button underneath (Chromium).
+- **Rows**: "a second press that is held longer than 500 ms" (Menu, Combobox); a MultiSelect stays open at a pick and its option
+  gets the second press.
+
+## 2027-01-02: the double-click rule, its limits (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 9. Found by rev-329-2 with real input.
+
+- **Light dismiss is the browser's** and still acts on the second press. A Menu item that opens a Popover elsewhere: the second
+  press closes that Popover. #374; it was so before.
+- **A tap across the hide** (`Dialog.Close` with an action of 200 ms, Chromium) reaches the button underneath. With a mouse it
+  does not.
+- **`touchstart` and `touchend`** are not stopped. Item 2 said that no listener hears the press.
+- **Docs**: "A double click counts once" on the page about browser-owned state, with what an end-to-end test does.
