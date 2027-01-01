@@ -28915,3 +28915,17 @@ Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the
 
 Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
 `keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
+
+## 2027-01-02: `keepMounted` content is shown again during an action inside (#372)
+
+Changed: `conventions.md` 5.5, `components/tabs.md` 5.7 rule 2, `components/field-form.md` 3.2, `internal-hooks.md` 9. Found by the reviewer of #363.
+
+- **Measured** with an action of 1.5 s started inside, hidden 100 ms later and shown again after 200 ms more (Chromium, Firefox): Dialog, AlertDialog,
+  Drawer and Popover showed their content only when the action ended, opened by the Trigger as well as by a controlled `open`; now after 19 to 143 ms.
+  A plain `<Activity>` with `useTransition` does the same, so it is React (#344).
+- **Tabs' hold, for every action of the library and at its start.** Before, an action called it only when its owner was hidden, and Tabs made an
+  update at every switch. An overlay has no dispatch for a controlled close or a dismissal.
+- **Not chosen: an update in a layout effect at the hide.** It covers the app's own transitions too. But after a component has run an
+  async transition, an `act` without `await` drops what such an effect schedules, and React renders nothing any more in that test file.
+- **Consequence for forms**: a dialog that is opened again by its Trigger during the save is open at the success, so it stays open and an edited form is kept
+  (field-form.md 3.2). Before, it opened after the success, with the form reset.

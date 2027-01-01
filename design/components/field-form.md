@@ -596,8 +596,7 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   create the record twice. A form in a dialog that the user has closed is not on screen, and with `keepMounted` a kept one
   would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and resets, at that open. A form that the app hides in a dialog
   that stays open (an `<Activity>`, Tabs) follows the rule of the page. The rule of the page applies in a dialog that is open and stays open: with
-  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (in JS-free mode, or by a
-  controlled `open`; an open by the Trigger waits for the pending action). A dialog that is just closing, before its `close` event, can count as
+  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (by the Trigger, a controlled `open`, or in JS-free mode). A dialog that is just closing, before its `close` event, can count as
   open too: with `closeOnSettle={false}` and `keepMounted`, the edit then shows at the next open.
 - React's own path (a `formAction` submitter, a replayed submission, a plain `<form action>`) is React's: it resets the form
   at its commit.

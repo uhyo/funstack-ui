@@ -3920,6 +3920,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   boundary may animate; this is unverified and not documented as a feature until a demo confirms it.
 - `<Activity>` (for `keepMounted` panels) must change mode inside the library's transition so that
   nested boundaries get enter/exit.
+- **Kept content is shown again at once, also while an action inside is pending.** React does not
+  do that by itself (`components/tabs.md` 5.7 has the mechanism): the reveal waits for the action. So every library action, when it
+  starts, calls the hold of the parts around it that keep content (`RevealHoldContext`), and each makes a transition update
+  outside its `<Activity>`. The overlays' Popups and `Tree.Group` do it in `KeptContent` (`internal/action/kept-content.tsx`), Tabs in
+  its Root. Not in an effect at the hide: an effect that starts a transition can leave React
+  stuck in a test that uses `act` without `await`. **The limit**: an action of the app's own
+  (`useTransition`, a plain `<form action>`) in an overlay or a Tree: the open waits for it. Tabs has fewer such cases.
 
 ---
 

@@ -279,7 +279,7 @@ function TabsPanels({
   });
   // The server cannot see a native form: its HTML has the fields of every kept Panel.
   const hydrating = useHydratedMount();
-  // An action that starts in a hidden Panel (design 5.7 rule 2). Any update does.
+  // An action that starts in a Panel (design 5.7 rule 2). Any update does.
   const holdOuter = use(RevealHoldContext);
   const [, setHolds] = useState(0);
   const hold = useCallback(() => {

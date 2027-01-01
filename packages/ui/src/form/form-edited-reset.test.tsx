@@ -266,11 +266,11 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await act(async () => request.resolve());
     await flushTasks(2);
     await other.end();
-    // The content of a closed dialog is hidden: the reset is seen at the next open. An open by the
-    // Trigger waits for the pending action, and shows the form that the success has reset.
+    // The content of a closed dialog is hidden: the reset is seen at the next open. One that is
+    // open again before the success follows the page's rule.
     if (!reopened) await user.click(button("Open"));
     await flushTasks(3);
-    expect([popup.open, title().value]).toEqual([true, ""]);
+    expect([popup.open, title().value]).toEqual([true, reopened ? "ab" : ""]);
   });
 
   it.each([
