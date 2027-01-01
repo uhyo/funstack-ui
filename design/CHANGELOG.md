@@ -28467,3 +28467,16 @@ fires one while the collector moves the focus, inside the attempt. Events during
 `tabs.md` 5.5 point 4. Each Root around the control still selects its tab for the same `invalid` event, but each also reported the
 control, so the Field moved the focus and then spoke its message. The outermost Root that takes the event reports; its request
 goes through the Roots inside first, as before.
+
+## 2027-01-01: the form posts what the field shows, or is refused (#356, #362)
+
+New: `components/field-form.md` 7.6. Decided with the team lead after the review of DateField, which could post the old
+day (or none) for text that was typed and not committed: `requestSubmit()` with the focus in the field, autofill.
+
+- **One rule for every control with a draft.** A control with a hidden input keeps it in step with the draft at every
+  `input` event; a submission is a commit; text that arrives without the focus is committed at once.
+- **A two-digit year in an uncommitted draft refuses the form** (Ctrl+S, an autosave): only the user's own blur or Enter
+  expands it. The user is informed.
+- **Text typed before hydration** is read with the locale the control rendered, not the browser's.
+- **NumberField** posts the old number today and gets the rule in #362, after DateField. TextField needs nothing.
+- Not prototyped by the architect; DateField is being built with it.
