@@ -286,7 +286,10 @@ describe("Grid (browser)", () => {
       }
     });
 
-    it("a rejected pick rolls back inside the captured state of the view transition", async () => {
+    // Conventions 2.5 rule 7: the undo is urgent. A transition that made the change would have
+    // started with the row still selected, and before the change is on screen, so nothing has to be
+    // waited for.
+    it("a rejected pick is undone before any view transition starts", async () => {
       const d = deferred();
       render(
         <Members
@@ -299,29 +302,19 @@ describe("Grid (browser)", () => {
       );
       await viewTransitionFinished();
       leaveActEnvironment();
+      const state = () =>
+        `${row("m1").getAttribute("aria-selected")}${row("m1").hasAttribute("data-pending") ? "+pending" : ""}`;
       cell("m1", 2).click();
-      await expect.poll(() => row("m1").getAttribute("aria-selected")).toBe("true");
+      await expect.poll(state).toBe("true+pending");
       await viewTransitionFinished();
-      const captured: string[] = [];
-      const original = document.startViewTransition.bind(document);
-      document.startViewTransition = ((arg: { update?: () => unknown }) =>
-        original({
-          ...arg,
-          update: async () => {
-            await arg.update?.();
-            captured.push(
-              `${row("m1").getAttribute("aria-selected")}${row("m1").hasAttribute("data-pending") ? "+pending" : ""}`,
-            );
-          },
-        } as StartViewTransitionOptions)) as typeof document.startViewTransition;
-      try {
-        d.resolve();
-        await expect.poll(() => row("m1").getAttribute("aria-selected")).toBe("false");
-        await viewTransitionFinished();
-        expect(captured.at(-1)).toBe("false");
-      } finally {
-        document.startViewTransition = original;
-      }
+      const atStart: string[] = [];
+      const vt = spyViewTransitions(() => atStart.push(state()));
+      d.resolve();
+      await expect.poll(state).toBe("false");
+      expect(atStart).not.toContain("true+pending");
+      expect(atStart).not.toContain("true");
+      vt.restore();
+      await viewTransitionFinished();
     });
   });
 

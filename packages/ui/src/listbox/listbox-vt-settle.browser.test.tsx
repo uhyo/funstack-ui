@@ -6,7 +6,11 @@ import { render, screen } from "@testing-library/react";
 import { ViewTransition, startTransition, useState } from "react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { leaveActEnvironment, viewTransitionFinished } from "../__tests__/browser-helpers.js";
+import {
+  leaveActEnvironment,
+  spyViewTransitions,
+  viewTransitionFinished,
+} from "../__tests__/browser-helpers.js";
 import { deferred } from "../__tests__/helpers.js";
 import { TagGroup } from "../tag-group/index.js";
 import { Tree } from "../tree/index.js";
@@ -67,37 +71,6 @@ function Rows(): ReactNode {
 }
 
 describe("a settled action renders inside the view transition (collection.md 17.11)", () => {
-  it("Listbox: a rejected pick rolls back, and data-pending clears, in the captured state", async () => {
-    const d = deferred();
-    render(
-      <Listbox.Root
-        defaultValue="a"
-        valueChangeAction={async (_next, details) => {
-          await d.promise;
-          details.reject();
-        }}
-      >
-        <Listbox.List aria-label="Letters">
-          <Options />
-        </Listbox.List>
-      </Listbox.Root>,
-    );
-    await viewTransitionFinished();
-    leaveActEnvironment();
-    option("b").click();
-    await expect.poll(() => optionState("b")).toBe("true+pending");
-    await viewTransitionFinished();
-    const vt = captureAtUpdate(() => [optionState("a"), optionState("b")]);
-    try {
-      d.resolve();
-      await expect.poll(() => optionState("b")).toBe("false");
-      await viewTransitionFinished();
-      expect(vt.captured.at(-1)).toEqual(["true", "false"]);
-    } finally {
-      vt.restore();
-    }
-  });
-
   it("Listbox: a resolved pick clears data-pending in the captured state", async () => {
     const d = deferred();
     render(
@@ -146,38 +119,6 @@ describe("a settled action renders inside the view transition (collection.md 17.
       await viewTransitionFinished();
       expect(vt.captured.length).toBeGreaterThan(0);
       expect(vt.captured.at(-1)).toEqual(["false", "true"]);
-    } finally {
-      vt.restore();
-    }
-  });
-
-  it("Tree: a rejected pick rolls back, and data-pending clears, in the captured state", async () => {
-    const d = deferred();
-    render(
-      <Tree.Root
-        selectionMode="single"
-        defaultValue="a"
-        valueChangeAction={async (_next: unknown, details: { reject(): void }) => {
-          await d.promise;
-          details.reject();
-        }}
-      >
-        <Tree.List aria-label="Letters">
-          <Rows />
-        </Tree.List>
-      </Tree.Root>,
-    );
-    await viewTransitionFinished();
-    leaveActEnvironment();
-    row("b").click();
-    await expect.poll(() => rowState("b")).toBe("true+pending");
-    await viewTransitionFinished();
-    const vt = captureAtUpdate(() => [rowState("a"), rowState("b")]);
-    try {
-      d.resolve();
-      await expect.poll(() => rowState("b")).toBe("false");
-      await viewTransitionFinished();
-      expect(vt.captured.at(-1)).toEqual(["true", "false"]);
     } finally {
       vt.restore();
     }
@@ -364,6 +305,74 @@ describe("a settled action renders inside the view transition (collection.md 17.
     } finally {
       vt.restore();
     }
+  });
+});
+
+// The exception (conventions 2.5 rule 7, collection.md 17.11 rule 5): an urgent render. A transition
+// that made the change would have started with the old state, and before the change is on screen,
+// so nothing has to be waited for.
+describe("a rejected pick is undone before any view transition", () => {
+  it("Listbox: the row is unselected, and not pending, when one starts", async () => {
+    const d = deferred();
+    render(
+      <Listbox.Root
+        defaultValue="a"
+        valueChangeAction={async (_next, details) => {
+          await d.promise;
+          details.reject();
+        }}
+      >
+        <Listbox.List aria-label="Letters">
+          <Options />
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    option("b").click();
+    await expect.poll(() => optionState("b")).toBe("true+pending");
+    await viewTransitionFinished();
+    const atStart: string[] = [];
+    const vt = spyViewTransitions(() => atStart.push(optionState("b")));
+    d.resolve();
+    await expect.poll(() => optionState("b")).toBe("false");
+    expect(optionState("a")).toBe("true");
+    expect(atStart).not.toContain("true+pending");
+    expect(atStart).not.toContain("true");
+    vt.restore();
+    await viewTransitionFinished();
+  });
+
+  it("Tree: the row is unselected, and not pending, when one starts", async () => {
+    const d = deferred();
+    render(
+      <Tree.Root
+        selectionMode="single"
+        defaultValue="a"
+        valueChangeAction={async (_next: unknown, details: { reject(): void }) => {
+          await d.promise;
+          details.reject();
+        }}
+      >
+        <Tree.List aria-label="Letters">
+          <Rows />
+        </Tree.List>
+      </Tree.Root>,
+    );
+    await viewTransitionFinished();
+    leaveActEnvironment();
+    row("b").click();
+    await expect.poll(() => rowState("b")).toBe("true+pending");
+    await viewTransitionFinished();
+    const atStart: string[] = [];
+    const vt = spyViewTransitions(() => atStart.push(rowState("b")));
+    d.resolve();
+    await expect.poll(() => rowState("b")).toBe("false");
+    expect(rowState("a")).toBe("true");
+    expect(atStart).not.toContain("true+pending");
+    expect(atStart).not.toContain("true");
+    vt.restore();
+    await viewTransitionFinished();
   });
 });
 

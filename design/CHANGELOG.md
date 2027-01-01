@@ -28348,3 +28348,14 @@ said it.
   order instead: the row is unselected before a view transition starts.
 - **Not checked**: whether a tag that returns after a failed removal (`tag-group.md` 8) is still in the transition's
   commit. The text about it is unchanged.
+
+## 2027-01-01: a failed pick and a returning tag, the rows (#359)
+
+No rule changes. The rows for Grid, Listbox and Tree assert the order now: no view transition starts with the row still
+selected or pending. That does not depend on the speed of the machine; the Grid's old row failed in Firefox under load.
+
+- **The open point of the entry before, measured** (Chromium and Firefox): a tag that returns after a refused or a failed
+  removal is not there when the view transition starts, so it returns in the transition's commit and the consumer's
+  boundary animates it. `tag-group.md` 8 is right as it is; the row in `tag-group.browser.test.tsx` checks it for both.
+- Rows replaced: "a rejected pick rolls back inside the captured state of the view transition" (Grid), "a rejected pick
+  rolls back, and data-pending clears, in the captured state" (Listbox, Tree).
