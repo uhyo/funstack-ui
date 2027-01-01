@@ -47,12 +47,12 @@ export function EventLogPage() {
           ],
           [
             "**Typed**: the user typed the value, or may have",
-            "TextField, NumberField, DateField, and every value of a Combobox with `allowCustomValue`, also when the user picks an option",
+            "TextField, NumberField, DateField, every value of a DatePicker, also when the user picks the day, and every value of a Combobox with `allowCustomValue`, also when the user picks an option",
             "Only under a provider with `typedValues`",
           ],
           [
             "**Secret**: a password, a one-time code or a card number",
-            'The value of a TextField, a NumberField or a DateField whose input has `type="password"`, or has one of these tokens in `autocomplete`: `current-password`, `new-password`, `one-time-code`, or any token that starts with `cc-`',
+            'The value of a TextField, a NumberField, a DateField or a DatePicker whose input has `type="password"`, or has one of these tokens in `autocomplete`: `current-password`, `new-password`, `one-time-code`, or any token that starts with `cc-`',
             "Never",
           ],
         ]}
@@ -278,7 +278,7 @@ export function EventLogPage() {
           ['`"CheckboxGroup"`', '`"value"`', "`string[]`", "yes"],
           ['`"Collapsible"`', '`"open"`', "`boolean`", ""],
           [
-            '`"DateField"`',
+            '`"DateField"`, `"DatePicker"`',
             '`"value"`',
             "`string | null`, the day as an ISO string, only under `typedValues`",
             "",
@@ -336,9 +336,9 @@ export function EventLogPage() {
       <h4 id="overlays">Popups and dialogs</h4>
       <p>
         These entries have <code>{'state: "open"'}</code>. They come from Dialog, AlertDialog,
-        Drawer, Popover, Menu, Combobox, MultiSelect, HoverCard and NavigationMenu. A context menu
-        and a submenu are each a <code>Menu.Root</code>, and a NavigationMenu logs for each{" "}
-        <code>Item</code>.
+        Drawer, Popover, DatePicker, Menu, Combobox, MultiSelect, HoverCard and NavigationMenu. A
+        context menu and a submenu are each a <code>Menu.Root</code>, and a NavigationMenu logs for
+        each <code>Item</code>.
       </p>
       <p id="count-opens">To count how often popups are opened:</p>
       <CodeBlock>{`function onEvent(entry: EventLogEntry) {

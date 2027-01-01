@@ -94,6 +94,7 @@ export const routes = [
               page("/components/grid", "GridPage"),
               page("/components/calendar", "CalendarPage"),
               page("/components/date-field", "DateFieldPage"),
+              page("/components/date-picker", "DatePickerPage"),
               page("/components/toast", "ToastPage"),
               page("/components/slider", "SliderPage"),
               page("/components/number-field", "NumberFieldPage"),

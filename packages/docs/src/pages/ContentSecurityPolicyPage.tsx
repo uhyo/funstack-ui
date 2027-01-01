@@ -104,7 +104,7 @@ export function ContentSecurityPolicyPage() {
         head={["Part", "Inline style", "Blocked"]}
         rows={[
           [
-            "`Tooltip.Popup`, `HoverCard.Popup`, `Popover.Popup`, `Menu.Popup`, `NavigationMenu.Popup`, unless `side={null}`",
+            "`Tooltip.Popup`, `HoverCard.Popup`, `Popover.Popup`, `DatePicker.Popup`, `Menu.Popup`, `NavigationMenu.Popup`, unless `side={null}`",
             "`position-area`, `position-try-fallbacks`",
             "The popup is not placed next to its trigger. With `side={null}`, your own CSS places it, so nothing is lost.",
           ],
@@ -283,7 +283,7 @@ export function ContentSecurityPolicyPage() {
           [
             "`area-<side>`, `area-<side>-start`, `area-<side>-end`",
             "the `position-area` of a `side` and `align`",
-            "`Popover.Popup`, `Tooltip.Popup`, `HoverCard.Popup`, `Menu.Popup`, `NavigationMenu.Popup`",
+            "`Popover.Popup`, `DatePicker.Popup`, `Tooltip.Popup`, `HoverCard.Popup`, `Menu.Popup`, `NavigationMenu.Popup`",
           ],
           [
             "`flip`, `flip-inline`",

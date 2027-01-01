@@ -583,9 +583,8 @@ export function DateFieldPage() {
       <h3 id="not-included">Not included</h3>
       <ul>
         <li>
-          <strong>A calendar popup.</strong> A date picker is planned. Until then, you can put a{" "}
-          <a href="/components/calendar">Calendar</a> in a <a href="/components/popover">Popover</a>{" "}
-          next to the field.
+          <strong>A calendar popup.</strong> Use a <a href="/components/date-picker">DatePicker</a>,
+          which is this field with a calendar.
         </li>
         <li>
           <strong>A range of two dates.</strong> It is planned.

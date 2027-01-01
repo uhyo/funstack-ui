@@ -1,0 +1,57 @@
+/* DatePicker: the button and the popup. The styles of the field are on the page of the DateField, those of
+   the days on the page of the Calendar. */
+.demo-date-control {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.demo-date-trigger {
+  inline-size: 2.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.demo-date-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.demo-date-trigger[data-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The popover UA stylesheet sets `inset: 0; margin: auto`: reset both for the placement at the Root. */
+.demo-date-popup {
+  inset: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+  opacity: 0;
+  transition:
+    opacity 120ms,
+    display 120ms allow-discrete,
+    overlay 120ms allow-discrete;
+}
+
+.demo-date-popup:is([data-side="bottom"], [data-side="top"]) {
+  margin-block: 6px;
+}
+
+.demo-date-popup:popover-open {
+  opacity: 1;
+}
+
+@starting-style {
+  .demo-date-popup:popover-open {
+    opacity: 0;
+  }
+}
