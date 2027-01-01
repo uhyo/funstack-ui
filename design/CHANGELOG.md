@@ -28196,3 +28196,16 @@ Changed: `overlay-open-state.md` 3.9.2.2. Written by the developer with the buil
   `beforetoggle` reads. No timer. The other callers (Menubar, NavigationMenu's and the Combobox's close rules, the click on a
   Combobox input) want the same: there an open asked for after a library close is an open on its way.
 - New: `internal/overlay/press-after-close.browser.test.tsx`. No existing row changed.
+
+## 2027-01-01: a held key in the collections, TagGroup and Toast (#347)
+
+Changed: `collection.md` 17.6 rule 4, `overlay-open-state.md` 3.9.20 items 6 and 7, `components/grid.md` 6, `components/tag-group.md` 3,
+`components/toast.md` 7, `internal-hooks.md` (`key-repeat.ts`). Decided by the team lead: a native checkbox is the measure.
+
+- **Measured** in Chromium and Firefox, one press and five repeats. Six changes: a multiple Listbox, a multiple Tree, a Tree
+  branch (open, closed, ...), a Grid row (Space), a Grid cell's only button (Enter). **Six tags removed** by an Enter held on one
+  `TagGroup.Remove`. Five presses of the page's own button by an Enter held on a Toast's Close, and five of a button in a Grid
+  cell that Enter had moved into. Once already: a single Listbox, `Menu.CheckboxItem`, a native checkbox.
+- **Not changed**: a Toggle and a Grid's `SortTrigger` that has the focus itself are native buttons, which repeat for a held
+  Enter; a Tree row that is a link, whose Enter is the browser's.
+- New: `__tests__/held-key-parts.browser.test.tsx`. No existing row changed.

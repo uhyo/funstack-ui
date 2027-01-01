@@ -184,7 +184,8 @@ data, by an optimistic removal, or by a parent collapsing. Every engine then dro
    appends in document order. Every comparison the library makes is set equality.
 4. **What a pick does.** Single: a click, Space or Enter on an item selects it; picking the
    selected item does nothing. Multiple: a click, Space or Enter **toggles** the item. There is
-   no "click replaces the selection" mode. In a Grid Enter does not pick (it belongs to the
+   no "click replaces the selection" mode. A held Space or Enter picks once, as a native checkbox
+   does: its repeats are cancelled and do nothing (also for a Tree row's open and close). In a Grid Enter does not pick (it belongs to the
    cell), and a click picks only when it is a plain click on the row
    (`design/components/grid.md` 4).
 5. **Range gestures (multiple only).** The **anchor** is the item of the last plain toggle;

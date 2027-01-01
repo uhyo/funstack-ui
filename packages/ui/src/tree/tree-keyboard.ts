@@ -182,11 +182,13 @@ export function createTreeKeyDown({
         // A link Row: Enter is the browser's (it follows the link); Space clicks it (tree.md 7).
         if (key === "Enter") return;
         event.preventDefault();
-        current.element.click();
+        if (!event.repeat) current.element.click();
         return;
       }
       // Enter does not submit an enclosing form; Space does not scroll the page.
       event.preventDefault();
+      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
+      if (event.repeat) return;
       if (key === " " && event.shiftKey && multiple) {
         range(current.value, current.value, event);
         return;

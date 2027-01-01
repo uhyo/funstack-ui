@@ -19,3 +19,21 @@ export function cancelKeyRepeat(event: {
   event.preventDefault();
   return true;
 }
+
+/**
+ * For code that moves the focus while a key may be down (conventions 3.9.20): the repeats of an
+ * Enter or Space that is held activate nothing until it is released or another key is pressed.
+ * With no key down, the next key press ends it.
+ */
+export function cancelRestOfPress(doc: Document): void {
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (!event.repeat) stop();
+    else if (event.key === "Enter" || event.key === " ") event.preventDefault();
+  };
+  const stop = (): void => {
+    doc.removeEventListener("keydown", onKeyDown, true);
+    doc.removeEventListener("keyup", stop, true);
+  };
+  doc.addEventListener("keydown", onKeyDown, true);
+  doc.addEventListener("keyup", stop, true);
+}

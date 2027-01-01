@@ -107,6 +107,8 @@ export function createListboxKeyDown({
     if (key === " " || key === "Enter") {
       // Enter does not submit an enclosing form; Space does not scroll the page.
       event.preventDefault();
+      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
+      if (event.repeat) return;
       if (current === null) return;
       if (key === " " && event.shiftKey && multiple) {
         range(current.value, current.value, event);

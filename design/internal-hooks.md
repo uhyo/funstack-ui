@@ -503,7 +503,7 @@ packages/ui/src/internal/
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
   editable-target.ts      # isEditableTarget(target): the user edits text in it (context-menu.md 2.3, conventions 3.9.20); directive-free
-  key-repeat.ts           # cancelKeyRepeat(event): the repeats of a held Enter or Space on a Trigger or Close (conventions 3.9.20); directive-free
+  key-repeat.ts           # cancelKeyRepeat(event): the repeats of a held Enter or Space on a Trigger or Close; cancelRestOfPress(doc): those of the key that is down, for code that moves the focus (conventions 3.9.20); directive-free
   details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free

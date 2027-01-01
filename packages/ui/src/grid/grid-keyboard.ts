@@ -2,6 +2,7 @@
 // design/collection.md 17.7). A plain factory, not a hook (it calls none): the Root calls it on
 // every render. No directive: it builds a handler and touches the DOM only when a key is pressed
 // (conventions 7.1).
+import { cancelRestOfPress } from "../internal/key-repeat.js";
 import { navigateGrid } from "../internal/collection/grid-navigation.js";
 import type { GridMove } from "../internal/collection/grid-navigation.js";
 import {
@@ -195,6 +196,8 @@ export function createGridKeyDown({
     if (key === "Enter") {
       // Enter belongs to the cell (grid.md 6); it never submits an enclosing form.
       event.preventDefault();
+      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
+      if (event.repeat) return;
       const inside = focusablesIn(cell);
       // Only elements in the tab order count: a `tabindex="-1"` helper does not make the cell
       // hold two elements.
@@ -203,13 +206,19 @@ export function createGridKeyDown({
         tabbable[0]!.click();
         return;
       }
-      inside[0]?.focus();
+      if (inside[0] !== undefined) {
+        // The rest of a held Enter is not for the content (conventions 3.9.20).
+        cancelRestOfPress(cell.ownerDocument);
+        inside[0].focus();
+      }
       return;
     }
 
     if (key === " ") {
       // No page scroll from a cell.
       event.preventDefault();
+      // A held key acts once, as a native checkbox (collection.md 17.6 rule 4).
+      if (event.repeat) return;
       if (!selectable || rowValue === null) return;
       if (event.shiftKey && multiple) {
         range(rowValue, rowValue, event);

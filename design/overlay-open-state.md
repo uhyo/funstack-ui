@@ -1496,5 +1496,9 @@ through the Trigger, and ran the first item.
    popup counts on. So the rule is the popup's, and `Button` has none.
 5. **`MultiSelect.Trigger`** keeps the focus while its listbox opens, so item 3 does not reach it: it
    ignores the repeats of Enter and Space itself, as the Combobox does those of Enter.
-6. **Not covered**: a JS-free Trigger whose popup takes no focus. The key stays on the button it was
+6. **Other parts that move the focus on a press** follow the same rule: `TagGroup.Remove` cancels the
+   repeats as a Close part, and `cancelRestOfPress` (`internal/key-repeat.ts`) cancels them until the
+   key is released where a Toast gives the focus back and where Enter moves it into a Grid cell.
+   The picks of a collection: `collection.md` 17.6 rule 4.
+7. **Not covered**: a JS-free Trigger whose popup takes no focus. The key stays on the button it was
    pressed on, and the browser toggles the popup at every repeat.

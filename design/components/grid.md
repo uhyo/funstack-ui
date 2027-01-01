@@ -185,7 +185,7 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
   | Ctrl+Home / Ctrl+End | first cell of the first row / last cell of the last row |
   | PageUp / PageDown | ten rows, same column (17.7) |
   | Space, Shift+Space, Shift+arrows, Ctrl+A | selection (section 4) |
-  | Enter | the cell's own action: if the cell holds exactly one focusable element and it is a button, a link or a checkbox, Enter presses it (a header's `SortTrigger` sorts; a link navigates). Otherwise focus moves into the cell |
+  | Enter | the cell's own action: if the cell holds exactly one focusable element and it is a button, a link or a checkbox, Enter presses it (a header's `SortTrigger` sorts; a link navigates). Otherwise focus moves into the cell. A held Enter does this once, and its repeats do nothing to the content either (conventions 3.9.20) |
   | F2 | focus moves into the cell (its first focusable element); nothing if there is none |
   | Tab / Shift+Tab | leave the grid |
 
