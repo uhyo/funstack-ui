@@ -215,7 +215,7 @@ import { Form } from "@funstack/ui/form";
         </strong>
         , also a value that your own code has just changed. The function can run more than once for
         one submit, so it must be pure: it only reads its arguments and your state, changes nothing,
-        and does not throw.
+        and does not throw. If it throws, the error is reported and the form can be sent.
       </p>
       <p>
         A field with <code>validate</code> must be rendered from a Client Component, because it
