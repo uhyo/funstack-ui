@@ -105,31 +105,47 @@ export function DateFieldPage() {
           ["`26/9/5`", "Not a date", "Not a date", "5 September 2026"],
           ["`2026-09-05`, `2026/9/5`, `20260905`", "5 September", "5 September", "5 September"],
           ["`2026年9月5日`, `２０２６／９／５`", "5 September", "5 September", "5 September"],
-          ["`5 Sep 2026`, `September 5, 2026`", "5 September", "5 September", "Not a date"],
-          ["`5 septembre 2026`", "Not a date", "Not a date", "Not a date"],
-          ["`31/02/2026`", "Not a date", "Not a date", "Not a date"],
-          ["`9/5`, `tomorrow`", "Not a date", "Not a date", "Not a date"],
+          [
+            "`5 Sep 2026`, `September 5th, 2026`, `Sat 5 Sep 2026`",
+            "5 September",
+            "5 September",
+            "Not a date",
+          ],
+        ]}
+      />
+      <p>These are not dates in any of the three locales:</p>
+      <Table
+        head={["The user types", "Why it is refused"]}
+        rows={[
+          ["`31/02/2026`", "The day does not exist. It is never moved to another day."],
+          ["`5/9/206`, `5/9/20266`, `5/9/0206`", "A year has four digits, or two."],
+          ["`2005031`, `050920266`", "Without separators, a date has eight digits, or six."],
+          ["`Fri 5 Sep 2026`", "That day is a Saturday."],
+          ["`5 septembre 2026`", "The name of the month is not in the language of the `locale`."],
+          ["`9/5`, `5 Sep`", "There is no year."],
+          ["`tomorrow`, `令和8年9月5日`", "Words and era years are not read."],
         ]}
       />
       <ul>
         <li>
-          <strong>The year first</strong> always means year, month, day.
+          <strong>The year first</strong> always means year, month, day, also without separators:{" "}
+          <code>20050312</code> is 12 March 2005 in every locale.
         </li>
         <li>
           <strong>A name of a month</strong> is read in the language of the <code>locale</code>. It
-          can be short, with at least three letters that fit only one month.
+          can be short, with at least three letters that fit only one month, and the accents can be
+          left out.
         </li>
         <li>
-          <strong>A date that does not exist</strong> is never moved to another day.
+          <strong>A weekday</strong> can be there, but it must be the right one.
         </li>
         <li>
           <strong>Digits of other scripts</strong>, such as Arabic ones, are read in every locale.
         </li>
         <li>
-          <strong>A two-digit year</strong> is at most 80 years ago or 19 years from now. If{" "}
-          <code>min</code> or <code>max</code> does not allow that year but allows the one a century
-          away, it is that one. For a date of birth, pass <code>{"max={today}"}</code>: then{" "}
-          <code>30</code> is 1930.
+          <strong>A two-digit year</strong> is at most 80 years ago or 19 years from now. If that is
+          after <code>max</code>, it is a century earlier. For a date of birth, pass{" "}
+          <code>{"max={today}"}</code>: then <code>30</code> is 1930.
         </li>
       </ul>
 
@@ -175,7 +191,8 @@ export function DateFieldPage() {
           <code>validity.badInput</code> is <code>true</code> for such a text.
         </li>
         <li>
-          <strong>A form is not submitted</strong> while the field holds such a text.
+          <strong>A form is not submitted</strong> while the field holds such a text. See{" "}
+          <a href="#forms">Forms</a>.
         </li>
         <li>
           <strong>Put the DateField in a Field</strong> with a <code>Field.Error</code>, so that the
@@ -324,9 +341,9 @@ export function DateFieldPage() {
             description: 'A ref to the hidden `<input type="date">`. `ref` is the visible input.',
           },
           {
-            name: "autoComplete, autoCorrect, spellCheck",
-            type: "string, string, boolean",
-            default: '"off", "off", false',
+            name: "autoComplete, autoCorrect, spellCheck, aria-required",
+            type: "string, string, boolean, boolean",
+            default: '"off", "off", false, required',
             description:
               'Defaults that you can replace, for example with `autoComplete="bday"` for a date of birth.',
           },
@@ -337,7 +354,7 @@ export function DateFieldPage() {
       <PartFacts
         state={"`DateFieldState`."}
         owned={
-          "On the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, and `aria-describedby` while a Format is mounted (your own ids are kept). Inside a Field also `aria-invalid`, `aria-describedby` and `data-invalid`. `name`, `min`, `max` and `required` are props of the Root."
+          "On the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, `data-locale`, and `aria-describedby` while a Format is mounted (your own ids are kept). Inside a Field also `aria-invalid`, `aria-describedby` and `data-invalid`. `name`, `min`, `max` and `required` are props of the Root."
         }
         note={
           'Other input props pass through. No `inputMode` is set, because the number keyboard of a phone may have no key for the separator. If you set `inputMode="numeric"`, the user can still type a date with digits only, such as `05092027`. A `render` element may have the type `text`, `search` or `tel`. A field without an accessible name logs a warning in development.'
@@ -408,6 +425,7 @@ export function DateFieldPage() {
             "The field shows a text that was not saved: it is not a date, the date was not valid, or the save failed. It stays while the user types on. Only for styling: tell the user in words as well.",
           ],
           ["`data-disabled`", "Root, Label, Input", "Disabled."],
+          ["`data-locale`", "Input", "The locale of the text. Used at hydration, not for styling."],
           ["`data-readonly`", "Root, Label, Input", "The `readOnly` of the Root, or the Field's."],
           ["`data-invalid`", "Root, Label, Input", "Inside a Field that shows an error."],
           [
@@ -473,11 +491,30 @@ export function DateFieldPage() {
       <BehaviourSection
         id="before-hydration"
         summary={
-          'The server HTML has the formatted date, the Format, the Value and the hidden input. The user can type, and a form submits the initial date. At hydration, a typed text is read, and `valueChangeAction` is called with `reason: "platform"`. If the user is still typing, it is read on blur or Enter as usual.'
+          'The server HTML has the formatted date, the Format, the Value and the hidden input. The user can type, but a form submits the initial date. At hydration, a typed text is read in the locale of the server, which the user saw, and `valueChangeAction` is called with `reason: "platform"`. If the user is still typing, it is read on blur or Enter as usual.'
         }
       />
 
       <h3 id="forms">Forms</h3>
+      <p>
+        <strong>The form submits the date that the field shows, or it is not submitted.</strong>{" "}
+        This is also true while the user is typing, for example when Ctrl+S or an autosave calls{" "}
+        <code>requestSubmit()</code>:
+      </p>
+      <ul>
+        <li>
+          A text that is a date is submitted, and <code>valueChangeAction</code> is called for it,
+          as after Enter.
+        </li>
+        <li>
+          A text that is not a date, or not yet, blocks the form. A two-digit year blocks it until
+          the user leaves the field or presses Enter, because <code>5/9/20</code> can be the start
+          of <code>5/9/2026</code>.
+        </li>
+        <li>
+          A date that the browser fills in while the user is not in the field is saved at once.
+        </li>
+      </ul>
       <Example file="DateFieldForm.tsx" css="date-field.css">
         <DateFieldForm />
       </Example>

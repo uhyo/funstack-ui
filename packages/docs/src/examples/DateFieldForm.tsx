@@ -33,6 +33,7 @@ export function DateFieldForm() {
               {({ text }) => `For example, ${text}`}
             </DateField.Format>
             <DateField.Input className="demo-date-input" autoComplete="bday" />
+            <DateField.Value className="demo-date-words" />
           </DateField.Root>
           <Field.Error className="demo-field-error" />
         </Field.Root>
