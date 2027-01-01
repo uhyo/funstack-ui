@@ -29021,7 +29021,6 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
   whose Combobox has no `name` from its reset.
 - **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
   (`field-form.md` 2.4.1) has rows for DateField and Select.
-
 ## 2027-01-02: text taken back in a DateField or a NumberField is no edit (#366)
 
 Changed: `components/field-form.md` 3.2, `components/combobox.md` 11.1.1. **Corrects "#363, a closed dialog, and a reset in
