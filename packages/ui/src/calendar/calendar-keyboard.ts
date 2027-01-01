@@ -4,6 +4,7 @@ import {
   addToDate,
   addToMonth,
   dayInMonth,
+  isInWholeMonth,
   monthOf,
   weekOf,
 } from "../internal/date/calendar-date.js";
@@ -29,8 +30,8 @@ export function calendarMove(
   date: string,
   { shiftKey, rtl, weekStartsOn, dayToKeep }: CalendarMoveOptions,
 ): CalendarMove | null {
-  const byDays = (amount: { days?: number; weeks?: number }): CalendarMove => ({
-    date: addToDate(date, amount),
+  const byDays = (to: string | null): CalendarMove => ({
+    date: to !== null && isInWholeMonth(to) ? to : null,
     byMonth: false,
   });
   const byMonths = (step: 1 | -1): CalendarMove => {
@@ -39,17 +40,17 @@ export function calendarMove(
   };
   switch (key) {
     case "ArrowLeft":
-      return byDays({ days: rtl ? 1 : -1 });
+      return byDays(addToDate(date, { days: rtl ? 1 : -1 }));
     case "ArrowRight":
-      return byDays({ days: rtl ? -1 : 1 });
+      return byDays(addToDate(date, { days: rtl ? -1 : 1 }));
     case "ArrowUp":
-      return byDays({ weeks: -1 });
+      return byDays(addToDate(date, { weeks: -1 }));
     case "ArrowDown":
-      return byDays({ weeks: 1 });
+      return byDays(addToDate(date, { weeks: 1 }));
     case "Home":
-      return { date: weekOf(date, weekStartsOn).first, byMonth: false };
+      return byDays(weekOf(date, weekStartsOn).first);
     case "End":
-      return { date: weekOf(date, weekStartsOn).last, byMonth: false };
+      return byDays(weekOf(date, weekStartsOn).last);
     case "PageUp":
       return byMonths(-1);
     case "PageDown":

@@ -14,6 +14,12 @@ Branch `dev/356`, 2027-01-01. Code: `packages/ui/src/calendar/`, `packages/ui/sr
   Grid; the day of the same date takes it in the same commit. `settle()` covers the commits in which no
   day registers (the covered month comes back).
 
+- Other content with focus (a Retry) is watched with a `MutationObserver` while it has focus. An error
+  boundary that is reset and suspends again keeps its old row in the document, `display: none`, until the
+  content is there; the browser takes the focus away at the next frame. Chromium and the others differ in whether
+  `focusout` is sent for an element that goes, so a `focusout` to nothing is judged in a microtask.
+- `picked` in the Root is a set: one save at a time, so a controlled value can go through each pick.
+
 ## Testing
 
 - jsdom: a tree that suspends in its first render must be rendered in an async `act`, or React never

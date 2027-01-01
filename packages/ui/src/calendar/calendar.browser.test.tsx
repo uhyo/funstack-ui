@@ -4,7 +4,7 @@
 // focus through all of it, the hidden rows, a real Dialog, view transitions with their types,
 // the accessibility tree (Chromium) and axe.
 import { screen } from "@testing-library/react";
-import { use } from "react";
+import { Component, use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
@@ -337,6 +337,119 @@ describe("Calendar in the browser", () => {
       expect(at()).toBe("Wednesday, March 10, 2027");
       expect(errors).toEqual([]);
     });
+  });
+
+  describe("a Retry button in the Month (calendar.md 5)", () => {
+    class Boundary extends Component<
+      { children: ReactNode; retry: () => void },
+      { failed: boolean }
+    > {
+      override state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      override render() {
+        if (!this.state.failed) return this.props.children;
+        const retry = () => {
+          this.props.retry();
+          this.setState({ failed: false });
+        };
+        return (
+          <tr>
+            <td colSpan={7}>
+              <button type="button" onClick={retry}>
+                Retry
+              </button>
+            </td>
+          </tr>
+        );
+      }
+    }
+
+    it.each(["click", "{Enter}", " "])("%s: focus is never on the body", async (way) => {
+      let data = monthData(0);
+      const broken: MonthData = { ...data, get: () => failure };
+      let fail!: () => void;
+      const failure = new Promise<never>((_, reject) => {
+        fail = () => reject(new Error("offline"));
+      });
+      let current = data;
+      mount(
+        <Calendar.Root defaultValue="2027-01-10" locale="en-US" today="2027-01-05">
+          <Calendar.Heading data-testid="heading" />
+          <Calendar.Grid>
+            <Calendar.Month>
+              {({ month }) => (
+                <Boundary key={month.toString()} retry={() => (current = data)}>
+                  <Days month={month} data={() => current} />
+                </Boundary>
+              )}
+            </Calendar.Month>
+          </Calendar.Grid>
+        </Calendar.Root>,
+      );
+      await enterGrid();
+      data = monthData(null);
+      current = broken;
+      await user.keyboard("{PageDown}");
+      // The busy days have focus before the load fails.
+      await eventually(look).toBe(FEB_BUSY);
+      fail();
+      await eventually(() => screen.queryByText("Retry")).not.toBeNull();
+      expect(document.activeElement).toBe(grid());
+      const button = screen.getByText("Retry");
+      if (way !== "click") await user.tab();
+      const seen = await frames(
+        async () => {
+          if (way === "click") await user.click(button);
+          else await user.keyboard(way);
+          await eventually(look).toBe(FEB_BUSY);
+          data.open("2027-02");
+        },
+        () => look() === FEB,
+      );
+      expect(seen.filter((frame) => frame.endsWith("@ body"))).toEqual([]);
+      await user.keyboard("{ArrowRight}");
+      expect(at()).toBe("Thursday, February 11, 2027");
+    });
+    function Days({ month, data }: { month: Temporal.PlainYearMonth; data: () => MonthData }) {
+      return <FreeDays month={month} data={data()} />;
+    }
+  });
+
+  it("a controlled value: an older save that ends moves neither the month nor the focus", async () => {
+    const saves: (() => void)[] = [];
+    function Controlled(): ReactNode {
+      const [due, setDue] = useState<Temporal.PlainDate | string | null>("2027-01-10");
+      return (
+        <>
+          <output>{due?.toString()}</output>
+          <App
+            data={data}
+            value={due}
+            defaultValue={undefined}
+            valueChangeAction={async (next) => {
+              await new Promise<void>((resolve) => saves.push(resolve));
+              setDue(next);
+            }}
+          />
+        </>
+      );
+    }
+    const data = monthData(0);
+    await started(<Controlled />);
+    await user.keyboard("{ArrowRight}{Enter}{PageDown}");
+    const there = "1 February 2027 February @ Thursday, February 11, 2027";
+    await eventually(look).toBe(there);
+    await user.keyboard("{Enter}");
+    for (const [index, due] of ["2027-01-11", "2027-02-11"].entries()) {
+      await eventually(() => saves.length).toBe(index + 1);
+      const seen = await frames(
+        async () => saves[index]!(),
+        () => document.querySelector("output")!.textContent === due,
+      );
+      expect(seen).toEqual([there]);
+    }
   });
 
   it("in a modal Dialog: a pick, the month that loads, and Escape", async () => {

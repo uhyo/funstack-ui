@@ -3,6 +3,7 @@
 // directive: it touches the DOM only when called (conventions 7.1).
 import { focusElement, matchesFocusVisible } from "../internal/collection/use-focus-repair.js";
 import { hasFocus } from "../internal/kept-focus.js";
+import { isInPopup } from "../internal/popup-boundary.js";
 
 /** A mounted day. */
 export interface CalendarDayEntry {
@@ -82,17 +83,91 @@ export function createCalendarFocus(
     return null;
   };
 
+  /**
+   * Other content of the Grid that has focus (the Retry of an error boundary, a button in a day)
+   * may go in any commit: removed, or hidden by React while the content it gave way to loads. The
+   * browser would leave focus on the body.
+   */
+  let watched: { readonly element: Element; readonly visible: boolean } | null = null;
+  let observer: MutationObserver | null = null;
+
+  const unwatch = (): void => {
+    observer?.disconnect();
+    observer = watched = null;
+  };
+
+  const watch = (element: Element): void => {
+    // A day keeps its own focus (`register`), and a popup gives it back where it came from.
+    if (dates.has(element) || isInPopup(container!, element)) return;
+    watched = { element, visible: matchesFocusVisible(element) };
+    observer = new MutationObserver(checkWatched);
+    observer.observe(container!, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["style", "hidden"],
+    });
+  };
+
+  const isGone = (element: Element): boolean => {
+    let at: Element | null = element;
+    for (; at !== null && at !== container; at = at.parentElement) {
+      if (at.hasAttribute("hidden") || (at as HTMLElement).style?.display === "none") return true;
+    }
+    return at === null;
+  };
+
+  /** In a microtask after the commit, before paint. */
+  const checkWatched = (): void => {
+    if (watched === null || container === null) return;
+    const { element, visible } = watched;
+    const active = container.ownerDocument.activeElement;
+    const onBody = active === null || active === container.ownerDocument.body;
+    if (!isGone(element)) {
+      // The user left it for nothing else. (A button that became `disabled` loses focus too.)
+      if (onBody && !element.matches(":disabled")) leave();
+      return;
+    }
+    if (!onBody && active !== element) {
+      // Someone moved focus on, with no `focusout` in some engines.
+      if (!container.contains(active)) leave();
+      return;
+    }
+    unwatch();
+    const entry = shown(wanted ?? entryDate());
+    if (entry !== null) focusDay(entry, visible);
+    else park(visible);
+  };
+
+  /** Focus left the Grid. */
+  const leave = (): void => {
+    unwatch();
+    container?.setAttribute("tabindex", "0");
+    wanted = null;
+  };
+
+  /** On the Grid until a day is there. */
+  const park = (visible: boolean): void => {
+    parking = true;
+    focusElement(container!, { preventScroll: true, focusVisible: visible });
+    parking = false;
+  };
+
   return {
     attach(element) {
       container = element;
       const onFocusIn = (event: FocusEvent): void => {
+        unwatch();
         if (event.target === element) {
           element.setAttribute("tabindex", "0");
           if (!parking) handOver(matchesFocusVisible(element));
           return;
         }
         element.setAttribute("tabindex", "-1");
-        const date = dateOf(event.target);
+        const target = event.target as Element;
+        watch(target);
+        // Other content is not waiting for a day: its Enter and Space are its own. The day is where
+        // focus goes on.
+        const date = dateOf(target) ?? wanted;
         if (date === null) return;
         last = date;
         // Arrived, or the user pressed another day meanwhile.
@@ -103,18 +178,23 @@ export function createCalendarFocus(
         if (next instanceof Node && element.contains(next)) return;
         // The window lost focus, not the day.
         if (event.target instanceof Element && hasFocus(event.target)) return;
-        element.setAttribute("tabindex", "0");
-        wanted = null;
+        // Some engines send this for an element on its way out of the document: known after it.
+        if (next === null && watched !== null) queueMicrotask(checkWatched);
+        else leave();
       };
       element.addEventListener("focusin", onFocusIn);
       element.addEventListener("focusout", onFocusOut);
       // Focus from before the hydration (17.9).
       const active = element.ownerDocument.activeElement;
       if (active === element) handOver(matchesFocusVisible(element));
-      else if (element.contains(active)) element.setAttribute("tabindex", "-1");
+      else if (element.contains(active)) {
+        element.setAttribute("tabindex", "-1");
+        watch(active!);
+      }
       return () => {
         element.removeEventListener("focusin", onFocusIn);
         element.removeEventListener("focusout", onFocusOut);
+        unwatch();
         if (container === element) container = null;
       };
     },
@@ -135,10 +215,7 @@ export function createCalendarFocus(
         const active = entry.element.ownerDocument.activeElement;
         if (active === null || !entry.element.contains(active)) return;
         // Off the day before it leaves the DOM, so that focus is never on the body.
-        const visible = matchesFocusVisible(active);
-        parking = true;
-        focusElement(container, { preventScroll: true, focusVisible: visible });
-        parking = false;
+        park(matchesFocusVisible(active));
       };
     },
     settle() {

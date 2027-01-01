@@ -112,7 +112,10 @@ form?: string;
   (18.6).
 - **The month follows the value.** When the committed value becomes a day that is not shown,
   and no pick in this Calendar made it so, the month moves to that day (a date typed in a
-  DatePicker's field).
+  DatePicker's field). Every pick since nothing was pending counts, not only the newest: a
+  controlled value goes through each day as its save ends, while the user is in another month.
+  The value from before a pick counts too (an application that takes it back after a failed
+  save). A form reset is not a pick.
 - **Month and year menus** need no part: the application renders its own controls and sets a
   controlled `month`.
 
@@ -254,7 +257,16 @@ start of a range); else today; else the first enabled day of the month; else its
   entry day.
 - **Disabled and busy days take focus** (3.10 rule 3): a user can read why a day cannot be
   chosen.
-- **`min` and `max`**: a move beyond the limit goes to the limit's day.
+- **Other content of the Month** (the Retry of an error boundary, a button in a day) may go
+  while it has focus: removed, or hidden by React while the days load again. Focus then goes to
+  the day it would enter on, the busy one first, and waits on the Grid while there is none. It
+  is never on the body, and not taken back when the user has moved it elsewhere. Enter and
+  Space on such content are its own.
+- **`min` and `max`**: a move beyond the limit goes to the limit's day, but never the other way:
+  on a day before `min` (it can be clicked), ArrowLeft, ArrowUp, Home and PageUp do nothing, and
+  ArrowRight goes to `min`. The same at `max`.
+- **The ends of Temporal's range**: a key or a month button does not go to a month that has days
+  which are no dates (September 275760 and April -271821).
 - **`Previous` and `Next`** change the month and keep focus on the button, also when the last
   month is reached (`aria-disabled`, never the native `disabled`).
 - **A popup inside a day** owns its own events (17.12).

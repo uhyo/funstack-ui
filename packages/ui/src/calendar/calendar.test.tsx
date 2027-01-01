@@ -34,7 +34,8 @@ import { Calendar } from "./index.js";
 import type { CalendarRootProps } from "./index.js";
 
 const day = (date: string) => screen.getByTestId(date);
-const grid = () => screen.getByRole("grid");
+/** Not by its role: a query by role computes the styles of all the days each time. */
+const grid = () => document.querySelector<HTMLElement>('table[role="grid"]')!;
 const heading = () => screen.getByTestId("heading");
 const root = () => screen.getByTestId("root");
 const focused = () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? null;
@@ -76,6 +77,7 @@ function Cal({
   );
 }
 
+const monthName = (date: string) => date.slice(0, -3);
 const focusDay = (date: string) => act(() => day(date).focus());
 
 /** Keys one after another, as `{ key }` or `Shift+key`. */
@@ -107,6 +109,7 @@ function monthData() {
       await act(async () => loads.get(month)!.resolve(taken));
       await flushTasks(2);
     },
+    forget: (month: string) => void loads.delete(month),
     async fail(month: string, error: Error) {
       await act(async () => loads.get(month)!.reject(error));
       await flushTasks(2);
@@ -141,6 +144,30 @@ function LoadingMonth({ data }: { data: MonthData }): ReactNode {
       {({ month }) => <FreeDays month={month} data={data} />}
     </Calendar.Month>
   );
+}
+/** The application's: a row that says so, with a button that tries again. */
+class Boundary extends Component<{ children: ReactNode; retry?: () => void }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    const retry = () => {
+      this.props.retry?.();
+      this.setState({ failed: false });
+    };
+    return (
+      <tr>
+        <td data-testid="failed" colSpan={7}>
+          Not loaded{" "}
+          <button type="button" data-testid="retry" onClick={retry}>
+            Retry
+          </button>
+        </td>
+      </tr>
+    );
+  }
 }
 /** A tree that suspends at its first render: in a sync `act` React never tries it again. */
 const renderAsync = (ui: ReactNode) => act(async () => void render(ui));
@@ -320,6 +347,44 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
       await press("ArrowDown");
       expect(focused()).toBe("2027-02-20");
     });
+
+    it.each([
+      // Before `min`: back stays, on goes to the first day that can be picked.
+      ["2027-01-05", "ArrowLeft", "2027-01-05"],
+      ["2027-01-05", "ArrowUp", "2027-01-05"],
+      ["2027-01-05", "Home", "2027-01-05"],
+      ["2027-01-03", "Home", "2027-01-03"],
+      ["2027-01-05", "PageUp", "2027-01-05"],
+      ["2027-01-05", "ArrowRight", "2027-01-10"],
+      ["2027-01-05", "PageDown", "2027-01-20"],
+      // After `max`.
+      ["2027-01-25", "ArrowRight", "2027-01-25"],
+      ["2027-01-25", "ArrowDown", "2027-01-25"],
+      ["2027-01-25", "End", "2027-01-25"],
+      ["2027-01-30", "End", "2027-01-30"],
+      ["2027-01-25", "Shift+PageDown", "2027-01-25"],
+      ["2027-01-25", "ArrowLeft", "2027-01-20"],
+      ["2027-01-25", "PageUp", "2027-01-10"],
+    ])("from %s, outside the limits, %s goes to %s: never the other way", async (from, key, to) => {
+      render(<Cal min="2027-01-10" max="2027-01-20" />);
+      focusDay(from);
+      await press(key);
+      expect(focused()).toBe(to);
+    });
+
+    it.each([
+      ["+275760-08-31", ["PageDown", "Shift+PageDown", "ArrowRight", "ArrowDown", "End"], "next"],
+      ["-271821-05-01", ["PageUp", "Shift+PageUp", "ArrowLeft", "ArrowUp", "Home"], "previous"],
+    ] as const)(
+      "%s: Temporal has no whole month beyond, and no key goes there",
+      async (date, keys, button) => {
+        render(<Cal defaultMonth={monthName(date)} />);
+        focusDay(date);
+        await press(...keys);
+        expect(focused()).toBe(date);
+        expect(screen.getByTestId(button)).toHaveAttribute("aria-disabled", "true");
+      },
+    );
 
     it("a disabled day is reached, and not picked by any way", async () => {
       const action = vi.fn();
@@ -605,6 +670,187 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
       expect(selected()).toEqual(["2027-01-14"]);
     });
 
+    describe("a controlled value: the saves of several picks end while the user goes on", () => {
+      /** Saves that end by hand, in the order they began. */
+      function saving() {
+        const saves: Deferred<void>[] = [];
+        const onMonthChange = vi.fn();
+        let set: (date: string) => void;
+        function App(): ReactNode {
+          const [due, setDue] = useState<Temporal.PlainDate | string | null>("2027-01-10");
+          set = setDue;
+          return (
+            <Cal
+              value={due}
+              onMonthChange={onMonthChange}
+              valueChangeAction={async (next) => {
+                const save = deferred<void>();
+                saves.push(save);
+                await save.promise;
+                setDue(next);
+              }}
+            />
+          );
+        }
+        silenceErrors();
+        render(
+          <ErrorWatch probe={errorProbe()}>
+            <App />
+          </ErrorWatch>,
+        );
+        return {
+          saves,
+          set: (date: string) => act(async () => set(date)),
+          async end(index: number, error?: Error) {
+            await act(async () =>
+              error === undefined ? saves[index]!.resolve() : saves[index]!.reject(error),
+            );
+            await flushTasks(2);
+          },
+          /** The user's place, and no month change that is not the user's. */
+          expectAt(month: string, focus: string) {
+            expect(heading()).toHaveTextContent(month);
+            expect(focused()).toBe(focus);
+            expect(onMonthChange.mock.calls.filter(([, d]) => d.reason !== "activate")).toEqual([]);
+          },
+        };
+      }
+
+      it("two picks by keys", async () => {
+        const { saves, end, expectAt } = saving();
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown", "ArrowRight", "Enter");
+        expectAt("February 2027", "2027-02-15");
+        await end(0);
+        expectAt("February 2027", "2027-02-15");
+        expect(saves).toHaveLength(2);
+        await end(1);
+        expectAt("February 2027", "2027-02-15");
+        expect(selected()).toEqual(["2027-02-15"]);
+        expectNotPending(root());
+      });
+
+      it("two picks with the Next button and the pointer", async () => {
+        const user = setupUser();
+        const { end, expectAt } = saving();
+        await user.click(day("2027-01-14"));
+        await user.click(screen.getByTestId("next"));
+        await user.click(day("2027-02-15"));
+        await user.click(screen.getByTestId("next"));
+        await end(0);
+        expectAt("March 2027", "next");
+        await end(1);
+        expectAt("March 2027", "next");
+        await user.click(screen.getByTestId("previous"));
+        expect(selected()).toEqual(["2027-02-15"]);
+      });
+
+      it("three picks in three months, each made while the one before is being saved", async () => {
+        const { saves, end, expectAt } = saving();
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown", "Enter");
+        await end(0);
+        await press("PageDown", "Enter");
+        expectAt("March 2027", "2027-03-14");
+        await end(1);
+        expectAt("March 2027", "2027-03-14");
+        await end(2);
+        expectAt("March 2027", "2027-03-14");
+        expect(saves).toHaveLength(3);
+        expect(selected()).toEqual(["2027-03-14"]);
+      });
+
+      it.each([
+        ["the older save fails", 0, ["2027-02-14"]],
+        ["the newer save fails", 1, []],
+      ] as const)("%s", async (_, failing, chosen) => {
+        const { end, expectAt } = saving();
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown", "Enter");
+        for (const index of [0, 1]) {
+          await end(index, index === failing ? new Error("offline") : undefined);
+          expectAt("February 2027", "2027-02-14");
+        }
+        expect(selected()).toEqual(chosen);
+        expectNotPending(root());
+      });
+
+      it("a real change from outside moves the month, during the saves and after", async () => {
+        const { set, end } = saving();
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown");
+        await set("2027-06-01");
+        expect(heading()).toHaveTextContent("June 2027");
+        await end(0);
+        await set("2027-07-01");
+        expect(heading()).toHaveTextContent("July 2027");
+        // The day of an earlier pick, once nothing is pending.
+        await set("2027-01-14");
+        expect(heading()).toHaveTextContent("January 2027");
+      });
+
+      it("an application that sets the value first and takes it back after a failure", async () => {
+        const save = deferred();
+        function App(): ReactNode {
+          const [due, setDue] = useState<Temporal.PlainDate | string | null>("2027-01-10");
+          return (
+            <Cal
+              value={due}
+              valueChangeAction={async (next) => {
+                const before = due;
+                await null;
+                setDue(next);
+                await save.promise.catch(() => setDue(before));
+              }}
+            />
+          );
+        }
+        render(<App />);
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown");
+        await act(async () => save.reject(new Error("offline")));
+        await flushTasks(2);
+        expect(heading()).toHaveTextContent("February 2027");
+        expect(focused()).toBe("2027-02-14");
+        await press("PageUp");
+        expect(selected()).toEqual(["2027-01-10"]);
+      });
+
+      it("a form reset to the day the picks began from shows its month", async () => {
+        const saves: Deferred<void>[] = [];
+        function App(): ReactNode {
+          const [due, setDue] = useState<Temporal.PlainDate | string | null>("2027-01-10");
+          return (
+            <form data-testid="form">
+              <Cal
+                value={due}
+                valueChangeAction={async (next) => {
+                  const save = deferred<void>();
+                  saves.push(save);
+                  await save.promise;
+                  setDue(next);
+                }}
+              />
+            </form>
+          );
+        }
+        const end = async () => {
+          await act(async () => saves.at(-1)!.resolve());
+          await flushTasks(2);
+        };
+        render(<App />);
+        focusDay("2027-01-14");
+        await press("Enter", "PageDown", "Enter");
+        await end();
+        await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+        await end();
+        await end();
+        expectNotPending(root());
+        expect(heading()).toHaveTextContent("January 2027");
+        expect(selected()).toEqual(["2027-01-10"]);
+      });
+    });
+
     it("another action that is pending does not hold the month", async () => {
       const other = deferred();
       render(
@@ -746,21 +992,6 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
     it("a load that fails: the error boundary in the Month shows, the Grid keeps focus, and back works", async () => {
       silenceErrors();
       const data = monthData();
-      class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-        override state = { failed: false };
-        static getDerivedStateFromError() {
-          return { failed: true };
-        }
-        override render() {
-          return this.state.failed ? (
-            <tr>
-              <td data-testid="failed">Not loaded</td>
-            </tr>
-          ) : (
-            this.props.children
-          );
-        }
-      }
       await renderAsync(
         <Cal>
           <Calendar.Month>
@@ -784,6 +1015,98 @@ describe.runIf(hasTemporal)("Calendar (jsdom)", () => {
       expect(heading()).toHaveTextContent("January 2027");
       expect(grid()).toContainElement(document.activeElement as HTMLElement);
       expect(focused()).toBe("2027-01-10");
+    });
+
+    describe("a Retry button in the Month (calendar.md 5)", () => {
+      /** February failed to load, and focus is on its Retry. */
+      async function failed(fallback?: ReactNode, slow = true) {
+        silenceErrors();
+        const data = monthData();
+        await renderAsync(
+          <Cal>
+            <Calendar.Month fallback={fallback}>
+              {({ month }) => (
+                <Boundary key={month.toString()} retry={() => data.forget(month.toString())}>
+                  <FreeDays month={month} data={data} />
+                </Boundary>
+              )}
+            </Calendar.Month>
+          </Cal>,
+        );
+        await data.load("2027-01");
+        focusDay("2027-01-10");
+        await press("PageDown");
+        if (slow) await hold();
+        await data.fail("2027-02", new Error("offline"));
+        act(() => screen.getByTestId("retry").focus());
+        return data;
+      }
+      const FEB_10 = "Wednesday, February 10, 2027";
+
+      it.each(["click", "Enter", " "])("%s: focus goes to the days", async (way) => {
+        const data = await failed();
+        const user = setupUser();
+        if (way === "click") await user.click(screen.getByTestId("retry"));
+        else await user.keyboard(way === " " ? " " : "{Enter}");
+        // React keeps it, hidden, until the days have loaded.
+        expect(screen.getByTestId("retry")).not.toBeVisible();
+        expect(document.activeElement).toHaveAccessibleName(FEB_10);
+        expect(document.activeElement).toHaveAttribute("data-busy");
+        await data.load("2027-02");
+        expect(focused()).toBe("2027-02-10");
+        await press("ArrowRight");
+        expect(focused()).toBe("2027-02-11");
+      });
+
+      it("a `fallback` without days: focus waits on the Grid", async () => {
+        const data = await failed(<></>);
+        await setupUser().keyboard("{Enter}");
+        expect(grid()).toHaveFocus();
+        await data.load("2027-02");
+        expect(focused()).toBe("2027-02-10");
+      });
+
+      it.each(["Enter", " "])("%s after a load that failed before the busy days", async (key) => {
+        await failed(undefined, false);
+        await setupUser().keyboard(key === " " ? " " : "{Enter}");
+        expect(document.activeElement).toHaveAccessibleName(FEB_10);
+      });
+
+      it("the load fails again: focus is on the Grid, whose keys work", async () => {
+        const data = await failed();
+        await setupUser().keyboard("{Enter}");
+        await data.fail("2027-02", new Error("offline"));
+        expect(grid()).toHaveFocus();
+        await press("PageUp");
+        expect(focused()).toBe("2027-01-10");
+      });
+
+      it("PageUp on the button goes to the month before, on its day", async () => {
+        await failed();
+        await press("PageUp");
+        expect(heading()).toHaveTextContent("January 2027");
+        expect(focused()).toBe("2027-01-10");
+      });
+
+      it("focus that the user has moved elsewhere stays there", async () => {
+        const data = await failed();
+        const retry = screen.getByTestId("retry");
+        act(() => screen.getByTestId("next").focus());
+        await act(async () => retry.click());
+        expect(screen.getByTestId("next")).toHaveFocus();
+        await data.load("2027-02");
+        expect(screen.getByTestId("next")).toHaveFocus();
+      });
+
+      it("nor is it taken when the user has left for no other element", async () => {
+        const data = await failed();
+        const retry = screen.getByTestId("retry");
+        await act(async () => retry.blur());
+        await act(async () => retry.click());
+        await data.load("2027-02");
+        expect(document.body).toHaveFocus();
+        expect(grid()).toHaveAttribute("tabindex", "0");
+      });
     });
   });
 

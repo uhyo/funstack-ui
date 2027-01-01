@@ -133,7 +133,8 @@ export function CalendarPage() {
         <li>
           <strong>If a load fails</strong>, the error goes to the nearest Error Boundary. Put one
           around your component inside the Month, and give it{" "}
-          <code>{"key={month.toString()}"}</code>. The user can then go on to another month.
+          <code>{"key={month.toString()}"}</code>. The user can then go on to another month. If it
+          has a Retry button, the focus moves from the button to the days that load.
         </li>
       </ul>
       <Callout title="Your days are not checked against the data">
@@ -496,6 +497,10 @@ export function CalendarPage() {
             "The same day of the previous / next month. In a shorter month, its last day.",
           ],
           ["Shift+PageUp / Shift+PageDown", "The same day of the previous / next year."],
+          [
+            "Any of these beyond `min` or `max`",
+            "Focuses the first or last day that can be picked. From a day outside them, a key that leads further away does nothing.",
+          ],
           ["Enter / Space", "Picks the focused day. Enter does not submit the form."],
           ["Escape", "Not handled."],
           [

@@ -362,18 +362,20 @@ export function CalendarRoot({
   }, [focus, request, month]);
 
   // The month follows a value that changed from outside (a typed date, a form reset), not the
-  // user's own pick, whose save may end after the user has gone on to another month.
-  const picked = useRef<string | null>(null);
+  // user's own picks, whose saves may end after the user has gone on to another month. All of them
+  // since nothing was pending: a controlled value can go through each. And the value before each,
+  // which an application sets again when a save fails.
+  const [picked] = useState(() => new Set<string | null>());
   const followed = useRef(committed);
   useLayoutEffect(() => {
     if (followed.current !== committed) {
       followed.current = committed;
-      if (committed !== null && committed !== picked.current) {
+      if (committed !== null && !picked.has(committed)) {
         // oxlint-disable-next-line react/set-state-in-effect -- the new value is the event
         changeMonth(monthOf(committed), undefined, "platform");
       }
     }
-    if (!pending) picked.current = null;
+    if (!pending) picked.clear();
   });
 
   // --- Picks and keys (calendar.md 4, 5) -----------------------------------------------------
@@ -381,7 +383,7 @@ export function CalendarRoot({
   const editable = !disabled && !readOnly;
   const pick = (date: string, event: Event): void => {
     if (!editable || optimistic === date) return;
-    picked.current = date;
+    picked.add(committed).add(date);
     value.dispatch(date, detailsOf(event, "activate"));
   };
 
@@ -426,6 +428,8 @@ export function CalendarRoot({
     event.preventDefault();
     if (move.date === null) return;
     const target = clampDate(move.date, min, max);
+    // From a day outside the limits, the limit can be the other way: no move then.
+    if (compareDates(target, date) * compareDates(move.date, date) <= 0) return;
     monthMove.current = move.byMonth ? { date: target, day: kept } : null;
     changeMonth(monthOf(target), event, "activate");
     focus.goTo(target);
@@ -453,6 +457,8 @@ export function CalendarRoot({
   useFormReset(formElement, (event) => {
     const from = intendedValue(value.latestInFlight, optimistic);
     if (resetTarget === from && value.latestInFlight() === null) return;
+    // Not a pick, also when the user had picked that day before.
+    picked.delete(resetTarget);
     value.dispatch(resetTarget, detailsOf(event, "platform"));
   });
 

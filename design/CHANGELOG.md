@@ -28294,3 +28294,16 @@ and `packages/ui/src/internal/date/`.
 - **`calendar.md` 13** keeps what is still to verify: a screen reader, Safari itself, a touch screen. The other points
   are verified (the entry before).
 - **Docs**: `/components/calendar` and `/concepts/dates`.
+
+## 2027-01-01: Calendar, three fixes from the review (#356)
+
+- **The month follows the value** (`calendar.md` 2): only the newest pick was known, so with a controlled value an
+  older save that ended after a newer pick moved the month and the focus back. All picks since nothing was pending
+  are kept, and the value before each.
+- **Other content of the Month that goes while it has focus** (`calendar.md` 5, new): after a Retry the focus was on the
+  body. React keeps the row of the Retry hidden until the days have loaded, so "removed" alone is not enough. Also found:
+  after a load that failed before the busy days showed, the Grid refused Enter and Space on the Retry.
+- **`min` and `max`** (`calendar.md` 5): from a day before `min`, ArrowLeft went on to `min`. A key never goes the other
+  way.
+- **The ends of Temporal's range** (`calendar.md` 5): ArrowRight from 31 August 275760 threw in the render, because
+  September of that year ends on the 13th. Years before 1 have no era (`dates.md` 18.4); left as it is.

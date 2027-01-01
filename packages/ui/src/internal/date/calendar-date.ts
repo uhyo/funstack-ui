@@ -109,6 +109,11 @@ export function addToMonth(
   });
 }
 
+/** Every day of `date`'s month is a date: not so at the two ends of Temporal's range. */
+export function isInWholeMonth(date: string): boolean {
+  return addToMonth(monthOf(date), { months: 0 }) !== null;
+}
+
 /** The day number of `date` in its month. */
 export function dayOfMonth(date: string): number {
   return toPlainDate(date).day;

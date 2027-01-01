@@ -7,6 +7,7 @@ import {
   compareDates,
   createDateObjects,
   dayInMonth,
+  isInWholeMonth,
   isMonthOutside,
   isOutside,
   monthOf,
@@ -69,6 +70,10 @@ describe.runIf(hasTemporal)("calendar-date", () => {
     expect(addToMonth("+275760-08", { months: 1 })).toBeNull();
     expect(addToMonth("-271821-05", { months: -1 })).toBeNull();
     expect(addToMonth("+275760-07", { months: 1 })).toBe("+275760-08");
+    expect(isInWholeMonth("+275760-08-31")).toBe(true);
+    expect(isInWholeMonth("+275760-09-01")).toBe(false);
+    expect(isInWholeMonth("-271821-04-30")).toBe(false);
+    expect(isInWholeMonth("-271821-05-01")).toBe(true);
   });
 
   test("order and limits", () => {

@@ -99,7 +99,8 @@ Every prop that takes a day is a `DateLike`, every prop that takes a month a `Mo
 
 1. **All arithmetic is in the `iso8601` calendar**, and every formatter is given
    `calendar: "gregory"`. So a locale whose default calendar is another one (`th-TH`, `fa-IR`)
-   shows Gregorian years and months. The docs state this limit.
+   shows Gregorian years and months. The docs state this limit. A year before 1 is shown
+   without its era.
 2. **A value in another calendar is accepted and read as its ISO day** (`withCalendar`), and
    what comes out is in the ISO calendar.
 3. **Built so that other calendars can follow.** All date arithmetic is in one internal module
