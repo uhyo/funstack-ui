@@ -2,6 +2,7 @@
 import { use, useCallback, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { FieldContext } from "../internal/form/field-context.js";
+import { isAttempt } from "../internal/form/submission-attempt.js";
 import { useLatest } from "../internal/use-latest.js";
 
 export interface ComboboxPostOptions {
@@ -65,7 +66,9 @@ function selectMessage(doc: Document): string {
  */
 export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   const latest = useLatest(options);
-  const notifyChange = use(FieldContext)?.notifyChange;
+  const field = use(FieldContext);
+  const notifyChange = field?.notifyChange;
+  const inField = field !== null;
   const textHiddenRef = useRef<HTMLInputElement | null>(null);
   const wasRefused = useRef(false);
   /** The `input` event that the Root's state has not seen yet. */
@@ -111,13 +114,23 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
     }
     const own = ownMessage();
     if (own === "") wasRefused.current = false;
-    if (writtenMessage.current !== own) {
+    const written = writtenMessage.current;
+    // Inside a Field it writes the same again, with its own messages where this one is empty.
+    // Without one, a message that is not from here is the app's: it stays, and refuses too. (What a
+    // disabled or read-only input has cannot be read.)
+    const isOthers =
+      !inField &&
+      input.willValidate &&
+      input.validity.customError &&
+      input.validationMessage !== written;
+    if (isOthers) writtenMessage.current = "";
+    // Written again where an app clears the message at every `input`.
+    else if (written !== own || (own !== "" && !input.validity.customError)) {
       writtenMessage.current = own;
-      // Inside a Field it writes the same again, with its own messages where this one is empty.
       input.setCustomValidity(own);
     }
     told.current = `${own}${posted}`;
-  }, [latest, ownMessage]);
+  }, [inField, latest, ownMessage]);
 
   const edited = useCallback(
     (_text: string, event: Event) => {
@@ -149,9 +162,12 @@ export function useComboboxPost(options: ComboboxPostOptions): ComboboxPost {
   );
 
   const refused = useCallback(() => {
-    wasRefused.current = true;
     adopt();
-  }, [adopt]);
+    const input = textControl(latest.current.inputRef.current);
+    // Not for a script's check, which can come while the user types (field-form.md 2.5). Without a
+    // Field nobody asks for it.
+    if (inField && input !== null && isUnfinished() && isAttempt(input)) wasRefused.current = true;
+  }, [adopt, inField, isUnfinished, latest]);
 
   // After every commit: a pick, a revert, a rollback, a controlled change. React may have written
   // the selection into the hidden input again.
