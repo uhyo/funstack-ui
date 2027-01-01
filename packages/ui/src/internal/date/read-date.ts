@@ -232,7 +232,7 @@ function dateOfNames(
 
 /** Rule 6. A year is written with four digits or with two. */
 function yearOf(digits: string, { today, max, whole }: ReadDateOptions): number | null {
-  if (/^[1-9]\d{3}$/.test(digits)) return Number(digits);
+  if (digits.length === 4) return Number(digits);
   if (digits.length !== 2 || whole === true) return null;
   const first = toPlainDate(today).year - 80;
   const offset = (Number(digits) - first) % 100;
@@ -243,20 +243,23 @@ function yearOf(digits: string, { today, max, whole }: ReadDateOptions): number 
 
 /** Rule 7: the three numbers are a date or they are nothing. */
 function dateOf(year: number | null, month: string | number, day: string): string | undefined {
-  if (year === null || day.length > 2 || String(month).length > 2) return undefined;
+  if (year === null || year < 1 || day.length > 2 || String(month).length > 2) return undefined;
   try {
     return toPlainDate(
-      `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`,
+      `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`,
     ).toString();
   } catch {
     return undefined;
   }
 }
 
-/** Rule 4. Eight digits are year first when that is a date: `20050312` is no 20 May of 312. */
+/**
+ * Rule 4. Eight digits are year first when that is a date: `20050312` is no 20 May of 312. A 0 at the
+ * start is a day or a month, except where the locale itself begins with the year.
+ */
 function readDigits(text: string, order: readonly Field[], options: ReadDateOptions) {
   if (text.length !== 8 && text.length !== 6) return undefined;
-  if (text.length === 8) {
+  if (text.length === 8 && text[0] !== "0") {
     const iso = dateOf(yearOf(text.slice(0, 4), options), text.slice(4, 6), text.slice(6));
     if (iso !== undefined) return iso;
   }

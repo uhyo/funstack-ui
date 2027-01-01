@@ -28709,3 +28709,15 @@ Changed: `components/field-form.md` 7.1 (`isUnfinished`). New with the rule that
 
 - **Found by driving the docs page**: a refused text, corrected to `1/2/80`, then a click on Send did nothing in Chromium, Firefox and WebKit.
   The error stayed while the year had two digits, went at the blur of the press, and the button moved up before the `mouseup`.
+
+## 2027-01-01: DateField, a submission does not touch the text, and Value follows it (#356)
+
+Changed: `components/field-form.md` 7.6, `components/date-field.md` 1, 3, 4, 6. Decided by the architect after the entries before.
+
+- **A sentence of 7.6 was wrong**: "An autosave in the middle of typing posts no half value". Measured in `ja-JP` with an autosave at every
+  key of `2026/9/15`: `2026/9/1` is a date, was posted, and its text was re-formatted to `2026/09/01`, so that the next key made `2026/09/015`, which is
+  refused. Posting a whole date is the rule working; the re-format was the error. Now 1 September and then 15 September are posted.
+  Not chosen: to refuse a one-digit day at the end, which would refuse Ctrl+S on `2026/1/3`.
+- **`DateField.Value` was the saved day**: after a Reset of a required field it showed the old day beside an empty input.
+- **A leading 0 is allowed in a year with separators**, against the entry "no wrong day saved or posted". The cost, from the property test: one
+  slip makes `07/23/2047` into `07/23/0247`, which is saved unless there is a `min`.

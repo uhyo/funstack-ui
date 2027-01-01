@@ -102,7 +102,12 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     ["12032005", "fr-FR", "2005-03-12"],
     // A year has four digits, or two.
     ["5/9/20266", "en-GB", NO],
-    ["5/9/0206", "en-GB", NO],
+    ["5/9/0206", "en-GB", "0206-09-05"],
+    ["0206/9/5", "en-GB", "0206-09-05"],
+    ["5/9/0000", "en-GB", NO],
+    // Without separators a 0 first is the day's or the month's, except where the year is first.
+    ["05091203", "en-GB", "1203-09-05"],
+    ["02060905", "ja-JP", "0206-09-05"],
     ["5/9/206", "en-GB", NO],
     ["5/9/202026", "en-GB", NO],
     ["5/9/2", "en-GB", NO],

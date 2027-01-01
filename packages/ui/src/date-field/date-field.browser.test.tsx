@@ -188,6 +188,35 @@ describe("DateField in an engine", () => {
     },
   );
 
+  it("the year first, an autosave at every key: every whole date on the way, and no key is lost", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root
+        autoReset={false}
+        action={(data) => void sent.push(data.get("due"))}
+        onInput={(event) => event.currentTarget.requestSubmit()}
+      >
+        <Field.Root name="due">
+          <Field.Label>Due</Field.Label>
+          <Due defaultValue="2027-01-10" locale="ja-JP" />
+          <Field.Error />
+        </Field.Root>
+      </Form.Root>,
+    );
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await user.clear(input());
+    for (const key of "2026/9/15") {
+      await user.keyboard(key);
+      await flushMicrotasks();
+    }
+    await vi.waitFor(() => expect(sent.at(-1)).toBe("2026-09-15"));
+    expect(sent.filter((day) => day !== "")).toEqual(["2026-09-01", "2026-09-15"]);
+    expect(input().value).toBe("2026/9/15");
+    expect(input().selectionStart).toBe(9);
+    await user.tab();
+    expect(input().value).toBe("2026/09/15");
+  });
+
   it("nothing is announced while a date is typed, also after a refusal", async () => {
     render(
       <Form.Root>
@@ -298,6 +327,8 @@ describe("DateField in an engine", () => {
   it("holds every year a text can mean, from the first to the last one", async () => {
     render(<Due defaultValue={null} />);
     for (const [text, value] of [
+      ["5/9/0001", "0001-09-05"],
+      ["5/9/0206", "0206-09-05"],
       ["5/9/1000", "1000-09-05"],
       ["31/12/9999", "9999-12-31"],
     ] as const) {

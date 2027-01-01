@@ -26,6 +26,7 @@ type Order = (typeof LOCALES)[number][1];
 type Day = Record<"Y" | "M" | "D", number>;
 
 const two = (n: number) => String(n).padStart(2, "0");
+const four = (n: number) => String(n).padStart(4, "0");
 const isReal = (y: number, m: number, d: number) =>
   m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
 
@@ -47,7 +48,7 @@ type Random = ReturnType<typeof randomOf>;
 function writes(numbers: readonly string[], order: string, day: Day): boolean {
   const number = (n: number) => [String(n), two(n)];
   const inWindow = day.Y >= 1947 && day.Y <= 2046;
-  const fields = { Y: [String(day.Y)], M: number(day.M), D: number(day.D) };
+  const fields = { Y: [four(day.Y)], M: number(day.M), D: number(day.D) };
   const fits = (shape: string, years: readonly string[]) =>
     shape.length === numbers.length &&
     [...shape].every((field, i) =>
@@ -63,12 +64,12 @@ function writes(numbers: readonly string[], order: string, day: Day): boolean {
   const [digits] = numbers as [string];
   const compact = (shape: string, year: string) =>
     [...shape].map((field) => (field === "Y" ? year : two(day[field as "M" | "D"]))).join("");
-  if (digits === compact("YMD", String(day.Y))) return true;
+  if (digits === compact("YMD", four(day.Y))) return true;
   const [, y, m, d] = (/^([1-9]\d{3})(\d\d)(\d\d)$/.exec(digits) ?? []).map(Number);
   // Eight digits that are a date with the year first mean that one.
   if (y !== undefined && isReal(y, m!, d!)) return false;
   return (
-    digits === compact(order, String(day.Y)) ||
+    digits === compact(order, four(day.Y)) ||
     (inWindow && digits === compact(order, two(day.Y % 100)))
   );
 }

@@ -28,7 +28,7 @@ export interface DateFieldValueProps extends Omit<
   /** Inline style, or a function of the part's state that returns one. */
   style?: StateValue<CSSProperties | undefined, DateFieldState>;
   /**
-   * Content, or a function of the day and its text. Neither shows while the field has no day.
+   * Content, or a function of the day and its text. Neither shows while the text is not a date.
    *
    * @defaultValue the day as text
    */
@@ -42,9 +42,9 @@ export interface DateFieldValueProps extends Omit<
 const IN_WORDS: Intl.DateTimeFormatOptions = { dateStyle: "full" };
 
 /**
- * The shown day in another format, `Saturday 5 September 2026`: what the field understood
- * (design/components/date-field.md 6). Empty without a day. Not a live region: the field announces
- * a typed day itself.
+ * The day of the text on screen in another format, `Saturday 5 September 2026`: what the field
+ * understands, also while the user types (design/components/date-field.md 6). Empty for a text that is
+ * not a date (yet). Not a live region: the field announces a typed day itself.
  *
  * Owned keys (conventions 1.2): `data-pending`.
  *
@@ -58,13 +58,13 @@ export function DateFieldValue({
   render,
   ...rest
 }: DateFieldValueProps) {
-  const { state, value, objects, locale } = useDateFieldContext("DateField.Value");
+  const { state, textValue, objects, locale } = useDateFieldContext("DateField.Value");
   let content: ReactNode = null;
-  if (value !== null) {
-    const text = formatDate(value, locale, format);
+  if (textValue !== null) {
+    const text = formatDate(textValue, locale, format);
     content =
       typeof children === "function"
-        ? children({ date: objects.date(value), text })
+        ? children({ date: objects.date(textValue), text })
         : (children ?? text);
   }
   const libraryProps: ComponentPropsWithRef<"span"> & DataAttributes = {

@@ -8,8 +8,11 @@ import type { DateFieldState } from "./date-field-root.js";
 export interface DateFieldContextValue {
   /** The state every part's function props receive. */
   readonly state: DateFieldState;
-  /** The shown day as its ISO string. */
-  readonly value: string | null;
+  /**
+   * The day that the text on screen says, as its ISO string: what the hidden input holds after every
+   * commit. The shown day, or a draft's, `null` for one that is not a date.
+   */
+  readonly textValue: string | null;
   readonly objects: DateObjects;
   readonly locale: Locale;
   readonly format: Intl.DateTimeFormatOptions;
@@ -24,8 +27,6 @@ export interface DateFieldContextValue {
   readonly min: string | undefined;
   readonly max: string | undefined;
   readonly resetTargetValue: string;
-  /** What the hidden input holds after every commit: the day of a draft, else the shown one. */
-  readonly hiddenValue: string | null;
   /** Inside a `Field.Root`: `data-invalid` on the Root and the Input. */
   readonly fieldInvalid: boolean | undefined;
   readonly visibleRef: RefObject<HTMLInputElement | null>;

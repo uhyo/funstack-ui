@@ -626,6 +626,98 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(announce).not.toHaveBeenCalled();
     });
 
+    renderBoth("a submission leaves the text under the caret as it was typed", (mode) => {
+      it("the next keys go on from it; the blur re-formats it and requests nothing more", async () => {
+        const action = vi.fn<Fn>();
+        render(<Harness mode={mode} action={action} locale="ja-JP" />);
+        const sent: string[] = [];
+        for (const text of ["2026/9/", "2026/9/1", "2026/9/15"]) {
+          typeText(text);
+          sent.push(await submitted(), await submitted());
+          expect(field().value).toBe(text);
+        }
+        expect(sent.slice(2)).toEqual(["2026-09-01", "2026-09-01", "2026-09-15", "2026-09-15"]);
+        expect(field()).not.toHaveAttribute("data-unsaved");
+        blur();
+        await flushMicrotasks();
+        expectSaved("2026/09/15", "2026-09-15");
+        expect(action.mock.calls.map(([next]) => next)).toEqual(["2026-09-01", "2026-09-15"]);
+      });
+
+      it("the user's own Enter re-formats it", async () => {
+        const action = vi.fn<Fn>();
+        render(<Harness mode={mode} action={action} />);
+        typeText("5/9/2026");
+        await submitted();
+        key("Enter");
+        await flushMicrotasks();
+        expectSaved("05/09/2026", "2026-05-09");
+        expect(action).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("a parent that does not adopt the day of a submission is not asked again by the blur", async () => {
+      const action = vi.fn<Fn>(() => false);
+      render(<Harness mode="controlled" action={action} />);
+      typeText("5/9/2026");
+      await submitted();
+      expect(field().value).toBe("5/9/2026");
+      blur();
+      await flushMicrotasks();
+      expectSaved("01/10/2027", DAY);
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it("after a submission Escape has nothing to revert, and is not consumed", async () => {
+      render(<Harness />);
+      typeText("5/9/2026");
+      await submitted();
+      expect(key("Escape").defaultPrevented).toBe(false);
+      expect(field().value).toBe("5/9/2026");
+      typeText("5/9/2027");
+      expect(key("Escape").defaultPrevented).toBe(true);
+      expectSaved("05/09/2026", "2026-05-09");
+    });
+
+    it("the day of a submission fails: the text stays, unsaved; a blur does not try again", async () => {
+      const action = vi.fn<Fn>((_next, details) => (details.keepDraft(), false));
+      render(<Harness action={action} />);
+      typeText("5/9/2026");
+      await submitted();
+      expectUnsaved("5/9/2026", "2026-05-09");
+      blur();
+      await flushMicrotasks();
+      expectUnsaved("5/9/2026", "2026-05-09");
+      expect(action).toHaveBeenCalledTimes(1);
+      key("Enter");
+      await flushMicrotasks();
+      expect(action).toHaveBeenCalledTimes(2);
+    });
+
+    it("details.reject() of a submission's day goes back to the saved text", async () => {
+      const action = vi.fn<Fn>((_next, details) => (details.reject(), false));
+      render(<Harness action={action} />);
+      typeText("5/9/2026");
+      await submitted();
+      expectSaved("01/10/2027", DAY);
+    });
+
+    it("a submission's day that fails after another key leaves the new text alone", async () => {
+      let settle!: () => void;
+      const action = vi.fn<Fn>(async (_next, details) => {
+        await new Promise<void>((resolve) => (settle = resolve));
+        details.reject();
+        return false;
+      });
+      render(<Harness action={action} />);
+      typeText("5/9/2026");
+      await submitted();
+      typeText("5/9/2026 ");
+      await act(async () => settle());
+      await flushMicrotasks(3);
+      expect(field().value).toBe("5/9/2026 ");
+    });
+
     it("a draft that an action refused is not requested again by a submission", async () => {
       const action = vi.fn<Fn>((_next, details) => (details.keepDraft(), false));
       render(<Harness action={action} />);
@@ -634,6 +726,31 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(await submitted()).toBe("2026-05-09");
       expect(action).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("the Value is the day of the text on screen, what the form would post", async () => {
+    silenceWarnings();
+    const action = vi.fn<Fn>((_next, details) => (details.keepDraft(), false));
+    render(<Harness action={action} max="2027-12-31" />);
+    const words = () => screen.getByTestId("words").textContent;
+    const seen: string[] = [];
+    for (const text of ["5/9/", "5/9/20", "5/9/2026", "5/9/20266", "1/1/2030", ""]) {
+      typeText(text);
+      seen.push(words());
+    }
+    expect(seen).toEqual(["", "", "Saturday, May 9, 2026", "", "Tuesday, January 1, 2030", ""]);
+    // Outside the limits, next to its error.
+    enter("1/1/2030");
+    expect(words()).toBe("Tuesday, January 1, 2030");
+    enter("garbage");
+    expect(words()).toBe("");
+    enter("5/9/2026");
+    await flushMicrotasks(3);
+    expectUnsaved("05/09/2026", "2026-05-09");
+    expect(words()).toBe("Saturday, May 9, 2026");
+    typeText("x");
+    key("Escape");
+    expect(words()).toBe("Sunday, January 10, 2027");
   });
 
   it("the format of the field, and its own text read back", async () => {

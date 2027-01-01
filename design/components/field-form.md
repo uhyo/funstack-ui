@@ -1626,7 +1626,7 @@ message at every refresh. While it is not `""`, the Field writes it into the slo
 strings of `validate` and the server's, and does not run `validate`: the control has no value to
 judge. Everything else is as for a native constraint: it blocks a submission, shows at the commit
 or the attempt, and is spoken. In the `validity` that the Field hands out (a snapshot) it is
-`badInput` alone, so `Field.Error`'s function form can tell it from `validate`; the platform's
+`badInput` alone (not `valueMissing` with `required` either: the field is not empty), so `Field.Error`'s function form can tell it from `validate`; the platform's
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
@@ -1894,13 +1894,16 @@ is not yet its value while the user types (a draft, conventions 3.3.1), with or 
   the control's own message (7.1), so the form is refused. Nothing is requested by this: the
   action runs at the commit, as before, and when the error shows is still the Field's rule (2.2).
 - **A submission is a commit**: at the form's `submit` event an open draft is committed as at
-  Enter. There is no event before a form's validation, which is why the hidden input must be
+  Enter. **While the focus is in the field it leaves the text as typed**, so an autosave or Ctrl+S
+  never changes the text under the caret; the blur re-formats it, and requests nothing more. The
+  user's own Enter re-formats it as always. There is no event before a form's validation, which is why the hidden input must be
   right already when `requestSubmit()` is called.
 - **Text that arrives without the focus** (autofill, a script's `input` event) is committed at
   once: no blur will follow.
 - **A reading that guesses is the commit's alone.** What the user's own blur or Enter may
   complete (DateField: a two-digit year), an uncommitted draft does not: for the form it is a
-  text that cannot be read. An autosave in the middle of typing therefore posts no half value.
+  text that cannot be read. A text that is a value already is posted as it stands, also when the user is on the way to
+  another one (`2026/9/1` before `2026/9/15`); only what would need a guess is held back.
 - **Text typed before hydration** is read by the format the user saw: the control renders the
   locale it formatted with, and reads text found at mount with the locale in the DOM. Without
   one the text stays an unsaved draft.

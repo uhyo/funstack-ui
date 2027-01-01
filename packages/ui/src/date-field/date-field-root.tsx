@@ -223,13 +223,18 @@ interface KeptDraft {
   readonly isLost?: boolean;
 }
 
-/** An open draft that no commit has seen: its day without a guess. */
+/** An open draft that no commit left in the field: its day without a guess. */
 interface Typing {
   /** `null` for an empty text, and for one that is not a date (yet). */
   readonly value: string | null;
   readonly isRead: boolean;
   /** Not read yet, but the commit will read it: a two-digit year. */
   readonly isUnfinished: boolean;
+  /**
+   * A submission requested the day while the user was in the field (field-form.md 7.6). The text is as
+   * typed until the blur, which requests nothing more.
+   */
+  readonly isCommitted?: boolean;
 }
 
 function parseLimit(value: DateLike | undefined, prop: string): string | null {
@@ -239,6 +244,11 @@ function parseLimit(value: DateLike | undefined, prop: string): string | null {
 /** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
 function parseValue(value: DateLike | null | undefined, prop: string): string | null | undefined {
   return value === undefined || value === null ? value : parseDate(value, `DateField.Root ${prop}`);
+}
+
+/** The user is not in the field: no blur will follow. */
+function hasLeft(visible: HTMLInputElement | null): boolean {
+  return visible !== null && focusHasLeft(visible, (node) => node === visible);
 }
 
 /** The browser's own message for a text in the wrong format, in its language, and the format. */
@@ -479,6 +489,17 @@ export function DateFieldRoot({
     setDraft(null);
   }, [markUnsaved, setKeptDraft, setTypingDay, showRefusal]);
 
+  /** The text stays as it is, and its day is requested. */
+  const leave = useCallback(
+    (day: string | null) => {
+      setTypingDay({ value: day, isRead: true, isUnfinished: false, isCommitted: true });
+      setKeptDraft(null);
+      showRefusal(undefined);
+      markUnsaved(false);
+    },
+    [markUnsaved, setKeptDraft, setTypingDay, showRefusal],
+  );
+
   /** The text stays as it is and nothing is requested. */
   const keep = useCallback(
     (open: string, token: KeptDraft) => {
@@ -555,13 +576,20 @@ export function DateFieldRoot({
       dispatch(next, details, {
         keepDraft: true,
         onReject: ({ keptDraft, latest: isLatest, mounted, message }: Refusal) => {
+          // A submission's own text, not edited since (see `isCommitted`).
+          const left = typingRef.current?.isCommitted === true ? draftRef.current : null;
           // Not when the user has opened a draft meanwhile (conventions 2.4.2 item 5).
-          if (!keptDraft || !isLatest || !mounted || draftRef.current !== null) return;
+          if (!isLatest || !mounted || (draftRef.current !== null && left === null)) return;
+          if (!keptDraft) {
+            if (left !== null) commitWithAction(clearDraft);
+            return;
+          }
           // The text that the commit showed while it was pending: nothing on screen changes.
-          const shown = latest.current.textOf(next);
+          const shown = left ?? latest.current.textOf(next);
           const token: KeptDraft = { kind: "refused", value: next, reason };
           draftRef.current = shown;
           keptRef.current = token;
+          typingRef.current = null;
           unsavedRef.current = true;
           refusalRef.current = message;
           // One commit with the end of the action's transition; a keystroke meanwhile is urgent and
@@ -569,13 +597,14 @@ export function DateFieldRoot({
           commitWithAction(() => {
             setDraft(shown);
             setKept(token);
+            setTyping(null);
             setUnsavedMark(true);
             reportRefusal?.(message);
           });
         },
       });
     },
-    [dispatch, latest, objects, reportRefusal],
+    [clearDraft, dispatch, latest, objects, reportRefusal],
   );
 
   const say = useCallback(
@@ -604,11 +633,24 @@ export function DateFieldRoot({
       const open = draftRef.current;
       if (open === null) return;
       const { optimistic: shown, disabled: off, readOnly: ro, textOf: toText } = latest.current;
-      if (off || ro || (draftLocale.current === null && open === toText(shown))) {
+      // An autosave or Ctrl+S does not touch the text under the caret.
+      const stays = event.type === "submit" && !hasLeft(visibleRef.current);
+      const isCommitted = typingRef.current?.isCommitted === true;
+      if (isCommitted && stays) return;
+      if (
+        off ||
+        ro ||
+        (isCommitted && !byKey) ||
+        (draftLocale.current === null && open === toText(shown))
+      ) {
         clearDraft();
         syncHidden(shown);
         return;
       }
+      const finish = (day: string | null) => {
+        if (stays) leave(day);
+        else clearDraft();
+      };
       // Refused by the action and unchanged since: a blur leaves it, Enter tries again with the same
       // day (conventions 2.4.2 item 7).
       const refused = keptRef.current?.kind === "refused" ? keptRef.current : null;
@@ -616,7 +658,7 @@ export function DateFieldRoot({
       const isLost = keptRef.current?.kind === "unread" && keptRef.current.isLost === true;
       const next = refused !== null ? refused.value : isLost ? undefined : read(open);
       if (next === shown) {
-        clearDraft();
+        finish(shown);
         syncHidden(shown);
         return;
       }
@@ -637,7 +679,7 @@ export function DateFieldRoot({
         adviseRefusal(visibleRef.current, rendersState);
         return;
       }
-      clearDraft();
+      finish(next);
       save(next, event, "activate");
       // Autofill and scripts fill a field that the user is not in.
       if (next !== null && event.type !== "input") say(next);
@@ -647,6 +689,7 @@ export function DateFieldRoot({
       clearDraft,
       keep,
       latest,
+      leave,
       nextValidity,
       read,
       rendersState,
@@ -660,10 +703,7 @@ export function DateFieldRoot({
   /** Text that arrives without the focus (autofill, a script): no blur will follow. */
   const commitUnfocused = useCallback(
     (event: Event) => {
-      const visible = visibleRef.current;
-      if (visible !== null && focusHasLeft(visible, (node) => node === visible)) {
-        commitDraft(event, false);
-      }
+      if (hasLeft(visibleRef.current)) commitDraft(event, false);
     },
     [commitDraft],
   );
@@ -724,6 +764,8 @@ export function DateFieldRoot({
       if (!isEscapeRequest(event)) return;
       const open = draftRef.current;
       if (open === null || open === toText(shown)) return;
+      const { isCommitted = false, value } = typingRef.current ?? {};
+      if (isCommitted && value === shown) return;
       clearDraft();
       syncHidden(shown);
       consumeEscape(event);
@@ -755,7 +797,7 @@ export function DateFieldRoot({
         return current;
       }
       // Still being typed: the user's blur or Enter commits it.
-      if (!focusHasLeft(visible, (node) => node === visible) && !readOnly) {
+      if (!hasLeft(visible) && !readOnly) {
         typed(open);
         return current;
       }
@@ -824,11 +866,11 @@ export function DateFieldRoot({
   const minValue = min === null ? undefined : dateInputValue(min);
   const maxValue = max === null ? undefined : dateInputValue(max);
   const formatId = `${id}-format`;
-  const hiddenValue = kept !== null ? kept.value : typing !== null ? typing.value : optimistic;
+  const textValue = kept !== null ? kept.value : typing !== null ? typing.value : optimistic;
   const context = useMemo<DateFieldContextValue>(
     () => ({
       state,
-      value: optimistic,
+      textValue,
       objects,
       locale,
       format,
@@ -840,7 +882,6 @@ export function DateFieldRoot({
       min: minValue,
       max: maxValue,
       resetTargetValue,
-      hiddenValue,
       fieldInvalid,
       visibleRef,
       hiddenRef,
@@ -857,7 +898,7 @@ export function DateFieldRoot({
     }),
     [
       state,
-      optimistic,
+      textValue,
       objects,
       locale,
       format,
@@ -869,7 +910,6 @@ export function DateFieldRoot({
       minValue,
       maxValue,
       resetTargetValue,
-      hiddenValue,
       fieldInvalid,
       typed,
       commitUnfocused,

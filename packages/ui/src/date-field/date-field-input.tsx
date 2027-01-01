@@ -159,9 +159,9 @@ export function DateFieldInput({
   // After every commit: the hidden input holds the shown value (a rollback, a controlled change,
   // a reset), or a kept draft's day (conventions 3.3.1), and the visible input mirrors its
   // validity (a changed `min` / `max` / `required`).
-  const { hiddenValue } = ctx;
+  const { textValue } = ctx;
   useLayoutEffect(() => {
-    syncHidden(hiddenValue);
+    syncHidden(textValue);
   });
 
   // The hidden input is never the one the browser reports on; the visible input is

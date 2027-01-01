@@ -49,7 +49,7 @@ import { DateField } from "@funstack/ui/date-field";
 | `Label` | `label` | `for` → the visible input. Inside a Field, `Field.Label` does it. |
 | `Input` | `input type="text"`, followed by a hidden `input type="date"` | The visible input shows the draft while one is open, else the formatted value. The hidden one carries `name`, `form`, `min`, `max`, `required`, `disabled` and the ISO date; `aria-hidden`, `tabindex="-1"`, its `invalid` cancelled, its message mirrored onto the visible input (number-field.md 6). |
 | `Format` | `span` | The expected format as text (section 6). The Input lists it in `aria-describedby` while it is mounted. |
-| `Value` | `span` | The shown value in another format (`format`, default `{ dateStyle: "full" }`); function `children` receive `{ date, text }`; empty when there is none. Not a live region: the announcement of section 6 speaks. |
+| `Value` | `span` | The day of the text on screen in another format (`format`, default `{ dateStyle: "full" }`; section 6); function `children` receive `{ date, text }`; empty when there is none. Not a live region: the announcement of section 6 speaks. |
 
 ```ts
 // DateField.Root
@@ -91,7 +91,9 @@ Blur and Enter commit the draft (Enter not during an IME composition; it is not 
 a form's implicit submission follows with the new value). Escape with an edited draft reverts
 it and consumes the key. **Two more commits** (field-form.md 7.6): the form's `submit` event, for a draft that no
 commit has seen, and an `input` event while the field does not have the focus (autofill, a script),
-which is not announced.
+which is not announced. A submission while the focus is in the field leaves the text as typed: the
+blur re-formats it and requests nothing more, and Escape has nothing to revert. If its action
+fails, the text stays as an unsaved draft; after `details.reject()` it is the saved text again.
 
 | The draft | Result |
 | --- | --- |
@@ -124,7 +126,8 @@ writes the year first, but last with an era), and the month and weekday names an
 3. **Year, month and day markers** (`年月日`, `년월일`): the numbers before them, in every
    locale. A weekday after them must be the day's.
 4. **Digits only.** Eight digits are year first when that is a date (`20260905`, `20050312`), else in the
-   locale's order (`05092026`). For the years 1900 to 2099 never both are dates. Six digits are in the
+   locale's order (`05092026`). With a 0 at the start they are always in the locale's order: the 0 is a
+   day's or a month's (`05091203` in `en-GB` is 5 September 1203). For the years 1900 to 2099 never both are dates. Six digits are in the
    locale's order with a two-digit year.
 5. **Otherwise the text is split** at everything that is not a letter or a digit. Any
    separator does: `5/9/2026`, `5.9.2026`, `5-9-2026`, `5 9 2026`.
@@ -138,8 +141,7 @@ writes the year first, but last with an era), and the month and weekday names an
      equal without accents (`st` and `št` in Slovak): each reading is tried, and the text is a
      date when exactly one date comes out (`mar 28 abr 2026`, `28 mar 2026`). `Fri 5 Sep 2026`, a
      Saturday, is not a date.
-   - **The year** is the number with more than two digits, at the start or at the end, and has
-     exactly four, the first not 0. With none, it is the number in the locale's year position, and
+   - **The year** is the number with more than two digits, at the start or at the end, and has exactly four (`0206` is the year 206; from 0001 to 9999). With none, it is the number in the locale's year position, and
      must have two digits (rule 6).
    - **Year first: month, then day**, in every locale (`2026-09-05`, `2026/9/5`).
    - **Year last: day and month in the locale's order.** In a locale that writes the year first
@@ -157,8 +159,9 @@ writes the year first, but last with an era), and the month and weekday names an
    31 February is not a date and is not moved to the 28th. A month of 13 is not a date and the
    two numbers are not swapped.
 
-So the years 1000 to 9999 can be typed. A value outside them can be shown, and its own text is
-refused once it is edited.
+So the years 1 to 9999 can be typed, those before 1000 with their zeros; `min` is for an
+application that wants no such year. `Intl` writes them without the zeros (`05/09/206`), and that text is
+refused once it is edited. So is the text of a value after 9999.
 
 **The test of these rules** (`read-date-slips.test.ts`) turns the question round: for random texts in
 11 locales, with and without slips (a digit too many, too few, doubled or swapped, another separator), the
@@ -181,7 +184,8 @@ What it returns (Node 26, today 2027-01-01; `read-date.test.ts`):
 | `5 septembre 2026` | not a date | not a date | not a date |
 | `٥/٩/٢٠٢٦` | 9 May 2026 | 5 Sep 2026 | not a date |
 | `9/5`, `tomorrow` | not a date | not a date | not a date |
-| `5/9/20266`, `5/9/206`, `5/9/0206`, `Fri 5 Sep 2026` | not a date | not a date | not a date |
+| `5/9/20266`, `5/9/206`, `Fri 5 Sep 2026` | not a date | not a date | not a date |
+| `5/9/0206` | 9 May 206 | 5 Sep 206 | not a date |
 | `20050312` | 12 Mar 2005 | 12 Mar 2005 | 12 Mar 2005 |
 
 **The ambiguous date** is the first row: the same text is two different days in two locales,
@@ -235,7 +239,10 @@ the format is shown before the user types, and the day that was understood is sh
   is gone once the user types. The library sets no placeholder.
 - **After a commit the text is re-formatted**: `5/9/26` becomes `05/09/2026`. A two-digit year
   and a month name that were understood are visible at once.
-- **`DateField.Value`** shows the day in words (`Saturday 5 September 2026`). For the ambiguous
+- **`DateField.Value`** shows in words (`Saturday 5 September 2026`) the day that the text on screen
+  says, which is the day that the form would post: while the user types, as soon as the text is a date; next to the
+  error of a day outside the limits; and nothing for an empty field, a text that is not a date, or an
+  unfinished one. `state.value` is the saved day (optimistic). For the ambiguous
   row of section 4 it is the only thing that tells 5 September from 9 May.
 - **Announcement.** After a typed commit that is requested, the library announces the day with
   `ariaNotify()` on the input: the text of `{ dateStyle: "full" }` in the locale. `announce`
