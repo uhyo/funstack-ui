@@ -62,7 +62,7 @@ beforeEach(() => {
 });
 
 describe("Form.Root: submissions with other data take turns", () => {
-  it("each is sent once, in order, with the data of its submit; the newest resets the form", async () => {
+  it("each is sent once, in order, with the data of its submit; the newest leaves later text", async () => {
     const { runs, calls, begin } = server();
     render(<SaveForm action={(data) => begin(titleOf(data))} />);
     for (const text of ["a", "b", "b", "a"]) await send(text);
@@ -79,7 +79,7 @@ describe("Form.Root: submissions with other data take turns", () => {
     expectPending(form());
     await act(async () => runs[2]!.resolve());
     await flushTasks(2);
-    expect(title()).toHaveValue("");
+    expect(title()).toHaveValue("newer text");
     expectNotPending(form());
     expect(isActionPending()).toBe(false);
   });

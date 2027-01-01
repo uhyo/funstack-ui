@@ -17,6 +17,7 @@ import type {
   FormContextValue,
   FormFieldRegistration,
   FormSubmission,
+  ReportedEdit,
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormPendingProvider } from "../internal/form/form-pending.js";
@@ -125,7 +126,9 @@ export interface FormRootProps extends Omit<
    * Reset the form (`form.reset()`) when a submission the Form ran settles with no error: no
    * non-empty entry in `errors` at all (an error hidden because the user replaced the value
    * during the flight still counts) and an empty `error`. A submission that reports errors never
-   * resets, so the user's input, `:user-invalid` and custom validity stay. `false`: never reset.
+   * resets, so the user's input, `:user-invalid` and custom validity stay. Neither does a success if
+   * the user has edited the form since the submission, unless the form is a `Dialog.Form` whose
+   * dialog closes. `false`: never reset.
    *
    * @defaultValue `true`
    */
@@ -165,6 +168,8 @@ interface Submission extends FormSubmission {
   formData: FormData | null;
   /** What the form held, without the submitter's entry. */
   readonly sent: FormData;
+  /** The user has edited the form since: a control that `sent` shows, or one that it does not. */
+  edited: false | "named" | "unnamed";
 }
 
 function newSubmission(
@@ -174,7 +179,21 @@ function newSubmission(
 ): Submission {
   const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
   const value = submitter?.value ?? "";
-  return { event, value, previous, intercepted: false, formData: null, sent: new FormData(form) };
+  const sent = new FormData(form);
+  return { event, value, previous, intercepted: false, formData: null, sent, edited: false };
+}
+
+function noteEdit(submission: Submission | null, isNamed: boolean): void {
+  if (submission === null || submission.edited === "unnamed") return;
+  submission.edited = isNamed ? "named" : "unnamed";
+}
+
+/**
+ * The form shows something else than what was sent, and it is the user's (design 3.2). Other data
+ * alone is no edit: a save can render a hidden input with a new value.
+ */
+function isEdited({ edited, sent }: Submission, form: HTMLFormElement): boolean {
+  return edited === "unnamed" || (edited === "named" && !sameData(sent, new FormData(form)));
 }
 
 /** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
@@ -490,6 +509,10 @@ export function FormRoot(props: FormRootProps) {
   const holdRepeats = useCallback((isHeld: (() => boolean) | null): void => {
     heldBy.current = isHeld;
   }, []);
+  const closes = useRef<(() => boolean) | null>(null);
+  const closesOnSuccess = useCallback((closesDialog: (() => boolean) | null): void => {
+    closes.current = closesDialog;
+  }, []);
   /** A submit to ignore: it repeats the newest submission, which is pending (or held). */
   const ignored = useLatest((event: SubmitEvent): boolean => {
     const run = pendingRun.current;
@@ -552,8 +575,9 @@ export function FormRoot(props: FormRootProps) {
           ? `Form.Root: expected to render a <form> element but got <${form.tagName.toLowerCase()}>.`
           : null),
   );
-  const refreshFields = useCallback((source: FormFieldRegistration | null, edit: boolean) => {
-    for (const field of fields.current) if (field !== source) field.refresh(edit);
+  const refreshFields = useCallback((source: FormFieldRegistration | null, edit: ReportedEdit) => {
+    if (edit !== false) noteEdit(submission.current, edit === "named");
+    for (const field of fields.current) if (field !== source) field.refresh(edit !== false);
   }, []);
   // The values that errors present at mount are about.
   const mountData = useRef<FormData | null>(null);
@@ -582,7 +606,15 @@ export function FormRoot(props: FormRootProps) {
       // causes, for text that Enter has already submitted.
       const onInput = ({ target }: Event) => {
         const { name, form: owner } = target as HTMLInputElement;
-        if (!name || owner !== form) editedUnnamed.current = true;
+        const inData = Boolean(name) && owner === form;
+        if (!inData) editedUnnamed.current = true;
+        noteEdit(submission.current, inData);
+      };
+      // A control elsewhere on the page that belongs to the form (its `form` attribute, a portal).
+      const onInputOutside = ({ target }: Event) => {
+        if (!(target instanceof Element) || form.contains(target)) return;
+        const { name, form: owner } = target as HTMLInputElement;
+        if (owner === form) noteEdit(submission.current, Boolean(name));
       };
       // Before the browser validates: a value may have changed with no event, and then no server
       // error blocks (design 3.4).
@@ -596,11 +628,13 @@ export function FormRoot(props: FormRootProps) {
       document.addEventListener("keydown", onAttempt, true);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
+      document.addEventListener("input", onInputOutside, true);
       return () => {
         document.removeEventListener("click", onAttempt, true);
         document.removeEventListener("keydown", onAttempt, true);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
+        document.removeEventListener("input", onInputOutside, true);
         if (formRef.current === form) formRef.current = null;
       };
     },
@@ -649,18 +683,27 @@ export function FormRoot(props: FormRootProps) {
     // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
     const takesTurns = whilePending === "ignore";
     const waits = takesTurns && turns.taken();
-    /** Nothing follows an earlier success any more: this submission is the newest, and is over. */
-    const endEarlierSuccesses = (): void => {
-      if (submission.current !== current) return;
-      for (const end of waitingSuccesses.current.values()) end();
-      waitingSuccesses.current.clear();
+    /**
+     * This submission is over. If it is the newest, nothing follows an earlier success any more, so
+     * that one is over too. Its transition can wait for data it loads, which would hold a transition
+     * update of this one as well: then `write` is an ordinary update, and so is the end.
+     */
+    const endsNow = (write: () => void): true | "now" => {
+      if (submission.current !== current) return true;
+      const waiting = waitingSuccesses.current;
+      if (waiting.size === 0) {
+        commitWithAction(write);
+        return true;
+      }
+      write();
+      for (const end of waiting.values()) end();
+      waiting.clear();
+      return "now";
     };
     /** Shows the Form's own result, unless a newer submission has begun. */
-    const show = (result: ReturnedResult | null): true => {
+    const show = (result: ReturnedResult | null): true | "now" => {
       release(id);
-      if (submission.current === current) commitWithAction(() => setReturned(result));
-      endEarlierSuccesses();
-      return true;
+      return endsNow(() => setReturned(result));
     };
     /** What the action returned, if that is a result for this Form (not with the props). */
     const ownResult = (value: unknown): ReturnedResult | null => {
@@ -759,11 +802,7 @@ export function FormRoot(props: FormRootProps) {
           if (report(error)) turns.lost();
         });
         // No result: what the form shows stays (design 3.6).
-        end = () => {
-          if (latest.current.controlled) return false;
-          endEarlierSuccesses();
-          return true;
-        };
+        end = () => !latest.current.controlled && endsNow(ignore);
       }
       if (holds) turns.pass();
       return end;
@@ -843,11 +882,13 @@ export function FormRoot(props: FormRootProps) {
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
     if (inTime) announce(form, formMessages);
-    if (autoReset && submission.current?.intercepted === true && !hasError) {
+    const success = submission.current;
+    if (!autoReset || success?.intercepted !== true || hasError) return;
+    if (closes.current?.() === true || !isEdited(success, form)) {
       form.reset();
       const run = pendingRun.current;
       if (run !== null) {
-        const { submitter } = submission.current.event as SubmitEvent;
+        const { submitter } = success.event as SubmitEvent;
         const own =
           submitter?.isConnected === true && (submitter as HTMLButtonElement).form === form;
         run.reset = new FormData(form, own ? submitter : null);
@@ -924,6 +965,7 @@ export function FormRoot(props: FormRootProps) {
       failed,
       newestSubmission,
       holdRepeats,
+      closesOnSuccess,
     }),
     [
       errors,
@@ -937,6 +979,7 @@ export function FormRoot(props: FormRootProps) {
       failed,
       newestSubmission,
       holdRepeats,
+      closesOnSuccess,
     ],
   );
 

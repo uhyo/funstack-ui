@@ -259,6 +259,9 @@ export function useNeedsValidityElement(required: boolean): boolean {
  * Without a Field, the Fields of the enclosing `Form.Root` are told: their rules and server errors
  * can be about this control too.
  *
+ * `name`: the control's, for an edit. Without one the form's data does not show the edit, so the Form
+ * is told (`autoReset`, design 3.2).
+ *
  * `attempts`: a control whose validity element the user never touches (MultiSelect, Listbox). A
  * native control matches `:user-invalid` from the user's first change on; for these the Field is
  * told, so an invalid pick shows its error at once, as in a CheckboxGroup.
@@ -266,7 +269,10 @@ export function useNeedsValidityElement(required: boolean): boolean {
 export function useFieldValueChange(
   value: unknown,
   takeEdit?: () => boolean,
-  attempts = false,
+  {
+    name,
+    attempts = false,
+  }: { readonly name?: string | undefined; readonly attempts?: boolean } = {},
 ): void {
   const field = use(FieldContext);
   const notifyChange = field?.notifyChange;
@@ -279,7 +285,8 @@ export function useFieldValueChange(
     previous.current = value;
     const edit = takeEdit?.() ?? false;
     if (edit && attempts) showCommitError?.(false);
-    notifyChange?.(edit);
-    refreshFields?.(null, edit);
+    const change = !edit ? false : name ? "named" : "unnamed";
+    notifyChange?.(change);
+    refreshFields?.(null, change);
   });
 }

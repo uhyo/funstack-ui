@@ -11,6 +11,7 @@ import { sequencedDeferreds } from "../__tests__/helpers.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
+import { Slider } from "../slider/index.js";
 import { Form } from "./index.js";
 import type { FormErrors, FormRootProps } from "./index.js";
 
@@ -160,6 +161,49 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
       "hello||live",
     ]);
     expect(sent).toEqual(["hello"]);
+  });
+
+  it("text typed while the message is sent stays, and the next Send sends it (#363)", async () => {
+    await show(<TitleForm action={send} />);
+    await submit("hello");
+    await user.type(input(), " world");
+    const frames = watchFrames(() => input().value);
+    requests[0]!.resolve();
+    if (save === "pending") other[0]!.resolve();
+    await expect.poll(pending).toBe(false);
+    await quietPeriod(50, "a reset");
+    expect(frames).toEqual(["hello world"]);
+    await user.click(byId("submit"));
+    requests[1]!.resolve();
+    await expect.poll(() => input().value).toBe("");
+    expect(sent).toEqual(["hello", "hello world"]);
+  });
+
+  it("a Slider dragged while the form is saved keeps its value, with and without a name", async () => {
+    for (const name of ["volume", undefined]) {
+      requests = sequencedDeferreds<void>(3);
+      let resets = 0;
+      const view = render(
+        <Form.Root data-testid="form" onReset={() => resets++} action={() => requests.next()}>
+          <Slider.Root defaultValue={0} {...(name && { name })}>
+            <Slider.Track data-testid="track" style={{ width: 200, height: 20 }}>
+              <Slider.Thumb aria-label="Volume" />
+            </Slider.Track>
+          </Slider.Root>
+          <Form.Submit data-testid="submit">Save</Form.Submit>
+        </Form.Root>,
+      );
+      await user.click(byId("submit"));
+      await expect.poll(pending).toBe(true);
+      await user.click(byId("track"));
+      const volume = () => screen.getByLabelText<HTMLInputElement>("Volume").value;
+      await expect.poll(volume).not.toBe("0");
+      requests[0]!.resolve();
+      await expect.poll(pending).toBe(false);
+      await quietPeriod(50, "a reset");
+      expect([resets, volume() === "0"]).toEqual([0, false]);
+      view.unmount();
+    }
   });
 
   it("a create dialog closes once, with the new row on screen", async () => {

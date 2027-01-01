@@ -1,0 +1,532 @@
+// A success does not reset a form that the user has edited since the submission (#363,
+// design/components/field-form.md 3.2). Typing in real engines: form-success-commit.browser.test.tsx.
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { startTransition, use, useActionState, useState } from "react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  deferred,
+  expectNotPending,
+  expectPending,
+  flushTasks,
+  setupUser,
+} from "../__tests__/helpers.js";
+import { AlertDialog } from "../alert-dialog/index.js";
+import { Button } from "../button/index.js";
+import { Checkbox } from "../checkbox/index.js";
+import { CheckboxGroup } from "../checkbox-group/index.js";
+import { Combobox } from "../combobox/index.js";
+import { Dialog } from "../dialog/index.js";
+import { Drawer } from "../drawer/index.js";
+import { Field } from "../field/index.js";
+import { Listbox } from "../listbox/index.js";
+import { MultiSelect } from "../multi-select/index.js";
+import { NumberField } from "../number-field/index.js";
+import { OTPField } from "../otp-field/index.js";
+import { RadioGroup } from "../radio-group/index.js";
+import { Slider } from "../slider/index.js";
+import { Switch } from "../switch/index.js";
+import { TextField } from "../text-field/index.js";
+import { Form } from "./index.js";
+import type { FormErrors, FormRootProps } from "./index.js";
+
+const form = () => screen.getByTestId<HTMLFormElement>("form");
+const button = (name: string) => screen.getByRole("button", { name, hidden: true });
+const title = () => screen.getByLabelText<HTMLInputElement>("Title");
+const fieldError = () => screen.queryByTestId("error")?.textContent ?? null;
+
+const onReset = vi.fn();
+beforeEach(() => void onReset.mockClear());
+
+function TitleForm({ children, ...props }: FormRootProps & { children?: ReactNode }) {
+  return (
+    <Form.Root data-testid="form" onReset={onReset} {...props}>
+      <Field.Root name="title">
+        <Field.Control aria-label="Title" />
+        <Field.Error data-testid="error" />
+      </Field.Root>
+      {children}
+      <Form.Submit>Save</Form.Submit>
+    </Form.Root>
+  );
+}
+
+/** `after`: what ends the submission. With another save pending, React's commit comes with its end. */
+describe.each(["none", "pending"])("another save: %s", (save) => {
+  const other = { end: async () => {} };
+  const startOther = async () => {
+    other.end = async () => {};
+    if (save === "none") return;
+    const request = deferred();
+    render(<Button action={() => request.promise}>Other</Button>);
+    await setupUser().click(button("Other"));
+    other.end = async () => {
+      await act(async () => request.resolve());
+      await flushTasks(2);
+    };
+  };
+  const settle = async (request: { resolve: () => void }) => {
+    await act(async () => request.resolve());
+    await flushTasks(2);
+    await other.end();
+    expectNotPending(form());
+  };
+
+  describe.each(["the Form's", "in props", "useActionState"])("the result is %s", (owner) => {
+    function App({
+      send,
+      children,
+    }: {
+      send: (data: FormData) => Promise<void>;
+      children?: ReactNode;
+    }) {
+      const [errors, setErrors] = useState<FormErrors>();
+      const [state, dispatch] = useActionState(async (_: FormErrors, data: FormData) => {
+        await send(data);
+        return {};
+      }, {});
+      const action = async (data: FormData) => {
+        await send(data);
+        startTransition(() => setErrors({}));
+      };
+      const props: FormRootProps =
+        owner === "the Form's"
+          ? { action: send }
+          : owner === "in props"
+            ? { action, errors }
+            : { action: dispatch, errors: state };
+      return <TitleForm {...props}>{children}</TitleForm>;
+    }
+
+    async function submitted(children?: ReactNode) {
+      await startOther();
+      const requests = [deferred(), deferred()];
+      const sent: string[] = [];
+      const send = (data: FormData) => {
+        sent.push(String(data.get("title")));
+        return requests[sent.length - 1]!.promise;
+      };
+      render(<App send={send}>{children}</App>);
+      const user = setupUser();
+      await user.type(title(), "hello{Enter}");
+      expectPending(form());
+      return { user, requests, sent };
+    }
+
+    it("text typed meanwhile stays, and the next submit sends it", async () => {
+      const { user, requests, sent } = await submitted();
+      await user.type(title(), " world");
+      await settle(requests[0]!);
+      expect(title()).toHaveValue("hello world");
+      expect(onReset).not.toHaveBeenCalled();
+      await user.click(button("Save"));
+      await act(async () => requests[1]!.resolve());
+      await flushTasks(2);
+      expect(sent).toEqual(["hello", "hello world"]);
+      expect(title()).toHaveValue("");
+    });
+
+    it("not edited, or typed and taken back: reset", async () => {
+      const { user, requests } = await submitted();
+      await user.type(title(), "x{Backspace}");
+      await settle(requests[0]!);
+      expect(title()).toHaveValue("");
+      expect(onReset).toHaveBeenCalledOnce();
+    });
+
+    it("an edit in a control without a name", async () => {
+      const { user, requests } = await submitted(<input aria-label="Plain" />);
+      await user.type(screen.getByLabelText("Plain"), "x{Backspace}");
+      await settle(requests[0]!);
+      expect(onReset).not.toHaveBeenCalled();
+    });
+
+    it("what the app changes is no edit", async () => {
+      let save!: () => void;
+      function Changes() {
+        const [version, setVersion] = useState(1);
+        save = () => setVersion(2);
+        return (
+          <>
+            <input type="hidden" name="version" value={version} />
+            <input name="off" defaultValue="x" disabled={version === 2} />
+            {version === 2 && <input name="more" defaultValue="x" />}
+          </>
+        );
+      }
+      const { requests } = await submitted(<Changes />);
+      act(() => save());
+      await settle(requests[0]!);
+      expect(onReset).toHaveBeenCalledOnce();
+      expect(title()).toHaveValue("");
+    });
+  });
+
+  it("an edit before the submit is none after it, and one of the first submission none of the second", async () => {
+    await startOther();
+    const requests = [deferred(), deferred()];
+    let calls = 0;
+    render(<TitleForm action={() => requests[calls++]!.promise} />);
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b{Enter}");
+    await act(async () => requests[0]!.resolve());
+    await settle(requests[1]!);
+    expect(calls).toBe(2);
+    expect(title()).toHaveValue("");
+  });
+
+  it("a file chosen meanwhile stays", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <TitleForm action={() => request.promise}>
+        <input type="file" name="file" aria-label="File" />
+      </TitleForm>,
+    );
+    const user = setupUser();
+    await user.click(button("Save"));
+    const input = screen.getByLabelText<HTMLInputElement>("File");
+    await user.upload(input, new File(["x"], "a.txt"));
+    await settle(request);
+    expect(input.files).toHaveLength(1);
+  });
+
+  it("a control outside the form that belongs to it", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <>
+        <TitleForm id="f" action={() => request.promise} />
+        <input aria-label="Note" name="note" form="f" />
+        <input aria-label="Elsewhere" name="title" />
+      </>,
+    );
+    const user = setupUser();
+    await user.click(button("Save"));
+    await user.type(screen.getByLabelText("Elsewhere"), "x");
+    await user.type(screen.getByLabelText("Note"), "x");
+    await settle(request);
+    expect(screen.getByLabelText("Note")).toHaveValue("x");
+  });
+
+  it("an edit in a control of no form is none", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <>
+        <TitleForm action={() => request.promise} />
+        <input aria-label="Elsewhere" />
+      </>,
+    );
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(screen.getByLabelText("Elsewhere"), "x");
+    await settle(request);
+    expect(title()).toHaveValue("");
+  });
+
+  it("a dialog that the user closed meanwhile does not close for the success: the page's rule", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Trigger>Open</Dialog.Trigger>
+        <Dialog.Popup data-testid="popup" keepMounted aria-label="d">
+          <Dialog.Form data-testid="form" action={() => request.promise}>
+            <input aria-label="Title" name="title" />
+            <Dialog.Close>Close</Dialog.Close>
+          </Dialog.Form>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    const user = setupUser();
+    await flushTasks(2);
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b");
+    await user.click(button("Close"));
+    await flushTasks(3);
+    await act(async () => request.resolve());
+    await other.end();
+    await user.click(button("Open"));
+    await flushTasks(3);
+    expectNotPending(form());
+    expect(title()).toHaveValue("ab");
+  });
+
+  describe.each([
+    ["Dialog", Dialog],
+    ["Drawer", Drawer],
+    ["AlertDialog", AlertDialog],
+  ] as const)("%s.Form", (_, Overlay) => {
+    it.each([true, false])("edited meanwhile; closeOnSettle: %s", async (closeOnSettle) => {
+      await startOther();
+      const request = deferred();
+      render(
+        <Overlay.Root defaultOpen>
+          <Overlay.Popup data-testid="popup" keepMounted aria-label="d">
+            <Overlay.Form
+              data-testid="form"
+              action={() => request.promise}
+              closeOnSettle={closeOnSettle}
+            >
+              <input aria-label="Title" name="title" />
+              <Form.Submit>Save</Form.Submit>
+            </Overlay.Form>
+          </Overlay.Popup>
+        </Overlay.Root>,
+      );
+      const user = setupUser();
+      await flushTasks(2);
+      await user.type(title(), "helo{Enter}");
+      await user.type(title(), "{Backspace}lo");
+      await settle(request);
+      await flushTasks(2);
+      const open = screen.getByTestId<HTMLDialogElement>("popup").open;
+      expect([open, title().value]).toEqual(closeOnSettle ? [false, ""] : [true, "hello"]);
+    });
+  });
+
+  it("JS-free Dialog, and a Form.Root rendered as the Dialog.Form: closed and reset", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <Dialog.Root>
+        <Dialog.Popup data-testid="popup" aria-label="d">
+          <Form.Root data-testid="form" action={() => request.promise} render={<Dialog.Form />}>
+            <input aria-label="Title" name="title" />
+            <Form.Submit>Save</Form.Submit>
+          </Form.Root>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    const popup = screen.getByTestId<HTMLDialogElement>("popup");
+    act(() => popup.showModal());
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b");
+    await settle(request);
+    await flushTasks(2);
+    expect([popup.open, title().value]).toEqual([false, ""]);
+  });
+});
+
+describe("an edit in a control of the library", () => {
+  type User = ReturnType<typeof setupUser>;
+  const option = (name: string) => screen.getByRole("option", { name, hidden: true });
+  const CONTROLS: Record<string, [(name?: string) => ReactNode, (user: User) => Promise<unknown>]> =
+    {
+      TextField: [
+        (name) => <TextField aria-label="c" {...(name && { name })} />,
+        (user) => user.type(screen.getByLabelText("c"), "x"),
+      ],
+      "NumberField, a step": [
+        (name) => (
+          <NumberField.Root defaultValue={1} {...(name && { name })}>
+            <NumberField.Input aria-label="c" />
+            <NumberField.Increment>+</NumberField.Increment>
+          </NumberField.Root>
+        ),
+        async (user) => {
+          screen.getByLabelText("c").focus();
+          await user.keyboard("{ArrowUp}");
+        },
+      ],
+      "Slider, a key": [
+        (name) => (
+          <Slider.Root orientation="vertical" defaultValue={40} {...(name && { name })}>
+            <Slider.Track>
+              <Slider.Thumb aria-label="c" />
+            </Slider.Track>
+          </Slider.Root>
+        ),
+        async () => void fireEvent.keyDown(screen.getByLabelText("c"), { key: "ArrowRight" }),
+      ],
+      OTPField: [
+        (name) => (
+          <OTPField.Root length={1} {...(name && { name })}>
+            <OTPField.Input aria-label="c" />
+          </OTPField.Root>
+        ),
+        (user) => user.type(screen.getByLabelText("c"), "1"),
+      ],
+      Checkbox: [
+        (name) => <Checkbox aria-label="c" {...(name && { name })} />,
+        (user) => user.click(screen.getByLabelText("c")),
+      ],
+      Switch: [
+        (name) => <Switch aria-label="c" {...(name && { name })} />,
+        (user) => user.click(screen.getByLabelText("c")),
+      ],
+      "CheckboxGroup, its Parent": [
+        (name) => (
+          <CheckboxGroup.Root {...(name && { name })}>
+            <CheckboxGroup.Parent values={["a"]} aria-label="all" />
+            <CheckboxGroup.Item value="a" aria-label="c" />
+          </CheckboxGroup.Root>
+        ),
+        (user) => user.click(screen.getByLabelText("all")),
+      ],
+      RadioGroup: [
+        (name) => (
+          <RadioGroup.Root {...(name && { name })}>
+            <RadioGroup.Item value="a" aria-label="c" />
+          </RadioGroup.Root>
+        ),
+        (user) => user.click(screen.getByLabelText("c")),
+      ],
+      "Combobox, a pick": [
+        (name) => (
+          <Combobox.Root {...(name && { name })}>
+            <Combobox.Input aria-label="c" />
+            <Combobox.Popup>
+              <Combobox.List>
+                <Combobox.Option value="a">A</Combobox.Option>
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Root>
+        ),
+        async (user) => {
+          screen.getByLabelText("c").focus();
+          await user.keyboard("{ArrowDown}");
+          await user.click(option("A"));
+        },
+      ],
+      "MultiSelect, a pick": [
+        (name) => (
+          <MultiSelect.Root defaultOpen {...(name && { name })}>
+            <MultiSelect.Trigger aria-label="c" />
+            <MultiSelect.Popup>
+              <MultiSelect.List>
+                <MultiSelect.Option value="a">A</MultiSelect.Option>
+              </MultiSelect.List>
+            </MultiSelect.Popup>
+          </MultiSelect.Root>
+        ),
+        (user) => user.click(option("A")),
+      ],
+      Listbox: [
+        (name) => (
+          <Listbox.Root {...(name && { name })}>
+            <Listbox.List aria-label="c">
+              <Listbox.Option value="a">A</Listbox.Option>
+            </Listbox.List>
+          </Listbox.Root>
+        ),
+        (user) => user.click(option("A")),
+      ],
+    };
+  const rows = Object.keys(CONTROLS).flatMap((control) =>
+    ["in a Field", "without a Field"].flatMap((where) =>
+      ["with a name", "without a name"].map((named) => [control, where, named] as const),
+    ),
+  );
+  it.each(rows)("%s, %s, %s", async (control, where, named) => {
+    const [ui, edit] = CONTROLS[control]!;
+    const name = named === "with a name" ? "x" : undefined;
+    let request = deferred();
+    render(
+      <Form.Root data-testid="form" onReset={onReset} action={() => request.promise}>
+        {where === "in a Field" ? (
+          <Field.Root {...(name && { name })}>{ui()}</Field.Root>
+        ) : (
+          ui(name)
+        )}
+        <Form.Submit>Save</Form.Submit>
+      </Form.Root>,
+    );
+    await flushTasks(2);
+    const user = setupUser();
+    // Edited before the submission only: reset.
+    await edit(user);
+    await act(async () => form().requestSubmit());
+    await act(async () => request.resolve());
+    await flushTasks(2);
+    expect(onReset).toHaveBeenCalledTimes(1);
+
+    request = deferred();
+    await act(async () => form().requestSubmit());
+    expectPending(form());
+    await edit(user);
+    await act(async () => request.resolve());
+    await flushTasks(2);
+    expectNotPending(form());
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it("an OTPField without a name that submits its form: reset", async () => {
+    const action = vi.fn(async () => {});
+    render(
+      <Form.Root data-testid="form" onReset={onReset} action={action}>
+        <OTPField.Root length={2} submitOnComplete>
+          <OTPField.Input aria-label="c" />
+        </OTPField.Root>
+      </Form.Root>,
+    );
+    await setupUser().type(screen.getByLabelText("c"), "12");
+    await flushTasks(3);
+    expect(action).toHaveBeenCalledOnce();
+    expect(onReset).toHaveBeenCalledOnce();
+  });
+});
+
+// The first success loads data, and nothing else is pending.
+describe.each(["ignore", "run"] as const)(
+  'whilePending="%s", a success waits for its data',
+  (mode) => {
+    it.each([
+      ["errors", false],
+      ["errors", true],
+      ["a throw", false],
+    ] as const)(
+      "%s of the next submission end the form at once; edited after: %s",
+      async (how, edits) => {
+        vi.stubGlobal("reportError", vi.fn());
+        const data = [Promise.resolve("0"), deferred<string>()] as const;
+        let calls = 0;
+        function Row({ rev }: { rev: number }) {
+          return <output>{use(rev === 0 ? data[0] : data[1].promise)}</output>;
+        }
+        function App() {
+          const [rev, setRev] = useState(0);
+          return (
+            <>
+              <Row rev={rev} />
+              <TitleForm
+                whilePending={mode}
+                action={async () => {
+                  if (calls++ === 0) {
+                    await Promise.resolve();
+                    startTransition(() => setRev(1));
+                    return undefined;
+                  }
+                  await Promise.resolve();
+                  if (how === "a throw") throw new Error("offline");
+                  return { errors: { title: "Taken" } };
+                }}
+              />
+            </>
+          );
+        }
+        await act(async () => render(<App />));
+        const user = setupUser();
+        await user.type(title(), "x{Enter}");
+        await flushTasks(2);
+        expectPending(form());
+        await user.type(title(), "y{Enter}");
+        await flushTasks(2);
+        expectNotPending(form());
+        expect(fieldError()).toBe(how === "errors" ? "Taken" : null);
+        if (how === "errors") expect(title()).toHaveFocus();
+        if (edits) await user.type(title(), "z");
+        await act(async () => data[1].resolve("1"));
+        await flushTasks(2);
+        expect(screen.getByRole("status")).toHaveTextContent("1");
+        expect(title()).toHaveValue(edits ? "xyz" : "xy");
+        expect(fieldError()).toBe(how === "errors" && !edits ? "Taken" : null);
+        expect(onReset).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+      },
+    );
+  },
+);

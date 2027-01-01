@@ -525,7 +525,9 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
   // tell it at the commit, when the optimistic value changes (design 9.4.4). `"activate"`
   // dismisses a shown server error, a rollback does not.
   // An unsaved value is in the inputs with no optimistic value either.
-  useFieldValueChange((unsaved ? shown : optimisticValues).join("\u0000"), takeEdit);
+  useFieldValueChange((unsaved ? shown : optimisticValues).join("\u0000"), takeEdit, {
+    name: field.name,
+  });
   const {
     "aria-labelledby": fieldLabelledBy,
     "aria-describedby": fieldDescribedBy,

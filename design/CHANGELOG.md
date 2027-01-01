@@ -28641,3 +28641,22 @@ Design only, not built. Changed: `components/field-form.md` (decision 8, 3.2), `
 - **Release notes, breaking**: "Form: after a successful submission the form is no longer reset if the user has edited it
   since the submit, so text typed while the save was pending stays in the form (and is sent by the next submit). A form in a
   dialog still closes and resets. To empty a composer at the send, pass `autoReset={false}` and clear the field yourself."
+
+## 2027-01-01: #363 as built
+
+Changed: `components/field-form.md` 3.2 and 7.1, `internal-hooks.md` 3.8. The rules held as designed, in jsdom, Chromium and Firefox.
+
+- **A reported edit says whether the control has a `name`** (`ReportedEdit`). Without that, a drag of a Slider without a name was lost at
+  the reset: no `input` event, and no entry that differs.
+- **Every control of the library reports its edit, in a Field and without one**: TextField, NumberField, Slider, OTPField, Checkbox, Switch,
+  CheckboxGroup (a Parent too), RadioGroup, Combobox, MultiSelect and Listbox have rows for both, with and without a `name`. Select is a native
+  `<select>` with its own `input` event, and has no row.
+- **The order of report and submit**: an edit is reported after React's commit. An OTPField without a `name` that submits its form would therefore
+  count as edited after the submit, so its report is always `"named"`.
+- **Text typed into the inner input of a Combobox or NumberField counts as an edit without a name**, as in 3.6: also when the user takes it
+  back, the form is kept.
+- **The Form asks the dialog** at the settle whether it closes for this success (`closesOnSuccess` of the form context). A dialog that the
+  user closed meanwhile does not, so an edited form in it (`keepMounted`) is kept.
+- **The early end**: `EndRun` may return `"now"`, an ordinary update whatever React waits for. The Form uses it only while an earlier success waits.
+- Rows: `form-edited-reset.test.tsx`, `form-success-commit.browser.test.tsx`. A row of `form-turns.test.tsx` changed: text typed after
+  the last submit now stays.

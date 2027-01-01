@@ -568,7 +568,7 @@ with the content it has sent, and a composer's message could be sent twice. So:
 meanwhile. So at the commit that would reset, the Form resets only a form that still shows what was sent:
 
 - **Edited** means both of these. The user made an edit after the `submit` event: an `input` event from a control of the
-  form, or an edit that a control of the library reports without one (7.1, `notifyChange` with `edit`). And the form's
+  form (one outside its element too, with the `form` attribute), or an edit that a control of the library reports without one (7.1, `notifyChange` with `edit`; without a Field, `refreshFields`). And the form's
   entries now differ from those at the `submit` event, or the edit was in a control without a `name`.
 - **The entries** are those of the controls (`new FormData(form)`), so the name and value of the submit button play no part.
   They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
@@ -1614,7 +1614,7 @@ export function useFieldControl(options: {
 };
 
 /** Tells the Field, after the commit, that the control's value changed with no `input` / `change` event the Field could hear. Nothing at mount. */
-export function useFieldValueChange(value: unknown, takeEdit?: () => boolean): void;
+export function useFieldValueChange(value: unknown, takeEdit?: () => boolean, options?: { name?: string; attempts?: boolean }): void;
 ```
 
 What the hook does inside a Field: **registers the element from the returned ref callback**
@@ -1677,9 +1677,11 @@ an optimistic value rolled back by a rejected action. The Field's listeners neve
 Enter right after a pick blocked on the old "Pick a country", with the Field's own `invalid`
 handler then clearing it (a silent failed submission), and a server error for a selection the
 user had replaced blocking Save until they typed. The fix is a second hook every owner part
-calls: `useFieldValueChange(value, takeEdit?)` is a layout effect with no deps that compares
+calls: `useFieldValueChange(value, takeEdit?, { name })` is a layout effect with no deps that compares
 `value` with the last committed one and, when it changed, calls the Field context's
-`notifyChange(edit)`; `edit` is `takeEdit?.() ?? false`. The Field then refreshes (with the
+`notifyChange(edit)`; `edit` is `false` when `takeEdit?.()` is not `true`, else `"named"` or `"unnamed"`: the form's data does
+not show an edit in a control without a `name`, and the Form needs to know (3.2). `OTPField` always reports `"named"`: the Form
+has heard its `input` event, and a code that submits the form is reported after that submit. The Field then refreshes (with the
 dismissal of a shown server error when `edit`, exactly as an `input` event would) and asks the
 Form to refresh its **other** Fields through `FormContext.refreshFields(source, edit)`, so cross-field
 rules follow. **Cross-field refresh for such a change works only inside a `Form.Root`**: the

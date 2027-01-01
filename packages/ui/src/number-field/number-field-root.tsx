@@ -604,7 +604,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   // A step, a key and a typed commit fire no `input` / `change` on the element the Field hears
   // for the value (the hidden input is written by script): tell it at the commit (design 7.2).
   // A kept draft writes the hidden input with no committed value either (conventions 3.3.1).
-  useFieldValueChange(kept ?? optimistic, takeEdit);
+  useFieldValueChange(kept ?? optimistic, takeEdit, { name });
 
   const latest = useLatest({
     formatter,

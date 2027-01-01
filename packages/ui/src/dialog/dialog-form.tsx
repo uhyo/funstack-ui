@@ -179,13 +179,19 @@ export function useDialogForm(
     [newest],
   );
 
+  // Asked at the settle, before or after the close itself.
+  const closesOnSuccess = useCallback(
+    () => closeOnSettle && closedDuring.current !== newest(),
+    [closeOnSettle, newest],
+  );
+
   // `clean`: the action did not fail and its result has no error (always `true` without a
   // `Form.Root`, a component or function `render`).
   const onSettled = useCallback(
     (clean: boolean) => {
       const dialog = popupRef.current;
       const submitted = newest();
-      if (!closeOnSettle || closedDuring.current === submitted) return;
+      if (!closesOnSuccess()) return;
       // A result with field errors keeps the dialog open; the Form.Root focuses the first errored
       // field (design/components/dialog.md, "Dialog.Form and Form.Root").
       if (!clean) return;
@@ -201,7 +207,7 @@ export function useDialogForm(
       recordCloseIntent({ reason: "activate", event: submitted?.event });
       dialog.close(returnValue);
     },
-    [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
+    [newest, closesOnSuccess, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
   );
 
   const state: DialogFormState = { pending };
@@ -221,6 +227,7 @@ export function useDialogForm(
           missingAction={action === undefined}
           formNewest={formNewest}
           isClosing={isClosing}
+          closesOnSuccess={closesOnSuccess}
           onPendingChange={setPending}
           onSettled={onSettled}
         />
@@ -263,6 +270,7 @@ function DialogFormSettle({
   missingAction,
   formNewest,
   isClosing,
+  closesOnSuccess,
   onPendingChange,
   onSettled,
 }: {
@@ -271,6 +279,7 @@ function DialogFormSettle({
   readonly missingAction: boolean;
   readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
   readonly isClosing: () => boolean;
+  readonly closesOnSuccess: () => boolean;
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {
@@ -301,6 +310,12 @@ function DialogFormSettle({
     holdRepeats(isClosing);
     return () => holdRepeats(null);
   }, [holdRepeats, isClosing, watches]);
+  const registerCloses = form?.closesOnSuccess;
+  useLayoutEffect(() => {
+    if (!watches || registerCloses === undefined) return;
+    registerCloses(closesOnSuccess);
+    return () => registerCloses(null);
+  }, [registerCloses, closesOnSuccess, watches]);
   const clean = form === null || (!form.failed && !form.hasError);
   // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
   // Boundary, so its end is never seen.

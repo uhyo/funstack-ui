@@ -377,6 +377,17 @@ import { Form } from "@funstack/ui/form";
           values after a success too, for example in a settings form, pass{" "}
           <code>{"autoReset={false}"}</code>.
         </li>
+        <li id="edited-since">
+          <strong>A form that the user has edited since the submit is not reset.</strong> What they
+          typed while the form was pending stays, and the next submit sends it. The whole form is
+          kept, also the fields that they did not edit. What your code changes is no edit, such as a
+          new value of a hidden input.
+        </li>
+        <li>
+          <strong>The form of a dialog that closes is always reset</strong>, also after such an edit.
+          With <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited form is
+          kept.
+        </li>
         <li>
           <strong>If the action throws</strong>, the form stays with its values, nothing is reset
           and the focus does not move. The error goes to the{" "}
@@ -820,7 +831,7 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
             type: "boolean",
             default: "true",
             description:
-              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. With `false`, the form is never reset.",
+              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. A form that the user has [edited since the submit](#edited-since) is kept, unless its dialog closes. With `false`, the form is never reset.",
           },
           {
             name: "whilePending",
@@ -1073,7 +1084,8 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
           <strong>
             Pass <code>{"autoReset={false}"}</code>.
           </strong>{" "}
-          Otherwise the end of a submission would erase what the user types meanwhile.
+          The field is already empty, so there is nothing to reset, and the form does not wait for
+          other pending actions.
         </li>
         <li>
           <strong>Give each message an id in a hidden input.</strong> Otherwise the same text sent
