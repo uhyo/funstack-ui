@@ -28408,3 +28408,9 @@ and `packages/ui/src/internal/date/`.
   form (the reset of a form sets a native select to its first option).
 - **A held Enter or Space** (`calendar.md` 4): its repeats do not pick, as in the collections (#347). After a Retry
   the focus is on a day while the key may still be down.
+
+## 2027-01-01: Calendar, "since the first pending pick" (#356, review)
+
+- **Wording** (`calendar.md` 2): the user's move counts from the first pending pick, not from the newest. Known cost: after
+  picks in two months, a newest pick that the server corrects into a third month is saved but not on screen. Counting
+  from the newest would pull the month back when that save fails.
