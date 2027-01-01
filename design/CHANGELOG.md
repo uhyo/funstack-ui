@@ -28815,3 +28815,14 @@ and Playwright's WebKit, which agreed in every step. The four rules are agreed w
 - **As designed**: focus goes to the entry day on opening, by click, Enter and Alt+ArrowDown; with `closeOnPick={false}` it stays on
   the picked day, which is selected at once; after browsing and closing, the next opening shows the month of the value; a submission right
   after the pick posts the picked day; after a failed save the input shows the old day, with the popup closed.
+
+## 2027-01-01: DatePicker, a draft at the opening and at a pick (#356)
+
+Changed: `components/date-picker.md` 2, 2.2 (new). Agreed with arch-329 after a second prototype, with a save of 600 ms and
+presses held 80 ms, the same in the three engines.
+
+- **The commit in the opening event.** A typed 15th over a saved 5th: by a press that moves the focus, the calendar opened on the 15th; by
+  Alt+ArrowDown or a Trigger that took no focus, on the 5th, with the 15th selected. Committed first, on the 15th, and the popup opened
+  at once although the save ran. Only where the popup opened before React had rendered (the Popover's JS-free mode), it was the 5th again.
+- **The pick over `31/2/2026`** was saved, but the input kept the text and the form posted nothing: a DateField keeps its draft over a
+  new `value`.

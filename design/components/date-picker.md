@@ -58,7 +58,7 @@ import { Calendar } from "@funstack/ui/calendar";
 | The user | Result |
 | --- | --- |
 | Types a date and leaves the field | `date-field.md` 3: the date is requested, or the text stays as an unsaved draft |
-| Presses the Trigger (or Alt+ArrowDown in the input) | An open draft is committed first (the blur does it). The popup opens; the calendar shows the month of the shown value, else of today; focus goes to the entry day (`calendar.md` 5) |
+| Presses the Trigger (or Alt+ArrowDown in the input) | An open draft is committed first (section 2.2). The popup opens; the calendar shows the month of the shown value, else of today; focus goes to the entry day (`calendar.md` 5) |
 | Picks a day | `valueChangeAction(next, details)` is requested. At once: the input shows the day, the popup closes, focus returns to where the user opened it from (section 3). `data-pending` on the Root, the Input and the Trigger until the action settles |
 | The action rejects | The input returns to the saved date and the error is reported (conventions 2.4). The popup does not open again |
 | Escape, a click outside | The popup closes (a fact, 3.9). Nothing is requested for the value |
@@ -68,8 +68,7 @@ import { Calendar } from "@funstack/ui/calendar";
   are told. `openChangeAction` is the one callback.
 - **`closeOnPick={false}`** keeps the popup open: the day shows selected and pending in the
   calendar, as in an inline Calendar.
-- **A draft that is not a date** when the popup opens stays in the field; the calendar shows
-  the saved value. A pick replaces the draft.
+- **A draft that is not a date** when the popup opens stays in the field; the calendar shows the saved value. A pick ends the draft (section 2.2).
 - **The field and the calendar never show two values**: both render the Root's optimistic
   value.
 - **Typing while the popup is open** does not happen: focus is in the popup, and a press on
@@ -109,6 +108,25 @@ mouse and by Enter:
 In every row (the popup was opened from the Trigger) the input showed the picked day at once, focus was on the Trigger when the popup had closed, and a save that failed returned the text to the saved day with the popup closed and
 focus still on the Trigger. On opening, focus went into the popup (in the picker: to the Grid,
 which hands it to the entry day).
+
+### 2.2 A draft, the opening and the pick
+
+**The picker commits an open draft itself, in the opening event, before it asks to open.** The blur alone is too late
+when the input still has the focus (Alt+ArrowDown, a Trigger that takes no focus by mouse): the popup
+took its entry day first, so the focus was on the saved day while the typed one was selected.
+
+- It is the user's commit, as Enter is: a two-digit year is completed, the text is re-formatted, and the
+  request has the opening event.
+- The popup opens after React has rendered the value of that commit. So after hydration the picker always opens in
+  the Popover's library mode. Before hydration the Trigger's native open stays, and does nothing about a draft.
+- The opening does not wait for the save: the calendar shows the optimistic day.
+- A commit that is refused (not a date, outside `min` / `max`) opens all the same, on the saved day. The text and its
+  error stay.
+- A press that moved the focus to the Trigger has committed by its blur. Nothing is requested twice.
+
+**A pick ends any draft, with its error**: the input shows the picked day. So does a pick of the day that is the
+value, without a request. If the save of the pick fails, the input shows the saved day and not the old
+text, which the user replaced by the pick.
 
 ## 3. Focus, keys, ARIA
 
