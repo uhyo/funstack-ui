@@ -19,13 +19,19 @@ import type {
   FormSubmission,
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
-import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
+import { FormPendingProvider } from "../internal/form/form-pending.js";
 import { attemptedForm } from "../internal/form/submission-check.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
-import { afterScope, callInTransition, startInScope } from "../internal/action/action-scope.js";
+import {
+  afterScope,
+  callInTransition,
+  commitWithAction,
+  startInScope,
+} from "../internal/action/action-scope.js";
 import { isThenable } from "../internal/action/is-thenable.js";
 import { useHideEffect } from "../internal/action/use-hide-effect.js";
 import { useOwnTransition } from "../internal/action/use-own-transition.js";
+import type { EndRun } from "../internal/action/use-own-transition.js";
 import { countPending } from "../internal/action/pending-actions.js";
 import { useConnected } from "../internal/action/use-connected.js";
 import { useTurns } from "../internal/action/use-turns.js";
@@ -43,11 +49,22 @@ const isDev = process.env.NODE_ENV !== "production";
 export type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
 
 /**
+ * What the `action` of a `Form.Root` may return or resolve to: the result of the submission. The
+ * form shows it, until the next submission has one.
+ */
+export interface FormActionResult {
+  /** Field errors keyed by field `name`, as the `errors` prop of `Form.Root`. */
+  readonly errors?: FormErrors;
+  /** A failure that is not about one field, as the `error` prop of `Form.Root`. */
+  readonly error?: FieldErrorValue;
+}
+
+/**
  * State of `Form.Root`, passed to the function forms of `className`, `style`, `children` and
  * `render`.
  */
 export interface FormRootState {
-  /** A submission is in flight: the Form's own transition, or the form's status (`useFormStatus`), including the Suspense wait of the result. */
+  /** A submission is not over: the Form's own work, or, with an `errors` or `error` prop, until React shows the result. */
   readonly pending: boolean;
 }
 
@@ -68,6 +85,11 @@ export interface FormRootProps extends Omit<
    * React (automatic reset applies to it). A second submit with the same data is ignored while the
    * first is pending (`whilePending`).
    *
+   * It may return, or resolve to, a `FormActionResult` (`{ errors, error }`): the form shows it, and
+   * the submission is over when the promise has settled. Any other value is ignored. Not together
+   * with the `errors` or `error` prop, and not for a submission made before hydration: for that, use
+   * `useActionState` and the props.
+   *
    * An action that throws or rejects is reported to the nearest `ActionErrorProvider`: the form
    * keeps its values, is not reset, and no focus moves. This does not cover the function of
    * `useActionState`: React rethrows its error where the hook was called, so return a failure
@@ -75,7 +97,9 @@ export interface FormRootProps extends Omit<
    */
   action?: string | ((formData: FormData) => unknown);
   /**
-   * Field errors keyed by field `name` (usually `state.errors` from `useActionState`). Each
+   * Field errors keyed by field `name` (usually `state.errors` from `useActionState`), if the
+   * action does not return them. With this prop or `error`, even if it is `undefined`, the result is
+   * yours: a submission is over when React shows it, which can wait for other pending actions. Each
    * `Field.Root` with that name shows its entry until the user edits that field; the next settled
    * submission shows the new entries. While the form holds the values it was submitted with, the
    * entry is also the control's custom validity, so the browser blocks the same submission. After
@@ -156,6 +180,8 @@ interface PendingRun {
   reset: FormData | null;
 }
 
+const ignore = (): void => {};
+
 /** The id of a submission that React replayed at hydration; the Form's own are numbered from 1. */
 const REPLAYED = 0;
 
@@ -199,6 +225,12 @@ function resultKey({ errors }: FormResult, action: unknown): object | null {
 
 function hasFieldErrors(errors: FormErrors | undefined): boolean {
   return hasFormError(errors, undefined);
+}
+
+/** The result that an action returned, if the value is one (design 3.2). */
+function returnedResult(value: unknown): FormActionResult | null {
+  if (typeof value !== "object" || value === null) return null;
+  return Object.hasOwn(value, "errors") || Object.hasOwn(value, "error") ? value : null;
 }
 
 /** By identity; two `errors` without an entry are the same. */
@@ -287,8 +319,12 @@ function focusFirstError(
  * still starts the form's status (`useFormStatus`). The action stays rendered unwrapped on the
  * element, so a Server Function posts before hydration.
  *
+ * A submission is over when the action's promise has settled if the result is the Form's (the
+ * action returned it, or there is no `errors` and no `error` prop), and when React commits the
+ * transition if it is the parent's (design 3.2).
+ *
  * When a submission settles, the Form focuses the first Field that shows a server error (from
- * `errors`), or, when the form has no error (`errors` has no entry and `error` is empty) and
+ * the result), or, when the form has no error (`errors` has no entry and `error` is empty) and
  * `autoReset` is on, resets the form. A form-level `error` is announced at the settle while a
  * `Form.Error` is mounted (design 3.7). A submission whose action threw or rejected does none of
  * this: it is reported and the form stays as it is (design 3.6).
@@ -301,22 +337,32 @@ function focusFirstError(
  *
  * @see https://ui.funstack.work/components/field
  */
-export function FormRoot({
-  action,
-  errors: errorsProp,
-  error: errorProp,
-  autoReset = true,
-  whilePending = "ignore",
-  method,
-  className,
-  style,
-  children,
-  render,
-  ...rest
-}: FormRootProps) {
+export function FormRoot(props: FormRootProps) {
+  const {
+    action,
+    errors: errorsProp,
+    error: errorProp,
+    autoReset = true,
+    whilePending = "ignore",
+    method,
+    className,
+    style,
+    children,
+    render,
+    ...rest
+  } = props;
+  // By the presence of the prop, not its value: `errors={state.errors}` is the parent's result
+  // from the first render on, when there are none.
+  const controlled = Object.hasOwn(props, "errors") || Object.hasOwn(props, "error");
   const [isPending, startOwnTransition] = useOwnTransition();
   const [statusPending, setStatusPending] = useState(false);
-  const pending = isPending || statusPending;
+  // React runs the submission, so its form status counts: a `formAction` submitter, or one that it
+  // replays at hydration, which no event here begins.
+  const [reacts, setReacts] = useState(true);
+  const pending = isPending || (reacts && statusPending);
+  // The result that the action returned. Not with the props: then the parent has it.
+  const [returned, setReturned] = useState<FormActionResult | null>(null);
+  const warnedReturned = useRef(false);
   // The newest submission the Form ran: only its failure is the form's (design 3.6).
   const latestRun = useRef(0);
   // The newest submission threw or rejected. State, not a ref: the Fields read it in the render
@@ -339,8 +385,9 @@ export function FormRoot({
   const [mountedWith] = useState(result);
   const [stale, setStale] = useState(() => leftBehind(result, action));
   if (stale !== null && (settled || !sameResult(stale, result))) setStale(null);
-  const errors = stale === null ? errorsProp : undefined;
-  const error = stale === null ? errorProp : undefined;
+  const own = controlled ? { errors: errorsProp, error: errorProp } : returned;
+  const errors = stale === null ? own?.errors : undefined;
+  const error = stale === null ? own?.error : undefined;
   const left = useLatest({ result, action, settled });
   // An insertion effect: its cleanup runs only at the unmount, not when `<Activity>` hides the form.
   useInsertionEffect(
@@ -359,7 +406,7 @@ export function FormRoot({
     () => setStale(leftBehind(mountedWith, left.current.action)),
     [mountedWith, left],
   );
-  const latest = useLatest({ errors, error, autoReset, failed });
+  const latest = useLatest({ errors, error, autoReset, failed, controlled });
 
   // The guard of `whilePending` (design 3.6). Written synchronously, so two submits in one task
   // are one submission.
@@ -510,7 +557,13 @@ export function FormRoot({
       submission.current = current = newSubmission(native, event.currentTarget, null);
     current.previous = null; // no veto can come any more
     // A per-button action: React's own path (and its automatic reset).
-    if (submitter?.hasAttribute("formaction") === true) return;
+    if (submitter?.hasAttribute("formaction") === true) {
+      setReacts(true);
+      setReactRuns(reactRuns + 1);
+      return;
+    }
+    // One of React's that is still pending counts until its end.
+    if (!statusPending) setReacts(false);
     // react-dom now skips its action run and its reset, and still starts the form's status.
     event.preventDefault();
     const formData = new FormData(event.currentTarget, submitter);
@@ -521,6 +574,26 @@ export function FormRoot({
     // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
     const takesTurns = whilePending === "ignore";
     const waits = takesTurns && turns.taken();
+    /** Shows the Form's own result, unless a newer submission has begun. */
+    const show = (result: FormActionResult | null): true => {
+      release(id);
+      if (submission.current === current) commitWithAction(() => setReturned(result));
+      return true;
+    };
+    /** The end of a run whose action returned its result; `null`: it did not, or the props have it. */
+    const endsWith = (value: unknown): EndRun | null => {
+      const result = returnedResult(value);
+      if (result === null) return null;
+      if (!latest.current.controlled) return () => show(result);
+      if (isDev && !warnedReturned.current) {
+        warnedReturned.current = true;
+        console.error(
+          "Form.Root: the action returned a result, and the form has an `errors` or `error` prop. " +
+            "Pass one of the two.",
+        );
+      }
+      return null;
+    };
     const call = (): unknown => {
       const send = (): unknown => action(formData);
       const result = takesTurns ? turns.during(send) : send();
@@ -534,16 +607,17 @@ export function FormRoot({
       return result;
     };
     /** `begin`: it is the turn of a submission that waited. */
-    const act = async (begin?: () => void): Promise<void> => {
+    const act = async (begin?: () => void): Promise<EndRun> => {
       let holds = false;
+      let end: EndRun = () => false;
       try {
         begin?.();
         const result = begin === undefined ? call() : callInTransition(call);
-        if (!isThenable(result)) return;
+        if (!isThenable(result)) return endsWith(result) ?? end;
         holds = takesTurns;
         const uncountRun = countPending();
         try {
-          await result;
+          end = endsWith(await result) ?? (latest.current.controlled ? end : () => show(null));
         } finally {
           uncountRun();
         }
@@ -557,23 +631,26 @@ export function FormRoot({
           if (id === latestRun.current) setFailed(true);
           if (report(error)) turns.lost();
         });
+        // No result: what the form shows stays (design 3.6).
+        end = () => !latest.current.controlled;
       }
       if (holds) turns.pass();
+      return end;
     };
     const turn = waits
       ? turns.wait(
           false,
           () => {},
-          (begin) => void act(begin),
+          (begin) => void act(begin).then((end) => end()),
         )
       : undefined;
     // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
     // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
-    const run = async (): Promise<void> => {
+    const run = async (): Promise<EndRun | void> => {
       if (turn === undefined) return act();
       const begin = await turn;
       // `null`: called without this transition, which has to end (`Turns.lost`).
-      if (begin !== null) await act(begin);
+      if (begin !== null) return act(begin);
     };
     startInScope(() => startOwnTransition(run));
   };
@@ -596,10 +673,9 @@ export function FormRoot({
     };
   }, []);
 
-  // The settle (design 3.2): the form's status went `true → false`. The Fields rendered the
-  // result's errors in that commit; this effect runs after it.
+  // The settle (design 3.2): the pending went `true → false`. The Fields rendered the result's
+  // errors in that commit; this effect runs after it.
   const onSettled = useCallback(() => {
-    release(REPLAYED);
     const form = formRef.current;
     if (form === null) return;
     const { errors, error, autoReset, failed } = latest.current;
@@ -647,22 +723,34 @@ export function FormRoot({
     }
   }, [latest]);
 
+  // A submission that React runs: this joins its action, so it commits with the result. What an
+  // earlier action returned is not about it.
+  const joinReacts = useCallback(() => {
+    startTransition(() => {
+      setSettled(true);
+      setReturned(null);
+    });
+  }, []);
+  const [reactRuns, setReactRuns] = useState(0);
+  useEffect(() => {
+    if (reactRuns > 0) joinReacts();
+  }, [reactRuns, joinReacts]);
+
   // A status that no submit event of this Form began: React replays a submission made before
   // hydration without one. Its promise is React's, so it is over when the status ends.
-  const onPendingChange = useCallback(
+  const onStatusChange = useCallback(
     (next: boolean, data: FormData | null) => {
       setStatusPending(next);
-      // A submission that React runs: joins its action, so it commits with the result.
-      if (next && submission.current?.intercepted !== true) {
-        startTransition(() => setSettled(true));
-      }
-      if (!next) uncount(REPLAYED);
-      else if (submission.current === null) {
+      if (!next) {
+        uncount(REPLAYED);
+        release(REPLAYED);
+      } else if (submission.current === null) {
+        joinReacts();
         begin(REPLAYED, data);
         counts.set(REPLAYED, countPending());
       }
     },
-    [counts, uncount],
+    [counts, uncount, joinReacts],
   );
 
   const submittedData = useCallback(() => submission.current?.formData ?? null, []);
@@ -714,14 +802,16 @@ export function FormRoot({
     className,
     style,
     children: (s) => (
-      <>
+      <FormPendingProvider
+        own={isPending}
+        reacts={reacts}
+        onStatusChange={isFunction ? onStatusChange : ignore}
+        onSettled={isFunction ? onSettled : ignore}
+      >
         {/* Only the form's own element reads the action: a Dialog.Form further down, portalled out
             of this form with the same action, is a form of its own. */}
         <FormActionContext value={null}>{resolveStateValue(children, s)}</FormActionContext>
-        {isFunction && (
-          <FormStatusWatcher onPendingChange={onPendingChange} onSettled={onSettled} />
-        )}
-      </>
+      </FormPendingProvider>
     ),
     props: rest,
     libraryProps: {

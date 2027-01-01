@@ -11,7 +11,7 @@ import { FormRoot } from "../form/form-root.js";
 import { FormActionContext, FormContext } from "../internal/form/field-context.js";
 import type { FormSubmission } from "../internal/form/field-context.js";
 import { useOwnerRequest } from "../internal/action/use-owner-request.js";
-import { FormStatusWatcher } from "../internal/form/form-status-watcher.js";
+import { useFormPending, usePendingEdge } from "../internal/form/form-pending.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { resolveRender, resolveStateValue, useRender } from "../internal/use-render.js";
@@ -26,7 +26,7 @@ const isDev = process.env.NODE_ENV !== "production";
  * `render`.
  */
 export interface DialogFormState {
-  /** `useFormStatus().pending` of this form, exposed for `className` / `children` functions. */
+  /** This form's submission is not over: the pending of its `Form.Root`, or `useFormStatus().pending` of a plain form. */
   readonly pending: boolean;
 }
 
@@ -101,7 +101,7 @@ export interface DialogFormProps extends Omit<
  * A form that completes the dialog. Without `action`: `<form method="dialog">`, so a submit
  * closes the dialog with the submitter's `value` as `returnValue` (natively in JS-free mode;
  * in library mode the Popup cancels the submission and closes through the Root). With a
- * function `action`: a `Form.Root` (conventions 2.7) and a status watcher that closes the dialog
+ * function `action`: a `Form.Root` (conventions 2.7) and a part that closes the dialog
  * once the action has settled, with the submitter's `value`, unless `closeOnSettle` is `false`,
  * the dialog was closed while the action ran, the action threw or rejected, or the result has an
  * error, a field one or a form-level one (`render={<Form.Root errors={...} error={...} />}`, the
@@ -109,7 +109,7 @@ export interface DialogFormProps extends Omit<
  *
  * `DialogFormState.pending` is this form's own status, not folded into any control's `pending`
  * (conventions 2.7); with a function `action` the `Form.Root` also emits it as `data-pending`.
- * Submit buttons read `useFormStatus()` themselves, or are a `Form.Submit`.
+ * Submit buttons are a `Form.Submit`, or read `useFormStatus()` themselves.
  *
  * Owned keys (conventions 1.2): `method` (except with a string `action`), `action`.
  *
@@ -306,10 +306,11 @@ function DialogFormSettle({
   const errors = form?.errors;
   const error = form?.error;
   const failed = form?.failed ?? false;
-  const settled = useCallback(
-    () => onSettled(!isForm || (!failed && !hasFormError(errors, error))),
-    [isForm, failed, errors, error, onSettled],
-  );
-  if (!watches) return null;
-  return <FormStatusWatcher onPendingChange={onPendingChange} onSettled={settled} />;
+  // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
+  // Boundary, so its end is never seen.
+  usePendingEdge(useFormPending() && watches, (pending) => {
+    onPendingChange(pending);
+    if (!pending) onSettled(!isForm || (!failed && !hasFormError(errors, error)));
+  });
+  return null;
 }

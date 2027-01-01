@@ -511,7 +511,10 @@ fires, so an invalid form never reaches the handler on either path.
 **A Form is pending for its own submission, and the settle is the end of that.** `data-pending`
 on the form, `state.pending` in `children(state)`, `Form.Submit`, `Form.Error` and the
 form-channel `pending` of every `Field.Root` inside are one value, the Form's, passed through the
-form context. None of them reads `useFormStatus` inside a `Form.Root`.
+form context (`useFormPending`). The Form reads `useFormStatus` once, around its children, so a result
+that React commits with the end of the status is on screen in the same commit as the end of the
+pending. A part compares its own status object with the Form's: a plain `<form>` that is portalled
+out of a `Form.Root` has another one, and keeps its own status.
 
 When a submission is over depends on whose the result is, and on nothing else:
 
@@ -519,7 +522,12 @@ When a submission is over depends on whose the result is, and on nothing else:
 | --- | --- | --- |
 | **the Form's** | the action returns it (`{ errors, error }`, below), or the Form has neither an `errors` nor an `error` prop (nothing to wait for) | when the promise of `action` has settled |
 | **the parent's** | the Form has an `errors` or `error` prop: `useActionState`, a `useState` the action sets, a loader | when React commits the submission's transition, the commit that shows what the parent wrote |
-| React's | a submitter with its own `formAction`; a submission React replays at hydration | when the form's status ends (`useFormStatus`, through the `FormStatusWatcher`) |
+| React's | a submitter with its own `formAction`; a submission React replays at hydration | when the form's status ends (`useFormStatus`) |
+
+"Has the prop" is about its presence, not its value: `errors={state.errors}` is the parent's result
+also while it is `undefined`. An action that returns **neither a promise nor a result** ends with the
+transition too, without the props as well: it may be a `useActionState` dispatch, whose work the
+Form cannot see.
 
 This is the pair every state in the library has (conventions 3): a result the Form holds is
 uncontrolled and is written when the action has resolved; a result in props is controlled, and
@@ -553,6 +561,9 @@ export interface FormActionResult {
 - The write follows conventions 2.3, "The write after the action": a transition update, in one
   commit with the end of `data-pending`, when nothing else is pending; an ordinary update while
   another action is pending. So it is never held.
+- The newest submission decides: an older one that ends later (`whilePending="run"`), or one that
+  ends while the next waits its turn, writes nothing. A `formAction` submission clears the result,
+  in one commit with React's end of it.
 - With an `errors` or `error` prop the result is the parent's: a returned result is ignored, and
   development warns once (`Form.Root: the action returned a result, and the form has an
   \`errors\` or \`error\` prop. Pass one of the two.`).

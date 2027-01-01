@@ -10,27 +10,36 @@ interface Run {
 }
 
 /**
+ * Called when the function has settled, in the task that ends the pending state, so that what it
+ * writes commits with that end. `false`: pending until React commits the transition, also if it
+ * holds that for another action.
+ */
+export type EndRun = () => boolean;
+
+/**
  * `useTransition` for an async function whose pending state is about its own work (conventions 2.3
  * item 5). It lasts until the commit of what the function wrote, never a commit less (`usePatches`),
  * and not until another pending action ends, for which React would hold that commit.
  */
 export function useOwnTransition(): readonly [
   pending: boolean,
-  start: (run: () => Promise<void>) => void,
+  start: (run: () => Promise<EndRun | void>) => void,
 ] {
   const [, startOwn] = useTransition();
   const { patches: runs, hold, release } = usePatches<Run>();
   const [, render] = useState(0);
   const holdReveal = useRevealHold();
   const start = useCallback(
-    (run: () => Promise<void>): void => {
+    (run: () => Promise<EndRun | void>): void => {
       startOwn(async () => {
         const own: Run = {};
         hold(own);
+        let waits = false;
         try {
-          await run();
+          const end = await run();
+          waits = end?.() === false;
         } finally {
-          if (takesEventPath()) {
+          if (!waits && takesEventPath()) {
             own.over = true;
             render((count) => count + 1);
           }

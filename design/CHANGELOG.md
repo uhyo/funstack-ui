@@ -28050,3 +28050,17 @@ Design only, not built. Changed: `field-form.md` 3.1, 3.2 (rewritten), 3.3, 4.4,
   a throw keeps it; `Dialog.Form`, `Drawer.Form`, `AlertDialog.Form` with a returned result;
   a `formAction` submitter and a replayed submission keep the status path; a Field in a plain
   `<form action>` and a `Form.Submit` there read `useFormStatus`.
+
+## 2027-01-01: #345 as built
+
+Changed: `components/field-form.md` 3.2, `components/dialog.md` 8.1, `internal-hooks.md` (3.4, the file list).
+
+- **The numbers hold in the library.** Both tables of `memo/architect/345-form-pending.md` were repeated in Chromium, in a `Form.Root` and a
+  `Dialog.Form`, before and after the change. With another save of 1.5 s pending, a returned result, or none without the props, ends
+  everything of the form at 0.21 s; result props end at 1.4 to 1.5 s; the app's own `useFormStatus` ends with the other save.
+- **Added to the rule**: an action that returns neither a promise nor a result ends with the transition, also without the props. It can be a
+  `useActionState` dispatch, and the form would otherwise be over, and reset, while the dispatch runs.
+- **How**: `FormStatusWatcher` is gone. `FormPendingProvider` reads the status around the children of the Form and gives one value to all
+  parts, in the render that sees the status. The `status` object tells the forms apart, for a plain form that is portalled out of a Form.Root.
+- No expectation of an existing row changed. Rows: `form-own-pending.browser.test.tsx` (the table of 3.2 for `Form.Root`, `Dialog.Form`,
+  `Drawer.Form` and `AlertDialog.Form`), `form-returned-result.test.tsx`.

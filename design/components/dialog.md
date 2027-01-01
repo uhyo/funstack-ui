@@ -1526,7 +1526,7 @@ With `action`, React overrides `method` and calls the action with the `FormData`
 **not** close by itself (verified). The Form renders `<form action={action}>` with the action
 **unwrapped** (a client closure around a Server Function would lose React's progressive
 enhancement: the server HTML would carry a throwing `javascript:` action instead of the real
-endpoint and hidden fields) and a child `<FormStatusWatcher>` that reads `useFormStatus()`. A
+endpoint and hidden fields) and a child that reads the form's pending (`useFormPending`, field-form.md 3.2). A
 native `submit` listener on the form records the submitter's `value`. When `pending` goes from
 `true` to `false`, the watcher's effect performs the **settle close**: in library mode
 `requestClose(submitEvent, "activate", returnValue)` (the Root's transition then shows on the
