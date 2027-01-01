@@ -468,7 +468,11 @@ export function DialogPage() {
             "Close",
             '`"true"` until the part\'s `action` and the close after it have settled, unless `whilePending="run"`.',
           ],
-          ["`data-disabled`", "Trigger, Close", "The `disabled` prop (both modes)."],
+          [
+            "`data-disabled`",
+            "Trigger, Close",
+            "The `disabled` prop (both modes). A Close is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
         ]}
       />
       <p>
