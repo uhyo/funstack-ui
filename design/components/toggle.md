@@ -337,7 +337,7 @@ APG pattern: Button, toggle-button variant.
 | Interaction | Behaviour | Provided by |
 | --- | --- | --- |
 | Space | Activates on key**up**; dispatches a change | native `<button>` |
-| Enter | Activates on key**down**; dispatches a change | native `<button>` |
+| Enter | Activates on key**down**; dispatches a change, once for a held key (conventions 3.9.20) | native `<button>` |
 | Click / tap | Dispatches a change | native `<button>` |
 | Tab | Focusable unless `disabled` | native `<button>` |
 

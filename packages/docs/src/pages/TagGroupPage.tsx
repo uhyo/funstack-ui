@@ -325,7 +325,7 @@ export function TagGroupPage() {
             "Tab / Shift+Tab",
             "Moves to the next or previous Remove, and to other controls in the tags.",
           ],
-          ["Enter, Space on a Remove", "Remove the tag."],
+          ["Enter, Space on a Remove", "Remove the tag. A held key removes one tag."],
           ["Arrow keys, Delete, Backspace", "Not handled."],
         ]}
       />

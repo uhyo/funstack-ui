@@ -232,7 +232,7 @@ export function CollapsiblePage() {
       <Table
         head={["Key", "Where", "Behaviour"]}
         rows={[
-          ["Enter / Space", "Trigger", "Toggles (native)."],
+          ["Enter / Space", "Trigger", "Toggles, in library mode once for a held key."],
           ["Tab / Shift+Tab", "anywhere", "The Trigger is a Tab stop; closed content is skipped."],
         ]}
       />

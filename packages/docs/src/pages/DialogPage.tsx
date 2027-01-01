@@ -498,7 +498,12 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <Table
         head={["Key", "Where", "Behaviour", "Who"]}
         rows={[
-          ["Enter / Space", "Trigger", "Opens.", "the browser (JS-free) or the Trigger"],
+          [
+            "Enter / Space",
+            "Trigger",
+            "Opens. A held key opens once, and does not press the control that gets the focus.",
+            "the browser (JS-free) or the Trigger",
+          ],
           [
             "Tab / Shift+Tab",
             "Popup, modal",

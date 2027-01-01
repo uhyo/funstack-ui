@@ -451,7 +451,7 @@ export function TreePage() {
           ["PageDown / PageUp", "Ten items forward / back, clamped."],
           [
             "Enter, Space",
-            'Opens or closes a branch with `selectionMode="none"`. Otherwise, selects the item. On a link Row, follows the link.',
+            'Opens or closes a branch with `selectionMode="none"`. Otherwise, selects the item. On a link Row, follows the link. A held key acts once.',
           ],
           [
             "*",
