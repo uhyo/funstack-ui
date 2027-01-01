@@ -215,6 +215,12 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
 </ExclusiveActions>`}</CodeBlock>
       <h4 id="confirm">An action that waits for a confirmation</h4>
       <p>
+        Usually no action has to wait. Let the button only open an{" "}
+        <a href="/components/alert-dialog">AlertDialog</a>, and pass the work as the{" "}
+        <code>action</code> of <code>AlertDialog.Action</code>, as in <a href="#anatomy">Anatomy</a>
+        .
+      </p>
+      <p>
         If an action opens a confirm dialog and waits for the answer, put an{" "}
         <code>ExclusiveActions</code> of its own around that dialog. Otherwise the running action
         disables the confirm button that it waits for: Cancel works, and Confirm does nothing. In
@@ -232,11 +238,6 @@ import { ExclusiveActions } from "@funstack/ui/exclusive-actions";
         Do this only for a dialog that the action waits for. For example, a "Reject…" dialog that
         asks for a reason must stay in the group of Approve. With a group of its own, both could
         run.
-      </p>
-      <p>
-        You do not need this if the confirm button does the work itself. Then pass the work as the{" "}
-        <code>action</code> of <code>AlertDialog.Action</code>, and no other action waits for the
-        dialog.
       </p>
       <h4 id="no-common-parent">Buttons without a common parent</h4>
       <p>
