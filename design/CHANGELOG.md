@@ -28006,3 +28006,96 @@ point 1; the code is the same in the last release.
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
+## 2027-01-01: `onOpenChange` is removed; `openChangeAction` is the one callback of `open`
+
+User decision, on `memo/architect/on-open-change.md`: remove the prop now, with no deprecating
+release, and accept that `openChangeAction` is the one action prop that is also told a fact.
+Changed: conventions 2.1 (the pair row, the owner list and its paragraph go; "One state, one
+callback" and the exception to "the suffix is the contract" come), 2.2 (`kind` and `reason`), 16;
+`overlay-open-state.md` 3.9, 3.9.1, 3.9.2, 3.9.6, 3.9.13 (3.9.14 is removed, its number stays
+unused); `testing.md` 10.1; every owner's component doc; `docs/vision.md` principle 3.
+
+- **Why.** Either prop alone already heard every change (#329 step 4). What was left of the pair
+  were two traps: `onOpenChange={setOpen}` and `openChangeAction={setOpen}` read the same and
+  differed in four behaviours (at once or awaited, veto, CSS exit or view transition, pending);
+  and adding `onOpenChange` silently stopped the action from hearing dismissals.
+- **New: `details.kind: "request" | "fact"`** on every `<C>OpenChangeDetails`. `reason` cannot
+  say it: a consumer's own invoker closes as a fact with `"activate"`, and three closes the
+  library holds are requests with `"dismiss"` (3.9.2). Without the field, code that asks "is my
+  promise awaited, does `reject()` refuse" has to know that list. The values are the event log's
+  `kind`, so one word means one thing in both places. Not on other actions: none is told a fact.
+- **Gone with the prop**: the controlled Root that asks nothing (3.9.14): a part's close performed
+  in the event and told as a fact, an open told with `true`, the "told" serial that stood for a
+  dispatch in flight. A controlled Root without `openChangeAction` is now read-only, as React's
+  `value` without `onChange`: a part's open or close calls nothing and changes nothing (before,
+  the close hid the popup and the library showed it again). The development warning stays.
+- **What an app loses, measured** (Chromium, Dialog and Popover, a 1.5 s
+  `startTransition(async …)` of the app's own pending, which the library cannot see, conventions
+  2.3.1): a Close part and a Trigger on a Root with `openChangeAction` (controlled with
+  `setOpen`, or uncontrolled with a synchronous action) waited 1455 to 1459 ms; with
+  `onOpenChange={setOpen}` the close took 0 ms; the app's own `<button onClick={() =>
+  setOpen(false)}>` 5 ms; an uncontrolled Root with no action 5 ms. With nothing pending every
+  shape took 5 to 9 ms. A pending action the library does see (every action prop, `Form.Root`)
+  holds nothing: the event path. So the replacement for that one case is the app's own button.
+- **The development message for `onOpenChange`** (3.9.13): the owners render no element, so
+  neither React nor anything else would say why a popup does not follow. One check in
+  `useOverlayRoot`, on the props object each owner passes in. No shim.
+- **Code that goes** (`internal/overlay/use-overlay-root.ts`): the `onOpenChange` option;
+  `factOnly`; `told`, `markTold`, `latestTold`, `committedTold` (`epoch` is `state.epoch` again,
+  `latestInFlight` the dispatch's); `wasShown`; the `hide` option with the owners' fact-hide
+  helpers that only it called; the first branches of `send` and `requestClose`; in
+  `notifyClosed`, the `callUrgentHandler` branch (a Root without the action tells nobody and
+  marks the fact answered). `callUrgentHandler` and `UrgentChangeHandler` stay for
+  `onInputValueChange`, `onValueChange` and `onClose`; `tellAction` stays. The type guard's
+  allow-list loses its nine `onOpenChange` rows, and then fails on any Props type that has one.
+- **The other handlers stay**, each the one callback of a state none of whose changes is a
+  request (conventions 2.1 has the table): `onInputValueChange`, OTPField's `onValueChange`, a
+  toast's `onClose`.
+- **Rejected**: a deprecating release (the user: nobody depends on the prop yet); keeping
+  `onOpenChange` as a listener for dismissals only (it keeps two props on every page, and either
+  the action stops hearing dismissals when it is added, or one dismissal makes two calls); making
+  every part's close urgent for a synchronous action, so that it never waits for a transition the
+  library cannot see (it would take the `<ViewTransition>` exit from the most common close).
+- **Steps** for the build, each green by itself: (1) `details.kind` on the nine owners and the
+  agreement with the event log, additive; (2) the prop, 3.9.14 and the message, with the shared
+  suites (`overlay-open-state-suite.tsx`, `overlay-one-callback-suite.tsx`) and the type guard;
+  (3) docs site, `SKILL.md`, examples, playground, Roadmap.
+- **Docs** (step 3). Every overlay page: one callback row, `details.kind` in the details table,
+  the cause tables with a `kind` column. `SKILL.md` rule 1 names `onInputValueChange`,
+  `onValueChange` (OTPField) and `onClose` only, and says that `openChangeAction` is also told a
+  dismissal. `DrawerFilters` becomes replacement 2 below. The playground's `logFact` /
+  `logRequest` pairs become one `EventLogProvider` per demo page (`kind` in the line it prints);
+  `alert-dialog-demo`'s `onOpenChange={setOpen}` becomes the action. Roadmap: the two
+  `onOpenChange` items go, the breaking change below comes.
+- **Breaking-change text**:
+
+  `onOpenChange` is removed from `Popover.Root`, `Menu.Root`, `Combobox.Root`,
+  `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root` and
+  `NavigationMenu.Item`. `openChangeAction` is the one callback: it is asked before an open or a
+  part's close, and told a dismissal (Escape, a click outside), and the new `details.kind` is
+  `"request"` or `"fact"`. TypeScript reports every use; in JavaScript a development message does.
+
+  ```tsx
+  // 1. Controlled: rename. A part's close is now asked (a transition, a view transition, a veto).
+  <Dialog.Root open={open} openChangeAction={setOpen}>
+
+  // 2. Both props: one function.
+  <Drawer.Root
+    defaultOpen={false}
+    openChangeAction={(open, { kind, event }) => {
+      if (open) setDraft(applied);
+      if (kind === "fact") setLastClose(event?.type === "pointerup" ? "swiped away" : "dismissed");
+    }}
+  >
+
+  // 3. Uncontrolled, dismissals only.
+  <Popover.Root openChangeAction={(open, details) => { if (details.kind === "fact") onDismiss(details); }}>
+
+  // 4. Logging: not a prop. <EventLogProvider onEvent={log}> around the app or the page.
+
+  // 5. A close that must not wait for a transition of your own (`startTransition(async …)`, a
+  //    plain <form action>, a router's action): your own button and an urgent update, in place
+  //    of the Close part.
+  <button onClick={() => setOpen(false)}>Close</button>
+  ```

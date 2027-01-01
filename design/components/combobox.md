@@ -177,7 +177,7 @@ renders (owned keys, conventions 1.2).
 | `inputValue` | Root (`useState`, plus an optional controlled prop) | the text in the input | **urgent** (section 4) | Library-owned through a controlled `<input value>`; residual browser paths: typing before hydration (mount reconciliation), form reset, Firefox form-state restoration, all `"platform"`. |
 | `query` | Root, derived: `useDeferredValue(search)`, where `search` is `inputValue`, or `""` while the text is the selection's label (6.2) | what the results are for | deferred | Derived; never set. `stale = search !== query`. |
 | `activeValue` | Root (`useState`) | the option `aria-activedescendant` points at, `null` for none | **urgent** | Library-owned virtual focus. Not controllable in v1. Cleared (`null`) when the active option unmounts and by typing, Home, End, Left and Right (6.5); with `autoHighlight`, set to the first option for a typed text when its results settle. |
-| `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | Library-owned for opens and for the close after an accepted option; browser-owned for Escape and light dismiss (facts, `onOpenChange`); library-performed immediate close on focus loss (Menu's Tab rule; a fact too). 5.6. |
+| `open` | Root (`usePopoverRoot`, library mode) | the listbox is shown | transition | Library-owned for opens and for the close after an accepted option; browser-owned for Escape and light dismiss (facts, told to `openChangeAction`); library-performed immediate close on focus loss (Menu's Tab rule; a fact too). 5.6. |
 | `pending` | Root | `value` transition or `open` transition in flight | | On the Input (owner surface), the Trigger (open only), the target Option (value only). |
 | `loading` | Root, derived from the Status registry | a `Status` is mounted inside the List (the Suspense fallback) | n/a | Internal, not in `state` in v1: drives `aria-busy` on the List, hides `Empty`, gates the announcement (6.3, 6.4). Read through a ref in effects, never through render state (6.4). |
 | mounted options, labels, Status parts | Root (refs) | registration from `Option` and `Status` layout effects | n/a | Internal: the active-option revalidation, `Empty`, `loading`, `ariaNotify`, and the value→label cache (2.3). |
@@ -433,10 +433,8 @@ export interface ComboboxRootProps<V extends string = string> {
 
   open?: boolean;
   defaultOpen?: boolean;
-  /** As Popover, requests: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Without `onOpenChange` it is told a dismissal too, not awaited (conventions 3.9.1). */
+  /** As Popover, the one callback of `open`. Asked for a request: awaited for opens and for the closes a part asks for (an accepted option, the Trigger, Alt+ArrowUp; in multiple mode, the cancel when a chip takes focus during an open, 15.6). Told a fact (`details.kind: "fact"`): a dismissal (Escape, focus leaving, light dismiss, a foreign invoker); synchronous, not awaited (5.6, conventions 3.9.1). */
   openChangeAction?: ChangeAction<boolean, ComboboxOpenChangeDetails>;
-  /** As Popover, facts: a dismissal (Escape, focus leaving, light dismiss, a foreign invoker). Synchronous, not awaited (5.6). A controlled Root without `openChangeAction` is told every change (conventions 3.9.14). */
-  onOpenChange?: UrgentChangeHandler<boolean, ComboboxOpenChangeDetails>;
 
   /**
    * Free text is a value: Enter with no active option, or focus leaving with text that is not
@@ -806,8 +804,7 @@ holds one state"):
    `transition` is set. A controlled `open` or an `openChangeAction`: a request like every other. While the value's
    action is pending it is on the event path (conventions 2.3), so a synchronous
    `openChangeAction` closes the listbox at once; one that returns a promise closes it when the
-   promise and the save have settled. A
-   controlled `open` with `onOpenChange` alone closes at once (conventions 3.9.14).
+   promise and the save have settled.
 
    So an `openChangeAction` is the wrong place to load the options: its promise would hold every
    pick's close. Loading belongs to the List, which suspends on its data
@@ -857,8 +854,7 @@ popup that opens by itself over a page the user has moved on from is worse than 
 went back.
 
 **To keep the listbox open until the save has settled**, control `open` and pass an
-`openChangeAction`: the parent is asked at the pick and adopts `false` when it wants. (`open`
-with `onOpenChange` alone is not asked: the pick closes it at once.)
+`openChangeAction`: the parent is asked at the pick and adopts `false` when it wants.
 
 Re-accepting the already-selected option dispatches nothing (conventions 2.3 item 8) and
 closes. The close is one request per pick, made in the event: it needs no open-generation
@@ -902,7 +898,7 @@ value); focus leaving reverts the text (2.2).
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
 | Accepted option (in the pick's event, 5.2), Trigger click while open, controlled `open={false}` | library | `requestClose`; `hidePopover()` in the apply effect of the close commit; `<ViewTransition>` if set. The Trigger's press does not light-dismiss first (it is an invoker of the popup after hydration, 3.3): with an `openChangeAction` or a controlled `open` the listbox stays shown, input focused, Trigger `data-pending`, until `openChangeAction(false)` settles, and a refusing controlled parent keeps it shown (5.5); on the urgent path it hides in the event's deferred commit | `"activate"` (controlled: no dispatch) |
-| Escape while open | browser (the auto popover's close watcher) | the closing `beforetoggle` → the fact (`onOpenChange`, conventions 3.9.2.1); hidden at once; focus stays in the input (research). The library does **not** intercept this Escape: a second Escape reverts edited text (section 8), and the one after it, or the second with no edit, reaches an enclosing Dialog or Popover, which is the nesting behaviour a user expects | `"dismiss"` |
+| Escape while open | browser (the auto popover's close watcher) | the closing `beforetoggle` → the fact (conventions 3.9.2.1); hidden at once; focus stays in the input (research). The library does **not** intercept this Escape: a second Escape reverts edited text (section 8), and the one after it, or the second with no edit, reaches an enclosing Dialog or Popover, which is the nesting behaviour a user expects | `"dismiss"` |
 | Light dismiss, another `auto` popover or modal dialog opening outside | browser | a fact; focus wherever the platform left it; text reverted on the `focusout` that preceded it, if any | `"dismiss"` |
 | Focus leaving the input to anything outside the popup (Tab, Shift+Tab, a click elsewhere, script), or leaving something inside the Popup (focusable content of the consumer's, a scroller of theirs that the engine made a Tab stop, 7.1) for anything outside the input and the popup | library-performed, browser-shaped | the Input's `focusout`, or the Popup's (native `focusin` / `focusout` listeners on the popup element, `usePopupFocusLeave`, #296), with `relatedTarget` outside the input and the popup → `popup.hidePopover()` at once (Menu 2.2: a listbox must not linger over a page whose focus moved on), then the text revert or the custom-value commit of 5.3; `toggle` → the fact. `relatedTarget === null` closes nothing synchronously. If a pointer is down (the blur came from a `mousedown`), the check runs one task after that press is released (`pointerup` or `pointercancel`); a `<label for>` (Combobox.Label, Field.Label) refocuses the input in the release's click, so a label press of any length keeps the text. Without a press (script blur) it runs a task later. In both cases, if the active element (of the input's document or shadow root; `internal/focus-leave.ts`) is outside the input and the popup, the listbox closes and the revert or custom commit runs; the light dismiss has already closed the listbox (a label press closes it too, the label being outside the popup); a window blur stays a no-op, since a window or tab that loses the focus keeps its active element. `document.hasFocus()` does not decide: it is also `false` after a Tab past the last element of the page or of a modal layer, which goes to the browser's UI (Chromium and Firefox; #338), and that is leaving. Focus going to the page around a frame is leaving too (the field is not the active element any more). Nothing runs while `disabled` | `"dismiss"` |
 | Clear click while open | browser (light dismiss: the button is outside the popup) | a fact; the listbox is not re-opened; the text is emptied and `null` dispatched as 3.3 | `"dismiss"` |
@@ -912,7 +908,7 @@ value); focus leaving reverts the text (2.2).
 
 **An open still on its way when focus leaves** (the keystroke's own open not rendered yet, a slow `openChangeAction`) is
 cancelled by a close request: `openChangeAction(false)`, `"activate"`, the `focusout`. Nothing was shown, so it
-is no dismissal and `onOpenChange` is not called, as when a chip takes focus (15.6). Otherwise the listbox would appear behind a user who typed and pressed Tab at once.
+is no dismissal and no fact is told, as when a chip takes focus (15.6). Otherwise the listbox would appear behind a user who typed and pressed Tab at once.
 
 A click on an option or anywhere in the popup is not focus loss: `pointerdown` and `mousedown`
 are prevented on the Popup (3.4), so the input never blurs and `focusout` never fires. A
@@ -960,9 +956,8 @@ rejection (5.2). One that commits a different value **with** a changed text in t
 text: the text it set stays (2.2). A different value with no text, or with the text already
 shown, gets that value's known text, or `""`.
 
-A controlled **`open`** without `openChangeAction` (conventions 3.9.14): the pick's close is
-performed at once and told to `onOpenChange(false, { reason: "activate" })`; typing cannot open
-such a listbox (development warning), so this shape is for a listbox the parent opens itself.
+A controlled **`open`** without `openChangeAction` is read-only (conventions 3.9.13, development
+warning): neither a pick nor typing changes it.
 
 ### 5.6 Requests and facts: which cause goes where
 
@@ -971,16 +966,16 @@ The Root has three states in three shapes, each for a stated reason: `value` (re
 `onInputValueChange`: the browser writes every keystroke), `open` (both: parts ask, the browser
 dismisses; conventions 3.9).
 
-| Cause | Channel | `next` | `reason` |
+| Cause | `details.kind` | `next` | `reason` |
 | --- | --- | --- | --- |
-| Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open by an invoker button | `openChangeAction` | `true` | `"activate"` |
-| A script's `showPopover()` (conventions 3.9.18); found open at mount (only script can cause it here) | `openChangeAction` | `true` | `"platform"` |
-| The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; in multiple mode, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `openChangeAction` | `false` | `"activate"` |
-| Escape while open | **`onOpenChange`** | `false` | `"dismiss"` |
-| Focus leaving the input to outside the popup (the library's immediate `hidePopover()`) | **`onOpenChange`** | `false` | `"dismiss"` |
-| Light dismiss; another `auto` popover or modal dialog opening outside; a `Clear` click while open (the button is outside the popup) | **`onOpenChange`** | `false` | `"dismiss"` |
-| A foreign invoker button closing the listbox | **`onOpenChange`** | `false` | `"activate"` |
-| Script `hidePopover()` | **`onOpenChange`** | `false` | `"dismiss"` |
+| Typing; ArrowDown / ArrowUp / Alt+ArrowDown while closed; Trigger click while closed; a pointer click in the input with `openOnClick`; a foreign open by an invoker button | `"request"` | `true` | `"activate"` |
+| A script's `showPopover()` (conventions 3.9.18); found open at mount (only script can cause it here) | `"request"` | `true` | `"platform"` |
+| The close of an accepted option (requested in the pick's event; it does not wait for `valueChangeAction`); re-accepting the selected option; Trigger click while open; Alt+ArrowUp; in multiple mode, a chip taking focus while an open is requested but not shown (the cancel of 15.6) | `"request"` | `false` | `"activate"` |
+| Escape while open | **`"fact"`** | `false` | `"dismiss"` |
+| Focus leaving the input to outside the popup (the library's immediate `hidePopover()`) | **`"fact"`** | `false` | `"dismiss"` |
+| Light dismiss; another `auto` popover or modal dialog opening outside; a `Clear` click while open (the button is outside the popup) | **`"fact"`** | `false` | `"dismiss"` |
+| A foreign invoker button closing the listbox | **`"fact"`** | `false` | `"activate"` |
+| Script `hidePopover()` | **`"fact"`** | `false` | `"dismiss"` |
 
 - What a close *also does* stays on its own channel: the text revert or the custom-value commit
   after focus leaves (`valueChangeAction`, 5.3), the `Clear` dispatch of `null`.
@@ -992,7 +987,7 @@ dismisses; conventions 3.9).
   optimistic (conventions 3.9.7).
 - Controlled `open` with a refusing parent: the listbox re-opens after Escape, with the
   input still focused. Controlled `open` on a Combobox is rare; it needs
-  `onOpenChange={setOpen}` (development warns without it).
+  `openChangeAction={setOpen}` (development warns without it).
 - `onInputValueChange` follows the handler rule (conventions 2.1): it may return a promise,
   which is not awaited and not warned about; a rejection and a synchronous throw go to
   `reportError`, and the text write and everything after it still happen.
@@ -1417,7 +1412,7 @@ focused. Screen-reader pass (NVDA, JAWS, VoiceOver) in the example app before le
 
 Development warnings: an Option outside a List; a List outside a Popup; a part outside a Root
 (throws, as every component); two Options with one value; `value` / `defaultValue` set with no
-text prop (2.2); `open` with neither callback (a promise returned from `onInputValueChange`
+text prop (2.2); `open` without `openChangeAction`, and an `onOpenChange` (conventions 3.9.13; a promise returned from `onInputValueChange`
 does not warn, conventions 2.1); a Trigger with
 no accessible name; a List with no `Label` and no `aria-label`; a `render` element of the wrong
 kind (section 1); `transition` toggled between `undefined` and a value (conventions 5.1).
@@ -1470,7 +1465,7 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
    controlled `open` or an `openChangeAction` the open is on the event path and also shows at
    once, unless `openChangeAction` returns a promise, which it waits for.
 7. **Escape, then Tab.** Escape → the close watcher hides the popup, and its closing
-   `beforetoggle` → `onOpenChange(false, { reason: "dismiss" })`; focus stays in the input; `A=null`; `T` unchanged
+   `beforetoggle` → `openChangeAction(false, { kind: "fact", reason: "dismiss" })`; focus stays in the input; `A=null`; `T` unchanged
    ("Jamaicax"). Tab → `focusout` with `relatedTarget` the next field → the popup is already
    hidden; without `allowCustomValue` the text reverts to the committed value's label
    ("Jamaica"); with it, `valueChangeAction("Jamaicax", { custom: true })` is dispatched with
@@ -1510,7 +1505,7 @@ optimistic value, `A` = active value, `P` = Root pending. Uncontrolled, `default
     `A=null`, `Empty` shows.
 14. **Clear while open.** The listbox is open; the user clicks Clear. `pointerdown` prevented
     (focus stays); the press is outside the popup, so the browser light-dismisses the listbox
-    (its closing `beforetoggle` → `onOpenChange(false, { reason: "dismiss" })`); `click` → `T=""`,
+    (its closing `beforetoggle` → `openChangeAction(false, { kind: "fact", reason: "dismiss" })`); `click` → `T=""`,
     `valueChangeAction(null)`; the listbox is not re-opened (3.3). The Trigger, by contrast, is
     never light-dismissed by its own press (it is an invoker of the popup, 3.3): its click closes
     through `requestClose` and the listbox stays shown until the action settles (walkthrough 17).
@@ -2103,7 +2098,7 @@ Focus rules:
   operated. An open still on its way when a chip takes focus (requested, not shown yet) is
   cancelled with a close request, so it never shows under the chip: a **request**, not a
   dismissal (nothing was shown), so `openChangeAction(false)` runs with `reason: "activate"`, as
-  for Alt+ArrowUp, and `onOpenChange` is not called. Focus leaving a chip for
+  for Alt+ArrowUp, and no fact is told. Focus leaving a chip for
   anything outside the region is focus leaving the combobox.
 - **A focused chip that unmounts for any other reason** (a rolled-back addition, a controlled
   parent dropping the value, a form reset) passes focus on as Backspace and Delete do: the next
@@ -2208,7 +2203,7 @@ Notation as section 10, with `V` and `O` as lists. Uncontrolled, `defaultValue={
    France chip disappears, `ariaNotify("France removed")`; `data-pending` on the Input. A
    rejection brings the chip back in its old place (`V` never changed).
 4. **Into the chips and back.** ArrowLeft at the caret's start: the listbox, if open, closes
-   (`onOpenChange(false, { reason: "dismiss" })`); focus is on the France chip. ArrowLeft:
+   (`openChangeAction(false, { kind: "fact", reason: "dismiss" })`); focus is on the France chip. ArrowLeft:
    Japan. Delete: focus moves to France, then dispatch `removed: ["jp"]`. Typing "g": the
    Input is focused in the `keydown`, `T="g"`, the listbox opens.
 5. **Toggle off in the listbox.** Japan is selected; the user finds it and presses Enter:

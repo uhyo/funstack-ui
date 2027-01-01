@@ -26,7 +26,7 @@ when the content is ready.
 | # | Topic | Decision |
 | --- | --- | --- |
 | 1 | Anatomy | `Dialog.Root` (no DOM), `Dialog.Trigger` (`button[commandfor][command="show-modal"]`), `Dialog.Popup` (the `<dialog>`), `Dialog.Close` (`button[commandfor][command="request-close"]`), `Dialog.Form` (`form`, closes on successful submit), `Dialog.Title` (`h2`), `Dialog.Description` (`p`). No Portal, no Backdrop part (`::backdrop` is CSS), no Positioner. |
-| 2 | Two modes, one anatomy | **JS-free mode** (Root has none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`): the browser owns everything through Invoker Commands; content is always mounted; works from a Server Component and before hydration. **Library mode** (any of the four present): **open is library-owned** (Trigger click intercepted, `openChangeAction(true)` awaited, content rendered from committed state, `showModal()` in a layout effect); **part-initiated closes are library-owned** (`Dialog.Close`, a `Dialog.Form` submit or settle, a foreign close command, a controlled `open={false}`: `openChangeAction(false)` awaited, `close(returnValue)` in the layout effect of the commit that ends it, so `<ViewTransition>` animates the exit in every engine); **dismissals are browser-owned facts** (Escape, Android back, AT dismiss, light dismiss: closed at once, committed `false` urgently, reported to `onOpenChange(false)` from the `close` event, never to `openChangeAction`; 2.7). |
+| 2 | Two modes, one anatomy | **JS-free mode** (Root has none of `open` / `defaultOpen` / `openChangeAction`): the browser owns everything through Invoker Commands; content is always mounted; works from a Server Component and before hydration. **Library mode** (any of the three present): **open is library-owned** (Trigger click intercepted, `openChangeAction(true)` awaited, content rendered from committed state, `showModal()` in a layout effect); **part-initiated closes are library-owned** (`Dialog.Close`, a `Dialog.Form` submit or settle, a foreign close command, a controlled `open={false}`: `openChangeAction(false)` awaited, `close(returnValue)` in the layout effect of the commit that ends it, so `<ViewTransition>` animates the exit in every engine); **dismissals are browser-owned facts** (Escape, Android back, AT dismiss, light dismiss: closed at once, committed `false` urgently, reported to `openChangeAction(false, { kind: "fact" })` from the `close` event, never to `openChangeAction`; 2.7). |
 | 3 | Modal | `modal` on Root, default `true`. `modal={false}` uses `show()`; it needs one click handler because there is no `show` command, so a non-modal dialog is never JS-free. |
 | 4 | Reason vocabulary | `details.reason` is `"activate"` (Trigger, Close, Form submit), `"dismiss"` (Escape, back, light dismiss, assistive-technology dismiss: a close the user requested without a part), or `"platform"` (mount reconciliation of a pre-hydration open). `"dismiss"` is now part of the shared `ChangeReason` (conventions 2.2, accepted 2026-10-16). `details.returnValue` carries `dialog.returnValue` on close. |
 | 5 | Pending UI | Trigger: `data-open` (optimistic) and `data-pending` in library mode. The `<dialog>` emits no `data-open`: `:open` and `:modal` are exact. Root has no DOM, so `pending` lives on the Trigger and in Root's `children(state)`. |
@@ -132,15 +132,14 @@ committed content. One anatomy, two modes, chosen by the Root's props (research,
 
 | | JS-free mode | Library mode |
 | --- | --- | --- |
-| Selected when | Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` | Root has any of them |
+| Selected when | Root has none of `open`, `defaultOpen`, `openChangeAction` | Root has any of them |
 | Open | Browser: `command="show-modal"` | Library: Trigger click intercepted, dispatch inside the Root's transition, `showModal()` in a layout effect of the commit that mounts the content; a foreign `show-modal` command and a script's `showModal()` / `show()` cancelled and routed the same way (2.2) |
 | Close by a part (Close, Form, foreign close command, controlled `open={false}`) | Browser | Library: click / submit / command intercepted, dispatch inside the Root's transition, `close(returnValue)` in a layout effect of the commit that ends it (2.3) |
-| Dismissal (Escape, back, AT dismiss, light dismiss) | Browser | Browser; a fact: committed `false` urgently and `onOpenChange(false)` called from the `close` event (2.7) |
+| Dismissal (Escape, back, AT dismiss, light dismiss) | Browser | Browser; a fact: committed `false` urgently and `openChangeAction(false, { kind: "fact" })` called from the `close` event (2.7) |
 | Content | Always mounted | Rendered from committed `open`; unmounted while closed unless `keepMounted` |
 | `data-open` on Trigger | **DOM-synced**: written from the `<dialog>`'s `toggle` event (reading `dialog.open`), as Popover's and NavigationMenu's Triggers do from their popup's (conventions 7.4), so `[data-open]` on a Trigger styles both modes. `state.open` stays `false` (conventions 4.1 rule 3) | optimistic, rendered |
 | `data-pending` on Trigger | never emitted (nothing pends) | emitted |
-| `openChangeAction` | n/a | requests: awaited for `true` and for a part-initiated `false`; told dismissals too when it is the only callback (conventions 3.9.1) |
-| `onOpenChange` | n/a | facts: called synchronously for a dismissal, not awaited; on a controlled Root without `openChangeAction` every change (conventions 3.9.14) |
+| `openChangeAction` | n/a | asked for a request: awaited for `true` and for a part-initiated `false`; told a dismissal: called synchronously, not awaited, `details.kind: "fact"` (conventions 3.9.1) |
 | Works before hydration | yes | the native open happens; the library reconciles on mount (2.4) |
 | `transition` (ViewTransition) on Popup | accepted, no effect, dev warning | yes |
 
@@ -199,7 +198,7 @@ owner through `useControllableAction<boolean>`.
 <Dialog.Root defaultOpen={false} openChangeAction={(open) => analytics.track("dialog", open)}>
 
 // Controlled, local state: sync prefix, a Transition update.
-<Dialog.Root open={open} openChangeAction={(next) => { setOpen(next); }} onOpenChange={setOpen}>
+<Dialog.Root open={open} openChangeAction={(next) => { setOpen(next); }}>
 
 // Controlled, server-backed: update on success, re-wrapped after the await.
 <Dialog.Root
@@ -285,14 +284,12 @@ What the user sees while the open is pending:
 The line is "parts versus dismissals", as in Popover 2.3. A close a part asks for is a request;
 a dismissal is a fact (2.7, conventions 3.9).
 
-**On a controlled Root with no `openChangeAction` a part's close is a fact too** (conventions
-3.9.14): there is no one to ask, so the first five rows below become "the library records the
-intent and calls `close(returnValue)` in the event; `onOpenChange(false, { reason: "activate",
-returnValue })`", with no transition, no pending state and the CSS exit. A Trigger part does
-nothing there (development warning). This is the shape for a dialog the app opens itself:
+**A controlled Root with no `openChangeAction` is read-only** (conventions 3.9.13, development
+warning): a part's open or close calls nothing and changes nothing. A dialog the app opens
+itself is controlled with the action:
 
 ```tsx
-<Dialog.Root open={editing} onOpenChange={setEditing}>   {/* Close and Escape both close at once */}
+<Dialog.Root open={editing} openChangeAction={setEditing}>   {/* Close asks, Escape is told */}
 ```
 
 | Close | Owner | What happens | `reason` | `details.event` | `details.returnValue` |
@@ -303,7 +300,7 @@ nothing there (development warning). This is the shape for a dialog the app open
 | `Dialog.Form` with a function `action`, after the action's transition settled | library | the watcher calls `requestClose` instead of `close()`; same dispatch (`closeOnSettle` and `closedSinceSubmit` unchanged, 8.1) | `"activate"` | the `SubmitEvent` that started it | the submitter's `value` |
 | A foreign invoker with `command="request-close"` / `"close"` | library | the Popup's `command` listener cancels it (as it cancels a foreign `show-modal`, 2.2); same dispatch | `"activate"` | the `CommandEvent` | the invoker's `value`, `""` without |
 | Controlled parent sets `open={false}` | library | apply effect `close("")`; the resulting `close` event is an echo, no dispatch and no callback | (none) | | |
-| Escape, Android back, AT dismiss; light dismiss (`lightDismiss`'s `requestClose()`, or native `closedby="any"`) | browser | closed at once; `close` event → a **fact**: requests in flight superseded, committed `false` written urgently (uncontrolled), `onOpenChange(false)` called synchronously (conventions 3.9.3) | `"dismiss"` | the `close` `Event` | `dialog.returnValue` (`""`) |
+| Escape, Android back, AT dismiss; light dismiss (`lightDismiss`'s `requestClose()`, or native `closedby="any"`) | browser | closed at once; `close` event → a **fact**: requests in flight superseded, committed `false` written urgently (uncontrolled), `openChangeAction(false, { kind: "fact" })` called synchronously (conventions 3.9.3) | `"dismiss"` | the `close` `Event` | `dialog.returnValue` (`""`) |
 | `lightDismiss`: a right- or middle-click outside (7) | browser (the library's `requestClose()`, its event recorded first) | as light dismiss | `"dismiss"` | the `contextmenu` or the middle button's `pointerdown` | `dialog.returnValue` (`""`) |
 | Script `dialog.close()` / `requestClose()`, `form.submit()` on a `method="dialog"` form (no `submit` event), removal from the document | browser | as a dismissal (removal fires no `close`; nothing is reported) | `"dismiss"` | the `close` `Event` | `dialog.returnValue` |
 
@@ -322,7 +319,7 @@ cannot animate a `<dialog>`'s exit, 10.1), and a controlled parent can veto the 
 adopting `false` (4.3). The closes the user performs **without a part** (Escape, back, an AT
 gesture, a click on the backdrop) stay the browser's: the user expects the dialog to go away
 now, the platform restores focus itself, and `cancel` remains the consumer's pass-through hook
-for them; they are reported to `onOpenChange`.
+for them; they are told to `openChangeAction` as a fact.
 
 The dispatch is the Root's `requestClose(event, reason, returnValue)`, the mirror of
 `requestOpen`: a no-op unless `true` is intended (`intended()` = the latest in-flight dispatch's
@@ -345,7 +342,7 @@ for a dismissal.) Every other `close` event is a fact, whatever is in flight:
    browser's value, and the part's will never be applied);
 2. the Root adopts the fact (`adoptFact(false)`, conventions 3.9.3 and 3.9.5): every request in
    flight is superseded and, uncontrolled, committed `false` is written urgently;
-3. `onOpenChange(false, { reason, event, returnValue: dialog.returnValue })` is called
+3. `openChangeAction(false, { kind: "fact", reason, event, returnValue: dialog.returnValue })` is called
    synchronously, with the recorded close intent's `reason` and `event` if there is one, else
    `"dismiss"` and the `close` event.
 
@@ -371,15 +368,15 @@ never clears an intent that the `close` listener is about to consume: a real clo
 in the same task sequence before the timer, and `takeCloseIntent()` already emptied it).
 
 **A controlled parent that refuses a dismissal.** The dialog is already closed when
-`onOpenChange(false)` is called. If the parent keeps `open={true}`, the Popup's apply effect
+`openChangeAction(false, { kind: "fact" })` is called. If the parent keeps `open={true}`, the Popup's apply effect
 sees committed `true` with a closed dialog once the fact counts as answered (conventions 3.9.4) and calls `showModal()`
 again: the dialog re-opens, with focus moved back into it (a modal dialog must hold focus). A
 non-modal dialog (`modal={false}`) is re-shown with `show()` without moving focus: the Popup
 writes no `autofocus` and is `inert` for the duration of the call (unless the consumer set
 `inert`), so the dialog focusing steps focus nothing (conventions 3.9.4). It is **not a veto
 mechanism**: the user sees the dialog close and come back. The docs say so and recommend
-adopting a dismissal's `false` unconditionally (`openChangeAction={setOpen}` or
-`onOpenChange={setOpen}`); a controlled Root with neither callback warns in development.
+adopting a dismissal's `false` unconditionally (`openChangeAction={setOpen}`); a controlled
+Root without the action warns in development.
 
 **A controlled parent that refuses a part-initiated close** (keeps `open={true}` after a Close
 click, a Form submit or settle) gets a plain snap-back: nothing was closed, the Trigger's
@@ -437,7 +434,7 @@ the dialog at once):
   the `quietNextShow` flag is cleared by any commit with committed `false`. Inside an enclosing
   library Popup that is not shown yet, the show waits for it and runs right after its show
   (`nested-popups.md` 1). While a library popover part is inside its hide (the commit landed
-  there: an `onOpenChange(false)` that mounts the Dialog open), the show is not made: it would
+  there: an `openChangeAction(false, { kind: "fact" })` that mounts the Dialog open), the show is not made: it would
   end that hide without its `toggle` and its focus return; the Popup commits again a timer
   task later and this effect decides again (conventions 3.9.2.3). Right before the call that
   is made, the Popup calls `hidePopover()` on every library popover part that is shown and not
@@ -462,7 +459,7 @@ the dialog at once):
   and it holds for the popups that stay open until dismissed or closed (a Popover, a
   Dialog, an AlertDialog, a Drawer). A popup that focus or interest holds open (a Menu, a
   Combobox or MultiSelect listbox, a NavigationMenu panel, a HoverCard) is closed by the
-  same walk instead, `onOpenChange(false, { reason: "dismiss" })`, and is not back at the
+  same walk instead, `openChangeAction(false, { kind: "fact", reason: "dismiss" })`, and is not back at the
   next show (3.9.16.1). The dialog is
   itself subject to the rule as a nested popup, and is of the first kind, modal or not: inside a container, a panel (`Accordion.Panel`,
   `Collapsible.Panel`, an `"until-found"` `Tabs.Panel`) or an `<Activity>` / Suspense
@@ -503,7 +500,7 @@ event whatever follows, and the flag is read only while the dialog is closed. Th
 event never reaches the Popup. A library close (the marker set) has nothing to report: both are
 cleared there. A fact is replayed in a timer task (`setTimeout(0)`; not the `close` event's own
 task, so it can run later and an input task can come first): the `close` listener's work on the
-old element (its `returnValue`), so `onOpenChange(false, { reason,
+old element (its `returnValue`), so `openChangeAction(false, { kind: "fact", reason,
 returnValue })` is called and committed state follows (a controlled parent that refuses gets the
 refused fact's re-open, conventions 3.9.4). `details.event` is the recorded intent's, else
 `undefined`: no event fired. Until the replay the wait stays set, so the new element is not shown
@@ -626,18 +623,18 @@ in every engine (conventions 3.9.16.2.1). `DialogOpenChangeDetails` carries `rea
 a fact, `returnValue` is `dialog.returnValue` as the browser left it (`""` for Escape: the
 opening reset it, 8.2).
 
-| Cause | Channel | `next` | `reason` | `returnValue` |
+| Cause | `details.kind` | `next` | `reason` | `returnValue` |
 | --- | --- | --- | --- | --- |
-| Trigger click; a foreign `show-modal` command (cancelled, routed) | `openChangeAction` | `true` | `"activate"` | `undefined` |
-| A script's `showModal()` / `show()` (cancelled at `beforetoggle`, routed; 2.2) | `openChangeAction` | `true` | `"platform"` | `undefined` |
-| Found open at hydration (2.4) | `openChangeAction` | `true` | `"platform"` | `undefined` |
-| `Dialog.Close`, after its own `action` if it has one | `openChangeAction` | `false` | `"activate"` | the Close's `value` |
-| `Dialog.Form` without a function `action`, or any `method="dialog"` submit inside the Popup | `openChangeAction` | `false` | `"activate"` | the submitter's `value` |
-| `Dialog.Form` with a function `action`, when it settled (`closeOnSettle`) | `openChangeAction` | `false` | `"activate"` | the submitter's `value` |
-| A foreign `request-close` / `close` command (cancelled, routed) | `openChangeAction` | `false` | `"activate"` | the invoker's `value` |
-| Escape, Android back, an assistive-technology dismiss (the platform's close request; the JS `keydown` baseline of a non-modal dialog) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
-| Light dismiss: `lightDismiss` (JS baseline or native `closedby="any"`), including a Trigger click on an open non-modal `lightDismiss` dialog, and a right- or middle-click outside (7) | **`onOpenChange`** | `false` | `"dismiss"` | `""` |
-| Script `dialog.close(v)` / `requestClose(v)`; `form.submit()` on a `method="dialog"` form; a `submit` whose propagation the consumer stopped | **`onOpenChange`** | `false` | `"dismiss"` | `dialog.returnValue` |
+| Trigger click; a foreign `show-modal` command (cancelled, routed) | `"request"` | `true` | `"activate"` | `undefined` |
+| A script's `showModal()` / `show()` (cancelled at `beforetoggle`, routed; 2.2) | `"request"` | `true` | `"platform"` | `undefined` |
+| Found open at hydration (2.4) | `"request"` | `true` | `"platform"` | `undefined` |
+| `Dialog.Close`, after its own `action` if it has one | `"request"` | `false` | `"activate"` | the Close's `value` |
+| `Dialog.Form` without a function `action`, or any `method="dialog"` submit inside the Popup | `"request"` | `false` | `"activate"` | the submitter's `value` |
+| `Dialog.Form` with a function `action`, when it settled (`closeOnSettle`) | `"request"` | `false` | `"activate"` | the submitter's `value` |
+| A foreign `request-close` / `close` command (cancelled, routed) | `"request"` | `false` | `"activate"` | the invoker's `value` |
+| Escape, Android back, an assistive-technology dismiss (the platform's close request; the JS `keydown` baseline of a non-modal dialog) | **`"fact"`** | `false` | `"dismiss"` | `""` |
+| Light dismiss: `lightDismiss` (JS baseline or native `closedby="any"`), including a Trigger click on an open non-modal `lightDismiss` dialog, and a right- or middle-click outside (7) | **`"fact"`** | `false` | `"dismiss"` | `""` |
+| Script `dialog.close(v)` / `requestClose(v)`; `form.submit()` on a `method="dialog"` form; a `submit` whose propagation the consumer stopped | **`"fact"`** | `false` | `"dismiss"` | `dialog.returnValue` |
 | Controlled prop change; re-open of a refused fact; removal from the document (no `close` event); the `open` attribute written or removed by a script (no event; the library undoes it, 2.5) | none | | | |
 
 `cancel` is the consumer's pass-through hook for the platform's close request, with the
@@ -700,25 +697,21 @@ export interface DialogRootProps {
    * cannot be server-rendered).
    */
   defaultOpen?: boolean;
-  /** Requests. Awaited for `true` (the dialog opens when it resolves and the content has
+  /** The one callback of `open`. Asked for a request (`details.kind: "request"`): awaited for `true` (the dialog opens when it resolves and the content has
    * rendered) and for a `false` the user asked a part for (`Dialog.Close`, a `Dialog.Form`
    * submit or settled action, a foreign close command: the dialog closes with
    * `details.returnValue` when it resolves, with a view transition if `transition` is set; a
-   * controlled parent that keeps `open` vetoes it). Without `onOpenChange` it is
-   * told a dismissal too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
+   * controlled parent that keeps `open` vetoes it). Told a fact (`details.kind: "fact"`): the
+   * dialog was closed without the library performing the close (Escape, Android back, a click
+   * outside, script); called synchronously with `false`, outside any Transition, not awaited;
+   * `details.returnValue` is the browser's (`""` for Escape). A controlled Root adopts both here
+   * (`openChangeAction={setOpen}`); a parent that keeps `open` after a fact gets the dialog
+   * re-opened, which is not a veto (conventions 3.9.1, 3.9.4). May be a Server Function. Rejections are reported (conventions 2.4).
    *
    * A `setState` placed after your own `await` is not a Transition update; wrap it in
    * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, DialogOpenChangeDetails>;
-  /** Facts: the dialog was closed without the library performing the close (Escape,
-   * Android back, a click outside, script). Called synchronously with `false`, outside any
-   * Transition, not awaited; `details.returnValue` is the browser's (`""` for Escape). A
-   * returned promise's rejection and a throw go to `reportError`. A controlled Root adopts it
-   * here (`onOpenChange={setOpen}`; a returned promise keeps it closed until it settles); a parent that
-   * keeps `open` gets the dialog re-opened, which is not a veto.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, DialogOpenChangeDetails>;
   /** `showModal()` (top layer, backdrop, inert page, Escape) or `show()`. Default `true`. */
   modal?: boolean;
   children?: StateValue<ReactNode, DialogRootState>;
@@ -1028,7 +1021,7 @@ export interface DialogFormProps
    * `ActionErrorProvider` (conventions 2.4). Without `action` the form renders `method="dialog"`: submitting closes
    * the dialog, natively in JS-free mode
    * and through the Root in library mode (a `preventDefault()` in your own `onSubmit` blocks
-   * both; `stopPropagation()` there leaves the close to the browser, reported to `onOpenChange`
+   * both; `stopPropagation()` there leaves the close to the browser, told to `openChangeAction` as a fact
    * as a fact).
    * A string `action` (a URL) is a plain navigating form.
    */
@@ -1162,7 +1155,7 @@ The Popup never carries `data-pending` (it is a content region, conventions 4.3)
 - **Part-initiated `openChangeAction(false)` rejects.** The dialog is still open (nothing was
   closed) and stays open with its content; the error is reported. Caught inside: resolves,
   commits `false`, closes.
-- **`onOpenChange` throws, or its promise rejects.** `reportError`; the dialog is closed and the
+- **The action, told a fact, throws or its promise rejects.** Reported (conventions 2.4); the dialog is closed and the
   UI is untouched. A request a fact superseded that later rejects is an action error: it is
   reported (conventions 2.4).
 - **Controlled veto of an open** (parent does not adopt `true`): optimistic shows the Trigger
@@ -1467,7 +1460,7 @@ Menu opened from inside the dialog renders inside its subtree and the top layer 
 `requestClose()` is used for every JS-initiated user dismissal so a consumer's pass-through
 `onCancel` sees it; `close()` is used by the apply effect for every library-owned close (a part's
 close after `openChangeAction(false)` settled, a controlled parent's close), whose veto point was
-the action, not `cancel`. Every row of the table above is **browser-owned: a fact reported to `onOpenChange` with
+the action, not `cancel`. Every row of the table above is **browser-owned: a fact told to `openChangeAction` with
 `"dismiss"`**, under both the JS baseline and the native `closedby` path, so the experimental
 flag never changes a close's ownership; what a part asks for (the third row's Close and Form)
 is library-owned in library mode (2.3). Why a dismissal is not made library-owned by cancelling
@@ -1647,7 +1640,7 @@ value again (#305).
 | --- | --- | --- |
 | Enter / Space on Trigger | opens (JS-free: the command; library: the intercepted click) | browser / Trigger |
 | Tab / Shift+Tab inside a modal dialog | cycles through the dialog's focusable content and the browser UI; the page is inert | browser |
-| Escape (modal) | closes via a close request; focus returns to the opener; `onOpenChange(false, { reason: "dismiss" })` | browser |
+| Escape (modal) | closes via a close request; focus returns to the opener; `openChangeAction(false, { kind: "fact", reason: "dismiss" })` | browser |
 | Escape (non-modal) | closes via `requestClose()` | Popup listener (or `closedby` with the flag) |
 | Escape inside a nested popover or dialog | modal: closes the innermost one only (platform close watchers). Non-modal (2.6): the dialog **ignores Escape while it belongs to an inner layer**: the target is inside an open nested `<dialog>` or an open `auto` / `hint` popover within the Popup, **or any open `auto` / `hint` popover inside the dialog is open** (close watchers are per document, not per focus, so an open popover takes the close request wherever focus is). The event is neither prevented nor acted on, the inner layer closes, and the next Escape closes the dialog. It also ignores a **prevented** Escape: a `manual` popover (or `hint` where the engine maps it to `manual`, read through the `popover` IDL attribute) has no close watcher, and one that closes on Escape from JS (HoverCard, Tooltip: global layers, which decide before the dialog, conventions 15 rule 4) consumes the keydown, so it closes first and the dialog stays open. A `manual` popover that does not handle Escape leaves it to the dialog: Escape inside it closes the dialog | browser / Popup listener |
 | Escape that a handler prevented (`preventDefault()`) | does not close, modal or not | browser / Popup listener |
@@ -1831,11 +1824,11 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    prevent it) → the platform closes the dialog and restores focus to the Trigger → `close`
    event (a task later) → no intent recorded → `getAnimations()` finds the fade
    (Chromium/Safari) → `held=true` (urgent) → the fact: `C=false` written urgently and
-   `onOpenChange(false, { reason: "dismiss", event: closeEvent, returnValue: "" })` called
+   `openChangeAction(false, { kind: "fact", reason: "dismiss", event: closeEvent, returnValue: "" })` called
    synchronously. One urgent commit: `O=false`, `C=false`, `P=false`; the Trigger loses
    `data-open` and never shows `data-pending`; children stay mounted (`held`) → the fade ends →
    `held=false` (a normal update, 4.4) → children unmount. In Firefox `held` is never set and
-   the children unmount in the fact's commit. `openChangeAction` is not called.
+   the children unmount in the fact's commit. Nothing is awaited.
 5. **Escape, controlled parent refuses.** As 4, with `open` still `true`. Once the fact counts
    as answered (conventions 3.9.4) the apply effect sees `C=true`, `dialog.open=false`, nothing in flight → `showModal()`
    again. The user saw the dialog close and return.
@@ -1861,8 +1854,8 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
    reported (conventions 2.4). The Trigger shows `data-open` and `data-pending` from the click
    until the re-open commits (4.2). Variant: an Escape during a `Dialog.Form` save, then a
    re-open. When the save settles the Form's watcher does **not** close the dialog again,
-   because the dialog was closed since the submit (8.1). `openChangeAction` ran for the opens
-   only; `onOpenChange` heard the dismissal.
+   because the dialog was closed since the submit (8.1). `openChangeAction` was asked for the opens
+   and told the dismissal.
 9. **Pre-hydration click, then hydration.** Server HTML: Trigger with `command="show-modal"`,
    empty `<dialog>`. Click → native open, focus on the dialog element, page inert. Hydration:
    React warns about the `open` attribute (suppressed) → the Popup's mount effect finds
@@ -1915,9 +1908,10 @@ uncontrolled, `defaultOpen={false}`, modal, `keepMounted={false}`.
     `openChangeAction(false)`: `O=false`, `P=true`, `C=true`, the dialog still open. Escape →
     the platform closes it and restores focus → `close` event: not the library's own
     (`libraryClose` unset) → the part's pending `returnValue` is dropped → the fact: the pending
-    close is superseded, `C=false` urgently (uncontrolled), `onOpenChange(false, { reason:
-    "dismiss", returnValue: "" })` at once; `held` may be set for the CSS fade. The consumer
-    heard `openChangeAction(false, "activate")`, then `onOpenChange(false, "dismiss")`. Whatever
+    close is superseded, `C=false` urgently (uncontrolled), the event log gets the fact
+    (`"dismiss"`); `held` may be set for the CSS fade. The consumer
+    heard the request `openChangeAction(false, "activate")` and no second call: the action is
+    at work on this close already (conventions 3.9.5). Whatever
     the action then does changes nothing: adopted or vetoed, the dialog stays closed (a
     controlled parent already adopted the fact; one that refuses the fact gets the re-open of
     5); a rejection is reported. `P` stays until it settles. If the Trigger re-opens the dialog
@@ -1991,7 +1985,7 @@ and zero fetches.
 const [open, setOpen] = useState(false);
 useEffect(() => { if (unsaved && navigatingAway) startTransition(() => setOpen(true)); }, [...]);
 
-<Dialog.Root open={open} openChangeAction={(next) => { setOpen(next); }} onOpenChange={setOpen}>
+<Dialog.Root open={open} openChangeAction={(next) => { setOpen(next); }}>
   <Dialog.Popup>
     <Dialog.Title>Unsaved changes</Dialog.Title>
     <Dialog.Close value="stay">Stay</Dialog.Close>
@@ -2010,7 +2004,7 @@ whatever was focused before the open (the platform), or nowhere if it was remove
 import { Dialog } from "@funstack/ui/dialog";
 import { rememberDismissed } from "./actions"; // "use server": (open, details) => Promise<void>
 
-<Dialog.Root defaultOpen={!user.sawWelcome} openChangeAction={rememberDismissed} onOpenChange={rememberDismissed}>
+<Dialog.Root defaultOpen={!user.sawWelcome} openChangeAction={rememberDismissed}>
   <Dialog.Popup>…</Dialog.Popup>
 </Dialog.Root>
 ```
@@ -2036,7 +2030,7 @@ The shape that was implemented and verified (example app, Chromium and Firefox: 
 function EditDialog() {
   const [open, setOpen] = useState(false);
   return (
-    <Dialog.Root open={open} openChangeAction={(next) => setOpen(next)} onOpenChange={setOpen}>
+    <Dialog.Root open={open} openChangeAction={(next) => setOpen(next)}>
       <Dialog.Trigger>Edit</Dialog.Trigger>
       <Dialog.Popup>
         <Dialog.Title>Edit</Dialog.Title>
