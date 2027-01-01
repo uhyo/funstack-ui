@@ -42,7 +42,7 @@ export function CalendarPage() {
       <h3 id="anatomy">Anatomy</h3>
       <CodeBlock>{`import { Calendar } from "@funstack/ui/calendar";
 
-<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => saveDue(date!.toString())}>
+<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => date && saveDue(date.toString())}>
   <Calendar.Previous>‹</Calendar.Previous>        {/* button, "Previous month" */}
   <Calendar.Heading />                            {/* div: January 2027 */}
   <Calendar.Next>›</Calendar.Next>                {/* button, "Next month" */}

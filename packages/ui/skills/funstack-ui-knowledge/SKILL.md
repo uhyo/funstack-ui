@@ -71,7 +71,7 @@ import { Toast, toast } from "@funstack/ui/toast";
 15. **No casts on `next`.** A `value` of a declared union types it. A literal `defaultValue` gives `string`, so name the type: `<RadioGroup.Root<Visibility>>`. `concepts/action-details.md`
 16. **No polyfills, no provider for direction or locale.** Use the `dir` attribute and the `locale` prop. `experimental_*` props may do nothing in some browsers.
 17. **A `ref` to a closed Popup with a `transition` is `null` in mount effects.** Read it in a handler.
-18. **Dates are `Temporal`, not `Date`.** A date prop takes a `Temporal.PlainDate` or a string such as `"2027-01-15"`, and an action gets a `Temporal.PlainDate`. React cannot send one to a Server Function: write `valueChangeAction={(date) => save(date!.toString())}` (`null` comes only from a form reset). Server rendering needs Node 26. `concepts/dates.md`
+18. **Dates are `Temporal`, not `Date`.** A date prop takes a `Temporal.PlainDate` or a string such as `"2027-01-15"`, and an action gets a `Temporal.PlainDate`. React cannot send one to a Server Function: write `valueChangeAction={(date) => date && save(date.toString())}` (`null` comes only from a form reset). Server rendering needs Node 26. `concepts/dates.md`
 19. **`console.error` from the library is a bug in your code; `console.warn` is advice.**
 
 ## Component index

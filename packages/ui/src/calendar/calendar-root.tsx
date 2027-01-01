@@ -131,7 +131,7 @@ export interface CalendarRootProps extends Omit<
   /**
    * Runs inside the Root's transition when the user picks a day that is not chosen, or the form
    * resets (the only time `next` can be `null`). Awaited; a rejection rolls the choice back. A
-   * Server Function receives a string: wrap it, `(date) => save(date.toString())`.
+   * Server Function receives a string: wrap it, `(date) => date && save(date.toString())`.
    */
   valueChangeAction?: ChangeAction<Temporal.PlainDate | null, CalendarValueChangeDetails>;
   /** Controlled shown month: a `Temporal.PlainYearMonth` or its ISO string (`"2027-01"`). */

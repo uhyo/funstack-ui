@@ -35,7 +35,7 @@ A "section N" below is a section of this document; "18.x" is `design/dates.md`, 
 import { Calendar } from "@funstack/ui/calendar";
 
 // The shortest Calendar. `Calendar.Grid` with no children renders the weekday names and the days.
-<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => saveDue(date!.toString())}>
+<Calendar.Root defaultValue="2027-01-15" valueChangeAction={(date) => date && saveDue(date.toString())}>
   <Calendar.Previous>‹</Calendar.Previous>
   <Calendar.Heading />
   <Calendar.Next>›</Calendar.Next>
@@ -125,7 +125,7 @@ The days of a month need no data; only what the application knows about them doe
 (availability, a price). The component that reads that data suspends inside `Calendar.Month`:
 
 ```tsx
-<Calendar.Root today={today} min={today} valueChangeAction={(date) => book(date!.toString())}>
+<Calendar.Root today={today} min={today} valueChangeAction={(date) => date && book(date.toString())}>
   <Calendar.Previous>‹</Calendar.Previous>
   <Calendar.Heading />
   <Calendar.Next>›</Calendar.Next>
@@ -206,7 +206,7 @@ frame of it. With a slow load it leaves the focus on a day of a month the user h
 ## 4. Choosing a day: the save
 
 ```tsx
-<Calendar.Root value={due} valueChangeAction={async (next) => { await saveDue(next!.toString()); setDue(next); }} />
+<Calendar.Root value={due} valueChangeAction={async (next) => { await saveDue(next?.toString() ?? null); setDue(next); }} />
 ```
 
 As every single value (conventions 2.3, 2.5, 3.2):
@@ -348,7 +348,9 @@ busy days show at once and the loaded days animate in, with the same types.
 
 - The server HTML is complete when the month is known (18.6): the Heading, the weekday names,
   the days with their labels, the chosen day, one Tab stop, the hidden input. Days that load
-  are busy in the first HTML and stream in.
+  are busy in the first HTML and stream in. The Grid has no `aria-busy` there until the
+  hydration: its start tag is written before the days that load are known. The busy days are
+  `aria-disabled` from the start.
 - Before hydration the Grid takes focus and nothing else happens (17.9).
 - **State by subscription** (17.11): a `Day` reads its selection, the anchor and the preview
   from the Root's store, because `Calendar.Month` is a Suspense boundary that may hydrate late

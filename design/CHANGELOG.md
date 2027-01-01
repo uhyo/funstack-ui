@@ -28314,3 +28314,9 @@ and `packages/ui/src/internal/date/`.
   way.
 - **The ends of Temporal's range** (`calendar.md` 5): ArrowRight from 31 August 275760 threw in the render, because
   September of that year ends on the 13th. Years before 1 have no era (`dates.md` 18.4); left as it is.
+
+## 2027-01-01: Calendar, no `!` in the examples (#356)
+
+- **Replaces the `date!` of "Calendar, the docs"**: the examples say `date && save(date.toString())`, or
+  `date?.toString() ?? null` where a form reset to no day is saved too (`calendar.md` 1, 3 and 4, `dates.md` 18.3).
+- **Written down** (`calendar.md` 10): no `aria-busy` on the Grid in the server HTML of a month that loads.

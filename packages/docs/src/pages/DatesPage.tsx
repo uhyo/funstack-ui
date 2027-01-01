@@ -86,10 +86,10 @@ export function DatesPage() {
 "use client";
 import { saveDueDate } from "./actions"; // "use server"; takes a string
 
-<Calendar.Root defaultValue={due} valueChangeAction={(date) => saveDueDate(date!.toString())}>`}</CodeBlock>
+<Calendar.Root defaultValue={due} valueChangeAction={(date) => date && saveDueDate(date.toString())}>`}</CodeBlock>
       <p>
-        The <code>!</code> is for TypeScript: <code>date</code> is <code>null</code> only when a
-        form is reset to no day. If the component is in a form, handle <code>null</code> too.
+        <code>date</code> is <code>null</code> only when a form is reset to no day. To save that
+        too, send <code>{"date?.toString() ?? null"}</code>.
       </p>
       <CodeBlock>{`// From a Server Component to a Client Component: pass the string.
 <DueDate due={task.due.toString()} />`}</CodeBlock>

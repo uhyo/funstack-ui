@@ -19,8 +19,8 @@ export function CalendarDueDate() {
           value={due}
           valueChangeAction={async (next) => {
             setMessage(null);
-            // `next` is a Temporal.PlainDate. Send its string.
-            await fakeSave(String(next), { fail });
+            // `next` is a Temporal.PlainDate. Send its string. (`null`: a form was reset to no day.)
+            await fakeSave(next?.toString() ?? null, { fail });
             setDue(next);
           }}
         >

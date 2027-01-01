@@ -45,6 +45,13 @@ describe("Calendar types", () => {
     expectTypeOf<CalendarDayState["date"]>().toEqualTypeOf<Temporal.PlainDate>();
   });
 
+  it("a Server Function's wrapper, as the docs write it", () => {
+    const save = async (_date: string): Promise<void> => {};
+    const saveOrClear = async (_date: string | null): Promise<void> => {};
+    void (<Calendar.Root valueChangeAction={(next) => next && save(next.toString())} />);
+    void (<Calendar.Root valueChangeAction={(next) => saveOrClear(next?.toString() ?? null)} />);
+  });
+
   it("a state setter is the action and the handler", () => {
     function App() {
       const [value, setValue] = useState<Temporal.PlainDate | null>(null);

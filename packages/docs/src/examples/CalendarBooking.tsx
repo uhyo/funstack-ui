@@ -45,7 +45,7 @@ export function CalendarBooking() {
         max="2027-06-30"
         value={booked}
         valueChangeAction={async (next) => {
-          await fakeSave(String(next));
+          await fakeSave(next?.toString() ?? null);
           setBooked(next);
         }}
       >

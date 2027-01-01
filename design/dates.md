@@ -83,10 +83,11 @@ Every prop that takes a day is a `DateLike`, every prop that takes a month a `Mo
    The docs show the wrapper on every date page:
 
    ```tsx
-   <Calendar.Root valueChangeAction={(date) => saveDueDate(date!.toString())} />
+   <Calendar.Root valueChangeAction={(date) => date && saveDueDate(date.toString())} />
    ```
 
-   `next` is `null` only for a form reset to no day, hence the `!` outside a form.
+   `next` is `null` only for a form reset to no day. An application that saves that too sends
+   `date?.toString() ?? null`.
 
    A Server Function declared with a `string` parameter is then a type error when passed
    directly, which is the mistake the wrapper prevents. One declared with `Temporal.PlainDate`
