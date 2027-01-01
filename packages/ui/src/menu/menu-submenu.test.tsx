@@ -26,6 +26,7 @@ import {
   openMenu,
 } from "../__tests__/menu-harness.js";
 import type { OpenAction } from "../__tests__/menu-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -379,8 +380,10 @@ describe("submenus", () => {
       fireEvent.pointerLeave(item("move"), { pointerType: "mouse" });
       await advance(160);
       expect(isOpen(sub())).toBe(false);
-      const [open, { reason, event }] = subAction.mock.calls.at(-1)!;
+      const [open, { kind, reason, event }] = subAction.mock.calls.at(-1)!;
       expect(open).toBe(false);
+      // The library holds it: a request although no part was pressed (conventions 3.9.2).
+      expect(kind).toBe("request");
       expect(reason).toBe("dismiss");
       expect(event?.type).toBe("pointerleave");
       expect(event?.target).toBe(item("move"));
@@ -519,12 +522,9 @@ describe("submenus", () => {
     const onItem = vi.fn();
     render(
       <Harness
-        root={{ openChangeAction: rootAction, onOpenChange: rootFact }}
+        root={{ openChangeAction: byKind(rootAction, rootFact) }}
         content={
-          <SubmenuContent
-            sub={{ openChangeAction: subAction, onOpenChange: subFact }}
-            onItem={onItem}
-          />
+          <SubmenuContent sub={{ openChangeAction: byKind(subAction, subFact) }} onItem={onItem} />
         }
       />,
     );
@@ -552,8 +552,8 @@ describe("submenus", () => {
     const subFact = vi.fn<OpenAction>();
     render(
       <Harness
-        root={{ openChangeAction: rootAction, onOpenChange: rootFact }}
-        content={<SubmenuContent sub={{ onOpenChange: subFact }} />}
+        root={{ openChangeAction: byKind(rootAction, rootFact) }}
+        content={<SubmenuContent sub={{ openChangeAction: byKind(undefined, subFact) }} />}
       />,
     );
     await openSub(user);
@@ -632,16 +632,16 @@ describe("submenus", () => {
 
   it("focusout to the Trigger (Shift+Tab) closes the menu; the fact names the focusout (B1, #270)", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenAction>();
-    render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<OpenAction>();
+    render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await openMenu(user);
     act(() => {
       fireEvent.blur(item("rename"), { relatedTarget: trigger() });
     });
     expect(isOpen()).toBe(false);
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    const [next, details] = onOpenChange.mock.calls[0]!;
+    expect(onFact).toHaveBeenCalledTimes(1);
+    const [next, details] = onFact.mock.calls[0]!;
     expect(next).toBe(false);
     expect(details.reason).toBe("dismiss");
     expect(details.event?.type).toBe("focusout");

@@ -42,17 +42,16 @@ export interface DialogFormProps extends Omit<
   /**
    * React form action (`(formData) => unknown`, may be a Server Function). Passed to the form
    * unwrapped so React's progressive enhancement is kept; the dialog closes with the submitter's
-   * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in
-   * library mode through the Root (`openChangeAction(false)` awaited, view transition if set),
-   * in JS-free mode with `close(value)`. The form is then a `Form.Root`: an action that throws or
-   * rejects leaves the dialog open with its values and is reported to the nearest
-   * `ActionErrorProvider`. Without `action` the form renders `method="dialog"`: submitting closes
-   * the dialog, natively in JS-free mode
-   * and through the Root in library mode (a `preventDefault()` in your own `onSubmit` blocks
-   * both; `stopPropagation()` there leaves the close to the browser, reported to `onOpenChange`
-   * as a fact).
-   * A string `action` (a URL) is a plain navigating form. Pass a function from the first render
-   * on: a change to or from a function `action` remounts the form, and typed text is lost.
+   * `value` as `returnValue` once the action's transition settles (see `closeOnSettle`): in library
+   * mode through the Root (`openChangeAction(false)` awaited, view transition if set), in JS-free
+   * mode with `close(value)`. The form is then a `Form.Root`: an action that throws or rejects
+   * leaves the dialog open with its values and is reported to the nearest `ActionErrorProvider`.
+   * Without `action` the form renders `method="dialog"`: submitting closes the dialog, natively in
+   * JS-free mode and through the Root in library mode (a `preventDefault()` in your own `onSubmit`
+   * blocks both; `stopPropagation()` there leaves the close to the browser, told to
+   * `openChangeAction` as a fact). A string `action` (a URL) is a plain navigating form. Pass a
+   * function from the first render on: a change to or from a function `action` remounts the form,
+   * and typed text is lost.
    */
   action?: string | ((formData: FormData) => unknown);
   /**

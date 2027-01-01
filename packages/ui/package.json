@@ -83,6 +83,7 @@
     "dev": "tsdown --watch",
     "prepack": "node scripts/copy-docs.mjs",
     "pack:check": "node scripts/check-pack.mjs",
+    "server-render:check": "node scripts/check-server-render.mjs",
     "test": "vitest",
     "test:run": "vitest run",
     "test:jsdom": "vitest run --project jsdom --project jsdom-isolated",

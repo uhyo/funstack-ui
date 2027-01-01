@@ -12,8 +12,9 @@ import { Collapsible } from "../../collapsible/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { HoverCard } from "../../hover-card/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const query = (id: string) => screen.queryByTestId(id);
@@ -60,22 +61,22 @@ describe("three levels inside a container the library closes through its state (
     for (const exit of ["none", "css"] as const) {
       it(`Popover > Popover > Popover (${keepMounted ? "keepMounted" : "unmounting"}, ${exit === "css" ? "CSS exit" : "no exit"}): no dismissal for either level, both back on top at the reopen`, async () => {
         if (exit === "css") addStyle(EXIT_CSS);
-        const onMiddle = vi.fn<OnOpenChange>();
-        const onInner = vi.fn<OnOpenChange>();
+        const onMiddle = vi.fn<OpenChange>();
+        const onInner = vi.fn<OpenChange>();
         const control = { setOpen: (_: boolean) => {} };
         function Harness() {
           const [open, setOpen] = useState(true);
           control.setOpen = setOpen;
           return (
-            <Popover.Root open={open} onOpenChange={setOpen}>
+            <Popover.Root open={open} openChangeAction={setOpen}>
               <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="outer" keepMounted={keepMounted}>
                 <Popover.Title>Filters</Popover.Title>
-                <Popover.Root defaultOpen onOpenChange={onMiddle}>
+                <Popover.Root defaultOpen openChangeAction={byKind(undefined, onMiddle)}>
                   <Popover.Trigger data-testid="middle-trigger">Dates</Popover.Trigger>
                   <Popover.Popup data-testid="middle" keepMounted={keepMounted}>
                     <Popover.Title>Dates</Popover.Title>
-                    <Popover.Root defaultOpen onOpenChange={onInner}>
+                    <Popover.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
                       <Popover.Trigger data-testid="inner-trigger">Time</Popover.Trigger>
                       <Popover.Popup data-testid="inner">
                         <Popover.Title>Time</Popover.Title>
@@ -123,20 +124,20 @@ describe("the closing walk passes through a layer that does not close with it (L
     for (const exit of ["none", "css"] as const) {
       it(`Popover > open Collapsible.Panel > Popover (${keepMounted ? "keepMounted" : "unmounting"}, ${exit === "css" ? "CSS exit" : "no exit"}): no dismissal, back on top at the reopen`, async () => {
         if (exit === "css") addStyle(EXIT_CSS);
-        const onInner = vi.fn<OnOpenChange>();
+        const onInner = vi.fn<OpenChange>();
         const control = { setOpen: (_: boolean) => {} };
         function Harness() {
           const [open, setOpen] = useState(true);
           control.setOpen = setOpen;
           return (
-            <Popover.Root open={open} onOpenChange={setOpen}>
+            <Popover.Root open={open} openChangeAction={setOpen}>
               <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="outer" keepMounted={keepMounted}>
                 <Popover.Title>Filters</Popover.Title>
                 <Collapsible.Root defaultOpen>
                   <Collapsible.Trigger>More</Collapsible.Trigger>
                   <Collapsible.Panel>
-                    <Popover.Root defaultOpen onOpenChange={onInner}>
+                    <Popover.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
                       <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
                       <Popover.Popup data-testid="inner">
                         <Popover.Title>Dates</Popover.Title>
@@ -183,7 +184,7 @@ describe("a dialog inside a layer that is shown again is passed through, not ste
       // The press outside hides the Popover (a fact), and the parent refuses. The step out before that show is for the
       // popovers inside (the show would hide them); the dialog, which no show hides, stays open.
       const onOuter = refusal();
-      const onDialog = vi.fn<OnOpenChange>();
+      const onDialog = vi.fn<OpenChange>();
       render(
         <>
           <button type="button" data-testid="outside" style={{ margin: 200 }}>
@@ -193,7 +194,7 @@ describe("a dialog inside a layer that is shown again is passed through, not ste
             <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="outer">
               <Popover.Title>Filters</Popover.Title>
-              <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
+              <Dialog.Root defaultOpen modal={false} openChangeAction={byKind(undefined, onDialog)}>
                 <Dialog.Trigger data-testid="dialog-trigger">Details</Dialog.Trigger>
                 <Dialog.Popup data-testid="dialog">
                   <Dialog.Title>Details</Dialog.Title>
@@ -223,18 +224,18 @@ describe("a dialog inside a layer that is shown again is passed through, not ste
       // middle dialog, which is passed through), then re-joins what is inside, through the middle
       // dialog that is still shown, so the popover is shown again.
       const onOuter = refusal();
-      const onMiddle = vi.fn<OnOpenChange>();
-      const onInner = vi.fn<OnOpenChange>();
+      const onMiddle = vi.fn<OpenChange>();
+      const onInner = vi.fn<OpenChange>();
       render(
         <Dialog.Root open openChangeAction={onOuter}>
           <Dialog.Trigger data-testid="outer-trigger">Palette</Dialog.Trigger>
           <Dialog.Popup data-testid="outer">
             <Dialog.Title>Palette</Dialog.Title>
-            <Dialog.Root defaultOpen modal={false} onOpenChange={onMiddle}>
+            <Dialog.Root defaultOpen modal={false} openChangeAction={byKind(undefined, onMiddle)}>
               <Dialog.Trigger data-testid="middle-trigger">Details</Dialog.Trigger>
               <Dialog.Popup data-testid="middle">
                 <Dialog.Title>Details</Dialog.Title>
-                <Popover.Root defaultOpen onOpenChange={onInner}>
+                <Popover.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
                   <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
                   <Popover.Popup data-testid="inner">
                     <Popover.Title>Dates</Popover.Title>
@@ -280,13 +281,13 @@ describe("a popup still shown inside a layer that a script hid steps out at its 
   it("a Popover in a Dialog whose element a script closes while the Popover re-renders: out of the top layer in that commit, back at the reopen, no call", async () => {
     // `close()` hides no popover: until the `close` event's commit walks the dialog's content,
     // the Popover's own run (it re-renders in the script's task) is what takes it out.
-    const onInner = vi.fn<OnOpenChange>();
+    const onInner = vi.fn<OpenChange>();
     const control = { setOpen: (_: boolean) => {}, bump: () => {} };
     function Inner() {
       const [count, setCount] = useState(0);
       control.bump = () => setCount((n) => n + 1);
       return (
-        <Popover.Root defaultOpen onOpenChange={onInner}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
           <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
           <Popover.Popup data-testid="inner" data-count={count}>
             <Popover.Title>Dates</Popover.Title>
@@ -298,7 +299,7 @@ describe("a popup still shown inside a layer that a script hid steps out at its 
       const [open, setOpen] = useState(true);
       control.setOpen = setOpen;
       return (
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Trigger data-testid="outer-trigger">Palette</Dialog.Trigger>
           <Dialog.Popup data-testid="outer" keepMounted>
             <Dialog.Title>Palette</Dialog.Title>
@@ -338,13 +339,13 @@ describe("a popup that closes when hidden, closed by its container's show, is no
   // closed). A popup whose close was reported is shown neither by the queue (`closedByStepOut`)
   // nor by a `rejoin` until that report's commit decides.
   it("a manual HoverCard in a Popover a script hides, refused by the parent: one dismissal, never shown again", async () => {
-    const onInner = vi.fn<OnOpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
-      <Popover.Root open onOpenChange={() => {}}>
+      <Popover.Root open openChangeAction={() => {}}>
         <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="outer">
           <Popover.Title>Filters</Popover.Title>
-          <HoverCard.Root defaultOpen onOpenChange={onInner}>
+          <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
             <HoverCard.Trigger
               href="#ada"
               data-testid="inner-trigger"
@@ -386,7 +387,7 @@ describe("a layer hidden by a fact walks what is still shown inside it (AO10)", 
       }
       [data-testid="outer"]:popover-open { opacity: 1; transition-duration: 0s; }
     `);
-    const onDialog = vi.fn<OnOpenChange>();
+    const onDialog = vi.fn<OpenChange>();
     const control = { setOpen: (_: boolean) => {} };
     function Harness() {
       const [open, setOpen] = useState(true);
@@ -396,11 +397,11 @@ describe("a layer hidden by a fact walks what is still shown inside it (AO10)", 
           <button type="button" data-testid="outside" style={{ margin: 200 }}>
             Outside
           </button>
-          <Popover.Root open={open} onOpenChange={setOpen}>
+          <Popover.Root open={open} openChangeAction={setOpen}>
             <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="outer" keepMounted>
               <Popover.Title>Filters</Popover.Title>
-              <Dialog.Root defaultOpen modal={false} onOpenChange={onDialog}>
+              <Dialog.Root defaultOpen modal={false} openChangeAction={byKind(undefined, onDialog)}>
                 <Dialog.Trigger data-testid="dialog-trigger">Details</Dialog.Trigger>
                 <Dialog.Popup data-testid="dialog">
                   <Dialog.Title>Details</Dialog.Title>
@@ -446,8 +447,8 @@ describe("a Popover that stepped out is not an open still pending (LG3)", () => 
       // The interest show of a hidden popup is routed to the Root (an open already intended),
       // and its lost interest ends that pending interest open with a close request, unless the
       // popup is out because what is around it hid.
-      const onOpenChange = vi.fn<OnOpenChange>();
-      const action = vi.fn<OnOpenChange>();
+      const onFact = vi.fn<OpenChange>();
+      const action = vi.fn<OpenChange>();
       const control = { setPanel: (_: boolean) => {} };
       function Harness() {
         const [panel, setPanel] = useState(true);
@@ -465,14 +466,16 @@ describe("a Popover that stepped out is not an open still pending (LG3)", () => 
               <Collapsible.Panel>
                 <Popover.Root
                   open={open}
-                  onOpenChange={(next, details) => {
-                    onOpenChange(next, details);
-                    setOpen(next);
-                  }}
-                  openChangeAction={(next, details) => {
-                    action(next, details);
-                    setOpen(next);
-                  }}
+                  openChangeAction={byKind(
+                    (next, details) => {
+                      action(next, details);
+                      setOpen(next);
+                    },
+                    (next, details) => {
+                      onFact(next, details);
+                      setOpen(next);
+                    },
+                  )}
                 >
                   <Popover.Trigger data-testid="trigger">Dates</Popover.Trigger>
                   <Popover.Popup data-testid="popup">
@@ -506,13 +509,13 @@ describe("a Popover that stepped out is not an open still pending (LG3)", () => 
       await settle(() => expect(heard).toContain("loseinterest"));
       await flushFor(50);
       expect(action).not.toHaveBeenCalledWith(false, expect.anything());
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       expect(byId("trigger")).toHaveAttribute("data-open");
       await act(async () => control.setPanel(true));
       await settle(() => expect(isShown(byId("popup"))).toBe(true));
       await flushFor(50);
       expect(action).not.toHaveBeenCalledWith(false, expect.anything());
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
     },
   );
 });

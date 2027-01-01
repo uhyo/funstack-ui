@@ -447,7 +447,7 @@ describe("actions that call other actions, under a pending save", () => {
     function Controlled() {
       const [open, setOpen] = useState(true);
       return (
-        <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Popup aria-label="Edit" data-testid="popup">
             <Dialog.Close action={() => work.promise}>Save</Dialog.Close>
           </Dialog.Popup>

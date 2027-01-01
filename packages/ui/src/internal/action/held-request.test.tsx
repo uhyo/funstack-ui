@@ -22,6 +22,7 @@ import type { ActionDetails } from "../types.js";
 import { isActionPending } from "./pending-actions.js";
 import { useControllableAction } from "./use-controllable-action.js";
 import type { ControllableAction } from "./use-controllable-action.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -136,8 +137,8 @@ const scenes: Record<string, Scene> = {
       return (
         <Dialog.Root
           open={open}
-          openChangeAction={(next) => (called(next), set(next))}
-          onOpenChange={set}
+
+          openChangeAction={byKind((next) => (called(next), set(next)), set)}
           modal={false}
         >
           <Dialog.Trigger>Edit</Dialog.Trigger>
@@ -157,8 +158,8 @@ const scenes: Record<string, Scene> = {
       return (
         <Popover.Root
           open={open}
-          openChangeAction={(next) => (called(next), set(next))}
-          onOpenChange={set}
+
+          openChangeAction={byKind((next) => (called(next), set(next)), set)}
         >
           <Popover.Trigger>More</Popover.Trigger>
           <Popover.Popup>
@@ -229,11 +230,11 @@ describe("a controlled owner whose parent sets the state in a transition, during
           <output>{place}</output>
           <Menu.Root
             open={open}
-            openChangeAction={(next) => {
+
+            openChangeAction={byKind((next) => {
               asked(next);
               startTransition(() => setOpen(next));
-            }}
-            onOpenChange={setOpen}
+            }, setOpen)}
           >
             <Menu.Trigger>Actions</Menu.Trigger>
             <Menu.Popup>

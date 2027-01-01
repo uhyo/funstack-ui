@@ -16,16 +16,17 @@ import { Menubar } from "../../menubar/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => screen.queryByTestId(id)?.matches(":popover-open") ?? false;
 
-/** The nested popup of every row: a Popover open on mount, its `onOpenChange` a spy. */
-function NestedPopover({ onOpenChange }: { onOpenChange: OnOpenChange }) {
+/** The nested popup of every row: a Popover open on mount, its facts spied on. */
+function NestedPopover({ onFact }: { onFact: OpenChange }) {
   return (
-    <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+    <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
       <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
       <Popover.Popup data-testid="inner">
         <Popover.Title>Dates</Popover.Title>
@@ -38,9 +39,9 @@ function NestedPopover({ onOpenChange }: { onOpenChange: OnOpenChange }) {
 }
 
 /** A nested Combobox open on mount: its show moves no focus (a HoverCard keeps its interest). */
-function NestedCombobox({ onOpenChange }: { onOpenChange: OnOpenChange }) {
+function NestedCombobox({ onFact }: { onFact: OpenChange }) {
   return (
-    <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
       <Combobox.Label>Command</Combobox.Label>
       <Combobox.Input data-testid="inner-trigger" />
       <Combobox.Popup data-testid="inner">
@@ -59,7 +60,7 @@ const outsideButton = (
 );
 
 /** The container closed as a fact, `"dismiss"`; the nested popup hidden with it, unreported. */
-async function expectSteppedOut(outer: OnOpenChange, inner: OnOpenChange, container: string) {
+async function expectSteppedOut(outer: OpenChange, inner: OpenChange, container: string) {
   await settle(() => expect(shown(container)).toBe(false));
   await flushFor(50);
   expect(outer).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
@@ -69,7 +70,7 @@ async function expectSteppedOut(outer: OnOpenChange, inner: OnOpenChange, contai
 }
 
 describe("a fact hide the library performs steps out what is open inside (#259)", () => {
-  function menu(onOuter: OnOpenChange, onInner: OnOpenChange, keepMounted = true) {
+  function menu(onOuter: OpenChange, onInner: OpenChange, keepMounted = true) {
     function Harness() {
       const [open, setOpen] = useState(true);
       return (
@@ -77,16 +78,15 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
           {outsideButton}
           <Menu.Root
             open={open}
-            onOpenChange={(next, details) => {
+            openChangeAction={byKind(setOpen, (next, details) => {
               onOuter(next, details);
               setOpen(next);
-            }}
-            openChangeAction={setOpen}
+            })}
           >
             <Menu.Trigger data-testid="outer-trigger">More</Menu.Trigger>
             <Menu.Popup data-testid="outer" keepMounted={keepMounted}>
               <Menu.Item data-testid="rename">Rename</Menu.Item>
-              <NestedPopover onOpenChange={onInner} />
+              <NestedPopover onFact={onInner} />
             </Menu.Popup>
           </Menu.Root>
         </>
@@ -96,8 +96,8 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   }
 
   it("Menu: focus leaving the menu (Tab-out)", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     menu(onOuter, onInner);
     await settle(() => expect(shown("inner")).toBe(true));
     byId("rename").focus();
@@ -114,8 +114,8 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   // (conventions 3.9.17), innermost first, each Root naming the `contextmenu`, as for a press
   // outside the whole stack (3.9.16.2).
   it("Menu: a right-click outside closes the nested Popover first, each its own fact", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     menu(onOuter, onInner);
     await settle(() => expect(shown("inner")).toBe(true));
     const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
@@ -133,10 +133,10 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   });
 
   describe("context menu", () => {
-    function contextMenu(onOuter: OnOpenChange, onInner: OnOpenChange) {
+    function contextMenu(onOuter: OpenChange, onInner: OpenChange) {
       render(
         <>
-          <Menu.Root onOpenChange={onOuter}>
+          <Menu.Root openChangeAction={byKind(undefined, onOuter)}>
             <Menu.ContextTrigger
               data-testid="region"
               style={{ position: "fixed", left: 0, top: 0, right: 0, bottom: 60 }}
@@ -145,7 +145,7 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
             </Menu.ContextTrigger>
             <Menu.Popup data-testid="outer" aria-label="Actions" keepMounted>
               <Menu.Item data-testid="rename">Rename</Menu.Item>
-              <NestedPopover onOpenChange={onInner} />
+              <NestedPopover onFact={onInner} />
             </Menu.Popup>
           </Menu.Root>
           <div style={{ height: 4000 }} />
@@ -166,8 +166,8 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
       });
 
     it("a move: the content is new, and its nested popup opens anew, untold", async () => {
-      const onOuter = vi.fn<OnOpenChange>();
-      const onInner = vi.fn<OnOpenChange>();
+      const onOuter = vi.fn<OpenChange>();
+      const onInner = vi.fn<OpenChange>();
       contextMenu(onOuter, onInner);
       await rightClick(100, 100);
       await settle(() => expect(shown("inner")).toBe(true));
@@ -188,8 +188,8 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
     });
 
     it("a scroll of the page closes a point menu", async () => {
-      const onOuter = vi.fn<OnOpenChange>();
-      const onInner = vi.fn<OnOpenChange>();
+      const onOuter = vi.fn<OpenChange>();
+      const onInner = vi.fn<OpenChange>();
       contextMenu(onOuter, onInner);
       await rightClick(100, 100);
       await settle(() => expect(shown("inner")).toBe(true));
@@ -208,19 +208,19 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   });
 
   it("Combobox: focus leaving (a Popover rendered in the listbox popup)", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
       <>
         {outsideButton}
-        <Combobox.Root defaultOpen onOpenChange={onOuter}>
+        <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onOuter)}>
           <Combobox.Label>Command</Combobox.Label>
           <Combobox.Input data-testid="outer-trigger" />
           <Combobox.Popup data-testid="outer" keepMounted>
             <Combobox.List>
               <Combobox.Option value="copy">Copy</Combobox.Option>
             </Combobox.List>
-            <NestedPopover onOpenChange={onInner} />
+            <NestedPopover onFact={onInner} />
           </Combobox.Popup>
         </Combobox.Root>
       </>,
@@ -233,12 +233,12 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   });
 
   it("MultiSelect: focus leaving (a Popover rendered in the listbox popup)", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
       <>
         {outsideButton}
-        <MultiSelect.Root defaultOpen onOpenChange={onOuter}>
+        <MultiSelect.Root defaultOpen openChangeAction={byKind(undefined, onOuter)}>
           <MultiSelect.Label>Toppings</MultiSelect.Label>
           <MultiSelect.Trigger data-testid="outer-trigger">
             <MultiSelect.Value placeholder="Choose" />
@@ -247,7 +247,7 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
             <MultiSelect.List>
               <MultiSelect.Option value="olive">Olive</MultiSelect.Option>
             </MultiSelect.List>
-            <NestedPopover onOpenChange={onInner} />
+            <NestedPopover onFact={onInner} />
           </MultiSelect.Popup>
         </MultiSelect.Root>
       </>,
@@ -261,13 +261,17 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
 
   for (const hint of [false, true]) {
     describe(`a ${hint ? "hint" : "manual"} HoverCard`, () => {
-      function hoverCard(onOuter: OnOpenChange, onInner: OnOpenChange) {
+      function hoverCard(onOuter: OpenChange, onInner: OpenChange) {
         render(
           <div style={{ padding: 80 }}>
             <button type="button" data-testid="outside" style={{ margin: 200 }}>
               Outside
             </button>
-            <HoverCard.Root delay={20} closeDelay={50} onOpenChange={onOuter}>
+            <HoverCard.Root
+              delay={20}
+              closeDelay={50}
+              openChangeAction={byKind(undefined, onOuter)}
+            >
               <HoverCard.Trigger
                 href="#ada"
                 data-testid="outer-trigger"
@@ -282,7 +286,7 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
                 experimental_hint={hint}
                 style={{ margin: 0, padding: 8, width: 240 }}
               >
-                <NestedCombobox onOpenChange={onInner} />
+                <NestedCombobox onFact={onInner} />
               </HoverCard.Popup>
             </HoverCard.Root>
           </div>,
@@ -292,8 +296,8 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
       it("lost interest: the card's fact; the Combobox inside closes with it, once (#263)", async () => {
         // A Combobox listbox is held open by focus in its input: it closes rather than step out
         // (conventions 3.9.16.1), still through the one helper.
-        const onOuter = vi.fn<OnOpenChange>();
-        const onInner = vi.fn<OnOpenChange>();
+        const onOuter = vi.fn<OpenChange>();
+        const onInner = vi.fn<OpenChange>();
         hoverCard(onOuter, onInner);
         const at = centre(byId("outer-trigger"));
         await act(async () => mouse.move(at.x, at.y));
@@ -318,17 +322,17 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   }
 
   it("NavigationMenu: focus leaving the item", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
       <>
         {outsideButton}
         <NavigationMenu.Root aria-label="Main">
           <NavigationMenu.List>
-            <NavigationMenu.Item defaultOpen onOpenChange={onOuter}>
+            <NavigationMenu.Item defaultOpen openChangeAction={byKind(undefined, onOuter)}>
               <NavigationMenu.Trigger data-testid="outer-trigger">Products</NavigationMenu.Trigger>
               <NavigationMenu.Popup data-testid="outer" keepMounted>
-                <NestedPopover onOpenChange={onInner} />
+                <NestedPopover onFact={onInner} />
               </NavigationMenu.Popup>
             </NavigationMenu.Item>
           </NavigationMenu.List>
@@ -342,15 +346,15 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
   });
 
   it("Menubar: moving to the next menu closes the open one", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     render(
       <Menubar aria-label="Application">
-        <Menu.Root defaultOpen onOpenChange={onOuter}>
+        <Menu.Root defaultOpen openChangeAction={byKind(undefined, onOuter)}>
           <Menu.Trigger data-testid="outer-trigger">File</Menu.Trigger>
           <Menu.Popup data-testid="outer" keepMounted>
             <Menu.Item data-testid="new">New</Menu.Item>
-            <NestedPopover onOpenChange={onInner} />
+            <NestedPopover onFact={onInner} />
           </Menu.Popup>
         </Menu.Root>
         <Menu.Root>
@@ -369,40 +373,6 @@ describe("a fact hide the library performs steps out what is open inside (#259)"
     await userEvent.keyboard("{ArrowLeft}");
     await settle(() => expect(shown("inner")).toBe(true));
     await flushFor(0);
-    expect(onInner).not.toHaveBeenCalled();
-  });
-
-  it("a Close part on a controlled Root without openChangeAction (conventions 3.9.14)", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
-    function Harness() {
-      const [open, setOpen] = useState(true);
-      return (
-        <Popover.Root
-          open={open}
-          onOpenChange={(next, details) => {
-            onOuter(next, details);
-            setOpen(next);
-          }}
-        >
-          <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
-          <Popover.Popup data-testid="outer" keepMounted>
-            <Popover.Title>Filters</Popover.Title>
-            <NestedPopover onOpenChange={onInner} />
-            <Popover.Close data-testid="outer-close">Done</Popover.Close>
-          </Popover.Popup>
-        </Popover.Root>
-      );
-    }
-    render(<Harness />);
-    await settle(() => expect(shown("inner")).toBe(true));
-    byId("outer-close").focus();
-    await userEvent.keyboard("{Enter}");
-    await settle(() => expect(shown("outer")).toBe(false));
-    await flushFor(50);
-    // The Close part's close, performed as a fact: reported with its reason.
-    expect(onOuter).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "activate" }));
-    expect(shown("inner")).toBe(false);
     expect(onInner).not.toHaveBeenCalled();
   });
 });

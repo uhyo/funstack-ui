@@ -3,12 +3,12 @@ import { reportDropped } from "./report-dropped.js";
 
 /**
  * Calls an `on*` handler under the rule every handler the library defines follows (conventions
- * 2.1): synchronously, in the caller's event, not awaited and with no pending state. A
- * synchronous throw is caught and passed to `reportError`, so the library's own bookkeeping after
- * the call still runs; a returned thenable gets a rejection handler that passes the reason to
- * `reportError`. Nothing reaches an Error Boundary, and a returned promise is never a warning.
- * Used by `onOpenChange` (the overlay Roots), a toast's `onClose` and Combobox's
- * `onInputValueChange`. A missing handler is a no-op.
+ * 2.1): synchronously, in the caller's event, not awaited and with no pending state. A synchronous
+ * throw is caught and passed to `reportError`, so the library's own bookkeeping after the call
+ * still runs; a returned thenable gets a rejection handler that passes the reason to `reportError`.
+ * Nothing reaches an Error Boundary, and a returned promise is never a warning. Used by a toast's
+ * `onClose`, Combobox's `onInputValueChange` and OTPField's `onValueChange`. A missing handler is a
+ * no-op.
  *
  * Returns a promise that resolves when the returned thenable has settled (a rejection is reported
  * by then), else `undefined`. Only the overlay Roots read it: a controlled popup is not shown again

@@ -22,7 +22,7 @@ Collapsible's own surface and names the Accordion section for the rest.
 | 1 | Primitive | `<details>` / `<summary>`. `Collapsible.Root` **is** the `<details>` and owns the state, `Collapsible.Trigger` is the `<summary>`, `Collapsible.Panel` a `<div>` inside. Three parts, no wrapper element. |
 | 2 | State | One boolean: `open` / `defaultOpen` / `openChangeAction(next, details)`. Single-valued, no reducer, latest dispatch wins (as Toggle). |
 | 3 | Two modes, one anatomy | **JS-free mode** (Root has none of `open`, `defaultOpen`, `openChangeAction`): the browser owns `open`, nothing runs on toggle. **Library mode** (any of the three): the summary click is intercepted, `open` follows committed state inside a transition, `data-open` is optimistic, the action is awaited. Same selection rule as Popover and Dialog (conventions 3.9.11), without `onOpenChange`. |
-| 4 | No `onOpenChange` | Every way a `<details>` changes is one the library can roll back, so every change is a request (conventions 2.1). The browser's own changes (find-in-page, a click before hydration) go to `openChangeAction` with `reason: "platform"`. |
+| 4 | No facts | Every way a `<details>` changes is one the library can roll back, so every change is a request (conventions 2.1). The browser's own changes (find-in-page, a click before hydration) go to `openChangeAction` with `reason: "platform"`. |
 | 5 | Pending UI | Root and Trigger: `data-open` (optimistic) and `data-pending`. The `open` attribute, `:open`, `::details-content` and the Panel follow committed state. |
 | 6 | Animation | CSS on `::details-content` in both modes; `transition` (`<ViewTransition>`) on Root and Panel in library mode, not on Trigger (all optimistic, conventions 5.1); `experimental_interpolateSize` on Root. No `keepMounted`. All as Accordion 8. |
 | 7 | Keyboard | Native: Enter and Space on the summary. Nothing added. |
@@ -192,8 +192,8 @@ fragment matching closed content, a click before hydration, and a consumer's DOM
   is reported (conventions 2.4); after a superseded one the DOM follows the later dispatch.
 
 These are requests, not facts: the DOM is the optimistic state and restoring it is cheap
-(conventions 2.1, 3.5 "residual browser paths"). The Collapsible therefore has **no
-`onOpenChange`**, and conventions 3.9 (overlay open state) does not apply to it: nothing in
+(conventions 2.1, 3.5 "residual browser paths"). The Collapsible's `openChangeAction` is therefore **never told a fact** (it has no
+`details.kind`), and conventions 3.9 (overlay open state) does not apply to it: nothing in
 the top layer, no dismissal, no light dismiss.
 
 ---

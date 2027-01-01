@@ -219,17 +219,17 @@ function valueOf(element: unknown): string {
  *
  * In library mode the children render from the deferred committed state (conventions 3.2), so
  * content that suspends keeps the dialog closed (and the Trigger pending) until it is ready,
- * whether the open was a transition or an urgent write; `showModal()` runs in the layout
- * effect of the commit that mounted them. An open the library did not start (a foreign
- * `show-modal` button, a script's `showModal()` or `show()` on the element) is cancelled and
- * becomes a request too: `openChangeAction(true)`, with `reason: "platform"` when no element asked,
- * and the Root's `modal` decides how the dialog opens. A close a part asks for (Close, a `method="dialog"`
- * submit, a Form's settle close, a foreign close command) is cancelled and goes through the
- * Root: `openChangeAction(false)` is awaited and `close(returnValue)` runs in the layout effect
- * of the commit that ends it, inside the view transition if `transition` is set. A dismissal
- * (Escape, a click outside, script) is the browser's, a fact: the native `close` event makes
- * committed state `false` urgently and calls `onOpenChange(false, { reason: "dismiss",
- * returnValue })`; no view transition runs for it.
+ * whether the open was a transition or an urgent write; `showModal()` runs in the layout effect of
+ * the commit that mounted them. An open the library did not start (a foreign `show-modal` button, a
+ * script's `showModal()` or `show()` on the element) is cancelled and becomes a request too:
+ * `openChangeAction(true)`, with `reason: "platform"` when no element asked, and the Root's `modal`
+ * decides how the dialog opens. A close a part asks for (Close, a `method="dialog"` submit, a
+ * Form's settle close, a foreign close command) is cancelled and goes through the Root:
+ * `openChangeAction(false)` is awaited and `close(returnValue)` runs in the layout effect of the
+ * commit that ends it, inside the view transition if `transition` is set. A dismissal (Escape, a
+ * click outside, script) is the browser's, a fact: the native `close` event makes committed state
+ * `false` urgently and tells `openChangeAction(false)` (`details.kind: "fact"`, with the
+ * `returnValue`); no view transition runs for it.
  *
  * Owned keys (conventions 1.2): `id`, `open`, `closedby`, `popover` (never written: a
  * `<dialog popover>` would break `showModal()`), `onToggle`, `onBeforeToggle`, `aria-labelledby`
@@ -261,11 +261,11 @@ export interface DialogPopupOptions {
   /** The constant library style of the `<dialog>` (Drawer's swipe `touch-action`, placement.md 12.1). */
   readonly styleRecipe?: readonly StyleRecipe[] | undefined;
   /**
-   * Installs a dismissal gesture on the dialog element after hydration, in both modes, next to
-   * the JS dismissals (Drawer's swipe, drawer.md 9), and returns its cleanup. `dismiss(event)`
-   * records the close intent (`"dismiss"`, `event`) and calls `requestClose()`: the browser
-   * closes the dialog, a fact reported to `onOpenChange` (conventions 3.9.2). Re-installed when
-   * the function changes.
+   * Installs a dismissal gesture on the dialog element after hydration, in both modes, next to the
+   * JS dismissals (Drawer's swipe, drawer.md 9), and returns its cleanup. `dismiss(event)` records
+   * the close intent (`"dismiss"`, `event`) and calls `requestClose()`: the browser closes the
+   * dialog, a fact told to `openChangeAction` (conventions 3.9.2). Re-installed when the function
+   * changes.
    */
   readonly attachDismiss?: (
     dialog: HTMLDialogElement,
@@ -653,9 +653,10 @@ export function useDialogPopup(
     }
     // Closed by the browser: a returnValue a pending part close recorded will never be used.
     ctx.takeCloseReturnValue();
-    // A fact, also while a part's close is in flight: it supersedes that request (committed
-    // `false` now) and `onOpenChange(false)` is called (conventions 3.9.5, dialog.md 2.7). An
-    // intent recorded without an event falls back to this `close` (`recordedEventWins: false`).
+    // A fact, also while a part's close is in flight: it supersedes that request (committed `false`
+    // now), and the action, at work on that close, is not called again (conventions 3.9.5,
+    // dialog.md 2.7). An intent recorded without an event falls back to this `close`
+    // (`recordedEventWins: false`).
     reportFact(ctx, flags, intent, event, false, element.returnValue);
   };
 

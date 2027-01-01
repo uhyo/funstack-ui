@@ -173,9 +173,10 @@ export function MenuPage() {
           submenu disappears at once, and the top-level menu can animate.
         </li>
         <li>
-          <strong>A menu closes its submenus with it.</strong> Each open submenu Root calls{" "}
-          <code>{'onOpenChange(false, { reason: "dismiss" })'}</code> once. The menu opens again at
-          its first level. Any other popup inside a <code>Menu.Popup</code> follows{" "}
+          <strong>A menu closes its submenus with it.</strong> Each open submenu Root calls its own{" "}
+          <code>openChangeAction(false)</code> once, as a fact with the reason{" "}
+          <code>{'"dismiss"'}</code>. The menu opens again at its first level. Any other popup
+          inside a <code>Menu.Popup</code> follows{" "}
           <a href="/components/popover#nested-popups">Popups inside a popup</a>.
         </li>
         <li>
@@ -255,7 +256,7 @@ export function MenuPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the menu without asking. If you keep `true` after a dismissal, the menu is shown again, without moving the focus.",
+              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, and a warning is logged in development. If you keep `true` after a dismissal, the menu is shown again, without moving the focus.",
           },
           {
             name: "defaultOpen",
@@ -266,14 +267,8 @@ export function MenuPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MenuOpenChangeDetails>",
             description:
-              'Called with `true` when the menu is asked to open, and with `false` when a part closes it: the Trigger, an item, or ArrowLeft in a submenu. Runs in the Root\'s transition. The menu opens when the action has resolved and the items are ready, and a close waits for it too. The Trigger has `data-pending` meanwhile. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`. It is `"dismiss"` when the pointer leaves a submenu, and `"platform"` for a menu that a script opens or that was already open at hydration. May be a Server Function. ' +
+              `Asked before the menu opens, and before a part closes it: the Trigger, an item, or ArrowLeft in a submenu. \`details.kind\` is then \`"request"\`. Runs in the Root's transition, and the menu changes when it has resolved and the items are ready. The Trigger has \`data-pending\` meanwhile. Also told when a menu has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). Each submenu has its own action, which is told before the one of its menu. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). It is \`"dismiss"\` for Escape, a click outside, Tab, another popover or dialog, a script that closes the menu, and a pointer that leaves a submenu. It is \`"platform"\` for a menu that a script opens or that was already open at hydration. May be a Server Function. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, MenuOpenChangeDetails>",
-            description:
-              'Called with `false` when the menu has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, Tab, another popover or dialog, and a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. If you keep `open`, the popup is shown again. Each submenu has its own, which is called before the one of its menu. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "loop",
@@ -795,7 +790,7 @@ export function MenuPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Light dismiss and Escape belong to the browser. Such a dismissal is a fact: the menu closes at once, and `onOpenChange(false)` is called with `reason: "dismiss"`. It animates with CSS only.'
+          'Light dismiss and Escape belong to the browser. Such a dismissal is a fact: the menu closes at once, and `openChangeAction(false)` is told, with `reason: "dismiss"`. It animates with CSS only.'
         }
       />
 

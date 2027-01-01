@@ -14,17 +14,18 @@ import { addStyle, flushFor, settle } from "../../__tests__/browser-helpers.js";
 import { supportsInterestFor } from "../../__tests__/engine.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => byId(id).matches(":popover-open");
 
-/** The `false` reports of one close: `openChangeAction(false)` and `onOpenChange(false)`. */
-function closeReports(action: ReturnType<typeof vi.fn>, onOpenChange: ReturnType<typeof vi.fn>) {
+/** The `false` calls of one close, by kind. */
+function closeReports(action: ReturnType<typeof vi.fn>, onFact: ReturnType<typeof vi.fn>) {
   return [
     ...action.mock.calls.filter(([open]) => open === false).map(() => "openChangeAction"),
-    ...onOpenChange.mock.calls.filter(([open]) => open === false).map(() => "onOpenChange"),
+    ...onFact.mock.calls.filter(([open]) => open === false).map(() => "fact"),
   ];
 }
 
@@ -34,8 +35,8 @@ describe("one dismissal is reported once (#270 B2)", () => {
   });
 
   // #276: before the fix the focus-leave rule found the panel hidden and still intended open and
-  // asked `openChangeAction(false)`; the `toggle` then reported the same Escape to
-  // `onOpenChange(false)`. The rule now skips a popup the browser has hidden whose `toggle` has
+  // asked `openChangeAction(false)`; the `toggle` then told the same Escape as a
+  // fact. The rule now skips a popup the browser has hidden whose `toggle` has
   // not arrived (`hiddenBeforeToggle()`, as Menubar's).
   it("NavigationMenu: Escape with focus in a panel opened while focus was outside the item: focus goes back outside before the toggle", async () => {
     // The panel opens (by the parent) while a button outside the nav has focus, so that button
@@ -44,7 +45,7 @@ describe("one dismissal is reported once (#270 B2)", () => {
     // a `focusout` leaving the item before the hide's `toggle` task.
     addStyle(".b2-panel { inset: auto; margin: 0; padding: 8px; border: 1px solid; }");
     const action = vi.fn<OpenChange>();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const control = { setOpen: (_: boolean) => {} };
     function Harness() {
       const [open, setOpen] = useState(false);
@@ -58,14 +59,16 @@ describe("one dismissal is reported once (#270 B2)", () => {
             <NavigationMenu.List>
               <NavigationMenu.Item
                 open={open}
-                onOpenChange={(next, details) => {
-                  onOpenChange(next, details);
-                  setOpen(next);
-                }}
-                openChangeAction={(next, details) => {
-                  action(next, details);
-                  setOpen(next);
-                }}
+                openChangeAction={byKind(
+                  (next, details) => {
+                    action(next, details);
+                    setOpen(next);
+                  },
+                  (next, details) => {
+                    onFact(next, details);
+                    setOpen(next);
+                  },
+                )}
               >
                 <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
                 <NavigationMenu.Popup data-testid="panel" className="b2-panel">
@@ -94,7 +97,7 @@ describe("one dismissal is reported once (#270 B2)", () => {
     await settle(() => expect(shown("panel")).toBe(false));
     await flushFor(100);
     expect(leftWhileHidden).toBe(true);
-    expect(closeReports(action, onOpenChange)).toEqual(["onOpenChange"]);
+    expect(closeReports(action, onFact)).toEqual(["fact"]);
   });
 
   // The same window for the lost-interest rule (use-interest-dismiss.ts) was not reached: Chromium
@@ -104,7 +107,7 @@ describe("one dismissal is reported once (#270 B2)", () => {
     "Popover opened by interest, light-dismissed by a press outside while interest is lost: one report",
     async () => {
       const action = vi.fn<OpenChange>();
-      const onOpenChange = vi.fn<OpenChange>();
+      const onFact = vi.fn<OpenChange>();
       function Harness() {
         const [open, setOpen] = useState(false);
         return (
@@ -117,14 +120,16 @@ describe("one dismissal is reported once (#270 B2)", () => {
             </div>
             <Popover.Root
               open={open}
-              onOpenChange={(next, details) => {
-                onOpenChange(next, details);
-                setOpen(next);
-              }}
-              openChangeAction={(next, details) => {
-                action(next, details);
-                setOpen(next);
-              }}
+              openChangeAction={byKind(
+                (next, details) => {
+                  action(next, details);
+                  setOpen(next);
+                },
+                (next, details) => {
+                  onFact(next, details);
+                  setOpen(next);
+                },
+              )}
             >
               <Popover.Trigger data-testid="trigger">Dates</Popover.Trigger>
               <Popover.Popup data-testid="popup">
@@ -152,7 +157,7 @@ describe("one dismissal is reported once (#270 B2)", () => {
       await settle(() => expect(shown("popup")).toBe(false));
       await settle(() => expect(heard).toContain("loseinterest"), 2000);
       await flushFor(100);
-      expect(closeReports(action, onOpenChange)).toEqual(["onOpenChange"]);
+      expect(closeReports(action, onFact)).toEqual(["fact"]);
     },
   );
 });

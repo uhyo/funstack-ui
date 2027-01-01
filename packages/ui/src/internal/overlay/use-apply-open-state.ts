@@ -69,10 +69,10 @@ export interface ApplyOpenStateOptions<Popup extends HTMLElement> {
    */
   readonly hide: (element: Popup) => void;
   /**
-   * What the popup does when what is around it hides (`WhenHidden`, read when the hide is
-   * asked), and how it closes when it closes: `hide` is the library's hide with the echo marked;
-   * `report` tells the Root the fact (`onOpenChange(false, { reason: "dismiss" })`, no event).
-   * Without it, the popup returns, like any nested popup.
+   * What the popup does when what is around it hides (`WhenHidden`, read when the hide is asked),
+   * and how it closes when it closes: `hide` is the library's hide with the echo marked; `report`
+   * tells the Root the fact (`"dismiss"`, no event). Without it, the popup returns, like any nested
+   * popup.
    *
    * - `"closes"`: every step out asked of it closes it instead, when it is shown, with the echo
    *   marked and the fact reported here, its listeners attached or not (a panel, a boundary or a

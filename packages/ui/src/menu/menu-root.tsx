@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
-  UrgentChangeHandler,
 } from "../internal/types.js";
 import { useDelayedPair } from "../internal/use-delayed-pair.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
@@ -30,8 +30,15 @@ import { useItemActions } from "./use-item-actions.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
-/** Details passed as the second argument of `Menu.Root`'s `openChangeAction` and `onOpenChange`. */
+/** Details passed as the second argument of `Menu.Root`'s `openChangeAction`. */
 export interface MenuOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the menu closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user acted on a part: the Trigger or SubmenuTrigger (click, Enter / Space,
    * arrow keys), an item's activation, ArrowLeft in a submenu, or a
@@ -70,38 +77,36 @@ export interface MenuRootState {
  */
 export interface MenuRootProps {
   /**
-   * Controlled open state. `undefined` means uncontrolled. A controlled Root needs one callback:
-   * `openChangeAction={setOpen}` or `onOpenChange={setOpen}`, each alone, hears every change, also
-   * when the browser closes the menu without asking (development warns when both are missing).
+   * Controlled open state. `undefined` means uncontrolled. A controlled Root needs
+   * `openChangeAction={setOpen}`, which hears every change, also when the browser closes the menu
+   * without asking (development warns when it is missing).
    */
   open?: boolean;
   /** Initial open state when uncontrolled. Opens after hydration. */
   defaultOpen?: boolean;
   /**
-   * Requests. Awaited for `true` (the menu opens when it resolves and the items have rendered) and
-   * for the closes the user asks a part for (Trigger toggle, an item's activation, ArrowLeft in a
-   * submenu, the pointer leaving a hover-opened submenu). A dismissal goes to `onOpenChange`;
-   * without that prop it is told here (`false`, `"dismiss"`), in its event and not awaited: the
-   * menu is closed already. On a controlled Root it stays closed until a returned promise settles,
-   * and `details.reject()` shows it again. May be a Server Function. A
-   * rejection leaves `open` as it was and is reported to the nearest `ActionErrorProvider`. A
-   * `setState` placed after your own `await` needs `startTransition` (React limitation).
+   * The one callback of `open`.
+   *
+   * **Asked for a request** (`details.kind: "request"`), and awaited: for `true` (the menu opens
+   * when it resolves and the items have rendered) and for the closes the user asks a part for
+   * (Trigger toggle, an item's activation, ArrowLeft in a submenu, the pointer leaving a
+   * hover-opened submenu). May be a Server Function. A rejection leaves `open` as it was and is
+   * reported to the nearest `ActionErrorProvider`.
+   *
+   * **Told a fact** (`details.kind: "fact"`, always `false`): the menu was closed without the
+   * library closing it on request (Escape, a click outside, Tab or focus leaving the menu, a
+   * right-click outside, a scroll under a context menu, the parent menu closing a submenu, a
+   * foreign invoker, script). Called synchronously in the platform's closing `beforetoggle` event
+   * (the menu is still shown), outside any Transition, and not awaited: nothing is pending and no
+   * view transition runs. Set your state here (`openChangeAction={setOpen}`). On a controlled Root
+   * the menu stays closed until a returned promise settles; `details.reject()`, or a parent that
+   * keeps `open={true}`, shows it again. It may run inside a React commit: do not call `flushSync`.
+   * A submenu reports before its menu.
+   *
+   * A `setState` placed after your own `await` is not a Transition update; wrap it in
+   * `startTransition` (React limitation).
    */
   openChangeAction?: ChangeAction<boolean, MenuOpenChangeDetails>;
-  /**
-   * Facts: the menu was closed without the library closing it on request (Escape, a click outside,
-   * Tab or focus leaving the menu, a right-click outside, a scroll under a context menu, the parent
-   * menu closing a submenu, a foreign invoker, script). Always `false`, except on a controlled Root
-   * without `openChangeAction`: it is also told each open a part asks for. Called synchronously in
-   * the platform's closing `beforetoggle` event, while the menu is still shown, outside any
-   * Transition, and not awaited: nothing is pending and no view transition runs. A submenu reports
-   * before its menu. Do not call `flushSync` in it.
-   *
-   * Controlled: set your state here (`onOpenChange={setOpen}`). If you return a promise, the menu
-   * stays closed until it settles, so you may also set it after an `await`. A parent that keeps
-   * `open={true}` gets the menu re-opened. A rejection or a throw goes to `reportError`.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, MenuOpenChangeDetails>;
   /**
    * Arrow keys wrap from the last item to the first and back.
    *
@@ -135,21 +140,12 @@ const DEFAULT_FOCUS: MenuOpenFocus = { cause: "first", pointer: false };
  * A menu is always in library mode (design/components/menu.md 2.1): opening and the closes a part
  * asks for are requests, transitions through `openChangeAction` (pending Trigger, items render from
  * committed state, `showPopover()` / `hidePopover()` once the change has committed); dismissals are
- * the browser's facts, told to `onOpenChange`, or to `openChangeAction` when it is the only
- * callback.
+ * the browser's facts, told to `openChangeAction`.
  *
  * @see https://ui.funstack.work/components/menu
  */
-export function MenuRoot({
-  open,
-  defaultOpen,
-  openChangeAction,
-  onOpenChange,
-  loop = true,
-  delay,
-  closeDelay,
-  children,
-}: MenuRootProps) {
+export function MenuRoot(props: MenuRootProps) {
+  const { open, defaultOpen, openChangeAction, loop = true, delay, closeDelay, children } = props;
   const parent = use(MenuContext);
   const list = use(MenuListContext);
   // A Root inside a Popup's content is a submenu (design 1); the enclosing menu is the Popup's.
@@ -192,7 +188,7 @@ export function MenuRoot({
     open,
     defaultOpen,
     openChangeAction,
-    onOpenChange,
+    props,
     details: popoverDetails,
     onDispatch: (next) => {
       // Any dispatch cancels hover intent (design walkthrough 9).

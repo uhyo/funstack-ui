@@ -223,7 +223,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Collapsible.Root data-testid="vt-root" transition={transition} {...rootProps}>
       <Collapsible.Trigger data-testid="vt-trigger">Details</Collapsible.Trigger>

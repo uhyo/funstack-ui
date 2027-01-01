@@ -12,7 +12,7 @@ export function DrawerPage() {
   return (
     <DocPage
       title="Drawer"
-      description="A dialog attached to an edge of the viewport that the user can swipe back to it, with mouse, pen or touch. A Dialog underneath: top layer, focus, Escape, the JS-free mode; the swipe is a dismissal reported to onOpenChange, and your CSS moves the drawer through three custom properties."
+      description="A dialog attached to an edge of the viewport that the user can swipe back to it, with mouse, pen or touch. A Dialog underneath: top layer, focus, Escape, the JS-free mode; the swipe is a dismissal, and your CSS moves the drawer through three custom properties."
     >
       <p className="page-intro">
         A Drawer is a <a href="/components/dialog">Dialog</a> attached to an edge of the screen,
@@ -86,7 +86,7 @@ export function DrawerPage() {
           ],
           [
             "The close",
-            'A dismissal, which is a fact: `onOpenChange(false, { reason: "dismiss", event: <the pointerup>, returnValue: "" })`. There is no `openChangeAction`, no pending state and no view transition',
+            'A dismissal, which is a fact: `openChangeAction(false, { kind: "fact", reason: "dismiss", event: <the pointerup>, returnValue: "" })`. Nothing waits for the action. There is no pending state and no view transition',
           ],
           [
             "Scroll",
@@ -198,7 +198,7 @@ export function DrawerPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because Escape, a press on the backdrop and a swipe close the drawer without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a drawer that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -210,14 +210,8 @@ export function DrawerPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DrawerOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Close, a Form or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a drawer that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the drawer opens or closes when it has resolved. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it is also told about a swipe, Escape or a press on the backdrop, when the drawer has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). To keep a controlled drawer open, keep `open`. May be a Server Function. Selects library mode. ' +
+              `Asked before the drawer opens, by the Trigger, a \`show-modal\` button of your own or [a script](/components/dialog#scripts), and before a Close, a Form or a close command of your own button closes it: \`details.kind\` is \`"request"\`. Runs in the Root's transition, and the drawer changes when it has resolved. Also told when a drawer has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and your own button. It is \`"dismiss"\` for a swipe, Escape, a press on the backdrop, Android back and a script that closes the drawer. It is \`"platform"\` for a script that opens the drawer and for a drawer that was already open at hydration. For a swipe, \`details.event\` is the \`pointerup\`. \`details.returnValue\` is the \`value\` of the part, and \`""\` for a dismissal. To keep a controlled drawer open, keep \`open\`. May be a Server Function. Selects library mode. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, DrawerOpenChangeDetails>",
-            description:
-              'Called when the drawer has closed by a swipe, Escape, a press on the backdrop, Android back or a script. The arguments are `false`, `reason: "dismiss"` and `returnValue: ""`. For a swipe, `details.event` is the `pointerup`. Selects library mode. If you keep `open={true}`, the drawer is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "modal",
@@ -267,7 +261,7 @@ export function DrawerPage() {
             type: "boolean",
             default: "true",
             description:
-              "The user can drag the drawer to its edge to close it, after hydration. This is a dismissal, so `onOpenChange` is called and not `openChangeAction`. With `false`, only the buttons, Escape and the backdrop close the drawer.",
+              "The user can drag the drawer to its edge to close it, after hydration. This is a dismissal, so the drawer does not wait for `openChangeAction`. With `false`, only the buttons, Escape and the backdrop close the drawer.",
           },
           {
             name: "lightDismiss",
@@ -421,7 +415,7 @@ export function DrawerPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "In JS-free mode, the browser owns the open state. In library mode, the Trigger, the Close and the Form ask for a change through `openChangeAction`. A swipe, Escape and a press on the backdrop are facts that `onOpenChange` reports. A controlled Root needs only one of the two props: it then hears every change."
+          "In JS-free mode, the browser owns the open state. In library mode, the Trigger, the Close and the Form ask for a change through `openChangeAction`. A swipe, Escape and a press on the backdrop are facts, which the same action is told."
         }
       />
 
@@ -546,8 +540,10 @@ html:has(.drawer:modal) .app { scale: .96; border-radius: 12px; }
       <h4>Tell a swipe from Escape</h4>
       <CodeBlock>{`<Drawer.Root
   defaultOpen={false}
-  onOpenChange={(_open, { event }) => {
-    track(event?.type === "pointerup" ? "drawer swiped" : "drawer dismissed");
+  openChangeAction={(_open, { kind, event }) => {
+    if (kind === "fact") {
+      setHint(event?.type === "pointerup" ? "swiped away" : "dismissed");
+    }
   }}
 >`}</CodeBlock>
       <h4>A side panel that only its buttons close</h4>

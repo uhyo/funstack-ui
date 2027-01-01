@@ -20,7 +20,6 @@ type Change = (open: boolean, details: { readonly reason: string }) => unknown;
 interface RootProps {
   readonly open: boolean;
   readonly openChangeAction?: Change;
-  readonly onOpenChange?: Change;
 }
 type SetOpen = (open: boolean) => unknown;
 
@@ -96,8 +95,6 @@ const mayComeBack = (parent: Parent) => parent === "history.back()";
 
 interface Scene {
   readonly overlay: string;
-  /** Which callbacks the Root gets. */
-  readonly props: "action" | "handler" | "both";
   readonly parent: Parent;
   readonly slow: number;
 }
@@ -113,8 +110,7 @@ function View({ scene, open, set }: { scene: Scene; open: boolean; set: SetOpen 
       <Save />
       {overlays[scene.overlay]!({
         open,
-        ...(scene.props !== "handler" && { openChangeAction: change }),
-        ...(scene.props !== "action" && { onOpenChange: change }),
+        openChangeAction: change,
       })}
       <Slow ms={scene.slow} open={open} />
     </>
@@ -174,26 +170,25 @@ beforeEach(() => {
 describe("a dismissal whose answer is on its way (3.9.4)", () => {
   for (const overlay of Object.keys(overlays))
     for (const parent of parents.filter((parent) => !mayComeBack(parent)))
-      for (const props of ["action", "handler", "both"] as const)
-        it(`${overlay}, ${parent}, ${props}: Escape closes it for good, told once`, async () => {
-          await openScene({ overlay, parent, props, slow: 60 });
-          const spies = shows();
-          // The second finds nothing to close.
-          await userEvent.keyboard("{Escape}");
-          expect(isOpen()).toBe(false);
-          await userEvent.keyboard("{Escape}");
-          await quietPeriod(250, "the popup must not come back");
-          expect(isOpen()).toBe(false);
-          expect(popup()?.querySelector("input, [role=menuitem]") ?? null).toBeNull();
-          for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-          expect(heard).toHaveBeenCalledTimes(1);
-          expect(location.search).not.toContain("dialog=1");
-        });
+      it(`${overlay}, ${parent}: Escape closes it for good, told once`, async () => {
+        await openScene({ overlay, parent, slow: 60 });
+        const spies = shows();
+        // The second finds nothing to close.
+        await userEvent.keyboard("{Escape}");
+        expect(isOpen()).toBe(false);
+        await userEvent.keyboard("{Escape}");
+        await quietPeriod(250, "the popup must not come back");
+        expect(isOpen()).toBe(false);
+        expect(popup()?.querySelector("input, [role=menuitem]") ?? null).toBeNull();
+        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+        expect(heard).toHaveBeenCalledTimes(1);
+        expect(location.search).not.toContain("dialog=1");
+      });
 
   for (const overlay of Object.keys(overlays))
     for (const parent of parents.filter((parent) => !mayComeBack(parent)))
       it(`${overlay}, ${parent}, during a save: hidden at once, a second Escape asks nothing`, async () => {
-        await openScene({ overlay, parent, props: "action", slow: 0 });
+        await openScene({ overlay, parent, slow: 0 });
         screen.getByTestId("save").click();
         await expect.poll(() => screen.getByTestId("save").hasAttribute("data-pending")).toBe(true);
         const spies = shows();
@@ -304,11 +299,11 @@ describe("a dismissal whose answer is on its way (3.9.4)", () => {
     expect(location.search).toBe("?step=two");
   });
 
-  // An async `onOpenChange` is an answer on its way too, whatever closed the popup.
+  // An async action is an answer on its way too, whatever closed the popup.
   for (const overlay of ["Popover", "Menu"])
     for (const how of ["Escape", "a press outside"])
       for (const adopts of [true, false])
-        it(`${overlay}, an async onOpenChange that ${adopts ? "adopts" : "keeps `open`"}, ${how}: open in no frame before it settles`, async () => {
+        it(`${overlay}, an async action that ${adopts ? "adopts" : "keeps `open`"}, ${how}: open in no frame before it settles`, async () => {
           let settled = false;
           function Page() {
             const [open, setOpen] = useState(true);
@@ -319,7 +314,7 @@ describe("a dismissal whose answer is on its way (3.9.4)", () => {
             };
             return (
               <>
-                {overlays[overlay]!({ open, onOpenChange: change })}
+                {overlays[overlay]!({ open, openChangeAction: change })}
                 <p data-testid="outside" style={{ position: "fixed", right: 0, bottom: 0 }}>
                   outside
                 </p>
@@ -347,7 +342,7 @@ describe("a dismissal whose answer is on its way (3.9.4)", () => {
   for (const overlay of Object.keys(overlays))
     it(`${overlay}: history.back() returns nothing, so the popup may come back for a moment; it ends closed`, async () => {
       // Tolerant: whether it comes back depends on the engine and on how slow the page is.
-      await openScene({ overlay, parent: "history.back()", props: "action", slow: 60 });
+      await openScene({ overlay, parent: "history.back()", slow: 60 });
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => location.search).not.toContain("dialog=1");
       await expect.poll(() => popup()?.querySelector("input, [role=menuitem]") ?? null).toBeNull();

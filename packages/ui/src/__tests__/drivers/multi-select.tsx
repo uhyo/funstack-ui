@@ -41,7 +41,7 @@ export const multiSelectDriver: ValueActionDriver<string[], MultiSelectValueChan
     <MultiSelect.Root
       name="t"
       open
-      onOpenChange={noop}
+      openChangeAction={noop}
       {...definedProps({ value, defaultValue, valueChangeAction: changeAction })}
       {...extra}
     >

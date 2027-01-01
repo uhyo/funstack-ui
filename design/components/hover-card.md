@@ -32,7 +32,7 @@ list of fifty mentions renders fifty empty popovers and fetches nothing until on
 | --- | --- | --- |
 | 1 | Name | `HoverCard`, from `@funstack/ui/hover-card` (section 1.3). |
 | 2 | Anatomy | `HoverCard.Root` (no DOM), `HoverCard.Trigger` (`a`), `HoverCard.Popup` (`div[popover]`, rendered right after the Trigger). No Portal, Positioner, Arrow, Close, Title or Description. |
-| 3 | Open state | One mode, Popover's library mode: opening is a **request** (`openChangeAction(true)`, a transition, content from committed state, `showPopover({ source })` in the apply effect). **Every close the user causes is a fact** (`onOpenChange(false)`, urgent): lost interest, Escape, a press outside. No JS-free mode. |
+| 3 | Open state | One mode, Popover's library mode: opening is a **request** (`openChangeAction(true)`, a transition, content from committed state, `showPopover({ source })` in the apply effect). **Every close the user causes is a fact** (`openChangeAction(false, { kind: "fact" })`, urgent): lost interest, Escape, a press outside. No JS-free mode. |
 | 4 | Mechanisms | Baseline: JS interest tracking (hover and `:focus-visible` focus with delays). Flag: `HoverCard.Trigger experimental_interestFor` lets Chromium decide when interest starts and ends; everything after that is the same code. |
 | 5 | Popover type | `popover="manual"`; `HoverCard.Popup experimental_hint` renders `popover="hint"`. Never `auto`: hovering a link must not close the user's open menu. |
 | 6 | Interest rule | The latest event wins, as in Tooltip and as Chromium does natively: any leave (the pointer leaving Trigger or Popup, focus leaving both) starts the close delay; any enter cancels it. |
@@ -311,22 +311,22 @@ its own rule on both paths.
 
 ### 2.5 Requests and facts: which cause goes where
 
-`HoverCard.Root` is an overlay Root in the sense of conventions 3.9: `openChangeAction` hears
-requests, `onOpenChange` hears facts and is only ever called with `false`.
+`HoverCard.Root` is an overlay Root in the sense of conventions 3.9: `openChangeAction` is asked
+for requests and told facts (`details.kind`), and a fact is only ever `false`.
 
-| Cause | Channel | `next` | `reason` | `details.event` |
+| Cause | `details.kind` | `next` | `reason` | `details.event` |
 | --- | --- | --- | --- | --- |
-| Interest in the Trigger, after `delay` (JS path) | `openChangeAction` | `true` | `"activate"` | the `pointerenter` `PointerEvent` or the `focus` `FocusEvent` |
-| Interest in the Trigger (flagged path) | `openChangeAction` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the Trigger) |
-| A foreign open by a consumer's own invoker button (conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the button) |
-| A foreign open with no invoker behind it: script `showPopover()` | `openChangeAction` | `true` | `"platform"` | the `beforetoggle` `ToggleEvent` (`source` is `null`) |
-| Lost interest, Escape or a press while the open is still pending | `openChangeAction` | `false` | `"dismiss"` | the `pointerleave`, `blur`, `focusout`, `loseinterest`, `keydown` or `pointerdown` event |
-| Lost interest while shown | **`onOpenChange`** | `false` | `"dismiss"` | the event that began the close delay (`pointerleave`, `blur`, `focusout`; `pointerup` after a drag); `loseinterest` on the flagged path |
-| Escape while shown | **`onOpenChange`** | `false` | `"dismiss"` | the `keydown` |
-| A press outside the Popup while shown, the Trigger included | **`onOpenChange`** | `false` | `"dismiss"` | the `pointerdown` |
-| `disabled` became true while shown | **`onOpenChange`** | `false` | `"dismiss"` | `undefined` |
-| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) while shown | **`onOpenChange`** | `false` | `"dismiss"` | `undefined`. The card never steps out: interest holds it open, and nothing hidden has the pointer or focus (conventions 3.9.16.1, 3.9.16.5). At once, without `closeDelay`; not shown when what is around it comes back. A controlled parent that keeps `open` refuses it: the card is shown again with its surroundings, and on the flagged path it is still the interest open, so the next loss of interest closes it (`nested-popups.md` 6.4; in Chromium after the pointer comes back to the link, whose interest ended inside the hide) |
-| Script `hidePopover()`; with `hint`: native light dismiss, another hint or an unrelated `auto` popover opening | **`onOpenChange`** | `false` | `"dismiss"` | the closing `beforetoggle` `ToggleEvent` |
+| Interest in the Trigger, after `delay` (JS path) | `"request"` | `true` | `"activate"` | the `pointerenter` `PointerEvent` or the `focus` `FocusEvent` |
+| Interest in the Trigger (flagged path) | `"request"` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the Trigger) |
+| A foreign open by a consumer's own invoker button (conventions 3.9.18) | `"request"` | `true` | `"activate"` | the `beforetoggle` `ToggleEvent` (`source` is the button) |
+| A foreign open with no invoker behind it: script `showPopover()` | `"request"` | `true` | `"platform"` | the `beforetoggle` `ToggleEvent` (`source` is `null`) |
+| Lost interest, Escape or a press while the open is still pending | `"request"` | `false` | `"dismiss"` | the `pointerleave`, `blur`, `focusout`, `loseinterest`, `keydown` or `pointerdown` event |
+| Lost interest while shown | **`"fact"`** | `false` | `"dismiss"` | the event that began the close delay (`pointerleave`, `blur`, `focusout`; `pointerup` after a drag); `loseinterest` on the flagged path |
+| Escape while shown | **`"fact"`** | `false` | `"dismiss"` | the `keydown` |
+| A press outside the Popup while shown, the Trigger included | **`"fact"`** | `false` | `"dismiss"` | the `pointerdown` |
+| `disabled` became true while shown | **`"fact"`** | `false` | `"dismiss"` | `undefined` |
+| What is around it hides: the library hides a layer it is in (a Dialog, Drawer or Popover closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) while shown | **`"fact"`** | `false` | `"dismiss"` | `undefined`. The card never steps out: interest holds it open, and nothing hidden has the pointer or focus (conventions 3.9.16.1, 3.9.16.5). At once, without `closeDelay`; not shown when what is around it comes back. A controlled parent that keeps `open` refuses it: the card is shown again with its surroundings, and on the flagged path it is still the interest open, so the next loss of interest closes it (`nested-popups.md` 6.4; in Chromium after the pointer comes back to the link, whose interest ended inside the hide) |
+| Script `hidePopover()`; with `hint`: native light dismiss, another hint or an unrelated `auto` popover opening | **`"fact"`** | `false` | `"dismiss"` | the closing `beforetoggle` `ToggleEvent` |
 | Controlled `open` changed by the parent; the re-open of a refused fact; removal from the document | none | | | |
 
 Every close has the reason `"dismiss"`: no part of a HoverCard carries a decision to close. A
@@ -411,23 +411,18 @@ export interface HoverCardRootState {
 }
 
 export interface HoverCardRootProps {
-  /** Controlled open state. A controlled Root needs one of the two callbacks (conventions 3.9.13). */
+  /** Controlled open state. A controlled Root needs `openChangeAction` (conventions 3.9.13). */
   open?: boolean;
   /** Initial open state when uncontrolled. Shown after hydration. Default `false`. */
   defaultOpen?: boolean;
-  /** Requests. Awaited for `true` when the user shows interest: the card appears when it
+  /** The one callback of `open`. Asked for a request (`details.kind: "request"`): awaited for `true` when the user shows interest: the card appears when it
    * resolves and the content has rendered. Called with `false` only to cancel an open that has
-   * not appeared yet (the user moved on). Without `onOpenChange` it is told the
-   * close of a shown card too, not awaited (conventions 3.9.1). May be a Server Function. Rejections are reported (conventions 2.4).
+   * not appeared yet (the user moved on). Told a fact (`details.kind: "fact"`): a shown card
+   * was closed (lost interest, Escape, a press outside); called synchronously, outside any
+   * Transition, not awaited. A parent that keeps `open={true}` after a fact gets the card
+   * re-shown (conventions 3.9.1, 3.9.4). May be a Server Function. Rejections are reported (conventions 2.4).
    */
   openChangeAction?: ChangeAction<boolean, HoverCardOpenChangeDetails>;
-  /** Facts: the card was closed (lost interest, Escape, a press outside). A controlled Root without
-   * `openChangeAction` is told an open the user's interest asks for too (conventions 3.9.14).
-   * Called synchronously, outside any Transition, not awaited. A controlled Root adopts it
-   * directly (`onOpenChange={setOpen}`); a parent that keeps `open={true}` gets the card
-   * re-shown.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>;
   /** Milliseconds of interest (hover or keyboard focus) before the open is requested. Default 600. */
   delay?: number;
   /** Milliseconds from losing interest to the close. Default 300. */
@@ -584,10 +579,10 @@ designs will leave it unstyled.
   (conventions 2.4).
 - **`openChangeAction(true)` rejects**: reported (conventions 2.4); nothing is shown and the
   link stays.
-- **`onOpenChange` throws or rejects**: `reportError`.
+- **The action, told a fact, throws or rejects**: reported (conventions 2.4).
 - **Controlled veto of an open**: snap-back of the Trigger's `data-open`; nothing appears.
 - **Controlled refusal of a close**: the card is re-shown without moving focus
-  (conventions 3.9.4). Not a veto. `open` with `onOpenChange={() => {}}` is the way to pin a
+  (conventions 3.9.4). Not a veto. `open` with `openChangeAction={() => {}}` is the way to pin a
   card open while styling it.
 
 ---
@@ -681,7 +676,7 @@ card offers, the action buttons included, must also exist where the link leads. 
 this first.
 
 Development warnings (once per instance): the mounted Trigger is not focusable; a controlled
-Root with neither callback (conventions 3.9.13); a Popup or Trigger mounted without a Root
+Root without `openChangeAction`, and an `onOpenChange` (conventions 3.9.13); a Popup or Trigger mounted without a Root
 (throws).
 
 **Touch.** The JS path ignores `pointerType === "touch"`, and a tap moves focus without
@@ -766,7 +761,7 @@ Notation: `C` committed, `O` optimistic, `P` pending. Uncontrolled, JS path, `ma
    300 ms later nothing is shown and `true` is intended → `requestClose(event, "dismiss")`:
    `O=false`; `openChangeAction(false, { reason: "dismiss" })` runs; the open dispatch is
    superseded and commits nothing. The data may still arrive and stay in the consumer's cache;
-   no card appears. `onOpenChange` is not called: nothing was shown.
+   no card appears. No fact is told: nothing was shown.
 3. **The user comes back during the cancel.** After 2's `pointerleave`, `pointerenter` again
    within 300 ms: the close timer is cancelled, the pending open continues, the card appears
    when ready. After the cancel has been dispatched: a new open timer, then a new dispatch;
@@ -774,7 +769,7 @@ Notation: `C` committed, `O` optimistic, `P` pending. Uncontrolled, JS path, `ma
 4. **Lost interest while shown.** `C=true`. The pointer leaves link and card: close timer →
    the library records the intent and calls `hidePopover()` → `beforetoggle(closed)`,
    `toggle(closed)` a task later: not an echo → the fact: `C=false` urgently,
-   `onOpenChange(false, { reason: "dismiss", event: pointerleave })`. One urgent commit: the
+   `openChangeAction(false, { kind: "fact", reason: "dismiss", event: pointerleave })`. One urgent commit: the
    link loses `data-open`; the children stay for the CSS fade (`held`) and unmount after it; in
    Firefox they unmount in that commit.
 5. **Keyboard: open, Tab in, Escape.** Tab to the link → `focus` with `:focus-visible` → open
@@ -851,18 +846,16 @@ export function Mention({ login }: { login: string }) {
 ```tsx
 const [open, setOpen] = useState(false);
 
-<HoverCard.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+<HoverCard.Root open={open} openChangeAction={setOpen}>
   …
 </HoverCard.Root>
 ```
 
-`setOpen` in the action is a transition update, in the handler an urgent one (conventions
-3.9.1). The handler's update does not come after an `await` (3.9.4).
-
-Either callback alone is enough (conventions 3.9.1, 3.9.14): `openChangeAction={setOpen}` is told the
-close too, and `onOpenChange={setOpen}` is told the open that hover or focus asks for. When the
-pointer leaves while the content of an adopted open is still loading, `onOpenChange(false)` takes the
-open back.
+`setOpen` is a transition update for a request and an urgent one for a fact (conventions
+3.9.1): `openChangeAction={setOpen}` is asked for the open that hover or focus wants and told the
+close of a shown card. When the
+pointer leaves while the content of an adopted open is still loading, the request
+`openChangeAction(false, { kind: "request", reason: "dismiss" })` takes the open back.
 
 ### 11.5 Both flags
 

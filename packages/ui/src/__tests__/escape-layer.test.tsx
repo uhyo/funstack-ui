@@ -180,7 +180,7 @@ describeEscapeLayer({
       wrap(
         <Combobox.Root
           open={false}
-          onOpenChange={() => {}}
+          openChangeAction={() => {}}
           defaultValue="jp"
           defaultInputValue="Japan"
         >

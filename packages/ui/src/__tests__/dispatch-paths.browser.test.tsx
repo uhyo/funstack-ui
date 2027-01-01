@@ -134,7 +134,7 @@ describe("a save is pending: the app's state commits at once", () => {
               </Menu.Item>
             </Menu.Popup>
           </Menu.Root>
-          <Drawer.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <Drawer.Root open={open} openChangeAction={setOpen}>
             <Drawer.Popup data-testid="drawer" aria-label="Details">
               <Drawer.Close data-testid="close">Close</Drawer.Close>
             </Drawer.Popup>
@@ -163,7 +163,7 @@ describe("a save is pending: the app's state commits at once", () => {
       return (
         <>
           <SaveButton />
-          <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <Dialog.Root open={open} openChangeAction={setOpen}>
             <Dialog.Trigger data-testid="open">Edit</Dialog.Trigger>
             <Dialog.Popup data-testid="dialog" aria-label="Edit">
               <Dialog.Close data-testid="close">Close</Dialog.Close>

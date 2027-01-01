@@ -22,6 +22,7 @@ import {
   recordClicks,
   renderBoth,
   setupUser,
+  silenceErrors,
   errorProbe,
   ErrorWatch,
   expectReported,
@@ -339,7 +340,7 @@ function describeOverlayClosePartRows<D extends OverlayDetailsLike>(
         await flushTasks(2);
         expect(isOpen()).toBe(true);
         expect(close).not.toHaveBeenCalled();
-        // The dismissal is a fact (onOpenChange), not a request: the action heard the two opens.
+        // The dismissal is a fact, not a request: the action was asked for the two opens.
         expect(action.mock.calls.map(([next]) => next)).toEqual([true, true]);
         expect(fact.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([[false, "dismiss"]]);
       });
@@ -794,90 +795,24 @@ function describeOverlayClosePartRows<D extends OverlayDetailsLike>(
     });
   });
 
-  // #256 (conventions 3.9.14): on a controlled Root with no `openChangeAction` a Close part's
-  // close is performed in the event and told to `onOpenChange` as a fact; its own `action` still
-  // runs first, in its own transition.
-  describe(`${config.name} Close part on a controlled Root without openChangeAction (#256)`, () => {
-    it("without action: closed in the click, told to onOpenChange(false, activate), nothing pending", async () => {
-      const user = setupUser();
-      const fact = vi.fn<Action>();
-      render(<Harness mode="handler-only" initialOpen fact={fact} content={withClose({})} />);
-      await flushTasks(2);
-      expect(isOpen()).toBe(true);
-      const close = spyClose();
-      const button = part();
-      await user.click(button);
-      expect(close).toHaveBeenCalledExactlyOnceWith(...config.closeArgs);
-      expect(isOpen()).toBe(false);
-      expectNotPending(button);
-      expectNotPending(trigger());
-      await flushTasks(2);
-      expect(fact).toHaveBeenCalledTimes(1);
-      const [next, details] = fact.mock.calls[0]!;
-      expect(next).toBe(false);
-      expect(details.reason).toBe("activate");
-      expect(details.event?.type).toBe("click");
-      if (config.value !== undefined) expect(returnValueOf(details)).toBe(config.value);
-    });
-
-    it("with action: the action runs first with the part pending, then the close is the fact", async () => {
-      const user = setupUser();
-      const fact = vi.fn<Action>();
-      const work = deferred();
-      const closeAction = vi.fn<NonNullable<ClosePartProps["action"]>>(() => work.promise);
-      render(
-        <Harness
-          mode="handler-only"
-          initialOpen
-          fact={fact}
-          content={withClose({ action: closeAction })}
-        />,
-      );
-      await flushTasks(2);
-      const close = spyClose();
-      const button = part();
-      await user.click(button);
-      expect(closeAction).toHaveBeenCalledTimes(1);
-      expectPending(button);
-      expect(isOpen()).toBe(true);
-      expect(close).not.toHaveBeenCalled();
-      await act(async () => work.resolve());
-      await flushTasks(2);
-      expect(close).toHaveBeenCalledExactlyOnceWith(...config.closeArgs);
-      expect(isOpen()).toBe(false);
-      expect(fact).toHaveBeenCalledTimes(1);
-      expect(fact.mock.calls[0]![1].reason).toBe("activate");
-      if (config.value !== undefined)
-        expect(returnValueOf(fact.mock.calls[0]![1])).toBe(config.value);
-      expectNotPending(trigger());
-    });
-
-    it("with a rejected action (details.reject()): the popup stays and nothing is told", async () => {
-      const user = setupUser();
-      const fact = vi.fn<Action>();
-      const work = deferred();
-      render(
-        <Harness
-          mode="handler-only"
-          initialOpen
-          fact={fact}
-          content={withClose({
-            action: async (details) => {
-              await work.promise;
-              details.reject();
-            },
-          })}
-        />,
-      );
-      await flushTasks(2);
-      const close = spyClose();
-      await user.click(part());
-      await act(async () => work.resolve());
-      await flushTasks(2);
-      expect(close).not.toHaveBeenCalled();
-      expect(isOpen()).toBe(true);
-      expect(fact).not.toHaveBeenCalled();
-      expectNotPending(part());
-    });
+  // Conventions 3.9.13: a controlled Root with no `openChangeAction` is read-only. The part's own
+  // `action` still runs, in its own transition; the close after it asks nobody.
+  it(`${config.name} Close part on a controlled Root without openChangeAction: its action runs, the popup stays`, async () => {
+    silenceErrors();
+    const user = setupUser();
+    const work = deferred();
+    const closeAction = vi.fn<NonNullable<ClosePartProps["action"]>>(() => work.promise);
+    render(<Harness mode="read-only" initialOpen content={withClose({ action: closeAction })} />);
+    await flushTasks(2);
+    const close = spyClose();
+    await user.click(part());
+    expect(closeAction).toHaveBeenCalledTimes(1);
+    expectPending(part());
+    await act(async () => work.resolve());
+    await flushTasks(2);
+    expect(close).not.toHaveBeenCalled();
+    expect(isOpen()).toBe(true);
+    expectNotPending(part());
+    expectNotPending(trigger());
   });
 }

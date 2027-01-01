@@ -283,11 +283,11 @@ export interface FactReceiver<Args extends unknown[]> {
 }
 
 /**
- * Reports a fact (a close that was not the library's own hide; conventions 3.9.3): the next
- * show is quiet while the fact is not adopted (`markQuiet`, 3.9.4), then `onOpenChange(false)`
- * through the Root with the recorded intent's reason (else `"dismiss"`) and its event. `intent`
- * is the one the caller took (`takeCloseIntent()`); `event` is the platform's (`undefined` for
- * a replayed or a reported-directly close).
+ * Reports a fact (a close that was not the library's own hide; conventions 3.9.3): the next show is
+ * quiet while the fact is not adopted (`markQuiet`, 3.9.4), then the fact is told through the Root
+ * with the recorded intent's reason (else `"dismiss"`) and its event. `intent` is the one the
+ * caller took (`takeCloseIntent()`); `event` is the platform's (`undefined` for a replayed or a
+ * reported-directly close).
  *
  * `recordedEventWins`: an intent recorded with `event: undefined` names no event (HoverCard's
  * close when it becomes disabled, hover-card.md 2.5), the popover parts; `false`: the platform

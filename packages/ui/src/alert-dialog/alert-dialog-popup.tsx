@@ -38,10 +38,9 @@ export interface AlertDialogPopupProps extends Omit<
 /**
  * The alert dialog: `Dialog.Popup` rendering `<dialog role="alertdialog">`, always opened with
  * `showModal()`, without light dismiss (a modal `<dialog>` without `closedby` closes on Escape and
- * not on a backdrop click, in every engine and before hydration). Escape closes it: the
- * platform's close request, reported to `onOpenChange(false, { reason: "dismiss" })`; there is no
- * prop to turn it off. Opens with focus on the first enabled `AlertDialog.Cancel` unless
- * `initialFocus` is given.
+ * not on a backdrop click, in every engine and before hydration). Escape closes it: the platform's
+ * close request, a fact told to `openChangeAction(false)`; there is no prop to turn it off. Opens
+ * with focus on the first enabled `AlertDialog.Cancel` unless `initialFocus` is given.
  *
  * Owned keys (conventions 1.2): Dialog.Popup's (`id`, `open`, `closedby`, `popover` (never
  * written), `onToggle`, `onBeforeToggle`, `data-modal`, `suppressHydrationWarning`;

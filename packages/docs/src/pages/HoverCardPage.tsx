@@ -88,48 +88,61 @@ export function HoverCardPage() {
 
       <h3 id="how-it-works">How it works</h3>
       <Table
-        head={["What happens", "Channel", "`reason`", "`details.event`"]}
+        head={["What happens", "Call", "`kind`", "`reason`", "`details.event`"]}
         rows={[
           [
             "Hover (not touch) or keyboard focus (`:focus-visible`) held for `delay`",
             "`openChangeAction(true)`",
+            '`"request"`',
             '`"activate"`',
             "the `pointerenter` or `focus` event (the `beforetoggle` with `experimental_interestFor`)",
           ],
           [
             "Lost interest, Escape or a press while the open is still pending",
             "`openChangeAction(false)`",
+            '`"request"`',
             '`"dismiss"`',
             "the event that ended the interest, such as `pointerleave`, `blur` or `keydown`",
           ],
           [
             "Lost interest while shown: the pointer left the link and the card, or focus left both, for `closeDelay`",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
             "the event that began the close delay",
           ],
-          ["Escape while shown", "`onOpenChange(false)`", '`"dismiss"`', "the `keydown`"],
+          [
+            "Escape while shown",
+            "`openChangeAction(false)`",
+            '`"fact"`',
+            '`"dismiss"`',
+            "the `keydown`",
+          ],
           [
             "A press outside the card while shown, the link included",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
             "the `pointerdown`",
           ],
           [
             "`disabled` became true while shown",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
             "`undefined`",
           ],
           [
             "Script `showPopover()`",
             "`openChangeAction(true)`",
+            '`"request"`',
             '`"platform"`',
             "the opening `beforetoggle` event",
           ],
           [
             "Script `hidePopover()`; with `experimental_hint`, the browser's light dismiss or another hint",
-            "`onOpenChange(false)`",
+            "`openChangeAction(false)`",
+            '`"fact"`',
             '`"dismiss"`',
             "the closing `beforetoggle` event",
           ],
@@ -175,7 +188,7 @@ export function HoverCardPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the card closes without asking. To keep a card open while you style it, use `open` with `onOpenChange={() => {}}`.",
+              "Controlled open state. Pass `openChangeAction={setOpen}` with it. Without it, the link does not open the card, and a warning is logged in development. To keep a card open while you style it, use `open` with `openChangeAction={() => {}}`.",
           },
           {
             name: "defaultOpen",
@@ -187,14 +200,8 @@ export function HoverCardPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, HoverCardOpenChangeDetails>",
             description:
-              "Called with `true` when the user hovers or focuses the link. Runs in the Root's transition, and the card appears when the action has resolved and the content is ready. Called with `false` if the user leaves before the card has appeared. Without an `onOpenChange`, it is also told about the close of a shown card, when the card has already closed. Nothing is pending for that call. In controlled mode, `details.reject()` in it shows the popup again ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. May be a Server Function. " +
+              `Asked with \`true\` when the user hovers or focuses the link, and with \`false\` if the user leaves before the card has appeared: \`details.kind\` is \`"request"\`. Runs in the Root's transition, and the card appears when it has resolved and the content is ready. Also told with \`false\` when a shown card has closed: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). In controlled mode, \`details.reject()\` for a fact shows the card again. If the action rejects, no card appears, the link stays, and the error goes to the [ActionErrorProvider](/concepts/action-errors). To show the failure in the card, load the data in the content, with an Error Boundary inside the Popup. The [table above](#how-it-works) lists the reasons. May be a Server Function. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, HoverCardOpenChangeDetails>",
-            description:
-              'Called with `false` when the card has closed: the user left it, pressed Escape or pressed outside. With `experimental_hint`, another popover or a dialog that opens closes it too. `details.reason` is `"dismiss"`. Called synchronously and not awaited. On a controlled Root without an `openChangeAction`, it is also called with `true` when the user hovers or focuses the link ([nothing waits](/concepts/browser-owned-state#on-open-change)).',
           },
           {
             name: "delay",
@@ -472,7 +479,7 @@ export function HoverCardPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The library owns the open, which is a request. Every close by the user is a fact, which `onOpenChange` reports. With `experimental_interestFor`, Chromium decides when the interest starts and ends. Everything else is the same."
+          "The library owns the open, which is a request. Every close of a shown card is a fact, which the same action is told. With `experimental_interestFor`, Chromium decides when the interest starts and ends. Everything else is the same."
         }
       >
         <Table

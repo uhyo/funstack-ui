@@ -28,7 +28,7 @@ describe("Popover", () => {
     function Refusing({ inert, div }: { inert?: boolean; div?: boolean }) {
       return (
         <>
-          <Popover.Root open openChangeAction={() => {}} onOpenChange={() => {}}>
+          <Popover.Root open openChangeAction={() => {}}>
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup
               data-testid="popup"

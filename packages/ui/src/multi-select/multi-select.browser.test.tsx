@@ -38,6 +38,7 @@ import type {
   MultiSelectRootProps,
   MultiSelectValueChangeDetails,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type Action = (next: string[], details: MultiSelectValueChangeDetails) => unknown;
 type OpenHandler = (next: boolean, details: MultiSelectOpenChangeDetails) => void;
@@ -145,8 +146,8 @@ describe("MultiSelect (browser)", () => {
 
   it("a press on the Trigger while open is no light dismiss: the click closes it as 'activate'", async () => {
     const openChangeAction = vi.fn<OpenHandler>();
-    const onOpenChange = vi.fn<OpenHandler>();
-    render(<Harness root={{ openChangeAction, onOpenChange }} />);
+    const onFact = vi.fn<OpenHandler>();
+    render(<Harness root={{ openChangeAction: byKind(openChangeAction, onFact) }} />);
     await user.click(trigger());
     await settle(() => expect(isOpen()).toBe(true));
     await user.click(trigger());
@@ -155,7 +156,7 @@ describe("MultiSelect (browser)", () => {
       [true, "activate"],
       [false, "activate"],
     ]);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger());
     await quietPeriod(80, "the listbox must not re-open");
     expect(isOpen()).toBe(false);
@@ -176,8 +177,8 @@ describe("MultiSelect (browser)", () => {
   });
 
   it("light dismiss and Escape close as 'dismiss' facts; focus stays on the Trigger after Escape", async () => {
-    const onOpenChange = vi.fn<OpenHandler>();
-    render(<Harness root={{ onOpenChange }} />);
+    const onFact = vi.fn<OpenHandler>();
+    render(<Harness root={{ openChangeAction: byKind(undefined, onFact) }} />);
     await user.click(trigger());
     await settle(() => expect(isOpen()).toBe(true));
     await user.click(screen.getByTestId("outside"));
@@ -187,16 +188,16 @@ describe("MultiSelect (browser)", () => {
     await user.keyboard("{Escape}");
     await settle(() => expect(isOpen()).toBe(false));
     expect(document.activeElement).toBe(trigger());
-    expect(onOpenChange.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([
+    expect(onFact.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([
       [false, "dismiss"],
       [false, "dismiss"],
     ]);
   });
 
   it("a foreign popovertarget invoker's close is an 'activate' fact with the beforetoggle event", async () => {
-    const onOpenChange = vi.fn<OpenHandler>();
+    const onFact = vi.fn<OpenHandler>();
     const openChangeAction = vi.fn();
-    render(<Harness root={{ onOpenChange, openChangeAction }} />);
+    render(<Harness root={{ openChangeAction: byKind(openChangeAction, onFact) }} />);
     await user.click(trigger());
     await settle(() => expect(isOpen()).toBe(true));
     openChangeAction.mockClear();
@@ -207,8 +208,8 @@ describe("MultiSelect (browser)", () => {
     await act(async () => foreign.click());
     await settle(() => expect(isOpen()).toBe(false));
     expect(openChangeAction).not.toHaveBeenCalled();
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    const [next, details] = onOpenChange.mock.calls[0]!;
+    expect(onFact).toHaveBeenCalledTimes(1);
+    const [next, details] = onFact.mock.calls[0]!;
     expect(next).toBe(false);
     expect(details.reason).toBe("activate");
     expect(details.event?.type).toBe("beforetoggle");
@@ -272,8 +273,8 @@ describe("MultiSelect (browser)", () => {
 
   it("a Label press with the listbox open: light dismiss, then focus on the Trigger", async () => {
     const openChangeAction = vi.fn<OpenHandler>();
-    const onOpenChange = vi.fn<OpenHandler>();
-    render(<Harness root={{ openChangeAction, onOpenChange }} />);
+    const onFact = vi.fn<OpenHandler>();
+    render(<Harness root={{ openChangeAction: byKind(openChangeAction, onFact) }} />);
     await user.click(trigger());
     await settle(() => expect(isOpen()).toBe(true));
     const label = screen.getByTestId("label");
@@ -286,7 +287,7 @@ describe("MultiSelect (browser)", () => {
     await settle(() => expect(document.activeElement).toBe(trigger()));
     await quietPeriod(80, "the forwarded click must not re-open the listbox");
     expect(isOpen()).toBe(false);
-    expect(onOpenChange.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
+    expect(onFact.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
     expect(openChangeAction.mock.calls.map(([n]) => n)).toEqual([true]);
   });
 
@@ -514,7 +515,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <MultiSelect.Root name="vt" {...rootProps}>
       <MultiSelect.Label>Toppings</MultiSelect.Label>

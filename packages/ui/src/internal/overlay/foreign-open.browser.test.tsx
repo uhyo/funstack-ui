@@ -18,6 +18,7 @@ import { Dialog } from "../../dialog/index.js";
 import { Drawer } from "../../drawer/index.js";
 import { EventLogProvider } from "../../event-log/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 type Kind = "Popover" | "Dialog" | "AlertDialog" | "Drawer";
 const dialogs = ["Dialog", "AlertDialog", "Drawer"] as const;
@@ -68,8 +69,11 @@ function Overlay({
     ? {}
     : {
         defaultOpen: false,
-        openChangeAction: tell("action"),
-        onOpenChange: tell("fact") as (next: boolean, details: Details) => void,
+
+        openChangeAction: byKind(
+          tell("action"),
+          tell("fact") as (next: boolean, details: Details) => void,
+        ),
       };
   const popup = { "data-testid": `${id}popup`, "aria-label": `${id}popup`, keepMounted };
   const body = (
@@ -468,7 +472,7 @@ it("a focus handler inside the library's show closes and shows the dialog: the c
     dialogOf().showModal();
   };
   render(
-    <Dialog.Root defaultOpen={false} onOpenChange={fact}>
+    <Dialog.Root defaultOpen={false} openChangeAction={byKind(undefined, fact)}>
       <Dialog.Trigger data-testid="trigger">Trigger</Dialog.Trigger>
       <Dialog.Popup data-testid="popup" aria-label="popup" onFocus={onFocus}>
         <input />
@@ -493,12 +497,12 @@ describe("a script inside the library's own show", () => {
     openDialog = () => setOpen(true);
     return (
       <>
-        <Popover.Root defaultOpen onOpenChange={onHide}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, onHide)}>
           <Popover.Popup data-testid="other" aria-label="other">
             other
           </Popover.Popup>
         </Popover.Root>
-        <Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Popup data-testid="popup" aria-label="popup">
             <input data-testid="field" />
           </Dialog.Popup>

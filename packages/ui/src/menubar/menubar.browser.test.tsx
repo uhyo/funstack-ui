@@ -29,6 +29,7 @@ import { browserName } from "../__tests__/engine.js";
 import { Menu } from "../menu/index.js";
 import type { MenuOpenChangeDetails, MenuRootProps } from "../menu/index.js";
 import { Menubar } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const css = `
   .bar { display: flex; gap: 2px; padding: 40px 20px 0; }
@@ -178,7 +179,7 @@ describe("Menubar (browser)", () => {
   describe("switching menus", () => {
     it("keyboard: one menu shown at a time; Escape returns focus to the new menu's Trigger", async () => {
       const fileFacts = vi.fn<(next: boolean, details: MenuOpenChangeDetails) => void>();
-      render(<Bar file={{ onOpenChange: fileFacts }} />);
+      render(<Bar file={{ openChangeAction: byKind(undefined, fileFacts) }} />);
       await openFileWithKeyboard();
       await user.keyboard("{ArrowRight}");
       await settle(() => expect(isOpen("edit-popup")).toBe(true));

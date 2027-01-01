@@ -24,6 +24,7 @@ import { createToastManager, Toast } from "../toast/index.js";
 import { ToggleGroup } from "../toggle-group/index.js";
 import { Tree } from "../tree/index.js";
 import { Tabs } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 let select!: (value: string) => void;
 /** The Tabs is in a form, and hides its panels the plain way (design 5.4). */
@@ -392,7 +393,10 @@ describe.each([false, true])("what was open (in a form: %s)", (form) => {
   it("a Combobox keeps the typed text and comes back closed", async () => {
     render(
       <App>
-        <Combobox.Root valueChangeAction={say("value")} onOpenChange={say("open")}>
+        <Combobox.Root
+          valueChangeAction={say("value")}
+          openChangeAction={byKind(undefined, say("open"))}
+        >
           <Combobox.Input aria-label="cb" data-testid="cb" />
           <Combobox.Popup>
             <Combobox.List aria-label="cbl">
