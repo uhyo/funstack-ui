@@ -568,8 +568,8 @@ describe("Combobox: a pick closes the listbox in its own event (#253)", () => {
       <Harness
         root={{
           open: true,
+
           openChangeAction: () => {},
-          onOpenChange: () => {},
           name: "country",
         }}
         results={() => <Options query="" />}
@@ -872,7 +872,7 @@ describe("Combobox multiple: the text is always the search (#253, design 6.2)", 
 });
 
 // #329 (combobox.md 5.2): the pick's close does not wait for the value's pending action, with an
-// `openChangeAction` or without one; `open` + `onOpenChange` alone closes in the pick's event.
+// `openChangeAction` or without one.
 describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
   it("a synchronous openChangeAction: the listbox closes with the pick, while the save is pending", async () => {
     const save = deferred();
@@ -930,8 +930,8 @@ describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
             ...(root === "openChangeAction={() => {}}" && { openChangeAction: () => {} }),
             ...(root === "controlled" && {
               open,
+
               openChangeAction: setOpen,
-              onOpenChange: setOpen,
             }),
           }}
         />
@@ -981,42 +981,6 @@ describe("Combobox: the pick's close and openChangeAction (#253, S2)", () => {
       });
     }
   }
-
-  it("open + onOpenChange alone: the pick closes the listbox in its event, told as a fact", async () => {
-    const save = deferred();
-    const fact = vi.fn<OpenAction>();
-    const user = setupUser();
-    function Parent() {
-      const [open, setOpen] = useState(true);
-      return (
-        <Harness
-          root={{
-            open,
-            onOpenChange: (next, details) => {
-              fact(next, details);
-              setOpen(next);
-            },
-            valueChangeAction: () => save.promise,
-          }}
-          results={() => <Options query="" />}
-        />
-      );
-    }
-    render(<Parent />);
-    await flushTasks(2);
-    expect(isOpen()).toBe(true);
-    await user.click(option("jm"));
-    expect(isOpen()).toBe(false);
-    await flushTasks(2);
-    expect(fact).toHaveBeenCalledTimes(1);
-    expect(fact.mock.calls[0]![0]).toBe(false);
-    expect(fact.mock.calls[0]![1].reason).toBe("activate");
-    expectPending(input());
-    await act(async () => save.resolve());
-    await flushTasks(2);
-    expect(isOpen()).toBe(false);
-    expectNotPending(input());
-  });
 });
 
 // #280 (design 2.2, 2.3): a "create new" option. The parent answers the pick of `new:Zed` with a

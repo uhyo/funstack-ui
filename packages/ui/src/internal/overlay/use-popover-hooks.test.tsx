@@ -20,7 +20,6 @@ import { usePopoverTrigger } from "./use-popover-trigger.js";
 function Mini({
   open,
   openChangeAction,
-  onOpenChange,
   onDispatch,
   resolve,
   transition,
@@ -28,10 +27,9 @@ function Mini({
   inlineRef = false,
   link = false,
 }: {
-  /** Controlled open state (with `onOpenChange`); default uncontrolled. */
+  /** Controlled open state; default uncontrolled. */
   open?: boolean;
-  openChangeAction?: (next: boolean) => unknown;
-  onOpenChange?: (next: boolean, details: OverlayDetails) => void;
+  openChangeAction?: (next: boolean, details: OverlayDetails) => unknown;
   onDispatch?: (next: boolean, details: OverlayDetails) => void;
   resolve?: (popup: HTMLElement) => HTMLElement | QuietFocusTarget | null;
   transition?: ViewTransitionClass;
@@ -48,7 +46,7 @@ function Mini({
     open,
     defaultOpen: undefined,
     openChangeAction,
-    onOpenChange,
+    props: {},
     details: popoverDetails,
     onDispatch,
   });
@@ -261,9 +259,9 @@ describe("shared popover hooks: Menu's extension points", () => {
         open: undefined,
         defaultOpen: undefined,
         openChangeAction: () => {},
-        onOpenChange: undefined,
+        props: {},
         // Inline, new on every render.
-        details: (event, reason) => ({ event, reason }),
+        details: (kind, event, reason) => ({ kind, event, reason }),
         onDispatch: () => onDispatch(),
       });
       values.push(ctx);
@@ -309,8 +307,8 @@ describe("shared popover hooks: Menu's extension points", () => {
 
   // #157 safety net (memo/reviewer/refactor-test-safety.md UOR8): a fact goes through
   // `onDispatch` (Menu cancels its hover timers and forgets the open cause there), before
-  // `onOpenChange`.
-  it("a dismissal calls onDispatch(false, details) before onOpenChange", async () => {
+  // the action is told it.
+  it("a dismissal calls onDispatch(false, details) before the action is told", async () => {
     const user = setupUser();
     const order: string[] = [];
     const facts: OverlayDetails[] = [];
@@ -320,12 +318,13 @@ describe("shared popover hooks: Menu's extension points", () => {
       return (
         <Mini
           open={open}
-          onOpenChange={(next, details) => {
-            order.push(`fact ${String(next)} ${details.reason}`);
-            facts.push(details);
+          openChangeAction={(next, details) => {
+            if (details.kind === "fact") {
+              order.push(`fact ${String(next)} ${details.reason}`);
+              facts.push(details);
+            }
             setOpen(next);
           }}
-          openChangeAction={setOpen}
           onDispatch={(next, details) => {
             order.push(`dispatch ${String(next)} ${details.reason}`);
             dispatched.push(details);
@@ -379,7 +378,7 @@ describe("shared popover hooks: Menu's extension points", () => {
           Elsewhere
         </button>
         {/* A parent that keeps `open={true}`: every dismissal is refused. */}
-        <Mini open onOpenChange={() => {}} resolve={quiet} />
+        <Mini open openChangeAction={() => {}} resolve={quiet} />
       </>,
     );
     await flushTasks();

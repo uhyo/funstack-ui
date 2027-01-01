@@ -284,7 +284,7 @@ const LIBRARY_CASES: readonly LibraryCase[] = [
     name: "Dialog",
     isShown: dialogShown,
     ui: (open) => (
-      <Dialog.Root open={open} onOpenChange={() => {}}>
+      <Dialog.Root open={open} openChangeAction={() => {}}>
         <Dialog.Popup data-testid="owner">
           <Dialog.Title>Title</Dialog.Title>
           <Dialog.Description>Description</Dialog.Description>
@@ -296,7 +296,7 @@ const LIBRARY_CASES: readonly LibraryCase[] = [
     name: "AlertDialog",
     isShown: dialogShown,
     ui: (open) => (
-      <AlertDialog.Root open={open} onOpenChange={() => {}}>
+      <AlertDialog.Root open={open} openChangeAction={() => {}}>
         <AlertDialog.Popup data-testid="owner">
           <AlertDialog.Title>Title</AlertDialog.Title>
           <AlertDialog.Description>Description</AlertDialog.Description>
@@ -309,7 +309,7 @@ const LIBRARY_CASES: readonly LibraryCase[] = [
     name: "Drawer",
     isShown: dialogShown,
     ui: (open) => (
-      <Drawer.Root open={open} onOpenChange={() => {}}>
+      <Drawer.Root open={open} openChangeAction={() => {}}>
         <Drawer.Popup data-testid="owner">
           <Drawer.Title>Title</Drawer.Title>
           <Drawer.Description>Description</Drawer.Description>
@@ -322,7 +322,7 @@ const LIBRARY_CASES: readonly LibraryCase[] = [
     name: "Popover",
     isShown: popoverShown,
     ui: (open) => (
-      <Popover.Root open={open} onOpenChange={() => {}}>
+      <Popover.Root open={open} openChangeAction={() => {}}>
         <Popover.Trigger>Filters</Popover.Trigger>
         <Popover.Popup data-testid="owner">
           <Popover.Title>Title</Popover.Title>
@@ -606,7 +606,7 @@ describe("A group first mounted inside a hidden keepMounted popup (#218)", () =>
   it("keeps the assumed token while never shown (no effects run there), and settles when shown", async () => {
     function App({ open }: { open: boolean }) {
       return (
-        <Combobox.Root open={open} onOpenChange={() => {}}>
+        <Combobox.Root open={open} openChangeAction={() => {}}>
           <Combobox.Input aria-label="Fruit" />
           <Combobox.Popup keepMounted>
             <Combobox.List aria-label="Fruits">
@@ -748,7 +748,7 @@ const LIST_CASES: readonly ListCase[] = [
     Option: Combobox.Option,
     opener: () => owners()[1]!,
     ui: ({ open, keepMounted, own, wrap = (p) => p, results }) => (
-      <Combobox.Root open={open} onOpenChange={() => {}}>
+      <Combobox.Root open={open} openChangeAction={() => {}}>
         <Combobox.Input data-testid="owner" aria-label="Fruit" aria-controls={own} />
         <Combobox.Trigger data-testid="owner" aria-label="Show fruits" aria-controls={own} />
         <Combobox.Popup data-testid="popup" keepMounted={keepMounted}>
@@ -777,7 +777,7 @@ const LIST_CASES: readonly ListCase[] = [
     Option: MultiSelect.Option,
     opener: () => owners()[0]!,
     ui: ({ open, keepMounted, own, wrap = (p) => p, results }) => (
-      <MultiSelect.Root open={open} onOpenChange={() => {}}>
+      <MultiSelect.Root open={open} openChangeAction={() => {}}>
         <MultiSelect.Trigger data-testid="owner" aria-label="Fruit" aria-controls={own}>
           <MultiSelect.Value />
         </MultiSelect.Trigger>

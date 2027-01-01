@@ -212,12 +212,12 @@ menu whose pre-hydration experience matters is rare; it is recorded as question 
 
 | Close | Owner | What happens | `reason` |
 | --- | --- | --- | --- |
-| Item activation (in the event, after the `action` was called), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; every open submenu closes with it (section 7, "A menu closes its submenus"): each submenu Root gets its own `onOpenChange(false, { reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
+| Item activation (in the event, after the `action` was called), with `closeOnActivate` | library, **root Root** | the item calls the root menu's `requestClose(event, "activate")`; `openChangeAction(false)` of the root Root awaited; committed `false`; apply effect `hidePopover()` on the root Popup; every open submenu closes with it (section 7, "A menu closes its submenus"): each submenu Root gets its own `openChangeAction(false, { kind: "fact", reason: "dismiss" })` (2.4) | root: `"activate"`; submenus: `"dismiss"` |
 | Trigger click while open | library | Popover 2.3: click cancelled; `requestClose(event, "activate")`; `openChangeAction(false)` awaited **with the menu still shown** and the Trigger without `data-open`, with `data-pending`, still exposed as expanded by the browser (the menu is shown); committed `false`; apply effect `hidePopover()` (view transition if set). The Trigger's `mousedown` is `preventDefault()`ed while `intended()` is `true`, so the press moves no focus and the `focusout` close below cannot pre-empt the click | `"activate"` |
 | ArrowLeft in a submenu, hover leaving a SubmenuTrigger to a sibling item | library, that submenu's Root | `requestClose` on the submenu's Root; `hidePopover()` in its apply effect; focus return to the SubmenuTrigger by Popover 6.2's rule (ArrowLeft) or no focus change (hover: focus was never inside) | `"activate"` (ArrowLeft) / `"dismiss"` (hover) |
-| Tab / Shift+Tab, focus leaving the tree | library-initiated, browser-shaped | the root Popup's `focusout` listener calls `rootPopup.hidePopover()` at once (no await: the focus has already moved and the menu must not linger over the page); a fact: every Root's `onOpenChange` is called from its closing `beforetoggle`, inside that call, submenus first (conventions 3.9.2.1), the root Root's with the `focusout` as `details.event` (the recorded cause, conventions 3.9.6); a submenu Root's with its own `ToggleEvent`: the browser hides the submenus with the root popup ("hide all popovers until"), a browser hide, so no cause is recorded for them (conventions 3.9.6) | `"dismiss"` |
+| Tab / Shift+Tab, focus leaving the tree | library-initiated, browser-shaped | the root Popup's `focusout` listener calls `rootPopup.hidePopover()` at once (no await: the focus has already moved and the menu must not linger over the page); a fact: every Root's `openChangeAction` is told from its closing `beforetoggle`, inside that call, submenus first (conventions 3.9.2.1), the root Root's with the `focusout` as `details.event` (the recorded cause, conventions 3.9.6); a submenu Root's with its own `ToggleEvent`: the browser hides the submenus with the root popup ("hide all popovers until"), a browser hide, so no cause is recorded for them (conventions 3.9.6) | `"dismiss"` |
 | Foreign invoker click while open (a consumer `<button>` whose `popovertarget`, or `commandfor` with a popover `command`, names the root popup) | browser | the root Popup prevents the button's primary `mousedown` while shown, so the press moves no focus and the `focusout` close above cannot pre-empt the click; the press is light-dismiss exempt (conventions 3.5); the click's native toggle (or `hide-popover`) hides the menu and the platform's hide returns focus to the Trigger; a fact, reported from the closing `beforetoggle` with the `ToggleEvent` (the `CommandEvent` for `commandfor`) whose `source` is the button | `"activate"` |
-| Escape | browser | innermost menu only (the platform's close-watcher stack); focus returns to its trigger (platform for the root menu, library for a submenu); a fact (`onOpenChange`) | `"dismiss"` |
+| Escape | browser | innermost menu only (the platform's close-watcher stack); focus returns to its trigger (platform for the root menu, library for a submenu); a fact | `"dismiss"` |
 | Light dismiss, another `auto` popover or modal dialog opening outside | browser | the whole stack; a fact on every Root | `"dismiss"` |
 | Controlled parent sets `open={false}` | library | apply effect; echo | (none) |
 | What is around the menu hides: the library hides a layer it is in (a Dialog, Drawer, Popover, HoverCard or NavigationMenu panel closing), a panel closes (Accordion, Collapsible, until-found Tabs), a boundary hides it (an `<Activity>`, a `keepMounted` Tabs panel switched away, a Suspense fallback shown again) | library (a fact) | the menu never steps out: focus holds it open (the Tab row above), and the hide takes focus away (conventions 3.9.16.1, 3.9.16.5; `nested-popups.md` 6): the walk that hides it, or its end-of-commit check under a boundary, hides it with the echo marked and reports it at once, its open submenus first; committed `false`, not shown when what is around it comes back. A controlled parent that keeps `open={true}` refuses it: shown again with what is around it, without moving focus | `"dismiss"` |
@@ -409,28 +409,28 @@ still an enabled item for the open focus.
 ### 2.4 Requests and facts: which cause goes where
 
 The rule is conventions 3.9, applied to each `Menu.Root` independently: the top-level one, a
-context-menu Root and each submenu Root have the same `openChangeAction` / `onOpenChange` pair.
+context-menu Root and each submenu Root have their own `openChangeAction`.
 
-| Cause | Channel | `next` | `reason` |
+| Cause | `details.kind` | `next` | `reason` |
 | --- | --- | --- | --- |
-| Trigger click, Enter / Space / ArrowDown / ArrowUp on the Trigger, while closed | `openChangeAction` | `true` | `"activate"` |
-| `ContextTrigger`: `contextmenu`, long-press, Shift+F10 / the Menu key (`context-menu.md` 2) | `openChangeAction` | `true` | `"activate"` |
-| `SubmenuTrigger`: click, ArrowRight, Enter, hover after `delay` | `openChangeAction` (the submenu's Root) | `true` | `"activate"` |
-| A foreign open by a consumer's invoker button (conventions 3.9.18) | `openChangeAction` | `true` | `"activate"` |
-| A foreign open with no invoker behind it: script `showPopover()` | `openChangeAction` | `true` | `"platform"` |
-| Found open at hydration | `openChangeAction` | `true` | `"platform"` |
-| Item activation with `closeOnActivate`, in its event, after the item's `action` was called | `openChangeAction` (the **root** Root) | `false` | `"activate"` |
-| Trigger click while open | `openChangeAction` | `false` | `"activate"` |
-| ArrowLeft in a submenu | `openChangeAction` (that submenu's Root) | `false` | `"activate"` |
-| The pointer leaving a hover-opened submenu, after `closeDelay` (held by the library) | `openChangeAction` (that submenu's Root) | `false` | `"dismiss"` |
-| Escape (the innermost menu) | **`onOpenChange`** | `false` | `"dismiss"` |
-| Light dismiss; another `auto` popover or modal dialog opening outside | **`onOpenChange`** (every Root of the stack) | `false` | `"dismiss"` |
-| Tab / Shift+Tab, focus leaving the menu tree (the library's immediate `hidePopover()`) | **`onOpenChange`** | `false` | `"dismiss"` |
-| Right-click or middle-button press outside the tree | **`onOpenChange`** | `false` | `"dismiss"` |
-| Context menu placed at a point: scroll of the document or an ancestor; captured-pointer release outside (`context-menu.md` 5) | **`onOpenChange`** | `false` | `"dismiss"` |
-| A submenu hidden because its parent menu closed, whatever closed the parent (also a request on the root: item activation) | **`onOpenChange`** (the submenu's Root) | `false` | `"dismiss"` |
-| A foreign invoker button closing the root popup | **`onOpenChange`** | `false` | `"activate"` |
-| Script `hidePopover()` | **`onOpenChange`** | `false` | `"dismiss"` |
+| Trigger click, Enter / Space / ArrowDown / ArrowUp on the Trigger, while closed | `"request"` | `true` | `"activate"` |
+| `ContextTrigger`: `contextmenu`, long-press, Shift+F10 / the Menu key (`context-menu.md` 2) | `"request"` | `true` | `"activate"` |
+| `SubmenuTrigger`: click, ArrowRight, Enter, hover after `delay` | `"request"` (the submenu's Root) | `true` | `"activate"` |
+| A foreign open by a consumer's invoker button (conventions 3.9.18) | `"request"` | `true` | `"activate"` |
+| A foreign open with no invoker behind it: script `showPopover()` | `"request"` | `true` | `"platform"` |
+| Found open at hydration | `"request"` | `true` | `"platform"` |
+| Item activation with `closeOnActivate`, in its event, after the item's `action` was called | `"request"` (the **root** Root) | `false` | `"activate"` |
+| Trigger click while open | `"request"` | `false` | `"activate"` |
+| ArrowLeft in a submenu | `"request"` (that submenu's Root) | `false` | `"activate"` |
+| The pointer leaving a hover-opened submenu, after `closeDelay` (held by the library) | `"request"` (that submenu's Root) | `false` | `"dismiss"` |
+| Escape (the innermost menu) | **`"fact"`** | `false` | `"dismiss"` |
+| Light dismiss; another `auto` popover or modal dialog opening outside | **`"fact"`** (every Root of the stack) | `false` | `"dismiss"` |
+| Tab / Shift+Tab, focus leaving the menu tree (the library's immediate `hidePopover()`) | **`"fact"`** | `false` | `"dismiss"` |
+| Right-click or middle-button press outside the tree | **`"fact"`** | `false` | `"dismiss"` |
+| Context menu placed at a point: scroll of the document or an ancestor; captured-pointer release outside (`context-menu.md` 5) | **`"fact"`** | `false` | `"dismiss"` |
+| A submenu hidden because its parent menu closed, whatever closed the parent (also a request on the root: item activation) | **`"fact"`** (the submenu's Root) | `false` | `"dismiss"` |
+| A foreign invoker button closing the root popup | **`"fact"`** | `false` | `"activate"` |
+| Script `hidePopover()` | **`"fact"`** | `false` | `"dismiss"` |
 | A context-menu **move** (right-click inside the region while open, `context-menu.md` 4.3); controlled prop change; re-open of a refused fact | none | | |
 
 Menu-specific:
@@ -446,10 +446,10 @@ Menu-specific:
   it performed (conventions 3.9.6).
 - **Item activation closes a root with open submenus.** One request on the root Root
   (`openChangeAction(false, "activate")`); when the root popup hides in its commit, each submenu
-  Root gets `onOpenChange(false, { reason: "dismiss" })` (section 7, "A menu closes its
+  Root gets `openChangeAction(false, { kind: "fact", reason: "dismiss" })` (section 7, "A menu closes its
   submenus": from its own closing `beforetoggle`, or directly when the close commit already hid the
   content). A controlled
-  submenu Root needs one of the two callbacks like any other controlled Root (the library would otherwise
+  submenu Root needs `openChangeAction` like any other controlled Root (the library would otherwise
   try to show it again under a hidden parent); the development warning covers it.
 - `ContextTrigger` and `SubmenuTrigger` render optimistic `data-open` and the Root's
   `data-pending` like the Trigger. `data-context` on the Popup keeps its own rule (until the
@@ -488,18 +488,15 @@ export interface MenuRootState {
 export interface MenuRootProps {
   open?: boolean;
   defaultOpen?: boolean;
-  /** Requests: awaited for `true` and for closes the user asks a part for (Trigger toggle,
-   * item activation, ArrowLeft). Without `onOpenChange` it is told a
-   * dismissal too, not awaited (conventions 3.9.1). May be a Server Function. A
+  /** The one callback of `open`. Asked for a request (`details.kind: "request"`): awaited for
+   * `true` and for closes the user asks a part for (Trigger toggle,
+   * item activation, ArrowLeft). Told a fact (`details.kind: "fact"`): the menu was closed
+   * without the library holding the close (Escape, click outside, Tab, the parent menu
+   * closing, a foreign invoker); called synchronously with `false`, not awaited (conventions
+   * 3.9.1, section 2.4). May be a Server Function. A
    * `setState` after your own `await` needs `startTransition`.
    */
   openChangeAction?: ChangeAction<boolean, MenuOpenChangeDetails>;
-  /** Facts: the menu was closed without the library holding the close (Escape, click
-   * outside, Tab, the parent menu closing, a foreign invoker). Called synchronously with
-   * `false`, not awaited; a controlled Root adopts it directly (`onOpenChange={setOpen}`).
-   * Conventions 3.9, section 2.4.
-   */
-  onOpenChange?: UrgentChangeHandler<boolean, MenuOpenChangeDetails>;
   /** Arrow keys wrap from last to first and back. Default `true`. */
   loop?: boolean;
   /** Submenu only: milliseconds from hovering the SubmenuTrigger to open. Default 100. */
@@ -948,13 +945,13 @@ No `returnFocus` prop.
 - **Nesting.** The submenu Popup is a DOM descendant of the parent Popup (no portal), opened by
   `showPopover({ source: submenuTrigger })` in its apply effect; the parent stays open, a sibling
   submenu closes when another opens (the platform; the closing sibling's Root hears
-  `onOpenChange(false, "dismiss")`), Escape closes the innermost, an outside click closes the stack. `popovertarget` on
+  the fact (`false`, `"dismiss"`)), Escape closes the innermost, an outside click closes the stack. `popovertarget` on
   the SubmenuTrigger keeps the declarative nesting for a pre-hydration click (#121: the platform's
   "topmost popover ancestor" reads the invoker that "show popover" sets for either attribute).
 - **A menu closes its submenus.** A submenu is a part of its menu, not content of it, so it is
   the one exception to "hiding what is around a popup is not a dismissal" (conventions
   3.9.16): when its parent menu closes, for any cause, an open submenu closes too, as a fact,
-  `onOpenChange(false, { reason: "dismiss" })` on its Root, committed `false`. A menu
+  `openChangeAction(false, { kind: "fact", reason: "dismiss" })` on its Root, committed `false`. A menu
   reopened later (`keepMounted`, a controlled submenu, a reopen during the CSS exit) starts
   at its first level with focus on its first item, never inside a submenu that was open at
   the close. The platform already does this when it hides the parent itself (a press
@@ -1135,7 +1132,7 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
    (conventions 2.4): the app's `ActionErrorProvider` shows it.
 4. **Toggle a CheckboxItem (slow action), then ArrowDown, then Escape.** Space → the item's
    dispatch: `aria-checked="true"`, `data-checked`, `data-pending`; menu open. ArrowDown moves
-   focus (unaffected). Escape → the platform hides the menu → `onOpenChange(false, "dismiss")`
+   focus (unaffected). Escape → the platform hides the menu → the fact (`false`, `"dismiss"`)
    on the Root, committed `false` at once; the content is kept while the item's action
    is unsettled (2.3 rule 4), and the Trigger carries `data-pending`. The action completes: the
    uncontrolled value commits, and the content unmounts in that commit. If the action rejects,
@@ -1155,11 +1152,11 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
 7. **Submenu item activation.** Focus on "Inbox" (submenu) → Enter → the item's transition →
    `rootMenu.requestClose` → the root Popup hides (platform hides the submenu) → the root menu's
    hide restores focus to the root Trigger; the submenu's `toggle` finds focus on the Trigger →
-   no fallback; its Root hears `onOpenChange(false, "dismiss")`; the root Root's `openChangeAction(false)` carries
+   no fallback; its Root hears the fact (`false`, `"dismiss"`); the root Root's `openChangeAction(false)` carries
    `"activate"`.
 8. **Tab from an item.** `focusout` on the root Popup with `relatedTarget` outside the tree →
    `rootPopup.hidePopover()` at once → focus is already on the next page element; every open
-   Root hears `onOpenChange(false, "dismiss")`. Shift+Tab from the first item: `relatedTarget` is the Trigger
+   Root hears the fact (`false`, `"dismiss"`). Shift+Tab from the first item: `relatedTarget` is the Trigger
    (outside the Popup) → same.
 9. **Hover open while a keyboard open is pending.** Pointer over "Move to" starts the timer while
    the user presses ArrowRight: the keyboard dispatch wins (timer cancelled on dispatch; a
@@ -1185,7 +1182,7 @@ Notation: `C` / `O` / `P` as in Popover. Uncontrolled root menu, `keepMounted={f
     `C=false` commits → apply effect `hidePopover()`: focus is inside, so the platform returns it
     to the Trigger (the element focused at the open) → `toggle(closed)` → the hide carries the
     library's marker → echo. Rejects → menu open, focus on "Archive", the error reaches the
-    boundary above Root. Escape meanwhile → a fact (conventions 3.9.5): `onOpenChange(false)`
+    boundary above Root. Escape meanwhile → a fact (conventions 3.9.5): `openChangeAction(false, { kind: "fact" })`
     at once, the pending close is superseded. Tab meanwhile → `focusout` with `relatedTarget`
     outside → immediate hide; its `beforetoggle` carries no marker → a fact likewise. A press
     dragged off the Trigger → no click, menu open, "Archive" still focused.

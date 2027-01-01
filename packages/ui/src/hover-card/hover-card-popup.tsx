@@ -121,9 +121,9 @@ const POPUP_ELEMENTS: readonly string[] = ["DIV", "SPAN"];
  * Positioning. Its children render from committed state, so they mount in the opening transition
  * and content that suspends holds the open; `showPopover({ source: trigger })` runs in the layout
  * effect of the commit that mounted them, always as a no-focus show (the card is `inert` for the
- * call). Every close the user causes (lost interest, Escape, a press outside) is a fact: the
- * native `toggle` makes committed state `false` urgently and calls `onOpenChange(false, { reason:
- * "dismiss" })`.
+ * call). Every close the user causes (lost interest, Escape, a press outside) is a fact: the native
+ * `toggle` makes committed state `false` urgently and tells `openChangeAction(false)`
+ * (`details.kind: "fact"`).
  *
  * Style it with `:popover-open`; it emits `data-side` / `data-align` (the resolved placement
  * while shown) but no `data-open`.

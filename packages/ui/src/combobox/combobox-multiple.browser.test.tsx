@@ -38,6 +38,7 @@ import type {
   ComboboxMultipleValueChangeDetails,
   ComboboxOpenChangeDetails,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type Action = (next: string[], details: ComboboxMultipleValueChangeDetails) => unknown;
 
@@ -182,15 +183,19 @@ describe("Combobox multiple (browser)", () => {
   }
 
   it("the inline-start arrow moves to the last chip and closes the listbox; the text is kept", async () => {
-    const onOpenChange = vi.fn<(next: boolean, details: ComboboxOpenChangeDetails) => void>();
-    render(<Harness root={{ defaultValue: ["jp", "fr"], onOpenChange }} />);
+    const onFact = vi.fn<(next: boolean, details: ComboboxOpenChangeDetails) => void>();
+    render(
+      <Harness
+        root={{ defaultValue: ["jp", "fr"], openChangeAction: byKind(undefined, onFact) }}
+      />,
+    );
     await focusInput();
     await user.keyboard("j{ArrowLeft}");
     await settle(() => expect(isOpen()).toBe(true));
     await user.keyboard("{ArrowLeft}");
     await settle(() => expect(document.activeElement).toBe(chip("fr")));
     await settle(() => expect(isOpen()).toBe(false));
-    expect(onOpenChange.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
+    expect(onFact.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
     expect(input().value).toBe("j");
     expect(chip("fr").matches(":focus-visible")).toBe(true);
   });
@@ -247,9 +252,15 @@ describe("Combobox multiple (browser)", () => {
 
   it("a press on ChipRemove while open: light-dismissed ('dismiss'), the chip removed, focus kept, no re-open", async () => {
     const action = vi.fn<Action>();
-    const onOpenChange = vi.fn<(next: boolean, details: ComboboxOpenChangeDetails) => void>();
+    const onFact = vi.fn<(next: boolean, details: ComboboxOpenChangeDetails) => void>();
     render(
-      <Harness root={{ defaultValue: ["jp", "fr"], valueChangeAction: action, onOpenChange }} />,
+      <Harness
+        root={{
+          defaultValue: ["jp", "fr"],
+          valueChangeAction: action,
+          openChangeAction: byKind(undefined, onFact),
+        }}
+      />,
     );
     await focusInput();
     await user.keyboard("j");
@@ -268,7 +279,7 @@ describe("Combobox multiple (browser)", () => {
     expect(document.activeElement).toBe(input());
     await quietPeriod(80, "ChipRemove must not re-open the listbox");
     expect(isOpen()).toBe(false);
-    expect(onOpenChange.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
+    expect(onFact.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([[false, "dismiss"]]);
   });
 
   it("required: a submit while the removal of the last chip is pending is blocked by valueMissing", async () => {

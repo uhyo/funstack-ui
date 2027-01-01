@@ -20,6 +20,7 @@ import type { OpenAction } from "../__tests__/menu-harness.js";
 import { Menubar } from "../menubar/index.js";
 import { Menu } from "./index.js";
 import type { MenuItemProps, MenuPopupProps, MenuRootProps, MenuRootState } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const saved = () => screen.queryByTestId("archive");
 
@@ -496,7 +497,9 @@ describe("the item is kept while its action runs", () => {
     render(
       <Harness
         content={
-          <Menu.Root onOpenChange={(open, { reason }) => facts(open, reason)}>
+          <Menu.Root
+            openChangeAction={byKind(undefined, (open, { reason }) => facts(open, reason))}
+          >
             <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
             <Menu.Popup data-testid="sub">{rows(() => save.promise)}</Menu.Popup>
           </Menu.Root>
@@ -916,7 +919,7 @@ describe("a context menu", () => {
     const facts = vi.fn();
     render(
       <ContextHarness>
-        <Menu.Root onOpenChange={(open, { reason }) => facts(open, reason)}>
+        <Menu.Root openChangeAction={byKind(undefined, (open, { reason }) => facts(open, reason))}>
           <Menu.SubmenuTrigger data-testid="move">Move</Menu.SubmenuTrigger>
           <Menu.Popup data-testid="sub">{rows(action)}</Menu.Popup>
         </Menu.Root>

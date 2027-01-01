@@ -22,6 +22,7 @@ import { EventLogProvider } from "../event-log/index.js";
 import type { EventLogEntry } from "../event-log/index.js";
 import { Popover } from "../popover/index.js";
 import { Dialog } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const byId = (id: string) => screen.getByTestId(id);
 const query = (id: string) => screen.queryByTestId(id);
@@ -115,19 +116,21 @@ function Stack({
 }) {
   const dialogProps =
     dialogOpen === undefined
-      ? { defaultOpen: true, onOpenChange: onDialog }
+      ? { defaultOpen: true, openChangeAction: byKind(undefined, onDialog) }
       : {
           open: dialogOpen.open,
-          onOpenChange: (open: boolean, details: Details) => {
-            dialogOpen.setOpen(open);
-            onDialog(open, details);
-          },
-          openChangeAction: (open: boolean) => dialogOpen.setOpen(open),
+          openChangeAction: byKind(
+            (open: boolean) => dialogOpen.setOpen(open),
+            (open: boolean, details: Details) => {
+              dialogOpen.setOpen(open);
+              onDialog(open, details);
+            },
+          ),
         };
   return (
     <>
       <div data-testid="outside" />
-      <Popover.Root defaultOpen onOpenChange={onPopover}>
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, onPopover)}>
         <Popover.Trigger data-testid="popover-trigger">Tools</Popover.Trigger>
         <Popover.Popup data-testid="popover" aria-label="Tools" keepMounted={popoverKeepMounted}>
           <Dialog.Root {...dialogProps} modal={false}>
@@ -252,10 +255,14 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
     render(
       <>
         <div data-testid="outside" />
-        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger data-testid="popover-trigger">Tools</Popover.Trigger>
           <Popover.Popup data-testid="popover" aria-label="Tools" keepMounted>
-            <Drawer.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
+            <Drawer.Root
+              defaultOpen
+              modal={false}
+              openChangeAction={byKind(undefined, handler("Dialog"))}
+            >
               <Drawer.Trigger data-testid="dialog-trigger">Filters</Drawer.Trigger>
               <Drawer.Popup data-testid="dialog" aria-label="Filters" lightDismiss>
                 filters
@@ -336,10 +343,14 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
     render(
       <>
         <div data-testid="outside" />
-        <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger data-testid="popover-trigger">Tools</Popover.Trigger>
           <Popover.Popup data-testid="popover" aria-label="Tools" keepMounted>
-            <Drawer.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
+            <Drawer.Root
+              defaultOpen
+              modal={false}
+              openChangeAction={byKind(undefined, handler("Dialog"))}
+            >
               <Drawer.Trigger data-testid="dialog-trigger">Filters</Drawer.Trigger>
               <Drawer.Popup data-testid="dialog" aria-label="Filters" lightDismiss>
                 filters
@@ -400,9 +411,13 @@ describe("a dialog's close is heard after its popover part hid or removed it (#3
     it(`row 14: a Popover opened from inside the Dialog, rendered outside it, a ${button} click in its popup: the Dialog closes, named by the ${type}`, async () => {
       const { order, handler } = closes();
       render(
-        <Dialog.Root defaultOpen modal={false} onOpenChange={handler("Dialog")}>
+        <Dialog.Root
+          defaultOpen
+          modal={false}
+          openChangeAction={byKind(undefined, handler("Dialog"))}
+        >
           <Dialog.Popup data-testid="dialog" aria-label="Notes" lightDismiss>
-            <Popover.Root defaultOpen onOpenChange={handler("Popover")}>
+            <Popover.Root defaultOpen openChangeAction={byKind(undefined, handler("Popover"))}>
               <Popover.Trigger>Tools</Popover.Trigger>
               {createPortal(
                 <Popover.Popup data-testid="popover" aria-label="Tools">

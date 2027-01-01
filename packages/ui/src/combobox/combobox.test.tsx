@@ -58,6 +58,7 @@ import {
   createSearch,
 } from "../__tests__/combobox-harness.js";
 import type { ValueAction, TextAction, OpenAction } from "../__tests__/combobox-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -940,7 +941,7 @@ describe("Combobox", () => {
     it("a close that moves no focus is an 'activate' fact with the ToggleEvent", async () => {
       const openAction = vi.fn<OpenAction>();
       const user = setupUser();
-      render(<Harness root={{ onOpenChange: openAction }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, openAction) }} />);
       await typeText(user, "j");
       expect(isOpen()).toBe(true);
       openAction.mockClear();

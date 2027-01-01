@@ -26,6 +26,7 @@ import {
 import { Dialog } from "../../dialog/index.js";
 import { Menu } from "../../menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 type Report = (open: boolean, details: { reason: string }) => void;
 
@@ -123,10 +124,10 @@ const CASES: readonly Case[] = [
     name: "Popover in a Popover",
     dialog: false,
     render: (outer, inner) => (
-      <Popover.Root defaultOpen onOpenChange={outer}>
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, outer)}>
         <Popover.Trigger>Outer</Popover.Trigger>
         <Popover.Popup aria-label="outer">
-          <Popover.Root defaultOpen onOpenChange={inner}>
+          <Popover.Root defaultOpen openChangeAction={byKind(undefined, inner)}>
             <Popover.Trigger>Inner</Popover.Trigger>
             <Popover.Popup aria-label="inner">
               <input aria-label="x" />
@@ -140,10 +141,10 @@ const CASES: readonly Case[] = [
     name: "Menu in a modal Dialog",
     dialog: true,
     render: (outer, inner) => (
-      <Dialog.Root defaultOpen onOpenChange={outer}>
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, outer)}>
         <Dialog.Trigger>Outer</Dialog.Trigger>
         <Dialog.Popup aria-label="outer">
-          <Menu.Root defaultOpen onOpenChange={inner}>
+          <Menu.Root defaultOpen openChangeAction={byKind(undefined, inner)}>
             <Menu.Trigger>Inner</Menu.Trigger>
             <Menu.Popup aria-label="inner">
               <Menu.Item>Rename</Menu.Item>
@@ -158,10 +159,10 @@ const CASES: readonly Case[] = [
     name: "Popover in a modal Dialog",
     dialog: true,
     render: (outer, inner) => (
-      <Dialog.Root defaultOpen onOpenChange={outer}>
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, outer)}>
         <Dialog.Trigger>Outer</Dialog.Trigger>
         <Dialog.Popup aria-label="outer">
-          <Popover.Root defaultOpen onOpenChange={inner}>
+          <Popover.Root defaultOpen openChangeAction={byKind(undefined, inner)}>
             <Popover.Trigger>Inner</Popover.Trigger>
             <Popover.Popup aria-label="inner">
               <input aria-label="x" />

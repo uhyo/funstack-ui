@@ -390,7 +390,7 @@ describe("NavigationMenu", () => {
     });
 
     for (const mode of ["uncontrolled", "controlled"] as const)
-      it(`library (${mode}): a shown panel's close is a fact, onOpenChange(false, 'dismiss') with the focusout`, async () => {
+      it(`library (${mode}): a shown panel's close is a fact, (false, 'dismiss') with the focusout`, async () => {
         const user = setupUser();
         const action = vi.fn<ActionFn>();
         const fact = vi.fn<ActionFn>();
@@ -652,13 +652,11 @@ describe("NavigationMenu", () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("`keepMounted={false}`"));
     });
 
-    it("a controlled Item with neither callback names the panel", () => {
+    it("a controlled Item without openChangeAction names the panel", () => {
       const error = silenceErrors();
-      render(<Harness mode="handler-only" factAdoption="omit" />);
+      render(<Harness mode="read-only" />);
       expect(error).toHaveBeenCalledWith(
-        expect.stringContaining(
-          "NavigationMenu.Item: `open` is set without `openChangeAction` or `onOpenChange`",
-        ),
+        expect.stringContaining("NavigationMenu.Item: `open` is set without `openChangeAction`"),
       );
       expect(error).toHaveBeenCalledWith(expect.stringContaining("this panel"));
     });

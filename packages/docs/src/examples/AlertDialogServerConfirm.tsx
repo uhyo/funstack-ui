@@ -1,5 +1,5 @@
 // No "use client": this file is a Server Component. The AlertDialog.Root has none of `open`,
-// `defaultOpen`, `openChangeAction` or `onOpenChange`, so it runs in JS-free mode: the Trigger is
+// `defaultOpen` and `openChangeAction`, so it runs in JS-free mode: the Trigger is
 // a native `command="show-modal"` invoker, Cancel is a `command="request-close"` button that
 // carries `autofocus` in the server HTML, and Delete submits the AlertDialog.Form. The browser
 // opens, focuses Cancel, closes on Escape (not on a backdrop click) and returns focus, before

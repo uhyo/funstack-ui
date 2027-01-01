@@ -42,6 +42,7 @@ import type {
   AlertDialogPopupProps,
   AlertDialogRootProps,
 } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const trigger = () => screen.getByTestId("trigger");
 const cancel = () => screen.getByTestId("close");
@@ -81,7 +82,7 @@ describeOverlayOpenState<AlertDialogOpenChangeDetails>({
       returnsFocus: true,
     },
   ],
-  detailsKeys: ["reason", "returnValue"],
+  detailsKeys: ["kind", "reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
   foreignOpens: dialogForeignOpens,
@@ -257,7 +258,10 @@ describe("AlertDialog", () => {
           <button type="button" data-testid="outside">
             Outside
           </button>
-          <Confirm root={{ defaultOpen: false, onOpenChange: fact }} popup={props}>
+          <Confirm
+            root={{ defaultOpen: false, openChangeAction: byKind(undefined, fact) }}
+            popup={props}
+          >
             <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
           </Confirm>
         </>,
@@ -275,7 +279,7 @@ describe("AlertDialog", () => {
   });
 
   describe("Escape (design 4, 5)", () => {
-    it("a close request is a fact: onOpenChange(false, dismiss, ''), no openChangeAction", async () => {
+    it("a close request is a fact: told (false, dismiss, ''), nothing is asked", async () => {
       const user = setupUser();
       const request = vi.fn<AlertActionFn>();
       const fact = vi.fn<AlertActionFn>();
@@ -915,7 +919,7 @@ describe("AlertDialog", () => {
       const request = vi.fn<AlertActionFn>();
       const fact = vi.fn<AlertActionFn>();
       render(
-        <Confirm root={{ defaultOpen: false, openChangeAction: request, onOpenChange: fact }}>
+        <Confirm root={{ defaultOpen: false, openChangeAction: byKind(request, fact) }}>
           <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>
           <AlertDialog.Action data-testid="confirm" action={() => work.promise}>
             Delete
@@ -1008,10 +1012,10 @@ describe("AlertDialog", () => {
             root={{
               open,
               // Opens are adopted; the close after the Action is refused (a veto).
-              openChangeAction: (next) => {
+
+              openChangeAction: byKind((next) => {
                 if (next) startTransition(() => setOpen(true));
-              },
-              onOpenChange: setOpen,
+              }, setOpen),
             }}
           >
             <AlertDialog.Cancel data-testid="close" disabled={deleting}>

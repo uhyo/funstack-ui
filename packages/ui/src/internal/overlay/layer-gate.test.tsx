@@ -23,6 +23,7 @@ import {
   HIDDEN_ATTRIBUTE_PANEL,
 } from "./layer-gate.js";
 import type { LayerDriver } from "./layer-gate.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 /** Records the test id of every element the platform is asked to show, in call order. */
 function recordShows(): string[] {
@@ -54,18 +55,18 @@ function recordShows(): string[] {
 function Palette({
   open,
   inner,
-  onInnerOpenChange,
+  onInnerFact,
 }: {
   open: { defaultOpen: true } | { open: boolean };
   inner: { defaultOpen: true } | { open: boolean };
-  onInnerOpenChange?: () => void;
+  onInnerFact?: () => void;
 }) {
   return (
-    <Dialog.Root {...open} onOpenChange={() => {}}>
+    <Dialog.Root {...open} openChangeAction={() => {}}>
       <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
       <Dialog.Popup data-testid="dialog">
         <Dialog.Title>Palette</Dialog.Title>
-        <Combobox.Root {...inner} onOpenChange={onInnerOpenChange}>
+        <Combobox.Root {...inner} openChangeAction={byKind(undefined, onInnerFact)}>
           <Combobox.Label>Command</Combobox.Label>
           <Combobox.Input />
           <Combobox.Popup data-testid="listbox">
@@ -82,28 +83,24 @@ function Palette({
 describe("nested popups are shown after their container (#247)", () => {
   it("both defaultOpen: the dialog's showModal() comes before the listbox's showPopover()", async () => {
     const calls = recordShows();
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     render(
-      <Palette
-        open={{ defaultOpen: true }}
-        inner={{ defaultOpen: true }}
-        onInnerOpenChange={onOpenChange}
-      />,
+      <Palette open={{ defaultOpen: true }} inner={{ defaultOpen: true }} onInnerFact={onFact} />,
     );
     await act(flushTasks);
     expect(calls).toEqual(["dialog", "listbox"]);
     expect(screen.getByTestId("dialog")).toHaveProperty("open", true);
     expect(screen.getByTestId("listbox").matches(":popover-open")).toBe(true);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("one controlled update opens both: the same order", async () => {
     const calls = recordShows();
     const noop = () => {};
     const { rerender } = render(
-      <Palette open={{ open: false }} inner={{ open: false }} onInnerOpenChange={noop} />,
+      <Palette open={{ open: false }} inner={{ open: false }} onInnerFact={noop} />,
     );
-    rerender(<Palette open={{ open: true }} inner={{ open: true }} onInnerOpenChange={noop} />);
+    rerender(<Palette open={{ open: true }} inner={{ open: true }} onInnerFact={noop} />);
     await act(flushTasks);
     expect(calls).toEqual(["dialog", "listbox"]);
   });
@@ -112,13 +109,11 @@ describe("nested popups are shown after their container (#247)", () => {
     const calls = recordShows();
     const noop = () => {};
     const { rerender } = render(
-      <Palette open={{ defaultOpen: true }} inner={{ open: false }} onInnerOpenChange={noop} />,
+      <Palette open={{ defaultOpen: true }} inner={{ open: false }} onInnerFact={noop} />,
     );
     await act(flushTasks);
     expect(calls).toEqual(["dialog"]);
-    rerender(
-      <Palette open={{ defaultOpen: true }} inner={{ open: true }} onInnerOpenChange={noop} />,
-    );
+    rerender(<Palette open={{ defaultOpen: true }} inner={{ open: true }} onInnerFact={noop} />);
     expect(calls).toEqual(["dialog", "listbox"]);
   });
 
@@ -549,11 +544,11 @@ describe("closing walks and the fact-hide helper (#259)", () => {
 });
 
 describe("a menu closes when what is around it hides (#263)", () => {
-  type OnOpenChange = (open: boolean, details: { reason: string }) => void;
+  type OpenChange = (open: boolean, details: { reason: string }) => void;
 
-  function Actions({ onOpenChange }: { onOpenChange: OnOpenChange }) {
+  function Actions({ onFact }: { onFact: OpenChange }) {
     return (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+      <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="menu-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="menu">
           <Menu.Item>Rename</Menu.Item>
@@ -563,14 +558,14 @@ describe("a menu closes when what is around it hides (#263)", () => {
   }
 
   it("a keepMounted Popover closed through its state: one dismissal, closed at the reopen", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
-    const onPopover = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
+    const onPopover = vi.fn<OpenChange>();
     const ui = (open: boolean) => (
-      <Popover.Root open={open} onOpenChange={onPopover}>
+      <Popover.Root open={open} openChangeAction={onPopover}>
         <Popover.Trigger>Filters</Popover.Trigger>
         <Popover.Popup data-testid="popover" keepMounted>
           <Popover.Title>Filters</Popover.Title>
-          <Actions onOpenChange={onOpenChange} />
+          <Actions onFact={onFact} />
         </Popover.Popup>
       </Popover.Root>
     );
@@ -580,26 +575,23 @@ describe("a menu closes when what is around it hides (#263)", () => {
     rerender(ui(false));
     await act(flushTasks);
     expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(screen.getByTestId("menu-trigger")).not.toHaveAttribute("data-open");
     rerender(ui(true));
     await act(flushTasks);
     expect(screen.getByTestId("popover").matches(":popover-open")).toBe(true);
     expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
     // The container's own state was the parent's: nothing reported for it.
     expect(onPopover).not.toHaveBeenCalled();
   });
 
   it("a consumer <Activity> that hides it: one dismissal, still closed when visible again", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const ui = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
-        <Actions onOpenChange={onOpenChange} />
+        <Actions onFact={onFact} />
       </Activity>
     );
     const { rerender } = render(ui("visible"));
@@ -608,23 +600,20 @@ describe("a menu closes when what is around it hides (#263)", () => {
     rerender(ui("hidden"));
     await act(flushTasks);
     expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     rerender(ui("visible"));
     await act(flushTasks);
     expect(screen.getByTestId("menu").matches(":popover-open")).toBe(false);
     expect(screen.getByTestId("menu-trigger")).not.toHaveAttribute("data-open");
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
   });
 
   it("a Popover beside it keeps stepping out: no call, back with its container", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const ui = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
-        <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
           <Popover.Trigger>Dates</Popover.Trigger>
           <Popover.Popup data-testid="dates">
             <Popover.Title>Dates</Popover.Title>
@@ -640,7 +629,7 @@ describe("a menu closes when what is around it hides (#263)", () => {
     rerender(ui("visible"));
     await act(flushTasks);
     expect(screen.getByTestId("dates").matches(":popover-open")).toBe(true);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 });
 

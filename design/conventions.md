@@ -37,7 +37,7 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | --- | --- | --- |
 | 1 | Composition | Compound parts under a namespace (`Tabs.Root`, `Tabs.Tab`); single-element components are plain (`Toggle`). Element polymorphism via a `render` prop (element or `(props, state) => node`), never `asChild` or `as`. `ref` is a normal prop. `className`, `style`, `children` accept a value or a function of the part's state. |
 | 2 | Action props | `<state>ChangeAction` for state changes (`pressedChangeAction`, `valueChangeAction`), bare `action` for pure triggers. Signature `(next, details)`; sync or async; the library `await`s it in the state owner's `useTransition`. An uncontrolled owner whose dispatch has nothing to await (no action prop) writes its value urgently, and its content regions follow in a deferred render (2.3, 3.3). While something the library awaits is pending, a dispatch with an action is called in the event instead, so that it does not wait for unrelated work (2.3, 2.3.1). A failed action never removes the app: it is rolled back, what is around it stays (the open menu or dialog, the typed text), and the error goes to the nearest `ActionErrorProvider`, or to `reportError` without one (2.4, 2.4.3); an action that handled its own failure calls `details.reject()`, which rolls back and reports nothing (2.4.1). What a pure trigger or a `Form.Root` does with an activation that arrives while a promise of its own action is unsettled is the prop `whilePending` (`"run"` | `"ignore"`), default `"ignore"`; an ignoring part renders `aria-disabled="true"` meanwhile (2.5.1). **`fooAction` always means a function the component awaits, in a transition unless one would be held**, and a **request**: a change the library can still roll back. A change the library cannot hold is reported to an `on*` handler instead (row 11): `on<State>Change` or `on<Event>`, never an action. A continuous control adds `<state>CommitAction` once per gesture (Slider). A component whose input is a command rather than an interaction (Toast) exports a function next to its namespace (`toast`), not an event prop. |
-| 3 | State model | `x` / `defaultX` / `xChangeAction`. The state owner holds committed state, optimistic state (`useOptimistic`, reducer form) and the transition. **Trigger parts render optimistic state; content regions render the deferred committed state** (`useDeferredValue`, 3.2). Uncontrolled state is committed after the action resolves, or urgently in the dispatch when there is no action prop (3.3); the latest dispatched action wins, and set-valued state without `exclusive` commits the changes whose actions resolved (3.3). "Transition by default" applies to library-owned state; browser-owned state (top layer, `<details open>`) is observed, not driven. An overlay's `open` has both: requests through `openChangeAction`, and facts (a dismissal) adopted urgently and reported to `onOpenChange`, which supersede every request in flight (3.4 `adoptFact`, 3.9). |
+| 3 | State model | `x` / `defaultX` / `xChangeAction`. The state owner holds committed state, optimistic state (`useOptimistic`, reducer form) and the transition. **Trigger parts render optimistic state; content regions render the deferred committed state** (`useDeferredValue`, 3.2). Uncontrolled state is committed after the action resolves, or urgently in the dispatch when there is no action prop (3.3); the latest dispatched action wins, and set-valued state without `exclusive` commits the changes whose actions resolved (3.3). "Transition by default" applies to library-owned state; browser-owned state (top layer, `<details open>`) is observed, not driven. An overlay's `open` has both, on one prop: `openChangeAction` is asked for a request and told a fact (a dismissal, `details.kind: "fact"`), which is adopted urgently and supersedes every request in flight (3.4 `adoptFact`, 3.9). |
 | 4 | Exposure | One vocabulary in three forms: `data-pending` / `state.pending` / docs. Every data attribute a part emits has a same-named member in that part's state (4.1). Booleans by attribute presence. Hover/focus/active come from CSS pseudo-classes, not attributes. |
 | 5 | ViewTransition | An animatable part renders `<ViewTransition default={transition}>` as its outermost node **only when `transition` is given**; with the prop absent it renders no boundary, because react-dom starts a document view transition for any boundary that mounts or is revealed in a transition commit, whatever `"none"` says. `transition` forwards React's own `default` shape and is static. For a top-layer part the boundary wraps **the top-layer element itself**, so a library-driven `showPopover()` / `hidePopover()` in a layout effect animates enter and exit in every engine. Library adds `fsui-<component>[-<change>]` transition types. Reduced motion handled in CSS. |
 | 6 | Suspense | Consumers own Suspense boundaries. Library content regions are keyed off the deferred committed state, in a transition or in a deferred render, so suspending children keep the old UI and show as `data-pending`. |
@@ -45,11 +45,11 @@ Ark UI, Headless UI), and a handful of React 19.3.1 behaviour probes recorded in
 | 8 | Experimental | `experimental_<feature>` props on the part that uses the feature (first customers: `popover="hint"`, `interestfor`, `focusgroup`, `interpolate-size`, `closedby`), spelled camelCase after the prefix (`experimental_focusGroup`); whole components that cannot exist without a flagged feature ship from `@funstack/ui/experimental`. No provider. |
 | 9 | Layout | `src/<component>/` folders, kebab-case files, `index.ts` per component without a directive. Root entry plus per-component subpaths (`@funstack/ui/tabs`). Flat public type names (`TabsTabProps`, `TabsTabState`). |
 | 10 | Tests | Every component test file covers: ARIA/roles, keyboard, sync action, async action with `data-pending`, optimistic + rollback, overlapping actions, suspending content, controlled/uncontrolled parity, `render`/function props. Shared helpers in `src/__tests__/helpers.tsx`. |
-| 11 | Handlers (facts) and strings | A change the library cannot hold (the browser performed it before the library heard: a keystroke in a controlled text input, a dismissed popup, a toast that left) is reported to a **handler**, `on<State>Change: UrgentChangeHandler` or `on<Event>: UrgentHandler`, named as a handler precisely because it is not an action. **One rule for every `on*` handler the library defines**: called synchronously, outside any transition, not awaited, no pending state; it may return a promise; a returned promise's rejection and a synchronous throw go to `reportError`; no dev warning for a returned promise. The handlers: `onInputValueChange` (Combobox), `onValueChange` (OTPField), `onOpenChange` (the owners of an overlay's `open`, listed in 2.1), `onClose` (a toast). A state that is urgent **by design** (the Toast queue) is written through an imperative command dispatched from a microtask (section 2.6); a **mirror of a browser-owned validity fact** (`:user-invalid`, `validity`, Field) is urgent as well, with no consumer-facing action. Built-in UI strings are English defaults, always overridable through a function prop (section 11). |
+| 11 | Handlers (facts) and strings | A change the library cannot hold (the browser performed it before the library heard: a keystroke in a controlled text input, a toast that left) is reported to a **handler**, `on<State>Change: UrgentChangeHandler` or `on<Event>: UrgentHandler`, named as a handler precisely because it is not an action. **One rule for every `on*` handler the library defines**: called synchronously, outside any transition, not awaited, no pending state; it may return a promise; a returned promise's rejection and a synchronous throw go to `reportError`; no dev warning for a returned promise. The handlers: `onInputValueChange` (Combobox), `onValueChange` (OTPField), `onClose` (a toast). A state has one callback: a handler only when none of its changes is a request; an overlay's `open` has both kinds and one action (3.9). A state that is urgent **by design** (the Toast queue) is written through an imperative command dispatched from a microtask (section 2.6); a **mirror of a browser-owned validity fact** (`:user-invalid`, `validity`, Field) is urgent as well, with no consumer-facing action. Built-in UI strings are English defaults, always overridable through a function prop (section 11). |
 | 12 | Anchored placement | Top-layer popups are placed by CSS Anchor Positioning through one shared helper (`internal/overlay/anchor-position.ts`): `side` is physical (`top` / `bottom` / `left` / `right`) or inline-logical (`inline-start` / `inline-end`, through `self-x-*`), `align` `start` / `end` is **inline-relative** on a horizontal side (`span-self-x-*`) and physical on a vertical one; **never a plain logical keyword** (it resolves against the root, not the popup's container) and **never a JS direction read to pick keywords**. `data-side` / `data-align` / `state.side` / `state.align` are the **resolved** placement while the popup is shown, read from `getComputedStyle(popup).positionArea` by a shared observer (`internal/overlay/use-resolved-placement.ts`), and the requested values otherwise. A point-placed popup (no anchor) reads the popup's computed `direction` once per open to mirror its insets (section 13). |
 | 13 | Shipped CSS and CSP | Shipped functional CSS (section 12) may, besides selector-less at-rules, carry a rule whose selector matches only elements the library marks (`[data-fsui-…]`) and that either sets only a `--fsui-` custom property (Tooltip's skip-delay) or stands in for the part's own withheld inline style (12.1): shipped CSS covers placement and interaction timing, never visuals. A client-inserted `<style>` is **not** covered by the directive that allows inline `style` attributes: the library exports the SHA-256 of every shipped stylesheet (`@funstack/ui/csp`, `STYLE_SHA256`) for hash-based policies and one provider, `<CSPProvider nonce>`, for nonce-based ones, read by every part that renders a hoisted `<style>`. **A policy without `style-src-attr 'unsafe-inline'` has one switch, `<CSPProvider inlineStyles="after-hydration">`**: no library part renders a `style` attribute into server HTML, every part applies its style through the CSSOM after its own hydration, and until then a stylesheet the provider renders stands in for the constant styles and, under a nonce, a rule per instance for the values (a slider's percentage). No per-part opt-out. |
 | 14 | Direction and locale | **Direction is the computed CSS `direction` of an element, read at the event**: no direction provider, no library `dir` prop (the native `dir` attribute passes through), no default. Only ArrowLeft / ArrowRight of a horizontal orientation mirror. Keys the browser handles on a native control stay native, engine differences included (RadioGroup in WebKit); Slider is the recorded exception. **Locale is a `locale` prop on the Root** of a component that formats or parses, `string \| readonly string[]`, default the runtime's locale: no locale provider, no `lang` or `navigator.language` detection. Locale never sets direction. The first date or time component reopens the locale rule (section 14). |
-| 15 | Event log | Observing the library is not a component prop. One provider, `<EventLogProvider onEvent id>` (`@funstack/ui/event-log`), is called with an entry of plain data, `{ kind, component, state, value, reason, scope }`, for each request and each fact of the state owners below it: exactly where the owner's action or fact handler is or would be called, synchronously, outside any transition, not awaited. It never puts an owner on the awaited path and never changes a mode. Identity is `scope`, the `id`s of the providers above the owner. Every entry belongs to a component, never to a part. Covered: every state a component owns and asks about, the list of 16.5 (an overlay's `open`, and the values of the other components). A continuous control logs its commit, once per gesture. Text the user typed is never in an entry unless a provider around that control asks for it (`typedValues`), and a password or a one-time code never (16.7). Pure triggers have no entry yet. |
+| 15 | Event log | Observing the library is not a component prop. One provider, `<EventLogProvider onEvent id>` (`@funstack/ui/event-log`), is called with an entry of plain data, `{ kind, component, state, value, reason, scope }`, for each request and each fact of the state owners below it: exactly where the owner's action or handler is or would be called, synchronously, outside any transition, not awaited. It never puts an owner on the awaited path and never changes a mode. Identity is `scope`, the `id`s of the providers above the owner. Every entry belongs to a component, never to a part. Covered: every state a component owns and asks about, the list of 16.5 (an overlay's `open`, and the values of the other components). A continuous control logs its commit, once per gesture. Text the user typed is never in an entry unless a provider around that control asks for it (`typedValues`), and a password or a one-time code never (16.7). Pure triggers have no entry yet. |
 
 ---
 
@@ -570,7 +570,7 @@ section 2.6 for what this means for the "no handlers" rule.
 | Pure trigger that carries a value, named after its event | `<event>Action` | `(value, details)` | `completeAction` (`OTPField.Root`): the code became complete. Nothing changes that could be rolled back (the value is already the state's, urgent); the action is a request about that value, run in the owner's transition, awaited, with `data-pending`. Used where a bare `action` would read as a form's `action` or where the trigger is not a part the user presses. No `whilePending` (2.5.1). |
 | Removal of an item the consumer owns | `removeAction` | `(value, details)` | `TagGroup.Root`: the user removed a tag. The library holds no list, so there is no state to name: it hides the item optimistically while the action runs and shows it again on a rejection, or when the consumer still renders it after the action settled (`design/components/tag-group.md` 3). |
 | Commit of a continuous state | `<state>CommitAction` | `(next, details)` | `valueCommitAction` (Slider): once per gesture (pointer release, key press, platform change), awaited in the owner's transition like a change action; the step action `<state>ChangeAction` runs per step. For a continuous control the commit action is the state owner's dispatch (section 3.3). **A text control has the commit alone** (`TextField`): one edit, from the first keystroke to the blur or the commit key (Enter in an `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), is the gesture; its steps are keystrokes, which are facts and have no action, so there is no `valueChangeAction` there. |
-| Fact about a state (the library cannot hold the change) | `on<State>Change` | `(next, details) => void` | `onInputValueChange` (Combobox), `onValueChange` (OTPField): a controlled text input's text, which React requires to be urgent. `onOpenChange` (the owners of an overlay's `open`, listed below): the popup was closed without the library performing the close. **Not an action** (the handler rule below). Type `UrgentChangeHandler`. |
+| Fact about a state (the library cannot hold the change) | `on<State>Change` | `(next, details) => void` | `onInputValueChange` (Combobox), `onValueChange` (OTPField): a controlled text input's text, which React requires to be urgent. Only for a state **none** of whose changes is a request ("One state, one callback", below). **Not an action** (the handler rule below). Type `UrgentChangeHandler`. |
 | Fact with no state | `on<Event>` | `(details) => void` | `onClose` (a toast, `toast({ onClose })`): the toast left. Same rule. Type `UrgentHandler`. A callback for something that already happened is never an action. |
 
 The state name in `<state>ChangeAction` is exactly the controlled prop's name, so the three props
@@ -583,6 +583,12 @@ Radix and Base UI, with the React docs' `Action` suffix.
 awaited, with pending state; and it is always a **request**: called before the change is
 committed, its outcome decides the state, and a rejection or a controlled parent that does not
 adopt rolls the UI back. A reader who sees `Action` may rely on that without opening the type.
+
+**The one exception: an overlay's `openChangeAction` is also told a dismissal.** The browser
+closed the popup in front of the user, so that call is a fact: made in the event, with `false`,
+not awaited, nothing pending, `details.kind: "fact"` (3.9.1). It is the same prop because a state
+has one callback (below), and a second prop for the facts of `open` made two ways to write every
+controlled overlay. Every other call of every action prop is a request.
 
 The converse is the `on*` form. **An `on*` handler reports a fact**: a change that had already
 happened when the library heard of it and that the library could not have held (the browser
@@ -601,9 +607,7 @@ still hide). A popup the user dismissed, a keystroke and a toast that left fail 
 3. **may return a promise** (an `async` function, a Server Function): a returned promise's
    rejection is passed to `reportError`, and so is a synchronous throw (the library catches it
    so that its own bookkeeping after the call still runs). It is not an action's error and does
-   not go to the `ActionErrorProvider` (2.4). The one thing a returned promise changes: a
-   controlled overlay that was dismissed is not shown again before its `onOpenChange` has
-   settled (3.9.4);
+   not go to the `ActionErrorProvider` (2.4);
 4. gets **no development warning for a returned promise**.
 
 The complete list of such handlers (anything else named `on*` on a part is a DOM pass-through
@@ -613,26 +617,26 @@ prop, section 1.5):
 | --- | --- | --- |
 | `onInputValueChange` | `Combobox.Root` | the text of the input changed (2.6) |
 | `onValueChange` | `OTPField.Root` | the text of its input changed (2.6): an edit, a reset, text adopted at hydration, a WebOTP fill. The state is called `value` because it is the field's only state and its form value |
-| `onOpenChange` | the nine owners of an overlay's `open`: `Popover.Root`, `Menu.Root`, `Combobox.Root`, `MultiSelect.Root`, `Dialog.Root`, `AlertDialog.Root`, `Drawer.Root`, `HoverCard.Root`, `NavigationMenu.Item` | the popup was closed by something other than a request: Escape, light dismiss, focus leaving, script, …, and a part's close on a controlled owner that has no `openChangeAction` to ask (3.9.14) (always `false`; 3.9) |
 | `onClose` | a toast (`ToastOptions`) | the toast left, with `details.reason` |
 | `onEvent` | `EventLogProvider` | an entry for each request and each fact of the state owners below it (section 16). Not a part's prop; typed `(entry: EventLogEntry) => void` |
 | `onError` | `ActionErrorProvider` | an action below it threw or rejected (2.4.3). Not a part's prop; typed `ActionErrorHandler`. The one handler whose own throw is rethrown from render (2.4.3 item 6) |
 
-For a state with a handler the triple reads `inputValue` / `defaultInputValue` /
-`onInputValueChange`; a state that has both requests and facts (an overlay's `open`) has four
-props: `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`. The pair exists **only on
-the owner of an overlay's `open`**: a Root, or `NavigationMenu.Item`, which owns one flyout. No
-form control gets a fact handler next to its value action (OTPField's `onValueChange` is its
-value's only callback: the field has no `valueChangeAction`).
+**One state, one callback.** A state's third prop is an action when at least one of its changes
+is a request, and a handler when none is. For a state with a handler the triple reads
+`inputValue` / `defaultInputValue` / `onInputValueChange`. No state has both props:
 
-**This table is the one list of `onOpenChange` owners.** It equals the allow-list of the type
-guard (10.1, "Action naming": the nine props types `PopoverRootProps`, `MenuRootProps`,
-`ComboboxRootProps`, `MultiSelectRootProps`, `DialogRootProps`, `AlertDialogRootProps`,
-`DrawerRootProps`, `HoverCardRootProps`, `NavigationMenuItemProps`). Every other document, the
-docs site and the agent skill included, says "the owners listed in conventions 2.1" or copies
-this row whole; none keeps a shorter list of its own. Tooltip has no `open` prop and no
-handler; a toast's fact is `onClose`; Collapsible and Accordion have no `onOpenChange`, because
-a `<details>` toggle is a request the library can still roll back (`reason: "platform"`).
+| Handler | Why it is a handler and not an action |
+| --- | --- |
+| `onInputValueChange` (Combobox) | Every change is a keystroke in a controlled input, which React requires to be written in the event: nothing can be asked first or awaited. |
+| `onValueChange` (OTPField) | The same: the field's `value` is the text of its input. The request about that text has its own prop, `completeAction`. |
+| `onClose` (a toast) | A toast that left has left: by its timer, a swipe or a press, and no answer could keep it. There is no state to roll back and nothing to await. |
+
+An overlay's `open` has requests (a Trigger, a Close part) and facts (Escape, a click outside),
+so its callback is an action, `openChangeAction`, which is told the facts as well (3.9.1; the
+exception above). There is no `onOpenChange`: a Root that is passed one from JavaScript logs a
+development message (3.9.13). Tooltip has no `open` prop and no callback; Collapsible and
+Accordion tell no fact, because a `<details>` toggle is a request the library can still roll
+back (`reason: "platform"`).
 
 A new `on*` prop needs the component's design doc to show who performs the change and why the
 library cannot hold it, and a conventions amendment adding it to the list above. The type guard
@@ -710,17 +714,17 @@ side has no such split: a script's `hidePopover()` or `close()` fires the event 
 so it is `"dismiss"` with every other close no part asked for. Each direction has one "no
 element asked" value, `"platform"` to open and `"dismiss"` to close.
 
-**Channel and `reason` are independent** (3.9.2).
-On an overlay Root the channel says whether the library held the change (`openChangeAction`, a
-request) or not (`onOpenChange`, a fact); `reason` says what the user did. Most facts are
-`"dismiss"` and most requests `"activate"`; `"platform"` is always a request on a Root with a
-callback (in the event log, a JS-free popup found open at mount is a `"platform"` fact, 16.6).
+**`kind` and `reason` are independent** (3.9.2).
+On an overlay Root `details.kind` says whether the library held the change (`"request"`) or not
+(`"fact"`); `reason` says what the user did. Most facts are
+`"dismiss"` and most requests `"activate"`; `"platform"` is always a request on a Root in
+library mode (in the event log, a JS-free popup found open at mount is a `"platform"` fact, 16.6).
 The crossovers:
 
-| Channel | `reason` | Where |
+| `kind` | `reason` | Where |
 | --- | --- | --- |
-| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox; a non-button Trigger pressed while open (light dismiss hid it at `pointerup`, the click names the cause). |
-| `openChangeAction` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu; lost interest while an interest open is still pending (nothing is shown yet); a HoverCard's Escape or press while its open is still pending. |
+| `"fact"` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox; a non-button Trigger pressed while open (light dismiss hid it at `pointerup`, the click names the cause). |
+| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu; lost interest while an interest open is still pending (nothing is shown yet); a HoverCard's Escape or press while its open is still pending. |
 
 Components whose close carries a platform result add it as a serialisable field next to
 `reason`: Dialog's `details.returnValue` is `dialog.returnValue` (the `value` of the Close button
@@ -771,7 +775,7 @@ readonly valid: boolean;
   adopted at mount) and NumberField's `"dismiss"` notice all carry it, computed the same way.
 - **Serialisable** (a boolean own property), so a Server Function passed directly receives it.
 - **Not on handlers and not on other actions**: `onValueChange` (OTPField),
-  `onInputValueChange` (Combobox), `onOpenChange` / `openChangeAction`, and the actions of
+  `onInputValueChange` (Combobox), `openChangeAction`, and the actions of
   components that are not form controls (Toggle, ToggleGroup, Tabs, Menu's checkable items)
   have no `valid`.
 - A read-only or disabled control dispatches nothing (3.6, 3.6.1), so the field has no value to
@@ -1209,10 +1213,11 @@ Contract (implemented per instance by `useControllableAction`, `useActionTrigger
   handled its failure. **A cancelled action, which is a rejection whose `name` is
   `"AbortError"`, is rolled back like any other (typed text is kept) and is not reported**,
   whether it is the latest, superseded or its owner is gone; a `"TimeoutError"` is reported.
-- **A fact handler's errors are not action errors**: an `on*` handler's synchronous throw and
+- **A handler's errors are not action errors**: an `on*` handler's synchronous throw and
   its returned promise's rejection go to `reportError` (the handler rule of 2.1,
   `internal/action/call-urgent-handler.ts`), and the library's own bookkeeping around the
-  call stands.
+  call stands. An overlay's `openChangeAction` that is told a fact is an action all the same:
+  its throw or rejection is reported as an action's (3.9.1).
 - A component with two channels (Slider and NumberField: steps and commits) reports each
   channel's rejections by itself.
 - A `Button` with a function `formAction` and a plain `<form action>` are React's form channel:
@@ -1795,7 +1800,7 @@ item 5), and such an action is never ignored.
 
 The library offers **action props**, which run in a transition unless one would be held
 (2.3). There is no `onClick`, no
-`onPress`, no `onChange`; the only handler-shaped props are the fact handlers of 2.1
+`onPress`, no `onChange`; the only handler-shaped props are the handlers of 2.1
 (`on<State>Change`, `on<Event>`), and they are handlers *because* they are not transitions.
 
 What is still reachable, and why it is not a contradiction:
@@ -2386,7 +2391,7 @@ can delay or roll it back. The boundary:
 | Examples | Toggle `pressed`, Tabs `value`, Accordion `value` in the JS variant, Collapsible `open` in library mode | Tooltip/Popover `open`, `<details open>` in the static (JS-free) mode of Accordion and Collapsible, `<dialog open>`; the Toast region (`popover="manual"`), which the library shows and hides in both directions, driven by the urgent queue, and never notifies: it has no `openChangeAction` because nothing a consumer could do with "the region opened" exists |
 | Who changes it | The library, inside its transition | The browser (top layer, light dismiss, `interestfor`, find-in-page) |
 | Optimistic source | `useOptimistic` | The DOM itself. An ARIA attribute on another element that must report it to assistive technology (`aria-expanded` on a non-button overlay Trigger render or the Combobox Input; a `<button>` Trigger renders none, its `popovertarget` exposes the state) renders an urgent `useState` mirror written from the platform event (`toggle`, reading `:popover-open`), never transition state |
-| `xChangeAction` | Can be awaited; the UI waits for it | Requests (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, told to the `on*` handler (`onOpenChange`), or to `openChangeAction` when it is the only callback (3.9.1), synchronously in the platform event (a popover's closing `beforetoggle`, a dialog's `close`; 3.9.2.1), outside any transition, not awaited |
+| `xChangeAction` | Can be awaited; the UI waits for it | Requests (an overlay's opens and the closes its parts ask for). A change the browser performed is a **fact**, told to the same `openChangeAction` with `details.kind: "fact"` (3.9.1), synchronously in the platform event (a popover's closing `beforetoggle`, a dialog's `close`; 3.9.2.1), outside any transition, not awaited |
 | Controlled mode | React value is the source of truth | React value is re-applied to the DOM after every commit once nothing is in flight (`showPopover()` / `hidePopover()`, `showModal()` / `close()`); a parent that keeps `open={true}` after a fact gets the popup re-shown in the fact's own commit. It follows the browser, it does not gate it |
 | Pending | `data-pending` while the action runs | `data-pending` while a request runs; a fact never pends (the open/close itself is already done) |
 | Server Components | Only through Server Functions as actions | Uncontrolled form needs no behaviour JS; the part may still be a client module (section 7.3) |
@@ -2491,8 +2496,8 @@ Rules:
 - A state may be **library-owned for some causes of a change and browser-owned for others**
   (an overlay's `open`: opening and the closes a part asks for are transitions the library
   drives and awaits; a dismissal is performed by the browser and is a fact). Such a state has
-  both props, `xChangeAction` for requests and `onXChange` for facts (2.1, 3.9), and the
-  component doc lists which cause goes where.
+  one callback, `xChangeAction`, asked for requests and told facts (2.1, 3.9), and the
+  component doc lists which cause is which.
 - **Which closes a component may own.** Where the platform step a part's close goes through is
   **cancelable without an anti-abuse rule**, a component owns the closes its parts initiate and
   leaves dismissals to the browser. Cancelable: the invoker's `command` event (popovers and
@@ -2918,9 +2923,9 @@ control joins a Field through `useFieldControl`.
 ### 3.9 Overlay open state: requests and facts
 
 Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.20). In one line: an
-overlay Root's `open` has two channels, requests through `openChangeAction` (a transition,
-awaited, can be refused) and facts through `onOpenChange` (a dismissal the browser performed:
-adopted urgently, never pending, superseding every request in flight).
+overlay Root's `open` has two kinds of change and one callback: `openChangeAction` is asked for a
+request (a transition, awaited, can be refused) and told a fact (a dismissal the browser performed:
+adopted urgently, never pending, superseding every request in flight; `details.kind: "fact"`).
 
 ### 3.10 Arrow keys between items
 
@@ -3114,8 +3119,7 @@ alternative.
   `openChangeAction`'s synchronous prefix still runs during the event dispatch (2.3 item 3)
   and a Root on the urgent path closes in that event, whatever is pending elsewhere (3.3).
   Such a part shows the owner's `pending` from its activation until the owner's `pending`
-  ends (it remembers that it made the latest request). On a controlled Root with no
-  `openChangeAction` the close is a fact (3.9.14) and the part shows no `pending` at all. A
+  ends (it remembers that it made the latest request). A
   close that ends up not happening (a controlled parent that does not adopt it, a fact that
   superseded it, 3.9.5) ends the part's `pending` when the request settles. JS-free mode
   without `action` has no pending state: the browser closes at once.
@@ -3134,7 +3138,7 @@ alternative.
   want to dim the old panel while the next one loads select on the root:
   `.root[data-pending] .panel { opacity: .6 }`.
 - **A fact never produces `data-pending`**: an overlay's dismissal is adopted urgently and
-  reported to `onOpenChange`, which is not awaited. The Trigger shows `data-pending` after a
+  told to `openChangeAction` as a fact, which is not awaited. The Trigger shows `data-pending` after a
   dismissal only while a request the fact superseded is still running (it reports that request,
   3.9.5).
 
@@ -4879,9 +4883,9 @@ and are not recorded.
 ## 16. Event log
 
 Logging and analytics observe the library through one app-level channel. A component prop
-either decides (an action) or is told (an `on*` fact handler), and no prop exists only to
+either decides (an action) or is told (an `on*` handler, an action told a fact), and no prop exists only to
 observe: an action prop added to log would make the part wait for every pending action in the
-app (2.3 item 5), and a fact handler does not hear requests. React has the same split for
+app (2.3 item 5). React has the same split for
 rendering (`<Profiler onRender>`) and errors (the root's `onCaughtError`).
 
 ```tsx
@@ -4922,7 +4926,7 @@ it is urgent), not awaited, the return value not read; a throw or a rejected pro
 
 ```ts
 interface EventLogEntry {
-  /** Asked (where the owner's action is called) or told (where its fact handler is). */
+  /** Asked (where the owner's action is called as a request) or told (where it is told a fact). */
   readonly kind: "request" | "fact";
   /** The component as imported: "Menu", "AlertDialog", "NavigationMenu", "Checkbox". */
   readonly component: string;
@@ -4952,13 +4956,13 @@ interface EventLogEntry {
    type is `readonly` all the same, because every `onEvent` above receives the same entry.
 2. **One entry per call the library makes or would make.** A `"request"` entry is emitted
    exactly where the owner's `<state>ChangeAction` is called, or would be if it were passed; a
-   `"fact"` entry where its `on<State>Change` is or would be. The two cases with nobody to ask
-   are filed where the rules already file them: an uncontrolled owner's urgent write (2.3) is a
-   request, and a part's close on a controlled overlay without `openChangeAction` is a fact
-   (3.9.14). A Root in JS-free mode has neither prop and the library makes no call: what the
+   `"fact"` entry where an overlay's `openChangeAction` is told a fact, or would be, with the
+   same `kind` as that call's `details` (3.9.1). With nobody to ask, an entry is filed where the
+   rules already file the change: an uncontrolled owner's urgent write (2.3) is a
+   request. A Root in JS-free mode has no callback and the library makes no call: what the
    browser did there is a fact, an open included (16.6, 16.8). **No change is reported twice.**
-   A request the owner drops (the value is already intended, a disabled or read-only control,
-   the open of 3.9.14) has no entry.
+   A request the owner drops (the value is already intended, a disabled or read-only control)
+   has no entry.
 3. **`kind` + `component` + `state` name one prop of one part**, so the entry needs neither:
    `{ kind: "request", component: "Menu", state: "open" }` is `Menu.Root`'s `openChangeAction`,
    `{ kind: "request", component: "Menu", state: "checked" }` is `Menu.CheckboxItem`'s
@@ -5047,7 +5051,7 @@ sets `<Profiler id>`:
 
 - **Emitted synchronously where the request is dispatched or the fact is reported**,
   immediately before the owner's own callback would be called: a request before the transition
-  is started or the urgent write made, a fact before the fact handler. Entries are in causal
+  is started or the urgent write made, a fact before the action is told. Entries are in causal
   order.
 - **Never a path, never a mode.** A provider is not an action prop (2.3): an uncontrolled owner
   with no action stays on the urgent path under it, and a JS-free Root stays JS-free (3.9.11).
@@ -5090,7 +5094,7 @@ The nine owners of an overlay's `open` (the list of 2.1), with `state: "open"`:
 | `kind` | Emitted | `value` |
 | --- | --- | --- |
 | `"request"` | Every dispatch of the Root (3.9): an open, and a close a part asks for (Trigger, item, Close, Form, a key), a popup found open at hydration (3.9.12), a close the library holds (`reason: "dismiss"`, 3.9.2). With or without `openChangeAction`. | `true` or `false` |
-| `"fact"` | Every fact (3.9.2): Escape, light dismiss, focus leaving, a swipe, a consumer's own invoker; a part's close on a controlled Root without `openChangeAction` (3.9.14). Whichever callback hears it, if any. | `false` |
+| `"fact"` | Every fact (3.9.2): Escape, light dismiss, focus leaving, a swipe, a consumer's own invoker. With or without `openChangeAction`. | `false` |
 | `"fact"` | A Root in JS-free mode (3.9.11), after hydration: every open and every close the browser performed (16.6). | `true` or `false` |
 
 `component` is the namespace the consumer imported: an `AlertDialog` and a `Drawer` report their
@@ -5102,8 +5106,8 @@ is two entries, a request and then a fact: two calls were made.
 
 Each row is one `"request"` entry per dispatch of the owner, with or without the action prop,
 controlled or not: a user's change, a form reset and a value found at mount (`reason:
-"platform"`). `reason` is the `details.reason` of that dispatch. None of these states has a
-fact handler, so in library mode none has a `"fact"` entry.
+"platform"`). `reason` is the `details.reason` of that dispatch. None of these states is
+told a fact, so in library mode none has a `"fact"` entry.
 
 | `component` | `state` | The request is | `value` | `added` / `removed` |
 | --- | --- | --- | --- | --- |
@@ -5186,8 +5190,8 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    library mode it holds every open (a transition, the action may refuse it), so an open is a
    request and an attempt (16.2 item 4). In JS-free mode the invokers are the browser's and the
    library holds nothing, so there is no request entry, and the open is logged when it has
-   happened: `kind: "fact"`, `value: true`. It is the one fact with `true` (`onOpenChange` is
-   still never called with `true`: this Root has no callback). A consumer that counts opens
+   happened: `kind: "fact"`, `value: true`. It is the one fact with `true` (no action is
+   ever told a fact with `true`: this Root has no callback). A consumer that counts opens
    ignores `kind` and tests the rest as 16.5 says.
 2. **`reason` is library mode's reason for the same gesture.** In JS-free mode every invoker,
    the library's parts included, is what library mode calls a consumer's own invoker, and the
@@ -5254,8 +5258,8 @@ HTML (the content is in it), the markup, `state.open` (`false`), the props types
    `beforetoggle`.
 
 Not offered: a request entry in JS-free mode (nothing was asked), an entry before hydration
-(replaying is guessing: the DOM keeps the state, not its history), and `onOpenChange` on a
-JS-free Root (3.9.11: a Root with it is in library mode).
+(replaying is guessing: the DOM keeps the state, not its history), and a callback on a
+JS-free Root (3.9.11: a Root with `openChangeAction` is in library mode).
 
 ### 16.7 Values: what an entry carries and what it withholds
 

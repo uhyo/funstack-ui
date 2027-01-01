@@ -79,7 +79,7 @@ export function AlertDialogPage() {
           ["Backdrop click", "Does nothing, in every browser and before hydration"],
           [
             "Escape, Android back",
-            'Closes the dialog, and means "cancel". The browser does this, and `onOpenChange(false, { reason: "dismiss", returnValue: "" })` reports it. No prop turns it off',
+            'Closes the dialog, and means "cancel". The browser does this, and `openChangeAction(false)` is told, with `reason: "dismiss"` and `returnValue: ""`. No prop turns it off',
           ],
           [
             "Initial focus",
@@ -188,7 +188,7 @@ export function AlertDialogPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because Escape closes the dialog without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a dialog that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -200,14 +200,8 @@ export function AlertDialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, AlertDialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](/components/dialog#scripts), and with `false` for a Cancel, an Action, a Form or a close command of your own button. A script always opens it modal, with `show()` too. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the part. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved. If it rejects, the error goes to the `ActionErrorProvider`. Never called for Escape. To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              `Asked before the dialog opens, by the Trigger, a \`show-modal\` button of your own or [a script](/components/dialog#scripts), and before a Cancel, an Action, a Form or a close command of your own button closes it: \`details.kind\` is \`"request"\`. Runs in the Root's transition, and the dialog changes when it has resolved. Also told when a dialog has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and your own button. It is \`"dismiss"\` for Escape, Android back, assistive technology and a script that closes the dialog. It is \`"platform"\` for a script that opens the dialog and for a dialog that was already open at hydration. \`details.returnValue\` is the \`value\` of the part, and \`""\` for Escape. A script always opens the dialog modal, with \`show()\` too. To keep a controlled dialog open, keep \`open\`. May be a Server Function. Selects library mode. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, AlertDialogOpenChangeDetails>",
-            description:
-              'Called when the browser has closed the dialog: Escape, Android back, assistive technology, or a script. The arguments are `false`, `reason: "dismiss"` and the `returnValue`, which is `""` for Escape. Selects library mode. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "children",
@@ -429,7 +423,7 @@ export function AlertDialogPage() {
           [
             "Escape",
             "Popup",
-            'Closes, and returns the focus to the element that opened it. `onOpenChange(false, { reason: "dismiss" })` is called.',
+            'Closes, and returns the focus to the element that opened it. `openChangeAction(false)` is told, with `reason: "dismiss"`.',
             "the browser",
           ],
           ["Enter / Space", "Cancel", "Closes.", "the browser (JS-free) or the Cancel"],
@@ -492,7 +486,7 @@ export function AlertDialogPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape closes the dialog at once.\n\nCancel and Escape both mean "no". An `openChangeAction` without an `onOpenChange` hears both.'
+          'In JS-free mode, the browser owns the open state. In library mode, the parts ask for a change through `openChangeAction`, and Escape closes the dialog at once.\n\nCancel and Escape both mean "no", and the same action hears both.'
         }
       />
 

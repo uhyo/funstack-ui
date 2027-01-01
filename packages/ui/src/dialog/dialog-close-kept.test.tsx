@@ -16,6 +16,7 @@ import { EventLogProvider } from "../event-log/index.js";
 import type { EventLogEntry } from "../event-log/index.js";
 import { Dialog } from "./index.js";
 import type { DialogOpenChangeDetails } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type OpenChange = (open: boolean, details: DialogOpenChangeDetails) => void;
 
@@ -37,13 +38,13 @@ interface Controls {
  * Controlled when `controlled`, else uncontrolled.
  */
 function ActivityDialog({
-  onOpenChange,
+  onFact,
   controls,
   controlled = false,
   keepMounted = true,
   extra,
 }: {
-  onOpenChange: OpenChange;
+  onFact: OpenChange;
   controls: Controls;
   controlled?: boolean;
   keepMounted?: boolean;
@@ -56,13 +57,15 @@ function ActivityDialog({
   const rootProps = controlled
     ? {
         open,
-        onOpenChange: (next: boolean, details: DialogOpenChangeDetails) => {
-          setOpen(next);
-          onOpenChange(next, details);
-        },
-        openChangeAction: (next: boolean) => setOpen(next),
+        openChangeAction: byKind(
+          (next: boolean) => setOpen(next),
+          (next: boolean, details: DialogOpenChangeDetails) => {
+            setOpen(next);
+            onFact(next, details);
+          },
+        ),
       }
-    : { defaultOpen: false, onOpenChange };
+    : { defaultOpen: false, openChangeAction: byKind(undefined, onFact) };
   return (
     <>
       <input data-testid="field" aria-label="Field" />
@@ -92,18 +95,18 @@ async function openWithTrigger(user: ReturnType<typeof setupUser>): Promise<void
 describe("the close listener outlives a detached ref (#303)", () => {
   it("row 1: an <Activity> hides the Popup between a dismissal and its close: one fact, with the close event; the Dialog opens again", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const controls = newControls();
-    render(<ActivityDialog onOpenChange={onOpenChange} controls={controls} />);
+    render(<ActivityDialog onFact={onFact} controls={controls} />);
     await openWithTrigger(user);
     const element = popup();
     // One task: the dismissal (`beforetoggle` now, `close` queued) and the hide.
     element.requestClose();
     act(() => controls.setVisible(false));
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    const [open, details] = onOpenChange.mock.calls[0]!;
+    expect(onFact).toHaveBeenCalledTimes(1);
+    const [open, details] = onFact.mock.calls[0]!;
     expect(open).toBe(false);
     expect(details.reason).toBe("dismiss");
     expect(details.event?.type).toBe("close");
@@ -112,17 +115,17 @@ describe("the close listener outlives a detached ref (#303)", () => {
     expect(trigger()).not.toHaveAttribute("data-open");
     expect(popup().open).toBe(false);
     await openWithTrigger(user);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
   });
 
   it("row 2: the Dialog unmounts between a script close('x') and its close event: one fact, with that returnValue", async () => {
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     let setMounted!: (mounted: boolean) => void;
     function Conditional() {
       const [mounted, set] = useState(true);
       setMounted = set;
       return mounted ? (
-        <Dialog.Root defaultOpen modal={false} onOpenChange={onOpenChange}>
+        <Dialog.Root defaultOpen modal={false} openChangeAction={byKind(undefined, onFact)}>
           <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
           <Dialog.Popup data-testid="popup" aria-label="Notes">
             notes
@@ -138,8 +141,8 @@ describe("the close listener outlives a detached ref (#303)", () => {
     act(() => setMounted(false));
     expect(element.isConnected).toBe(false);
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    const [open, details] = onOpenChange.mock.calls[0]!;
+    expect(onFact).toHaveBeenCalledTimes(1);
+    const [open, details] = onFact.mock.calls[0]!;
     expect(open).toBe(false);
     expect(details.reason).toBe("dismiss");
     expect(details.returnValue).toBe("x");
@@ -148,9 +151,9 @@ describe("the close listener outlives a detached ref (#303)", () => {
 
   it("row 3: hidden and revealed again before the close event: one fact, not two", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const controls = newControls();
-    render(<ActivityDialog onOpenChange={onOpenChange} controls={controls} />);
+    render(<ActivityDialog onFact={onFact} controls={controls} />);
     await openWithTrigger(user);
     const element = popup();
     element.requestClose();
@@ -161,8 +164,8 @@ describe("the close listener outlives a detached ref (#303)", () => {
     // The wait still holds: the reveal does not show the dialog before its close event.
     expect(element.open).toBe(false);
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("close");
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]![1].event?.type).toBe("close");
     expect(trigger()).not.toHaveAttribute("data-open");
     expect(popup().open).toBe(false);
     await openWithTrigger(user);
@@ -170,11 +173,11 @@ describe("the close listener outlives a detached ref (#303)", () => {
 
   it("row 4: a controlled close (the echo) hidden before its close event: shown again by open={true}; Escape after it is a fact", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const controls = newControls();
-    render(<ActivityDialog onOpenChange={onOpenChange} controls={controls} controlled />);
+    render(<ActivityDialog onFact={onFact} controls={controls} controlled />);
     await openWithTrigger(user);
-    onOpenChange.mockClear();
+    onFact.mockClear();
     const element = popup();
     // One task: the controlled close (the apply effect's `close()`, the echo), then the hide. In a
     // transition, so that the deferred value follows in the same synchronous `act`.
@@ -187,24 +190,21 @@ describe("the close listener outlives a detached ref (#303)", () => {
     act(() => startTransition(() => controls.setOpen(true)));
     await flushTasks(2);
     expect(popup().open).toBe(true);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     // The echo's marker did not outlive its event: a dismissal now is a fact.
     popup().requestClose();
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     expect(popup().open).toBe(false);
     await openWithTrigger(user);
   });
 
   it("row 5: a step out, a show, a dismissal and a hide before the first close event: the step out's event is skipped, the dismissal told once", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const controls = newControls();
-    render(<ActivityDialog onOpenChange={onOpenChange} controls={controls} />);
+    render(<ActivityDialog onFact={onFact} controls={controls} />);
     await openWithTrigger(user);
     const element = popup();
     const close = vi.spyOn(element, "close");
@@ -221,13 +221,10 @@ describe("the close listener outlives a detached ref (#303)", () => {
     element.requestClose();
     act(() => controls.setVisible(false));
     await microtasks();
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     await flushTasks(3);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     act(() => controls.setVisible(true));
     await flushTasks(2);
     expect(trigger()).not.toHaveAttribute("data-open");
@@ -237,13 +234,13 @@ describe("the close listener outlives a detached ref (#303)", () => {
 
   it("row 6: a remount mid-close (#159): one report (the replay), none from the old element's close", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     let setTransition!: (on: boolean) => void;
     function Remounting() {
       const [on, set] = useState(false);
       setTransition = set;
       return (
-        <Dialog.Root defaultOpen={false} modal={false} onOpenChange={onOpenChange}>
+        <Dialog.Root defaultOpen={false} modal={false} openChangeAction={byKind(undefined, onFact)}>
           <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
           <Dialog.Popup
             data-testid="popup"
@@ -262,13 +259,10 @@ describe("the close listener outlives a detached ref (#303)", () => {
     act(() => setTransition(true));
     expect(popup()).not.toBe(first);
     await flushTasks(3);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(
-      false,
-      expect.objectContaining({ reason: "dismiss" }),
-    );
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     // The replay's report has no event: the old element's `close` was not heard.
-    expect(onOpenChange.mock.calls[0]![1].event).toBeUndefined();
+    expect(onFact.mock.calls[0]![1].event).toBeUndefined();
   });
 
   // The record says the close began with focus inside, and focus is on `<body>` at the event:
@@ -277,9 +271,9 @@ describe("the close listener outlives a detached ref (#303)", () => {
   for (const hidden of [true, false]) {
     it(`row 7: ${hidden ? "detached at its close event, the Popup moves no focus" : "(control) attached at its close event, focus returns to the Trigger"}`, async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<OpenChange>();
+      const onFact = vi.fn<OpenChange>();
       const controls = newControls();
-      render(<ActivityDialog onOpenChange={onOpenChange} controls={controls} />);
+      render(<ActivityDialog onFact={onFact} controls={controls} />);
       await openWithTrigger(user);
       const element = popup();
       act(() => screen.getByTestId("inside").focus());
@@ -289,7 +283,7 @@ describe("the close listener outlives a detached ref (#303)", () => {
       expect(document.activeElement).toBe(document.body);
       if (hidden) act(() => controls.setVisible(false));
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledTimes(1);
       expect(document.activeElement).toBe(hidden ? document.body : trigger());
     });
   }
@@ -300,7 +294,7 @@ describe("the close listener outlives a detached ref (#303)", () => {
   for (const hidden of [true, false]) {
     it(`row 6b: a remount mid-close, ${hidden ? "then a Suspense fallback before the replay: the replay moves no focus" : "(control) attached at the replay: focus returns to the Trigger"}`, async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<OpenChange>();
+      const onFact = vi.fn<OpenChange>();
       const never = new Promise<never>(() => {});
       function Suspend(): ReactNode {
         return use(never);
@@ -313,7 +307,11 @@ describe("the close listener outlives a detached ref (#303)", () => {
         setTransition = setOn;
         setSuspended = setSus;
         return (
-          <Dialog.Root defaultOpen={false} modal={false} onOpenChange={onOpenChange}>
+          <Dialog.Root
+            defaultOpen={false}
+            modal={false}
+            openChangeAction={byKind(undefined, onFact)}
+          >
             <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
             <Suspense fallback={<span data-testid="fallback" />}>
               {suspended && <Suspend />}
@@ -343,8 +341,8 @@ describe("the close listener outlives a detached ref (#303)", () => {
         expect(screen.getByTestId("fallback")).toBeInTheDocument();
       }
       await flushTasks(3);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange.mock.calls[0]![1].event).toBeUndefined();
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact.mock.calls[0]![1].event).toBeUndefined();
       expect(document.activeElement).toBe(hidden ? document.body : trigger());
     });
   }
@@ -386,13 +384,13 @@ describe("the close listener outlives a detached ref (#303)", () => {
 describe("row 9: AlertDialog and Drawer (useDialogPopup)", () => {
   it("AlertDialog: hidden between a dismissal and its close event: one fact; it opens again", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     let setVisible!: (visible: boolean) => void;
     function Hidden() {
       const [visible, set] = useState(true);
       setVisible = set;
       return (
-        <AlertDialog.Root defaultOpen={false} onOpenChange={onOpenChange}>
+        <AlertDialog.Root defaultOpen={false} openChangeAction={byKind(undefined, onFact)}>
           <AlertDialog.Trigger data-testid="trigger">Delete</AlertDialog.Trigger>
           <Activity mode={visible ? "visible" : "hidden"}>
             <AlertDialog.Popup data-testid="popup" keepMounted>
@@ -408,8 +406,8 @@ describe("row 9: AlertDialog and Drawer (useDialogPopup)", () => {
     popup().requestClose();
     act(() => setVisible(false));
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("close");
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]![1].event?.type).toBe("close");
     act(() => setVisible(true));
     await flushTasks(2);
     expect(trigger()).not.toHaveAttribute("data-open");
@@ -418,13 +416,13 @@ describe("row 9: AlertDialog and Drawer (useDialogPopup)", () => {
 
   it("Drawer: hidden between a dismissal and its close event: one fact; it opens again", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn<OpenChange>();
+    const onFact = vi.fn<OpenChange>();
     let setVisible!: (visible: boolean) => void;
     function Hidden() {
       const [visible, set] = useState(true);
       setVisible = set;
       return (
-        <Drawer.Root defaultOpen={false} modal={false} onOpenChange={onOpenChange}>
+        <Drawer.Root defaultOpen={false} modal={false} openChangeAction={byKind(undefined, onFact)}>
           <Drawer.Trigger data-testid="trigger">Filters</Drawer.Trigger>
           <Activity mode={visible ? "visible" : "hidden"}>
             <Drawer.Popup data-testid="popup" aria-label="Filters" keepMounted>
@@ -439,8 +437,8 @@ describe("row 9: AlertDialog and Drawer (useDialogPopup)", () => {
     popup().requestClose();
     act(() => setVisible(false));
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("close");
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]![1].event?.type).toBe("close");
     act(() => setVisible(true));
     await flushTasks(2);
     expect(trigger()).not.toHaveAttribute("data-open");

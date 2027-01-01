@@ -42,11 +42,11 @@ export interface DrawerPopupProps extends Omit<
    */
   side?: DrawerSide;
   /**
-   * Let the user drag the drawer toward its edge to close it (mouse, pen, touch; after
-   * hydration). The close is a dismissal: reported to `onOpenChange`, never to
-   * `openChangeAction`. While dragging the drawer has `data-swiping`, `--drawer-swipe-x`,
-   * `--drawer-swipe-y` and `--drawer-swipe-progress`; your CSS moves it. Also renders an inline
-   * `touch-action`. Always give another way to close (`Drawer.Close`).
+   * Let the user drag the drawer toward its edge to close it (mouse, pen, touch; after hydration).
+   * The close is a dismissal: told to `openChangeAction` (`details.kind: "fact"`), which cannot
+   * refuse it. While dragging the drawer has `data-swiping`, `--drawer-swipe-x`, `--drawer-swipe-y`
+   * and `--drawer-swipe-progress`; your CSS moves it. Also renders an inline `touch-action`. Always
+   * give another way to close (`Drawer.Close`).
    *
    * @defaultValue `true`
    */
@@ -71,12 +71,12 @@ export interface DrawerPopupProps extends Omit<
 /**
  * The drawer: `Dialog.Popup` (a `<dialog>`, with everything a dialog does) attached to an edge.
  * `side` is rendered as `data-side`; the library writes no inset, size or transform. With
- * `swipeDismiss` (default), a drag toward that edge (mouse, pen or touch, after hydration)
- * follows the pointer through `--drawer-swipe-x` / `-y` / `-progress` and, released past a
- * quarter of the drawer or with a flick, finishes the slide with your CSS transition and then
- * closes the dialog with `requestClose()`: a fact, reported to `onOpenChange(false, { reason:
- * "dismiss", event: <the pointerup> })`. A press inside a scroll container along the drawer's
- * axis scrolls it and never drags.
+ * `swipeDismiss` (default), a drag toward that edge (mouse, pen or touch, after hydration) follows
+ * the pointer through `--drawer-swipe-x` / `-y` / `-progress` and, released past a quarter of the
+ * drawer or with a flick, finishes the slide with your CSS transition and then closes the dialog
+ * with `requestClose()`: a fact, told to `openChangeAction(false)` with the `pointerup` as
+ * `details.event`. A press inside a scroll container along the drawer's axis scrolls it and never
+ * drags.
  *
  * Owned keys (conventions 1.2): Dialog.Popup's (`id`, `open`, `closedby`, `popover` (never
  * written), `onToggle`, `onBeforeToggle`, `data-modal`, `suppressHydrationWarning`;

@@ -108,7 +108,7 @@ export function CollapsiblePage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, CollapsibleOpenChangeDetails>",
             description:
-              'Runs in the Root\'s transition when it opens or closes. May be a Server Function. `details.reason` is `"activate"` for the Trigger. It is `"platform"` when the browser opened or closed the `<details>` itself. There is no `onOpenChange`, because every change is a request. Selects library mode. ' +
+              'Runs in the Root\'s transition when it opens or closes. May be a Server Function. `details.reason` is `"activate"` for the Trigger. It is `"platform"` when the browser opened or closed the `<details>` itself. Every change is a request. Selects library mode. ' +
               ACTION_WAITS,
           },
           {

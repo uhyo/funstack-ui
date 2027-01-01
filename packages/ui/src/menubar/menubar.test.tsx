@@ -33,6 +33,7 @@ import { Menu } from "../menu/index.js";
 import type { MenuOpenChangeDetails, MenuRootProps } from "../menu/index.js";
 import { Menubar } from "./index.js";
 import type { MenubarProps, MenubarState } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 interface BarProps {
   bar?: Partial<MenubarProps>;
@@ -350,7 +351,7 @@ describe("Menubar", () => {
       const editAction = vi.fn<(next: boolean, details: MenuOpenChangeDetails) => void>();
       render(
         <Bar
-          file={{ onOpenChange: fileFacts, openChangeAction: fileAction }}
+          file={{ openChangeAction: byKind(fileAction, fileFacts) }}
           edit={{ openChangeAction: editAction }}
         />,
       );
@@ -772,7 +773,7 @@ describe("Menubar", () => {
       const editAction = vi.fn<(next: boolean, details: MenuOpenChangeDetails) => void>();
       render(
         <Bar
-          file={{ onOpenChange: fileFacts, openChangeAction: fileAction }}
+          file={{ openChangeAction: byKind(fileAction, fileFacts) }}
           edit={{ openChangeAction: editAction }}
         />,
       );
@@ -855,7 +856,7 @@ describe("Menubar", () => {
       const editFacts = vi.fn();
       render(
         <Bar
-          edit={{ openChangeAction: editAction, onOpenChange: editFacts }}
+          edit={{ openChangeAction: byKind(editAction, editFacts) }}
           editContent={
             <>
               <suspender.Suspender value="edit" />
@@ -988,20 +989,20 @@ describe("Menubar", () => {
       const [edit, setEdit] = useState(false);
       return (
         <Bar
-          file={{ open: file, openChangeAction: setFile, onOpenChange: setFile }}
+          file={{ open: file, openChangeAction: setFile }}
           edit={{
             open: edit,
-            openChangeAction: (next) => {
+
+            openChangeAction: byKind((next) => {
               onEdit?.(next);
               setEdit(next);
-            },
-            onOpenChange: setEdit,
+            }, setEdit),
           }}
         />
       );
     }
 
-    it("a switch between controlled Roots with onOpenChange", async () => {
+    it("a switch between controlled Roots", async () => {
       const onEdit = vi.fn();
       render(<Controlled onEdit={onEdit} />);
       const user = setupUser();
@@ -1017,7 +1018,7 @@ describe("Menubar", () => {
 
     it("a controlled Root that keeps open={true} is re-shown after the switch's fact", async () => {
       silenceErrors();
-      render(<Bar file={{ open: true, onOpenChange: () => {} }} />);
+      render(<Bar file={{ open: true, openChangeAction: () => {} }} />);
       await flushTasks(2);
       expect(isOpen("file-popup")).toBe(true);
       el("new").focus();
@@ -1032,7 +1033,7 @@ describe("Menubar", () => {
   describe("focus leaving the bar", () => {
     it("hides a menu still shown with focus on its Trigger", async () => {
       const editFacts = vi.fn();
-      render(<Bar edit={{ onOpenChange: editFacts }} />);
+      render(<Bar edit={{ openChangeAction: byKind(undefined, editFacts) }} />);
       const user = setupUser();
       await openFile(user);
       fireEvent.pointerMove(el("edit"), { pointerType: "mouse" });
@@ -1050,7 +1051,7 @@ describe("Menubar", () => {
 
     it("a switch hides a menu still shown: the fact names the switch's event (B1, #270)", async () => {
       const editFacts = vi.fn<(next: boolean, details: MenuOpenChangeDetails) => void>();
-      render(<Bar edit={{ onOpenChange: editFacts }} />);
+      render(<Bar edit={{ openChangeAction: byKind(undefined, editFacts) }} />);
       const user = setupUser();
       await openFile(user);
       // Edit opens by a hover switch: focus stays on its Trigger, not in the menu.

@@ -137,8 +137,9 @@ export function MultiSelectPage() {
         listbox in the same way. A pick never closes it.
       </p>
       <p>
-        Escape, a click outside, leaving the Trigger and another popup are facts, which{" "}
-        <code>onOpenChange(false)</code> reports with <code>{'reason: "dismiss"'}</code>.
+        Escape, a click outside, leaving the Trigger and another popup are facts. The same action is
+        told when the listbox has closed, with <code>{'kind: "fact"'}</code> and{" "}
+        <code>{'reason: "dismiss"'}</code>.
       </p>
 
       <h4 id="prior-art">If you come from another library</h4>
@@ -187,7 +188,7 @@ export function MultiSelectPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the listbox without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a listbox that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -199,14 +200,8 @@ export function MultiSelectPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, MultiSelectOpenChangeDetails>",
             description:
-              'Called with `true` when the listbox is asked to open, and with `false` for the Trigger or Alt+ArrowUp. Runs in the Root\'s transition. Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). `details.reason` is `"activate"`, or `"platform"` for a listbox that a script opens with `showPopover()`, before or after hydration. ' +
+              `Asked before the listbox opens, and before the Trigger or Alt+ArrowUp closes it: \`details.kind\` is \`"request"\`. Runs in the Root's transition. Also told when a listbox has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). It is \`"dismiss"\` for Escape, a click outside, leaving the Trigger, another popup and a script that closes the listbox. It is \`"platform"\` for a listbox that a script opens with \`showPopover()\`, before or after hydration. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, MultiSelectOpenChangeDetails>",
-            description:
-              'Called with `false` when the listbox has closed without a request. `details.reason` is `"dismiss"` for Escape, a click outside, leaving the Trigger, another popup or a script. It is `"activate"` for your own button that closes it ([foreign invoker](/concepts/browser-owned-state#foreign-invoker)). Called synchronously and not awaited. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change).',
           },
           {
             name: "loop",
@@ -582,7 +577,7 @@ export function MultiSelectPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'Escape, a click outside, another popup and leaving the Trigger close the listbox at once. Each is a fact, which `onOpenChange` reports with `reason: "dismiss"`. A form reset is a change of the value with `reason: "platform"`.'
+          'Escape, a click outside, another popup and leaving the Trigger close the listbox at once. Each is a fact, which `openChangeAction(false)` is told, with `reason: "dismiss"`. A form reset is a change of the value with `reason: "platform"`.'
         }
       />
 

@@ -15,9 +15,9 @@ import type * as UI from "../index.js";
  * `*Props` type, a key named `action` or `…Action` is a transition action (every function member
  * of its type returns `unknown`, as `Action` / `ChangeAction` do; `UrgentChangeHandler` returns
  * `void` and fails), and the library's own `on*` keys are exactly the handlers of conventions 2.1
- * (#148): `Combobox.Root`'s `onInputValueChange`, `OTPField.Root`'s `onValueChange` (#171) and
- * the overlay Roots' `onOpenChange`, each typed `UrgentChangeHandler`, and
- * `EventLogProvider`'s `onEvent` (#288, conventions 16.1). DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
+ * (#148): `Combobox.Root`'s `onInputValueChange` and `OTPField.Root`'s `onValueChange` (#171), each
+ * typed `UrgentChangeHandler`, `EventLogProvider`'s `onEvent` (#288, conventions 16.1) and
+ * `ActionErrorProvider`'s `onError`. An overlay's `open` has no handler (conventions 2.1). DOM pass-through props (`onClick`, `onClose`, `formAction`, …) are
  * excluded when their type is React's. `Form.Root`'s `action` is React's form channel (a URL
  * string or `(formData) => unknown`): its function part returns `unknown` and passes, as it
  * should.
@@ -605,7 +605,7 @@ describe("action naming (conventions 10.1)", () => {
 
   it("the library's own `on*` props are the handlers of conventions 2.1 (#148)", () => {
     expectTypeOf<OwnHandlers>().toEqualTypeOf<
-      "onError" | "onEvent" | "onInputValueChange" | "onOpenChange" | "onValueChange"
+      "onError" | "onEvent" | "onInputValueChange" | "onValueChange"
     >();
     expectTypeOf<UI.ComboboxRootProps["onInputValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.ComboboxInputValueChangeDetails> | undefined
@@ -630,51 +630,7 @@ describe("action naming (conventions 10.1)", () => {
     expectTypeOf<UI.OTPFieldRootProps["onValueChange"]>().toEqualTypeOf<
       UI.UrgentChangeHandler<string, UI.OTPFieldValueChangeDetails> | undefined
     >();
-    // Exactly the overlay Roots, each with the details type of its `openChangeAction`.
-    type WithOpenChange = {
-      [K in keyof PublicProps]: "onOpenChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
-    }[keyof PublicProps];
-    expectTypeOf<WithOpenChange>().toEqualTypeOf<
-      | "AlertDialogRootProps"
-      | "ComboboxRootProps"
-      | "ComboboxRootBaseProps"
-      | "ComboboxRootSingleProps"
-      | "ComboboxRootMultipleProps"
-      | "DialogRootProps"
-      | "DrawerRootProps"
-      | "HoverCardRootProps"
-      | "MenuRootProps"
-      | "MultiSelectRootProps"
-      | "NavigationMenuItemProps"
-      | "PopoverRootProps"
-    >();
-    expectTypeOf<UI.PopoverRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.PopoverOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.MenuRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.MenuOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.ComboboxRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.ComboboxOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.DialogRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.DialogOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.AlertDialogRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.AlertDialogOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.DrawerRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.DrawerOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.HoverCardRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.HoverCardOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.MultiSelectRootProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.MultiSelectOpenChangeDetails> | undefined
-    >();
-    expectTypeOf<UI.NavigationMenuItemProps["onOpenChange"]>().toEqualTypeOf<
-      UI.UrgentChangeHandler<boolean, UI.NavigationMenuOpenChangeDetails> | undefined
-    >();
+    // An overlay's `open` has one callback, `openChangeAction` (conventions 2.1).
   });
 
   // #207 (conventions 2.4.1): `Details & Rejectable` on every action prop, never on a handler.

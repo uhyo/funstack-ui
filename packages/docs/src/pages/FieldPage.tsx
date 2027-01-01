@@ -593,9 +593,9 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
         <p>
           There are two exceptions, where the errors and the typed values stay. With{" "}
           <code>keepMounted</code>, the content stays mounted. In JS-free mode, which is a{" "}
-          <code>Dialog.Root</code> without <code>open</code>, <code>defaultOpen</code>,{" "}
-          <code>openChangeAction</code> and <code>onOpenChange</code>, it is always mounted too. To
-          leave JS-free mode, pass <code>{"defaultOpen={false}"}</code>.
+          <code>Dialog.Root</code> without <code>open</code>, <code>defaultOpen</code> and{" "}
+          <code>openChangeAction</code>, it is always mounted too. To leave JS-free mode, pass{" "}
+          <code>{"defaultOpen={false}"}</code>.
         </p>
       </Callout>
       <ul>

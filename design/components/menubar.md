@@ -24,7 +24,7 @@ that is `design/components/navigation-menu.md`.
 The design in one sentence: **`Menubar` is one element, a Toolbar-like container with
 `role="menubar"`, and a `Menu.Trigger` inside it becomes an item of the bar the way a
 `Menu.SubmenuTrigger` is an item of its parent menu.** The bar holds no open state. Each menu
-keeps its own `open` / `openChangeAction` / `onOpenChange`; the platform already shows one
+keeps its own `open` / `openChangeAction`; the platform already shows one
 `popover="auto"` at a time.
 
 ## Decisions at a glance
@@ -35,7 +35,7 @@ keeps its own `open` / `openChangeAction` / `onOpenChange`; the platform already
 | 2 | The Trigger in a bar | `Menu.Trigger` reads the bar's context (as it reads the Toolbar's today) and renders `role="menuitem"` on top of what it already renders (`popovertarget`, `aria-haspopup="menu"`, no `aria-expanded`): exactly the attributes of a `Menu.SubmenuTrigger`. A disabled one is `aria-disabled` and stays focusable. |
 | 3 | Roving focus | The bar is one Tab stop. The Toolbar's engine (`internal/use-roving-focus.ts`) runs on the bar: items are found in the DOM, `tabindex` is DOM-written, ArrowLeft / ArrowRight / Home / End move between Triggers (mirrored in RTL), the last focused Trigger stays the Tab stop. Popup content is already outside the engine's sequence. |
 | 4 | Open state | None on the bar. Every `Menu.Root` is its own state owner, controlled or not, as outside a bar. "A menu of the bar is open" is read from the menus, never stored. |
-| 5 | Switching menus | One procedure for every switch: **focus the target Trigger, close the other menus of the bar at once (a dismissal), request the target's open.** The old menu's close is a fact (`onOpenChange(false, "dismiss")`); the new menu's open is a request (`openChangeAction(true, "activate")`, a transition, `data-pending` on its Trigger while its items load). |
+| 5 | Switching menus | One procedure for every switch: **focus the target Trigger, close the other menus of the bar at once (a dismissal), request the target's open.** The old menu's close is a fact (the fact, `false`, `"dismiss"`); the new menu's open is a request (`openChangeAction(true, "activate")`, a transition, `data-pending` on its Trigger while its items load). |
 | 6 | What switches | From inside a menu: ArrowRight on an item that is not a SubmenuTrigger (any depth) goes to the next menu, ArrowLeft in a top-level menu to the previous one, both with the first item focused. On the bar while a menu is open: ArrowLeft / ArrowRight / Home / End, and the pointer moving onto another Trigger, open that menu with focus left on its Trigger. |
 | 7 | Hover | Hover does nothing while every menu of the bar is closed: a click (or the keyboard) opens the first menu. No delay on a hover switch. |
 | 8 | Closing | Everything Menu already has. One addition: when focus leaves the bar (the bar element contains its popups), a menu still shown is hidden at once, as Menu's Tab rule. |
@@ -125,7 +125,7 @@ the bar**. A submenu Root is not; the bar's context ends at each `Menu.Popup`. A
 
 | State | Owner | Notes |
 | --- | --- | --- |
-| each menu's `open` | its `Menu.Root` | Unchanged: requests through `openChangeAction`, facts through `onOpenChange` (menu.md 2.4). |
+| each menu's `open` | its `Menu.Root` | Unchanged: `openChangeAction`, asked for requests and told facts (menu.md 2.4). |
 | which Trigger is the Tab stop | the bar's engine | Urgent library state outside React, DOM-written (`design/components/toggle-group.md` 6). |
 | "the bar is in menu mode" | nobody, but for one held case | Derived when needed: some menu of the bar has an open intended (`intended()`), shown or still pending. The one thing the bar holds itself, in a ref: menu mode **held on a disabled Trigger** (2.2 step 3), which no menu can vouch for. |
 | one menu at a time | the browser | Sibling `popover="auto"` elements: showing one hides the other. |
@@ -160,8 +160,8 @@ event)`:
 
 Consequences:
 
-- The old menu's close is a **fact** on its Root: `onOpenChange(false, { reason: "dismiss" })`.
-  A controlled Root needs one of the two callbacks, as every controlled menu does.
+- The old menu's close is a **fact** on its Root: `openChangeAction(false, { kind: "fact", reason: "dismiss" })`.
+  A controlled Root needs `openChangeAction`, as every controlled menu does.
 - The new menu's open is a **request** on its Root: a transition, awaited, `data-open` and
   `data-pending` on its Trigger until its items have rendered. Items that suspend hold the open;
   meanwhile no menu is shown and focus is on the pending Trigger.
@@ -204,11 +204,11 @@ target. The options not taken are in
 
 Menu's table (menu.md 2.4) applies to each Root. The bar adds these causes:
 
-| Cause | Channel | `next` | `reason` | `details.event` |
+| Cause | `details.kind` | `next` | `reason` | `details.event` |
 | --- | --- | --- | --- | --- |
-| A switch opens this menu | `openChangeAction` | `true` | `"activate"` | the `keydown` or `pointermove` |
-| A switch closes this menu while it is shown; focus left the bar | **`onOpenChange`** | `false` | `"dismiss"` | the `keydown` or `pointermove` of the switch; the `focusout` when focus left the bar, or when the menu hid itself first because focus left it (its own Tab rule, menu.md 2.2) |
-| A switch supersedes this menu's pending open | `openChangeAction` | `false` | `"dismiss"` | the `keydown` or `pointermove` |
+| A switch opens this menu | `"request"` | `true` | `"activate"` | the `keydown` or `pointermove` |
+| A switch closes this menu while it is shown; focus left the bar | **`"fact"`** | `false` | `"dismiss"` | the `keydown` or `pointermove` of the switch; the `focusout` when focus left the bar, or when the menu hid itself first because focus left it (its own Tab rule, menu.md 2.2) |
+| A switch supersedes this menu's pending open | `"request"` | `false` | `"dismiss"` | the `keydown` or `pointermove` |
 
 ---
 
@@ -347,7 +347,7 @@ Everything is Menu's (menu.md 12), per Root. What a bar makes visible:
 
 1. **Keyboard switch, items load.** Focus on "Save" in File. ArrowRight → `switchTo(Edit,
    "first")`: Edit's Trigger is focused; File's popup sees focus leave and hides
-   (`onOpenChange(false, "dismiss")` on File's Root); Edit's Root dispatches `true`: Trigger
+   (the fact (`false`, `"dismiss"`) on File's Root); Edit's Root dispatches `true`: Trigger
    `data-open`, `data-pending`. `<EditItems>` suspends: the open is held, the bar shows no menu.
    Data arrives → commit → `showPopover({ source: trigger })`, first item focused.
 2. **ArrowRight again before it arrives.** Focus is on Edit's Trigger and Edit is intended open:

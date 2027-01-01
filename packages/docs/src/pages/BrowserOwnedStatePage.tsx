@@ -93,7 +93,11 @@ export function BrowserOwnedStatePage() {
       </p>
       <p>
         An action that does work for every <code>false</code> also runs after Escape. If it should
-        not, check <code>details.reason</code>, which is <code>{'"dismiss"'}</code> then.
+        not, check{" "}
+        <a href="#request-or-fact">
+          <code>details.kind</code>
+        </a>
+        .
       </p>
       <h4>Refusing a close</h4>
       <p>
@@ -110,21 +114,35 @@ export function BrowserOwnedStatePage() {
         Do not use this to ask a question such as "Discard changes?". An action must not wait for an
         answer. Ask inside the overlay.
       </p>
-      <h4 id="on-open-change">
-        <code>onOpenChange</code>
-      </h4>
+      <OldAnchors ids={["on-open-change"]} />
+      <h4 id="request-or-fact">Request or fact?</h4>
       <p>
-        Overlays also have <code>onOpenChange</code>. Next to an <code>openChangeAction</code>, it
-        hears only the dismissals, and the action hears only the requests. Use both if they need
-        different code.
+        <code>details.kind</code> says which one a call is: <code>{'"request"'}</code> if the
+        overlay waits for your action, and <code>{'"fact"'}</code> if it has closed already. Check
+        it if your code must run only for one of them:
+      </p>
+      <CodeBlock>{`<Popover.Root
+  defaultOpen={false}
+  openChangeAction={async (open, { kind }) => {
+    if (open) return;
+    if (kind === "request") await saveDraft(); // the Close button waits for this
+    else showUndo(); // Escape or a click outside
+  }}
+>`}</CodeBlock>
+      <p>
+        If the user presses Escape while your action runs for a part's close, the overlay closes at
+        once. Your action is not called again, because it is already at work on this close. Only if
+        it fails, it is then told the dismissal, as a fact.
       </p>
       <p>
-        In a controlled overlay, <code>onOpenChange</code> alone hears everything, and a part's
-        close does not wait for it.
+        If the user presses Escape while your action still runs for the open, the overlay closes at
+        once too, and your action is told when it has settled. Do not await long work in it after
+        the overlay is open, because everything that you do for a dismissal then comes late. Start
+        that work separately.
       </p>
       <p>
-        Do not call <code>flushSync</code> in it, because it can run while React commits. An error
-        in it goes to <code>reportError</code>.
+        Do not call <code>flushSync</code> for a fact, because the call can come while React
+        commits.
       </p>
       <h4 id="open-in-the-url">
         <code>open</code> in the URL

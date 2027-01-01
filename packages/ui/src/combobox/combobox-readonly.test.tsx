@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { deferred, flushTasks, setupUser } from "../__tests__/helpers.js";
 import { Field } from "../field/index.js";
 import { Combobox } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 import type { ComboboxRootMultipleProps, ComboboxRootSingleProps } from "./index.js";
 
 type Fn = (next: unknown, details: { reason: string }) => unknown;
@@ -284,9 +285,9 @@ describe("Combobox readOnly (conventions 3.6.1)", () => {
   // browser row in combobox.browser.test.tsx covers it.
   it("a popup a controlled parent keeps open: Alt+ArrowUp requests the close again; Escape is not consumed", async () => {
     const openAction = vi.fn<Fn>();
-    const onOpenChange = vi.fn<Fn>();
+    const fact = vi.fn<Fn>();
     await act(async () => {
-      render(<Single readOnly open openChangeAction={openAction} onOpenChange={onOpenChange} />);
+      render(<Single readOnly open openChangeAction={byKind(openAction, fact)} />);
     });
     await flushTasks(2);
     // Mounted read-only and open: one close request already, which the parent refused.

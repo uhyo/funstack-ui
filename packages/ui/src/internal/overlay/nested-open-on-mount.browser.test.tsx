@@ -21,13 +21,14 @@ import { Menu } from "../../menu/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string }) => void;
+type OpenChange = (open: boolean, details: { reason: string }) => void;
 
 interface InnerProps {
   /** `defaultOpen` (uncontrolled) or `open` (controlled). */
   readonly open: { defaultOpen: true } | { open: boolean };
-  readonly onOpenChange: OnOpenChange;
+  readonly onFact: OpenChange;
 }
 
 interface InnerCase {
@@ -77,8 +78,8 @@ function watchInnerToggles(): { readonly count: () => number } {
 const INNER: readonly InnerCase[] = [
   {
     name: "Combobox",
-    render: ({ open, onOpenChange }) => (
-      <Combobox.Root {...open} onOpenChange={onOpenChange}>
+    render: ({ open, onFact }) => (
+      <Combobox.Root {...open} openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Command</Combobox.Label>
         <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner-popup">
@@ -93,8 +94,8 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "MultiSelect",
-    render: ({ open, onOpenChange }) => (
-      <MultiSelect.Root {...open} onOpenChange={onOpenChange}>
+    render: ({ open, onFact }) => (
+      <MultiSelect.Root {...open} openChangeAction={byKind(undefined, onFact)}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
         <MultiSelect.Trigger data-testid="inner-trigger">
           <MultiSelect.Value placeholder="Choose" />
@@ -111,8 +112,8 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "Menu",
-    render: ({ open, onOpenChange }) => (
-      <Menu.Root {...open} onOpenChange={onOpenChange}>
+    render: ({ open, onFact }) => (
+      <Menu.Root {...open} openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner-popup">
           <Menu.Item>Rename</Menu.Item>
@@ -124,8 +125,8 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "Popover",
-    render: ({ open, onOpenChange }) => (
-      <Popover.Root {...open} onOpenChange={onOpenChange}>
+    render: ({ open, onFact }) => (
+      <Popover.Root {...open} openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="inner-popup">
           <Popover.Title>Filters</Popover.Title>
@@ -137,10 +138,10 @@ const INNER: readonly InnerCase[] = [
   },
   {
     name: "NavigationMenu.Item",
-    render: ({ open, onOpenChange }) => (
+    render: ({ open, onFact }) => (
       <NavigationMenu.Root aria-label="Main">
         <NavigationMenu.List>
-          <NavigationMenu.Item {...open} onOpenChange={onOpenChange}>
+          <NavigationMenu.Item {...open} openChangeAction={byKind(undefined, onFact)}>
             <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup data-testid="inner-popup">
               <NavigationMenu.Link href="#a">Analytics</NavigationMenu.Link>
@@ -156,8 +157,8 @@ const INNER: readonly InnerCase[] = [
     // (`supportsPopoverHint` false, Safari 27.0) it is `manual`, which nothing hides: the row
     // asserts the same outcome there and does not discriminate.
     name: "HoverCard (experimental_hint)",
-    render: ({ open, onOpenChange }) => (
-      <HoverCard.Root {...open} onOpenChange={onOpenChange}>
+    render: ({ open, onFact }) => (
+      <HoverCard.Root {...open} openChangeAction={byKind(undefined, onFact)}>
         <HoverCard.Trigger data-testid="inner-trigger" href="#profile">
           Profile
         </HoverCard.Trigger>
@@ -189,7 +190,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "modal Dialog",
     render: ({ open, children }) => (
-      <Dialog.Root {...open} onOpenChange={noop}>
+      <Dialog.Root {...open} openChangeAction={byKind(undefined, noop)}>
         <Dialog.Trigger data-testid="outer-trigger">Open</Dialog.Trigger>
         <Dialog.Popup data-testid="outer-popup">
           <Dialog.Title>Palette</Dialog.Title>
@@ -202,7 +203,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "AlertDialog",
     render: ({ open, children }) => (
-      <AlertDialog.Root {...open} onOpenChange={noop}>
+      <AlertDialog.Root {...open} openChangeAction={byKind(undefined, noop)}>
         <AlertDialog.Trigger data-testid="outer-trigger">Open</AlertDialog.Trigger>
         <AlertDialog.Popup data-testid="outer-popup">
           <AlertDialog.Title>Confirm</AlertDialog.Title>
@@ -216,7 +217,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "Drawer",
     render: ({ open, children }) => (
-      <Drawer.Root {...open} onOpenChange={noop}>
+      <Drawer.Root {...open} openChangeAction={byKind(undefined, noop)}>
         <Drawer.Trigger data-testid="outer-trigger">Open</Drawer.Trigger>
         <Drawer.Popup data-testid="outer-popup">
           <Drawer.Title>Filters</Drawer.Title>
@@ -229,7 +230,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "non-modal Dialog",
     render: ({ open, children }) => (
-      <Dialog.Root {...open} modal={false} onOpenChange={noop}>
+      <Dialog.Root {...open} modal={false} openChangeAction={byKind(undefined, noop)}>
         <Dialog.Trigger data-testid="outer-trigger">Open</Dialog.Trigger>
         <Dialog.Popup data-testid="outer-popup">
           <Dialog.Title>Palette</Dialog.Title>
@@ -242,7 +243,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "Popover",
     render: ({ open, children }) => (
-      <Popover.Root {...open} onOpenChange={noop}>
+      <Popover.Root {...open} openChangeAction={byKind(undefined, noop)}>
         <Popover.Trigger data-testid="outer-trigger">Open</Popover.Trigger>
         <Popover.Popup data-testid="outer-popup">
           <Popover.Title>Outer</Popover.Title>
@@ -262,7 +263,7 @@ const CONTAINERS: readonly ContainerCase[] = [
 async function expectBothOpen(
   container: ContainerCase,
   inner: InnerCase,
-  onOpenChange: ReturnType<typeof vi.fn>,
+  onFact: ReturnType<typeof vi.fn>,
   toggles: { readonly count: () => number },
 ): Promise<void> {
   await settle(() => {
@@ -271,7 +272,7 @@ async function expectBothOpen(
     expect(toggles.count()).toBeGreaterThan(0);
   });
   await flushFor(0);
-  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(onFact).not.toHaveBeenCalled();
   expect(container.shown()).toBe(true);
   expect(inner.shown()).toBe(true);
   // Shown after its container, so above it in the top layer: the point at its centre hits it
@@ -288,42 +289,42 @@ for (const container of CONTAINERS) {
       describe(inner.name, () => {
         it("opened by the container's Trigger: the nested defaultOpen popup is shown, no dismissal", async () => {
           const toggles = watchInnerToggles();
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           render(
             container.render({
               open: {},
-              children: inner.render({ open: { defaultOpen: true }, onOpenChange }),
+              children: inner.render({ open: { defaultOpen: true }, onFact }),
             }),
           );
           await act(async () => {
             screen.getByTestId("outer-trigger").click();
           });
-          await expectBothOpen(container, inner, onOpenChange, toggles);
+          await expectBothOpen(container, inner, onFact, toggles);
         });
 
         it("both defaultOpen (one commit)", async () => {
           const toggles = watchInnerToggles();
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           render(
             container.render({
               open: { defaultOpen: true },
-              children: inner.render({ open: { defaultOpen: true }, onOpenChange }),
+              children: inner.render({ open: { defaultOpen: true }, onFact }),
             }),
           );
-          await expectBothOpen(container, inner, onOpenChange, toggles);
+          await expectBothOpen(container, inner, onFact, toggles);
         });
 
         it("both controlled, opened by one update", async () => {
           const toggles = watchInnerToggles();
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           const both = (open: boolean) =>
             container.render({
               open: { open },
-              children: inner.render({ open: { open }, onOpenChange }),
+              children: inner.render({ open: { open }, onFact }),
             });
           const { rerender } = render(both(false));
           rerender(both(true));
-          await expectBothOpen(container, inner, onOpenChange, toggles);
+          await expectBothOpen(container, inner, onFact, toggles);
         });
       });
     }
@@ -331,10 +332,10 @@ for (const container of CONTAINERS) {
 }
 
 /** A Popover for the rows below: controlled when `open` is given, else `defaultOpen`. */
-function InnerPopover({ open, onOpenChange }: { open?: boolean; onOpenChange: OnOpenChange }) {
+function InnerPopover({ open, onFact }: { open?: boolean; onFact: OpenChange }) {
   const state = open === undefined ? { defaultOpen: true } : { open };
   return (
-    <Popover.Root {...state} onOpenChange={onOpenChange}>
+    <Popover.Root {...state} openChangeAction={byKind(undefined, onFact)}>
       <Popover.Trigger data-testid="inner-trigger">Filters</Popover.Trigger>
       <Popover.Popup data-testid="inner-popup">
         <Popover.Title>Filters</Popover.Title>
@@ -349,16 +350,16 @@ const dialogShown = () => (outer() as HTMLDialogElement).matches(":modal");
 describe("nested popups: the gate's edges (#247 review)", () => {
   it("StrictMode: a Dialog and a Combobox, both defaultOpen, are both shown with no dismissal", async () => {
     const toggles = watchInnerToggles();
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     render(
       <StrictMode>
         {CONTAINERS[0]!.render({
           open: { defaultOpen: true },
-          children: INNER[0]!.render({ open: { defaultOpen: true }, onOpenChange }),
+          children: INNER[0]!.render({ open: { defaultOpen: true }, onFact }),
         })}
       </StrictMode>,
     );
-    await expectBothOpen(CONTAINERS[0]!, INNER[0]!, onOpenChange, toggles);
+    await expectBothOpen(CONTAINERS[0]!, INNER[0]!, onFact, toggles);
   });
 
   for (const containerIndex of [0, 4]) {
@@ -379,7 +380,7 @@ describe("nested popups: the gate's edges (#247 review)", () => {
       }
       resolve("a");
       const toggles = watchInnerToggles();
-      const onOpenChange = vi.fn<OnOpenChange>();
+      const onFact = vi.fn<OpenChange>();
       function Harness({ suspend, inner }: { suspend: string; inner: boolean }) {
         return (
           <Suspense fallback={<p data-testid="fallback">Loading</p>}>
@@ -388,7 +389,7 @@ describe("nested popups: the gate's edges (#247 review)", () => {
               children: (
                 <>
                   <Suspender value={suspend} />
-                  <InnerPopover open={inner} onOpenChange={onOpenChange} />
+                  <InnerPopover open={inner} onFact={onFact} />
                 </>
               ),
             })}
@@ -410,20 +411,20 @@ describe("nested popups: the gate's edges (#247 review)", () => {
       await expectBothOpen(
         container,
         { name: "Popover", render: () => null, shown: innerOpen },
-        onOpenChange,
+        onFact,
         toggles,
       );
     });
   }
 
   it("a keepMounted Dialog reopened with a nested popup still open: shown again, no dismissal (S2)", async () => {
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     function Harness({ open }: { open: boolean }) {
       return (
-        <Dialog.Root open={open} onOpenChange={noop}>
+        <Dialog.Root open={open} openChangeAction={noop}>
           <Dialog.Popup data-testid="outer-popup" keepMounted>
             <Dialog.Title>Palette</Dialog.Title>
-            <InnerPopover onOpenChange={onOpenChange} />
+            <InnerPopover onFact={onFact} />
           </Dialog.Popup>
         </Dialog.Root>
       );
@@ -446,7 +447,7 @@ describe("nested popups: the gate's edges (#247 review)", () => {
       expect(toggles.count()).toBeGreaterThan(0);
     });
     await flushFor(0);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
     expect(innerOpen()).toBe(true);
     // Above the dialog: the point at its centre hits it.
     const rect = innerPopup().getBoundingClientRect();
@@ -458,15 +459,15 @@ describe("nested popups: the gate's edges (#247 review)", () => {
     // A script hides the container (a fact its parent refuses: it is shown again in the task of
     // its `toggle`). In the same task the nested Popover is opened, which queues (the container
     // is hidden), then closed again before the container is shown.
-    const onOpenChange = vi.fn<OnOpenChange>();
-    const onOuterOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
+    const onOuterOpenChange = vi.fn<OpenChange>();
     function Harness({ inner }: { inner: boolean }) {
       return (
-        <Popover.Root open onOpenChange={onOuterOpenChange}>
+        <Popover.Root open openChangeAction={onOuterOpenChange}>
           <Popover.Trigger>Outer</Popover.Trigger>
           <Popover.Popup data-testid="outer-popup">
             <Popover.Title>Outer</Popover.Title>
-            <InnerPopover open={inner} onOpenChange={onOpenChange} />
+            <InnerPopover open={inner} onFact={onFact} />
           </Popover.Popup>
         </Popover.Root>
       );
@@ -493,12 +494,12 @@ describe("nested popups: the gate's edges (#247 review)", () => {
     expect(innerEvents).toBe(0);
     expect(innerPopup().matches(":popover-open")).toBe(false);
     expect(innerTrigger()).not.toHaveAttribute("data-open");
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 
   it("a Menu open on mount takes focus from the Dialog's initialFocus (N1)", async () => {
     render(
-      <Dialog.Root defaultOpen onOpenChange={noop}>
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, noop)}>
         <Dialog.Popup data-testid="outer-popup" initialFocus="#palette-name">
           <Dialog.Title>Palette</Dialog.Title>
           <input id="palette-name" aria-label="Name" />
@@ -521,7 +522,7 @@ describe("nested popups: the gate's edges (#247 review)", () => {
 
   it("a Menu open on mount takes focus from AlertDialog's default Cancel (N1)", async () => {
     render(
-      <AlertDialog.Root defaultOpen onOpenChange={noop}>
+      <AlertDialog.Root defaultOpen openChangeAction={byKind(undefined, noop)}>
         <AlertDialog.Popup data-testid="outer-popup">
           <AlertDialog.Title>Confirm</AlertDialog.Title>
           <Menu.Root defaultOpen>

@@ -23,6 +23,7 @@ import { Popover } from "../popover/index.js";
 import { createToastManager, Toast } from "../toast/index.js";
 import type { ToastViewportState } from "../toast/index.js";
 import { Dialog } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const byId = (id: string) => screen.getByTestId(id);
 const shown = (id: string) => {
@@ -81,8 +82,8 @@ function useTimerDialog() {
   const dialog = (modal: boolean, content: ReactNode = null) => (
     <Dialog.Root
       open={open}
-      openChangeAction={(next) => setOpen(next)}
-      onOpenChange={setOpen}
+
+      openChangeAction={byKind((next) => setOpen(next), setOpen)}
       modal={modal}
     >
       <Dialog.Popup data-testid="dialog" aria-label="Notice">
@@ -107,14 +108,14 @@ async function openFromTimer(): Promise<void> {
 /** H1, H2: the popover parts a Dialog opened from outside hides. */
 const parts: readonly {
   readonly name: string;
-  readonly render: (onOpenChange: Handler) => ReactNode;
+  readonly render: (onFact: Handler) => ReactNode;
   /** Opens the part with real input (`null`: open at mount). */
   readonly open: (() => Promise<void>) | null;
 }[] = [
   {
     name: "Popover",
-    render: (onOpenChange) => (
-      <Popover.Root onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Popover.Root openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="popup" aria-label="Filters">
           filters
@@ -125,8 +126,8 @@ const parts: readonly {
   },
   {
     name: "Menu",
-    render: (onOpenChange) => (
-      <Menu.Root onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Menu.Root openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="popup">
           <Menu.Item>Rename</Menu.Item>
@@ -137,8 +138,8 @@ const parts: readonly {
   },
   {
     name: "Combobox",
-    render: (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Country</Combobox.Label>
         <Combobox.Input data-testid="trigger" />
         <Combobox.Popup data-testid="popup">
@@ -152,10 +153,10 @@ const parts: readonly {
   },
   {
     name: "NavigationMenu panel",
-    render: (onOpenChange) => (
+    render: (onFact) => (
       <NavigationMenu.Root aria-label="Main">
         <NavigationMenu.List>
-          <NavigationMenu.Item onOpenChange={onOpenChange}>
+          <NavigationMenu.Item openChangeAction={byKind(undefined, onFact)}>
             <NavigationMenu.Trigger data-testid="trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup data-testid="popup">
               <NavigationMenu.Link href="#a">Analytics</NavigationMenu.Link>
@@ -247,7 +248,7 @@ describe("what is around the dialog stays (H4, H5, H6)", () => {
     it(`H4: a ${modal ? "modal" : "non-modal"} Dialog in a Popover's content, opened by its Trigger there: the Popover stays shown, told nothing`, async () => {
       const { told, handler } = tellLog();
       render(
-        <Popover.Root onOpenChange={handler("Popover")}>
+        <Popover.Root openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="Filters">
             <Dialog.Root defaultOpen={false} modal={modal}>
@@ -274,10 +275,10 @@ describe("what is around the dialog stays (H4, H5, H6)", () => {
   it("H5: a Dialog in Popover B, nested in A by its source only: neither is hidden or told", async () => {
     const { told, handler } = tellLog();
     render(
-      <Popover.Root onOpenChange={handler("A")}>
+      <Popover.Root openChangeAction={byKind(undefined, handler("A"))}>
         <Popover.Trigger data-testid="a-trigger">Tools</Popover.Trigger>
         <Popover.Popup data-testid="a" aria-label="Tools">
-          <Popover.Root onOpenChange={handler("B")}>
+          <Popover.Root openChangeAction={byKind(undefined, handler("B"))}>
             <Popover.Trigger data-testid="b-trigger">More</Popover.Trigger>
             {/* B's Popup outside A's popup element: the platform nests it by its `source`. */}
             {createPortal(
@@ -316,10 +317,10 @@ describe("what is around the dialog stays (H4, H5, H6)", () => {
       const timer = useTimerDialog();
       openDialogLater = timer.open;
       return (
-        <Popover.Root onOpenChange={handler("Popover")}>
+        <Popover.Root openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="Filters">
-            <Combobox.Root defaultOpen onOpenChange={handler("Combobox")}>
+            <Combobox.Root defaultOpen openChangeAction={byKind(undefined, handler("Combobox"))}>
               <Combobox.Label>Country</Combobox.Label>
               <Combobox.Input data-testid="input" />
               <Combobox.Popup data-testid="listbox">
@@ -356,11 +357,11 @@ it("H7: a Menu with an open submenu, a Dialog opened from outside: the submenu t
     openDialogLater = timer.open;
     return (
       <>
-        <Menu.Root defaultOpen onOpenChange={handler("Menu")}>
+        <Menu.Root defaultOpen openChangeAction={byKind(undefined, handler("Menu"))}>
           <Menu.Trigger data-testid="trigger">Actions</Menu.Trigger>
           <Menu.Popup data-testid="menu">
             <Menu.Item>Rename</Menu.Item>
-            <Menu.Root defaultOpen onOpenChange={handler("submenu")}>
+            <Menu.Root defaultOpen openChangeAction={byKind(undefined, handler("submenu"))}>
               <Menu.SubmenuTrigger>Move to</Menu.SubmenuTrigger>
               <Menu.Popup data-testid="sub">
                 <Menu.Item>Inbox</Menu.Item>
@@ -395,11 +396,11 @@ describe("what the library does not hide (H8, H9, H11)", () => {
       const timer = useTimerDialog();
       openDialogLater = timer.open;
       return (
-        <Popover.Root onOpenChange={handler("outer")}>
+        <Popover.Root openChangeAction={byKind(undefined, handler("outer"))}>
           <Popover.Trigger data-testid="outer-trigger">Workspace</Popover.Trigger>
           <Popover.Popup data-testid="outer" aria-label="Workspace">
             <div popover="auto" data-testid="consumer">
-              <Popover.Root onOpenChange={handler("inner")}>
+              <Popover.Root openChangeAction={byKind(undefined, handler("inner"))}>
                 <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
                 <Popover.Popup data-testid="popup" aria-label="Filters">
                   filters
@@ -444,7 +445,7 @@ describe("what the library does not hide (H8, H9, H11)", () => {
     const { told, handler } = tellLog();
     render(
       <>
-        <Popover.Root onOpenChange={handler("Popover")}>
+        <Popover.Root openChangeAction={byKind(undefined, handler("Popover"))}>
           <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="popup" aria-label="Filters">
             filters
@@ -483,7 +484,7 @@ describe("what the library does not hide (H8, H9, H11)", () => {
       openDialogLater = timer.open;
       return (
         <>
-          <HoverCard.Root defaultOpen onOpenChange={handler("HoverCard")}>
+          <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, handler("HoverCard"))}>
             <HoverCard.Trigger data-testid="card-trigger" href="#profile">
               Profile
             </HoverCard.Trigger>
@@ -569,7 +570,7 @@ describe("the other library dialogs (H1 for AlertDialog and Drawer)", () => {
     {
       name: "AlertDialog",
       render: (open, setOpen) => (
-        <AlertDialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+        <AlertDialog.Root open={open} openChangeAction={setOpen}>
           <AlertDialog.Popup data-testid="dialog">
             <AlertDialog.Title>Discard?</AlertDialog.Title>
             <AlertDialog.Description>The draft is lost.</AlertDialog.Description>
@@ -581,7 +582,7 @@ describe("the other library dialogs (H1 for AlertDialog and Drawer)", () => {
     {
       name: "Drawer",
       render: (open, setOpen) => (
-        <Drawer.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+        <Drawer.Root open={open} openChangeAction={setOpen}>
           <Drawer.Popup data-testid="dialog">
             <Drawer.Title>Filters</Drawer.Title>
             <Drawer.Close data-testid="dialog-close">Done</Drawer.Close>
@@ -598,7 +599,7 @@ describe("the other library dialogs (H1 for AlertDialog and Drawer)", () => {
         openDialogLater = () => setTimeout(() => setOpen(true), 0);
         return (
           <>
-            <Popover.Root onOpenChange={handler("Popover")}>
+            <Popover.Root openChangeAction={byKind(undefined, handler("Popover"))}>
               <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Filters">
                 filters
@@ -630,7 +631,7 @@ it("a HoverCard with experimental_hint open, a Dialog opened: hidden and told fi
     openDialogLater = timer.open;
     return (
       <>
-        <HoverCard.Root defaultOpen onOpenChange={handler("HoverCard")}>
+        <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, handler("HoverCard"))}>
           <HoverCard.Trigger data-testid="trigger" href="#profile">
             Profile
           </HoverCard.Trigger>
@@ -679,7 +680,7 @@ function ShadowHost({ children }: { readonly children: ReactNode }) {
 it("a Dialog rendered into a shadow root inside a Popover's content, opened: the Popover is around it (flat tree), stays shown, told nothing", async () => {
   const { told, handler } = tellLog();
   render(
-    <Popover.Root onOpenChange={handler("Popover")}>
+    <Popover.Root openChangeAction={byKind(undefined, handler("Popover"))}>
       <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
       <Popover.Popup data-testid="popup" aria-label="Filters">
         <Dialog.Root defaultOpen={false}>

@@ -16,6 +16,7 @@ import { flushTasks, setupUser } from "../__tests__/helpers.js";
 import { Harness, openThroughTrigger, popup } from "../__tests__/dialog-harness.js";
 import type { ActionFn } from "../__tests__/dialog-harness.js";
 import { Dialog } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 /** A real-looking Escape `keydown` (bubbles, cancelable, composed) dispatched at `target`. */
 function escape(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
@@ -36,16 +37,20 @@ function escape(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
 function NonModal({
   name,
   defaultOpen = false,
-  onOpenChange,
+  onFact,
   children,
 }: {
   name: string;
   defaultOpen?: boolean;
-  onOpenChange?: ActionFn;
+  onFact?: ActionFn;
   children?: ReactNode;
 }) {
   return (
-    <Dialog.Root defaultOpen={defaultOpen} modal={false} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      defaultOpen={defaultOpen}
+      modal={false}
+      openChangeAction={byKind(undefined, onFact)}
+    >
       <Dialog.Trigger data-testid={`${name}-trigger`}>Open {name}</Dialog.Trigger>
       <Dialog.Popup data-testid={`${name}-popup`} aria-label={name}>
         <button type="button" data-testid={`${name}-inside`}>
@@ -186,9 +191,9 @@ describe("non-modal Dialog Escape (#177)", () => {
   ] as const)(
     "an Escape of an IME composition (%s) keeps the dialog open and adds no window listener",
     async (_, init) => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       render(
-        <NonModal name="a" defaultOpen onOpenChange={onOpenChange}>
+        <NonModal name="a" defaultOpen onFact={onFact}>
           <input data-testid="a-text" />
         </NonModal>,
       );
@@ -200,7 +205,7 @@ describe("non-modal Dialog Escape (#177)", () => {
       await flushTasks(2);
       expect(win.added()).toBe(0);
       expect(dialog.open).toBe(true);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       // The Escape after the composition closes it.
       expect(escape(screen.getByTestId("a-text")).defaultPrevented).toBe(true);
       expect(dialog.open).toBe(false);

@@ -65,6 +65,7 @@ import {
   unrelatedUpdateRows,
 } from "../__tests__/browser-helpers.js";
 import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type ActionFn = (next: boolean, details: PopoverOpenChangeDetails) => unknown;
 
@@ -91,7 +92,7 @@ function Library({
   after,
 }: {
   action?: ActionFn;
-  /** The Root's `onOpenChange` (facts). */
+  /** What `openChangeAction` is told (facts). */
   fact?: ActionFn;
   popup?: Partial<PopoverPopupProps>;
   children?: ReactNode;
@@ -107,7 +108,7 @@ function Library({
         Outside
       </button>
       {before}
-      <Popover.Root defaultOpen={false} openChangeAction={action} onOpenChange={fact}>
+      <Popover.Root defaultOpen={false} openChangeAction={byKind(action, fact)}>
         <Popover.Trigger data-testid="trigger" style={{ width: 100, height: 30 }}>
           Filters
         </Popover.Trigger>
@@ -612,7 +613,7 @@ describe("Popover (browser)", () => {
         const fact = vi.fn<ActionFn>();
         render(
           <div style={{ padding: "40px 160px" }}>
-            <Popover.Root open openChangeAction={() => {}} onOpenChange={fact}>
+            <Popover.Root open openChangeAction={byKind(() => {}, fact)}>
               <Popover.Trigger data-testid="trigger" style={{ width: 100, height: 30 }}>
                 Filters
               </Popover.Trigger>
@@ -647,7 +648,7 @@ describe("Popover (browser)", () => {
       const fact = vi.fn<ActionFn>();
       render(
         <div style={{ padding: "40px 160px" }}>
-          <Popover.Root open openChangeAction={() => {}} onOpenChange={fact}>
+          <Popover.Root open openChangeAction={byKind(() => {}, fact)}>
             <Popover.Trigger data-testid="trigger" style={{ width: 100, height: 30 }}>
               Filters
             </Popover.Trigger>
@@ -781,7 +782,7 @@ describe("Popover (browser)", () => {
     }) {
       return (
         <Library action={action} fact={fact}>
-          <Popover.Root defaultOpen={false} openChangeAction={innerAction} onOpenChange={innerFact}>
+          <Popover.Root defaultOpen={false} openChangeAction={byKind(innerAction, innerFact)}>
             <Popover.Trigger data-testid="inner-trigger">Permissions</Popover.Trigger>
             <Popover.Popup
               data-testid="inner"
@@ -957,7 +958,7 @@ describe("Popover (browser)", () => {
       function Urgent() {
         const [open, setOpen] = useState(true);
         return (
-          <Popover.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+          <Popover.Root open={open} openChangeAction={setOpen}>
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup
               data-testid="popup"
@@ -1402,7 +1403,7 @@ describe("Popover (browser)", () => {
       const fact = vi.fn<ActionFn>();
       render(
         <div style={{ padding: "40px 160px" }}>
-          <Popover.Root defaultOpen={false} openChangeAction={action} onOpenChange={fact}>
+          <Popover.Root defaultOpen={false} openChangeAction={byKind(action, fact)}>
             <Popover.Trigger
               data-testid="trigger"
               render={<a href="#x" />}
@@ -1566,7 +1567,7 @@ describe("Popover (browser)", () => {
   describe("interestfor naming a library Popover", () => {
     /**
      * Renders `Library` with a foreign button before the Root; `interestfor` on `on`. `fact` is
-     * the Root's `onOpenChange` (the lost-interest hide of a shown popup is a fact).
+     * the Root's action as a fact (the lost-interest hide of a shown popup is a fact).
      */
     function setUp(action: ActionFn, on: "foreign" | "trigger" = "foreign", fact?: ActionFn) {
       render(
@@ -1888,7 +1889,7 @@ describe("Popover.experimental_InterestTrigger", () => {
     library?: boolean;
     delay?: string;
   }) {
-    const rootProps = library ? { openChangeAction: action ?? (() => {}), onOpenChange: fact } : {};
+    const rootProps = library ? { openChangeAction: byKind(action ?? (() => {}), fact) } : {};
     return (
       <div style={{ padding: "40px 160px" }}>
         <button type="button" data-testid="outside" style={{ display: "block" }}>
@@ -2000,7 +2001,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Popover.Root {...rootProps}>
       <Popover.Trigger data-testid="vt-trigger">Open</Popover.Trigger>

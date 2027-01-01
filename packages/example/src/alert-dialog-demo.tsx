@@ -1,20 +1,11 @@
 import { startTransition, useOptimistic, useState } from "react";
 import { AlertDialog } from "@funstack/ui/alert-dialog";
-import type { AlertDialogOpenChangeDetails } from "@funstack/ui/alert-dialog";
 import { fakeSave } from "./shared/fake-backend.js";
 import { DemoActionErrors } from "./shared/DemoActionErrors.js";
 import { Spinner } from "./shared/Spinner.js";
 import { Demo } from "./shared/Demo.js";
 // AlertDialog shares Dialog's styling surface: the Dialog demo's stylesheet styles it.
 import "./dialog-demo.css";
-
-function log(label: string, channel: string) {
-  return (open: boolean, { reason, returnValue }: AlertDialogOpenChangeDetails) => {
-    console.log(
-      `[${label}] ${channel} open=${open} reason=${reason} returnValue=${JSON.stringify(returnValue)}`,
-    );
-  };
-}
 
 /* 1. The async confirm ------------------------------------------------------------------- */
 
@@ -33,11 +24,7 @@ function AsyncConfirm() {
       <label className="dlg-flags">
         <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> fail
       </label>
-      <AlertDialog.Root
-        defaultOpen={false}
-        openChangeAction={log("async", "openChangeAction")}
-        onOpenChange={log("async", "onOpenChange")}
-      >
+      <AlertDialog.Root defaultOpen={false}>
         <AlertDialog.Trigger className="dlg-btn dlg-danger" disabled={count === 0}>
           Delete a file ({count} left)
         </AlertDialog.Trigger>
@@ -114,11 +101,7 @@ function OptimisticCancel() {
       <button type="button" className="dlg-btn" onClick={() => setOpen(true)}>
         Empty trash…
       </button>
-      <AlertDialog.Root
-        open={open}
-        openChangeAction={(next) => startTransition(() => setOpen(next))}
-        onOpenChange={setOpen}
-      >
+      <AlertDialog.Root open={open} openChangeAction={setOpen}>
         <AlertDialog.Popup className="dlg">
           <AlertDialog.Title>Empty the trash?</AlertDialog.Title>
           <AlertDialog.Description>24 items are deleted permanently.</AlertDialog.Description>
@@ -149,7 +132,7 @@ function OptimisticCancel() {
 
 export function AlertDialogDemo() {
   return (
-    <Demo title="AlertDialog">
+    <Demo title="AlertDialog" eventLog>
       <p>
         A Dialog with alert defaults: <code>role="alertdialog"</code>, always modal, no light
         dismiss, focus on Cancel. The same stylesheet as the Dialog demo.

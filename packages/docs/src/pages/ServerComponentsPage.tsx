@@ -182,10 +182,10 @@ import { saveOpenSections } from "./actions"; // "use server"
       </p>
       <ConceptExample component="Dialog" href="/components/dialog">
         <p>
-          This dialog remembers that the user closed it. Without an <code>onOpenChange</code>,{" "}
-          <code>openChangeAction</code> hears both the Close button and Escape. The Server Function
-          receives <code>(open, details)</code>. The dialog has no Trigger, so <code>open</code> is
-          always <code>false</code>.
+          This dialog remembers that the user closed it. Its <code>openChangeAction</code> hears
+          both the Close button and Escape. The Server Function receives{" "}
+          <code>(open, details)</code>. The dialog has no Trigger, so <code>open</code> is always{" "}
+          <code>false</code>.
         </p>
         <CodeBlock>{`<Dialog.Root
   defaultOpen={!user.sawWelcome}

@@ -21,6 +21,7 @@ import {
   typeText,
 } from "../__tests__/combobox-harness.js";
 import type { ValueAction, TextAction, OpenAction } from "../__tests__/combobox-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -240,7 +241,7 @@ describe("Combobox", () => {
       const fact = vi.fn<OpenAction>();
       const hide = spyHide();
       const user = setupUser();
-      render(<Harness root={{ openChangeAction: openAction, onOpenChange: fact }} />);
+      render(<Harness root={{ openChangeAction: byKind(openAction, fact) }} />);
       await typeText(user, "j");
       await user.click(screen.getByTestId("elsewhere"));
       expect(hide).toHaveBeenCalledTimes(1);
@@ -267,9 +268,8 @@ describe("Combobox", () => {
         render(
           <Harness
             root={{
-              openChangeAction: openAction,
               valueChangeAction: valueAction,
-              onOpenChange: fact,
+              openChangeAction: byKind(openAction, fact),
             }}
             afterList={
               <button type="button" data-testid="inside">

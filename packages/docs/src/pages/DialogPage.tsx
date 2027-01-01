@@ -90,7 +90,7 @@ export function DialogPage() {
         rows={[
           [
             "Selected when",
-            "Root has none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`",
+            "Root has none of `open`, `defaultOpen`, `openChangeAction`",
             "Root has any of them",
           ],
           [
@@ -106,7 +106,7 @@ export function DialogPage() {
           [
             "Dismissal (Escape, Android back, a click outside)",
             "the browser",
-            "the browser, at once. `onOpenChange(false)` is called in the same event. Nothing is pending, and there is no view transition",
+            "the browser, at once. `openChangeAction(false)` is told in the same event. Nothing is pending, and there is no view transition",
           ],
           [
             "[Event log](/concepts/event-log#js-free) entries",
@@ -162,8 +162,7 @@ export function DialogPage() {
             </strong>{" "}
             <code>openChangeAction(true)</code> is called with <code>{'reason: "platform"'}</code>.
             The dialog is still closed when the call returns, and opens when the action has resolved
-            and the content is ready. If you control <code>open</code> without an{" "}
-            <code>openChangeAction</code>, <code>onOpenChange(true)</code> is called instead.
+            and the content is ready.
           </p>
           <p>
             The <code>modal</code> prop decides how the dialog opens, and not the method. For
@@ -175,8 +174,8 @@ export function DialogPage() {
           <strong>
             <code>close()</code> and <code>requestClose()</code> are dismissals.
           </strong>{" "}
-          <code>onOpenChange(false)</code> is called with <code>{'reason: "dismiss"'}</code> and the{" "}
-          <code>returnValue</code> that the script passed. A <code>showModal()</code> or{" "}
+          <code>openChangeAction(false)</code> is told, with <code>{'reason: "dismiss"'}</code> and
+          the <code>returnValue</code> that the script passed. A <code>showModal()</code> or{" "}
           <code>show()</code> right after <code>close()</code> in the same task is ignored, and the
           dialog stays closed.
         </li>
@@ -199,7 +198,7 @@ export function DialogPage() {
             name: "open",
             type: "boolean",
             description:
-              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` or `onOpenChange={setOpen}` with it. One of them is enough to hear every open and close. Without both, a warning is logged in development, because the browser closes the dialog without asking.",
+              "Controlled open state. `undefined` means uncontrolled. Selects library mode. Pass `openChangeAction={setOpen}` with it. Without it, the parts do nothing, a dialog that the user dismisses is shown again, and a warning is logged in development.",
           },
           {
             name: "defaultOpen",
@@ -211,14 +210,8 @@ export function DialogPage() {
             name: "openChangeAction",
             type: "ChangeAction<boolean, DialogOpenChangeDetails>",
             description:
-              'Called with `true` for the Trigger, a `show-modal` button of your own or [a script](#scripts), and with `false` for a `Dialog.Close`, a `Dialog.Form` or a close command of your own button. `details.reason` is `"activate"`, or `"platform"` for a script and for a dialog that was already open at hydration. `details.returnValue` is the `value` of the button. Runs in the Root\'s transition, and the dialog opens or closes when it has resolved and the content is ready. If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). Without an `onOpenChange`, it also hears each dismissal ([one callback](/concepts/browser-owned-state#controlled-open)). To keep a controlled dialog open, keep `open`. May be a Server Function. Selects library mode. ' +
+              `Asked before the dialog opens, by the Trigger, a \`show-modal\` button of your own or [a script](#scripts), and before a \`Dialog.Close\`, a \`Dialog.Form\` or a close command of your own button closes it: \`details.kind\` is \`"request"\`. Runs in the Root's transition, and the dialog changes when it has resolved and the content is ready. Also told when a dialog has closed without asking: \`details.kind\` is then \`"fact"\`, and nothing waits ([one callback](/concepts/browser-owned-state#controlled-open)). If it rejects, the error goes to the [ActionErrorProvider](/concepts/action-errors). \`details.reason\` is \`"activate"\` for a part and your own button. It is \`"dismiss"\` for Escape, Android back, assistive technology, a script that closes the dialog, and a click outside with \`lightDismiss\`. It is \`"platform"\` for a script that opens the dialog and for a dialog that was already open at hydration. \`details.returnValue\` is the \`value\` of the button, and \`""\` for Escape. To keep a controlled dialog open, keep \`open\`. May be a Server Function. Selects library mode. ` +
               ACTION_WAITS,
-          },
-          {
-            name: "onOpenChange",
-            type: "UrgentChangeHandler<boolean, DialogOpenChangeDetails>",
-            description:
-              'Called with `false` when the dialog has closed without a request: Escape, Android back, assistive technology, a script, or a click outside with `lightDismiss`. `details.reason` is `"dismiss"`, and `details.returnValue` is the one of the browser, which is `""` for Escape. Called synchronously and not awaited. If you keep `open`, the popup is shown again. On a controlled Root without an `openChangeAction`, it [hears every open and close](/concepts/browser-owned-state#on-open-change). Selects library mode.',
           },
           {
             name: "modal",
@@ -508,7 +501,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           [
             "Escape",
             "Popup, modal",
-            'Closes and returns focus; `onOpenChange(false, { reason: "dismiss" })`.',
+            'Closes and returns focus. `openChangeAction(false)` is told, with `reason: "dismiss"`.',
             "the browser",
           ],
           [
@@ -550,11 +543,11 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         </li>
         <li>
           <strong>Other popups.</strong> A dialog that opens while a Popover, Menu, listbox or
-          NavigationMenu panel is open elsewhere closes that popup first. The popup reports{" "}
-          <code>onOpenChange(false)</code> with <code>{'reason: "dismiss"'}</code>. A popup that
-          contains the dialog stays open, and so do a Tooltip, the toast region and a HoverCard
-          without <code>experimental_hint</code>. A <code>{"<dialog>"}</code> of your own does not
-          report this in Safari, so close the open popup first or use this component.
+          NavigationMenu panel is open elsewhere closes that popup first. This is a dismissal of
+          that popup. A popup that contains the dialog stays open, and so do a Tooltip, the toast
+          region and a HoverCard without <code>experimental_hint</code>. A <code>{"<dialog>"}</code>{" "}
+          of your own does not report this in Safari, so close the open popup first or use this
+          component.
         </li>
         <li>
           <strong>Long or destructive dialogs.</strong> Focus a static element, so that a screen
@@ -677,7 +670,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'In JS-free mode, the browser owns the open state.\n\nIn library mode, an open and a part\'s close are requests, which call `openChangeAction`. A dismissal is a fact: the browser closes the dialog at once, and `onOpenChange(false)` is called with `reason: "dismiss"`. If you keep the controlled `open`, the dialog is opened again.'
+          'In JS-free mode, the browser owns the open state.\n\nIn library mode, an open and a part\'s close are requests, which call `openChangeAction`. A dismissal is a fact: the browser closes the dialog at once, and the same action is told, with `details.kind: "fact"`. If you keep the controlled `open`, the dialog is opened again.'
         }
       />
 
@@ -742,8 +735,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
         In library mode, the submit of a <code>{'<form method="dialog">'}</code> of your own is also
         a part's close, with the <code>value</code> of the submit button. To leave such a form to
         the browser, call <code>event.stopPropagation()</code> in its <code>onSubmit</code>. The
-        browser then closes the dialog, and <code>onOpenChange</code> is called with{" "}
-        <code>{'reason: "dismiss"'}</code>.
+        browser then closes the dialog, which is a dismissal.
       </p>
 
       <h4>Server Functions</h4>
@@ -763,7 +755,7 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
 
 // A form inside the dialog: progressive enhancement before hydration, close after success.
 <Dialog.Form action={saveProfile}>...</Dialog.Form>`}</CodeBlock>
-      <p>The three props differ in what waits for them:</p>
+      <p>The two props differ in what waits for them:</p>
       <ul>
         <li>
           <strong>
@@ -771,12 +763,6 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
           </strong>{" "}
           is awaited when a part asks for the change, and the Trigger shows the pending state. For
           Escape it is not awaited.
-        </li>
-        <li>
-          <strong>
-            <code>onOpenChange</code>
-          </strong>{" "}
-          is not awaited. If it rejects, the error goes to <code>reportError</code>.
         </li>
         <li>
           <strong>

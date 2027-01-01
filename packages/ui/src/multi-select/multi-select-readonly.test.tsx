@@ -139,7 +139,7 @@ describe("MultiSelect readOnly (conventions 3.6.1)", () => {
   it("a popup a controlled parent keeps open: Alt+ArrowUp requests the close again; Escape is not consumed", async () => {
     const openAction = vi.fn<Fn>();
     await act(async () => {
-      render(<Box readOnly open openChangeAction={openAction} onOpenChange={() => {}} />);
+      render(<Box readOnly open openChangeAction={openAction} />);
     });
     await flushTasks(2);
     // Mounted read-only and open: one close request already, which the parent refused.

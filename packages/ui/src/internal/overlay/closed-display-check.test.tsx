@@ -89,7 +89,7 @@ describe("a closed Popup shown by an author display (#284)", () => {
   it("an inline style names `style` and suggests the open-state rule", () => {
     const error = silenceErrors();
     render(
-      <Popover.Root onOpenChange={() => {}}>
+      <Popover.Root openChangeAction={() => {}}>
         <Popover.Trigger>Filters</Popover.Trigger>
         <Popover.Popup data-testid="popup" aria-label="Filters" style={{ display: "grid" }}>
           Content
