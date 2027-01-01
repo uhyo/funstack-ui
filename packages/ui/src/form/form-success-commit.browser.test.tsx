@@ -269,6 +269,42 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     expect(spoken).toEqual([]); // the focus reads it
   });
 
+  // The app's check fires `invalid` while the settle moves the focus (#353).
+  it.each(["returned", "by props at the commit"])(
+    "a form that is checked in onBlur, errors %s: one focus, and nothing is spoken",
+    async (way) => {
+      function App() {
+        const [errors, setErrors] = useState<FormErrors>();
+        return (
+          <TitleForm
+            autoReset={false}
+            onBlur={(event) => void event.currentTarget.checkValidity()}
+            action={async (data) => {
+              await send(data);
+              if (way === "returned") return { errors: { a: "Taken" } };
+              startTransition(() => setErrors({ a: "Taken" }));
+              return undefined;
+            }}
+            {...spread(errors)}
+          />
+        );
+      }
+      await show(<App />);
+      await submit("one");
+      const focused: string[] = [];
+      input().addEventListener("focus", () => focused.push("a"));
+      const spoken = spyOnNotify();
+      const invalid: string[] = [];
+      input().addEventListener("invalid", () => invalid.push("a"));
+      requests[0]!.resolve();
+      if (way !== "returned") other[0]!.resolve();
+      await expect.poll(() => byId("error")?.textContent).toBe("Taken");
+      await quietPeriod(100, "the message is spoken");
+      expect(invalid).toEqual(["a"]);
+      expect([focused, spoken, document.activeElement]).toEqual([["a"], [], input()]);
+    },
+  );
+
   it("an async action that only calls a dispatch of `useActionState`", async () => {
     function App() {
       const [errors, dispatch] = useActionState(

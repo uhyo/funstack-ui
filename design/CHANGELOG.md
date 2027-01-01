@@ -28586,3 +28586,9 @@ costs documented under "#345, findings of the review".
 
 No rule changed. `components/field-form.md` 3.2 says that anything else is a failure, and a `Map` with entries was a success, because it has no
 keys of its own (review). Every iterable `errors` is now treated as a list is: a failure if it has an entry. Two rows.
+
+## 2027-01-01: #345 with #351 and #353
+
+No rule changed; `components/field-form.md` 3.2 says where a composer clears itself (arch-329). Rows for the settle at React's commit: a `validate` that
+throws there is reported and the form is still reset, and an app that checks its form in `onBlur` does not make the settle's focus speak
+the message as well.
