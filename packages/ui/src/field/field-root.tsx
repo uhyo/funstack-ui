@@ -19,6 +19,7 @@ import type {
   FieldReferencedIds,
   FieldState,
   FormFieldRegistration,
+  ReportedEdit,
 } from "../internal/form/field-context.js";
 import { reportDropped } from "../internal/action/report-dropped.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
@@ -26,6 +27,8 @@ import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { setFieldLabelId } from "../internal/form/field-label.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
+import { currentPress, endPress, watchPresses } from "../internal/form/press-hold.js";
+import type { Press } from "../internal/form/press-hold.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
 import { isAttempt, watchSubmissions } from "../internal/form/submission-attempt.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -132,6 +135,17 @@ interface Mirror {
 
 const NONE: readonly string[] = Object.freeze([]);
 const INITIAL_MIRROR: Mirror = { userInvalid: false, validity: VALID, messages: NONE };
+const NO_ERROR: ErrorView = { invalid: false, messages: NONE, validity: VALID };
+
+/** What the Field shows for its error: the parts of `FieldState` that a press holds (design 2.4.1). */
+type ErrorView = Pick<FieldState, "invalid" | "messages" | "validity">;
+
+/** An `ErrorView` kept on screen during a press. */
+interface HeldError {
+  readonly view: ErrorView;
+  /** The results seen until then: a newer one shows at once. */
+  readonly settles: number;
+}
 
 interface RefreshOptions {
   /** The user edited the control: the server message is dropped from the slot at once. */
@@ -364,6 +378,38 @@ export function FieldRoot({
   /** An edit of the control whose state write is pending (`refreshAfterEdit`): its dismissal. */
   const pendingEdit = useRef<(() => void) | null>(null);
 
+  // --- While a press is on, the shown error does not change (design 2.4.1) --------------------
+
+  const [held, setHeld] = useState<HeldError | null>(null);
+  /** What the last commit shows, and the results it has seen. Written after the view is known. */
+  const shownError = useRef<HeldError>({ view: NO_ERROR, settles });
+  /** Lets go of the press that holds the error. */
+  const release = useRef<(() => void) | null>(null);
+  /** The press that a result of the form came in: it holds nothing any more. */
+  const settledPress = useRef<Press | null>(null);
+  const showNow = useCallback(() => {
+    if (release.current === null) return;
+    release.current();
+    release.current = null;
+    setHeld(null);
+  }, []);
+  /** Called before a write that can change what is shown: during a press, that stays. */
+  const holdError = useCallback(() => {
+    const doc = controlRef.current?.element.ownerDocument;
+    const press = doc === undefined ? null : currentPress(doc);
+    if (press === null || press === settledPress.current || release.current !== null) return;
+    const onEnd = (late: boolean): void => {
+      // One urgent write, before the next paint. Inside an event React flushes it itself.
+      if (late) flushSyncOutsideViewTransition(showNow, doc);
+      else showNow();
+    };
+    press.ends.add(onEnd);
+    release.current = () => void press.ends.delete(onEnd);
+    setHeld(shownError.current);
+  }, [showNow]);
+  // The Field goes, or is hidden.
+  useLayoutEffect(() => showNow, [showNow]);
+
   /** Since the last result there was an edit in the form or a submission: no server error blocks. */
   const released = useRef(false);
   const settledAt = useRef(settles);
@@ -371,7 +417,10 @@ export function FieldRoot({
     if (settledAt.current === settles) return;
     settledAt.current = settles;
     released.current = false;
-  }, [settles]);
+    const doc = controlRef.current?.element.ownerDocument;
+    settledPress.current = doc === undefined ? null : currentPress(doc);
+    showNow();
+  }, [settles, showNow]);
 
   /**
    * Recomputes and writes the custom-validity slot (design 2.1). No React state is written, so it
@@ -444,6 +493,7 @@ export function FieldRoot({
         // Nothing can hold an error (any more: a MultiSelect whose Field lost its `validate`).
         if (!mirrorEquals(mirrorRef.current, INITIAL_MIRROR)) {
           mirrorRef.current = INITIAL_MIRROR;
+          holdError();
           setMirror(INITIAL_MIRROR);
         }
         return NONE;
@@ -474,6 +524,7 @@ export function FieldRoot({
       // Only a change schedules a render (a `focusout` with nothing new causes none).
       if (!mirrorEquals(mirrorRef.current, next)) {
         mirrorRef.current = next;
+        holdError();
         setMirror(next);
       }
 
@@ -487,7 +538,7 @@ export function FieldRoot({
       }
       return blocks ? serverMessages : messages;
     },
-    [latest, setSuppressNext, writeSlot],
+    [latest, setSuppressNext, writeSlot, holdError],
   );
 
   /** The pending state write of the last edit, cancelled by the next one (it covers both). */
@@ -520,6 +571,7 @@ export function FieldRoot({
         const target = event.target;
         flushSyncOutsideViewTransition(
           () => {
+            if (applyEdit !== null) holdError();
             applyEdit?.();
             refresh({ dismiss: applyEdit !== null });
           },
@@ -528,7 +580,7 @@ export function FieldRoot({
       });
       cancelEditRefresh.current = cancel;
     },
-    [writeSlot, refresh, recordEdit],
+    [writeSlot, refresh, recordEdit, holdError],
   );
   // Nothing is written after the Field is gone.
   useLayoutEffect(
@@ -579,6 +631,8 @@ export function FieldRoot({
       const attempt = errorCount.current > 0 && !latest.current.readOnly && isAttempt(target);
       if (!supportsUserInvalid()) attempted.current = true;
       // A read-only control is skipped by the first-invalid focus (conventions 3.6.1 rule 5).
+      // What an attempt shows comes with everything that was held, all Fields' (design 2.4.1).
+      endPress(element.ownerDocument, !attempt);
       if (attempt) {
         event.preventDefault();
         const messages = refresh();
@@ -592,6 +646,7 @@ export function FieldRoot({
     element.addEventListener("focusout", onBlur, true);
     element.addEventListener("invalid", onInvalid, true);
     const unwatch = watchSubmissions(element);
+    const unwatchPresses = watchPresses(element.ownerDocument);
     // A control that cannot validate itself and keeps its validity on an element outside it
     // (MultiSelect's Trigger and its hidden validity `<select>`, multi-select.md B.10): the
     // `invalid` fires there. NumberField's surface validates itself (its hidden input's `invalid`
@@ -606,6 +661,7 @@ export function FieldRoot({
       element.removeEventListener("focusout", onBlur, true);
       element.removeEventListener("invalid", onInvalid, true);
       unwatch();
+      unwatchPresses();
       if (listenOutside) outside.removeEventListener("invalid", onInvalid, true);
     };
   }, [element, control, refresh, refreshAfterEdit, latest, errorCount]);
@@ -709,12 +765,15 @@ export function FieldRoot({
   }, [registerField, latest, refresh, refreshAfterEdit]);
 
   const notifyChange = useCallback(
-    (edit: boolean) => {
-      if (edit) dismiss();
-      refresh({ dismiss: edit, inEffect: true });
+    (edit: ReportedEdit) => {
+      if (edit !== false) {
+        holdError();
+        dismiss();
+      }
+      refresh({ dismiss: edit !== false, inEffect: true });
       latest.current.form?.refreshFields(formRegistration.current, edit);
     },
-    [refresh, latest, dismiss],
+    [refresh, latest, dismiss, holdError],
   );
 
   // `details.valid`'s custom half (design 7.5): `validate` for the requested value, from a handler.
@@ -745,9 +804,13 @@ export function FieldRoot({
 
   // The control's refusal message (design 2.1, 2.2): shown while the control reports it, first.
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
-  const reportRefusal = useCallback((message: string | undefined) => {
-    setRefusal(message === "" ? undefined : message);
-  }, []);
+  const reportRefusal = useCallback(
+    (message: string | undefined) => {
+      holdError();
+      setRefusal(message === "" ? undefined : message);
+    },
+    [holdError],
+  );
   // A control that left (unmounted, hidden) takes its error with it.
   const userInvalid = mirror.userInvalid && control !== null;
   const showCommitError = useCallback(
@@ -800,27 +863,34 @@ export function FieldRoot({
     () => (shownRefusal === undefined ? constraintMessages : [shownRefusal, ...constraintMessages]),
     [shownRefusal, constraintMessages],
   );
-  const validity = mirror.validity;
+  const { validity } = mirror;
+  const live = useMemo<ErrorView>(
+    () => ({ invalid, messages, validity }),
+    [invalid, messages, validity],
+  );
+  const view = held !== null && held.settles === settles && control !== null ? held.view : live;
+  // Before the layout effects, which can hold it.
+  useInsertionEffect(() => {
+    shownError.current = { view, settles };
+  });
   const stateDisabled = disabled || (control?.disabled ?? false);
   const stateRequired = required || (control?.required ?? false);
   // Memoised: the context value (and so every part) changes only with the state.
   const memoState = useMemo<FieldState>(
     () => ({
-      invalid,
-      messages,
-      validity,
+      ...view,
       disabled: stateDisabled,
       required: stateRequired,
       readOnly: stateReadOnly,
       pending: formPending,
     }),
-    [invalid, messages, validity, stateDisabled, stateRequired, stateReadOnly, formPending],
+    [view, stateDisabled, stateRequired, stateReadOnly, formPending],
   );
 
   const labelId = labelPresent ? ids.label : undefined;
   const descriptionId = descriptionPresent ? ids.description : undefined;
   // `Field.Error` renders only while `invalid`, so its id is listed only then.
-  const errorId = errorPresent && invalid ? ids.error : undefined;
+  const errorId = errorPresent && view.invalid ? ids.error : undefined;
   const referencedIds = useMemo<FieldReferencedIds>(
     () => ({ label: labelId, description: descriptionId, error: errorId }),
     [labelId, descriptionId, errorId],

@@ -8,6 +8,7 @@ import type { RenderResult } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { ActionErrorProvider } from "../action-error/index.js";
 import type { ActionErrorHandler } from "../action-error/index.js";
+import { currentPress } from "../internal/form/press-hold.js";
 import { onCleanup } from "./cleanups.js";
 
 /** A promise whose settlement the test controls. */
@@ -243,7 +244,16 @@ async function inAct<T>(interaction: () => Promise<T>): Promise<T> {
   const { asyncWrapper } = getConfig();
   configure({ asyncWrapper: (cb) => cb() });
   try {
-    return await act(interaction);
+    return await act(async () => {
+      const result = await interaction();
+      // A Field shows or hides an error one task after the release of a press (field-form.md 2.4.1).
+      // The app's tests wait for it: user-event's `delay`, off in `setupUser`, and Testing Library's
+      // `asyncWrapper`, off here.
+      if (currentPress(document)?.timer !== undefined && !vi.isFakeTimers()) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      return result;
+    });
   } finally {
     configure({ asyncWrapper });
   }

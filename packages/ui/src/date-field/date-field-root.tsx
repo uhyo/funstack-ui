@@ -39,6 +39,7 @@ import { FieldContext } from "../internal/form/field-context.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { isAttempt } from "../internal/form/submission-attempt.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
@@ -444,10 +445,14 @@ export function useDateFieldRoot(
 
   const isUnfinished = useCallback(() => typingRef.current?.isUnfinished === true, []);
   /** A submission was refused: from now on the error of an unfinished text shows, until an edit. */
+  const inField = field !== null;
   const refuse = useCallback(() => {
-    if (typingRef.current !== null)
-      typingRef.current = { ...typingRef.current, isUnfinished: false };
-  }, []);
+    const typing = typingRef.current;
+    const visible = visibleRef.current;
+    if (!inField || typing?.isUnfinished !== true || visible === null) return;
+    // Not for a script's check, which can come while the user types (field-form.md 2.5).
+    if (isAttempt(visible)) typingRef.current = { ...typing, isUnfinished: false };
+  }, [inField]);
 
   /** What this field wrote into the hidden input's custom validity (the Field owns the rest). */
   const writtenMessage = useRef("");

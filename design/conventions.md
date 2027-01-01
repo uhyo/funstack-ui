@@ -903,6 +903,8 @@ update, whichever path the dispatch took: the content regions follow in a deferr
 while new content loads. The exception is an owner with a newer act that waits for its turn (2.5): the
 write stays a transition update and shows with the answer to that act, so a value the user has already left is
 not shown in between. If that act then fails, the write is made again under the same test.
+A Form's own result is an ordinary update in one more case: while an earlier success of the same form still waits for React's
+commit (`design/components/field-form.md` 3.2). Its transition may be held by data it loads, with no action pending.
 
 **What is the same on the transition path and the event path**, and is the contract of items 1
 to 9: the action is called once, during the DOM event, with the same arguments; a promise it
@@ -4771,6 +4773,10 @@ result-count announcement through `ariaNotify`). Rules:
   `DatePicker.Trigger`), overridden through `aria-label` / `aria-labelledby`. DateField adds
   none: its format message is the browser's and its announcement is `Intl`'s
   (`design/components/date-field.md` 5, 6).
+- Combobox adds one **fallback**: `"Select an option from the list."`, the message of a search
+  text that refuses a form (`design/components/combobox.md` 11.1.1). The message is the
+  browser's own for an empty required `<select>`, in its language; the fallback is only for a
+  browser that gives none, and has no prop. A Field replaces either through `Field.Error`.
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,

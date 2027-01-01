@@ -46,7 +46,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 | 5 | ARIA | `Field.Label` is `<label for>` (for a group control it renders no `for` and the group gets `aria-labelledby`). The control carries `aria-describedby` = consumer tokens + the description id + the error id while invalid, and a group's `aria-labelledby` the label id, each **only while its part is mounted** (registered from a layout effect; every part counts as mounted until the Field's first commit, so the server HTML references them all, 4.2), and an **explicit** `aria-invalid="true" \| "false"` (for a CheckboxGroup, on every Item: ARIA 1.2 does not support it on `group`, 5.1). `aria-errormessage` is **not rendered in v1** (VoiceOver ignores it, NVDA would read the error twice); if it is ever added it is only ever in addition to `aria-describedby`. No live region on the error: focus moving to the control reads it, and when focus is already there the message is spoken through `ariaNotify()` (2.5, 3.5). |
 | 6 | The bubble | After hydration a Field cancels the control's `invalid` event **when a `Field.Error` is mounted and the form is being submitted** (2.5: not for a script's `checkValidity()` or `reportValidity()`, also after a first attempt), renders the message instead, and focuses the first such control in document order (module-level collector, works in any form). A `checkValidity()` or `reportValidity()` call, and a Field without `Field.Error`, keep the platform's behaviour. Before hydration the bubble is the fallback. |
 | 7 | Submission | `Form.Root` renders `<form action={action}>` **unwrapped** (progressive enhancement: the server HTML posts to the Server Function) and, after hydration, intercepts `submit`: `preventDefault()` and `await action(formData)` inside the Form's own `useTransition`. react-dom then skips its own action run (and its automatic reset) and still starts the form's pending status, so the app's own `useFormStatus` works. A result the action returns (`{ errors, error }`) is the Form's own, and errors in it end the submission when the action's promise has settled (3.2). A submitter with its own `formaction` and a string `action` are left to React / the browser. |
-| 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (3.7 rule 2, tested at the settle commit, hidden stale errors included). Such a submission is pending until React commits it (3.2). A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
+| 8 | Reset policy | `autoReset` (default `true`): the form is reset when a submission the Form ran **settles with no errors** (3.7 rule 2, tested at the settle commit, hidden stale errors included). Such a submission is pending until React commits it (3.2). **A form on the page that the user has edited since the submission is not reset** (3.2): what they typed stays. A submission that returns field errors leaves every value, `:user-invalid` and custom validity in place. `false`: never; the consumer resets. |
 | 9 | Server errors | `Form.Root errors` (keyed by field `name`, from `useActionState`'s result or anything else) reach each Field through context. Shown at once, `setCustomValidity`'d, cleared by the field's next edit; they block a submission only until something in the form changes (3.4); the Form focuses the first errored field after the settle. An error for a field whose value changed while the submission was in flight is not shown (it was about a value the user already replaced), and stays hidden until the next settle, also while the next submission is in flight (3.4). A **form-level** error (not about one field: "the server is unavailable") is a second prop, `Form.Root error`, shown by `Form.Error`: it keeps the form from resetting and a dialog from closing, as a field error does, but it is never written into a control's validity, so the same values can be submitted again (3.7). |
 | 10 | Pending | `Form.Root`, `Form.Submit` and `Form.Error`: `data-pending` while a submission of the Form is not over (3.2): for a Form that owns its result, its own work; for a result that is the parent's, until React shows it. `Field.Root`: `data-pending` from the same state of the enclosing `Form.Root` (in a plain `<form>`, `useFormStatus().pending`), the one deliberate exception to "a part never folds the form channel into its own `pending`", because a Field has no action of its own. Controls inside keep their own `data-pending` for their own actions. |
 | 11 | Repeat submits | A **duplicate** of the pending submission (the same form data) is cancelled by default (`Form.Root whilePending`, `"ignore"`; #329). A submit with other data waits its turn and is called with the `FormData` of its submit, in order (conventions 2.5, 2.7); a `useActionState` dispatch is queued by React itself (3.6). `"run"`: everything runs at once. |
@@ -367,6 +367,41 @@ result and the end of the Form's pending land together); the Field renders `serv
 from props and context in that same commit, then the Form's effect focuses the first errored field
 (3.5). The order "error in the DOM, then focus" holds on both paths.
 
+### 2.4.1 While a press is on, the shown error does not change
+
+**A Field's shown error neither appears nor goes while a press is on; it does so one task after the
+release.** A press on a button takes the focus from the control, and the blur is when most errors
+change: an invalid value gets its error (2.2), a text that the blur reads or drops loses it (7.1).
+Either moves what is below the Field. The button is then no longer under the pointer at the
+release, the browser fires `click` on a common ancestor, and the press does nothing (#354, #364:
+measured in Chromium and Firefox with a press of 80 ms, and for a touch tap in Chromium).
+
+- **What waits** is everything the Field shows for the error, together: the messages of
+  `Field.Error`, `data-invalid`, `aria-invalid`, the error's id in `aria-describedby`, and the
+  `invalid`, `messages` and `validity` of the state. Nothing is shown half.
+- **What never waits** is the validity itself: the control's value and text, a hidden input, the
+  custom-validity slot, the control's own message. A click that follows posts, or is refused, by
+  what is true at the click.
+- **A press is on** from a `pointerdown` or a `mousedown` until one task after a `pointerup`, a
+  `mouseup` or a `pointercancel` (heard on the document, in capture); a new `pointerdown` or
+  `mousedown` before that task keeps it on. Both pairs are needed: on a touch tap the focus moves
+  in the tap's `mousedown`, after the `pointerup`. One task after, because the `click` follows the
+  release in the same task.
+- **It also ends at once** at: a submission attempt and a settle of the form (what they show is
+  shown now, with everything that was held, so the error, the focus and the announcement of 2.5 and
+  3.2 come once and in their order; server errors that arrive during a press are not held); a
+  `keydown`; the window losing the focus or being hidden; a pointer event that reports no button
+  down (a `pointerup` that never reached the page). There is no time limit: a slow press is a press.
+  In a Field without a `Field.Error`, which does not tell an attempt from a script's check (2.5),
+  an `invalid` event ends it only once the press is released, as in a click.
+- **At the end the newest state is shown**, in one urgent write (2.4). A change that was undone
+  meanwhile shows nothing.
+- **A drag** holds it as long as it lasts: the error of the field that was left appears when a text
+  selection in another field ends, and a Slider's at the end of its drag.
+- **With no press on, nothing changes**: Tab, Enter, a script, a screen reader's activation.
+- The app has nothing to do for it. Its own `:user-invalid` CSS still changes at the blur, which is
+  the browser's; style `[data-invalid]`, which follows this rule.
+
 ### 2.5 The bubble, cancelled; the focus, restored
 
 The native validation bubble is not styleable, disappears on its own, and shows one field at a
@@ -557,10 +592,49 @@ with the content it has sent, and a composer's message could be sent twice. So:
   one. If a newer submission returns errors or throws while an earlier success waits, the form is over at that settle: the
   errors show at once, and the commit of the earlier success resets and closes nothing. A success that settles
   after a newer submission has begun does not wait. A run whose promise has not settled, or that returned none, still
-  keeps the form pending. **Limit:** this is so while another action is pending. If the earlier success waits only for data that its
-  own transition loads, the newer errors wait for that data too, and an edit before it arrives hides them for good.
-- **An app that wants an empty composer at once** passes `autoReset={false}` and clears the field itself: in its action
-  after the send, or at the submit. The form is then over at the settle, and nothing of this window applies to it.
+  keeps the form pending. This holds whatever the earlier success waits for: another action that is pending, or data that its
+  own transition loads. In both cases React holds a transition update, so the newer result is written as an ordinary update
+  and the newer run's pending ends with it, as conventions 2.3 has it while another action is pending.
+- **An app that wants an empty composer at once** clears the field itself at the submit; what the user types next is an
+  edit, and stays (below). With `autoReset={false}` too, or to clear it in its action after the send, the form is over at
+  the settle, and nothing of this window applies to it.
+
+**A form that the user has edited since the submission is not reset.** The user can type while a submission is pending
+(nothing is disabled for it), and a reset would throw that text away: a composer's next words, a settings field changed
+meanwhile. So at the commit that would reset, the Form resets only a form that still shows what was sent:
+
+- **Edited** means both of these. The user made an edit after the `submit` event: an `input` event from a control of the
+  form (one outside its element too, with the `form` attribute), or an edit that a control of the library reports without one (7.1, `notifyChange` with `edit`; without a Field, `refreshFields`). And the form's
+  entries now differ from those at the `submit` event, or the edit was in a control without a `name` or in a
+  contenteditable inside the form: the data shows neither. A control that belongs to another form is not one of this form, also inside its element.
+- **A limit**: a control without a `name` that submits its form from its own handler or action counts as edited after the submit, because its
+  edit is heard only then, and the form is kept. With a `name` the entries decide, and the form is reset. `OTPField` is exempt (7.1).
+- **The entries** are those of the controls (`new FormData(form)`), so the name and value of the submit button play no part.
+  They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
+  draft keeps its entry in step with its text (7.6).
+- **What the app changed is no edit**: a hidden input that the save renders with a new value (a version, a token), a default
+  or a controlled value that the result brought, a control that the app added, removed or disabled meanwhile, a value set by
+  a script. Without an edit of the user the form is reset as always, whatever its entries are.
+- **Typed and taken back** is no edit either: the entries are the sent ones again. If the app changed an entry as well, the
+  form is kept: the Form cannot tell the two apart, and keeping is the safe side.
+- **Not reset means nothing else changes.** The submission is over, the pending ends, no error shows. The form is live
+  with what the user sees; the next submit sends it, and is not a repeat (3.6), since its data differs or an unnamed control
+  was edited. The cost: a value that the server changed (`new ` saved as `new`) is not shown in a form that was kept, and a
+  composer keeps the sent text inside the edited one (`hello` in `hello world`).
+- **The whole form, not field by field**: a form that is half reset is a state no app designed.
+- **The same for a result in props** (`errors` / `error`, `useActionState`): the test runs at React's commit, after "has no
+  error", with the same two conditions.
+- **A reset in between**, by the user or the app, takes the edits back: only an edit after it counts. One that a handler
+  cancelled changes nothing.
+- **A form whose dialog closes for this success, or is closed already, is reset as before**, edited or not (`Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`;
+  `dialog.md` 8.1): a dialog that stayed open after a successful save would look as if it had failed, and the next Save would
+  create the record twice. A form in a dialog that the user has closed is not on screen, and with `keepMounted` a kept one
+  would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and resets, at that open. A form that the app hides in a dialog
+  that stays open (an `<Activity>`, Tabs) follows the rule of the page. The rule of the page applies in a dialog that is open and stays open: with
+  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (in JS-free mode, or by a
+  controlled `open`; an open by the Trigger waits for the pending action).
+- React's own path (a `formAction` submitter, a replayed submission, a plain `<form action>`) is React's: it resets the form
+  at its commit.
 
 **Errors that the props get only after the settle.** A success with nothing left to do is over at the settle. If React's
 commit of its transition then brings errors by props (an `errors` prop that is only passed when there are some),
@@ -665,7 +739,8 @@ The settle is seen twice, on purpose:
    1. if any registered Field **shows** a server error at this commit (`serverShown`, which
       already excludes dismissed and hidden stale ones): **focus** the first such Field's target
       in document order (3.5), or announce when focus is already there;
-   2. otherwise, if `autoReset`, the submission was intercepted, and the form **has no error**
+   2. otherwise, if `autoReset`, the submission was intercepted, the user has not edited the form since
+      (above; not asked when its dialog closes for this success or is closed already), and the form **has no error**
       (`errors`, the prop at this commit, read through `latest`, has no non-empty entry at all,
       hidden stale entries included, and `error` is empty, 3.7): `form.reset()`. A result that flags only a value the user replaced during the
       flight (walkthrough 5) therefore resets nothing: the user's new value stays and is
@@ -1585,7 +1660,7 @@ export function useFieldControl(options: {
 };
 
 /** Tells the Field, after the commit, that the control's value changed with no `input` / `change` event the Field could hear. Nothing at mount. */
-export function useFieldValueChange(value: unknown, takeEdit?: () => boolean): void;
+export function useFieldValueChange(value: unknown, takeEdit?: () => boolean, options?: { name?: string; attempts?: boolean }): void;
 ```
 
 What the hook does inside a Field: **registers the element from the returned ref callback**
@@ -1620,7 +1695,7 @@ registered element's `setCustomValidity`, so its own `:user-invalid` read in the
 sees the new state. Controls that register no `validityElement` are unchanged. See the
 `design/components/number-field.md` 7.1 and conventions 3.6 / 3.8.
 
-**A constraint of the control's own** (`ownMessage?: () => string` in the registration; DateField).
+**A constraint of the control's own** (`ownMessage?: () => string` in the registration; DateField, and Combobox for a search text).
 No native constraint says "this text is not a date", and the Field owns the custom-validity slot,
 so a message the control wrote there would be gone at the next refresh. The Field asks for the
 message at every refresh. While it is not `""`, the Field writes it into the slot, before the
@@ -1631,11 +1706,12 @@ or the attempt, and is spoken. In the `validity` that the Field hands out (a sna
 `ValidityState` has `customError`, the only flag a script can set. `reportRefusal` is not for this: it
 is no constraint, and carries `keepDraft(message)` only.
 
-**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, NumberField). While it is `true`,
-`ownMessage` blocks a submission and the Field shows no error: the next commit settles the text without one
-(DateField reads a two-digit year, 7.6; NumberField puts the saved number back for a text that is none). With the
-error shown, the blur of a press on the submit button would take it away, the button would move from under the
-pointer, and the click would be lost. A refused submission ends it: then the error shows, until the next edit.
+**An unfinished text** (`isUnfinished?: () => boolean` in the registration; DateField, NumberField, Combobox). While it is
+`true`, `ownMessage` blocks a submission and the Field shows no error: the next commit settles the text without one
+(DateField reads a two-digit year, 7.6; NumberField puts the saved number back for a text that is none; a Combobox drops a
+search, `combobox.md` 11.1.1). An error there would be about a text that is not wrong: it would stay while the user types and
+go at the blur. A refused submission ends it, not a script's check (2.5): then the error shows, until the next edit. When the blur of a press then takes
+that error away, it goes after the release (2.4.1).
 
 **Amendment (#165, MultiSelect).** A registered element that cannot validate itself (its
 resolved validity element is `null`: a `<button>`) and whose `validityElement` lies outside it
@@ -1665,9 +1741,11 @@ an optimistic value rolled back by a rejected action. The Field's listeners neve
 Enter right after a pick blocked on the old "Pick a country", with the Field's own `invalid`
 handler then clearing it (a silent failed submission), and a server error for a selection the
 user had replaced blocking Save until they typed. The fix is a second hook every owner part
-calls: `useFieldValueChange(value, takeEdit?)` is a layout effect with no deps that compares
+calls: `useFieldValueChange(value, takeEdit?, { name })` is a layout effect with no deps that compares
 `value` with the last committed one and, when it changed, calls the Field context's
-`notifyChange(edit)`; `edit` is `takeEdit?.() ?? false`. The Field then refreshes (with the
+`notifyChange(edit)`; `edit` is `false` when `takeEdit?.()` is not `true`, else `"named"` or `"unnamed"`: the form's data does
+not show an edit in a control without a `name`, and the Form needs to know (3.2). `OTPField` always reports `"named"`: the Form
+has heard its `input` event, and a code that submits the form is reported after that submit. The Field then refreshes (with the
 dismissal of a shown server error when `edit`, exactly as an `input` event would) and asks the
 Form to refresh its **other** Fields through `FormContext.refreshFields(source, edit)`, so cross-field
 rules follow. **Cross-field refresh for such a change works only inside a `Form.Root`**: the
@@ -1889,7 +1967,7 @@ comparison row above reads, for a kept draft, "after the dispatch has settled".
 is not yet its value while the user types (a draft, conventions 3.3.1), with or without a Field.
 
 - **A control that posts its own input** (TextField) posts the draft: nothing to do.
-- **A control that posts through a hidden input** (DateField, NumberField) keeps that input
+- **A control that posts through a hidden input** (DateField, NumberField; Combobox, `combobox.md` 11.1.1) keeps that input
   in step with the draft at every `input` event: a text it can read writes its value there, so
   the native constraints speak for what is on screen; a text it cannot read empties it and sets
   the control's own message (7.1), so the form is refused. Nothing is requested by this: the

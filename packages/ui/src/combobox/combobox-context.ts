@@ -1,6 +1,7 @@
 "use client";
 import { createContext, use } from "react";
 import type { RefObject } from "react";
+import type { ComboboxPost } from "./use-combobox-post.js";
 import type { PopoverRootValue } from "../internal/overlay/use-overlay-root.js";
 import type { GroupLabelContextValue } from "../internal/use-group-label.js";
 import type { CollectionItemEntry } from "../internal/collection/use-collection-registry.js";
@@ -74,6 +75,8 @@ export interface ComboboxContextValue {
   /** The Root's `readOnly` (or the Field's): the popup never opens, nothing dispatches. */
   readonly readOnly: boolean;
   readonly inputRef: RefObject<HTMLInputElement | null>;
+  /** What the form posts while the user types (design 11.1.1). */
+  readonly post: ComboboxPost;
   /**
    * The Input's `required` (own or the Field's), written by the Input after each commit: the
    * native half of `details.valid` (field-form.md 7.5), computed by the Root.
@@ -94,8 +97,6 @@ export interface ComboboxContextValue {
   readonly accept: (value: string, event: Event) => void;
   /** `Combobox.Clear` (design 3.3). */
   readonly clear: (event: Event) => void;
-  /** The `change` of the Input: urgent text write and an open request (design 2.2, 5.1). */
-  readonly typed: (text: string, event: Event) => void;
   /** Keyboard model of design section 8, run by the Input's `onKeyDown`. */
   readonly keyDown: (event: KeyboardEvent) => boolean;
   /** Focus arrived in the Input: track presses until a leave is decided. */

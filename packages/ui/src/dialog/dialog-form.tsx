@@ -155,6 +155,15 @@ export function useDialogForm(
   // its own action: that one runs the submission.
   const isFormElement = use(FormActionContext) === action;
 
+  const isAttached = useRef(false);
+  const onClose = useCallback(
+    (event: Event) => {
+      if (event.target !== event.currentTarget) return;
+      closedDuring.current = newest();
+      if (!isAttached.current) event.currentTarget?.removeEventListener("close", onClose);
+    },
+    [newest],
+  );
   const libraryRef = useCallback(
     (form: HTMLFormElement) => {
       const onSubmit = (event: Event) => {
@@ -166,17 +175,31 @@ export function useDialogForm(
         ownSubmission.current = { event, value: submitter?.value ?? "" };
       };
       const dialog = form.closest("dialog");
-      const onClose = (event: Event) => {
-        if (event.target === dialog) closedDuring.current = newest();
-      };
       form.addEventListener("submit", onSubmit, true);
       dialog?.addEventListener("close", onClose);
+      isAttached.current = true;
       return () => {
         form.removeEventListener("submit", onSubmit, true);
-        dialog?.removeEventListener("close", onClose);
+        // Not `onClose`: with `keepMounted` the commit that closes the dialog hides this form before
+        // the `close` event comes. It removes itself then.
+        isAttached.current = false;
       };
     },
-    [newest],
+    [onClose],
+  );
+
+  const closesOnSuccess = useCallback(
+    () => closeOnSettle && closedDuring.current !== newest(),
+    [closeOnSettle, newest],
+  );
+  // Asked by the Form at the settle, before or after the close itself. With `keepMounted` the
+  // settle of a closed dialog is seen at the next open.
+  const closesOrClosed = useCallback(
+    (wasHidden: boolean) =>
+      popupRef.current?.open !== true ||
+      closesOnSuccess() ||
+      (wasHidden && closedDuring.current === newest()),
+    [closesOnSuccess, popupRef, newest],
   );
 
   // `clean`: the action did not fail and its result has no error (always `true` without a
@@ -185,7 +208,7 @@ export function useDialogForm(
     (clean: boolean) => {
       const dialog = popupRef.current;
       const submitted = newest();
-      if (!closeOnSettle || closedDuring.current === submitted) return;
+      if (!closesOnSuccess()) return;
       // A result with field errors keeps the dialog open; the Form.Root focuses the first errored
       // field (design/components/dialog.md, "Dialog.Form and Form.Root").
       if (!clean) return;
@@ -201,7 +224,7 @@ export function useDialogForm(
       recordCloseIntent({ reason: "activate", event: submitted?.event });
       dialog.close(returnValue);
     },
-    [newest, closeOnSettle, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
+    [newest, closesOnSuccess, popupRef, isLibrary, recordCloseIntent, requestClose, closeRequested],
   );
 
   const state: DialogFormState = { pending };
@@ -221,6 +244,7 @@ export function useDialogForm(
           missingAction={action === undefined}
           formNewest={formNewest}
           isClosing={isClosing}
+          closesOnSuccess={closesOrClosed}
           onPendingChange={setPending}
           onSettled={onSettled}
         />
@@ -263,6 +287,7 @@ function DialogFormSettle({
   missingAction,
   formNewest,
   isClosing,
+  closesOnSuccess,
   onPendingChange,
   onSettled,
 }: {
@@ -271,6 +296,7 @@ function DialogFormSettle({
   readonly missingAction: boolean;
   readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
   readonly isClosing: () => boolean;
+  readonly closesOnSuccess: (wasHidden: boolean) => boolean;
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {
@@ -301,6 +327,12 @@ function DialogFormSettle({
     holdRepeats(isClosing);
     return () => holdRepeats(null);
   }, [holdRepeats, isClosing, watches]);
+  const registerCloses = form?.closesOnSuccess;
+  useLayoutEffect(() => {
+    if (!watches || registerCloses === undefined) return;
+    registerCloses(closesOnSuccess);
+    return () => registerCloses(null);
+  }, [registerCloses, closesOnSuccess, watches]);
   const clean = form === null || (!form.failed && !form.hasError);
   // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
   // Boundary, so its end is never seen.
