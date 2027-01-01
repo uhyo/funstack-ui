@@ -385,7 +385,8 @@ focus move (finding 4), which is why the library does it; focusing in a microtas
 document order" independent of the browser's dispatch order and of how many forms are on the page.
 The collector skips the focus when something inside the same form already received focus during
 the attempt (a plain `<input required>` with no Field keeps the native behaviour, bubble and
-focus, and the library does not fight it).
+focus, and the library does not fight it). An `invalid` that arrives during the collector's own `focus()` call comes from an
+app that checks its form in `blur` or `focus`: it is no new attempt, and is not collected.
 
 The focus target is the control; for a group (`<fieldset>`) it is the first enabled **named**
 member (RadioGroup: the checked radio if any, else the first; CheckboxGroup: the first Item, never

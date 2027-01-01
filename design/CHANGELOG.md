@@ -28456,3 +28456,8 @@ app puts into the popup.
 `field-form.md` 2.1. The rule for a submission (#349: reported, does not refuse) now also holds where the Field runs `validate`
 in a layout effect, where the error unmounted the tree up to the nearest Error Boundary. Reported once until the rule answers
 again, as an inline rule runs at every render; a submission in between reports it too, once each.
+
+## A check in `blur` during the first-invalid focus (2027-01-01, #353)
+
+`field-form.md` 2.5. The collector takes a second `invalid` of a control for the next attempt. An app's `checkValidity()` in `onBlur`
+fires one while the collector moves the focus, inside the attempt. Events during that `focus()` call are not collected.
