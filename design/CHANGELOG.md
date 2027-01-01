@@ -28467,3 +28467,12 @@ fires one while the collector moves the focus, inside the attempt. Events during
 `tabs.md` 5.5 point 4. Each Root around the control still selects its tab for the same `invalid` event, but each also reported the
 control, so the Field moved the focus and then spoke its message. The outermost Root that takes the event reports; its request
 goes through the Roots inside first, as before.
+
+## A `<label>` around a component with a popup (2027-01-01, #361, #358)
+
+New: `overlay-open-state.md` 3.9.2.5; `combobox.md` 8 and `multi-select.md` B.4 refer to it. Found by the reviewer of #358 for
+Popover. Measured in Chromium before the change: a click on text closed a Popover and a NavigationMenu panel in both modes,
+and a press on the backdrop of a modal JS-free Dialog with `lightDismiss` closed it and opened it again. A Drawer and a
+library Dialog were right. A HoverCard's Trigger is a link, which no label forwards to. The check in the Combobox's and
+MultiSelect's own click handlers (#358) is replaced by one helper for all popups. Cancelling the first click instead would
+also keep the focus where it is, but would show the app's handlers a cancelled click and depends on what counts as interactive.

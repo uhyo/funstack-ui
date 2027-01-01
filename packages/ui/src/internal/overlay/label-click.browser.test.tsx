@@ -1,11 +1,15 @@
-// A listbox popup inside the `<label>` of its control (combobox.md 8): the browser forwards a click in
-// the popup to the control, which the user did not click.
+// A popup inside the `<label>` of its Trigger (conventions 3.9.2.5): the browser forwards a click in the
+// popup to the Trigger, which the user did not click.
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveActEnvironment, quietPeriod } from "../../__tests__/browser-helpers.js";
 import { user } from "../../__tests__/browser-user.js";
 import { Combobox } from "../../combobox/index.js";
+import { Dialog } from "../../dialog/index.js";
 import { MultiSelect } from "../../multi-select/index.js";
+import { NavigationMenu } from "../../navigation-menu/index.js";
+import { Popover } from "../../popover/index.js";
 
 const el = (id: string) => screen.getByTestId(id);
 const isOpen = () => el("popup").matches(":popover-open");
@@ -23,7 +27,7 @@ async function open(control: string) {
   await user.click(el(control));
   await expect.poll(isOpen).toBe(true);
 }
-const quiet = () => quietPeriod(150, "the forwarded click opens or closes the listbox");
+const quiet = () => quietPeriod(150, "the forwarded click opens or closes the popup");
 
 describe("Combobox with openOnClick", () => {
   function setup() {
@@ -98,4 +102,93 @@ it("MultiSelect: stays open after each pick and after a click on a group's name"
   await user.click(el("trigger"));
   await expect.poll(isOpen).toBe(false);
   expect(asked()).toEqual([true, false]);
+});
+
+const MODES = [
+  ["JS-free", {}],
+  ["library", { defaultOpen: false }],
+] as const;
+const clicked = vi.fn();
+const trigger = { "data-testid": "trigger", onClick: clicked, children: "Open" };
+const content = <p data-testid="text">Some text</p>;
+
+describe.each(MODES)("%s mode", (_mode, root) => {
+  const popover = (children: ReactNode) => (
+    <label>
+      Options
+      <Popover.Root {...root}>
+        <Popover.Trigger {...trigger} />
+        <Popover.Popup data-testid="popup">{children}</Popover.Popup>
+      </Popover.Root>
+    </label>
+  );
+
+  async function openAndClick(id: string) {
+    await open("trigger");
+    clicked.mockClear();
+    await user.click(el(id));
+    await quiet();
+  }
+
+  it("Popover: a click on its text leaves it open, and the Trigger still closes it", async () => {
+    render(popover(content));
+    await openAndClick("text");
+    expect(isOpen()).toBe(true);
+    expect(clicked).not.toHaveBeenCalled();
+    await user.click(el("trigger"));
+    await expect.poll(isOpen).toBe(false);
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it("Popover: content that clicks the Trigger closes it", async () => {
+    render(
+      popover(
+        <p data-testid="text" onClick={() => el("trigger").click()}>
+          Done
+        </p>,
+      ),
+    );
+    await openAndClick("text");
+    expect(isOpen()).toBe(false);
+  });
+
+  it("NavigationMenu: a click on the panel's text leaves it open", async () => {
+    render(
+      <label>
+        Site
+        <NavigationMenu.Root aria-label="Site">
+          <NavigationMenu.List>
+            <NavigationMenu.Item {...root}>
+              <NavigationMenu.Trigger {...trigger} />
+              <NavigationMenu.Popup data-testid="popup">{content}</NavigationMenu.Popup>
+            </NavigationMenu.Item>
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+      </label>,
+    );
+    await openAndClick("text");
+    expect(isOpen()).toBe(true);
+  });
+
+  it("Dialog: a press on the backdrop closes it, and nothing opens it again", async () => {
+    render(
+      <label>
+        Profile
+        <Dialog.Root {...root}>
+          <Dialog.Trigger {...trigger} />
+          <Dialog.Popup data-testid="popup" aria-label="Profile" lightDismiss>
+            {content}
+          </Dialog.Popup>
+        </Dialog.Root>
+      </label>,
+    );
+    const dialog = () => screen.getByTestId<HTMLDialogElement>("popup");
+    await user.click(el("trigger"));
+    await expect.poll(() => dialog().open).toBe(true);
+    clicked.mockClear();
+    await user.click(document.documentElement, { position: { x: 3, y: 3 }, force: true });
+    await quiet();
+    expect(dialog().open).toBe(false);
+    expect(clicked).not.toHaveBeenCalled();
+  });
 });
