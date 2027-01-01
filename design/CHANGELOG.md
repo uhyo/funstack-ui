@@ -28783,3 +28783,21 @@ Design only, not built. Changed: `components/combobox.md` (decisions 8 and 9, 2.
   selection (the browser's 'select an item' message is shown); with `allowCustomValue` the typed text is posted without
   waiting for the blur; and emptying the input now clears the selection in every single-selection Combobox, where it used to
   go back to the selected option's label at the blur."
+
+## 2027-01-01: Combobox, the form posts what the field shows, as built (#364)
+
+Built as designed in the entry of the same day; `combobox/use-combobox-post.ts` holds the rule of `components/combobox.md` 11.1.1.
+
+- **A submission in the `input` event itself** comes before React's `onChange`. The commit it causes (a pending state, an error)
+  wrote the old text back over the keystroke. So the Root takes the typed text at the form's `submit` or the Input's `invalid`,
+  and the `onChange` of the same event is then ignored.
+- **A submission under an open listbox** does not mark the free text as the selection's label (6.2 rule 1): the mark clears the
+  query, and the options would lose their filter while the user types.
+- **A controlled `inputValue` whose parent keeps its text**: react-dom writes the text back without a commit, so the form is
+  brought in step once more after the event.
+- **The message of the `<select>`** is there in Chromium and Firefox. jsdom has one too ("Constraints not satisfied"), so the
+  row of the fallback blanks it.
+- **Open: the lost click.** With the error on screen and the submit button under it, the blur of the press removes the error, the
+  button moves, and `pointerup` and `click` land on the body, in Chromium and Firefox. The row is an `it.todo`.
+- **The `flushSync` of Enter** (5.3) is kept; whether it can go is not measured.
+- **Tests**: `combobox-post.browser.test.tsx`, and the last block of `combobox-forms.test.tsx`.
