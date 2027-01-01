@@ -20,6 +20,7 @@ import type {
   FieldState,
   FormFieldRegistration,
 } from "../internal/form/field-context.js";
+import { reportDropped } from "../internal/action/report-dropped.js";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
@@ -137,6 +138,8 @@ interface RefreshOptions {
   readonly reset?: boolean;
   /** The form's data, if the caller has just read it. */
   readonly formData?: FormData;
+  /** React may be running this in an effect, where an error of `validate` would unmount the page. */
+  readonly inEffect?: boolean;
 }
 
 /** What `writeSlot` computed, for the mirror read that follows it. */
@@ -352,6 +355,8 @@ export function FieldRoot({
     form,
     readOnly: stateReadOnly,
   });
+  /** `validate` threw in an effect, which is reported; until it answers again. */
+  const ruleFailed = useRef(false);
   /** An edit of the control whose state write is pending (`refreshAfterEdit`): its dismissal. */
   const pendingEdit = useRef<(() => void) | null>(null);
 
@@ -381,10 +386,18 @@ export function FieldRoot({
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
 
       const formData = options.formData ?? formDataOf(el, rootRef.current ?? registration.element);
-      const custom =
-        validate === undefined || readOnly
-          ? NONE
-          : normaliseErrorValue(validate(entryOf(formData, name), formData));
+      let custom: readonly string[] = NONE;
+      if (validate !== undefined && !readOnly) {
+        try {
+          custom = normaliseErrorValue(validate(entryOf(formData, name), formData));
+          ruleFailed.current = false;
+        } catch (error) {
+          if (options.inEffect !== true) throw error;
+          // No answer, so no message, as at a submission (design 2.1).
+          if (!ruleFailed.current) reportDropped(error);
+          ruleFailed.current = true;
+        }
+      }
 
       // The slot (design 2.1): the server message while shown, else `validate`'s. An edit whose
       // dismissal is not written yet (2.4) already counts: a submission attempt before it
@@ -520,7 +533,7 @@ export function FieldRoot({
   // commit that changed it. An inline function re-runs on every render (documented: `useCallback`
   // avoids it); the form's own values are covered by the listeners below.
   useLayoutEffect(() => {
-    refresh();
+    refresh({ inEffect: true });
   }, [refresh, control, serverShown, serverKey, settles, validate, stateReadOnly]);
 
   // Clear the slot when the Field goes away (the element may be reused outside it). An insertion
@@ -665,7 +678,7 @@ export function FieldRoot({
       serverMessages: () => latest.current.serverMessages,
       refresh: (edit) => {
         if (edit) released.current = true;
-        refresh();
+        refresh({ inEffect: true });
       },
       refreshAt: (event) => refreshAfterEdit(event, false),
     };
@@ -680,7 +693,7 @@ export function FieldRoot({
   const notifyChange = useCallback(
     (edit: boolean) => {
       if (edit) dismiss();
-      refresh(edit ? { dismiss: true } : {});
+      refresh({ dismiss: edit, inEffect: true });
       latest.current.form?.refreshFields(formRegistration.current, edit);
     },
     [refresh, latest, dismiss],

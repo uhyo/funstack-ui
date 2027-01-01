@@ -28450,3 +28450,9 @@ was asked `true, false, true` by one pick and stayed open; a MultiSelect closed 
 name. `combobox.md` 8 and `multi-select.md` B.4: the forwarded click does nothing. It is told by a click in the popup in
 the same task and a label of the control that contains the popup. Cancelling the first click instead would also cancel what the
 app puts into the popup.
+
+## A `validate` that throws in an effect (2027-01-01, #351)
+
+`field-form.md` 2.1. The rule for a submission (#349: reported, does not refuse) now also holds where the Field runs `validate`
+in a layout effect, where the error unmounted the tree up to the nearest Error Boundary. Reported once until the rule answers
+again, as an inline rule runs at every render; a submission in between reports it too, once each.
