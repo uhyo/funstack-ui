@@ -1603,6 +1603,8 @@ where a single Combobox shows its value, so while the user types it is one of fo
   Input itself, before any listener of the form, so a `requestSubmit()` in that event finds it
   right. Nothing is requested by it: `valueChangeAction` runs at the commit, as before. After
   every commit of React it is written again, for a pick, a revert, a rollback, a controlled change.
+  A `submit` or `invalid` in that same event comes before React's `onChange`: the Root takes the
+  typed text there, or the commit it causes would write the old text over the keystroke.
 - **A submission is a commit** (7.6): at the form's `submit` event, free text (`allowCustomValue`)
   is committed as at Enter, and an emptied input dispatches `null` (5.3). The text is left as
   typed. A search text has no commit: its submission was refused.
@@ -1611,13 +1613,13 @@ where a single Combobox shows its value, so while the user types it is one of fo
   7.1): the form is blocked and **no error shows while the user searches**; after a refused
   submission (the Input's `invalid` event) the error shows, until the next edit, a pick, or a
   revert (Escape, focus leaving). A revert by the blur of a press takes it away after the release
-  (`field-form.md` 2.4.1), so a press on a submit button below the Field is not lost. `validate` is not run for it, and in the `validity` that the
-  Field hands out it is `badInput` alone. Outside a Field the Combobox writes the message into the
+  (`field-form.md` 2.4.1), so a press on a submit button below the Field is not lost. `validate` is
+  not run for it, and in the `validity` that the Field hands out it is `badInput` alone. Outside a Field the Combobox writes the message into the
   Input's custom validity, so the browser reports it in its bubble at the attempt, on the Input,
   where the focus is.
 - **The message is the browser's**, in its language: the one it gives an empty required
   `<select>`, read from an element the library creates for it (`"Please select an item in the
-  list."` in Chromium and Firefox). Where a browser gives none, the text is `"Select an option
+  list."` in Chromium and Firefox; WebKit has one too). Where a browser gives none, the text is `"Select an option
   from the list."`. A Field replaces it through the function form of `Field.Error`'s `children`
   (`validity.badInput`).
 - **Not refused**: a read-only or disabled Combobox (the platform bars both from validation), and

@@ -28831,9 +28831,9 @@ Built as designed in the entry of the same day; `combobox/use-combobox-post.ts` 
 - **A controlled `inputValue` whose parent keeps its text**: react-dom writes the text back without a commit, so the form is
   brought in step once more after the event.
 - **The message of the `<select>`** is there in Chromium and Firefox. jsdom has one too ("Constraints not satisfied"), so the
-  row of the fallback blanks it.
-- **Open: the lost click.** With the error on screen and the submit button under it, the blur of the press removes the error, the
-  button moves, and `pointerup` and `click` land on the body, in Chromium and Firefox. The row is an `it.todo`.
+  row of the fallback blanks it. WebKit has one too (CI).
+- **The lost click**: with the error on screen and the submit button under it, the blur of the press removed the error, the button
+  moved, and `pointerup` and `click` landed on the body, in Chromium and Firefox. Solved in Field (2.4.1, the next two entries).
 - **The `flushSync` of Enter** (5.3) is kept; whether it can go is not measured.
 - **Tests**: `combobox-post.browser.test.tsx`, and the last block of `combobox-forms.test.tsx`.
 
@@ -28864,3 +28864,19 @@ Decided by the architect and the team lead.
   once.
 - **Release notes** (no API change): "Field: an error no longer appears or disappears while a mouse button or a finger is
   down, so a press on a button below the field is not lost when the error changes the layout."
+
+## 2027-01-01: a Field's shown error during a press, as built (#354, #364)
+
+Built as designed in the entry before, both directions. `internal/form/press-hold.ts` knows the press of a document;
+`field-root.tsx` has the rest.
+
+- **What is held is the view, not the state.** The mirror, the dismissal and the refusal are written as before; at the first
+  write during a press the Field keeps what it shows now (`invalid`, `messages`, `validity`) on screen until the end. So the
+  validity never waits, and a change that is undone shows nothing. A Field without a change renders nothing at a press.
+- **A settle** is per Field: those of the form show what they held in the commit of the result, before the focus, and hold
+  nothing more during that press. Another form's result ends nothing, so an autosave elsewhere does not lose a click.
+- **A submission attempt** ends the press for the whole document. A Field without a `Field.Error` is not told attempts from a
+  script's check (2.5), so there an `invalid` event ends only a press that is released already, as in a click.
+- **A pointer move without a button** counts for the pointer that went down: a mouse may hover while a finger is down.
+- **WebKit** is measured with the mouse, in CI. A real phone and a screen reader are not.
+- **Tests**: `field/press-hold.browser.test.tsx`, and the row of the submit button in `combobox-post.browser.test.tsx`.
