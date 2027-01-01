@@ -2032,6 +2032,29 @@ function describeOverlayOpenStateRows<D extends OverlayDetailsLike>(
       expectNotPending(trigger());
     });
 
+    it("with another action pending, a Trigger click shows on the Trigger until that action ends; the popup stays closed", async () => {
+      silenceErrors();
+      const user = setupUser();
+      const unrelated = deferred();
+      const open = spyOpen();
+      render(<Harness mode="read-only" outside={() => <Unrelated until={unrelated.promise} />} />);
+      await act(async () => screen.getByTestId("unrelated").click());
+      await user.click(trigger());
+      await flushTasks(2);
+      const during = {
+        shown: isOpen(),
+        open: trigger().hasAttribute("data-open"),
+        pending: trigger().hasAttribute("data-pending"),
+      };
+      await act(async () => unrelated.resolve());
+      await flushTasks(2);
+      expect(during).toEqual({ shown: false, open: true, pending: true });
+      expect(open).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(false);
+      expect(trigger()).not.toHaveAttribute("data-open");
+      expectNotPending(trigger());
+    });
+
     it("the app's own open and close, after a part's close that changed nothing", async () => {
       silenceErrors();
       const user = setupUser();
