@@ -53,14 +53,13 @@ export function watchPresses(doc: Document): () => void {
     known.count++;
     return known.stop;
   }
-  const listeners = new AbortController();
-  const capture = { capture: true, signal: listeners.signal };
   const watch: Watch = {
     count: 1,
     press: null,
     stop: () => {
       if (--watch.count > 0) return;
-      listeners.abort();
+      for (const [type, listener] of listeners) doc.removeEventListener(type, listener, true);
+      win?.removeEventListener("blur", now);
       end(doc, false);
       watches.delete(doc);
     },
@@ -87,14 +86,18 @@ export function watchPresses(doc: Document): () => void {
     if (press === null || press.timer !== undefined || event.buttons !== 0) return;
     if (press.pointer === null || press.pointer === event.pointerId) now();
   };
-  doc.addEventListener("pointerdown", down, capture);
-  doc.addEventListener("mousedown", down, capture);
-  doc.addEventListener("pointerup", up, capture);
-  doc.addEventListener("mouseup", up, capture);
-  doc.addEventListener("pointercancel", up, capture);
-  doc.addEventListener("pointermove", move, capture);
-  doc.addEventListener("keydown", now, capture);
-  doc.addEventListener("visibilitychange", now, capture);
-  doc.defaultView?.addEventListener("blur", now, { signal: listeners.signal });
+  const win = doc.defaultView;
+  const listeners = [
+    ["pointerdown", down],
+    ["mousedown", down],
+    ["pointerup", up],
+    ["mouseup", up],
+    ["pointercancel", up],
+    ["pointermove", move],
+    ["keydown", now],
+    ["visibilitychange", now],
+  ] as [string, (event: Event) => void][];
+  for (const [type, listener] of listeners) doc.addEventListener(type, listener, true);
+  win?.addEventListener("blur", now);
   return watch.stop;
 }
