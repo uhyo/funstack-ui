@@ -18,6 +18,7 @@ keep their numbers, and this document keeps each heading as a stub that names th
 | 10 | `design/testing.md` |
 | 12, 13 | `design/placement.md` |
 | 17 | `design/collection.md` |
+| 18 | `design/dates.md` |
 
 One part has section numbers of its own: `design/nested-popups.md`, the mechanism behind 3.9.16
 (the layer gate: what a popup inside a popup, a panel or a boundary does when that shows and
@@ -3817,7 +3818,7 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 ## 6. Suspense stance
 
 - **Consumers own Suspense boundaries.** The library never wraps `children` in `<Suspense>` and
-  has no `fallback` props, with the one exception in the last bullet. Boundary placement decides
+  has no `fallback` props, with the two exceptions in the last bullets. Boundary placement decides
   where fallbacks appear and whether first-mount state is discarded; that is a layout decision.
 - **Suspending children are the normal case**, handled by sections 2 and 3: content regions
   key off the deferred committed state (3.2), and the render that brings new content is a
@@ -3832,13 +3833,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
 - **The library's own `use()` calls** (`use(browser())` for client-only sub-parts) require a
   Suspense boundary above the component during SSR; a component that does this says so in its
   design doc.
-- **The one library-owned boundary: Toast's guard**. `Toast.Root` wraps its children in a
+- **The first library-owned boundary: Toast's guard**. `Toast.Root` wraps its children in a
   `<Suspense>` whose fallback renders nothing visible. The reason is specific and not to be
   generalised: a toast is mounted in an **urgent** commit from outside the consumer's tree, so a
   suspending toast would reveal the fallback of the nearest boundary *above the Viewport* (the
   app shell in the common layout) instead of keeping old content as a transition would. The
   guard gates the toast's timer and announcement. **`fallback` exists only where the library
-  owns the boundary, which is Toast alone** (`Toast.Root fallback`):
+  owns the boundary** (`Toast.Root fallback`, and `Calendar.Month` below):
   the prop does not move a boundary, it lets the consumer style the one the library already
   has, so the skeleton the guard can see replaces a consumer `<Suspense>` inside the Root, which
   catches first and is invisible to the guard (its reveal is announced, but the timer runs
@@ -3846,7 +3847,13 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   Popover, Tabs and every other content region are mounted in a transition or a deferred
   render and keep their old UI
   under `data-pending`, so they own no boundary and get no `fallback` prop; a request for one
-  elsewhere is a request to own a boundary, which needs the urgent-mount reason above.
+  elsewhere is a request to own a boundary, which needs the urgent-mount reason above, or one
+  as specific as the next bullet's.
+- **The second library-owned boundary: `Calendar.Month`** (`design/components/calendar.md` 3).
+  Its reason is also specific: a calendar's days are known without data and hold the focus, so
+  the library can draw the right fallback itself (the same days, busy), and keeping the old
+  month would leave the focus on a day the user has left. It has a `fallback` prop for the same
+  reason Toast has one.
 
 ---
 
@@ -4650,6 +4657,9 @@ result-count announcement through `ariaNotify`). Rules:
   `Intl.NumberFormat`'s localised output (a platform string, like Field's `validationMessage`),
   there is no default text while indeterminate, and the override is `getAriaValueText(value,
   state)` (function of state), with `format` / `locale` as the serialisable path.
+- Calendar adds two **static** strings, `"Previous month"` and `"Next month"` (the default
+  `aria-label`s of `Calendar.Previous` and `Calendar.Next`), overridden through `aria-label` /
+  `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5).
 - NumberField adds two **static** strings, `"Increase"` and `"Decrease"` (the buttons'
   default `aria-label`s), overridden through the ordinary `aria-label` / `aria-labelledby`
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,
@@ -4732,9 +4742,10 @@ The audit, the options that were rejected and the prior art are in `design/direc
    read by a directive-free Root rendered by a Server Component, and an app that localises
    already has a locale source to pass. Section 11 states the same for built-in strings.
 4. **Locale does not set direction.** They are independent: direction is CSS (14.1).
-5. **Reopened by the first date or time component.** Its design must revisit rules 1 and 3 with
-   the number of Roots that take `locale` and the cost of a provider to the directive-free
-   Roots.
+5. **The date components keep rules 1 and 3** (`design/dates.md` 18.5): `Calendar.Root`,
+   `DateField.Root` and `DatePicker.Root` take `locale`, and a DatePicker passes its own to its
+   field and its calendar. Their Roots are client components, so a provider would be possible;
+   nothing in them needs one.
 
 ## 15. Escape handled in JS
 
@@ -5389,6 +5400,14 @@ DOM focus between them (one Tab stop, the container), a collection in a popup ke
 `aria-activedescendant`; a selection change is a `valueChangeAction` request, and with
 multiple selection a pick toggles and Shift and Ctrl+A extend. The base is internal; there is no public
 Collection API.
+
+## 18. Dates
+
+Moved to `design/dates.md`, same numbers (18.1 Temporal, 18.2 values in, 18.3 values out, 18.4
+the calendar system, 18.5 formatting, 18.6 today, 18.7 types, 18.8 what the three components
+share). In one line: a date is a `Temporal.PlainDate`, accepted also as its ISO string and held
+as that string inside; the library reads `Temporal` only when a date component is used, formats
+through a UTC instant, and never finds out "today" during render.
 
 ## Resolved questions (2026-10-15)
 

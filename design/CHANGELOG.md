@@ -28006,3 +28006,22 @@ point 1; the code is the same in the last release.
   handler; an app's `reportValidity()` before and after a first attempt (the bubble is not cancelled, the platform
   focuses); the Tabs rows of 5.5 points 3 and 5 unchanged (the Field's message, one focus move, one announcement);
   a real attempt with several invalid Fields focuses the first once; Listbox and MultiSelect in a Field.
+
+## 2027-01-01: date components, shared rules and Calendar (#356, proposed)
+
+New: `dates.md` (conventions 18), `components/calendar.md`. Changed: conventions 6 (a second library-owned Suspense
+boundary), 11 (two strings), 14.2 rule 5 (locale stays a prop), `collection.md` 17.1 (Calendar is not a collection).
+
+- **Decided by the user before the design**: native Temporal, no polyfill and no flag, nothing touches `Temporal` at
+  module scope; date props take a Temporal date or an ISO string, actions receive a Temporal date; DateField is one text
+  input; Gregorian only at first; ranges designed from the start, the single day ships first; locale stays a prop per
+  Root; no native picker on touch; CI on Node 26, servers need Node 26 or a global polyfill.
+- **Months that load**: three ways were prototyped (`memo/architect/356-dates.md`). Chosen: the new month shows with busy
+  days that the library draws, and the loaded days come from the deferred month. Rejected: keeping the old month (the
+  focus stays on a day of the month the user left, for the whole load); busy days as a Suspense fallback (React keeps a
+  fallback for at least 300 ms, so a month whose data takes 20 ms is busy for 300 ms).
+- **The month is urgent state with `onMonthChange`**: in a transition it waited for a pending save (1.5 s measured).
+- **Open for the user**: `Calendar.Month` as a library-owned boundary; `today` as the one prop for the mark, the first
+  month and the server render; the range rules.
+- **Measured**: tsdown drops the `lib` reference from emitted declarations, so the build adds it (18.7).
+- Nothing is built.
