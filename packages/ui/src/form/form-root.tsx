@@ -86,9 +86,9 @@ export interface FormRootProps extends Omit<
    * first is pending (`whilePending`).
    *
    * It may return, or resolve to, a `FormActionResult` (`{ errors, error }`): the form shows it, and
-   * the submission is over when the promise has settled. Any other value is ignored, also
-   * an `error` that is not a string or a list of strings. Not together
-   * with the `errors` or `error` prop, and not for a submission made before hydration: for that, use
+   * the submission is over when the promise has settled. Any other value is a success.
+   * In the result, an error that is not a string or a list of strings (`{ error: { code: 503 } }`) is
+   * a failure that nothing shows: no reset, and a dialog stays open. Not together with the `errors` or `error` prop, and not for a submission made before hydration: for that, use
    * `useActionState` and the props.
    *
    * An action that throws or rejects is reported to the nearest `ActionErrorProvider`: the form
@@ -234,31 +234,41 @@ function returnedResult(value: unknown): FormActionResult | null {
   return Object.hasOwn(value, "errors") || Object.hasOwn(value, "error") ? value : null;
 }
 
+/** What an action returned, as the Form keeps it. */
+interface ReturnedResult extends FormActionResult {
+  /** A part of it is a failure that is no message: nothing to show, but no success either. */
+  readonly unshown: boolean;
+}
+
 /**
- * The parts of a returned result that are errors. The object can be the app's own, with an `error`
- * that means something else (`{ data, error: { message } }`), and `action` is typed `unknown`: such a
- * part is left out, and `wrong` gets its name.
+ * The object can be one of the app's own, with errors of another shape (`{ data, error: { message } }`),
+ * and `action` is typed `unknown`. Only strings are shown: the text of another shape may not be meant
+ * for the user. What is truthy and no message is still a failure, and `wrong` gets its name.
  */
 function checkedResult(
   { errors, error }: FormActionResult,
   wrong: (name: string) => void,
-): FormActionResult {
-  const isError = (value: unknown, name: string): boolean => {
-    const list: readonly unknown[] = Array.isArray(value) ? value : [value ?? ""];
-    const valid = list.every((message) => typeof message === "string");
-    if (!valid) wrong(name);
-    return valid;
+): ReturnedResult {
+  let unshown = false;
+  const messages = (value: unknown, name: string): readonly string[] => {
+    const list = (Array.isArray(value) ? (value as readonly unknown[]) : [value]).filter(Boolean);
+    const strings = list.filter((message) => typeof message === "string");
+    if (strings.length < list.length) {
+      unshown = true;
+      wrong(name);
+    }
+    return strings;
   };
-  const given: unknown = errors ?? {};
-  const isMap = typeof given === "object" && !Array.isArray(given);
-  if (!isMap) wrong("errors");
+  const given: unknown = errors;
+  const isMap = typeof given === "object" && given !== null && !Array.isArray(given);
+  if (!isMap) messages(Array.isArray(given) ? given.map(Boolean) : Boolean(given), "errors");
+  const entries = Object.entries(isMap ? given : {});
   return {
     errors: Object.fromEntries(
-      Object.entries(isMap ? (given as FormErrors) : {}).filter(([name, value]) =>
-        isError(value, `errors.${name}`),
-      ),
+      entries.map(([name, value]) => [name, messages(value, `errors.${name}`)]),
     ),
-    error: isError(error, "error") ? error : undefined,
+    error: messages(error, "error"),
+    unshown,
   };
 }
 
@@ -390,7 +400,7 @@ export function FormRoot(props: FormRootProps) {
   const [reacts, setReacts] = useState(true);
   const pending = isPending || (reacts && statusPending);
   // The result that the action returned. Not with the props: then the parent has it.
-  const [returned, setReturned] = useState<FormActionResult | null>(null);
+  const [returned, setReturned] = useState<ReturnedResult | null>(null);
   const warnedReturned = useRef(false);
   // The newest submission the Form ran: only its failure is the form's (design 3.6).
   const latestRun = useRef(0);
@@ -417,6 +427,9 @@ export function FormRoot(props: FormRootProps) {
   const own = controlled ? { errors: errorsProp, error: errorProp } : returned;
   const errors = stale === null ? own?.errors : undefined;
   const error = stale === null ? own?.error : undefined;
+  // The one test of `autoReset` and of a dialog's close (design 3.7 rule 2).
+  const hasError =
+    hasFormError(errors, error) || (!controlled && returned !== null && returned.unshown);
   const left = useLatest({ result, action, settled });
   // An insertion effect: its cleanup runs only at the unmount, not when `<Activity>` hides the form.
   useInsertionEffect(
@@ -435,7 +448,7 @@ export function FormRoot(props: FormRootProps) {
     () => setStale(leftBehind(mountedWith, left.current.action)),
     [mountedWith, left],
   );
-  const latest = useLatest({ errors, error, autoReset, failed, controlled });
+  const latest = useLatest({ errors, error, hasError, autoReset, failed, controlled });
 
   // The guard of `whilePending` (design 3.6). Written synchronously, so two submits in one task
   // are one submission.
@@ -607,9 +620,9 @@ export function FormRoot(props: FormRootProps) {
       if (!isDev || warnedReturned.current) return;
       warnedReturned.current = true;
       console.error(
-        `Form.Root: the action returned an object whose \`${name}\` is not a message, so it is ` +
-          "ignored. `error` is a string or a list of strings, and `errors` has one for each field " +
-          "name. To show a failure, return its message.",
+        `Form.Root: the action returned an object whose \`${name}\` is not a message, so nothing ` +
+          "shows it. The submission counts as failed. `error` is a string or a list of strings, " +
+          "and `errors` has one for each field name.",
       );
     };
     /** Shows the Form's own result, unless a newer submission has begun. */
@@ -718,7 +731,7 @@ export function FormRoot(props: FormRootProps) {
   const onSettled = useCallback(() => {
     const form = formRef.current;
     if (form === null) return;
-    const { errors, error, autoReset, failed } = latest.current;
+    const { errors, error, hasError, autoReset, failed } = latest.current;
     // The action threw: there is no result, and the form stays as it is (design 3.6).
     if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
@@ -751,7 +764,7 @@ export function FormRoot(props: FormRootProps) {
     }
     // No focus move for a form-level error (3.7 rule 4): it is announced on the form.
     if (inTime) announce(form, formMessages);
-    if (autoReset && submission.current?.intercepted === true && !hasFormError(errors, error)) {
+    if (autoReset && submission.current?.intercepted === true && !hasError) {
       form.reset();
       const run = pendingRun.current;
       if (run !== null) {
@@ -809,6 +822,7 @@ export function FormRoot(props: FormRootProps) {
   const context = useMemo<FormContextValue>(
     () => ({
       errors,
+      hasError,
       error: formMessages,
       registerFormError,
       registerField,
@@ -821,6 +835,7 @@ export function FormRoot(props: FormRootProps) {
     }),
     [
       errors,
+      hasError,
       formMessages,
       registerFormError,
       registerField,

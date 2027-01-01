@@ -28255,3 +28255,11 @@ Changed: `components/field-form.md` 3.2.
   calls a `useActionState` dispatch is over at once; an `errors` prop that is spread in only when there are errors makes the Form the
   owner of the success before it. Documented.
 - Rows: `form-returned-result.test.tsx`, "a returned object of another shape".
+
+## 2027-01-01: #345, a returned error of another shape is a failure
+
+Changed: `components/field-form.md` 3.2 and 3.7 rule 2. The entry before this one left such an error out, and the submission was a success.
+But the action did fail, and the reset or the dialog's close would throw away what the user typed. So whatever is truthy is a failure (team
+lead); only strings are shown. `FormContextValue.hasError` is the one test of `autoReset` and of a dialog's close.
+
+Rows: the same describe, with another save pending and with none, and the three dialog forms.

@@ -19,10 +19,13 @@ import {
   setupUser,
   silenceErrors,
 } from "../__tests__/helpers.js";
+import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Combobox } from "../combobox/index.js";
+import { Dialog } from "../dialog/index.js";
+import { Drawer } from "../drawer/index.js";
 import { Field } from "../field/index.js";
 import { Listbox } from "../listbox/index.js";
 import { MultiSelect } from "../multi-select/index.js";
@@ -209,54 +212,114 @@ describe("what counts as a result", () => {
   });
 });
 
-describe("a returned object of another shape", () => {
-  const wrong: [string, unknown][] = [
-    ["error: an object", { data: null, error: { message: "db" } }],
-    ["error: false", { error: false }],
-    ["error: 0", { error: 0 }],
-    ["error: 500", { error: 500 }],
-    ["error: mixed strings", { error: ["a", { message: "b" }] }],
-    ["errors: an object in an entry", { errors: { title: { message: "db" } } }],
-    ["errors: a list", { errors: [{ path: "title", message: "db" }] }],
-    ["errors: a string", { errors: "nope" }],
-  ];
-  it.each(wrong)("%s: ignored as before, with one message", async (_, value) => {
-    const spy = silenceErrors();
-    render(<SaveForm action={async () => value} />);
-    const user = setupUser();
-    for (const text of ["one", "two"]) {
-      await user.type(title(), text);
-      await user.click(save());
+describe.each(["none", "pending"])(
+  "a returned object of another shape; another save: %s",
+  (save) => {
+    const startOther = async () => (save === "pending" ? startOtherSave() : async () => {});
+
+    // A failure: what the user typed stays. Before, the render threw.
+    const failures: [string, unknown][] = [
+      ["error: an object", { data: null, error: { message: "db" } }],
+      ["error: an Error", { error: new Error("db") }],
+      ["error: 500", { error: 500 }],
+      ["error: true", { error: true }],
+      ["errors: an object in an entry", { errors: { title: { message: "db" } } }],
+      ["errors: nested objects", { errors: { address: { city: { _errors: ["db"] } } } }],
+      ["errors: a list in an entry", { errors: { title: [{ message: "db" }] } }],
+      ["errors: a list", { errors: [{ path: "title", message: "db" }] }],
+      ["errors: a string", { errors: "nope" }],
+    ];
+    it.each(failures)("%s: nothing is shown or reset, one message", async (_, value) => {
+      const endOther = await startOther();
+      const spy = silenceErrors();
+      render(<SaveForm action={async () => value} />);
+      const user = setupUser();
+      for (const text of ["one", "two"]) {
+        await user.type(title(), text);
+        await user.click(button("Save"));
+        await flushTasks(2);
+        expectNotPending(form());
+        expect([fieldError(), formError()]).toEqual([null, null]);
+        expect(title().value).toBe(text === "one" ? "one" : "onetwo");
+      }
+      await endOther();
+      expect(title()).toHaveValue("onetwo");
+      expect(spy).toHaveBeenCalledOnce();
+      expect(spy.mock.calls[0]![0]).toContain("Form.Root: the action returned");
+    });
+
+    it.each([
+      ["Dialog", Dialog],
+      ["Drawer", Drawer],
+      ["AlertDialog", AlertDialog],
+    ] as const)("%s.Form stays open, and a success closes it", async (_, Overlay) => {
+      const endOther = await startOther();
+      silenceErrors();
+      let value: unknown = { data: null, error: { message: "db" } };
+      render(
+        <Overlay.Root defaultOpen>
+          <Overlay.Popup data-testid="popup" keepMounted aria-label="d">
+            <Overlay.Form action={async () => value}>
+              <input aria-label="Title" name="title" />
+              <Form.Submit>Save</Form.Submit>
+            </Overlay.Form>
+          </Overlay.Popup>
+        </Overlay.Root>,
+      );
+      const user = setupUser();
       await flushTasks(2);
+      await user.type(title(), "one");
+      await user.click(button("Save"));
+      await flushTasks(3);
+      const popup = screen.getByTestId<HTMLDialogElement>("popup");
+      expect([popup.open, title().value]).toEqual([true, "one"]);
+      value = { data: 1, error: null };
+      await user.click(button("Save"));
+      await flushTasks(3);
+      await endOther();
+      await flushTasks(2);
+      expect([popup.open, title().value]).toEqual([false, ""]);
+    });
+
+    it.each<[string, unknown]>([
+      ["errors: null", { errors: null }],
+      ["errors: false", { errors: false }],
+      ["errors: an empty list", { errors: [] }],
+      ["error: null", { data: {}, error: null }],
+      ["error: false", { error: false }],
+      ["error: 0", { error: 0 }],
+      ["entries without an error", { errors: { title: null, a: false, b: [], c: [null, ""] } }],
+    ])("%s: a success, and no message", async (_, value) => {
+      const endOther = await startOther();
+      const spy = silenceErrors();
+      render(<SaveForm action={async () => value} />);
+      await setupUser().type(title(), "one{Enter}");
+      await flushTasks(2);
+      await endOther();
       expect([fieldError(), formError(), title().value]).toEqual([null, null, ""]);
-    }
-    expect(spy).toHaveBeenCalledOnce();
-    expect(spy.mock.calls[0]![0]).toContain("Form.Root: the action returned");
-  });
+      expect(spy).not.toHaveBeenCalled();
+    });
 
-  it.each<[string, unknown]>([
-    ["errors: null", { errors: null }],
-    ["error: null", { data: {}, error: null }],
-    ["an entry that is null", { errors: { title: null } }],
-  ])("%s: no error, and no message", async (_, value) => {
-    const spy = silenceErrors();
-    render(<SaveForm action={async () => value} />);
-    await setupUser().type(title(), "one{Enter}");
-    await flushTasks(2);
-    expect([fieldError(), formError(), title().value]).toEqual([null, null, ""]);
-    expect(spy).not.toHaveBeenCalled();
-  });
-
-  it("what is right next to it is shown", async () => {
-    silenceErrors();
-    render(
-      <SaveForm action={async () => ({ errors: { title: "Taken", x: 1 }, error: { code: 1 } })} />,
-    );
-    await setupUser().type(title(), "one{Enter}");
-    await flushTasks(2);
-    expect([fieldError(), formError(), title().value]).toEqual(["Taken", null, "one"]);
-  });
-});
+    it("the strings next to it are shown, and the next result replaces all of it", async () => {
+      const endOther = await startOther();
+      silenceErrors();
+      let value: unknown = {
+        errors: { title: ["Taken", { code: 1 }], x: 1 },
+        error: { code: 1 },
+      };
+      render(<SaveForm action={async () => value} />);
+      const user = setupUser();
+      await user.type(title(), "one{Enter}");
+      await flushTasks(2);
+      expect([fieldError(), formError(), title().value]).toEqual(["Taken", null, "one"]);
+      value = undefined;
+      await user.type(title(), "x{Enter}");
+      await flushTasks(2);
+      await endOther();
+      expect([fieldError(), formError(), title().value]).toEqual([null, null, ""]);
+    });
+  },
+);
 
 describe("with an `errors` or `error` prop the result is the parent's", () => {
   it.each<[string, Pick<FormRootProps, "errors" | "error">]>([

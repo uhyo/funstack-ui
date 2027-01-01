@@ -562,8 +562,11 @@ export interface FormActionResult {
 - Read when the promise has settled: a non-null object with an own `errors` or `error` key. Any
   other value is a success with no result (an action may return what its own caller needs).
 - `action` returns `unknown`, so the object can be the app's own, with another meaning of the two names
-  (`{ data, error: { message } }`). A part that is not a `FieldErrorValue`, or an `errors` that is not an
-  object of them, is left out, development logs one message per Form, and the rest is shown. `null` is no error.
+  (`{ data, error: { message } }`). What is falsy there is no error (`null`,
+  `false`, `0`, `""`), and neither is an empty list. **Anything else is a failure**: no reset, and a
+  `Dialog.Form` stays open (3.7 rule 2). Only strings and lists of strings are shown: the text inside another
+  shape (`error.message`) may not be meant for the user. For a failure that cannot be shown, development
+  logs one message per Form.
 - The Form keeps it as state and gives it to the Fields and `Form.Error` exactly as the props
   would (3.3, 3.4, 3.7). The newest submission's result replaces it; a success clears it; a throw
   or a rejection leaves it as it was (3.6). It is gone with the Form: the rule of 3.6.1 for a Form
@@ -961,8 +964,9 @@ Rules:
    `data-pending` is on the part for a consumer who wants to dim it). There is no dismissed or
    suppressed state as a Field has (3.4): the message is not about a value the user can edit.
 2. **"The form has an error"** is one predicate, used by `autoReset` (3.2) and by `Dialog.Form`'s
-   settle close (dialog.md 8.1): `errors` has a non-empty entry, or `error` is not empty. A
-   submission that reports a form-level error therefore keeps every value and keeps the dialog
+   settle close (dialog.md 8.1): `errors` has a non-empty entry, `error` is not empty,
+   or the returned result has a failure that cannot be shown (3.2). It is
+   `FormContextValue.hasError`. A submission that reports a form-level error therefore keeps every value and keeps the dialog
    open.
 3. **The announcement.** After a settle at which `error` is not empty, the Form speaks the
    messages (joined with a space) through `ariaNotify()` on the form element, once per settle,

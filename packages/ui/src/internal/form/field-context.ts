@@ -175,6 +175,8 @@ export interface FormSubmission {
 
 export interface FormContextValue {
   readonly errors: FormErrors | undefined;
+  /** The result has an error, hidden ones and ones that cannot be shown included (design 3.7 rule 2). */
+  readonly hasError: boolean;
   /** The form-level error (`Form.Root error`, or the action's result), normalised: the form-level messages, `[]` for none (design 3.7). */
   readonly error: readonly string[];
   /** A `Form.Error` is mounted: the Form announces the form-level messages at a settle (3.7). */

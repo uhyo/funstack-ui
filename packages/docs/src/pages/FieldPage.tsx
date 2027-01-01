@@ -296,9 +296,10 @@ import { Form } from "@funstack/ui/form";
         is <code>FormActionResult</code>.
       </p>
       <p>
-        A message is a string or a list of strings. An <code>error</code> of another kind, such as
-        an object, is ignored, and the form takes the submission as a success. A message is logged
-        in development. Return the text of the failure instead.
+        A message is a string or a list of strings. If the result has an error of another kind, such
+        as <code>{"{ error: { code: 503 } }"}</code>, the submission counts as failed: the form
+        keeps its values, and a <code>Dialog.Form</code> stays open. The user sees no message then,
+        so return a text that you wrote for them. A warning is logged in development.
       </p>
       <p>The Form runs the action in a transition:</p>
       <ul>
@@ -355,9 +356,7 @@ import { Form } from "@funstack/ui/form";
           that does not throw, also when it returned errors, and the user then loses what they
           typed. <code>Form.Root</code> resets it only if the result has no error. To keep the
           values after a success too, for example in a settings form, pass{" "}
-          <code>{"autoReset={false}"}</code>. Do this also if a <code>defaultValue</code> changes
-          with the saved data. Otherwise, while another action is pending, the field can go back to
-          the old value until React shows the new one.
+          <code>{"autoReset={false}"}</code>.
         </li>
         <li>
           <strong>If the action throws</strong>, the form stays with its values, nothing is reset
@@ -434,13 +433,7 @@ import { Form } from "@funstack/ui/form";
           <strong>
             The same holds for a <code>useActionState</code> without the props.
           </strong>{" "}
-          Its dispatch function returns no promise, so the form waits for React. Pass the dispatch
-          function itself as the <code>action</code>. If an async function of yours calls it, the
-          form does not know about it, and can reset while the submission still runs.
-        </li>
-        <li>
-          <strong>Always pass the props</strong>, also while there is no error. If you add{" "}
-          <code>errors</code> only when there is one, the form can reset before it knows the error.
+          Its dispatch function returns no promise, so the form waits for React.
         </li>
       </ul>
       <h5 id="use-form-status">

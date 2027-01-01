@@ -15,7 +15,6 @@ import { useFormPending, usePendingEdge } from "../internal/form/form-pending.js
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
 import { resolveRender, resolveStateValue, useRender } from "../internal/use-render.js";
-import { hasFormError } from "../internal/form/validity.js";
 import { useDialogContext } from "./dialog-context.js";
 import type { DialogNamespace } from "./dialog-context.js";
 
@@ -255,7 +254,7 @@ function formRootRender(render: DialogFormProps["render"]): DialogFormProps["ren
 /**
  * Rendered among the form's children, so it reads the `FormContext` exactly when the form is a
  * `Form.Root` (either orientation of the `render` composition): the settle close then waits for
- * a result with no error (`hasFormError`, the `autoReset` predicate: hidden stale entries
+ * a result with no error (`hasError`, the `autoReset` predicate: hidden stale entries
  * included, and the form-level `error`), and does not follow an action that failed.
  */
 function DialogFormSettle({
@@ -300,15 +299,12 @@ function DialogFormSettle({
     holdRepeats?.(isClosing);
     return () => holdRepeats?.(null);
   }, [holdRepeats, isClosing]);
-  const isForm = form !== null;
-  const errors = form?.errors;
-  const error = form?.error;
-  const failed = form?.failed ?? false;
+  const clean = form === null || (!form.failed && !form.hasError);
   // On React's own path (no `Form.Root`) a rejection unmounts the form through the nearest Error
   // Boundary, so its end is never seen.
   usePendingEdge(useFormPending() && watches, (pending) => {
     onPendingChange(pending);
-    if (!pending) onSettled(!isForm || (!failed && !hasFormError(errors, error)));
+    if (!pending) onSettled(clean);
   });
   return null;
 }
