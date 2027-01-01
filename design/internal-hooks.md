@@ -80,7 +80,7 @@ const { committed, deferred, optimistic, pending, dispatch, latestInFlight, adop
   the same transition as well, and `release`, in the task of the write, takes it out: a render without
   the write shows the patch. The pending state of
   `useTransition` ends early in the same render, and late while another action is pending, so none of the hooks reads it.
-  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run. What the run resolves to, an `EndRun`, is called in the task that ends the pending; `false` keeps it until React commits the transition (a form whose result is the parent's, or that is reset after a success, field-form.md 3.2).
+  `useActionTrigger` and `Form.Root` use `useOwnTransition` (`use-own-transition.ts`), which holds a patch per run. What the run resolves to, an `EndRun`, is called in the task that ends the pending; `false` keeps it until React commits the transition (a form whose result is the parent's, or that is reset after a success, field-form.md 3.2). `start` returns a function that ends the pending of such a run later: the Form calls it when a newer submission has made the wait pointless.
 - **`pending`** (conventions 2.3 item 5) is computed from the patches: one whose call has not settled (`settled`, set where the change
   leaves `inFlight`), one that shows and is not written, or an unanswered request; or `deferred` lags. When a call settles
   and `takesEventPath()` is true, the end is an ordinary update: a controlled change becomes a `request`, as one

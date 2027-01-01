@@ -504,9 +504,14 @@ export function FormRoot(props: FormRootProps) {
   // a reset to come) and whose transition has committed. Written in that transition, so it always
   // commits with the form's status, also if nobody saw that one begin.
   const [committedRun, setCommittedRun] = useState(0);
+  // The successes that wait for that commit, by id: each ends its run's pending state at once.
+  const waitingSuccesses = useRef(new Map<number, () => void>());
   const endAtCommit = (id: number): void => setCommittedRun((last) => Math.max(last, id));
   useLayoutEffect(() => {
     if (committedRun > 0) release(committedRun);
+    for (const id of waitingSuccesses.current.keys()) {
+      if (id <= committedRun) waitingSuccesses.current.delete(id);
+    }
   }, [committedRun]);
   // Every submission counts as a pending action (conventions 2.3.1): one with a promise until that
   // settles (`onSubmit`), one without, by its id here, until its transition has committed: the
@@ -644,10 +649,17 @@ export function FormRoot(props: FormRootProps) {
     // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
     const takesTurns = whilePending === "ignore";
     const waits = takesTurns && turns.taken();
+    /** Nothing follows an earlier success any more: this submission is the newest, and is over. */
+    const endEarlierSuccesses = (): void => {
+      if (submission.current !== current) return;
+      for (const end of waitingSuccesses.current.values()) end();
+      waitingSuccesses.current.clear();
+    };
     /** Shows the Form's own result, unless a newer submission has begun. */
     const show = (result: ReturnedResult | null): true => {
       release(id);
       if (submission.current === current) commitWithAction(() => setReturned(result));
+      endEarlierSuccesses();
       return true;
     };
     /** What the action returned, if that is a result for this Form (not with the props). */
@@ -686,8 +698,9 @@ export function FormRoot(props: FormRootProps) {
       }
       return unshown !== null || hasFormError(checked.errors, checked.error) ? checked : null;
     };
-    /** The Form resets, or the dialog around it closes, after a success (design 3.2). */
-    const hasMoreToDo = (): boolean => latest.current.autoReset || heldBy.current !== null;
+    /** The Form resets, or the dialog around it closes, after the newest success (design 3.2). */
+    const hasMoreToDo = (): boolean =>
+      submission.current === current && (latest.current.autoReset || heldBy.current !== null);
     /** The action has succeeded, or the parent has its result: the end of the run. */
     const succeeds = (): EndRun => {
       const { controlled } = latest.current;
@@ -700,6 +713,7 @@ export function FormRoot(props: FormRootProps) {
         endAtCommit(id);
         if (!controlled && submission.current === current) setReturned(null);
       });
+      if (!controlled) waitingSuccesses.current.set(id, endRun);
       return () => false;
     };
     const call = (): unknown => {
@@ -745,7 +759,11 @@ export function FormRoot(props: FormRootProps) {
           if (report(error)) turns.lost();
         });
         // No result: what the form shows stays (design 3.6).
-        end = () => !latest.current.controlled;
+        end = () => {
+          if (latest.current.controlled) return false;
+          endEarlierSuccesses();
+          return true;
+        };
       }
       if (holds) turns.pass();
       return end;
@@ -765,7 +783,10 @@ export function FormRoot(props: FormRootProps) {
       // `null`: called without this transition, which has to end (`Turns.lost`).
       if (begin !== null) return act(begin);
     };
-    startInScope(() => startOwnTransition(run));
+    let endRun: () => void = ignore;
+    startInScope(() => {
+      endRun = startOwnTransition(run);
+    });
   };
 
   // The answer came while an `<Activity>` hid the form: seen at the reveal, when the user is doing

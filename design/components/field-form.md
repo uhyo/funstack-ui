@@ -553,6 +553,11 @@ with the content it has sent, and a composer's message could be sent twice. So:
 - **Whether there is an error, the reset and the close are decided at that commit, with its props.**
 - **The form is pending in the whole window.** A repeat of the submission is ignored (3.6), and other data is sent
   as its own submission. What an earlier submission returned stays on screen until the commit.
+- **The newest submission ends it.** A success waits only for its own reset or close, and only the newest submission has
+  one. If a newer submission returns errors or throws while an earlier success waits, the form is over at that settle: the
+  errors show at once, and the commit of the earlier success resets and closes nothing. A success that settles
+  after a newer submission has begun does not wait. A run whose promise has not settled, or that returned none, still
+  keeps the form pending.
 - **An app that wants an empty composer at once** passes `autoReset={false}` and clears the field itself: in its action
   after the send, or at the submit. The form is then over at the settle, and nothing of this window applies to it.
 

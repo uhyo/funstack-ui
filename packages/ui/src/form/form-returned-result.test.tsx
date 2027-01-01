@@ -632,6 +632,133 @@ describe("with another save pending", () => {
     expect([formError(), title().value]).toEqual(["Not saved", "one two"]);
   });
 
+  describe.each(["ignore", "run"] as const)(
+    'whilePending="%s", a success waits for React',
+    (mode) => {
+      const Overlays = { "Form.Root": null, Dialog, Drawer, AlertDialog };
+      it.each(Object.keys(Overlays) as (keyof typeof Overlays)[])(
+        "%s: the errors of the next submission show at once, and it does not reset or close",
+        async (kind) => {
+          const endOther = await startOtherSave();
+          const results: (FormActionResult | undefined)[] = [
+            undefined,
+            { errors: { title: "Taken" } },
+            undefined,
+          ];
+          const action = vi.fn(async () => results.shift());
+          const Overlay = Overlays[kind];
+          render(
+            Overlay === null ? (
+              <SaveForm action={action} whilePending={mode} />
+            ) : (
+              <Overlay.Root defaultOpen>
+                <Overlay.Popup data-testid="popup" keepMounted aria-label="d">
+                  <Overlay.Form action={action} render={<SaveForm whilePending={mode} />} />
+                </Overlay.Popup>
+              </Overlay.Root>
+            ),
+          );
+          const isOpen = () =>
+            screen.queryByTestId<HTMLDialogElement>("popup")?.open ?? "not in a dialog";
+          const open = Overlay === null ? "not in a dialog" : true;
+          const user = setupUser();
+          await flushTasks(2);
+          await user.type(title(), "x{Enter}");
+          await flushTasks(2);
+          expectPending(form());
+          act(() => save().focus());
+          await user.clear(title());
+          await user.type(title(), "y");
+          await user.click(save());
+          await flushTasks(2);
+          expectNotPending(form());
+          expectNotPending(save());
+          expect([fieldError(), title().value, isOpen()]).toEqual(["Taken", "y", open]);
+          expect(title()).toHaveFocus();
+          // Corrected: a success, which waits again.
+          await user.type(title(), "z{Enter}");
+          await flushTasks(2);
+          expect(action).toHaveBeenCalledTimes(3);
+          expectPending(form());
+          expect([title().value, isOpen()]).toEqual(["yz", open]);
+          await endOther();
+          await flushTasks(2);
+          expectNotPending(form());
+          expect([fieldError(), title().value]).toEqual([null, ""]);
+          if (Overlay !== null) expect(isOpen()).toBe(false);
+        },
+      );
+
+      it.each(["returned errors", "a rejection"])(
+        "the commit of the success resets nothing after %s",
+        async (how) => {
+          const endOther = await startOtherSave();
+          const probe = errorProbe();
+          const action = vi
+            .fn<() => Promise<unknown>>()
+            .mockResolvedValueOnce(undefined)
+            .mockImplementationOnce(async () => {
+              if (how === "a rejection") throw new Error("offline");
+              return { error: "Not saved" };
+            });
+          render(
+            <ErrorWatch probe={probe}>
+              <SaveForm action={action} whilePending={mode} />
+            </ErrorWatch>,
+          );
+          const user = setupUser();
+          await user.type(title(), "x{Enter}");
+          await flushTasks(2);
+          await user.type(title(), "y{Enter}");
+          await flushTasks(2);
+          expectNotPending(form());
+          const shown = how === "a rejection" ? null : "Not saved";
+          expect([formError(), title().value]).toEqual([shown, "xy"]);
+          await endOther();
+          expectNotPending(form());
+          expect([formError(), title().value]).toEqual([shown, "xy"]);
+          expect(probe.reported).toHaveBeenCalledTimes(how === "a rejection" ? 1 : 0);
+        },
+      );
+    },
+  );
+
+  it('whilePending="run": an older success that ends after the errors does not hold them', async () => {
+    const endOther = await startOtherSave();
+    const runs = sequencedDeferreds<FormActionResult | undefined>(2);
+    render(<SaveForm action={() => runs.next()} whilePending="run" />);
+    const user = setupUser();
+    await user.type(title(), "x{Enter}");
+    await user.type(title(), "y{Enter}");
+    await act(async () => runs[1]!.resolve({ errors: { title: "Taken" } }));
+    await flushTasks(2);
+    // The first one still works.
+    expectPending(form());
+    await act(async () => runs[0]!.resolve(undefined));
+    await flushTasks(2);
+    expectNotPending(form());
+    expect([fieldError(), title().value]).toEqual(["Taken", "xy"]);
+    await endOther();
+    expect([fieldError(), title().value]).toEqual(["Taken", "xy"]);
+  });
+
+  it('whilePending="run": older errors do not end a newer success that waits', async () => {
+    const endOther = await startOtherSave();
+    const runs = sequencedDeferreds<FormActionResult | undefined>(2);
+    render(<SaveForm action={() => runs.next()} whilePending="run" />);
+    const user = setupUser();
+    await user.type(title(), "x{Enter}");
+    await user.type(title(), "y{Enter}");
+    await act(async () => runs[1]!.resolve(undefined));
+    await act(async () => runs[0]!.resolve({ errors: { title: "Taken" } }));
+    await flushTasks(2);
+    expectPending(form());
+    expect(fieldError()).toBeNull();
+    await endOther();
+    expectNotPending(form());
+    expect([fieldError(), title().value]).toEqual([null, ""]);
+  });
+
   it("autoReset={false}: the form submits again, and is over again", async () => {
     const endOther = await startOtherSave();
     const runs = sequencedDeferreds(2);

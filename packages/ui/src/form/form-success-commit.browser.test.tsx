@@ -231,6 +231,35 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await expect.poll(() => [pending(), input().value]).toEqual([false, ""]);
   });
 
+  it.runIf(save === "pending")(
+    "while a success waits, the errors of the next submission show, and its commit keeps them",
+    async () => {
+      let errors: FormErrors | undefined;
+      await show(
+        <TitleForm
+          action={async (data) => {
+            await send(data);
+            return { errors };
+          }}
+        />,
+      );
+      await submit("x");
+      requests[0]!.resolve();
+      await quietPeriod(50, "React holds the commit");
+      errors = { a: "Taken" };
+      await user.type(input(), "y");
+      await user.click(byId("submit"));
+      await expect.poll(() => sent).toEqual(["x", "xy"]);
+      requests[1]!.resolve();
+      await expect.poll(pending).toBe(false);
+      await expect.poll(() => document.activeElement).toBe(input());
+      const frames = watchFrames(() => `${byId("error")?.textContent}|${input().value}`);
+      other[0]!.resolve();
+      await quietPeriod(80, "the commit of the success");
+      expect(frames).toEqual(["Taken|xy"]);
+    },
+  );
+
   // `errors` is there only when there are some, so at the settle the form does not know of them.
   const spread = (errors: FormErrors | undefined) => (errors === undefined ? {} : { errors });
   it.each([true, false])("errors passed only once there are some; autoReset: %s", async (reset) => {
