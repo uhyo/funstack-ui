@@ -61,6 +61,7 @@ export type OverlayHarnessMode = ControlMode | "static" | "urgent" | "handler-on
 
 /** What every overlay's `openChangeAction` details have (Dialog's add `returnValue`). */
 export interface OverlayDetailsLike {
+  readonly kind: "request" | "fact";
   readonly reason: string;
   readonly event: Event | undefined;
 }
@@ -429,7 +430,7 @@ export function popoverLikeDriver<D extends OverlayDetailsLike>(): Omit<
     openArgs: () => [{ source: screen.getByTestId("trigger") }],
     dismiss: () => popup().hidePopover(),
     dismissEvent: "beforetoggle",
-    detailsKeys: ["reason"],
+    detailsKeys: ["kind", "reason"],
     triggerToggles: true,
     popoverTarget: true,
     foreignOpens: {

@@ -20,7 +20,13 @@ import { tellAction } from "../action/tell-action.js";
 import { dismissShown } from "./fact-hide.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
-import type { ActionDetails, ChangeAction, ChangeReason, UrgentChangeHandler } from "../types.js";
+import type {
+  ActionDetails,
+  ChangeAction,
+  ChangeKind,
+  ChangeReason,
+  UrgentChangeHandler,
+} from "../types.js";
 import { intendedValue, useControllableAction } from "../action/use-controllable-action.js";
 import { useDevWarning } from "../use-dev-warning.js";
 import { useMountFixed } from "../use-mount-fixed.js";
@@ -52,6 +58,8 @@ export interface OverlayCloseIntent {
  * `returnValue`).
  */
 export interface OverlayDetails extends ActionDetails {
+  /** `"request"`: asked, before the change; awaited. `"fact"`: told, after it; not awaited. */
+  readonly kind: ChangeKind;
   readonly reason: ChangeReason;
 }
 
@@ -264,8 +272,9 @@ export interface UseOverlayRootOptions<
    * `onOpenChange` (Menu: cancel hover timers, read the open cause).
    */
   readonly onDispatch?: (next: boolean, details: Details) => void;
-  /** Builds the `details` of a dispatch (`popoverDetails`: `{ reason }`); an open passes no args. */
+  /** Builds the `details` of a call (`popoverDetails`: `{ kind, reason }`); an open passes no args. */
   readonly details: (
+    kind: ChangeKind,
     event: Event | undefined,
     reason: ChangeReason,
     ...args: CloseArgs | []
@@ -327,9 +336,12 @@ const hidePopup = (popup: HTMLElement): void => {
   dismissShown(popup);
 };
 
-/** The `details` of a popover-like component: `{ reason }` (and `event`). */
-export const popoverDetails = (event: Event | undefined, reason: ChangeReason): OverlayDetails =>
-  createActionDetails(event, { reason });
+/** The `details` of a popover-like component: `{ kind, reason }` (and `event`). */
+export const popoverDetails = (
+  kind: ChangeKind,
+  event: Event | undefined,
+  reason: ChangeReason,
+): OverlayDetails => createActionDetails(event, { kind, reason });
 
 /**
  * The Root of an overlay without its public props: mode detection (once, from the first
@@ -567,7 +579,7 @@ export function useOverlayRoot<
   const send = useCallback(
     (next: boolean, event: Event | undefined, reason: ChangeReason, args: CloseArgs | []): void => {
       const { details, onDispatch, eventLog } = callbacks.current;
-      const built = details(event, reason, ...args);
+      const built = details("request", event, reason, ...args);
       // Conventions 16.2, 16.4: a request, where `openChangeAction` is or would be called.
       emitEventLog(eventLog, "request", logName, "open", next, reason);
       if (next) generation.current++;
@@ -596,7 +608,7 @@ export function useOverlayRoot<
     (event: Event | undefined, reason: ChangeReason, ...args: CloseArgs): void => {
       if (!isLibrary) return;
       const { details, onDispatch, onOpenChange, openChangeAction, eventLog } = callbacks.current;
-      const built = details(event, reason, ...args);
+      const built = details("fact", event, reason, ...args);
       onDispatch?.(false, built);
       latestIntentRef.current = false;
       // Supersede the requests in flight and write committed `false` (urgent), then tell the

@@ -343,7 +343,7 @@ describe("Opening on interest (JS path)", () => {
     expect(next).toBe(true);
     expect(details.reason).toBe("activate");
     expect(details.event).toBe(enter);
-    expect(Object.keys(details)).toEqual(["reason"]);
+    expect(Object.keys(details)).toEqual(["kind", "reason"]);
     expect(isPopoverOpen(popup())).toBe(true);
     expect(popoverSource(popup())).toBe(trigger());
     expect(content()).not.toBeNull();
@@ -499,7 +499,7 @@ describe("Async open: pending, Suspense, overlap, rejection", () => {
     await advance(300);
     expect(action).toHaveBeenCalledTimes(2);
     expect(action.mock.calls[1]?.[0]).toBe(false);
-    expect(action.mock.calls[1]?.[1].reason).toBe("dismiss");
+    expect(action.mock.calls[1]?.[1]).toMatchObject({ kind: "request", reason: "dismiss" });
     expect(action.mock.calls[1]?.[1].event).toBe(leave);
     expect(trigger()).not.toHaveAttribute("data-open");
     await act(async () => resolve("slow"));

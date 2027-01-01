@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
   UrgentChangeHandler,
@@ -16,6 +17,13 @@ import { useHoverCardInterest } from "./use-hover-card-interest.js";
 
 /** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
 export interface HoverCardOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the card closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user showed interest in the Trigger (hover or keyboard focus held for
    * `delay`), or a foreign invoker opened the card (`details.event` is a `ToggleEvent` then).

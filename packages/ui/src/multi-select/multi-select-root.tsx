@@ -24,6 +24,7 @@ import { createTypeaheadBuffer } from "../internal/typeahead.js";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   InferredValue,
   StateValue,
@@ -61,6 +62,13 @@ export interface MultiSelectValueChangeDetails<V extends string = string> extend
 
 /** Details passed as the second argument of `MultiSelect.Root`'s `openChangeAction` and `onOpenChange`. */
 export interface MultiSelectOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the listbox closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the Trigger (click, Enter, Space, arrows, Home, End, a typed character),
    * Alt+ArrowUp, or a foreign invoker.

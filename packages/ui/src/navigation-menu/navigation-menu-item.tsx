@@ -8,6 +8,7 @@ import { popoverDetails, usePopoverRoot } from "../internal/overlay/use-overlay-
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   RenderProp,
   StateValue,
@@ -18,6 +19,13 @@ import { NavigationMenuItemContext } from "./navigation-menu-context.js";
 
 /** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
 export interface NavigationMenuOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the panel closed (a dismissal). Not
+   * awaited; on a controlled Item, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the Trigger, a followed `NavigationMenu.Link`, a foreign invoker.
    * `"dismiss"`: Escape, a press outside (a right- or middle-click too: `event` is its

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   InferredValue,
   StateValue,
@@ -44,6 +45,13 @@ export interface ComboboxInputValueChangeDetails extends ActionDetails {
 
 /** Details passed as the second argument of `Combobox.Root`'s `openChangeAction` and `onOpenChange`. */
 export interface ComboboxOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the listbox closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: typing, ArrowDown / ArrowUp / Alt+ArrowDown, the Trigger, a click on the input
    * with `openOnClick`, an accepted option (the close after it), Alt+ArrowUp, a foreign

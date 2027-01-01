@@ -95,7 +95,7 @@ describeOverlayOpenState<DialogOpenChangeDetails>({
       returnsFocus: true,
     },
   ],
-  detailsKeys: ["reason", "returnValue"],
+  detailsKeys: ["kind", "reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
   foreignOpens: dialogForeignOpens,
@@ -1808,7 +1808,11 @@ describe("Dialog", () => {
       expect(onOpenChange).not.toHaveBeenCalled();
       await flushTasks(2);
       expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(false, { reason: "dismiss", returnValue: "esc" });
+      expect(onOpenChange).toHaveBeenCalledWith(false, {
+        kind: "fact",
+        reason: "dismiss",
+        returnValue: "esc",
+      });
       // No `event`: none fired.
       expect(onOpenChange.mock.calls[0]![1].event).toBeUndefined();
       expect(committedText()).toBe("false");

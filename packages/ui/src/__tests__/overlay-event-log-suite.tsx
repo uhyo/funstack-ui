@@ -164,6 +164,42 @@ export function describeOverlayEventLog<D extends OverlayDetailsLike>(
       });
     });
 
+    // 3.9.1: one word, one meaning. Asserted for every way the one callback is called.
+    for (const part of partCloses)
+      it(`details.kind is the kind of the call's entry, an own property${partName(part)}`, async () => {
+        const user = setupUser();
+        const order: unknown[] = [];
+        render(
+          <Harness
+            mode="controlled"
+            log={(entry) => {
+              if (entry.state === "open") order.push([entry.kind, entry.value, entry.reason]);
+            }}
+            onlyAction={(next, details, setOpen) => {
+              // As a Server Function receives it.
+              const { kind, reason } = JSON.parse(JSON.stringify(details)) as D;
+              order.push([kind, next, reason]);
+              setOpen(next);
+            }}
+          />,
+        );
+        const twice = (row: unknown) => [row, row];
+        await openThroughTrigger(user);
+        expect(order.splice(0)).toEqual(twice(["request", true, "activate"]));
+        await part.close(user);
+        await flushTasks(2);
+        expect(isOpen()).toBe(false);
+        expect(order.splice(0)).toEqual(twice(["request", false, "activate"]));
+        await openThroughTrigger(user);
+        order.length = 0;
+        await act(async () => dismiss());
+        await flushTasks(2);
+        expect(order.splice(0)).toEqual(twice(["fact", false, "dismiss"]));
+        await act(async () => config.foreignOpens.byScript[0].open());
+        await flushTasks(2);
+        expect(order).toEqual(twice(["request", true, "platform"]));
+      });
+
     renderBoth("before the callback", (mode) => {
       it("the request entry, then openChangeAction", async () => {
         const user = setupUser();

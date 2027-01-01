@@ -263,7 +263,7 @@ describe("shared popover hooks: Menu's extension points", () => {
         openChangeAction: () => {},
         onOpenChange: undefined,
         // Inline, new on every render.
-        details: (event, reason) => ({ event, reason }),
+        details: (kind, event, reason) => ({ kind, event, reason }),
         onDispatch: () => onDispatch(),
       });
       values.push(ctx);

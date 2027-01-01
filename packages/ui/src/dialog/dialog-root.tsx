@@ -5,6 +5,7 @@ import { createActionDetails } from "../internal/action/action-details.js";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
   UrgentChangeHandler,
@@ -18,6 +19,13 @@ import type { DialogContextValue, DialogNamespace } from "./dialog-context.js";
 
 /** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
 export interface DialogOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the dialog closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user acted on a part: Trigger (open), Close or Form submit (close); or on a
    * foreign invoker (`event` is its `CommandEvent`).
@@ -105,10 +113,11 @@ export interface DialogRootProps {
 }
 
 const dialogDetails = (
+  kind: ChangeKind,
   event: Event | undefined,
   reason: ChangeReason,
   returnValue?: string,
-): DialogOpenChangeDetails => createActionDetails(event, { reason, returnValue });
+): DialogOpenChangeDetails => createActionDetails(event, { kind, reason, returnValue });
 
 const isDialogOpen = (dialog: HTMLDialogElement): boolean => dialog.open;
 

@@ -111,6 +111,12 @@ export type UrgentHandler<Details extends ActionDetails = ActionDetails> = (
 export type ChangeReason = "activate" | "dismiss" | "platform" | "timeout";
 
 /**
+ * Whether the library asks for a change or tells of one that has happened (conventions 3.9.1,
+ * 16.2): `details.kind` of an overlay's `openChangeAction`, and `kind` of an event log entry.
+ */
+export type ChangeKind = "request" | "fact";
+
+/**
  * One entry of the event log (conventions 16.2): plain data, passed to every
  * `EventLogProvider`'s `onEvent` above a state owner. `kind` + `component` + `state` name one
  * prop of one part (`{ kind: "request", component: "Menu", state: "open" }` is `Menu.Root`'s
@@ -123,7 +129,7 @@ export interface EventLogEntry {
    * Asked (where the owner's action is or would be called) or told (where its fact handler is,
    * or what the browser did in JS-free mode, an open included: conventions 16.6, 16.8).
    */
-  readonly kind: "request" | "fact";
+  readonly kind: ChangeKind;
   /** The component as imported: `"Menu"`, `"AlertDialog"`, `"NavigationMenu"`, `"Checkbox"`. */
   readonly component: string;
   /** The state, named as its controlled prop: `"open"`, `"value"`, `"checked"`, `"sort"`. */

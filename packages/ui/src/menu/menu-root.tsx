@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
   UrgentChangeHandler,
@@ -32,6 +33,13 @@ const isDev = process.env.NODE_ENV !== "production";
 
 /** Details passed as the second argument of `Menu.Root`'s `openChangeAction` and `onOpenChange`. */
 export interface MenuOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the menu closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user acted on a part: the Trigger or SubmenuTrigger (click, Enter / Space,
    * arrow keys), an item's activation, ArrowLeft in a submenu, or a

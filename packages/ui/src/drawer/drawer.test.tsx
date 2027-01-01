@@ -70,7 +70,7 @@ describeOverlayOpenState<DrawerOpenChangeDetails>({
       returnsFocus: true,
     },
   ],
-  detailsKeys: ["reason", "returnValue"],
+  detailsKeys: ["kind", "reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
   foreignOpens: dialogForeignOpens,

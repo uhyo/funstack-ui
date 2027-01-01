@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type {
   ActionDetails,
   ChangeAction,
+  ChangeKind,
   ChangeReason,
   StateValue,
   UrgentChangeHandler,
@@ -16,6 +17,13 @@ import type { PopoverContextValue } from "./popover-context.js";
 
 /** Details passed as the second argument of `openChangeAction` and `onOpenChange`. */
 export interface PopoverOpenChangeDetails extends ActionDetails {
+  /**
+   * `"request"`: asked, before the change. What the action returns is awaited, and
+   * `details.reject()` refuses. `"fact"`: told, after the popover closed (a dismissal). Not
+   * awaited; on a controlled Root, `details.reject()` shows it again. A call with `true` is
+   * always a request.
+   */
+  readonly kind: ChangeKind;
   /**
    * `"activate"`: the user acted on a part: Trigger (open or close), Close, or a foreign invoker
    * (`details.event` is a `CommandEvent` / `ToggleEvent` then).

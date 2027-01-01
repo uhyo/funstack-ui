@@ -379,8 +379,10 @@ describe("submenus", () => {
       fireEvent.pointerLeave(item("move"), { pointerType: "mouse" });
       await advance(160);
       expect(isOpen(sub())).toBe(false);
-      const [open, { reason, event }] = subAction.mock.calls.at(-1)!;
+      const [open, { kind, reason, event }] = subAction.mock.calls.at(-1)!;
       expect(open).toBe(false);
+      // The library holds it: a request although no part was pressed (conventions 3.9.2).
+      expect(kind).toBe("request");
       expect(reason).toBe("dismiss");
       expect(event?.type).toBe("pointerleave");
       expect(event?.target).toBe(item("move"));
