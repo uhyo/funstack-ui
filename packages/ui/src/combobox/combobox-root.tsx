@@ -451,11 +451,12 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
   // Inside a Field: React writes the hidden input with no `input` / `change` event, so the Field
   // is told after the commit (its `validate` reads the hidden input; a user's pick dismisses a
   // shown server error like typing would).
-  useFieldValueChange(multiple ? multi.values : selection.optimistic, () => {
+  const takeEdit = () => {
     const edit = userEdit.current;
     userEdit.current = false;
     return edit;
-  });
+  };
+  useFieldValueChange(multiple ? multi.values : selection.optimistic, takeEdit, { name });
 
   // --- Option registry and the active option (design 2, 6.5) --------------------------------
 

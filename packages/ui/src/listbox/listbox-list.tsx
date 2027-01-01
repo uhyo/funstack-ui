@@ -141,7 +141,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
   // told after the commit (a user's pick dismisses a shown server error like typing). From here and
   // not from the Root: the validity element below shows a change one render after the Root's
   // commit (collection.md 17.11 rule 5), and until then it still says "nothing is selected".
-  useFieldValueChange(selected, ctx.takeEdit, true);
+  useFieldValueChange(selected, ctx.takeEdit, { name: ctx.name, attempts: true });
 
   const checkName = useNameWarning(
     isDev &&
