@@ -29012,10 +29012,12 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
 - **A label without a selection** (`value` set to `null`, the text uncontrolled) was taken for the selection's text: the form
   posted `""` under it, and with `allowCustomValue` the submission then dispatched the label.
 - **The app's own `setCustomValidity`** on an Input without a Field was lost after a search.
-- **Written down**: no `name`, `noValidate`, and Firefox's bubble over an open listbox.
+- **Without a `name`**, a `required` or a Field a search no longer refuses the form (decided by the team lead).
+- **Written down**: `noValidate`, and Firefox's bubble over an open listbox.
 - **DateField and NumberField** had the same fault with `checkValidity()` for an unfinished text, and the same fix.
 - **An app that clears the message at every `input`** (`setCustomValidity("")`) let a search through: it is written again after
   React's commit.
 - **With #363**: the commit at the submission is reported as no edit. Reported after the submit, it would have kept a form
   whose Combobox has no `name` from its reset.
-- **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`.
+- **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
+  (`field-form.md` 2.4.1) has rows for DateField and Select.
