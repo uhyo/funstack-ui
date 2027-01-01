@@ -75,6 +75,7 @@ import {
   describeOverlayOpenState,
   dialogForeignOpens,
 } from "../__tests__/overlay-open-state-suite.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 describeOverlayOpenState<DialogOpenChangeDetails>({
   name: "Dialog",
@@ -95,7 +96,7 @@ describeOverlayOpenState<DialogOpenChangeDetails>({
       returnsFocus: true,
     },
   ],
-  detailsKeys: ["reason", "returnValue"],
+  detailsKeys: ["kind", "reason", "returnValue"],
   triggerToggles: false,
   popoverTarget: false,
   foreignOpens: dialogForeignOpens,
@@ -830,11 +831,11 @@ describe("Dialog", () => {
         return (
           <Dialog.Root
             open={open}
-            openChangeAction={async (next) => {
+
+            openChangeAction={byKind(async (next) => {
               if (next) await server.promise;
               startTransition(() => setOpen(next));
-            }}
-            onOpenChange={setOpen}
+            }, setOpen)}
           >
             <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
             <Dialog.Popup data-testid="popup" aria-label="x">
@@ -1089,7 +1090,7 @@ describe("Dialog", () => {
     function Refusing({ modal, inert }: { modal: boolean; inert?: boolean }) {
       return (
         <>
-          <Dialog.Root open modal={modal} openChangeAction={() => {}} onOpenChange={() => {}}>
+          <Dialog.Root open modal={modal} openChangeAction={() => {}}>
             <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
             <Dialog.Popup
               data-testid="popup"
@@ -1387,7 +1388,7 @@ describe("Dialog", () => {
       const ui = (open: boolean) => (
         <Dialog.Root defaultOpen modal={false}>
           <Dialog.Trigger data-testid="trigger">Details</Dialog.Trigger>
-          <Popover.Root open={open} onOpenChange={() => {}}>
+          <Popover.Root open={open} openChangeAction={() => {}}>
             <Popover.Popup data-testid="container" keepMounted aria-label="Filters">
               <Dialog.Popup data-testid="popup" aria-label="x">
                 <button type="button" data-testid="inside">
@@ -1561,11 +1562,11 @@ describe("Dialog", () => {
     });
 
     // #148, conventions 3.9.11 and dialog.md 2.7
-    it("onOpenChange alone selects library mode; a script close(v) is a fact with its returnValue", async () => {
+    it("openChangeAction alone selects library mode; a script close(v) is a fact with its returnValue", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
+      const onFact = vi.fn<ActionFn>();
       render(
-        <Dialog.Root onOpenChange={onOpenChange}>
+        <Dialog.Root openChangeAction={byKind(undefined, onFact)}>
           <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
           <Dialog.Popup data-testid="popup" aria-label="x">
             <span data-testid="content">content</span>
@@ -1578,8 +1579,8 @@ describe("Dialog", () => {
       expect(content()).toBeInTheDocument();
       await act(async () => popup().close("from-script"));
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      const [next, details] = onOpenChange.mock.calls[0]!;
+      expect(onFact).toHaveBeenCalledTimes(1);
+      const [next, details] = onFact.mock.calls[0]!;
       expect(next).toBe(false);
       expect(details.reason).toBe("dismiss");
       expect(details.returnValue).toBe("from-script");
@@ -1706,7 +1707,7 @@ describe("Dialog", () => {
   // `transition` does, through the ViewTransition wrapper): the old element's `close` event
   // reaches no listener. A library close (the echo) has nothing to report: the wait and the echo
   // end with the old element. A fact is replayed a task later, where its `close` event would have
-  // run: reported to `onOpenChange` (no `event`: none fired), and the wait ends then.
+  // run: told as a fact (no `event`: none fired), and the wait ends then.
   describe("a remount during a close (#159)", () => {
     const withTransition = { transition: { default: "none" } } as const;
 
@@ -1789,28 +1790,28 @@ describe("Dialog", () => {
 
     it("a dismissal: reported a task later, the uncontrolled dialog stays closed and opens again", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
-      const { rerender } = render(
-        <Harness mode="uncontrolled" modal={false} fact={onOpenChange} />,
-      );
+      const onFact = vi.fn<ActionFn>();
+      const { rerender } = render(<Harness mode="uncontrolled" modal={false} fact={onFact} />);
       await openThroughTrigger(user);
       const first = popup();
       const show = vi.spyOn(HTMLDialogElement.prototype, "show");
       // One task: a dismissal with a returnValue (`beforetoggle` now, `close` queued) and a render
       // that remounts the element before the `close` event runs.
       first.requestClose("esc");
-      rerender(
-        <Harness mode="uncontrolled" modal={false} fact={onOpenChange} popup={withTransition} />,
-      );
+      rerender(<Harness mode="uncontrolled" modal={false} fact={onFact} popup={withTransition} />);
       expect(popup()).not.toBe(first);
       // Still waiting for the lost event: the new element is not shown, nothing reported yet.
       expect(popup().open).toBe(false);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(false, { reason: "dismiss", returnValue: "esc" });
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, {
+        kind: "fact",
+        reason: "dismiss",
+        returnValue: "esc",
+      });
       // No `event`: none fired.
-      expect(onOpenChange.mock.calls[0]![1].event).toBeUndefined();
+      expect(onFact.mock.calls[0]![1].event).toBeUndefined();
       expect(committedText()).toBe("false");
       expect(popup().open).toBe(false);
       expect(content()).toBeNull();
@@ -1822,14 +1823,14 @@ describe("Dialog", () => {
       await flushTasks(2);
       expect(popup().open).toBe(false);
       expect(committedText()).toBe("false");
-      expect(onOpenChange).toHaveBeenCalledTimes(2);
+      expect(onFact).toHaveBeenCalledTimes(2);
     });
 
     it("a dismissal a controlled parent refuses: reported, then the new element re-opens", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
+      const onFact = vi.fn<ActionFn>();
       const { rerender } = render(
-        <Harness mode="controlled" modal={false} refuseClose fact={onOpenChange} />,
+        <Harness mode="controlled" modal={false} refuseClose fact={onFact} />,
       );
       await openThroughTrigger(user);
       const first = popup();
@@ -1839,17 +1840,14 @@ describe("Dialog", () => {
           mode="controlled"
           modal={false}
           refuseClose
-          fact={onOpenChange}
+          fact={onFact}
           popup={withTransition}
         />,
       );
       expect(popup().open).toBe(false);
       await flushTasks(2);
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       // The parent kept `open={true}`: the refused fact's re-open (conventions 3.9.4).
       expect(committedText()).toBe("true");
       expect(popup()).not.toBe(first);
@@ -1859,23 +1857,19 @@ describe("Dialog", () => {
 
     it("a dismissal, then the Popup unmounts before the replay: nothing is reported", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
-      const { rerender } = render(
-        <Harness mode="uncontrolled" modal={false} fact={onOpenChange} />,
-      );
+      const onFact = vi.fn<ActionFn>();
+      const { rerender } = render(<Harness mode="uncontrolled" modal={false} fact={onFact} />);
       await openThroughTrigger(user);
       popup().close();
-      rerender(
-        <Harness mode="uncontrolled" modal={false} fact={onOpenChange} popup={withTransition} />,
-      );
+      rerender(<Harness mode="uncontrolled" modal={false} fact={onFact} popup={withTransition} />);
       rerender(<></>);
       await flushTasks(2);
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
     });
 
     it("a dismissal, then a Suspense hide before the replay: still reported, not stuck after the reveal", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
+      const onFact = vi.fn<ActionFn>();
       let resolve!: () => void;
       const pending = new Promise<void>((r) => {
         resolve = r;
@@ -1889,7 +1883,7 @@ describe("Dialog", () => {
           mode="uncontrolled"
           modal={false}
           suspense
-          fact={onOpenChange}
+          fact={onFact}
           popup={props.popup}
           outside={props.suspend ? () => <Suspend /> : undefined}
         />
@@ -1905,11 +1899,8 @@ describe("Dialog", () => {
       expect(screen.getByTestId("fallback")).toBeInTheDocument();
       await flushTasks(2);
       // The replay ran while hidden: the fact is reported.
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       await act(async () => resolve());
       await flushTasks(2);
       expect(screen.queryByTestId("fallback")).toBeNull();
@@ -1924,14 +1915,14 @@ describe("Dialog", () => {
 
     it("a controlled close: the hold is released, and the dialog re-opens and reports a dismissal", async () => {
       const user = setupUser();
-      const onOpenChange = vi.fn<ActionFn>();
+      const onFact = vi.fn<ActionFn>();
       let setOpen!: (open: boolean) => void;
       const outside = (set: (open: boolean) => void) => {
         setOpen = set;
         return null;
       };
       const { rerender } = render(
-        <Harness mode="controlled" modal={false} outside={outside} fact={onOpenChange} />,
+        <Harness mode="controlled" modal={false} outside={outside} fact={onFact} />,
       );
       await openThroughTrigger(user);
       const first = popup();
@@ -1946,7 +1937,7 @@ describe("Dialog", () => {
           mode="controlled"
           modal={false}
           outside={outside}
-          fact={onOpenChange}
+          fact={onFact}
           popup={withTransition}
         />,
       );
@@ -1965,11 +1956,8 @@ describe("Dialog", () => {
       await flushTasks(2);
       expect(popup().open).toBe(false);
       expect(committedText()).toBe("false");
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
     });
   });
 });

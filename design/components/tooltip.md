@@ -429,8 +429,8 @@ conventions (3.5) already classify popover open state as browser-owned: the brow
 closes the popup before React hears about it, and no transition can delay or roll that back.
 Every tooltip open and close is performed by the browser or by timers the user drives, so
 nothing about it is a request (conventions 2.1): there is no `openChangeAction`, and **if a
-callback is ever wanted it is `onOpenChange` only** (both `true` and `false`, synchronous, not
-awaited). It is not offered: on the native path it would be the only JS left running.
+callback is ever wanted it is a handler, `onOpenChange`** (both `true` and `false`, synchronous, not
+awaited; a state none of whose changes is a request has a handler, conventions 2.1). It is not offered: on the native path it would be the only JS left running.
 Consumers who want to observe opens for analytics can listen to the platform's own `toggle`
 event on the popup element through `ref` (unsupported escape hatch, conventions 2.6).
 

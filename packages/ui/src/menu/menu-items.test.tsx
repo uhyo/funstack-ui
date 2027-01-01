@@ -24,6 +24,7 @@ import type { MenuItemActionDetails, MenuItemState, MenuRootProps } from "./inde
 import { spyHide } from "../__tests__/overlay-helpers.js";
 import { Harness, trigger, popup, item, isOpen, openMenu } from "../__tests__/menu-harness.js";
 import type { OpenAction } from "../__tests__/menu-harness.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -221,7 +222,7 @@ describe("Menu.Item actions", () => {
       const fact = vi.fn<OpenAction>();
       render(
         <Harness
-          root={{ openChangeAction: openChange, onOpenChange: fact }}
+          root={{ openChangeAction: byKind(openChange, fact) }}
           content={
             <Menu.Item data-testid="archive" closeOnActivate={false} action={() => work.promise}>
               Archive

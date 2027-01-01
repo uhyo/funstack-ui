@@ -1,11 +1,12 @@
 // Read-only MultiSelect rows that need a real engine (conventions 3.6.1 rule 8, 15): Escape on a
-// listbox a controlled parent keeps shown is the platform's close watcher, a fact reported to
-// `onOpenChange`. Runs in Chromium, Firefox and WebKit.
+// listbox a controlled parent keeps shown is the platform's close watcher, a fact told to
+// `openChangeAction`. Runs in Chromium, Firefox and WebKit.
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { user } from "../__tests__/browser-user.js";
 import { flushMicrotasks } from "../__tests__/helpers.js";
 import { MultiSelect } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const trigger = () => screen.getByTestId("trigger");
 const popup = () => screen.getByTestId("popup");
@@ -13,14 +14,14 @@ const popup = () => screen.getByTestId("popup");
 describe("MultiSelect readOnly (browser)", () => {
   it("Escape closes a listbox a controlled parent keeps open, as a dismissal fact", async () => {
     const openAction = vi.fn();
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     await act(async () => {
       render(
         <MultiSelect.Root
           readOnly
           open
-          openChangeAction={openAction}
-          onOpenChange={onOpenChange}
+
+          openChangeAction={byKind(openAction, onFact)}
           defaultValue={["ham"]}
         >
           <MultiSelect.Label>Toppings</MultiSelect.Label>
@@ -41,6 +42,6 @@ describe("MultiSelect readOnly (browser)", () => {
     trigger().focus();
     await user.keyboard("{Escape}");
     await flushMicrotasks();
-    await expect.poll(() => onOpenChange.mock.calls.map(([n]) => n)).toEqual([false]);
+    await expect.poll(() => onFact.mock.calls.map(([n]) => n)).toEqual([false]);
   });
 });

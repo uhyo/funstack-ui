@@ -20,6 +20,7 @@ import {
 import type { ActionFn } from "../../__tests__/popover-harness.js";
 import { spyHide, spyShow } from "../../__tests__/overlay-helpers.js";
 import { Popover } from "../../popover/index.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 const transitions = [
   ["without transition", {}],
@@ -27,7 +28,7 @@ const transitions = [
 ] as const;
 
 describe("a popover part's fact at its closing beforetoggle (#295)", () => {
-  it("a dismissal calls onOpenChange inside hidePopover(), with the beforetoggle, once", async () => {
+  it("a dismissal is told inside hidePopover(), with the beforetoggle, once", async () => {
     const user = setupUser();
     const fact = vi.fn<ActionFn>();
     render(<Harness mode="uncontrolled" fact={fact} />);
@@ -169,7 +170,7 @@ describe("a popover part's fact at its closing beforetoggle (#295)", () => {
             Boundary
           </button>
           <Activity mode={visible ? "visible" : "hidden"}>
-            <Popover.Root onOpenChange={fact}>
+            <Popover.Root openChangeAction={byKind(undefined, fact)}>
               <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
               <Popover.Popup data-testid="popup" aria-label="Filters">
                 <span data-testid="content">content</span>
@@ -200,17 +201,17 @@ describe("a popover part's fact at its closing beforetoggle (#295)", () => {
 
   // #295 review M1: the fact's commit hides an `<Activity>` around the Popup before its `toggle`;
   // the same element attached again ends the hide (told), once, also when a late `toggle` comes.
-  describe("onOpenChange that hides an Activity around the Popup, before the toggle", () => {
+  describe("an action told a dismissal that hides an Activity around the Popup, before the toggle", () => {
     function Hiding({ fact, reveal }: { fact: ActionFn; reveal: { current: () => void } }) {
       const [visible, setVisible] = useState(true);
       reveal.current = () => setVisible(true);
       return (
         <Activity mode={visible ? "visible" : "hidden"}>
           <Popover.Root
-            onOpenChange={(open, details) => {
+            openChangeAction={byKind(undefined, (open, details) => {
               fact(open, details);
               if (!open) setVisible(false);
-            }}
+            })}
           >
             <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>
             <Popover.Popup data-testid="popup" aria-label="Filters">

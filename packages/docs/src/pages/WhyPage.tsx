@@ -118,7 +118,7 @@ const [isPending, startTransition] = useTransition();
         rows={[
           [
             "**Callbacks**",
-            "Event handlers (`onValueChange`, `onOpenChange`). Transitions, optimistic state and pending flags are yours to add.",
+            "Event handlers, such as `onValueChange`. Transitions, optimistic state and pending flags are yours to add.",
             "[Action props](/concepts/action-props): run in a transition, may be async. Optimistic and pending state built in.",
           ],
           [

@@ -21,6 +21,7 @@ import { createToastManager } from "../../toast/index.js";
 import type { ActionDetails, Rejectable } from "../types.js";
 import { callAction } from "./call-action.js";
 import { countPending, isActionPending } from "./pending-actions.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
 const KEY = Symbol.for("@funstack/ui/pending-actions");
 const count = () => (globalThis as { [KEY]?: { count: number } })[KEY]?.count;
@@ -86,7 +87,7 @@ describe("what counts, and until when", () => {
   it("a promise that an on* handler returned does not count", async () => {
     const fact = deferred();
     render(
-      <Popover.Root defaultOpen onOpenChange={() => fact.promise}>
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, () => fact.promise)}>
         <Popover.Trigger>Share</Popover.Trigger>
         <Popover.Popup aria-label="Share" data-testid="popup">
           Content

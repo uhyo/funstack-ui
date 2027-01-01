@@ -189,9 +189,9 @@ export function ToastViewport({
   const addedSinceEffect = useRef(false);
   const mounted = useRef(false);
   // A show of the region the platform blocked (conventions 3.9.2.3: a popover's show or hide is
-  // running, e.g. `toast()` from a Popover's `onOpenChange(false)`): the Viewport commits again
-  // a timer task later and the layout effect below shows the region then (`blockedShow`, below
-  // `handlers`). One timer; the third blocked retry in a row is thrown.
+  // running, e.g. `toast()` from a Popover's `openChangeAction` told a dismissal): the Viewport
+  // commits again a timer task later and the layout effect below shows the region then
+  // (`blockedShow`, below `handlers`). One timer; the third blocked retry in a row is thrown.
   const [, commitBlockedShow] = useReducer((n: number) => n + 1, 0);
 
   const latest = useLatest({ limit, duration, hotkey, announce });

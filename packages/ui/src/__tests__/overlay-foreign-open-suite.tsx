@@ -210,7 +210,7 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
       });
     });
 
-    it("a controlled parent that does not adopt: nothing is shown, onOpenChange is not called", async () => {
+    it("a controlled parent that does not adopt: nothing is shown, and nothing is told", async () => {
       const action = vi.fn<Action>();
       const fact = vi.fn<Action>();
       render(<Harness mode="controlled" refuseOpen action={action} fact={fact} />);
@@ -263,17 +263,14 @@ export function describeOverlayForeignOpen<D extends OverlayDetailsLike>(
       ]);
     });
 
-    it("no openChangeAction, controlled: told to onOpenChange, shown when it adopts; one request entry", async () => {
+    it("no openChangeAction, controlled: cancelled, nothing is shown; one request entry", async () => {
+      silenceErrors();
       const log = vi.fn<(entry: EventLogEntry) => void>();
-      const fact = vi.fn<Action>();
-      render(<Harness mode="handler-only" log={log} fact={fact} />);
+      render(<Harness mode="read-only" log={log} />);
       const event = await run(script);
       await flushTasks(2);
       expect(event.defaultPrevented).toBe(true);
-      expect(isOpen()).toBe(true);
-      expect(fact.mock.calls.map(([next, d]) => [next, d.reason, d.event])).toEqual([
-        [true, "platform", event],
-      ]);
+      expect(isOpen()).toBe(false);
       expect(log.mock.calls.map(([e]) => [e.kind, e.value, e.reason])).toEqual([
         ["request", true, "platform"],
       ]);

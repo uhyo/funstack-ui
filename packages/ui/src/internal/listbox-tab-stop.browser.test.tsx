@@ -18,6 +18,7 @@ import { Combobox } from "../combobox/index.js";
 import type { ComboboxOpenChangeDetails } from "../combobox/index.js";
 import { MultiSelect } from "../multi-select/index.js";
 import type { MultiSelectOpenChangeDetails } from "../multi-select/index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type Fact = (
   next: boolean,
@@ -46,7 +47,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function ComboboxTree({ scroll, onOpenChange }: { scroll: Scroll; onOpenChange: Fact }) {
+function ComboboxTree({ scroll, onFact }: { scroll: Scroll; onFact: Fact }) {
   const list = (
     <Combobox.List data-testid="list" style={scroll === "list" ? SCROLL : undefined}>
       {({ query }) =>
@@ -60,7 +61,7 @@ function ComboboxTree({ scroll, onOpenChange }: { scroll: Scroll; onOpenChange: 
   );
   return (
     <Frame>
-      <Combobox.Root onOpenChange={onOpenChange}>
+      <Combobox.Root openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Person</Combobox.Label>
         <Combobox.Input data-testid="surface" />
         <Combobox.Popup
@@ -80,7 +81,7 @@ function ComboboxTree({ scroll, onOpenChange }: { scroll: Scroll; onOpenChange: 
   );
 }
 
-function MultiSelectTree({ scroll, onOpenChange }: { scroll: Scroll; onOpenChange: Fact }) {
+function MultiSelectTree({ scroll, onFact }: { scroll: Scroll; onFact: Fact }) {
   const list = (
     <MultiSelect.List data-testid="list" style={scroll === "list" ? SCROLL : undefined}>
       {NAMES.map((n) => (
@@ -92,7 +93,7 @@ function MultiSelectTree({ scroll, onOpenChange }: { scroll: Scroll; onOpenChang
   );
   return (
     <Frame>
-      <MultiSelect.Root onOpenChange={onOpenChange}>
+      <MultiSelect.Root openChangeAction={byKind(undefined, onFact)}>
         <MultiSelect.Label>People</MultiSelect.Label>
         <MultiSelect.Trigger data-testid="surface">
           <MultiSelect.Value placeholder="Choose" />
@@ -155,7 +156,7 @@ describe.each(components)(
     for (const scroll of ["list", "popup"] as const) {
       it(`scroll on the ${scroll === "list" ? "List (the docs' CSS)" : "Popup"}: Tab goes to the next field and closes the listbox`, async () => {
         const fact = vi.fn<Fact>();
-        render(<Tree scroll={scroll} onOpenChange={fact} />);
+        render(<Tree scroll={scroll} onFact={fact} />);
         await open();
         await settle(() => expect(isOpen()).toBe(true));
         // The listbox does scroll: without the fix this is the Tab stop the engine adds.
@@ -175,7 +176,7 @@ describe.each(components)(
     it("Shift+Tab goes back to the field before and closes the listbox", async () => {
       const stuck = await backwardTabStuckAfterContentPress();
       const fact = vi.fn<Fact>();
-      render(<Tree scroll="list" onOpenChange={fact} />);
+      render(<Tree scroll="list" onFact={fact} />);
       await open();
       await settle(() => expect(isOpen()).toBe(true));
       await user.tab({ shift: true });
@@ -198,7 +199,7 @@ describe.each(components)(
     // touched by the WebKit Shift+Tab bug of #302, so this row asserts the close in every engine.
     it("opened from the keyboard: Shift+Tab goes back to the field before and closes the listbox", async () => {
       const fact = vi.fn<Fact>();
-      render(<Tree scroll="list" onOpenChange={fact} />);
+      render(<Tree scroll="list" onFact={fact} />);
       act(() => byId("surface").focus());
       await user.keyboard(name === "Combobox" ? "p" : "{ArrowDown}");
       await settle(() => expect(isOpen()).toBe(true));
@@ -214,7 +215,7 @@ describe.each(components)(
     // the first Tab leaves.
     it("a scrolling wrapper of the consumer's around the List: focus leaving it closes the listbox", async () => {
       const fact = vi.fn<Fact>();
-      render(<Tree scroll="wrapper" onOpenChange={fact} />);
+      render(<Tree scroll="wrapper" onFact={fact} />);
       await open();
       await settle(() => expect(isOpen()).toBe(true));
       await user.tab();

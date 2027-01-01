@@ -28,6 +28,7 @@ import {
 } from "../__tests__/dialog-harness.js";
 import type { ActionFn } from "../__tests__/dialog-harness.js";
 import { describeOverlayClosePart } from "../__tests__/overlay-close-part-suite.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 describeOverlayClosePart<DialogOpenChangeDetails>({
   name: "Dialog",
@@ -385,11 +386,9 @@ describe("Dialog", () => {
             [true, "activate"],
             [false, "activate"],
           ]);
-          // The click's own open waited behind the close, and the dismissal dropped it.
-          expect(fact.mock.calls.map(([next, d]) => [next, d.reason])).toEqual([
-            [false, "dismiss"],
-          ]);
-          expect(fact.mock.calls[0]![1].event!.type).toBe("close");
+          // The click's own open waited behind the close, and the dismissal dropped it. It is not
+          // told: the close that ran was the last call (3.9.1).
+          expect(fact).not.toHaveBeenCalled();
           expect(popup().open).toBe(false);
           expect(trigger()).not.toHaveAttribute("data-open");
           expect(content()).toBeNull();
@@ -425,7 +424,7 @@ describe("Dialog", () => {
     /**
      * A controlled parent following 11.14: it vetoes a Close part's close (reason
      * "activate") and adopts everything else: the other requests, and every fact
-     * (`onOpenChange={setOpen}`, #148).
+     * (`setOpen` in the event, #148).
      */
     function VetoCloseParent({
       action,
@@ -444,15 +443,18 @@ describe("Dialog", () => {
           <Dialog.Root
             open={open}
             modal={modal}
-            openChangeAction={async (next, details) => {
-              await action(next, details);
-              if (!next && details.reason === "activate") return; // veto
-              startTransition(() => setOpen(next));
-            }}
-            onOpenChange={(next, details) => {
-              fact?.(next, details);
-              setOpen(next);
-            }}
+
+            openChangeAction={byKind(
+              async (next, details) => {
+                await action(next, details);
+                if (!next && details.reason === "activate") return; // veto
+                startTransition(() => setOpen(next));
+              },
+              (next, details) => {
+                fact?.(next, details);
+                setOpen(next);
+              },
+            )}
           >
             <Dialog.Trigger data-testid="trigger">Open</Dialog.Trigger>
             <Dialog.Popup data-testid="popup" aria-label="Edit">
@@ -469,7 +471,7 @@ describe("Dialog", () => {
       );
     }
 
-    it("an Escape during the pending close: the fact is reported at once; the later veto changes nothing", async () => {
+    it("an Escape during the pending close: closed at once, no second call; the later veto shows it again", async () => {
       const user = setupUser();
       const action = vi.fn<ActionFn>();
       const fact = vi.fn<ActionFn>();
@@ -485,27 +487,22 @@ describe("Dialog", () => {
       await act(async () => popup().requestClose());
       await flushTasks(2);
       expect(popup().open).toBe(false);
-      // Reported the moment it happened (dialog.md 2.7: nothing is stored).
-      expect(fact.mock.calls.map(([next, d]) => [next, d.reason, d.returnValue])).toEqual([
-        [false, "dismiss", ""],
-      ]);
-      expect(fact.mock.calls[0]![1].event!.type).toBe("close");
-      expect(committedText()).toBe("false");
+      expect(trigger()).not.toHaveAttribute("data-open");
       action.mockImplementation(() => undefined);
       await act(async () => closing.resolve());
       await flushTasks(2);
-      // The parent vetoed the Close; the dismissal had already been adopted.
+      // The parent kept `open`: its answer to the close it was asked for (3.9.5).
       expect(action.mock.calls.map(([next, d]) => [next, d.reason, d.returnValue])).toEqual([
         [true, "activate", undefined],
         [false, "activate", "x"],
       ]);
-      expect(fact).toHaveBeenCalledTimes(1);
-      expect(showModal).toHaveBeenCalledTimes(1); // never re-opened
-      expect(popup().open).toBe(false);
-      expect(committedText()).toBe("false");
-      expect(content()).toBeNull();
+      expect(fact).not.toHaveBeenCalled();
+      expect(showModal).toHaveBeenCalledTimes(2);
+      expect(popup().open).toBe(true);
+      expect(committedText()).toBe("true");
+      expect(content()).toBeInTheDocument();
       expectNotPending(trigger());
-      expect(trigger()).not.toHaveAttribute("data-open");
+      expect(trigger()).toHaveAttribute("data-open", "");
     });
 
     it("an Escape during the pending close, then a re-open through the Trigger: superseded", async () => {

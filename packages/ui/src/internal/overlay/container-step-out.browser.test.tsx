@@ -1,5 +1,5 @@
 // #259: a popover container the library closes steps out what is open inside it, as a dialog
-// container does (#258): no `onOpenChange` for the nested popup, open in state, shown again with
+// container does (#258): nothing told for the nested popup, open in state, shown again with
 // the container (conventions 3.9.16; layer-gate.ts, use-apply-open-state.ts). Before #259 the
 // container's `hidePopover()` ran "hide all popovers until", which hid the nested `auto` popovers
 // first with their own `toggle`: a `"dismiss"` when their listeners heard it, nothing (and the
@@ -23,8 +23,9 @@ import { MultiSelect } from "../../multi-select/index.js";
 import { NavigationMenu } from "../../navigation-menu/index.js";
 import { Popover } from "../../popover/index.js";
 import type { WhenHidden } from "./layer-gate.js";
+import { byKind } from "../../__tests__/by-kind.js";
 
-type OnOpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
+type OpenChange = (open: boolean, details: { reason: string; event?: Event }) => void;
 
 const outer = () => screen.getByTestId("outer");
 const innerQuery = () => screen.queryByTestId("inner");
@@ -47,7 +48,7 @@ function onTop(element: HTMLElement): boolean {
 
 interface NestedCase {
   readonly name: string;
-  readonly render: (onOpenChange: OnOpenChange) => ReactNode;
+  readonly render: (onFact: OpenChange) => ReactNode;
   /** `"closes"`: a menu closes, reported as a dismissal, instead of stepping out (#263). */
   readonly whenHidden?: WhenHidden;
 }
@@ -55,8 +56,8 @@ interface NestedCase {
 const NESTED: Record<string, NestedCase> = {
   Popover: {
     name: "Popover",
-    render: (onOpenChange) => (
-      <Popover.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Popover.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
         <Popover.Popup data-testid="inner">
           <Popover.Title>Dates</Popover.Title>
@@ -70,8 +71,8 @@ const NESTED: Record<string, NestedCase> = {
   Combobox: {
     name: "Combobox",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Combobox.Label>Command</Combobox.Label>
         <Combobox.Input data-testid="inner-trigger" />
         <Combobox.Popup data-testid="inner">
@@ -86,8 +87,8 @@ const NESTED: Record<string, NestedCase> = {
   MultiSelect: {
     name: "MultiSelect",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <MultiSelect.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <MultiSelect.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <MultiSelect.Label>Toppings</MultiSelect.Label>
         <MultiSelect.Trigger data-testid="inner-trigger">
           <MultiSelect.Value placeholder="Choose" />
@@ -104,8 +105,8 @@ const NESTED: Record<string, NestedCase> = {
   Menu: {
     name: "root Menu",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <Menu.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Menu.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Menu.Trigger data-testid="inner-trigger">Actions</Menu.Trigger>
         <Menu.Popup data-testid="inner">
           <Menu.Item>Rename</Menu.Item>
@@ -117,8 +118,8 @@ const NESTED: Record<string, NestedCase> = {
   HoverCard: {
     name: "hint HoverCard",
     whenHidden: "closes",
-    render: (onOpenChange) => (
-      <HoverCard.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <HoverCard.Trigger
           href="#ada"
           data-testid="inner-trigger"
@@ -135,10 +136,10 @@ const NESTED: Record<string, NestedCase> = {
   NavigationMenu: {
     name: "NavigationMenu panel",
     whenHidden: "closes",
-    render: (onOpenChange) => (
+    render: (onFact) => (
       <NavigationMenu.Root aria-label="Site">
         <NavigationMenu.List>
-          <NavigationMenu.Item defaultOpen onOpenChange={onOpenChange}>
+          <NavigationMenu.Item defaultOpen openChangeAction={byKind(undefined, onFact)}>
             <NavigationMenu.Trigger data-testid="inner-trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup data-testid="inner">
               <NavigationMenu.Link href="#analytics">Analytics</NavigationMenu.Link>
@@ -150,8 +151,8 @@ const NESTED: Record<string, NestedCase> = {
   },
   NonModalDialog: {
     name: "non-modal Dialog",
-    render: (onOpenChange) => (
-      <Dialog.Root defaultOpen modal={false} onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Dialog.Root defaultOpen modal={false} openChangeAction={byKind(undefined, onFact)}>
         <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
         <Dialog.Popup data-testid="inner">
           <Dialog.Title>Details</Dialog.Title>
@@ -164,8 +165,8 @@ const NESTED: Record<string, NestedCase> = {
   },
   ModalDialog: {
     name: "modal Dialog",
-    render: (onOpenChange) => (
-      <Dialog.Root defaultOpen onOpenChange={onOpenChange}>
+    render: (onFact) => (
+      <Dialog.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
         <Dialog.Trigger data-testid="inner-trigger">Details</Dialog.Trigger>
         <Dialog.Popup data-testid="inner">
           <Dialog.Title>Details</Dialog.Title>
@@ -196,7 +197,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "Popover",
     render: ({ open, setOpen, keepMounted, transition, children }) => (
-      <Popover.Root open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+      <Popover.Root open={open} openChangeAction={setOpen}>
         <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
         <Popover.Popup data-testid="outer" keepMounted={keepMounted} transition={transition}>
           <Popover.Title>Filters</Popover.Title>
@@ -210,7 +211,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   {
     name: "root Menu.Popup",
     render: ({ open, setOpen, keepMounted, transition, children }) => (
-      <Menu.Root open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+      <Menu.Root open={open} openChangeAction={setOpen}>
         <Menu.Trigger data-testid="outer-trigger">More</Menu.Trigger>
         <Menu.Popup data-testid="outer" keepMounted={keepMounted} transition={transition}>
           <Menu.Item>Rename</Menu.Item>
@@ -223,7 +224,7 @@ const CONTAINERS: readonly ContainerCase[] = [
   ...[false, true].map((hint): ContainerCase => ({
     name: hint ? "hint HoverCard" : "manual HoverCard",
     render: ({ open, setOpen, keepMounted, transition, children }) => (
-      <HoverCard.Root open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+      <HoverCard.Root open={open} openChangeAction={setOpen}>
         <HoverCard.Trigger
           href="#outer"
           data-testid="outer-trigger"
@@ -248,7 +249,7 @@ const CONTAINERS: readonly ContainerCase[] = [
     render: ({ open, setOpen, keepMounted, transition, children }) => (
       <NavigationMenu.Root aria-label="Main">
         <NavigationMenu.List>
-          <NavigationMenu.Item open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+          <NavigationMenu.Item open={open} openChangeAction={setOpen}>
             <NavigationMenu.Trigger data-testid="outer-trigger">Products</NavigationMenu.Trigger>
             <NavigationMenu.Popup
               data-testid="outer"
@@ -330,8 +331,8 @@ for (const container of CONTAINERS) {
         for (const nested of container.nested) {
           if (nested.whenHidden === "closes") {
             it(`${nested.name}: closes with it, one dismissal; ${keepMounted ? "closed" : "remounted open"} at the reopen (#263)`, async () => {
-              const onOpenChange = vi.fn<OnOpenChange>();
-              const { setOpen } = setup(container, nested.render(onOpenChange), {
+              const onFact = vi.fn<OpenChange>();
+              const { setOpen } = setup(container, nested.render(onFact), {
                 keepMounted,
                 exit,
               });
@@ -345,8 +346,8 @@ for (const container of CONTAINERS) {
               expect(isShown(innerQuery())).toBe(false);
               // Reported closed once, whether its content was kept or unmounted with the
               // container's (a controlled Menu is told, and stays closed at the reopen).
-              expect(onOpenChange).toHaveBeenCalledTimes(1);
-              expect(onOpenChange).toHaveBeenCalledWith(
+              expect(onFact).toHaveBeenCalledTimes(1);
+              expect(onFact).toHaveBeenCalledWith(
                 false,
                 expect.objectContaining({ reason: "dismiss" }),
               );
@@ -354,15 +355,15 @@ for (const container of CONTAINERS) {
               await setOpen(true);
               await settle(() => expect(isShown(outer())).toBe(true));
               await flushFor(0);
-              expect(onOpenChange).toHaveBeenCalledTimes(1);
+              expect(onFact).toHaveBeenCalledTimes(1);
               // Kept, it stays closed; unmounted, its `defaultOpen` opens it again (a new open).
               expect(isShown(innerQuery())).toBe(!keepMounted);
             });
             continue;
           }
           it(`${nested.name}: hidden with it, no call; shown again on top at the reopen; an Escape then is reported once`, async () => {
-            const onOpenChange = vi.fn<OnOpenChange>();
-            const { setOpen } = setup(container, nested.render(onOpenChange), {
+            const onFact = vi.fn<OpenChange>();
+            const { setOpen } = setup(container, nested.render(onFact), {
               keepMounted,
               exit,
             });
@@ -375,7 +376,7 @@ for (const container of CONTAINERS) {
             // Past the exit and every queued `toggle` / `close` task.
             await flushFor(exit === "css" ? 450 : 50);
             expect(isShown(innerQuery())).toBe(false);
-            expect(onOpenChange).not.toHaveBeenCalled();
+            expect(onFact).not.toHaveBeenCalled();
             // Still open in state while its content is kept.
             if (keepMounted) expect(innerTrigger()).toHaveAttribute("data-open");
             await setOpen(true);
@@ -384,14 +385,14 @@ for (const container of CONTAINERS) {
               expect(isShown(innerQuery())).toBe(true);
             });
             await flushFor(0);
-            expect(onOpenChange).not.toHaveBeenCalled();
+            expect(onFact).not.toHaveBeenCalled();
             expect(innerTrigger()).toHaveAttribute("data-open");
             expect(onTop(innerQuery()!)).toBe(true);
             await escapeInner();
-            await settle(() => expect(onOpenChange).toHaveBeenCalled());
+            await settle(() => expect(onFact).toHaveBeenCalled());
             await flushFor(0);
-            expect(onOpenChange).toHaveBeenCalledTimes(1);
-            expect(onOpenChange).toHaveBeenCalledWith(
+            expect(onFact).toHaveBeenCalledTimes(1);
+            expect(onFact).toHaveBeenCalledWith(
               false,
               expect.objectContaining({ reason: "dismiss" }),
             );
@@ -412,9 +413,9 @@ describe("a Popover container closed from the keyboard with a popup open inside 
     for (const nested of [NESTED.Popover!, NESTED.NonModalDialog!]) {
       for (const keepMounted of [false, true]) {
         it(`${way} (Enter), ${nested.name}${keepMounted ? ", keepMounted" : ""}: no call; back at the next open`, async () => {
-          const onOpenChange = vi.fn<OnOpenChange>();
+          const onFact = vi.fn<OpenChange>();
           const onOuter = vi.fn();
-          const { setOpen } = setup(CONTAINERS[0]!, nested.render(onOpenChange), {
+          const { setOpen } = setup(CONTAINERS[0]!, nested.render(onFact), {
             keepMounted,
             exit: "none",
             onOuter,
@@ -427,11 +428,11 @@ describe("a Popover container closed from the keyboard with a popup open inside 
           await flushFor(50);
           expect(onOuter).toHaveBeenCalledWith(false);
           expect(isShown(innerQuery())).toBe(false);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           await setOpen(true);
           await settle(() => expect(isShown(innerQuery())).toBe(true));
           await flushFor(0);
-          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(onFact).not.toHaveBeenCalled();
           expect(onTop(innerQuery()!)).toBe(true);
         });
       }
@@ -443,8 +444,8 @@ describe("a Popover container reopened during its CSS exit (#258 case 2, a popov
   for (const keepMounted of [false, true]) {
     for (const nested of [NESTED.Popover!, NESTED.ModalDialog!]) {
       it(`${nested.name}${keepMounted ? ", keepMounted" : ""}: shown again, no dismissal`, async () => {
-        const onOpenChange = vi.fn<OnOpenChange>();
-        const { setOpen } = setup(CONTAINERS[0]!, nested.render(onOpenChange), {
+        const onFact = vi.fn<OpenChange>();
+        const { setOpen } = setup(CONTAINERS[0]!, nested.render(onFact), {
           keepMounted,
           exit: "css",
         });
@@ -459,7 +460,7 @@ describe("a Popover container reopened during its CSS exit (#258 case 2, a popov
           expect(isShown(innerQuery())).toBe(true);
         });
         await flushFor(450);
-        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(onFact).not.toHaveBeenCalled();
         expect(isShown(innerQuery())).toBe(true);
         expect(onTop(innerQuery()!)).toBe(true);
       });
@@ -470,8 +471,8 @@ describe("a Popover container reopened during its CSS exit (#258 case 2, a popov
 describe("focus when a container closes with focus in the nested popup (#259)", () => {
   for (const keepMounted of [false, true]) {
     it(`Popover in a Popover${keepMounted ? " (keepMounted)" : ""}: focus ends on the container's Trigger`, async () => {
-      const onOpenChange = vi.fn<OnOpenChange>();
-      const { setOpen } = setup(CONTAINERS[0]!, NESTED.Popover!.render(onOpenChange), {
+      const onFact = vi.fn<OpenChange>();
+      const { setOpen } = setup(CONTAINERS[0]!, NESTED.Popover!.render(onFact), {
         keepMounted,
         exit: "none",
       });
@@ -481,7 +482,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
       await settle(() => expect(isShown(outer())).toBe(false));
       await flushFor(50);
       expect(document.activeElement).toBe(screen.getByTestId("outer-trigger"));
-      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onFact).not.toHaveBeenCalled();
     });
   }
 
@@ -490,7 +491,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
     Dialog: {
       name: "Dialog",
       render: ({ open, setOpen, keepMounted, transition, children }: ContainerProps) => (
-        <Dialog.Root open={open} onOpenChange={setOpen} openChangeAction={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Trigger data-testid="outer-trigger">Palette</Dialog.Trigger>
           <Dialog.Popup data-testid="outer" keepMounted={keepMounted} transition={transition}>
             <Dialog.Title>Palette</Dialog.Title>
@@ -504,8 +505,8 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
   for (const [containerName, container] of Object.entries(containers)) {
     for (const nested of [NESTED.Menu!, NESTED.Combobox!]) {
       it(`${nested.name} with focus inside, in a keepMounted ${containerName}: closes (one dismissal), focus out of the container (#263)`, async () => {
-        const onOpenChange = vi.fn<OnOpenChange>();
-        const { setOpen } = setup(container, nested.render(onOpenChange), {
+        const onFact = vi.fn<OpenChange>();
+        const { setOpen } = setup(container, nested.render(onFact), {
           keepMounted: true,
           exit: "none",
         });
@@ -519,11 +520,8 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
         await setOpen(false);
         await settle(() => expect(isShown(outer())).toBe(false));
         await flushFor(50);
-        expect(onOpenChange).toHaveBeenCalledTimes(1);
-        expect(onOpenChange).toHaveBeenCalledWith(
-          false,
-          expect.objectContaining({ reason: "dismiss" }),
-        );
+        expect(onFact).toHaveBeenCalledTimes(1);
+        expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
         expect(innerTrigger()).not.toHaveAttribute("data-open");
         // The guarantee (conventions 3.9.16.5, Focus): focus does not stay
         // inside what hid; a Popover container ends on its Trigger. Where a Dialog container
@@ -536,7 +534,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
         await settle(() => expect(isShown(outer())).toBe(true));
         await flushFor(0);
         expect(isShown(innerQuery())).toBe(false);
-        expect(onOpenChange).toHaveBeenCalledTimes(1);
+        expect(onFact).toHaveBeenCalledTimes(1);
       });
     }
   }
@@ -544,14 +542,14 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
   it("a Combobox's text follows only the browser's focusout: the close itself reverts nothing (#263)", async () => {
     // Inside an <Activity> that hides, no focusout reaches the input before the close; the
     // typed text must still be there at the reveal (the close changes the open state only).
-    const onOpenChange = vi.fn<OnOpenChange>();
+    const onFact = vi.fn<OpenChange>();
     const control = { setMode: (_mode: "visible" | "hidden") => {} };
     function Harness() {
       const [mode, setMode] = useState<"visible" | "hidden">("visible");
       control.setMode = setMode;
       return (
         <Activity mode={mode}>
-          <Combobox.Root defaultOpen onOpenChange={onOpenChange}>
+          <Combobox.Root defaultOpen openChangeAction={byKind(undefined, onFact)}>
             <Combobox.Label>Command</Combobox.Label>
             <Combobox.Input data-testid="inner-trigger" />
             <Combobox.Popup data-testid="inner">
@@ -572,19 +570,19 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => control.setMode("hidden"));
-    await settle(() => expect(onOpenChange).toHaveBeenCalledTimes(1));
+    await settle(() => expect(onFact).toHaveBeenCalledTimes(1));
     expect(isShown(innerQuery())).toBe(false);
     await act(async () => control.setMode("visible"));
     await flushFor(50);
     expect(isShown(innerQuery())).toBe(false);
     expect((innerTrigger() as HTMLInputElement).value).toBe("co");
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
   });
 
   for (const refuse of [false, true]) {
     it(`a NavigationMenu panel with focus inside, in a Drawer closed through its state: one dismissal, no openChangeAction(false)${refuse ? "; refused, shown again at the reopen without moving focus" : ""} (#263)`, async () => {
-      const action = vi.fn<OnOpenChange>();
-      const onOpenChange = vi.fn<OnOpenChange>();
+      const action = vi.fn<OpenChange>();
+      const onFact = vi.fn<OpenChange>();
       const control: { setOpen: (open: boolean) => void } = { setOpen: () => {} };
       function Harness() {
         const [open, setOpen] = useState(false);
@@ -595,21 +593,23 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
             <button type="button" data-testid="opener">
               Open
             </button>
-            <Drawer.Root open={open} onOpenChange={setOpen}>
+            <Drawer.Root open={open} openChangeAction={setOpen}>
               <Drawer.Popup data-testid="outer" keepMounted>
                 <Drawer.Title>Site</Drawer.Title>
                 <NavigationMenu.Root aria-label="Main">
                   <NavigationMenu.List>
                     <NavigationMenu.Item
                       open={panel}
-                      onOpenChange={(next, details) => {
-                        onOpenChange(next, details);
-                        if (!refuse) setPanel(next);
-                      }}
-                      openChangeAction={(next, details) => {
-                        action(next, details);
-                        setPanel(next);
-                      }}
+                      openChangeAction={byKind(
+                        (next, details) => {
+                          action(next, details);
+                          setPanel(next);
+                        },
+                        (next, details) => {
+                          onFact(next, details);
+                          if (!refuse) setPanel(next);
+                        },
+                      )}
                     >
                       <NavigationMenu.Trigger data-testid="inner-trigger">
                         Products
@@ -641,17 +641,14 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
       await flushFor(50);
       expect(document.activeElement).toBe(screen.getByTestId("opener"));
       expect(action).not.toHaveBeenCalled();
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-      expect(onOpenChange).toHaveBeenCalledWith(
-        false,
-        expect.objectContaining({ reason: "dismiss" }),
-      );
+      expect(onFact).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledWith(false, expect.objectContaining({ reason: "dismiss" }));
       expect(isShown(innerQuery())).toBe(false);
       await act(async () => control.setOpen(true));
       await settle(() => expect(isShown(outer())).toBe(true));
       await flushFor(50);
       expect(action).not.toHaveBeenCalled();
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onFact).toHaveBeenCalledTimes(1);
       if (refuse) {
         // The parent kept it open: shown again with the Drawer, as a refused re-open.
         expect(isShown(innerQuery())).toBe(true);
@@ -663,7 +660,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
   }
 
   it("a panel closed in state while stepped out is not stepped out at its next pending open: focus leaving cancels it (review of #259, S1)", async () => {
-    const action = vi.fn<OnOpenChange>();
+    const action = vi.fn<OpenChange>();
     const control = { setOpen: (_: boolean) => {}, setPanel: (_: boolean) => {} };
     let resolve: () => void = () => {};
     function Harness() {
@@ -676,7 +673,7 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
           <button type="button" data-testid="opener">
             Open
           </button>
-          <Drawer.Root open={open} onOpenChange={setOpen}>
+          <Drawer.Root open={open} openChangeAction={setOpen}>
             <Drawer.Popup data-testid="outer" keepMounted>
               <Drawer.Title>Site</Drawer.Title>
               <button type="button" data-testid="elsewhere">
@@ -686,12 +683,14 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
                 <NavigationMenu.List>
                   <NavigationMenu.Item
                     open={panel}
-                    onOpenChange={(next) => setPanel(next)}
-                    openChangeAction={async (next, details) => {
-                      action(next, details);
-                      if (next) await new Promise<void>((r) => (resolve = r));
-                      setPanel(next);
-                    }}
+                    openChangeAction={byKind(
+                      async (next, details) => {
+                        action(next, details);
+                        if (next) await new Promise<void>((r) => (resolve = r));
+                        setPanel(next);
+                      },
+                      (next) => setPanel(next),
+                    )}
                   >
                     <NavigationMenu.Trigger data-testid="inner-trigger">
                       Products
@@ -736,17 +735,17 @@ describe("focus when a container closes with focus in the nested popup (#259)", 
 });
 
 describe("the platform's own hides stay facts of every popup they hide (#259)", () => {
-  function nestedPopovers(onOuter: OnOpenChange, onInner: OnOpenChange) {
+  function nestedPopovers(onOuter: OpenChange, onInner: OpenChange) {
     render(
       <>
         <button type="button" data-testid="outside" style={{ margin: 200 }}>
           Outside
         </button>
-        <Popover.Root defaultOpen onOpenChange={onOuter}>
+        <Popover.Root defaultOpen openChangeAction={byKind(undefined, onOuter)}>
           <Popover.Trigger data-testid="outer-trigger">Filters</Popover.Trigger>
           <Popover.Popup data-testid="outer" keepMounted>
             <Popover.Title>Filters</Popover.Title>
-            <Popover.Root defaultOpen onOpenChange={onInner}>
+            <Popover.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
               <Popover.Trigger data-testid="inner-trigger">Dates</Popover.Trigger>
               <Popover.Popup data-testid="inner">
                 <Popover.Title>Dates</Popover.Title>
@@ -763,8 +762,8 @@ describe("the platform's own hides stay facts of every popup they hide (#259)", 
   }
 
   it("Escape reports the inner popover only", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     nestedPopovers(onOuter, onInner);
     await settle(() => expect(isShown(innerQuery())).toBe(true));
     // A user activation first, so the two close watchers are not one group.
@@ -779,8 +778,8 @@ describe("the platform's own hides stay facts of every popup they hide (#259)", 
 
   it("a press outside both reports both, the inner first", async () => {
     const order: string[] = [];
-    const onOuter = vi.fn<OnOpenChange>(() => order.push("outer"));
-    const onInner = vi.fn<OnOpenChange>(() => order.push("inner"));
+    const onOuter = vi.fn<OpenChange>(() => order.push("outer"));
+    const onInner = vi.fn<OpenChange>(() => order.push("inner"));
     nestedPopovers(onOuter, onInner);
     await settle(() => expect(isShown(innerQuery())).toBe(true));
     await userEvent.click(screen.getByTestId("outside"));
@@ -790,8 +789,8 @@ describe("the platform's own hides stay facts of every popup they hide (#259)", 
   });
 
   it("the outer Close part pressed with the pointer: the inner is dismissed (light dismiss), then the outer closes on request", async () => {
-    const onOuter = vi.fn<OnOpenChange>();
-    const onInner = vi.fn<OnOpenChange>();
+    const onOuter = vi.fn<OpenChange>();
+    const onInner = vi.fn<OpenChange>();
     nestedPopovers(onOuter, onInner);
     await settle(() => expect(isShown(innerQuery())).toBe(true));
     await userEvent.click(screen.getByTestId("outer-close"));
@@ -806,10 +805,10 @@ describe("the platform's own hides stay facts of every popup they hide (#259)", 
   for (const nested of [NESTED.HoverCard!, NESTED.NonModalDialog!]) {
     const manual = nested === NESTED.HoverCard;
     it(`a ${manual ? "manual HoverCard" : "non-modal Dialog"} inside a Popover dismissed by a press outside: no call, back at the reopen`, async () => {
-      const onInner = vi.fn<OnOpenChange>();
-      const onOuter = vi.fn<OnOpenChange>();
+      const onInner = vi.fn<OpenChange>();
+      const onOuter = vi.fn<OpenChange>();
       const inner = manual ? (
-        <HoverCard.Root defaultOpen onOpenChange={onInner}>
+        <HoverCard.Root defaultOpen openChangeAction={byKind(undefined, onInner)}>
           <HoverCard.Trigger
             href="#ada"
             data-testid="inner-trigger"

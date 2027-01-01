@@ -24,6 +24,7 @@ import {
 } from "../__tests__/engine.js";
 import { HoverCard } from "./index.js";
 import type { HoverCardPopupProps, HoverCardRootProps, HoverCardTriggerProps } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 interface HarnessProps {
   root?: Omit<HoverCardRootProps, "children">;
@@ -334,11 +335,15 @@ describe("HoverCard (browser)", () => {
 
   describe.runIf(supportsInterestFor)("experimental_interestFor (Chromium)", () => {
     it("the platform's interest opens the card through the library and lost interest closes it", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const openChangeAction = vi.fn();
       render(
         <Harness
-          root={{ delay: 100, closeDelay: 100, onOpenChange, openChangeAction }}
+          root={{
+            delay: 100,
+            closeDelay: 100,
+            openChangeAction: byKind(openChangeAction, onFact),
+          }}
           trigger={{ experimental_interestFor: true }}
         />,
       );
@@ -350,9 +355,9 @@ describe("HoverCard (browser)", () => {
       expect(openChangeAction.mock.calls[0]?.[1].event.type).toBe("beforetoggle");
       await userEvent.hover(after());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
-      expect(onOpenChange.mock.calls[0]?.[1].reason).toBe("dismiss");
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
+      expect(onFact.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+      expect(onFact.mock.calls[0]?.[1].reason).toBe("dismiss");
     });
 
     it("a press on the link closes the card and the platform's renewed interest opens nothing", async () => {
@@ -424,9 +429,9 @@ describe("HoverCard (browser)", () => {
     // #271: an inline callback ref detaches and re-attaches the Popup's element at every render;
     // the interest invoker must survive that.
     it("an inline ref on the Popup and a re-render while shown: lost interest still closes it", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const props = (label: string) => ({
-        root: { delay: 100, closeDelay: 100, onOpenChange },
+        root: { delay: 100, closeDelay: 100, openChangeAction: byKind(undefined, onFact) },
         trigger: { experimental_interestFor: true },
         popup: { ref: (_element: HTMLElement | null) => {} },
         content: <span>{label}</span>,
@@ -438,8 +443,8 @@ describe("HoverCard (browser)", () => {
       expect(isOpen()).toBe(true);
       await userEvent.hover(after());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
+      expect(onFact.mock.calls[0]?.[1].event.type).toBe("loseinterest");
     });
 
     // #274: the Trigger keeps `interestfor` through a detach of the same element. Removing it
@@ -447,9 +452,9 @@ describe("HoverCard (browser)", () => {
     // (#273), so a re-attach that removed and re-wrote it left the card open after the pointer
     // left, and the link dead.
     it("an inline ref on the Trigger and a re-render while shown: lost interest closes it, and interest opens it again", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const props = (label: string) => ({
-        root: { delay: 100, closeDelay: 100, onOpenChange },
+        root: { delay: 100, closeDelay: 100, openChangeAction: byKind(undefined, onFact) },
         trigger: {
           experimental_interestFor: true,
           ref: (_element: HTMLElement | null) => {},
@@ -474,8 +479,8 @@ describe("HoverCard (browser)", () => {
       expect(isOpen()).toBe(true);
       await userEvent.hover(after());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
+      expect(onFact.mock.calls[0]?.[1].event.type).toBe("loseinterest");
       await userEvent.hover(trigger());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
     });
@@ -504,12 +509,16 @@ describe("HoverCard (browser)", () => {
     // `interestfor` alone; the card closes with the boundary (#263) and the link works after the
     // reveal.
     it("an <Activity> hides the Trigger while the link has interest: after the reveal, interest opens the card again", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const { Boundary, setMode } = boundary();
       render(
         <Boundary>
           <Harness
-            root={{ delay: 100, closeDelay: 100, onOpenChange }}
+            root={{
+              delay: 100,
+              closeDelay: 100,
+              openChangeAction: byKind(undefined, onFact),
+            }}
             trigger={{ experimental_interestFor: true }}
           />
         </Boundary>,
@@ -522,7 +531,7 @@ describe("HoverCard (browser)", () => {
       observer.observe(link, { attributeFilter: ["interestfor"] });
       await act(async () => setMode("hidden"));
       expect(link).toHaveAttribute("interestfor", popup().id);
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
       expect(isOpen()).toBe(false);
       // The pointer leaves first: a link revealed under the pointer may gain interest at once.
       await userEvent.hover(screen.getByTestId("away"));
@@ -541,7 +550,7 @@ describe("HoverCard (browser)", () => {
     // around it hides comes back still an interest open, so lost interest closes it. The link is
     // inside the boundary too: its `interestfor` stays through the hide (#274).
     it("refused close when its boundary hides: shown again, lost interest closes it", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const { Boundary, setMode } = boundary();
       let refusals = 1;
       function Controlled() {
@@ -552,11 +561,14 @@ describe("HoverCard (browser)", () => {
               delay: 100,
               closeDelay: 100,
               open,
-              openChangeAction: (next: boolean) => setOpen(next),
-              onOpenChange: (next: boolean, details: unknown) => {
-                onOpenChange(next, details);
-                if (refusals-- <= 0) setOpen(next);
-              },
+
+              openChangeAction: byKind(
+                (next: boolean) => setOpen(next),
+                (next: boolean, details: unknown) => {
+                  onFact(next, details);
+                  if (refusals-- <= 0) setOpen(next);
+                },
+              ),
             }}
             trigger={{ experimental_interestFor: true }}
           />
@@ -570,21 +582,21 @@ describe("HoverCard (browser)", () => {
       await userEvent.hover(trigger());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
       await act(async () => setMode("hidden"));
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-      expect(onOpenChange.mock.calls[0]?.[1]).toMatchObject({ reason: "dismiss" });
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
+      expect(onFact.mock.calls[0]?.[1]).toMatchObject({ reason: "dismiss" });
       // The pointer leaves first: a link revealed under the pointer may gain interest at once.
       await userEvent.hover(screen.getByTestId("away"));
       await act(async () => setMode("visible"));
       await expect.poll(isOpen, { timeout: 3000 }).toBe(true);
-      onOpenChange.mockClear();
+      onFact.mockClear();
       // Chromium ended the link's interest inside the hide: interest again, then lose it.
       await userEvent.hover(trigger());
       await quietPeriod(300, "interest regained; the card stays");
       expect(isOpen()).toBe(true);
       await userEvent.hover(after());
       await expect.poll(isOpen, { timeout: 3000 }).toBe(false);
-      await expect.poll(() => onOpenChange.mock.calls.length).toBe(1);
-      expect(onOpenChange.mock.calls[0]?.[1].event.type).toBe("loseinterest");
+      await expect.poll(() => onFact.mock.calls.length).toBe(1);
+      expect(onFact.mock.calls[0]?.[1].event.type).toBe("loseinterest");
     });
 
     it("disabled removes interestfor and closes a shown card", async () => {
@@ -602,9 +614,13 @@ describe("HoverCard (browser)", () => {
     // after `disabled` goes back to false the attribute is back but the pointer (the only input
     // driven here) opens nothing. When this row fails, Chromium fixed it: drop the row and #273's note.
     it("disabled true then false while the link has interest: the link gains no interest again (Chromium bug #273)", async () => {
-      const onOpenChange = vi.fn();
+      const onFact = vi.fn();
       const openChangeAction = vi.fn();
-      const root = { delay: 50, closeDelay: 50, onOpenChange, openChangeAction };
+      const root = {
+        delay: 50,
+        closeDelay: 50,
+        openChangeAction: byKind(openChangeAction, onFact),
+      };
       const flags = { trigger: { experimental_interestFor: true } };
       const { rerender } = render(<Harness root={root} {...flags} />);
       await userEvent.hover(trigger());
@@ -629,7 +645,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const root =
     shown === undefined
       ? { defaultOpen: false, delay: 20, closeDelay: 10_000 }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return <Harness root={root} popup={{ transition }} content={inside} />;
 }
 

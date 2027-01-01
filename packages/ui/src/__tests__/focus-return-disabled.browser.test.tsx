@@ -294,7 +294,7 @@ it("a Dialog without a Trigger returns to the Button that opened it", async () =
         <Button data-testid="trigger" disabled={disabled} action={() => setOpen(true)}>
           Open
         </Button>
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} openChangeAction={setOpen}>
           <Dialog.Popup data-testid="popup" aria-label="Popup">
             <button type="button">Inside</button>
           </Dialog.Popup>

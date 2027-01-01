@@ -606,7 +606,7 @@ leave the top layer, each by the one test of 3.9.16.1. A Popover or a
 Dialog steps out, open in state and reported to nobody, and when the item opens again it is
 shown again without moving focus (a modal Dialog takes focus). A Menu, a Combobox or
 MultiSelect listbox, a NavigationMenu panel or a HoverCard closes,
-`onOpenChange(false, { reason: "dismiss" })`, and stays closed. A popup that is `defaultOpen`
+`openChangeAction(false, { kind: "fact", reason: "dismiss" })`, and stays closed. A popup that is `defaultOpen`
 inside a closed item is shown when the item opens. A popup in JS-free mode is hidden with the
 item and stays closed.
 

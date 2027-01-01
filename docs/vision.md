@@ -33,7 +33,7 @@ transition: a user's action never waits for an unrelated save. The content may t
 fallback; that is preferred to a stall.
 
 (Urgency is otherwise used only where the change is a fact the library cannot hold, such as the
-text of a controlled text input or a popup the user dismissed; see `on*` handlers in principle 3.)
+text of a controlled text input or a popup the user dismissed; see principle 3.)
 
 ### 3. Action props instead of event handlers
 
@@ -55,14 +55,17 @@ The name is a contract, and it separates requests from facts:
   on failure.
 - A prop named `onFoo` reports a **fact**: a change that had already happened when the library heard
   of it and that it could not hold, such as the text of a controlled input (React requires it to
-  update synchronously) or a popup the user dismissed with Escape. Every `on*` handler the library
+  update synchronously) or a toast that left. Every `on*` handler the library
   defines follows one rule: it is called synchronously, outside any transition, and is not awaited,
   so there is no pending state. It may return a promise; a rejected promise or a thrown error goes
   to `reportError`.
 
-Most state has only an action. Where both kinds of change exist (an overlay's `open`), a component
-offers both props, `openChangeAction` and `onOpenChange`, and one of them is enough for a controlled
-overlay: the only callback is told every change.
+A state has one callback: an action when at least one of its changes is a request, a handler when
+none is. So there are no two ways to write one thing. An overlay's `open` has both kinds of change
+(a button asks to close it, Escape closes it), and its one callback is the action: `openChangeAction`
+is asked for a request and is also told a dismissal, in the event and without being awaited, with
+`details.kind: "fact"`. That call is the one exception to "an action is a request". The library has
+no `onOpenChange`.
 
 Observing is neither: an app that logs or measures what the components do listens on one app-level
 channel (`<EventLogProvider onEvent>`), which never decides and never delays a component.

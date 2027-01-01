@@ -10,14 +10,14 @@ import { DrawerTitle } from "./drawer-title.js";
 import { DrawerTrigger } from "./drawer-trigger.js";
 
 /**
- * A Dialog attached to an edge of the viewport that the user can swipe back to it: `Root` (no
- * DOM) > `Trigger` + `Popup` (`dialog[data-side]`) > `Title`, `Description`, `Close`, `Form`.
- * Every part runs the code of the matching Dialog part (JS-free mode included). The Popup adds
- * `side` (default `"bottom"`, rendered as `data-side`; your CSS places it) and `swipeDismiss`
- * (default on): a drag toward the edge writes `data-swiping` and `--drawer-swipe-x` / `-y` /
- * `-progress`, and a release past a quarter or a flick slides the drawer out and closes it, a
- * dismissal reported to `onOpenChange`. `lightDismiss` defaults to the Root's `modal`.
- * Transition types: `fsui-drawer`, `fsui-drawer-open`, `fsui-drawer-close`.
+ * A Dialog attached to an edge of the viewport that the user can swipe back to it: `Root` (no DOM)
+ * > `Trigger` + `Popup` (`dialog[data-side]`) > `Title`, `Description`, `Close`, `Form`. Every part
+ * runs the code of the matching Dialog part (JS-free mode included). The Popup adds `side` (default
+ * `"bottom"`, rendered as `data-side`; your CSS places it) and `swipeDismiss` (default on): a drag
+ * toward the edge writes `data-swiping` and `--drawer-swipe-x` / `-y` / `-progress`, and a release
+ * past a quarter or a flick slides the drawer out and closes it, a dismissal told to
+ * `openChangeAction`. `lightDismiss` defaults to the Root's `modal`. Transition types:
+ * `fsui-drawer`, `fsui-drawer-open`, `fsui-drawer-close`.
  *
  * @see https://ui.funstack.work/components/drawer
  */

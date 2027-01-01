@@ -11,13 +11,13 @@ import { PopoverTrigger } from "./popover-trigger.js";
 
 /**
  * Popover built on `popover="auto"` and Invoker Commands: `Root` (no DOM) > `Trigger`
- * (`button[popovertarget]`) + `Popup` (`dialog[popover=auto][aria-modal=false]`) >
- * `Title`, `Description`, `Close`. The platform gives the top layer, light dismiss, Escape,
- * nesting, the implicit anchor and focus return. JS-free when the Root has none of `open` /
- * `defaultOpen` / `openChangeAction` / `onOpenChange`; otherwise opening and the closes a part
- * asks for are requests, transitions (pending Trigger, content from committed state), and
- * dismissals are facts, reported to `onOpenChange(false)`. `experimental_InterestTrigger`
- * (Chromium) opens it by interest only (`interestfor`).
+ * (`button[popovertarget]`) + `Popup` (`dialog[popover=auto][aria-modal=false]`) > `Title`,
+ * `Description`, `Close`. The platform gives the top layer, light dismiss, Escape, nesting, the
+ * implicit anchor and focus return. JS-free when the Root has none of `open` / `defaultOpen` /
+ * `openChangeAction`; otherwise opening and the closes a part asks for are requests, transitions
+ * (pending Trigger, content from committed state), and dismissals are facts, told to
+ * `openChangeAction`. `experimental_InterestTrigger` (Chromium) opens it by interest only
+ * (`interestfor`).
  *
  * @see https://ui.funstack.work/components/popover
  */

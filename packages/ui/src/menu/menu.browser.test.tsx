@@ -72,6 +72,7 @@ import {
   viewTransitionFinished,
 } from "../__tests__/browser-helpers.js";
 import type { UnrelatedUpdateHarnessProps } from "../__tests__/browser-helpers.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type OpenAction = (next: boolean, details: MenuOpenChangeDetails) => unknown;
 
@@ -179,7 +180,7 @@ function SuiteHarness({
   inside,
 }: OverlayBrowserHarnessProps<MenuOpenChangeDetails>) {
   return (
-    <Basic root={{ openChangeAction: action, onOpenChange: fact }} popup={{ className }}>
+    <Basic root={{ openChangeAction: byKind(action, fact) }} popup={{ className }}>
       <Menu.Item data-testid="content">Rename</Menu.Item>
       <Menu.Item data-testid="delete">Delete</Menu.Item>
       {inside}
@@ -306,7 +307,7 @@ describe("Menu (browser)", () => {
 
     it("Shift+Tab from the first item lands on the Trigger and closes the menu (a 'dismiss' fact)", async () => {
       const action = vi.fn<OpenAction>();
-      render(<Basic root={{ onOpenChange: action }} />);
+      render(<Basic root={{ openChangeAction: byKind(undefined, action) }} />);
       await openWithKeyboard();
       await user.tab({ shift: true });
       expect(trigger()).toHaveFocus();
@@ -465,7 +466,7 @@ describe("Menu (browser)", () => {
       const subAction = vi.fn<OpenAction>();
       render(
         <Basic>
-          <Submenu sub={{ onOpenChange: subAction }} />
+          <Submenu sub={{ openChangeAction: byKind(undefined, subAction) }} />
         </Basic>,
       );
       await openSub();
@@ -497,7 +498,7 @@ describe("Menu (browser)", () => {
       const subAction = vi.fn<OpenAction>();
       render(
         <Basic root={{ openChangeAction: action }}>
-          <Submenu sub={{ onOpenChange: subAction }} onInbox={onInbox} />
+          <Submenu sub={{ openChangeAction: byKind(undefined, subAction) }} onInbox={onInbox} />
         </Basic>,
       );
       await openSub();
@@ -560,8 +561,10 @@ describe("Menu (browser)", () => {
           <Basic root={{ openChangeAction: action }}>
             <Submenu
               sub={{
-                openChangeAction: (next, d) => void subCloses.push(["action", next, d.reason]),
-                onOpenChange: (next, d) => void subCloses.push(["fact", next, d.reason]),
+                openChangeAction: byKind(
+                  (next, d) => void subCloses.push(["action", next, d.reason]),
+                  (next, d) => void subCloses.push(["fact", next, d.reason]),
+                ),
               }}
             />
           </Basic>,
@@ -601,7 +604,7 @@ describe("Menu (browser)", () => {
         const subAction = vi.fn<OpenAction>();
         render(
           <Basic root={{ openChangeAction: action }}>
-            <Submenu sub={{ onOpenChange: subAction }} onInbox={onInbox} />
+            <Submenu sub={{ openChangeAction: byKind(undefined, subAction) }} onInbox={onInbox} />
           </Basic>,
         );
         await openSub();
@@ -1025,7 +1028,7 @@ describe("Menu (browser)", () => {
   describe("light dismiss and layering", () => {
     it("a click outside closes: a 'dismiss' fact", async () => {
       const action = vi.fn<OpenAction>();
-      render(<Basic root={{ onOpenChange: action }} />);
+      render(<Basic root={{ openChangeAction: byKind(undefined, action) }} />);
       await openWithKeyboard();
       await user.click(item("outside"));
       expect(isOpen()).toBe(false);
@@ -1084,7 +1087,7 @@ describe("Menu (browser)", () => {
       const action = vi.fn<OpenAction>();
       render(
         <Basic
-          root={{ openChangeAction: opens, onOpenChange: action }}
+          root={{ openChangeAction: byKind(opens, action) }}
           after={
             // A plain button: the root Popup keeps its press from moving focus out of the menu
             // (#126; the press rows are in "a press on a foreign invoker while open").
@@ -1261,7 +1264,7 @@ describe("Menu (browser)", () => {
   describeForeignInvokerPressInBrowser({
     name: "Menu",
     render: (openAction, fact) =>
-      render(withForeign({ openChangeAction: openAction, onOpenChange: fact })),
+      render(withForeign({ openChangeAction: byKind(openAction, fact) })),
     popup,
     open: () => openWithKeyboard(),
     focusedWhileOpen: () => item("rename"),
@@ -1271,7 +1274,7 @@ describe("Menu (browser)", () => {
   describe("a foreign invoker while open", () => {
     it("Tab from the last item onto the foreign invoker still closes the menu (a 'dismiss' fact)", async () => {
       const action = vi.fn<OpenAction>();
-      render(withForeign({ onOpenChange: action }));
+      render(withForeign({ openChangeAction: byKind(undefined, action) }));
       screen.getByTestId("foreign").setAttribute("popovertarget", popup().id);
       await openWithKeyboard();
       const calls = action.mock.calls.length;
@@ -1376,7 +1379,7 @@ describe("Menu (browser)", () => {
 
     it("Menu.Trigger: a refused Escape re-opens the menu at once (a fresh show), nothing pending; expanded again", async () => {
       const fact = vi.fn<OpenAction>();
-      render(<Basic root={{ open: true, onOpenChange: fact }} />);
+      render(<Basic root={{ open: true, openChangeAction: fact }} />);
       await expect.poll(() => isOpen()).toBe(true);
       await expectInvokerExpanded(trigger(), popup(), true);
       const toggles: string[] = [];
@@ -1395,7 +1398,7 @@ describe("Menu (browser)", () => {
     });
 
     // #155: the re-open of a refused fact applies no initial focus, so a parent that keeps
-    // `open={true}` (pre-#148 controlled code without `onOpenChange`) does not trap the keyboard.
+    // `open={true}` (a parent that refuses the dismissal) does not trap the keyboard.
     it.each([
       ["Escape", () => user.keyboard("{Escape}"), () => trigger()],
       ["Tab out", () => user.tab(), () => screen.getByTestId("next")],
@@ -1403,7 +1406,7 @@ describe("Menu (browser)", () => {
       "a refused %s re-opens the menu with focus left where the dismissal put it (#155)",
       async (_, dismiss, focusAfter) => {
         const fact = vi.fn<OpenAction>();
-        render(<Basic root={{ open: true, openChangeAction: () => {}, onOpenChange: fact }} />);
+        render(<Basic root={{ open: true, openChangeAction: byKind(() => {}, fact) }} />);
         await expect.poll(() => isOpen()).toBe(true);
         screen.getByTestId("delete").focus();
         expect(screen.getByTestId("delete")).toHaveFocus();
@@ -1428,10 +1431,10 @@ describe("Menu (browser)", () => {
             root={{
               open,
               // Adopts opens only: every close is refused.
-              openChangeAction: (next) => {
+
+              openChangeAction: byKind((next) => {
                 if (next) setOpen(true);
-              },
-              onOpenChange: fact,
+              }, fact),
             }}
           />
         );
@@ -1450,7 +1453,7 @@ describe("Menu (browser)", () => {
     it("an adopted Escape, then a keyboard open: the first item gets initial focus again (#155)", async () => {
       function Adopting() {
         const [open, setOpen] = useState(false);
-        return <Basic root={{ open, openChangeAction: setOpen, onOpenChange: setOpen }} />;
+        return <Basic root={{ open, openChangeAction: setOpen }} />;
       }
       render(<Adopting />);
       trigger().focus();
@@ -1471,7 +1474,10 @@ function UnrelatedHarness({ transition, inside, shown }: UnrelatedUpdateHarnessP
   const rootProps =
     shown === undefined
       ? { defaultOpen: false }
-      : { open: shown, openChangeAction: () => {}, onOpenChange: () => {} };
+      : {
+          open: shown,
+          openChangeAction: () => {},
+        };
   return (
     <Menu.Root {...rootProps}>
       <Menu.Trigger data-testid="vt-trigger">Actions</Menu.Trigger>

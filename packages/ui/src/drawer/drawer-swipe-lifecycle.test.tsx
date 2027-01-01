@@ -23,6 +23,7 @@ import {
 } from "../__tests__/helpers.js";
 import { Drawer } from "./index.js";
 import type { DrawerPopupProps, DrawerRootProps, DrawerSide } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 const handle = () => screen.getByTestId("handle");
 const swipeY = () => popup().style.getPropertyValue("--drawer-swipe-y");
@@ -96,8 +97,8 @@ afterEach(() => {
 describe("Drawer swipe lifetime (design 4.2)", () => {
   it("the release waits for the slide, then closes; a press meanwhile starts nothing", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn();
-    render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+    const onFact = vi.fn();
+    render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
     await open(user);
     const slide = fakeSlide();
     swipeAway();
@@ -111,26 +112,26 @@ describe("Drawer swipe lifetime (design 4.2)", () => {
 
     await slide.finish();
     expect(popup().open).toBe(false);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange.mock.calls[0]![1].event?.type).toBe("pointerup");
+    expect(onFact).toHaveBeenCalledTimes(1);
+    expect(onFact.mock.calls[0]![1].event?.type).toBe("pointerup");
   });
 
   it("a release that outlives its showing does not close the next one", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn();
-    render(<Sheet root={{ defaultOpen: false, onOpenChange }} />);
+    const onFact = vi.fn();
+    render(<Sheet root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }} />);
     await open(user);
     const slide = fakeSlide();
     swipeAway();
     // Escape during the slide, then the user opens the drawer again before it settled.
     act(() => popup().requestClose());
     await flushTasks(2);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
     await open(user);
 
     await slide.finish();
     expect(popup().open).toBe(true);
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onFact).toHaveBeenCalledTimes(1);
     // The new showing takes a swipe.
     dragBy(handle(), [20, 80]);
     expect(popup()).toHaveAttribute("data-swiping");
@@ -195,12 +196,17 @@ describe("Drawer swipe lifetime (design 4.2)", () => {
 
   it("a side change during a drag or during the slide ends the gesture; the drawer stays open", async () => {
     const user = setupUser();
-    const onOpenChange = vi.fn();
+    const onFact = vi.fn();
     let setSide!: (side: DrawerSide) => void;
     function Sided() {
       const [side, set] = useState<DrawerSide>("bottom");
       setSide = set;
-      return <Sheet root={{ defaultOpen: false, onOpenChange }} popup={{ side }} />;
+      return (
+        <Sheet
+          root={{ defaultOpen: false, openChangeAction: byKind(undefined, onFact) }}
+          popup={{ side }}
+        />
+      );
     }
     render(<Sided />);
     await open(user);
@@ -219,7 +225,7 @@ describe("Drawer swipe lifetime (design 4.2)", () => {
     expect(swipeY()).toBe("");
     await slide.finish();
     expect(popup().open).toBe(true);
-    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onFact).not.toHaveBeenCalled();
   });
 });
 

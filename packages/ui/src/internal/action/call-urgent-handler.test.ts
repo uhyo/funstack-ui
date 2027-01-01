@@ -1,5 +1,5 @@
 // The rule of every `on*` handler (conventions 2.1, #148), implemented once. The component suites
-// cover the three call sites (onOpenChange, a toast's onClose, onInputValueChange).
+// cover the call sites (a toast's onClose, onInputValueChange, OTPField's onValueChange).
 import { describe, expect, it, vi } from "vitest";
 import { callUrgentHandler } from "./call-urgent-handler.js";
 

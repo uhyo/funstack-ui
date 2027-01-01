@@ -92,14 +92,16 @@ import { Menubar } from "@funstack/ui/menubar";
       <ul>
         <li>
           <strong>The old menu is dismissed</strong>, which is a fact. Its Root calls{" "}
-          <code>{'onOpenChange(false, { reason: "dismiss" })'}</code>. If the old menu was still
-          opening, it is cancelled with{" "}
-          <code>{'openChangeAction(false, { reason: "dismiss" })'}</code>, and never appears.
+          <code>{'openChangeAction(false, { kind: "fact", reason: "dismiss" })'}</code>. If the old
+          menu was still opening, it is cancelled with{" "}
+          <code>{'openChangeAction(false, { kind: "request", reason: "dismiss" })'}</code>, and
+          never appears.
         </li>
         <li>
           <strong>The new menu is requested</strong>, with{" "}
-          <code>{'openChangeAction(true, { reason: "activate" })'}</code>. Its Trigger has{" "}
-          <code>data-open</code> and <code>data-pending</code> until its items have rendered.
+          <code>{'openChangeAction(true, { kind: "request", reason: "activate" })'}</code>. Its
+          Trigger has <code>data-open</code> and <code>data-pending</code> until its items have
+          rendered.
         </li>
         <li>
           <strong>Escape in the new menu</strong> returns the focus to the new Trigger.
@@ -296,7 +298,7 @@ import { Menubar } from "@funstack/ui/menubar";
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          "The browser shows one menu at a time, and handles Escape and light dismiss. A switch is a dismissal of the old menu, which its `onOpenChange` reports, or its `openChangeAction` if there is no `onOpenChange`. If you keep `open={true}` after a switch, the old menu is shown again, and the new one is hidden."
+          "The browser shows one menu at a time, and handles Escape and light dismiss. A switch is a dismissal of the old menu, which its `openChangeAction` is told. If you keep `open={true}` after a switch, the old menu is shown again, and the new one is hidden."
         }
       />
 

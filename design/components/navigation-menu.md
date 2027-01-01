@@ -34,7 +34,7 @@ asked, the Async React half: a panel whose content loads on open.
 | --- | --- | --- |
 | 1 | Anatomy | `NavigationMenu.Root` (`nav`), `List` (`ul`), `Item` (`li`; owns one flyout's open state), `Trigger` (`button[popovertarget]`), `Popup` (`div[popover=auto]`), `Link` (`a`). From `@funstack/ui/navigation-menu`. No Portal, Positioner, Viewport, Indicator, Arrow, Content or Sub. |
 | 2 | Pattern | APG disclosure navigation: buttons that show and hide panels of links. No ARIA menu roles anywhere. |
-| 3 | Open state | Per `Item`, Popover's model unchanged. **JS-free mode** (an Item with none of `open` / `defaultOpen` / `openChangeAction` / `onOpenChange`): the browser owns everything, content always mounted. **Library mode**: opening and part-initiated closes are requests through `openChangeAction`; dismissals are facts through `onOpenChange`. No state on the Root. |
+| 3 | Open state | Per `Item`, Popover's model unchanged. **JS-free mode** (an Item with none of `open` / `defaultOpen` / `openChangeAction`): the browser owns everything, content always mounted. **Library mode**: opening and part-initiated closes are requests to `openChangeAction`; dismissals are facts, told to it with `details.kind: "fact"`. No state on the Root. |
 | 4 | One at a time | The platform: sibling `popover="auto"` elements close each other. Opening another Item's panel is a dismissal of the open one. |
 | 5 | Opens on | A click on the Trigger (Enter, Space). Not on hover in v1. |
 | 6 | Closes on | Trigger toggle, Escape, a press outside (a right- or middle-click too, in every engine), another panel opening (all Popover's), plus two of this component's: **focus leaving the Item**, and **a followed `Link` inside the Popup**. |
@@ -141,7 +141,7 @@ Selected per Item by Popover's rule (conventions 3.9.11), fixed at mount.
 
 | | JS-free mode (default) | Library mode |
 | --- | --- | --- |
-| Selected by | none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` | any of them |
+| Selected by | none of `open`, `defaultOpen`, `openChangeAction` | any of them |
 | Toggle | the browser, through `popovertarget` | Trigger click intercepted; `openChangeAction(next)` awaited in the Item's transition; `showPopover({ source })` / `hidePopover()` in the apply effect |
 | Content | always mounted, in the server HTML | from committed state: mounted on open, unmounted after the close (`keepMounted`: hidden `<Activity>`) |
 | Works before hydration | completely | the Trigger opens an empty panel; mount reconciliation fills it (popover.md 2.4) |
@@ -229,18 +229,18 @@ the button's own toggle is the one close, reported as `"activate"`.
 
 Popover's table (popover.md 2.8) applies to each Item. This component's rows:
 
-| Cause | Channel | `next` | `reason` |
+| Cause | `details.kind` | `next` | `reason` |
 | --- | --- | --- | --- |
-| Trigger click while closed; a foreign open by an invoker button | `openChangeAction` | `true` | `"activate"` |
-| A script's `showPopover()` on the panel (conventions 3.9.18) | `openChangeAction` | `true` | `"platform"` |
-| Trigger click while open | `openChangeAction` | `false` | `"activate"` |
-| A followed Link inside the Popup | `openChangeAction` | `false` | `"activate"` |
-| Focus leaving the Item while the open is pending | `openChangeAction` | `false` | `"dismiss"` |
-| Focus leaving the Item while shown | **`onOpenChange`** | `false` | `"dismiss"` |
-| Escape, a press outside (a right- or middle-click: its event), another panel opening | **`onOpenChange`** | `false` | `"dismiss"` |
-| Found open at hydration | `openChangeAction` | `true` | `"platform"` |
+| Trigger click while closed; a foreign open by an invoker button | `"request"` | `true` | `"activate"` |
+| A script's `showPopover()` on the panel (conventions 3.9.18) | `"request"` | `true` | `"platform"` |
+| Trigger click while open | `"request"` | `false` | `"activate"` |
+| A followed Link inside the Popup | `"request"` | `false` | `"activate"` |
+| Focus leaving the Item while the open is pending | `"request"` | `false` | `"dismiss"` |
+| Focus leaving the Item while shown | **`"fact"`** | `false` | `"dismiss"` |
+| Escape, a press outside (a right- or middle-click: its event), another panel opening | **`"fact"`** | `false` | `"dismiss"` |
+| Found open at hydration | `"request"` | `true` | `"platform"` |
 
-A controlled Item needs one of the two callbacks, as every controlled overlay (conventions 3.9.13).
+A controlled Item needs `openChangeAction`, as every controlled overlay (conventions 3.9.13).
 
 ---
 
@@ -323,10 +323,8 @@ export interface NavigationMenuItemProps
   extends Omit<ComponentPropsWithRef<"li">, "className" | "style" | "children"> {
   open?: boolean;
   defaultOpen?: boolean;
-  /** Requests: the Trigger's toggle and a followed Link's close. Awaited. May be a Server Function. */
+  /** The one callback of `open`. Asked for a request: the Trigger's toggle and a followed Link's close; awaited. Told a fact (`details.kind: "fact"`): the panel was dismissed; always `false`, synchronous, not awaited. May be a Server Function. */
   openChangeAction?: ChangeAction<boolean, NavigationMenuOpenChangeDetails>;
-  /** Facts: the panel was dismissed. Always `false`, synchronous, not awaited. */
-  onOpenChange?: UrgentChangeHandler<boolean, NavigationMenuOpenChangeDetails>;
   className?: StateValue<string | undefined, NavigationMenuItemState>;
   style?: StateValue<CSSProperties | undefined, NavigationMenuItemState>;
   children?: StateValue<ReactNode, NavigationMenuItemState>;
@@ -368,7 +366,7 @@ keys" line, `Item` and `List` included (conventions 1.5).
 
 Development warnings: a Popup that does not directly follow its Trigger; more than one Trigger
 or Popup in an Item; a Trigger or Popup outside an Item (throws: no context); Popover's
-warnings for a non-button Trigger, a controlled Item with neither callback, and `transition` /
+warnings for a non-button Trigger, a controlled Item without `openChangeAction`, an `onOpenChange`, and `transition` /
 `keepMounted` in JS-free mode.
 
 ---

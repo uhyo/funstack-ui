@@ -2,23 +2,9 @@ import { startTransition, use, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Dialog } from "@funstack/ui/dialog";
 import { Popover } from "@funstack/ui/popover";
-import type { PopoverOpenChangeDetails } from "@funstack/ui/popover";
 import { sleep } from "./shared/fake-backend.js";
 import { Demo } from "./shared/Demo.js";
 import "./popover-demo.css";
-
-function logChange(label: string) {
-  return (open: boolean, { reason }: PopoverOpenChangeDetails) => {
-    console.log(`[${label}] openChangeAction open=${open} reason=${reason}`);
-  };
-}
-
-/** A fact (a dismissal): `onOpenChange`, called synchronously and not awaited. */
-function logFact(label: string) {
-  return (open: boolean, { reason }: PopoverOpenChangeDetails) => {
-    console.log(`[${label}] onOpenChange open=${open} reason=${reason}`);
-  };
-}
 
 /* 1. JS-free ------------------------------------------------------------------------------ */
 
@@ -82,11 +68,7 @@ function Row({ id, name }: { id: string; name: string }) {
   return (
     <li className="pop-row" data-archived={archived ? "" : undefined}>
       <span>{name}</span>
-      <Popover.Root
-        defaultOpen={false}
-        openChangeAction={logChange(`row ${id}`)}
-        onOpenChange={logFact(`row ${id}`)}
-      >
+      <Popover.Root defaultOpen={false}>
         <Popover.Trigger className="pop-btn" aria-label={`Actions for ${name}`}>
           {({ pending }) => (pending ? <span className="pop-spinner" aria-hidden /> : "⋯")}
         </Popover.Trigger>
@@ -211,15 +193,11 @@ function Interest() {
       <h3>Opened by interest (experimental, Chromium)</h3>
       <p>
         Hover or focus "@ada" (<code>Popover.experimental_InterestTrigger</code>): the popover opens
-        through <code>openChangeAction</code> and hides on lost interest (<code>onOpenChange</code>,{" "}
+        through <code>openChangeAction</code> and hides on lost interest (a fact,{" "}
         <code>"dismiss"</code>). It does nothing in Firefox and Safari; "Profile" is the Trigger,
         for every engine.
       </p>
-      <Popover.Root
-        defaultOpen={false}
-        openChangeAction={logChange("interest")}
-        onOpenChange={logFact("interest")}
-      >
+      <Popover.Root defaultOpen={false}>
         <Popover.experimental_InterestTrigger
           className="pop-link"
           style={{ interestDelay: "300ms 200ms" }}
@@ -246,20 +224,12 @@ function Nested() {
         platform does not for nested popovers). The Dialog is a DOM descendant, so it keeps the
         popover open and its Escape closes first.
       </p>
-      <Popover.Root
-        defaultOpen={false}
-        openChangeAction={logChange("share")}
-        onOpenChange={logFact("share")}
-      >
+      <Popover.Root defaultOpen={false}>
         <Popover.Trigger className="pop-btn">Share settings</Popover.Trigger>
         <Popover.Popup className="pop" align="start">
           <Popover.Title>Share</Popover.Title>
           <div className="pop-actions">
-            <Popover.Root
-              defaultOpen={false}
-              openChangeAction={logChange("permissions")}
-              onOpenChange={logFact("permissions")}
-            >
+            <Popover.Root defaultOpen={false}>
               <Popover.Trigger className="pop-btn">Permissions</Popover.Trigger>
               <Popover.Popup className="pop" side="right" align="start">
                 <Popover.Title>Permissions</Popover.Title>
@@ -284,7 +254,7 @@ function Nested() {
 
 export function PopoverDemo() {
   return (
-    <Demo title="Popover">
+    <Demo title="Popover" eventLog>
       <JsFreeShare />
       <LoadOnOpen />
       <Rename />

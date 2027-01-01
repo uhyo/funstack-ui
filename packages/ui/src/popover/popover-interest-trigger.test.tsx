@@ -23,6 +23,7 @@ import {
 } from "../__tests__/helpers.js";
 import { Popover } from "./index.js";
 import type { PopoverInterestTriggerProps, PopoverOpenChangeDetails } from "./index.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type Action = (next: boolean, details: PopoverOpenChangeDetails) => unknown;
 
@@ -45,7 +46,7 @@ function Ui({
   part?: Partial<PopoverInterestTriggerProps>;
   children?: ReactNode;
 }) {
-  const rootProps = library ? { openChangeAction: action ?? (() => {}), onOpenChange: fact } : {};
+  const rootProps = library ? { openChangeAction: byKind(action ?? (() => {}), fact) } : {};
   return (
     <Popover.Root {...rootProps}>
       {withTrigger && <Popover.Trigger data-testid="trigger">Filters</Popover.Trigger>}

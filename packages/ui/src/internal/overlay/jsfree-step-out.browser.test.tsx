@@ -85,7 +85,7 @@ function KeptDialog({ inner }: { inner: ReactNode }) {
   const [open, setOpen] = useState(true);
   control.set = setOpen;
   return (
-    <Dialog.Root open={open} modal={false} onOpenChange={setOpen}>
+    <Dialog.Root open={open} modal={false} openChangeAction={setOpen}>
       <Dialog.Popup data-testid="outer" keepMounted>
         <Dialog.Title>Settings</Dialog.Title>
         {inner}

@@ -8,7 +8,7 @@ export function ActionDetailsPage() {
     <DocPage
       title={"Action details and types"}
       description={
-        "Reference for the arguments of an action: the signature, details.event, details.reason and details.valid, on* handlers, your own union type as the type of a value, and the order of several values."
+        "Reference for the arguments of an action: the signature, details.event, details.reason, details.kind and details.valid, on* handlers, your own union type as the type of a value, and the order of several values."
       }
     >
       <p className="page-intro">
@@ -90,6 +90,28 @@ interface Rejectable {
         <code>{'"platform"'}</code>. A button inside the shadow tree of a custom element counts as{" "}
         <code>{'"platform"'}</code> if it uses <code>popovertarget</code>.
       </p>
+      <h3 id="kind">
+        <code>details.kind</code>
+      </h3>
+      <p>
+        The <code>openChangeAction</code> of an overlay, such as a Dialog or a Menu, is the one
+        action that is also called after a change has happened. Its <code>details.kind</code> tells
+        the two calls apart:
+      </p>
+      <ul>
+        <li>
+          <code>{'"request"'}</code>: the component asks. It waits for the promise that your action
+          returns.
+        </li>
+        <li>
+          <code>{'"fact"'}</code>: the overlay has closed already, for example by Escape, and your
+          action is told. Nothing waits.
+        </li>
+      </ul>
+      <p>
+        <a href="/concepts/browser-owned-state#requests-and-facts">Requests and facts</a> explains
+        when each one happens.
+      </p>
       <h3 id="valid">
         <code>details.valid</code>
       </h3>
@@ -128,9 +150,9 @@ interface Rejectable {
         <Term id="on-handler">
           <code>on*</code> handler
         </Term>{" "}
-        is a callback for something that has already happened, such as <code>onOpenChange</code> of
-        a popup or <code>onInputValueChange</code> of a Combobox. It follows other rules than an
-        action:
+        is a callback for something that has already happened, such as{" "}
+        <code>onInputValueChange</code> of a Combobox or <code>onClose</code> of a toast. It follows
+        other rules than an action:
       </p>
       <ul>
         <li>It is called in the event itself, and not in a transition.</li>

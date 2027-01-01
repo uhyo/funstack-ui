@@ -45,6 +45,7 @@ import {
   quietPeriod,
   settle,
 } from "../__tests__/browser-helpers.js";
+import { byKind } from "../__tests__/by-kind.js";
 
 type OpenAction = (next: boolean, details: MenuOpenChangeDetails) => unknown;
 
@@ -451,7 +452,7 @@ describe("Menu.ContextTrigger (browser)", () => {
   describe("closing", () => {
     it("a right-click outside closes in every engine (a 'dismiss' fact); a middle-click likewise", async () => {
       const action = vi.fn<OpenAction>();
-      render(<Harness root={{ onOpenChange: action }} />);
+      render(<Harness root={{ openChangeAction: byKind(undefined, action) }} />);
       await openAt(100, 100);
       const outside = rect(screen.getByTestId("outside"));
       await act(async () => {
@@ -504,7 +505,7 @@ describe("Menu.ContextTrigger (browser)", () => {
       const activated = vi.fn();
       render(
         <Harness
-          root={{ openChangeAction: action, onOpenChange: fact }}
+          root={{ openChangeAction: byKind(action, fact) }}
           content={
             <Menu.Item data-testid="rename" action={activated}>
               Rename
@@ -1003,7 +1004,7 @@ describe("Menu.ContextTrigger (browser)", () => {
       const action = vi.fn<OpenAction>();
       const fact = vi.fn<OpenAction>();
       const time = watchGestureTime();
-      render(<Harness root={{ openChangeAction: action, onOpenChange: fact }} />);
+      render(<Harness root={{ openChangeAction: byKind(action, fact) }} />);
       await openAt(100, 100);
       // A move with the button held: the menu re-shows at the new point and re-captures.
       await act(async () => {
@@ -1214,7 +1215,7 @@ describe("Menu.ContextTrigger (browser)", () => {
 
     it("a wheel over the page closes a point menu (a 'dismiss' fact) and the page scrolls", async () => {
       const action = vi.fn<OpenAction>();
-      render(<ScrollPage root={{ onOpenChange: action }} />);
+      render(<ScrollPage root={{ openChangeAction: byKind(undefined, action) }} />);
       await openArmed(100, 100);
       await act(async () => {
         await wheel(400, 400, 0, 200);

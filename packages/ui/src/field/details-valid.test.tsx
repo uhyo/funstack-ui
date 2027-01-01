@@ -495,7 +495,7 @@ describe("details.valid: Combobox (computed)", () => {
       <InForm>
         <Field.Root name="country" required>
           <Field.Label>Country</Field.Label>
-          <Combobox.Root open onOpenChange={noop} valueChangeAction={action}>
+          <Combobox.Root open openChangeAction={noop} valueChangeAction={action}>
             <Countries />
           </Combobox.Root>
         </Field.Root>
@@ -538,7 +538,7 @@ describe("details.valid: Combobox (computed)", () => {
       <InForm>
         <Field.Root name="country" validate={(v) => (v === "fr" ? "Not France" : null)}>
           <Field.Label>Country</Field.Label>
-          <Combobox.Root open onOpenChange={noop} valueChangeAction={action}>
+          <Combobox.Root open openChangeAction={noop} valueChangeAction={action}>
             <Countries />
           </Combobox.Root>
         </Field.Root>
@@ -561,7 +561,7 @@ describe("details.valid: Combobox (computed)", () => {
           <Combobox.Root
             selectionMode="multiple"
             open
-            onOpenChange={noop}
+            openChangeAction={noop}
             defaultValue={["jp"]}
             valueChangeAction={action}
           >

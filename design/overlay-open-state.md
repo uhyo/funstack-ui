@@ -11,10 +11,12 @@ section of `design/conventions.md`, or of the document its stub there names.
 
 ## 3.9 Overlay open state: requests and facts
 
-The `open` state of an overlay is the one state in the library that has both channels of 2.1:
-parts ask for a change (a request, `openChangeAction`), and the browser performs one in front
-of the user (a fact, `onOpenChange`). This section is the rule for **every owner listed in
-conventions 2.1** (the one list of `onOpenChange` owners): `Popover.Root`, `Menu.Root` (a
+The `open` state of an overlay is the one state in the library that both kinds of change of 2.1
+reach: parts ask for a change (a request), and the browser performs one in front of the user (a
+fact). Both go to the state's one callback, `openChangeAction`: it is asked for a request and
+told a fact, and `details.kind` says which (3.9.1). This section is the rule for **every owner
+of an overlay's `open`, and this sentence is the one list of them** (nine props types, the
+last three named below): `Popover.Root`, `Menu.Root` (a
 context-menu Root and each submenu Root included), `Combobox.Root` and `MultiSelect.Root`
 (their `open` only), `Dialog.Root`, `HoverCard.Root`, and `NavigationMenu.Item`, the owner of
 one flyout with Popover's model (`navigation-menu.md` 2). All of them run on
@@ -23,47 +25,66 @@ which channel: `popover.md` 2.8, `menu.md` 2.4, `combobox.md` 5.6, `dialog.md` 2
 `hover-card.md` 2.5, `navigation-menu.md` 3.3. `AlertDialog.Root` is `Dialog.Root` with `modal` fixed
 (`alert-dialog.md` 5), and `Drawer.Root` is `Dialog.Root` with its own transition types
 (`drawer.md` 4.4, 9): what this section says of Dialog holds for both. Tooltip has no `open` prop and no callback
-(`tooltip.md` 4.1); a toast has no open state, its fact is `onClose` (`toast.md` 9).
+(`tooltip.md` 4.1); a toast has no open state, its fact is `onClose` (`toast.md` 9). Every other
+document, the docs site and the agent skill included, says "the owners listed in conventions
+3.9" or copies the list whole; none keeps a shorter list of its own.
 
 ### 3.9.1 The props
 
 | Prop | Type | Hears |
 | --- | --- | --- |
 | `open` / `defaultOpen` | `boolean` | Controlled value / initial uncontrolled value. |
-| `openChangeAction` | `ChangeAction<boolean, <C>OpenChangeDetails>` | **Requests**: opens, and the closes a part asks for. Awaited, pending, optimistic, rolled back and reported on failure, veto in controlled mode (section 2). **When the Root has no `onOpenChange`, it is told the facts too** (below). |
-| `onOpenChange` | `UrgentChangeHandler<boolean, <C>OpenChangeDetails>` | **Facts**: the popup was closed without the library performing the close. Synchronous, urgent, not awaited (2.1). Called with `false`, except on a controlled Root that has no `openChangeAction`, where it is also told an open a part asks for (3.9.14). |
+| `openChangeAction` | `ChangeAction<boolean, <C>OpenChangeDetails>` | The one callback of `open`. **Asked for a request**: an open, and a close a part asks for. Awaited, pending, optimistic, rolled back and reported on failure, veto in controlled mode (section 2). **Told a fact**: the popup was closed without the library performing the close. Called with `false` in the fact's event, not awaited (below). |
 
-**One callback is enough.** `<C>OpenChangeDetails` is one type for both props (`reason`, the
-virtual `event`, Dialog's `returnValue`), and a controlled Root with one of them hears every
-change through it; so does an uncontrolled Root with `openChangeAction` alone. (An uncontrolled
-Root with `onOpenChange` alone hears facts only: there is nothing to ask and nothing to adopt.)
+There is no second callback. `open` has the three props of every state (2.1), and an
+`onOpenChange` passed from JavaScript gets a development message (3.9.13).
+
+**`details.kind` says which call it is.** `<C>OpenChangeDetails` is one type (`kind`, `reason`,
+the virtual `event`, Dialog's `returnValue`):
+
+```ts
+interface OverlayDetails extends ActionDetails {
+  /** `"request"`: asked, before the change; awaited. `"fact"`: told, after it; not awaited. */
+  readonly kind: "request" | "fact";
+  readonly reason: ChangeReason;
+}
+```
+
+- The two values are those of an event log entry's `kind` (conventions 16.2), and mean the same:
+  the entry of a call and the call's `details` always agree.
+- A call with `true` is always a request (3.9.12); a call with `false` is either.
+- It is a field and not a rule about `reason`, because `reason` says what the user did and not
+  whether the library held the change (3.9.2 has the crossovers): code that must know whether its
+  promise is awaited, or whether `details.reject()` refuses or brings the popup back, would have
+  to know that list.
+- It is an own, serialisable property, so a Server Function passed directly receives it.
+- Only an overlay's `openChangeAction` is ever told a fact, so no other action's `details` has
+  the field.
 
 ```tsx
 // Controlled. Every open and close reaches the one setter.
 const [open, setOpen] = useState(false);
 <Dialog.Root open={open} openChangeAction={setOpen}>
 
-// The same with the handler: nothing is asked, every change is applied at once (3.9.14).
-<Dialog.Root open={open} onOpenChange={setOpen}>
-
 // Uncontrolled: load on open (a request). A dismissal is told to the same function.
 <Popover.Root openChangeAction={async (open) => { if (open) await preloadFilters(); }}>
 
-// Both: asked about requests, told about facts.
+// Code for dismissals only.
 <Popover.Root
   open={open}
-  openChangeAction={async (next) => {
+  openChangeAction={async (next, { kind, reason }) => {
     if (next) await prefetchFilters();
+    if (kind === "fact") track("filters closed", reason);
     setOpen(next);
   }}
-  onOpenChange={(open, { reason }) => { setOpen(open); track("filters closed", reason); }}
 >
 ```
 
-**A fact told to `openChangeAction`.** With no `onOpenChange` on the Root, a fact is told by
-calling `openChangeAction(false, details)` under the handler rule of 2.1: in the fact's event,
+**A fact told to `openChangeAction`.** A fact is told by calling
+`openChangeAction(false, details)` with `details.kind: "fact"`, the way an `on*` handler is called
+(2.1): in the fact's event,
 synchronously, outside any transition, not awaited. So `openChangeAction={setOpen}` adopts a
-dismissal urgently, in the fact's commit, exactly as `onOpenChange={setOpen}` does (3.9.4).
+dismissal urgently, in the fact's commit (3.9.4).
 It is not a request:
 
 - nothing is pending or optimistic for it, and the popup is already closed;
@@ -91,7 +112,8 @@ made while the telling waits replaces it: the dismissal is never told, and the r
 when the open that ran has succeeded.
 
 **One call for one close.** The telling is left out when the call before it was a `false` that
-succeeded and the parent has not set `open={true}` since: a close was asked for, opened again before
+succeeded and the parent has not set `open={true}` since (a `false` that failed is followed by
+the telling, 3.9.5): a close was asked for, opened again before
 that settled, and dismissed. The same holds for a dismissal of a popup whose close has settled but is
 not on screen yet, since another pending action holds the parent's update. `navigation.back()` called
 twice would leave the page.
@@ -111,13 +133,11 @@ close keeps the popup shown although it sets `false`. Calling the close
 at once, next to the open, would let the open's `setOpen(true)` land last and show the popup
 again.
 
-An action that must tell the two apart reads nothing new: load-on-open code runs for `true`,
-which is always a request, and a fact is always `false`.
+An action that must tell the two apart reads `details.kind`. Load-on-open code needs nothing:
+it runs for `true`, which is always a request.
 
-With both props, `openChangeAction` hears requests only and `onOpenChange` facts only.
-
-Neither prop is for logging alone. An app that logs listens on the event log (conventions 16):
-one entry where each of the two props is or would be called, `kind: "request"` or `"fact"`,
+The prop is not for logging alone. An app that logs listens on the event log (conventions 16):
+one entry where the action is or would be called, `kind: "request"` or `"fact"`,
 and no change to how the Root behaves.
 
 ### 3.9.2 What is a fact
@@ -134,23 +154,21 @@ Combobox's focus-leaving close, the lost-interest hide (HoverCard's on both of i
 HoverCard's Escape and press outside, NavigationMenu's focus-leaving close of a shown panel,
 Dialog's JS Escape and light dismiss, a Drawer's swipe
 (the library finishes the slide, then calls `requestClose()`; `drawer.md` 4.4), the close of a
-popup that focus or interest holds open when what is around it hides (3.9.16), and every
-close a part asks for on a controlled Root that has no `openChangeAction` (3.9.14: there is
-no one to ask).
+popup that focus or interest holds open when what is around it hides (3.9.16).
 
-**Channel and `reason` are independent.** The channel says whether the library held the change;
+**`kind` and `reason` are independent.** `details.kind` says whether the library held the change;
 `reason` (2.2) says what the user did. Most facts are `"dismiss"` and most requests
 `"activate"`; `"platform"` is always a request (3.9.12, 3.9.18: a popup found open at mount,
-and an open with no invoker behind it) on a Root with a callback (in the event log, a JS-free
+and an open with no invoker behind it) on a Root in library mode (in the event log, a JS-free
 popup found open at mount or opened by a script is a `"platform"` fact, conventions 16.6). The
 crossovers:
 
-| Channel | `reason` | Where |
+| `kind` | `reason` | Where |
 | --- | --- | --- |
-| `onOpenChange` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. A part's close on a controlled Root without `openChangeAction` (3.9.14). |
-| `openChangeAction` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending. |
+| `"fact"` | `"activate"` | A consumer's own invoker button (`popovertarget`, `commandfor` with a popover command) closes a popover, menu or listbox: the user acted on a button, the browser performed the hide. |
+| `"request"` | `"dismiss"` | A close the library does hold although no part asked: the pointer leaving a hover-opened submenu, lost interest while an interest open is still pending (nothing is shown yet; the `false` supersedes the open), a HoverCard's Escape or press while its open is still pending, a Menubar's switch away from a menu whose open is still pending, focus leaving a NavigationMenu Item whose open is still pending; a Combobox or MultiSelect that becomes `readOnly` while its listbox is open. |
 
-`onOpenChange` is never called for a change the consumer made through the `open` prop, for the
+No fact is told for a change the consumer made through the `open` prop, for the
 library's own hide after a request, for the library's re-open of a refused fact, for removal
 from the document, or for a step out: the library's hide of a popup because what is around it
 hid, and the show that brings it back (3.9.16). A step out changes no state. A removal is
@@ -171,7 +189,7 @@ A fact is told at the first event after which the hide cannot be stopped.
   `toggle`", below).
 - **A dialog** (Dialog, AlertDialog, Drawer): `close`. Its closing `beforetoggle` is final too
   (it comes after `cancel` and is not cancelable), but the close is not done there, and what is
-  left is what a handler needs (measured in Chromium and Firefox,
+  left is what the action needs (measured in Chromium and Firefox,
   `memo/architect/probes-303/`): the `returnValue` of this close is not written yet; a modal
   dialog is still modal, so nothing outside it can be focused and the platform's focus return
   has not run; and the microtask after the listener, where the fact's commit would run, is
@@ -189,7 +207,7 @@ by browser rows in all three engines):
 | Nothing | the fact (3.9.3), or the end of the library's own close |
 | An `<Activity>` or Suspense boundary hid the Popup and detached its ref (a `keepMounted` popover part around the Dialog ended its hide first: Firefox and WebKit fire the popover's `toggle` before the dialog's `close`) | the same. The wait ends, so the Dialog can be shown again. The Dialog moves no focus: what hid it decides |
 | The same, and the ref was attached again | the same, once |
-| The Popup unmounted (a popover part around the Dialog, without `keepMounted`, ended its hide first) | the fact is told: `onOpenChange(false)` and the event log, from the last render's props. The dialog was dismissed before it was removed, so this is not a removal (3.9.2). State writes go nowhere |
+| The Popup unmounted (a popover part around the Dialog, without `keepMounted`, ended its hide first) | the fact is told: `openChangeAction(false)` and the event log, from the last render's props. The dialog was dismissed before it was removed, so this is not a removal (3.9.2). State writes go nowhere |
 | The `<dialog>` element was replaced (a remount) | the old element's listener is dropped; the fact is replayed for it in a timer task (`dialog.md` 2.5) |
 
 A step out's `close` is not waited for (the step out ends its own wait at once), so nothing is
@@ -210,20 +228,20 @@ Why not `toggle`, where the fact was told before (#295): HTML gives `beforetoggl
   fact of the dialog around it in Chromium, or not at all when that dialog's fact had unmounted
   the content.
 
-What it means for a handler:
+What it means for an action that is told a fact:
 
-- **The popup is still in the top layer when `onOpenChange` runs**: `:popover-open` matches,
-  and the platform has not restored focus yet. A handler that reads the DOM reads the state
-  before the hide. A handler that moves focus out of the popup keeps it: the platform restores
+- **The popup is still in the top layer when it runs**: `:popover-open` matches,
+  and the platform has not restored focus yet. An action that reads the DOM reads the state
+  before the hide. One that moves focus out of the popup keeps it: the platform restores
   focus only from inside the popup.
 - **It may run inside a React commit.** The library's show of one popover hides the other
   `auto` popovers ("hide all popovers until") from a layout effect, and their `beforetoggle`
   fires inside that call. A library Dialog's show hides them from its layout effect too, right
-  before `showModal()` / `show()` (3.9.2.4): the dialog is not open yet when the handler runs. As for the closes of 3.9.16.5: set state directly, and do not call
+  before `showModal()` / `show()` (3.9.2.4): the dialog is not open yet when the action runs. As for the closes of 3.9.16.5: set state directly, and do not call
   `flushSync`.
 - **It runs inside the hide, and so does the commit of the state it sets.** The platform lets
   no popover be shown there. A library popover that this commit mounts open or brings back is
-  shown a task later instead (3.9.2.3). A handler's own `showPopover()` on another element
+  shown a task later instead (3.9.2.3). The action's own `showPopover()` on another element
   throws: call it from a task (`setTimeout`).
 
 Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
@@ -234,7 +252,7 @@ Hides that fire no closing `beforetoggle`, or one the Popup does not hear:
 | The second pass of "hide all popovers until", after a `beforetoggle` listener changed the popover stack (HTML hides the rest with events off) | none | none: the Root still holds `open`, and the next commit of the Popup shows the popup again. Not reachable without a consumer's own `beforetoggle` listener that shows or hides popovers |
 | The Popup's listeners were detached at the `beforetoggle` and attached again by the `toggle` (the ref was moved in the commit that hid it) | `toggle` only | told at the `toggle`, with that event (the fallback) |
 | The popup element was replaced between the two events (a remount) | `beforetoggle` only | told at the `beforetoggle`. The `toggle`'s work is replayed for the old element (`popover.md` 2.5) |
-| The listeners were detached after the `beforetoggle` (the fact's commit hid an `<Activity>` around the Popup, by the consumer's `onOpenChange` or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below), whether or not the boundary has been revealed by then. The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
+| The listeners were detached after the `beforetoggle` (the fact's commit hid an `<Activity>` around the Popup, by the consumer's action or a Dialog's fact that hides its `keepMounted` content), so the `toggle` may have reached nobody | `beforetoggle`; the `toggle` heard or not | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below), whether or not the boundary has been revealed by then. The step out of that `<Activity>` hide leaves the hide alone, and a reveal inside the hide neither shows the popup nor reads it as opened (`popover.md` 2.5, #304) |
 | The popup was hidden again inside its own hide, after the `beforetoggle`: a dialog was shown (`showModal()` and `show()` run "hide all popovers until"), or `hidePopover()` was called on a popover around it. The hide the browser was running finds the popup hidden and returns | `beforetoggle` only: no second `beforetoggle`, and no `toggle` is queued (measured in Chromium and Firefox, `memo/architect/probes-308/`) | told at the `beforetoggle`. The hide is ended as one without a `toggle` (below) |
 | A dialog the library does not show is shown while the popup is shown, in WebKit: a consumer's own `<dialog>`, or a JS-free Dialog opened by the browser's `show-modal` command. WebKit's `show()` and `showModal()` run "hide all popovers until" with events off (`hidePopoversForTopLayerElement(…, FireEvents::No)`), against HTML, which fires them. Chromium and Firefox fire both | none | none: the library is not told. The Root still holds `open` with the popup hidden, and the Popup's next commit shows it again. The library's own Dialog does not reach this row: it hides the popover parts itself, with events, before its show (3.9.2.4). A consumer does the same for a `<dialog>` of their own: `hidePopover()` on what is open, or a library Dialog |
 | An `<Activity>` or Suspense boundary detached the listeners before the hide | none heard | the library's own step out or direct close (3.9.16), which reports where it hides |
@@ -260,15 +278,17 @@ own replay.
 The order of the two timers and the `toggle` is not guaranteed by HTML. It does not have to be:
 the check and the `toggle` do the same work, and whichever comes second finds it done.
 
-What reaches it from ordinary code is a dialog opened by a handler:
+What reaches it from ordinary code is a dialog opened by an action that is told a fact:
 
 ```tsx
-<Popover.Root onOpenChange={(open) => { if (!open) dialogRef.current?.showModal(); }}>
+<Popover.Root
+  openChangeAction={(open, { kind }) => { if (kind === "fact") dialogRef.current?.showModal(); }}
+>
 ```
 
 The dialog shows inside the hide and takes focus; the Popover is closed and opens again later.
 When that dialog closes, the platform returns focus to what was focused when it opened, which
-was inside the popover: focus ends on `<body>`. A handler that wants the Trigger focused opens
+was inside the popover: focus ends on `<body>`. An action that wants the Trigger focused opens
 its dialog from a task (`setTimeout`), after the hide has returned focus. The library's own
 Dialog does that by itself (3.9.2.3).
 
@@ -302,20 +322,20 @@ of the traps below, item 3), and a `<button>` Trigger is spared by the platform.
 HTML refuses `showPopover()` while any popover of the document is being shown or hidden: the
 call throws `InvalidStateError` ("show popover" step 2, whatwg/html#12345; Chromium, Firefox
 and WebKit). Library code runs there. A fact is told at the closing `beforetoggle` (3.9.2.1),
-so `onOpenChange(false)` runs inside the browser's hide, and so does the commit React makes for
-the state the handler set: `beforetoggle` is a discrete event, the update is synchronous and is
+so the action runs inside the browser's hide, and so does the commit React makes for
+the state it set: `beforetoggle` is a discrete event, the update is synchronous and is
 flushed in the microtask checkpoint after the listener, which is still inside the hide when the
 browser started it (Escape, light dismiss, an invoker). Every popover the library shows in that
 commit would throw from a layout effect:
 
 | Shown in a commit inside another popover's hide | Example |
 | --- | --- |
-| A popover part mounted open | `onOpenChange={(open) => { if (!open) setConfirm(true); }}` with `{confirm && <Popover.Root defaultOpen>…}` (or `open`) |
-| A popover part that comes back: a boundary around it revealed (`nested-popups.md` 3), its container shown | a nested Popover's `onOpenChange(false)` hides an `<Activity>` around its parent and reveals it in a microtask (#307) |
-| The toast region | `onOpenChange={(open) => { if (!open) toast({ title: "Closed" }); }}` |
+| A popover part mounted open | `openChangeAction={(open) => { if (!open) setConfirm(true); }}`, told a dismissal, with `{confirm && <Popover.Root defaultOpen>…}` (or `open`) |
+| A popover part that comes back: a boundary around it revealed (`nested-popups.md` 3), its container shown | a nested Popover's action, told a dismissal, hides an `<Activity>` around its parent and reveals it in a microtask (#307) |
+| The toast region | `openChangeAction={(open) => { if (!open) toast({ title: "Closed" }); }}`, told a dismissal |
 | A Tooltip on its JS path opened with no delay (another tooltip is showing) | the hide returns focus to a Trigger that has a Tooltip |
 
-A popover part that is already mounted and gets `open={true}` from the handler is not in the
+A popover part that is already mounted and gets `open={true}` from the action is not in the
 table: the Popup follows the deferred value (3.2), which commits in a later task.
 
 **The library never throws for it, and the show is not lost.** Every `showPopover()` of the
@@ -351,7 +371,7 @@ every commit made inside it, and one gesture's commits can show the same Popup m
 
 What a consumer sees: the popup appears a task after the hide that blocked it, usually before
 that hide's `toggle` (measured in Chromium and Firefox, `memo/architect/probes-307/`), and
-never in the commit of `onOpenChange(false)`. The hide's own focus return has run by then, so
+never in the fact's commit. The hide's own focus return has run by then, so
 the initial focus of the popup shown is not undone by it.
 
 **A dialog is not blocked by the platform, and the library holds its own.** `showModal()` and
@@ -365,7 +385,7 @@ hides nothing yet: the popover parts are hidden by the show that is made (3.9.2.
 code that reaches it:
 
 ```tsx
-<Popover.Root onOpenChange={(open) => { if (!open) setConfirm(true); }}>…</Popover.Root>
+<Popover.Root openChangeAction={(open) => { if (!open) setConfirm(true); }}>…</Popover.Root>
 {confirm && <Dialog.Root defaultOpen>…</Dialog.Root>}
 ```
 
@@ -383,7 +403,7 @@ waiting: each wait of a Dialog needs a new hide. A popover that is not the libra
 known, and a `<dialog>` the consumer shows is the consumer's call: both end as 3.9.2.1
 says.
 
-A Popover that refuses the dismissal (`open` stays `true`) while its handler opens a dialog is
+A Popover that refuses the dismissal (`open` stays `true`) while its action opens a dialog is
 shown again at the end of its hide, and the dialog's show a task later may dismiss it once more
 (a second fact, refused again): which comes first is the engine's task order. Neither repeats,
 and it ends with both shown in every engine (3.9.2.4).
@@ -450,7 +470,7 @@ What differs from the platform's own hide, in every engine:
 
 | | The platform's hide inside `showModal()` / `show()` | The library's, before it |
 | --- | --- | --- |
-| When `onOpenChange(false)` of the part runs | after the dialog's opening `beforetoggle`, with the dialog open and in the top layer | before it; the dialog is still closed |
+| When the part's fact is told | after the dialog's opening `beforetoggle`, with the dialog open and in the top layer | before it; the dialog is still closed |
 | Focus that was inside the part | not returned. The dialog remembers the element inside the hidden part, and its close leaves focus on `<body>` | returned by `hidePopover()` to the element focused before the part opened (its Trigger, usually), then the dialog takes focus and remembers that element: its close returns focus there. Also before a show that moves no focus itself (the re-open of a refused non-modal Dialog, 3.9.4): focus inside a part that is being hidden cannot stay |
 | The part's `toggle` | a task later | a task later, the same |
 
@@ -470,7 +490,7 @@ In the listener of the fact's event (3.9.2.1), in this order, in one batch:
    the hide has ended.
 2. Supersede the requests in flight (3.9.5).
 3. Write committed `open = false` with a plain `setState`: **urgent**.
-4. Call `onOpenChange(false, details)` synchronously.
+4. Tell `openChangeAction(false, details)` synchronously (3.9.1), if the Root has one.
 
 One urgent commit follows. In it the Trigger loses `data-open` and nothing is pending. No
 transition is started, so no view transition runs and no `fsui-<component>-close` type is
@@ -499,13 +519,13 @@ steps out when a commit finds the popup hidden (`nested-popups.md` 2.5), the com
 
 ### 3.9.4 Controlled: what a fact does, and the re-open
 
-Steps 1, 2 and 4 are the same; step 3 is the parent's. `setOpen(false)` inside the handler is an
+Steps 1, 2 and 4 are the same; step 3 is the parent's. `setOpen(false)` inside the action is an
 urgent update, batched with the library's bookkeeping into the same commit.
 
 **A parent that keeps `open={true}` gets the popup re-opened**, once its answer can no longer be on
-its way (below). A callback that returned a promise is still answering until it settles, whichever
-prop it is: `onOpenChange={async (open) => { await log(open); setOpen(open); }}` leaves the
-popup closed, as the same function does as `openChangeAction`. The apply effect shows it again (`showPopover({ source })` / `showModal()` /
+its way (below). An action that returned a promise is still answering until it settles:
+`openChangeAction={async (open) => { await log(open); setOpen(open); }}` leaves the
+popup closed. The apply effect shows it again (`showPopover({ source })` / `showModal()` /
 `show()`).
 
 - The library forces that commit itself, so the re-open does not depend on the parent
@@ -522,8 +542,8 @@ popup closed, as the same function does as `openChangeAction`. The apply effect 
   left `true`), so their state is kept.
 - **A refused re-open never takes focus from where the user is.** Focus stays where the dismissal put it (the Trigger
   after Escape, the next tab stop after a Tab-out, the element the user clicked outside, with
-  no `blur` / `focus` event and its selection kept), so a controlled Root without
-  `onOpenChange` cannot trap the keyboard. The popup hook keeps a `quietNextShow` flag: set when
+  no `blur` / `focus` event and its selection kept), so a controlled Root that
+  does not adopt a dismissal cannot trap the keyboard. The popup hook keeps a `quietNextShow` flag: set when
   a fact hides the popup (and by a return with no container being shown, 3.9.16.3), cleared by
   any commit with committed `false` (the fact was adopted), consumed by the next show. For that show the library runs no initial focus of its own and
   sets `inert` on the popup for the duration of the synchronous `showPopover()` / `show()` call
@@ -566,8 +586,7 @@ The last item ends in two steps, because React promises no order between two tra
 their lanes one at a time, and a later one can come first): a transition, which commits with the
 parent's when another action holds both, and then a deferred value, which React renders after every
 transition that is ready. The cost: while another action is pending, a parent that refuses without
-`reject()` gets the popup back only when that action has settled. `onOpenChange` has no `reject()`
-(conventions 2.4.1 item 8), so its parent always waits.
+`reject()` gets the popup back only when that action has settled.
 
 What is not waited for:
 
@@ -609,9 +628,41 @@ filter controlled state.
 
 | In flight when the fact arrives | What happens |
 | --- | --- |
-| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | With `onOpenChange`: `onOpenChange(false, { reason: "dismiss" })` at once. With `openChangeAction` alone: nothing is called, since it is at work on this close already, and a save must not run twice; the event log still gets the fact. The popup is hidden at once either way. Uncontrolled: committed `false` now; the request keeps running and its outcome decides nothing. Controlled with `openChangeAction` alone: the request's promise is the answer (3.9.4), so if it fails or the parent keeps `open`, the popup is shown again. "This close" is one open of the popup: a dismissal after the parent opened it again is told, when the close that runs has settled (3.9.1). |
+| A part's close (`openChangeAction(false)` awaited, popup still shown), then Escape | The popup is hidden at once, and the event log gets the fact. Nothing is called yet: the action is at work on this close, and two calls of one prop do not overlap (2.5). What follows depends on how that call ends ("A dismissal that overtakes a part's close", below). "This close" is one open of the popup: a dismissal after the parent opened it again is told, when the close that runs has settled (3.9.1). |
 | A Close part's own `action` (the Close's transition; no Root request yet), then Escape | The fact, at once. The continuation's close request is a no-op (open-generation guard), so `openChangeAction(false)` is never called for this close. |
 | Trigger clicked twice while shown (close requested, then open requested again), then Escape | The fact wins: the pending open request does not show the popup again when it resolves. |
+
+**A dismissal that overtakes a part's close.** The user closed the popup twice over: a part
+asked, and before the answer came the browser closed it. The dismissal is the later act and it has
+happened, so it stands. How the pending call ends decides only whether the app still has to be told:
+
+| The pending `openChangeAction(false)` | Uncontrolled | Controlled |
+| --- | --- | --- |
+| resolves | closed (committed `false` since the dismissal); nothing more is called | the promise is the parent's answer (3.9.4). It adopted `false`: closed, nothing more is called. It keeps `open={true}`, or called `details.reject()`: the app has said that the popup stays open, and it is shown again, as after any refused dismissal |
+| throws or rejects | reported (2.4). Then **the dismissal is told**: `openChangeAction(false, details)` with `kind: "fact"`, the dismissal's `reason`, `event` and `returnValue`. Closed either way | reported. Then the dismissal is told, and the popup follows the answer to that call as to every fact (3.9.4): a parent that adopts leaves it closed |
+
+So a popup that the user dismissed never comes back because a save failed. It comes back only
+when the app keeps `open={true}`, which is the app's right after every dismissal (3.9.4). And a
+close that did happen has always had a call that was not a failure, or a second call: an action
+that records "closed" (`openChangeAction={markSeen}`) is not left without its record. The telling
+is one more call after a failed one, never next to it, so an action that saves for every `false`
+tries once more; one that should not reads `details.kind`. If that call fails too it is reported
+as well, and a controlled parent, which then has not adopted, gets the popup back.
+
+This is the same for every owner and every cause of a fact: a Dialog's Escape or backdrop, a
+Popover's click outside, a Drawer's swipe, a Menu's Tab. A dismissal during a Close part's own
+`action` (the next row of the table above) already stands: it is told at once, and the popup
+stays closed whatever the action does.
+
+The telling belongs to the open that was dismissed, and it takes the turn of the failed call: it
+is made right after that call and its report. Two things take it away:
+
+- **The user asked to open again while the close was pending.** The open replaces the telling. If
+  the close then fails, the dismissal is not told and the open is asked for
+  (`openChangeAction(true)`): the app hears what the user wants now. This differs from a telling
+  that waits behind an open that succeeded (3.9.1), where the later open is not asked for.
+- **The app opened the popup again meanwhile** (a controlled parent, or a script). A failure then
+  tells nothing: the popup on screen is another open, and no dismissal of it has happened.
 
 A fact cannot arrive while an open is pending and nothing is shown; a cause that arrives then
 (lost interest) is a superseding request.
@@ -628,12 +679,13 @@ library cannot tell a refusal from an answer that the pending action holds, and 
 `history.back()` twice goes back two pages. `details.reject()` says that it was a refusal: the request
 leaves the screen, and the next click on Close asks again.
 
-### 3.9.6 The handler's contract
+### 3.9.6 The call that tells a fact
 
-`onOpenChange` follows the one rule for every `on*` handler (2.1), implemented by
-`internal/action/call-urgent-handler.ts`: synchronous, not awaited, may return a promise, a rejection
-or a throw goes to `reportError`. A returned promise has one effect: on a controlled Root the
-dismissed popup is not shown again before it has settled (3.9.4). It is called once per fact with `(false, details)`;
+A fact is told through `internal/action/tell-action.ts`, under the rule of 3.9.1: synchronous, not
+awaited, may return a promise; a rejection or a throw is the action's failure and is reported as
+one (2.4). A returned promise has one effect: on a controlled Root the
+dismissed popup is not shown again before it has settled (3.9.4). The action is called once per fact with
+`(false, details)`, `details.kind` is `"fact"`;
 `details.event` is the platform event or the recorded cause (the `CommandEvent`, the
 `loseinterest` event, the `click`). **Every hide the library performs as a fact records its
 cause** (`internal/overlay/fact-hide.ts` `dismissShown`): focus leaving (the `focusout`), a
@@ -649,7 +701,7 @@ That `ToggleEvent` is the closing `beforetoggle` (3.9.2.1): `type` is `"beforeto
 cancelable. It is the `toggle` event only for the fallback of 3.9.2.1. Read `newState` and
 `source`, not `type`.
 
-The handler may be called inside a React commit and while the popup is still in the top layer
+The action may be told a fact inside a React commit and while the popup is still in the top layer
 (3.9.2.1).
 
 ### 3.9.7 What each surface shows after a dismissal
@@ -691,15 +743,15 @@ the library cuts the CSS transition around its own show and hide (5.1,
 | `openChangeAction(true)` rejects | reported (2.4); nothing shown |
 | A part's `openChangeAction(false)` rejects | reported; popup still open |
 | `openChangeAction`, told a fact (3.9.1), throws or its promise rejects | reported; the UI is untouched |
-| `onOpenChange` throws or its promise rejects | `reportError`; the UI is untouched |
 | Controlled veto of an open, or of a part's close | snap-back |
 | Controlled refusal of a fact | re-open (3.9.4) |
-| A request in flight, superseded by a fact, rejects | reported (3.9.5) |
+| A request in flight, superseded by a fact, rejects | reported; a close that a dismissal overtook is then followed by the telling of that dismissal (3.9.5) |
 
 ### 3.9.10 Server Functions
 
-`details` is serialisable with a virtual `event` (2.2) for both props. A Server Function may be
-passed to either, also from a Server Component. Passed to `openChangeAction` alone it hears
+`details` is serialisable with a virtual `event` (2.2), and `kind` is one of its own
+properties. A Server Function may be
+passed as `openChangeAction`, also from a Server Component. It hears
 every change: a request is awaited and shows pending; a fact (Escape, a click outside) is
 called from the event and not awaited (3.9.1).
 
@@ -710,14 +762,13 @@ called from the event and not awaited (3.9.1).
 ### 3.9.11 JS-free mode
 
 Popover, Dialog (with AlertDialog and Drawer) and `NavigationMenu.Item` select JS-free mode when
-the Root has **none of** `open`, `defaultOpen`, `openChangeAction`, `onOpenChange`. In it the
+the Root has **none of** `open`, `defaultOpen`, `openChangeAction`. In it the
 browser owns every open and close, no callback exists, and the CSS exit is the only animation.
 React holds no value for the open state there, so **`state.open` is `false` on every part**
 (typed `boolean`; conventions 4.1 rule 3), and **every Trigger's `data-open` is kept current by
 a DOM write** from the `toggle` event of its popup or `<dialog>` (conventions 7.4): `[data-open]`
-on a Trigger is the styling hook in both modes of every overlay, Dialog's included. A Root with only `onOpenChange` is an
-uncontrolled library-mode Root; there is no "JS-free plus listener" mode (a `toggle` listener
-on a `ref` covers the need). Menu, Combobox and HoverCard have no JS-free mode.
+on a Trigger is the styling hook in both modes of every overlay, Dialog's included. There is no "JS-free plus listener" mode: a `toggle` listener
+on a `ref` covers the need, and so does the event log. Menu, Combobox and HoverCard have no JS-free mode.
 
 The event log is not a callback and selects no mode: under an `EventLogProvider` a JS-free Root
 stays JS-free and, once hydrated, logs each open and close of its popup as a fact (conventions
@@ -733,92 +784,50 @@ request although the browser opened the popup first, because the library can rol
 hides an empty popup) and the DOM is the optimistic state, the reasoning that keeps
 pre-hydration input on form controls an action. Every open goes through one channel, so
 load-on-open code in the action runs for all of them. Consequence: **a fact is only ever
-`false`.** (`onOpenChange` is called with `true` in one case, which is not a fact: the open a
-part asks for on a controlled Root that has no `openChangeAction`, 3.9.14.) An open asked for after hydration by something other than a part
+`false`.** An open asked for after hydration by something other than a part
 (an invoker button, a script) is a request for the same reason, cancelled before the browser
 performs it (3.9.18).
 
-### 3.9.13 The development warning
+### 3.9.13 The development warnings
 
-`open !== undefined`, with neither `openChangeAction` nor `onOpenChange`, checked once per Root
-instance after mount (`useDevWarning`), in every owner listed in conventions 2.1:
+Both are checked once per Root instance after mount (`useDevWarning`, in
+`internal/overlay/use-overlay-root.ts`), for every owner.
+
+**`open` without `openChangeAction`** (`open !== undefined`):
 
 ```
-Dialog.Root: `open` is set without `openChangeAction` or `onOpenChange`. The browser can close
-this dialog without asking (Escape, a click outside), and one of the two is where a controlled
+Dialog.Root: `open` is set without `openChangeAction`. The browser can close this dialog
+without asking (Escape, a click outside), and `openChangeAction` is where a controlled
 Dialog.Root is told. Without it the dialog re-opens after every dismissal. Pass
 `openChangeAction={setOpen}`.
 ```
 
-This is React's `value` without `onChange`. There is **no runtime heuristic** for late adoption
-(a callback that sets state later without returning a promise, such as a `history.back()`, 3.9.4): at runtime it
+This is React's `value` without `onChange`, and the Root behaves as that pair does: a part's open
+or close is a dispatch on a controlled owner with no action (conventions 2.3), so nothing is
+called and nothing changes; a dismissal hides the popup and the library shows it again (3.9.4).
+The popup never moves for a part. While another action is pending, the Trigger shows a part's
+open or close as a request for that time (`data-pending`, and `data-open` as asked for) and then
+goes back, as every controlled owner without its action does (conventions 2.3). A `returnValue` of a Close part
+that changed nothing is not used by a later close.
+There is **no runtime heuristic** for late adoption
+(an action that sets state later without returning a promise, such as a `history.back()`, 3.9.4): at runtime it
 looks exactly like an intentional re-open followed by an unrelated programmatic close.
 
-### 3.9.14 A controlled Root with `onOpenChange` alone asks nothing
+**`onOpenChange`.** The library has no such prop. TypeScript reports it, but in JavaScript
+nothing would: most owners render no element, so React's unknown-prop warning never sees it, and
+the popup of a controlled Root would not follow its Trigger. Each owner passes the props object it
+received to `useOverlayRoot` (option `props`, read in development only), which checks
+`"onOpenChange" in props`:
 
-The rule of conventions 2.3 ("no action prop of the consumer's: nothing is awaited, nothing is
-put in a transition") for the one case where the library cannot write the value itself. Every
-change a part asks for is applied at once and told to the handler.
-
-```tsx
-const [confirming, setConfirming] = useState(false);
-
-<AlertDialog.Root open={confirming} onOpenChange={setConfirming}>
-  <AlertDialog.Popup>
-    …
-    <AlertDialog.Cancel>Cancel</AlertDialog.Cancel>   {/* closes in the click, whatever is pending */}
-    <AlertDialog.Action action={moveToTrash}>Move to trash</AlertDialog.Action>
-  </AlertDialog.Popup>
-</AlertDialog.Root>
+```
+Popover.Root: `onOpenChange` is not a prop of this library and is never called. Pass
+`openChangeAction`: it is asked before an open or a part's close, and told a dismissal (Escape, a
+click outside) with `details.kind: "fact"`.
 ```
 
-**A close a part asks for** (`requestClose`: a Close part, `AlertDialog.Cancel`, `Action`
-after its `action`, a closing `Menu.Item` in its activation, a Trigger click while open, a `Dialog.Form`, a
-Combobox pick, a routed foreign close command) on a Root with `open` set and no
-`openChangeAction`:
-
-1. The library records the close intent (`reason`, the event, Dialog's `returnValue`) and hides
-   the popup itself, in the event, **without** the library-hide marker: `hidePopover()`, or
-   `close(returnValue)` on a `<dialog>` (not `requestClose()`: no `cancel` veto, as for any
-   part close).
-2. The platform event of that hide is therefore a fact (3.9.2) and takes the whole path of
-   3.9.4: `onOpenChange(false, { reason: "activate", event, returnValue })`, synchronous and
-   urgent; the parent adopts in that commit, or keeps `open={true}` and gets the re-open. For a
-   popover part the event is the closing `beforetoggle`, so the handler runs inside the
-   `hidePopover()` call, in the part's own event; for a dialog it is the `close`, a task
-   later.
-3. Nothing is dispatched: no transition, no optimistic value, no `data-pending` on the Root,
-   the Trigger or the part (conventions 4.3), no view transition and no `fsui-<c>-close` type
-   (3.9.8, a fact: the CSS exit animates it). An async action pending elsewhere delays nothing.
-4. If the popup is not shown, there is nothing to hide. When it has not been shown since the
-   parent adopted the open (its content is still loading: a second Trigger click, a hover card
-   whose link the pointer left), the close is told directly: `onOpenChange(false, { reason, event })`
-   in the event, a fact in the event log. Otherwise nothing happens: its hide was told already.
-
-It is every close on such a Root, not only a Close part without `action`: the Root, not the
-part, is what has nobody to ask. A part's own `action` still runs first, in the part's
-transition, with its `data-pending`; the close in its continuation is then the fact.
-
-**An open a part asks for on such a Root** (a Trigger part, a key that opens a Combobox or a
-Menu, a routed foreign open, a popup found open at hydration) cannot be performed first: the
-content is not mounted, and mounting it is the parent's value. It is told:
-`onOpenChange(true, { reason, event })`, in the event, synchronous and urgent, as a fact is
-told. A parent that adopts (`setOpen(true)`) shows the popup in that commit; its content
-follows in a deferred render, so nothing falls back. A parent that does not adopt shows
-nothing, is told again by the next click, and a popup found open at hydration is then hidden
-(the refused pre-hydration open of 3.9.12). Until a commit contains the parent's answer, the
-open counts as in flight, so two events in one task tell it once. Nothing is dispatched, pending or optimistic, and the event log's entry for it is a
-request (conventions 16).
-
-What the consumer chooses with the prop:
-
-| | `open` + `onOpenChange` | `open` + `openChangeAction` (with or without `onOpenChange`) |
-| --- | --- | --- |
-| A part's close | performed at once, told (`onOpenChange`, `"activate"`) | asked (`openChangeAction`), awaited; in a transition, or in the event while something is pending (conventions 2.3) |
-| A part's open | told (`onOpenChange(true)`), shown when the parent adopts | asked, the same way |
-| Veto | no: a parent that keeps `open={true}` sees the popup go and come back (3.9.4) | yes: the parent does not adopt |
-| Animation of a part's close | CSS exit | `<ViewTransition>` exit |
-| Dismissals (Escape, light dismiss) | told (`onOpenChange`, `"dismiss"`) | told: to `onOpenChange`, or to `openChangeAction` when it is the only callback (3.9.1) |
+When it is logged, the first warning is not (one message for one mistake). It is a message and
+not a shim: the function is not called. An owner that renders an element
+(`NavigationMenu.Item`) does not pass the prop on to it.
 
 ### 3.9.15 The DOM follows the latest intent
 
@@ -876,7 +885,7 @@ long as React holds it, and that is the window in which the urgent value arrives
 Leftover, as in 3.9.5: the Trigger keeps `data-pending` (without `data-open`) until the held
 request's transition ends. It reports a request that is still running.
 
-Measured (same probe, a 1.5 s save pending): with both props and a Cancel that also sets
+Measured (same probe, a 1.5 s save pending): with a Cancel that also sets
 `open={false}` urgently, the dialog closes within one polling interval; with case 1 alone it
 stayed open for about 1.3 s after the parent's value was already `false`.
 
@@ -911,7 +920,7 @@ dismiss it and no part asked to close it; the declared state wins, as for conten
 closed `<details>` or a hidden `<Activity>`.
 
 **Step out** is the library's hide of a popup whose state stays open: `hidePopover()` or
-`close()`, no `onOpenChange`, no `openChangeAction`, the Trigger keeps `data-open`. It is
+`close()`, no `openChangeAction`, the Trigger keeps `data-open`. It is
 neither a request nor a fact (3.9.2). The mechanism is in
 `design/nested-popups.md` (`nested-popups.md` 2 for the step out).
 
@@ -926,7 +935,7 @@ pointer away from it?**
 - **Yes: it stays open until it is dismissed or closed.** It steps out and comes back.
 - **No: focus or interest holds it open** (the component closes it, as a fact, when focus or
   the pointer leaves: the hides of 3.9.2). The hide ends what held it open, so it closes, the
-  same fact: `onOpenChange(false, { reason: "dismiss" })`. Such a popup is of no use shown
+  same fact: `openChangeAction(false, { kind: "fact", reason: "dismiss" })`. Such a popup is of no use shown
   without what held it: a menu or a listbox takes no key while focus is elsewhere, a hover
   card sits over a link nobody points at.
 - **It has no open state of its own** (JS-free mode: the DOM is the state). Hidden is closed.
@@ -971,7 +980,7 @@ instead, reported, and is not back afterwards.
 
 | Cause | The platform, left alone | The library | `N` afterwards |
 | --- | --- | --- | --- |
-| **The library hides the container**: its apply effect after a request or a controlled `open={false}` (a Close part, the Trigger by keyboard, an item's activation), and every hide the library performs as a fact of the container (3.9.2: focus leaving, lost interest, Tab-out, a Drawer swipe, 3.9.14) | `P.hidePopover()` first hides every `auto` popover inside `P`, innermost first, each with its own `beforetoggle` and `toggle` (HTML "hide all popovers until"; they are hidden before `P`'s `beforetoggle` fires, so there is nothing to cancel). `D.close()` hides nothing inside | Steps out every popup shown inside, deepest first, **before** its own hide (for a dialog's fact closes, which go through `requestClose()`: in the commit that adopts the fact). The container's own change is reported as it always was; nothing for `N` | Open. Back at the container's next show |
+| **The library hides the container**: its apply effect after a request or a controlled `open={false}` (a Close part, the Trigger by keyboard, an item's activation), and every hide the library performs as a fact of the container (3.9.2: focus leaving, lost interest, Tab-out, a Drawer swipe) | `P.hidePopover()` first hides every `auto` popover inside `P`, innermost first, each with its own `beforetoggle` and `toggle` (HTML "hide all popovers until"; they are hidden before `P`'s `beforetoggle` fires, so there is nothing to cancel). `D.close()` hides nothing inside | Steps out every popup shown inside, deepest first, **before** its own hide (for a dialog's fact closes, which go through `requestClose()`: in the commit that adopts the fact). The container's own change is reported as it always was; nothing for `N` | Open. Back at the container's next show |
 | **Escape** | The close watcher of the topmost popup only: `N`. Except when the two were shown before the user's first interaction with the page (open at load or hydration, or shown by a script or timer): HTML puts a close watcher established without a user activation in the last close-watcher group, so `N` and the container share one group, and one Escape (or back gesture) closes both, last shown first. The library leaves that rule alone | `N`: a fact, `"dismiss"`. The container is untouched; the next Escape is its own. Grouped: each popup the platform hid is its own fact, as for a press outside the stack, in the order of 3.9.16.2.1 | Closed (grouped: closed, or removed with the container) |
 | **A press outside the whole stack** | Light dismiss hides every `auto` popover of the stack, innermost first, and closes a dialog with `closedby="any"`; a `manual` popover or a dialog inside is left alone | Every popup the platform hid: its own fact, `"dismiss"`, in the order of 3.9.16.2.1. What it left shown steps out when the container's fact is adopted | Hidden by the platform: closed. Stepped out: open |
 | **A press inside the container but outside `N`**, the container's Close part and Trigger included | Light dismiss of `N` only | `N`: a fact, `"dismiss"`. If the press activates a Close part or the Trigger, the container's request follows and finds nothing shown inside | Closed |
@@ -1005,7 +1014,7 @@ popover around it (3.9.2.1). Both facts are told in every engine. Chromium fires
 `close` before the popover's `toggle`; Firefox and WebKit fire it after, when the end of the
 popover's hide has already unmounted the Dialog or hidden it in an `<Activity>`
 (`keepMounted`). The Dialog's `close` is heard all the same (3.9.2.1), so the only difference
-is whether the Dialog is still mounted when its `onOpenChange` runs. The same holds for a right
+is whether the Dialog is still mounted when its fact is told. The same holds for a right
 or middle click outside both (3.9.17): the Dialog is dismissed before the Popover's hide could
 step it out, so it does not come back with the Popover (#306).
 
@@ -1053,13 +1062,13 @@ focus is kept still is `nested-popups.md` 8.
   `open={false}`, a request that settled) stays closed.
 - Content that unmounts loses uncontrolled state as always: a nested uncontrolled Root inside a
   container without `keepMounted` starts from its `defaultOpen` at the next open. What this
-  rule changes for it is that no `onOpenChange` is called at the container's close.
+  rule changes for it is that no fact is told at the container's close.
 
 #### 3.9.16.4 A submenu needs no rule of its own
 
 Its menu is the layer around it, and it is a menu:
 when its menu closes, for any cause, it closes, each open submenu with
-`onOpenChange(false, { reason: "dismiss" })` (`menu.md` 2.4, 7), and always: whether the
+`openChangeAction(false, { kind: "fact", reason: "dismiss" })` (`menu.md` 2.4, 7), and always: whether the
 submenu's `beforetoggle` is heard or the close commit already hid the content (`nested-popups.md` 5
 has the two cases). A menu opens at its first level.
 
@@ -1067,7 +1076,7 @@ has the two cases). A menu opens at its first level.
 
 For a popup that focus or interest holds open (the table), every cause in
 the platform table that steps a popup out closes it instead, as a fact,
-`onOpenChange(false, { reason: "dismiss" })` once (a fact, so no `openChangeAction`, 3.9.2),
+`openChangeAction(false, { kind: "fact", reason: "dismiss" })` once (3.9.2),
 committed `false`, a menu's open submenus closed with it: the library hiding a layer around it
 (a Dialog, Drawer, Popover, HoverCard or NavigationMenu panel closing, `keepMounted` or not), a
 panel closing (Accordion, Collapsible, an until-found Tabs panel), a boundary hiding it (an
@@ -1080,9 +1089,9 @@ hides and reports it is `nested-popups.md` 6. What a consumer can observe:
   with the container's close (no `keepMounted`), at that unmount (`nested-popups.md` 2.8). The
   platform's own hides stay facts as in the table (Escape, a press outside); none is reported
   twice.
-- **When `onOpenChange` runs.** Synchronously where the popup is hidden, which for a library
+- **When the fact is told.** Synchronously where the popup is hidden, which for a library
   hide of a container is inside React's commit (the container's layout effect), and for a
-  boundary a microtask after it. As for every fact, set state directly in the handler; a
+  boundary a microtask after it. As for every fact, set state directly in the action; a
   `flushSync` there is called during a commit and React warns.
 - **`details.event`** is `undefined`: no event of the popup caused the hide. The component's
   own closes on focus or interest leaving keep their events when they fire first.
@@ -1268,7 +1277,7 @@ Popup cancels the opening `beforetoggle` of every show it did not start itself a
 call, never by its `source`.
 
 ```tsx
-<Dialog.Root open={open} openChangeAction={setOpen} onOpenChange={setOpen}>
+<Dialog.Root open={open} openChangeAction={setOpen}>
   <Dialog.Popup ref={popup}>…</Dialog.Popup>
 </Dialog.Root>
 
@@ -1323,12 +1332,12 @@ popup.current.showModal();
 6. **A controlled Root that does not adopt `true`** (a veto), or an action that rejects or
    calls `details.reject()`: nothing is shown and nothing more is told. The Trigger's
    `data-open` and `data-pending` go away with the transition, as for a vetoed Trigger open
-   (`popover.md` 4.3, `dialog.md` 4.3). `onOpenChange` is not called: nothing was open.
-7. **A Root with no `openChangeAction`.** Uncontrolled (`defaultOpen` or `onOpenChange`
+   (`popover.md` 4.3, `dialog.md` 4.3). No fact is told: nothing was open.
+7. **A Root with no `openChangeAction`.** Uncontrolled (`defaultOpen`
    only): the urgent path of conventions 2.3. Committed `true` is written urgently in the
    `beforetoggle` listener, the content follows in the deferred render, and the popup is shown
-   in that commit, after the script's call returned. Controlled with `onOpenChange` only
-   (3.9.14): the open is told to `onOpenChange(true)`, as a Trigger's is.
+   in that commit, after the script's call returned. Controlled: nothing is
+   called and nothing is shown, as for a Trigger's open (3.9.13).
 8. **Inside a layer that is not shown.**
 
    | The Popup | What happens |
@@ -1380,7 +1389,7 @@ decides, when no close is under way:
 The check runs when the Popup commits, not when the attribute changes: until then the DOM is
 what the script made it. At mount and at a reveal the record is set from the DOM first, because
 nothing was heard before. The library's own show also makes the first check for itself: an
-attribute written by a handler that ran while the show hid the popovers around it (`dialog.md`
+attribute written by an action that was told a fact while the show hid the popovers around it (`dialog.md`
 2.5) is undone, and the show follows once that close's event has come. An engine that closes the
 dialog when the attribute is removed (Chromium has a flag for it) fires the closing events, and
 the second row is then an ordinary `"dismiss"` fact.

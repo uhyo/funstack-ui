@@ -28,7 +28,7 @@ What this component adds is one prop that says which edge, and one gesture.
 | 3 | Modal | `modal` on Root, default `true`, as Dialog. A non-modal drawer (`show()`) is a side panel next to a usable page. |
 | 4 | Light dismiss | `lightDismiss` on Popup defaults to the Root's `modal`: `true` for a modal drawer, `false` for a non-modal one. Otherwise Dialog's prop. |
 | 5 | Swipe to dismiss | `swipeDismiss` on Popup, default `true`. Pointer Events (mouse, pen, touch), one pointer, toward the drawer's edge. Released past 25% of the drawer's extent, or faster than 0.5 px/ms toward the edge, the drawer closes; otherwise it returns. No prop for the numbers. |
-| 6 | A swipe close is a fact | The library finishes the motion, then calls `dialog.requestClose()`: the browser closes the dialog, and the Root hears `onOpenChange(false, { reason: "dismiss", event: <the pointerup> })`. Never `openChangeAction`, never pending, never a view transition (conventions 3.9.2, 3.9.8). |
+| 6 | A swipe close is a fact | The library finishes the motion, then calls `dialog.requestClose()`: the browser closes the dialog, and the Root hears `openChangeAction(false, { kind: "fact", reason: "dismiss", event: <the pointerup> })`. Never awaited, never pending, never a view transition (conventions 3.9.2, 3.9.8). |
 | 7 | The drag is CSS variables | While a pointer drags, the Popup carries `data-swiping` and the inline custom properties `--drawer-swipe-x`, `--drawer-swipe-y` (px) and `--drawer-swipe-progress` (0 to 1). The consumer's `translate` consumes them. The library writes no `transform` and ships no CSS. |
 | 8 | Scroll versus drag | A press inside a scroll container along the drawer's axis belongs to that container, for every pointer type. A drag starts anywhere else in the drawer. The Popup renders an inline `touch-action` that keeps the cross axis for the browser. Pulling a scrolled-to-top body to dismiss is not in v1 (section 5.3). |
 | 9 | Snap points | Not in v1 (section 10). |
@@ -209,7 +209,7 @@ drag gets no `click` on the element it started on either.
    no wait.
 3. If the dialog is still open, the library records the close intent (`"dismiss"`, the
    `pointerup` event) and calls `dialog.requestClose()`. From here it is Dialog's fact path
-   (`dialog.md` 2.3): the `close` event, `adoptFact(false)`, `onOpenChange`.
+   (`dialog.md` 2.3): the `close` event, `adoptFact(false)`, the fact told to `openChangeAction`.
 4. The `close` listener removes the custom properties. If `requestClose()` did not close the
    dialog (a consumer's `onCancel` prevented it), they are removed at once and the drawer
    slides back.
@@ -289,15 +289,15 @@ invisible, or a drawer that slides back in to wait. It is in the set conventions
 describes: a hide the library triggers but cannot hold. It is `lightDismiss` with a different
 gesture, and it uses the same call (`requestClose()`, so a consumer's `onCancel` sees it).
 
-| Cause | Channel | `next` | `reason` | `details.event` | `returnValue` |
+| Cause | `details.kind` | `next` | `reason` | `details.event` | `returnValue` |
 | --- | --- | --- | --- | --- | --- |
-| A swipe released past the threshold | **`onOpenChange`** | `false` | `"dismiss"` | the `pointerup` `PointerEvent` | `""` |
+| A swipe released past the threshold | **`"fact"`** | `false` | `"dismiss"` | the `pointerup` `PointerEvent` | `""` |
 | Every other cause | as `dialog.md` 2.7 | | | | |
 
 - No new `reason`: `"dismiss"` is "the user closed it without a part". A consumer that must
   tell a swipe from Escape reads `details.event?.type`.
 - Uncontrolled: committed `false` is written urgently in the `close` task. Controlled: the
-  parent adopts in `onOpenChange`. A parent that keeps `open={true}` gets the drawer re-opened
+  parent adopts in `openChangeAction`. A parent that keeps `open={true}` gets the drawer re-opened
   in the same task (conventions 3.9.4), and the CSS enter slides it back in: not a veto.
 - Requests in flight are superseded (conventions 3.9.5): a `Drawer.Close action` that is
   running keeps running, and its close is a no-op.
@@ -400,7 +400,7 @@ first, which the test setup cannot provide today.
 
 ```ts
 export type DrawerOpenChangeDetails = DialogOpenChangeDetails;   // reason, event, returnValue
-export type DrawerRootProps = DialogRootProps;                   // open, defaultOpen, openChangeAction, onOpenChange, modal
+export type DrawerRootProps = DialogRootProps;                   // open, defaultOpen, openChangeAction, modal
 export type DrawerRootState = DialogRootState;
 
 export type DrawerTriggerProps = DialogTriggerProps;
@@ -421,8 +421,8 @@ export interface DrawerPopupProps
   side?: DrawerSide;
   /**
    * Let the user drag the drawer toward its edge to close it (mouse, pen, touch; after
-   * hydration). The close is a dismissal: reported to `onOpenChange`, never to
-   * `openChangeAction`. While dragging the drawer has `data-swiping`, `--drawer-swipe-x`,
+   * hydration). The close is a dismissal: told to `openChangeAction` as a fact, never
+   * awaited. While dragging the drawer has `data-swiping`, `--drawer-swipe-x`,
    * `--drawer-swipe-y` and `--drawer-swipe-progress`; your CSS moves it. Also renders an inline
    * `touch-action`. Always give another way to close (`Drawer.Close`). Default `true`.
    */
@@ -450,7 +450,7 @@ export const Drawer = {
 ```
 
 `keepMounted`, `initialFocus`, `experimental_closedBy`, `transition`, `role` pass-through and
-the mode rule (a Root with none of `open`, `defaultOpen`, `openChangeAction`, `onOpenChange` is
+the mode rule (a Root with none of `open`, `defaultOpen`, `openChangeAction` is
 JS-free) are Dialog's.
 
 Owned keys on the Popup, in addition to Dialog's: `data-side`, `data-swiping`. The inline
@@ -471,7 +471,7 @@ from a Server Component.
 | --- | --- | --- | --- |
 | Open, Close, Escape | browser | browser | library / browser (Dialog) |
 | Backdrop press | nothing (native with `experimental_closedBy`) | JS baseline | JS baseline |
-| Swipe | nothing; the drawer's axis does not pan either | closes; no callback exists | closes; `onOpenChange` |
+| Swipe | nothing; the drawer's axis does not pan either | closes; no callback exists | closes; a fact |
 
 So a drawer always renders a `Drawer.Close`: it is what closes it before hydration on a phone
 without a keyboard.
@@ -578,7 +578,7 @@ of hides the library triggers but cannot hold).
 
 Tests. jsdom: the tracker's arithmetic, the request / fact rows with synthetic pointer events,
 the shared Dialog suites run against the Drawer namespace. Browser, three engines, real mouse:
-drag past the threshold closes with `onOpenChange` and no `openChangeAction`; a short drag
+drag past the threshold closes with one call of `openChangeAction`, `details.kind: "fact"`; a short drag
 returns; a fast flick closes; a drag inside a scroller scrolls nothing and moves nothing; a
 controlled refusal re-opens; the custom properties and `data-swiping` across a gesture; the
 release waits for the `translate` transition in Firefox.
@@ -614,7 +614,7 @@ Library mode, uncontrolled, unless stated. Everything not listed is `dialog.md` 
 
 1. **Swipe closes.** Press on the header, drag down: `data-swiping`, the properties follow.
    Release at 40%: the drawer slides out (CSS), `requestClose()`, `close` event, committed
-   `false` urgently, `onOpenChange(false, { reason: "dismiss", event: pointerup })`, focus
+   `false` urgently, `openChangeAction(false, { kind: "fact", reason: "dismiss", event: pointerup })`, focus
    returned by the platform. Nothing was pending.
 2. **Open with content that suspends.** Dialog's: the Trigger is pending, the drawer slides in
    complete. There is nothing to swipe until it is shown.
