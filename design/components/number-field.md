@@ -517,7 +517,9 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
   the input shows the committed value's text again; no dispatch, no error. React Aria's rule.
   The alternative, keeping the text and flagging it, needs a built-in message (the hidden input
   cannot be made `badInput` by script: an invalid string sets it to `""`) and is section 13.
-  Product-owner item 4.
+  Product-owner item 4. DateField keeps such a text instead, on purpose: a text that is not a
+  date is usually an attempt at one, and its format text gives the message
+  (`design/components/date-field.md` 5).
 - An **empty** draft commits `null` (if the value was not already `null`). With `required` the
   hidden input is `valueMissing`.
 - A draft that parses to the **same** value commits nothing and re-formats (typing `1.0` in a
