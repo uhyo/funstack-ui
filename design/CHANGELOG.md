@@ -29040,6 +29040,7 @@ Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the
 Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
 `keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
 
+
 ## 2027-01-02: `keepMounted` content is shown again during an action inside (#372)
 
 Changed: `conventions.md` 5.5, `components/tabs.md` 5.7 rule 2, `components/field-form.md` 3.2, `internal-hooks.md` 9. Found by the reviewer of #363.
