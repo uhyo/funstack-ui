@@ -28025,3 +28025,16 @@ boundary), 11 (two strings), 14.2 rule 5 (locale stays a prop), `collection.md` 
   month and the server render; the range rules.
 - **Measured**: tsdown drops the `lib` reference from emitted declarations, so the build adds it (18.7).
 - Nothing is built.
+
+## 2027-01-01: Calendar accepted; DateField proposed (#356)
+
+Changed: `components/calendar.md` and `dates.md` (status). New: `components/date-field.md`.
+
+- **The user accepted the Calendar design as proposed**: `Calendar.Month` owns its Suspense boundary, keeping the old month
+  is not offered, a range holds no disabled day that is shown, Gregorian only for now.
+- **DateField**: one text input read at the commit. The reading takes the order from the locale and never chooses between
+  two dates; a text that is not a date stays in the field with the browser's format message; the format is shown by a
+  part, and the day that was understood is shown in words and announced.
+- **From the parser prototype** (`memo/architect/356-date-parser.mjs`): year first means month then day in every locale;
+  a month is also the first letters of exactly one month name; a year-last text in a year-first locale is refused.
+- Nothing of DateField is built.

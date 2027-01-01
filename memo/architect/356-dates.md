@@ -59,3 +59,28 @@ declaration without the line. `Temporal` types resolve in this repo (`lib: ESNex
 - No screen reader. No Firefox or WebKit run of the prototypes.
 - Nothing about DateField's parser.
 - The 50 ms hold, streaming of the first month, `offset` grids: designed, not prototyped.
+
+## DateField parser prototype (2027-01-01, Node 26.14)
+
+`memo/architect/356-date-parser.mjs` (`node memo/architect/356-date-parser.mjs table`). A sketch
+of `date-field.md` 4, not the implementation: it has no `min`/`max` objects beyond the year, and
+its word list is built by formatting twelve months in five formats.
+
+- Round trips of `dateStyle` short, medium, long and full in en-US, en-GB, de-DE, fr-FR, ja-JP,
+  ko-KR, hu-HU, ar-EG, pl-PL, es-ES: all read back as the same day.
+- Found by running it, now rules: a year-first text must be month then day in every locale
+  (`2026-09-05` was 9 May in en-GB); `Sep` is not a month name in en-GB (`Sept` is), hence the
+  prefix rule; `2026年9月5日土曜日` needs the weekday after the markers ignored.
+- Format names from `Intl.DisplayNames`: `month/day/year`, `day/month/year`, `Tag.Monat.Jahr`,
+  `jour/mois/année`, `年/月/日`, `년. 월. 일.`, `év. hónap. nap.`.
+
+### Browser messages (Chromium 160, Firefox 162; WebKit did not launch here)
+
+| | Chromium | Firefox |
+| --- | --- | --- |
+| `pattern` mismatch | "Please match the requested format." | the same |
+| with `title` | the same (the title is only in the bubble) | "Please match the requested format: day/month/year." |
+| `type="date"` below `min` | "Value must be 01/01/2027 or later." | "Please select a value that is no earlier than 01/01/2027." |
+| `value = "2027-02-31"` by script | value `""`, `badInput` false | |
+
+The limit in the range messages is in the browser's format (en-US here), whatever the page says.

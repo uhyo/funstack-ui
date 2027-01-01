@@ -4,8 +4,8 @@ Part of the API conventions: section 18 of `design/conventions.md`, which keeps 
 stub. Same status and rank as that document, and the same rule for history
 (`design/CHANGELOG.md`).
 
-Status: **proposed** (#356). The decisions of the user that it starts from are in the changelog
-entry.
+Status: **accepted** (#356; decided by the user on 2027-01-01). `DateField` and `DatePicker` are
+proposed in their own documents.
 
 Inputs: `docs/research/date-temporal.md` (the research; "research N" below is a section of it),
 `docs/vision.md`, `design/components/calendar.md`.

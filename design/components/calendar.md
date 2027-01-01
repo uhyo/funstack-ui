@@ -1,6 +1,6 @@
 # Calendar
 
-Status: **proposed** (#356). The first date component; `design/dates.md` (conventions 18) holds
+Status: **accepted** (#356; decided by the user on 2027-01-01). The first date component; `design/dates.md` (conventions 18) holds
 the rules it shares with `DateField` and `DatePicker`, and this document does not repeat them.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.3, 2.5, 3.2, 6), `design/dates.md`,
