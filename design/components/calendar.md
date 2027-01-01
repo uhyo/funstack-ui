@@ -114,7 +114,9 @@ form?: string;
   the month moves to that day (a date typed in a DatePicker's field). Not while an action is
   pending: a controlled value then goes through what the older saves gave, which can be a day
   that the server corrected. When nothing is pending any more, the month of the value shows,
-  unless the user has gone to another month since the pick (a form reset starts anew). With a
+  unless the user has gone to another month since the first pick that was pending (a form reset
+  starts anew). Not since the newest one: when its save fails after an older one succeeded, the
+  month would go back to the older day. With a
   save that never ends, a change from outside is therefore not followed.
 - **Month and year menus** need no part: the application renders its own controls and sets a
   controlled `month`.

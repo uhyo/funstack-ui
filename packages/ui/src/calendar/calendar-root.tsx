@@ -364,7 +364,8 @@ export function CalendarRoot({
   // The month follows a value that changed from outside (a typed date, a form reset). Not while an
   // action is pending: a controlled value then goes through what the saves of older picks gave.
   // When nothing is pending, the value's month shows, unless the user has gone to another one
-  // since the pick.
+  // since the first pending pick. (Since the newest: if its save fails after an older one
+  // succeeded, the month would go back to the older day.)
   /** The value the month has followed; `undefined`: whatever comes (a form reset). */
   const followed = useRef<string | null | undefined>(committed);
   const monthBefore = useRef(month);
