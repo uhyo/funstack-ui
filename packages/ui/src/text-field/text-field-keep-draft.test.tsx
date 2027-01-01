@@ -229,6 +229,28 @@ renderBoth("TextField: details.keepDraft() (#300)", (mode) => {
     expect(action).toHaveBeenCalledTimes(1);
   });
 
+  it("a blur between the refusal and the commit of its rollback leaves the draft", async () => {
+    const d = deferred();
+    render(
+      <Notes
+        mode={mode}
+        action={async (_next, details) => {
+          await d.promise;
+          details.keepDraft();
+        }}
+      />,
+    );
+    typeText("New");
+    key("Enter");
+    await act(async () => {
+      d.resolve();
+      await flushMicrotasks(5);
+      fireEvent.blur(field());
+    });
+    expect(field().value).toBe("New");
+    expectUnsaved(true);
+  });
+
   it("typing the saved text back and blurring clears it with no dispatch", async () => {
     const action = vi.fn<Fn>(keep);
     render(<Notes mode={mode} action={action} />);

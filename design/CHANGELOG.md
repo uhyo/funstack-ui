@@ -28777,3 +28777,28 @@ popup (`belongsToPopup`).
 optimistic value, which a synchronous `details.reject()` never has. The request now has a number that is committed with it. For a
 server error the focus was not lost in any measured case, as the inner Root is asked before the outer one, but nothing was
 announced: the same answer as for a refused submission, with the server's message.
+
+## 2027-01-01: NumberField, the form posts what the field shows (#362)
+
+Changed: `components/number-field.md` 2.2, 4.1, 4.5, 6.2, 7.3, 10, 13, `components/field-form.md` 7.1, 7.6, `conventions.md` 2.4.2 item 7. The rule is
+field-form.md 7.6, decided with DateField (#356); the code that both share is `internal/form/draft-input.ts`.
+
+- **The open question of 6.2 is settled**: validity follows the draft, which the rule needs.
+- **Not as in DateField**: a text that is no number still goes back to the saved one at the blur and at Enter (4.1). So it never has an
+  error that stays, and its message has no format text.
+- **Found on the way, in both fields and in TextField**: after a save that failed, a blur before React had committed the rollback dropped the typed text and the
+  message of `details.keepDraft()`. An `<Activity>` that hides the focused field does this.
+
+## 2027-01-01: DateField, a limit written down (#356)
+
+Changed: `components/date-field.md` 9. A saved date of a year before 1000 cannot be edited without a `min` in such a year. No change of behaviour.
+
+## 2027-01-01: two fixes to a submission while the user types (#362)
+
+Changed: `components/field-form.md` 7.6. Both found by rev-329d-2.
+
+- **An error outlived its text**, in NumberField and DateField: a text refused by a submission, then Escape. The value had not
+  changed, so the Field was not told; the blur of a press on Send then removed the error, the button moved and the click was lost.
+- **A controlled NumberField kept a number refused with `details.reject()`** when a submission had made the commit, and the next
+  submission posted it without asking the action. There is no `"dismiss"` step in that mode: the step core has `onDropped`.
+- **Rounding** is now stated as the exception it is (arch-329). Refusing `1.239` would be a false message.

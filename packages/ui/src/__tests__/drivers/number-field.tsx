@@ -19,7 +19,9 @@ export const dec = () => screen.getByTestId("dec");
 /** Types `text` into the visible input as the browser would (one `input` event). */
 export function typeText(text: string): void {
   act(() => {
-    fireEvent.change(input(), { target: { value: text } });
+    // Text without the focus is an autofill, which is committed at once.
+    input().focus();
+    fireEvent.input(input(), { target: { value: text } });
   });
 }
 

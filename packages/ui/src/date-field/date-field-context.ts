@@ -53,12 +53,6 @@ export interface DateFieldContextValue {
   readonly onItemMounted: () => void;
 }
 
-/**
- * On the visible input: the locale its text was written in. At hydration it is the server's, which
- * a text typed before is read with (field-form.md 7.6).
- */
-export const LOCALE_ATTRIBUTE = "data-locale";
-
 export const DateFieldContext = createContext<DateFieldContextValue | null>(null);
 
 export function useDateFieldContext(part: string): DateFieldContextValue {

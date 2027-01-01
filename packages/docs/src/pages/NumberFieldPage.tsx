@@ -115,7 +115,8 @@ export function NumberFieldPage() {
         </li>
         <li>
           <strong>A text that is not a number</strong>, such as <code>abc</code>, is replaced by the
-          last number, and no action is called. An empty field commits <code>null</code>.
+          last number on blur and on Enter, and no action is called. An empty field commits{" "}
+          <code>null</code>.
         </li>
         <li>
           <strong>While a button is held or an action runs</strong>, the input shows the new number
@@ -425,7 +426,7 @@ export function NumberFieldPage() {
       <PartFacts
         state={"`NumberFieldState`."}
         owned={
-          "On the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`. Inside a Field also `aria-invalid`, `aria-describedby` and `data-invalid`. `name`, `min`, `max`, `step` and `required` are props of the Root. There is no `pattern`."
+          "On the visible input: `id`, `type`, `value`, `disabled`, `readOnly`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, `data-locale`. Inside a Field also `aria-invalid`, `aria-describedby` and `data-invalid`. `name`, `min`, `max`, `step` and `required` are props of the Root. There is no `pattern`."
         }
         note={
           "Other input props pass through, such as `placeholder`, `aria-*` and `onFocus`. A `render` element may have the type `text`, `search` or `tel`. A field without an accessible name logs a warning in development. Name it with a `NumberField.Label`, a `Field.Label`, a `<label>`, `aria-label` or `aria-labelledby`."
@@ -521,6 +522,7 @@ export function NumberFieldPage() {
             "The `readOnly` of the Root, or the Field's. Do not use `:read-only`, which matches every element that is not editable.",
           ],
           ["`data-invalid`", "Root, Label, Input", "Inside a Field that shows an error."],
+          ["`data-locale`", "Input", "The locale of the text. Used at hydration, not for styling."],
           [
             "`:user-invalid`, `:read-only`, `:disabled`, `:placeholder-shown`",
             "the visible input",
@@ -703,14 +705,27 @@ export function NumberFieldPage() {
           <code>{'""'}</code>, and a disabled one nothing.
         </li>
         <li>
+          <strong>The form submits the number that the field shows, or it is not submitted.</strong>{" "}
+          This is also true while the user is typing, for example when Ctrl+S or an autosave calls{" "}
+          <code>requestSubmit()</code>. The actions are then called as after Enter, but the text
+          stays as it was typed until the user leaves the field. A text that is not a number blocks
+          the form. Do not save at every key: on the way to <code>123</code>, this saves{" "}
+          <code>1</code> and <code>12</code>.
+        </li>
+        <li>
+          <strong>A number that the browser fills in</strong> while the user is not in the field is
+          committed at once.
+        </li>
+        <li>
           <strong>A form reset</strong> puts the number back and drops typed text. An uncontrolled
           field returns to the latest <code>defaultValue</code>. For a controlled one, the actions
           receive the <code>value</code> that it had when it mounted. Both actions are called once
           with <code>{'reason: "platform"'}</code>.
         </li>
         <li>
-          <strong>A number typed before hydration</strong> is kept. If the field still has the focus
-          at hydration, the number is committed when the user leaves the field or presses Enter.
+          <strong>A number typed before hydration</strong> is kept. It is read in the locale of the
+          server, which the user saw. If the field still has the focus at hydration, the number is
+          committed when the user leaves the field or presses Enter.
         </li>
         <li>
           <strong>

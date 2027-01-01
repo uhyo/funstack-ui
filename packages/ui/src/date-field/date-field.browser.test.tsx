@@ -310,6 +310,33 @@ describe("DateField in an engine", () => {
     await vi.waitFor(() => expect(sent).toEqual(["2027-02-01"]));
   });
 
+  it("a refused text that Escape ends takes its error along, so one click on Send is enough", async () => {
+    const sent: unknown[] = [];
+    render(
+      <Form.Root
+        autoReset={false}
+        data-testid="form"
+        action={(data) => void sent.push(data.get("due"))}
+      >
+        <Field.Root name="due">
+          <Field.Label>Due</Field.Label>
+          <Due defaultValue="2026-09-05" />
+          <div>
+            <Field.Error data-testid="error" />
+          </div>
+        </Field.Root>
+        <button>Send</button>
+      </Form.Root>,
+    );
+    await write("x");
+    await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+    await vi.waitFor(() => expect(screen.getByTestId("error")).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByTestId("error")).toBeNull());
+    await user.click(screen.getByText("Send"));
+    await vi.waitFor(() => expect(sent).toEqual(["2026-09-05"]));
+  });
+
   it("text put in by a script or an autofill, then a click on Send", async () => {
     const sent: unknown[] = [];
     render(

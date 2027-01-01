@@ -295,8 +295,8 @@ describe("an edit that changes the Field's validity keeps the keystroke (#193)",
         );
       });
 
-      // NumberField's value changes at the commit (blur, Enter), not on a keystroke: the guard is
-      // that the typed text survives the commit that flips the Field.
+      // The hidden input follows the typed text (field-form.md 7.6), and the commit too leaves the text
+      // that flips the Field.
       it("NumberField", async () => {
         render(
           <Harness mode={mode}>
@@ -308,14 +308,20 @@ describe("an edit that changes the Field's validity keeps the keystroke (#193)",
         await run(
           mode === "validate"
             ? [
-                { keys: "{ControlOrMeta>}a{/ControlOrMeta}13", value: "13", valid: true },
+                { keys: "{ControlOrMeta>}a{/ControlOrMeta}13", value: "13", valid: false },
+                { keys: "4", value: "134", valid: true },
+                { keys: "{Backspace}", value: "13", valid: false },
                 BLUR,
+                { keys: "{End}4", value: "134", valid: true },
+                { keys: "{Backspace}", value: "13", valid: false },
                 { keys: "{ControlOrMeta>}a{/ControlOrMeta}12{Enter}", value: "12", valid: true },
                 { keys: "{ControlOrMeta>}a{/ControlOrMeta}13{Enter}", value: "13", valid: false },
                 { keys: "{Backspace}2{Enter}", value: "12", valid: true },
               ]
             : [
-                { keys: "{ControlOrMeta>}a{/ControlOrMeta}{Backspace}", value: "", valid: true },
+                { keys: "{ControlOrMeta>}a{/ControlOrMeta}{Backspace}", value: "", valid: false },
+                { keys: "4", value: "4", valid: true },
+                { keys: "{Backspace}", value: "", valid: false },
                 BLUR,
                 { keys: "{Enter}", value: "", valid: false },
                 { keys: "5{Enter}", value: "5", valid: true },

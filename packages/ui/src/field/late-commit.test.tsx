@@ -23,7 +23,10 @@ const other = () => screen.getByTestId<HTMLInputElement>("other");
 const settle = () => flushTasks(3);
 
 const type = (element: HTMLInputElement, text: string) =>
-  act(() => void fireEvent.input(element, { target: { value: text } }));
+  act(() => {
+    element.focus();
+    fireEvent.input(element, { target: { value: text } });
+  });
 const enter = () => act(async () => void fireEvent.keyDown(control(), { key: "Enter" }));
 
 interface Kind {
