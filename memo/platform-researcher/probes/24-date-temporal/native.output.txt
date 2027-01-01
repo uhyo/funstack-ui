@@ -1,0 +1,102 @@
+[chromium en-US] version 160.0.8195.19
+[chromium en-US] types ["date=date","month=month","week=week","time=time","datetime-local=datetime-local"]
+[chromium en-US] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-US] type 09052026 {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:0002-09-05 change:0002-09-05 input:0020-09-05 change:0020-09-05 input:0202-09-05 change:0202-09-05 input:2026-09-05 change:2026-09-05"}
+[chromium en-US] tab 0 d
+[chromium en-US] tab 1 a
+[chromium en-US] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-US] 31 Feb {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-US] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-US] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-US] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[chromium en-US] fill ok
+[chromium en-US] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[chromium en-US] showPicker no activation ok
+[chromium en-US] showPicker on key 
+[chromium en-US] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":true,"edit":true,"open":true}
+[chromium en-US] aria - text: Before
+[chromium en-GB] version 160.0.8195.19
+[chromium en-GB] types ["date=date","month=month","week=week","time=time","datetime-local=datetime-local"]
+[chromium en-GB] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-GB] type 05092026 {"v":"2026-05-09","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:0002-05-09 change:0002-05-09 input:0020-05-09 change:0020-05-09 input:0202-05-09 change:0202-05-09 input:2026-05-09 change:2026-05-09"}
+[chromium en-GB] tab 0 d
+[chromium en-GB] tab 1 a
+[chromium en-GB] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-GB] 31 Feb {"v":"2026-03-10","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d input:0002-03-10 change:0002-03-10 input:0022-03-10 change:0022-03-10 input:0220-03-10 change:0220-03-10 input:2202-03-10 change:2202-03-10 input:2026-03-10 change:2026-03-10"}
+[chromium en-GB] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-GB] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium en-GB] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[chromium en-GB] fill ok
+[chromium en-GB] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[chromium en-GB] showPicker no activation ok
+[chromium en-GB] showPicker on key 
+[chromium en-GB] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":true,"edit":true,"open":true}
+[chromium en-GB] aria - text: Before
+[chromium ja-JP] version 160.0.8195.19
+[chromium ja-JP] types ["date=date","month=month","week=week","time=time","datetime-local=datetime-local"]
+[chromium ja-JP] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium ja-JP] type 20260905 {"v":"0905-02-02","bad":false,"under":true,"over":false,"missing":false,"act":"d","log":"input:0006-02-02 change:0006-02-02 input:0060-02-02 change:0060-02-02 input:0609-02-02 change:0609-02-02 input:6090-02-02 change:6090-02-02 input:0905-02-02 change:0905-02-02"}
+[chromium ja-JP] tab 0 d
+[chromium ja-JP] tab 1 a
+[chromium ja-JP] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium ja-JP] 31 Feb {"v":"2026-03-10","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d input:0002-03-10 change:0002-03-10 input:0022-03-10 change:0022-03-10 input:0220-03-10 change:0220-03-10 input:2202-03-10 change:2202-03-10 input:2026-03-10 change:2026-03-10"}
+[chromium ja-JP] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium ja-JP] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[chromium ja-JP] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[chromium ja-JP] fill ok
+[chromium ja-JP] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[chromium ja-JP] showPicker no activation ok
+[chromium ja-JP] showPicker on key 
+[chromium ja-JP] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":true,"edit":true,"open":true}
+[chromium ja-JP] aria - text: Before
+[firefox en-US] version 162.0
+[firefox en-US] types ["date=date","month=text","week=text","time=time","datetime-local=datetime-local"]
+[firefox en-US] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-US] type 09052026 {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[firefox en-US] tab 0 d
+[firefox en-US] tab 1 a
+[firefox en-US] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-US] 31 Feb {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d input:"}
+[firefox en-US] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-US] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-US] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[firefox en-US] fill ok
+[firefox en-US] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[firefox en-US] showPicker no activation ok
+[firefox en-US] showPicker on key ok
+[firefox en-US] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":false,"edit":false,"open":true}
+[firefox en-US] aria - text: Before
+[firefox en-GB] version 162.0
+[firefox en-GB] types ["date=date","month=text","week=text","time=time","datetime-local=datetime-local"]
+[firefox en-GB] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-GB] type 05092026 {"v":"2026-05-09","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-05-09 change:2026-05-09"}
+[firefox en-GB] tab 0 d
+[firefox en-GB] tab 1 a
+[firefox en-GB] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-GB] 31 Feb {"v":"2202-03-10","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":"focus:b focus:d input:2202-03-10 change:2202-03-10"}
+[firefox en-GB] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-GB] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox en-GB] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[firefox en-GB] fill ok
+[firefox en-GB] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[firefox en-GB] showPicker no activation ok
+[firefox en-GB] showPicker on key ok
+[firefox en-GB] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":false,"edit":false,"open":true}
+[firefox en-GB] aria - text: Before
+[firefox ja-JP] version 162.0
+[firefox ja-JP] types ["date=date","month=text","week=text","time=time","datetime-local=datetime-local"]
+[firefox ja-JP] tab in {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox ja-JP] type 20260905 {"v":"6090-02-02","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":"input:6090-02-02 change:6090-02-02"}
+[firefox ja-JP] tab 0 d
+[firefox ja-JP] tab 1 a
+[firefox ja-JP] partial {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox ja-JP] 31 Feb {"v":"2202-03-10","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":"focus:b focus:d input:2202-03-10 change:2202-03-10"}
+[firefox ja-JP] ArrowUp empty {"v":"","bad":true,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox ja-JP] paste ISO {"v":"","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"focus:b focus:d"}
+[firefox ja-JP] out of range set {"v":"2030-01-01","bad":false,"under":false,"over":true,"missing":false,"act":"d","log":""}
+[firefox ja-JP] fill ok
+[firefox ja-JP] after fill {"v":"2026-09-05","bad":false,"under":false,"over":false,"missing":false,"act":"d","log":"input:2026-09-05 change:2026-09-05"}
+[firefox ja-JP] showPicker no activation ok
+[firefox ja-JP] showPicker on key ok
+[firefox ja-JP] styles {"none":true,"base":false,"pickDate":false,"pickInput":false,"ind":false,"edit":false,"open":true}
+[firefox ja-JP] aria - text: Before

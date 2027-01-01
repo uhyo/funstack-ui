@@ -1,0 +1,4 @@
+const C=require('/home/uhyo/repos/funstack-ui/node_modules/.pnpm/@vitejs+plugin-rsc@0.5.39_react-dom@19.3.1_react@19.3.1__react@19.3.1_vite@8.4.0_@types+node@26.6.11_esbuild@0.28.2_/node_modules/@vitejs/plugin-rsc/dist/vendor/react-server-dom/client.node');
+(async()=>{const d=Temporal.PlainDate.from('2026-09-05');const t=async(n,v,o)=>{try{const r=await C.encodeReply(v,o);console.log('[reply]',n,'ok',typeof r=='string'?r:JSON.stringify([...r]))}catch(e){console.log('[reply]',n,e.message.slice(0,500))}};
+await t('temporal arg',[d]);await t('temporal + temporaryReferences',[d],{temporaryReferences:C.createTemporaryReferenceSet()});await t('iso',[String(d)]);await t('Date',[new Date(0)]);await t('details {previous}',['2026-09-05',{previous:d}]);
+const f=new FormData();f.append('d',d);console.log('[formdata]',typeof f.get('d'),f.get('d'));})();
