@@ -28753,3 +28753,7 @@ field-form.md 7.6, decided with DateField (#356); the code that both share is `i
   error that stays, and its message has no format text.
 - **Found on the way, in both fields and in TextField**: after a save that failed, a blur before React had committed the rollback dropped the typed text and the
   message of `details.keepDraft()`. An `<Activity>` that hides the focused field does this.
+
+## 2027-01-01: DateField, a limit written down (#356)
+
+Changed: `components/date-field.md` 9. A saved date of a year before 1000 cannot be edited without a `min` in such a year. No change of behaviour.
