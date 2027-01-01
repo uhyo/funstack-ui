@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef } from "react";
-import type { MouseEvent, RefObject } from "react";
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import { cancelKeyRepeat } from "./key-repeat.js";
 import { useElementCheck } from "./use-element-check.js";
 import type { ElementCheck } from "./use-element-check.js";
 
@@ -67,6 +68,14 @@ function nestedInteractive(target: EventTarget | null, summary: HTMLElement): El
   return interactive !== null && interactive !== summary && summary.contains(interactive)
     ? interactive
     : null;
+}
+
+/**
+ * The `keydown` handler of such a Trigger: a held Enter or Space toggles once (conventions 3.9.20).
+ * A control nested in the summary keeps its own repeats.
+ */
+export function cancelSummaryRepeat(event: KeyboardEvent<HTMLElement>): void {
+  if (event.target === event.currentTarget) cancelKeyRepeat(event);
 }
 
 /**

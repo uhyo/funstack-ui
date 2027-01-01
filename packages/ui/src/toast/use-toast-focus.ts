@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { compareDocumentOrder } from "../internal/dom-order.js";
+import { cancelRestOfPress } from "../internal/key-repeat.js";
 import { matchesHotkey } from "./toast-hotkey.js";
 import type { Entry } from "./toast-queue.js";
 
@@ -58,6 +59,8 @@ export function useToastFocus({ entriesRef, roots, regionRef }: ToastFocusOption
     }
     const stored = returnTargetRef.current;
     if (stored !== null && stored.isConnected && !regionRef.current?.contains(stored)) {
+      // The rest of an Enter held on a Close or an Action is not for it (conventions 3.9.20).
+      cancelRestOfPress(doc);
       stored.focus();
       if (doc.activeElement === stored) return;
     }

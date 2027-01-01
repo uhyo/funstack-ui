@@ -46,6 +46,7 @@
     "./dialog": "./dist/dialog/index.mjs",
     "./drawer": "./dist/drawer/index.mjs",
     "./event-log": "./dist/event-log/index.mjs",
+    "./exclusive-actions": "./dist/exclusive-actions/index.mjs",
     "./field": "./dist/field/index.mjs",
     "./form": "./dist/form/index.mjs",
     "./grid": "./dist/grid/index.mjs",

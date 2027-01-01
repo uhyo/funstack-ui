@@ -625,6 +625,8 @@ export { CSPProvider, STYLE_SHA256 } from "./csp/index.js";
 export type { CSPProviderProps } from "./csp/index.js";
 
 export { ActionErrorProvider } from "./action-error/index.js";
+export { ExclusiveActions } from "./exclusive-actions/index.js";
+export type { ExclusiveActionsProps, ExclusiveActionsState } from "./exclusive-actions/index.js";
 export type {
   ActionErrorHandler,
   ActionErrorInfo,

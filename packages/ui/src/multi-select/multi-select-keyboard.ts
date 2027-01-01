@@ -110,6 +110,11 @@ export function createMultiSelectKeyDown({
       }
       return;
     }
+    // A held key acts once (conventions 3.9.20): the Enter that opened the listbox picks nothing.
+    if (event.repeat && (key === "Enter" || key === " ")) {
+      event.preventDefault();
+      return;
+    }
     const buffer = typeahead.current;
     // Space belongs to a live typeahead buffer; otherwise it opens or toggles (B.8).
     const typeaheadKey =

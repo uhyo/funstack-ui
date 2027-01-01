@@ -465,7 +465,11 @@ export function DialogPage() {
             "Close",
             '`"true"` until the part\'s `action` and the close after it have settled, unless `whilePending="run"`.',
           ],
-          ["`data-disabled`", "Trigger, Close", "The `disabled` prop (both modes)."],
+          [
+            "`data-disabled`",
+            "Trigger, Close",
+            "The `disabled` prop (both modes). A Close is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
         ]}
       />
       <p>
@@ -491,7 +495,12 @@ html:has(dialog:modal) { overflow: hidden; }`}</CodeBlock>
       <Table
         head={["Key", "Where", "Behaviour", "Who"]}
         rows={[
-          ["Enter / Space", "Trigger", "Opens.", "the browser (JS-free) or the Trigger"],
+          [
+            "Enter / Space",
+            "Trigger",
+            "Opens. A held key opens once, and does not press the control that gets the focus.",
+            "the browser (JS-free) or the Trigger",
+          ],
           [
             "Tab / Shift+Tab",
             "Popup, modal",

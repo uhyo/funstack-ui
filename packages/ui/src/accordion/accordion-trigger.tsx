@@ -4,6 +4,7 @@ import type { ComponentPropsWithRef, CSSProperties, MouseEvent, ReactNode } from
 import { dataAttr } from "../internal/data-attr.js";
 import {
   cancelSummaryClick,
+  cancelSummaryRepeat,
   interceptSummaryClick,
   useSummaryCheck,
 } from "../internal/details-summary.js";
@@ -44,7 +45,7 @@ export interface AccordionTriggerProps extends Omit<
  * boundary covers it; animate the `data-open` flip with CSS.
  *
  * Owned keys (conventions 1.5): `aria-disabled`, `data-open`, `data-pending`, `data-disabled`,
- * `onClick` (library mode, or while disabled).
+ * `onClick` and `onKeyDown` (library mode, or while disabled).
  *
  * @see https://ui.funstack.work/components/accordion
  */
@@ -110,7 +111,7 @@ export function AccordionTrigger({
       "data-pending": dataAttr(item.pending),
       "data-disabled": dataAttr(item.disabled),
       // Only owned when installed, so a render element keeps its own `onClick` in JS-free mode.
-      ...(onClick && { onClick }),
+      ...(onClick && { onClick, onKeyDown: cancelSummaryRepeat }),
     },
     unavailable: item.disabled && cancelSummaryClick,
   });

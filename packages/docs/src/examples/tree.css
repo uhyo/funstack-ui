@@ -39,7 +39,7 @@
 .demo-tree-row[aria-level="4"] {
   --level: 4;
 }
-.demo-tree-row:hover {
+.demo-tree-row:hover:not([aria-disabled="true"], [data-selected]) {
   background: var(--color-bg-secondary);
 }
 .demo-tree-row:focus-visible {

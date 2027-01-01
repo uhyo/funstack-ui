@@ -767,7 +767,7 @@ not requiring item parts. A standalone ToggleGroup has the same pre-hydration be
 | `ArrowRight` / `ArrowLeft` | next / previous enabled Item (swapped under `direction: rtl`) | ignored | Move focus only; wrap if `loop`. Never presses. |
 | `ArrowDown` / `ArrowUp` | ignored | next / previous enabled Item | Same. |
 | `Home` / `End` | first / last enabled Item | same | Same. |
-| `Space` / `Enter` on an Item | | | Native button activation → `click` → dispatch (Toggle 5). |
+| `Space` / `Enter` on an Item | | | Native button activation → `click` → dispatch (Toggle 5), once for a held key (conventions 3.9.20). |
 | `Tab` / `Shift+Tab` | | | Enter on the first pressed enabled Item, else the first Item. While focus is inside, the focused Item is the stop, so the next press leaves the group in either direction; when focus leaves, the stop returns to the pressed Item (`onBlur`). |
 
 Focus never changes the pressed state (research 1.4). In a standalone group, disabled Items are

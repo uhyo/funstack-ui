@@ -82,6 +82,10 @@ export function RoadmapPage() {
           <code>{'whilePending="run"'}</code>.
         </li>
         <li>An action no longer waits for an action of another component.</li>
+        <li>
+          New: <a href="/components/exclusive-actions">ExclusiveActions</a> is for buttons that must
+          not run together, such as Approve and Reject. Delete your shared <code>busy</code> flag.
+        </li>
       </ul>
       <p>
         <strong>Overlays</strong>

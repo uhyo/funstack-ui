@@ -596,7 +596,11 @@ export function PopoverPage() {
             "experimental_InterestTrigger",
             "In library mode, the Root's optimistic open state, and whether an open or a part's close is pending.",
           ],
-          ["`data-disabled`", "Trigger, Close", "The `disabled` prop (both modes)."],
+          [
+            "`data-disabled`",
+            "Trigger, Close",
+            "The `disabled` prop (both modes). A Close is disabled too while another button of its [ExclusiveActions](/components/exclusive-actions) runs.",
+          ],
         ]}
       />
       <h3 id="keyboard-and-aria">Keyboard and ARIA</h3>
@@ -606,7 +610,7 @@ export function PopoverPage() {
           [
             "Enter / Space",
             "Trigger",
-            "Opens or closes. An open moves the focus into the popup (see Initial focus below).",
+            "Opens or closes. An open moves the focus into the popup (see Initial focus below). While the key is held, it does not press the control that gets the focus.",
             "the browser (JS-free) or the Trigger",
           ],
           [

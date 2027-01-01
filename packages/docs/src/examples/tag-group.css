@@ -42,7 +42,7 @@
   font: inherit;
   cursor: pointer;
 }
-.demo-tag-remove:hover {
+.demo-tag-remove:hover:not(:disabled) {
   color: var(--color-text);
 }
 .demo-tag-remove:focus-visible {

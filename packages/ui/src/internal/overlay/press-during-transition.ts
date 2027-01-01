@@ -13,7 +13,7 @@ const uncovered = new WeakMap<Event, Element>();
 /** Stops waiting for the `mousedown` of the last such press. */
 let forgetPress: (() => void) | undefined;
 
-function isShown(popup: HTMLElement): boolean {
+export function isShown(popup: HTMLElement): boolean {
   return isPopoverOpen(popup) || (popup instanceof HTMLDialogElement && popup.open);
 }
 

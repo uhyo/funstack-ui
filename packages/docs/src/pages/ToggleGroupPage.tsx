@@ -237,7 +237,7 @@ export function ToggleGroupPage() {
             "Item",
             "Not handled: the key is the browser's.",
           ],
-          ["Enter / Space", "Item", "Toggles the focused Item (native button activation)."],
+          ["Enter / Space", "Item", "Toggles the focused Item, once for a held key."],
           [
             "Tab / Shift+Tab",
             "anywhere",

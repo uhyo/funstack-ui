@@ -27,7 +27,7 @@
   cursor: pointer;
 }
 
-.demo-toolbar-button:hover {
+.demo-toolbar-button:hover:not([data-disabled]) {
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 

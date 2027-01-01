@@ -38,7 +38,7 @@
   cursor: default;
   user-select: none;
 }
-.demo-listbox-option:hover {
+.demo-listbox-option:hover:not([aria-disabled="true"]) {
   background: var(--color-bg-secondary);
 }
 .demo-listbox-option:focus-visible {

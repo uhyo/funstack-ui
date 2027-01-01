@@ -25,7 +25,7 @@ Collapsible's own surface and names the Accordion section for the rest.
 | 4 | No facts | Every way a `<details>` changes is one the library can roll back, so every change is a request (conventions 2.1). The browser's own changes (find-in-page, a click before hydration) go to `openChangeAction` with `reason: "platform"`. |
 | 5 | Pending UI | Root and Trigger: `data-open` (optimistic) and `data-pending`. The `open` attribute, `:open`, `::details-content` and the Panel follow committed state. |
 | 6 | Animation | CSS on `::details-content` in both modes; `transition` (`<ViewTransition>`) on Root and Panel in library mode, not on Trigger (all optimistic, conventions 5.1); `experimental_interpolateSize` on Root. No `keepMounted`. All as Accordion 8. |
-| 7 | Keyboard | Native: Enter and Space on the summary. Nothing added. |
+| 7 | Keyboard | Native: Enter and Space on the summary. In library mode a held key toggles once (conventions 3.9.20); nothing else added. |
 | 8 | RSC | All three parts are `"use client"` files. JS-free mode runs no behaviour JS and works before and without hydration (conventions 7.3). |
 
 ---
@@ -351,7 +351,7 @@ closes when focus or interest holds it open (a Menu, a listbox, a HoverCard), as
 
 | Key | Behaviour | Who |
 | --- | --- | --- |
-| Enter, Space on Trigger | toggle (JS-free: native; library: the synthesized click is intercepted) | browser |
+| Enter, Space on Trigger | toggle (JS-free: native; library: the synthesized click is intercepted, once for a held key, conventions 3.9.20) | browser |
 | Tab / Shift+Tab | the Trigger is a Tab stop; closed content is skipped by the browser | browser |
 
 The library adds no key handling and never moves focus on open or close. A disabled Trigger

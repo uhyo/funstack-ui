@@ -514,7 +514,11 @@ export function MultiSelectPage() {
           ],
           ["Home / End", "listbox open", "First / last enabled option."],
           ["PageDown / PageUp", "listbox open", "Ten options forward / back."],
-          ["Enter / Space", "listbox open", "Toggles the active option; the listbox stays open."],
+          [
+            "Enter / Space",
+            "listbox open",
+            "Toggles the active option, once for a held key; the listbox stays open.",
+          ],
           [
             "A printable character",
             "listbox open",

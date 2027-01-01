@@ -532,7 +532,7 @@ export function GridPage() {
             "Escape, F2 inside a cell",
             "Moves the focus back to the cell. If a popup opened from the cell is shown, Escape closes the popup first.",
           ],
-          ["Space", "Pick the row."],
+          ["Space", "Pick the row, once for a held key."],
           [
             "Shift+ArrowUp / ArrowDown, Shift+PageUp / PageDown, Shift+Space",
             'With `selectionMode="multiple"`, selects the range of rows from the anchor (the last row that was picked).',

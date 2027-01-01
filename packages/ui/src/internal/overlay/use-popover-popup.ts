@@ -23,6 +23,7 @@ import { isPopoverOpen } from "./popover-open.js";
 import { noteClosing, noteOpening } from "./running-hides.js";
 import { registerPopoverPart } from "./dialog-show-hides.js";
 import { endTransitionOnPress } from "./press-during-transition.js";
+import { cancelRepeatsAcross } from "./held-key.js";
 import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
 import { notePopupOf } from "./trigger-popup.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
@@ -509,6 +510,7 @@ export function usePopoverPopup(
         ctx.recordCloseIntent({ reason: "activate", event }, { unlessRecorded: true });
       }
       const echo = flags.noteBefore();
+      ctx.noteHide(echo);
       flags.beginClose();
       // Inside this hide, a library Dialog waits (conventions 3.9.2.3).
       noteClosing(element);
@@ -734,6 +736,7 @@ export function usePopoverPopup(
       // A library dialog's show hides it first, with events (conventions 3.9.2.4).
       const unregister = registerPopoverPart(element, shown.source);
       const unlistenPress = endTransitionOnPress(element);
+      const unlistenHeldKey = cancelRepeatsAcross(element);
       // A pre-hydration open is shown from the first commit; a popup removed while open fires no
       // `toggle`, so the detach clears the mirror.
       if (isLibrary) setShown(isPopoverOpen(element));
@@ -758,6 +761,7 @@ export function usePopoverPopup(
         for (const [type, listener] of listeners) element.removeEventListener(type, listener);
         unregister();
         unlistenPress();
+        unlistenHeldKey();
         stopDisplayCheck?.();
         stopListeningWhileShown();
         if (isLibrary) setShown(false);

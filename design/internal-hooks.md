@@ -285,7 +285,10 @@ if (!started) event.preventDefault();                        // ignored while pe
   go through `usePureTrigger({ whilePending, openGeneration?, target? })`
   (`internal/action/use-pure-trigger.ts`), which resolves `(whilePending ?? "ignore") === "ignore"`
   per render, cancels an ignored activation (`runActivation`) and returns the owned pending
-  keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). The continuous controls
+  keys (`pendingProps`: `data-pending` from `pending`, `aria-disabled` from `awaiting`, 3.6). It also joins the nearest `ExclusiveActions`
+  (`useExclusiveMember`, conventions 2.5.2): `ignoresNow`, `run` and `pendingProps` include the group,
+  the part adds `blocked` to its `disabled`, and passes `hold` to `useOwnerRequest` so that the close
+  after the action holds the group too. The continuous controls
   reach `useActionTrigger` without `usePureTrigger` (through `useStepCommit`) and run every
   step.
 - `then` runs once per burst of overlapping runs: when the last run in flight settles, and only
@@ -499,12 +502,13 @@ packages/ui/src/internal/
   user-input.ts           # watchUserInput(view): whether a press or an edit is under way in this task, and the number of edits (tabs.md 5.5 point 1); directive-free
   reveal.ts               # requestReveal, onRevealRequest: "show this control", claimed by a hider of its content (tabs.md 5.5); directive-free
   toolbar-context.ts      # section 7.1: ToolbarContext, read across folders: by every library button-like part, for `alwaysFocusable` (conventions 3.6)
+  exclusive-context.ts    # conventions 2.5.2: ExclusiveContext (who holds the group, as rendered and now), provided by ExclusiveActions, read by useExclusiveMember
   menubar-context.ts      # section 7.1: MenubarContext (the registry of the bar's menus and the switch), read by Menu.Trigger and Menu.Popup
   use-roving-focus.ts     # section 7.4: DOM-written roving tabindex
   arrow-keys.ts           # resolveArrowKey, isPlainKey (the modifier and `defaultPrevented` guard of conventions 3.10), focusWithRing: used by Tabs.List, Accordion.Root, the Menubar and the roving engine alike; directive-free
   editable-target.ts      # isEditableTarget(target): the user edits text in it (context-menu.md 2.3, conventions 3.9.20); directive-free
-  key-repeat.ts           # cancelKeyRepeat(event): the repeats of a held Enter or Space on a Trigger or Close (conventions 3.9.20); directive-free
-  details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
+  key-repeat.ts           # cancelKeyRepeat(event): the repeats of a held Enter or Space on a Trigger or Close; cancelRestOfPress(doc): those of the key that is down, for code that moves the focus (conventions 3.9.20); directive-free
+  details-summary.ts      # the <details> / <summary> pair of Accordion and Collapsible: interceptSummaryClick (the Trigger click rule, accordion.md 2.2), useDetailsCheck / useSummaryCheck (the element checks), cancelSummaryRepeat (a held key toggles once, conventions 3.9.20), isOwnSummaryClick (a click the browser will toggle for; the event log's press, conventions 16.8)
   use-native-focusgroup.ts  # useNativeFocusgroup(flag): the native `focusgroup` detection (section 8)
   user-activity.ts        # watchUserActivity(doc, onSettled): the user is typing, pressing or holding a key (conventions 3.3.1 rule 6); directive-free
   announce.ts             # announce(target, message, priority?), silent for an element that is not on screen; canAnnounce(target) (section 8, number-field.md 8.3); directive-free
@@ -536,6 +540,7 @@ packages/ui/src/internal/
     use-controllable-action.ts # section 3.4; also intendedValue (3.8 rule 1)
     use-action-trigger.ts # section 3.4: pure triggers
     use-pure-trigger.ts   # usePureTrigger: the whilePending wiring of the four pure triggers with the prop (2.5.1, 3.6)
+    use-exclusive-member.ts # useExclusiveMember: a pure trigger as a member of the nearest ExclusiveActions (conventions 2.5.2)
     use-step-commit.ts    # the step / commit core of the continuous controls, Slider and NumberField (2.3; slider.md 2.4)
     action-error.ts       # section 2.4.3: ActionErrorContext, useActionErrorReport(part, connected) (the one report of a failed action: provider, or reportDropped and the advice; the rethrow of a throwing onError; isNextControlFlow and isCancellation, which never reach it)
     action-scope.ts       # section 3.4: which path a dispatch takes (takesEventPath), React's action scope for the event path (openActionScope), and writes outside or with an action (afterScope, commitWithAction)
@@ -595,6 +600,7 @@ packages/ui/src/internal/
     invokers.ts           # eventSource, namesPopup, markInvokerOpen, openReason, closedByPopoverTarget, isPopoverInvoker, isInterestInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2, conventions 3.9.18); directive-free
     outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); directive-free
     flat-tree.ts          # flatTreeParent, flatTreeContains: the flat-tree walk of outside-press.ts, dialog-show-hides.ts and press-during-transition.ts; directive-free
+    held-key.ts           # cancelRepeatsAcross(popup), called by use-popover-popup.ts and dialog-popup.tsx: the repeats of an Enter or Space pressed on the other side of the popup's opening or closing (conventions 3.9.20); directive-free
     press-during-transition.ts # endTransitionOnPress(popup), called by use-popover-popup.ts and dialog-popup.tsx: a press on a shown popup ends the running view transition; uncoveredTarget(event), what that press is really on, for every JS outside press (conventions 3.9.19); directive-free
     focus-visible.ts      # QuietFocusTarget, supportsFocusVisibleOption, resetFocusVisibleOption (popover.md 6.1); directive-free
     anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); the placement recipes areaRecipe, FLIP, FLIP_INLINE, placementRecipes (placement.md 12.1); directive-free

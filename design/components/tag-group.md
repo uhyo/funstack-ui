@@ -146,7 +146,8 @@ export interface TagGroupListState {
 
 ## 3. Removing
 
-A press on `Remove` (click, Enter, Space: the button's own activation):
+A press on `Remove` (click, Enter, Space: the button's own activation; a held Enter removes one tag,
+although the focus goes to the next `Remove`, conventions 3.9.20):
 
 1. reads the tag's label and announces the removal (section 6);
 2. dispatches in the Root's transition: the tag's value joins the **removing set**

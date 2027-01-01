@@ -113,7 +113,7 @@ sortChangeAction?: (next: GridSort | null, details: GridSortChangeDetails) => vo
 - **The library does not sort.** Rows are the consumer's children (17.2). `sort` is state the
   consumer reads to order or fetch its data; `sortChangeAction` is the request (2.1), in the
   Root's transition, optimistic, awaited, rolled back on rejection.
-- **A press on a `SortTrigger`** requests its column: ascending first (`firstDirection`
+- **A press on a `SortTrigger`** (a held key is one, conventions 3.9.20) requests its column: ascending first (`firstDirection`
   changes that), then it flips. A press on another column starts at that column's first
   direction. There is no third "unsorted" step in v1; `null` is reachable only from props.
 - **`details` is `{ reason, column, previous }`.** `reason` is `"activate"`: the press is the only
@@ -185,7 +185,7 @@ Real focus (17.4), with the **cell** as the active item: every `Cell`, `RowHeade
   | Ctrl+Home / Ctrl+End | first cell of the first row / last cell of the last row |
   | PageUp / PageDown | ten rows, same column (17.7) |
   | Space, Shift+Space, Shift+arrows, Ctrl+A | selection (section 4) |
-  | Enter | the cell's own action: if the cell holds exactly one focusable element and it is a button, a link or a checkbox, Enter presses it (a header's `SortTrigger` sorts; a link navigates). Otherwise focus moves into the cell |
+  | Enter | the cell's own action: if the cell holds exactly one focusable element and it is a button, a link or a checkbox, Enter presses it (a header's `SortTrigger` sorts; a link navigates). Otherwise focus moves into the cell. A held Enter does this once, and its repeats do nothing to the content either (conventions 3.9.20) |
   | F2 | focus moves into the cell (its first focusable element); nothing if there is none |
   | Tab / Shift+Tab | leave the grid |
 
