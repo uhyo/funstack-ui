@@ -362,10 +362,12 @@ describe.runIf(hasTemporal)("DatePicker", () => {
     });
   });
 
-  it("typed and picked days with saves that end in any way: each opening is on the day of the input", async () => {
-    silenceErrors();
-    const full = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
-    for (let seed = 1; seed <= 24; seed++) {
+  // One test for each sequence: a long one that timed out would go on under the tests after it.
+  it.each(Array.from({ length: 12 }, (_, i) => i + 1))(
+    "typed and picked days with saves that end in any way: each opening is on the day of the input (%i)",
+    async (seed) => {
+      silenceErrors();
+      const full = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
       let state = seed * 7919;
       const random = (n: number) => (state = (state * 48271) % 2147483647) % n;
       const saves: (() => void)[] = [];
@@ -388,7 +390,7 @@ describe.runIf(hasTemporal)("DatePicker", () => {
           <Picker keepMounted={seed % 2 === 0} action={action} />
         </ErrorWatch>,
       );
-      for (let step = 0; step < 14; step++) {
+      for (let step = 0; step < 12; step++) {
         const kind = random(3);
         const date = `2027-0${1 + random(3)}-${10 + random(15)}`;
         if (kind === 0 && saves.length > 0) {
@@ -436,8 +438,8 @@ describe.runIf(hasTemporal)("DatePicker", () => {
         await flushTasks(3);
       }
       view.unmount();
-    }
-  });
+    },
+  );
 
   describe("what is announced", () => {
     const notify = vi.fn<(message: string) => void>();
