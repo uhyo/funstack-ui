@@ -28888,3 +28888,12 @@ Changed: `components/field-form.md` 3.2. Found by the reviewer.
 - **React's `act` does not return** from a close by a controlled `open` while the `Dialog.Form` and another action are pending, or with
   `transition` while the form alone is (jsdom; the same before #363). In Chromium the same close takes a few commits, and React does nothing after
   them. The cause is not known; those rows are browser tests.
+
+## 2027-01-02: #363, the docs of its two limits
+
+No rule changed.
+
+- **A control without a `name` that submits its form itself** stays a limit, since a fix is not a few lines: its edit is reported after the submit, and
+  nothing in the event tells it from the user's next one. The docs say to give it a `name`.
+- **In a create form on the page** the next submit after a kept form creates a second record. The docs say so, and what to do about it.
+- New row: a form in a Tabs panel of an open dialog, left and shown again meanwhile, keeps the late edit.

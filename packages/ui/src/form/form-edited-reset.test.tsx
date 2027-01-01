@@ -29,6 +29,7 @@ import { RadioGroup } from "../radio-group/index.js";
 import { Select } from "../select/index.js";
 import { Slider } from "../slider/index.js";
 import { Switch } from "../switch/index.js";
+import { Tabs } from "../tabs/index.js";
 import { TextField } from "../text-field/index.js";
 import { Form } from "./index.js";
 import type { FormErrors, FormRootProps } from "./index.js";
@@ -322,6 +323,43 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await other.end();
     await act(async () => view.rerender(ui("visible")));
     await flushTasks(2);
+    expect(title()).toHaveValue("ab");
+  });
+
+  it("an open dialog whose form is in a Tabs panel that the user leaves meanwhile: the same", async () => {
+    await startOther();
+    const request = deferred();
+    render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Popup data-testid="popup" aria-label="d">
+          <Tabs.Root defaultValue="edit">
+            <Tabs.List aria-label="t">
+              <Tabs.Tab value="edit">Edit</Tabs.Tab>
+              <Tabs.Tab value="info">Info</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="edit" keepMounted>
+              <Dialog.Form data-testid="form" action={() => request.promise} closeOnSettle={false}>
+                <input aria-label="Title" name="title" />
+              </Dialog.Form>
+            </Tabs.Panel>
+            <Tabs.Panel value="info">Info text</Tabs.Panel>
+          </Tabs.Root>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    const user = setupUser();
+    const tab = (name: string) => screen.getByRole("tab", { name, hidden: true });
+    await flushTasks(2);
+    await user.type(title(), "a{Enter}");
+    await user.type(title(), "b");
+    await user.click(tab("Info"));
+    await flushTasks(2);
+    expect(title()).not.toBeVisible();
+    await act(async () => request.resolve());
+    await other.end();
+    await user.click(tab("Edit"));
+    await flushTasks(2);
+    expect(title()).toBeVisible();
     expect(title()).toHaveValue("ab");
   });
 

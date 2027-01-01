@@ -386,6 +386,20 @@ import { Form } from "@funstack/ui/form";
           new value of a hidden input.
         </li>
         <li>
+          <strong>
+            In a form that creates a record, the next submit then creates a second one
+          </strong>
+          , because the form is still filled. Show that the first one was saved, for example with a{" "}
+          <a href="/components/toast">Toast</a>, or go to the new record. In a dialog that closes,
+          this does not happen.
+        </li>
+        <li>
+          <strong>
+            Give a control a <code>name</code> if its own handler or action submits the form.
+          </strong>{" "}
+          Without one, its edit counts as made after the submit, and the form is not reset.
+        </li>
+        <li>
           <strong>The form of a dialog that closes is always reset</strong>, also after such an
           edit, and also if the user has closed the dialog already. With{" "}
           <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited form is kept.
