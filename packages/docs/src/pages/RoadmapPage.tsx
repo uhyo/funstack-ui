@@ -50,6 +50,17 @@ export function RoadmapPage() {
           types it. It needs <a href="/concepts/dates">Temporal</a>, as the Calendar does.
         </li>
       </ul>
+      <p>
+        <strong>Forms</strong>
+      </p>
+      <ul>
+        <li>
+          While the user types in a <a href="/components/number-field">NumberField</a>, the form has
+          the typed number, and not the last one: <code>requestSubmit()</code> submits it, and the{" "}
+          <code>validate</code> of a Field gets it at every key. In your tests, give the input the
+          focus before you type: text without the focus is committed at once.
+        </li>
+      </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}
