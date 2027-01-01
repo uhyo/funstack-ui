@@ -332,8 +332,8 @@ import { Form } from "@funstack/ui/form";
           wait.
         </li>
         <li>
-          <strong>To empty a composer at once</strong>, pass <code>{"autoReset={false}"}</code> and
-          clear the field yourself, as in <a href="#message-box">A message box</a>.
+          <strong>To empty a composer at once</strong>, clear the field yourself when the user
+          submits, as in <a href="#message-box">A message box</a>.
         </li>
         <li>
           <strong>Errors of fields.</strong> <code>errors</code> has a message for each field{" "}
@@ -387,8 +387,8 @@ import { Form } from "@funstack/ui/form";
         </li>
         <li>
           <strong>The form of a dialog that closes is always reset</strong>, also after such an
-          edit. With <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited
-          form is kept.
+          edit, and also if the user has closed the dialog already. With{" "}
+          <code>{"closeOnSettle={false}"}</code>, the dialog stays open, and an edited form is kept.
         </li>
         <li>
           <strong>If the action throws</strong>, the form stays with its values, nothing is reset
@@ -833,7 +833,7 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
             type: "boolean",
             default: "true",
             description:
-              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. A form that the user has [edited since the submit](#edited-since) is kept, unless its dialog closes. With `false`, the form is never reset.",
+              "Resets the form after a submission without errors, which means that the `errors` and `error` of its result are empty. A form that the user has [edited since the submit](#edited-since) is kept, unless its dialog closes or is closed already. With `false`, the form is never reset.",
           },
           {
             name: "whilePending",
@@ -1081,13 +1081,6 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
           </strong>
           , and not with <code>required</code>. The field is empty after every send, so a{" "}
           <code>required</code> field would show an error each time.
-        </li>
-        <li>
-          <strong>
-            Pass <code>{"autoReset={false}"}</code>.
-          </strong>{" "}
-          The field is already empty, so there is nothing to reset, and the form does not wait for
-          other pending actions.
         </li>
         <li>
           <strong>Give each message an id in a hidden input.</strong> Otherwise the same text sent

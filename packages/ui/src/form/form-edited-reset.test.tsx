@@ -26,6 +26,7 @@ import { MultiSelect } from "../multi-select/index.js";
 import { NumberField } from "../number-field/index.js";
 import { OTPField } from "../otp-field/index.js";
 import { RadioGroup } from "../radio-group/index.js";
+import { Select } from "../select/index.js";
 import { Slider } from "../slider/index.js";
 import { Switch } from "../switch/index.js";
 import { TextField } from "../text-field/index.js";
@@ -228,32 +229,136 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     expect(title()).toHaveValue("");
   });
 
-  it("a dialog that the user closed meanwhile does not close for the success: the page's rule", async () => {
+  it.each([
+    ["closed", true],
+    ["closed", false],
+    ["closed and opened again", true],
+  ])("a dialog that the user %s meanwhile; closeOnSettle: %s", async (what, closeOnSettle) => {
     await startOther();
     const request = deferred();
     render(
       <Dialog.Root defaultOpen>
         <Dialog.Trigger>Open</Dialog.Trigger>
         <Dialog.Popup data-testid="popup" keepMounted aria-label="d">
-          <Dialog.Form data-testid="form" action={() => request.promise}>
+          <Dialog.Form
+            data-testid="form"
+            action={() => request.promise}
+            closeOnSettle={closeOnSettle}
+          >
             <input aria-label="Title" name="title" />
             <Dialog.Close>Close</Dialog.Close>
           </Dialog.Form>
         </Dialog.Popup>
       </Dialog.Root>,
     );
+    const popup = screen.getByTestId<HTMLDialogElement>("popup");
     const user = setupUser();
     await flushTasks(2);
     await user.type(title(), "a{Enter}");
     await user.type(title(), "b");
-    await user.click(button("Close"));
+    // As Escape does: a close that waits for no transition.
+    act(() => popup.close());
+    await flushTasks(3);
+    const reopened = what !== "closed";
+    if (reopened) await user.click(button("Open"));
     await flushTasks(3);
     await act(async () => request.resolve());
+    await flushTasks(2);
     await other.end();
-    await user.click(button("Open"));
+    // The content of a closed dialog is hidden: the reset is seen at the next open. An open by the
+    // Trigger waits for the pending action, and shows the form that the success has reset.
+    if (!reopened) await user.click(button("Open"));
     await flushTasks(3);
-    expectNotPending(form());
-    expect(title()).toHaveValue("ab");
+    expect([popup.open, title().value]).toEqual([true, ""]);
+  });
+
+  it.each([
+    ["the user", false, false],
+    ["the user, and edits it again", false, true],
+    ["the user, but a handler cancels it", true, false],
+  ])("a reset in between by %s", async (_, cancels, editsAgain) => {
+    await startOther();
+    const request = deferred();
+    onReset.mockImplementationOnce((event) => void (cancels && event.preventDefault()));
+    render(
+      <TitleForm action={() => request.promise}>
+        <input aria-label="Plain" />
+        <button type="reset">Reset</button>
+      </TitleForm>,
+    );
+    const user = setupUser();
+    await user.type(title(), "a{Enter}");
+    await user.type(screen.getByLabelText("Plain"), "x");
+    await user.click(button("Reset"));
+    // Not `user.type`: user-event does not see that the reset emptied the input.
+    if (editsAgain) fireEvent.input(title(), { target: { value: "b" } });
+    await settle(request);
+    const kept = cancels || editsAgain;
+    expect(onReset).toHaveBeenCalledTimes(kept ? 1 : 2);
+    expect(title()).toHaveValue(editsAgain ? "b" : cancels ? "a" : "");
+  });
+
+  it("an inline create form: a late correction stays beside the created record", async () => {
+    await startOther();
+    const request = deferred();
+    function Create() {
+      const [records, setRecords] = useState<string[]>([]);
+      return (
+        <>
+          <output>{records.join()}</output>
+          <TitleForm
+            action={async (data) => {
+              await request.promise;
+              startTransition(() => setRecords((all) => [...all, String(data.get("title"))]));
+            }}
+          />
+        </>
+      );
+    }
+    render(<Create />);
+    const user = setupUser();
+    await user.type(title(), "helo{Enter}");
+    await user.type(title(), "{Backspace}lo");
+    await settle(request);
+    expect(screen.getByRole("status")).toHaveTextContent("helo");
+    expect(title()).toHaveValue("hello");
+  });
+
+  it("a composer that clears its text at the submit needs no `autoReset={false}`", async () => {
+    await startOther();
+    const requests = [deferred(), deferred()];
+    const sent: string[] = [];
+    function Composer() {
+      const [draft, setDraft] = useState({ id: 1, text: "" });
+      return (
+        <Form.Root
+          data-testid="form"
+          render={<form onSubmit={() => setDraft({ id: draft.id + 1, text: "" })} />}
+          action={(data) => requests[sent.push(String(data.get("text"))) - 1]!.promise}
+        >
+          <input type="hidden" name="id" value={draft.id} />
+          <input
+            name="text"
+            aria-label="Title"
+            value={draft.text}
+            onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+          />
+        </Form.Root>
+      );
+    }
+    render(<Composer />);
+    const user = setupUser();
+    await user.type(title(), "one{Enter}");
+    expect(title()).toHaveValue("");
+    await user.type(title(), "two{Enter}");
+    await user.type(title(), "thr");
+    await act(async () => requests[0]!.resolve());
+    await flushTasks(2);
+    expect(sent).toEqual(["one", "two"]);
+    await settle(requests[1]!);
+    expect(title()).toHaveValue("thr");
+    await user.type(title(), "ee");
+    expect(title()).toHaveValue("three");
   });
 
   describe.each([
@@ -289,7 +394,11 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     });
   });
 
-  it("JS-free Dialog, and a Form.Root rendered as the Dialog.Form: closed and reset", async () => {
+  it.each([
+    "closes for the success",
+    "was closed by the user",
+    "was closed and opened again by the user",
+  ])("JS-free Dialog, a Form.Root rendered as the Dialog.Form: it %s", async (how) => {
     await startOther();
     const request = deferred();
     render(
@@ -307,9 +416,13 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     const user = setupUser();
     await user.type(title(), "a{Enter}");
     await user.type(title(), "b");
+    if (how !== "closes for the success") act(() => popup.close());
+    await flushTasks(2);
+    const reopened = how === "was closed and opened again by the user";
+    if (reopened) act(() => popup.showModal());
     await settle(request);
     await flushTasks(2);
-    expect([popup.open, title().value]).toEqual([false, ""]);
+    expect([popup.open, title().value]).toEqual(reopened ? [true, "ab"] : [false, ""]);
   });
 });
 
@@ -361,6 +474,27 @@ describe("an edit in a control of the library", () => {
         </OTPField.Root>
       ),
       (user) => user.type(screen.getByLabelText("c"), "1"),
+    ],
+    "NumberField, a button": [
+      (name) => (
+        <NumberField.Root defaultValue={1} {...(name && { name })}>
+          <NumberField.Input aria-label="c" />
+          <NumberField.Increment>+</NumberField.Increment>
+        </NumberField.Root>
+      ),
+      (user) => user.click(screen.getByText("+")),
+    ],
+    Select: [
+      (name) => (
+        <Select.Root aria-label="c" {...(name && { name })}>
+          <Select.Option value="a">A</Select.Option>
+          <Select.Option value="b">B</Select.Option>
+        </Select.Root>
+      ),
+      async (user) => {
+        const select = screen.getByLabelText<HTMLSelectElement>("c");
+        await user.selectOptions(select, select.value === "a" ? "b" : "a");
+      },
     ],
     Checkbox: [
       (name) => <Checkbox aria-label="c" {...(name && { name })} />,

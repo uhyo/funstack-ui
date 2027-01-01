@@ -179,10 +179,15 @@ export function useDialogForm(
     [newest],
   );
 
-  // Asked at the settle, before or after the close itself.
   const closesOnSuccess = useCallback(
     () => closeOnSettle && closedDuring.current !== newest(),
     [closeOnSettle, newest],
+  );
+  // Asked by the Form at the settle, before or after the close itself. With `keepMounted` the
+  // settle of a closed dialog is seen at the next open.
+  const closesOrClosed = useCallback(
+    (wasHidden: boolean) => wasHidden || popupRef.current?.open !== true || closesOnSuccess(),
+    [closesOnSuccess, popupRef],
   );
 
   // `clean`: the action did not fail and its result has no error (always `true` without a
@@ -227,7 +232,7 @@ export function useDialogForm(
           missingAction={action === undefined}
           formNewest={formNewest}
           isClosing={isClosing}
-          closesOnSuccess={closesOnSuccess}
+          closesOnSuccess={closesOrClosed}
           onPendingChange={setPending}
           onSettled={onSettled}
         />
@@ -279,7 +284,7 @@ function DialogFormSettle({
   readonly missingAction: boolean;
   readonly formNewest: RefObject<(() => FormSubmission | null) | null>;
   readonly isClosing: () => boolean;
-  readonly closesOnSuccess: () => boolean;
+  readonly closesOnSuccess: (wasHidden: boolean) => boolean;
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSettled: (clean: boolean) => void;
 }) {

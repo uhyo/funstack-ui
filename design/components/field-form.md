@@ -560,8 +560,9 @@ with the content it has sent, and a composer's message could be sent twice. So:
   keeps the form pending. This holds whatever the earlier success waits for: another action that is pending, or data that its
   own transition loads. In both cases React holds a transition update, so the newer result is written as an ordinary update
   and the newer run's pending ends with it, as conventions 2.3 has it while another action is pending.
-- **An app that wants an empty composer at once** passes `autoReset={false}` and clears the field itself: in its action
-  after the send, or at the submit. The form is then over at the settle, and nothing of this window applies to it.
+- **An app that wants an empty composer at once** clears the field itself at the submit; what the user types next is an
+  edit, and stays (below). With `autoReset={false}` too, or to clear it in its action after the send, the form is over at
+  the settle, and nothing of this window applies to it.
 
 **A form that the user has edited since the submission is not reset.** The user can type while a submission is pending
 (nothing is disabled for it), and a reset would throw that text away: a composer's next words, a settings field changed
@@ -585,9 +586,14 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
 - **The whole form, not field by field**: a form that is half reset is a state no app designed.
 - **The same for a result in props** (`errors` / `error`, `useActionState`): the test runs at React's commit, after "has no
   error", with the same two conditions.
-- **A form whose dialog closes is reset as before**, edited or not (`Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`;
+- **A reset in between**, by the user or the app, takes the edits back: only an edit after it counts. One that a handler
+  cancelled changes nothing.
+- **A form whose dialog closes for this success, or is closed already, is reset as before**, edited or not (`Dialog.Form`, `Drawer.Form`, `AlertDialog.Form`;
   `dialog.md` 8.1): a dialog that stayed open after a successful save would look as if it had failed, and the next Save would
-  create the record twice. With `closeOnSettle={false}` the dialog stays, and its form follows the rule of the page.
+  create the record twice. A form in a dialog that the user has closed is not on screen, and with `keepMounted` a kept one
+  would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and
+  resets, at that open. The rule of the page applies in a dialog that is open and stays open: with
+  `closeOnSettle={false}`, or in JS-free mode when the user closed and opened it again meanwhile.
 - React's own path (a `formAction` submitter, a replayed submission, a plain `<form action>`) is React's: it resets the form
   at its commit.
 
@@ -695,7 +701,7 @@ The settle is seen twice, on purpose:
       already excludes dismissed and hidden stale ones): **focus** the first such Field's target
       in document order (3.5), or announce when focus is already there;
    2. otherwise, if `autoReset`, the submission was intercepted, the user has not edited the form since
-      (above; not asked when its dialog closes for this success), and the form **has no error**
+      (above; not asked when its dialog closes for this success or is closed already), and the form **has no error**
       (`errors`, the prop at this commit, read through `latest`, has no non-empty entry at all,
       hidden stale entries included, and `error` is empty, 3.7): `form.reset()`. A result that flags only a value the user replaced during the
       flight (walkthrough 5) therefore resets nothing: the user's new value stays and is

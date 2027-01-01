@@ -234,10 +234,12 @@ export interface FormContextValue {
    */
   readonly holdRepeats: (isHeld: (() => boolean) | null) => void;
   /**
-   * For a `Dialog.Form`: whether its dialog closes for a success of the newest submission. Then the
-   * form is reset even if the user has edited it (design 3.2). `null`: no dialog.
+   * For a `Dialog.Form`: whether its dialog closes for a success of the newest submission, or is
+   * closed already. Then the form is reset even if the user has edited it (design 3.2).
+   * `wasHidden`: the success came while the form was hidden, and is seen at the reveal. `null`: no
+   * dialog.
    */
-  readonly closesOnSuccess: (closes: (() => boolean) | null) => void;
+  readonly closesOnSuccess: (closes: ((wasHidden: boolean) => boolean) | null) => void;
 }
 
 export const FormContext = createContext<FormContextValue | null>(null);

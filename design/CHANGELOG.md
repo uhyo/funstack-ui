@@ -28798,3 +28798,17 @@ Changed: `components/field-form.md` 3.2 and 7.1, `internal-hooks.md` 3.8. The ru
 - **The early end**: `EndRun` may return `"now"`, an ordinary update whatever React waits for. The Form uses it only while an earlier success waits.
 - Rows: `form-edited-reset.test.tsx`, `form-success-commit.browser.test.tsx`. A row of `form-turns.test.tsx` changed: text typed after
   the last submit now stays.
+
+## 2027-01-01: #363, a closed dialog, and a reset in between
+
+Changed: `components/field-form.md` 3.2, `components/dialog.md` 8.1. Corrects the entry "#363 as built": decided by the architect.
+
+- **A form whose dialog is closed already is reset**, edited or not. With `keepMounted` its content is in a hidden `<Activity>`, so the settle
+  is seen at the next open, when the dialog is open again: the Form tells the dialog that it was hidden.
+- **A reset in between takes the edits back** (added: a form that the user has reset has nothing of theirs to keep).
+- **A composer that clears its text at the submit needs no `autoReset={false}`** any more: the recipe of the docs has lost it. The prop
+  still makes the form over at the settle, without waiting for other actions.
+- **The limit of the inputs without a name** (Combobox, NumberField, DateField: typed and taken back keeps the form) ends for a control once its
+  hidden entry follows its text (field-form.md 7.6: DateField with #356, Combobox with #364, NumberField with #362): its visible input
+  then reports `"named"`, and the entries decide.
+- **Autofill** is an edit: browsers fire `input` for it. Reasoned, not run: no engine can be driven to autofill in the tests.

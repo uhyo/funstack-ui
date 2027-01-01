@@ -128,7 +128,7 @@ export interface FormRootProps extends Omit<
    * during the flight still counts) and an empty `error`. A submission that reports errors never
    * resets, so the user's input, `:user-invalid` and custom validity stay. Neither does a success if
    * the user has edited the form since the submission, unless the form is a `Dialog.Form` whose
-   * dialog closes. `false`: never reset.
+   * dialog closes or is closed already. `false`: never reset.
    *
    * @defaultValue `true`
    */
@@ -509,10 +509,13 @@ export function FormRoot(props: FormRootProps) {
   const holdRepeats = useCallback((isHeld: (() => boolean) | null): void => {
     heldBy.current = isHeld;
   }, []);
-  const closes = useRef<(() => boolean) | null>(null);
-  const closesOnSuccess = useCallback((closesDialog: (() => boolean) | null): void => {
-    closes.current = closesDialog;
-  }, []);
+  const closes = useRef<((wasHidden: boolean) => boolean) | null>(null);
+  const closesOnSuccess = useCallback(
+    (closesDialog: ((wasHidden: boolean) => boolean) | null): void => {
+      closes.current = closesDialog;
+    },
+    [],
+  );
   /** A submit to ignore: it repeats the newest submission, which is pending (or held). */
   const ignored = useLatest((event: SubmitEvent): boolean => {
     const run = pendingRun.current;
@@ -616,6 +619,12 @@ export function FormRoot(props: FormRootProps) {
         const { name, form: owner } = target as HTMLInputElement;
         if (owner === form) noteEdit(submission.current, Boolean(name));
       };
+      // A reset in between, by the user or the app, takes the edits back. On the window, so that a
+      // handler has cancelled it by now.
+      const onResetDone = (event: Event) => {
+        if (event.target !== form || event.defaultPrevented || submission.current === null) return;
+        submission.current.edited = false;
+      };
       // Before the browser validates: a value may have changed with no event, and then no server
       // error blocks (design 3.4).
       const onAttempt = (event: Event) => {
@@ -624,17 +633,20 @@ export function FormRoot(props: FormRootProps) {
         for (const field of fields.current) field.refreshAt(event);
       };
       const document = form.ownerDocument;
+      const view = document.defaultView;
       document.addEventListener("click", onAttempt, true);
       document.addEventListener("keydown", onAttempt, true);
       form.addEventListener("submit", onSubmit, true);
       form.addEventListener("input", onInput, true);
       document.addEventListener("input", onInputOutside, true);
+      view?.addEventListener("reset", onResetDone);
       return () => {
         document.removeEventListener("click", onAttempt, true);
         document.removeEventListener("keydown", onAttempt, true);
         form.removeEventListener("submit", onSubmit, true);
         form.removeEventListener("input", onInput, true);
         document.removeEventListener("input", onInputOutside, true);
+        view?.removeEventListener("reset", onResetDone);
         if (formRef.current === form) formRef.current = null;
       };
     },
@@ -884,7 +896,7 @@ export function FormRoot(props: FormRootProps) {
     if (inTime) announce(form, formMessages);
     const success = submission.current;
     if (!autoReset || success?.intercepted !== true || hasError) return;
-    if (closes.current?.() === true || !isEdited(success, form)) {
+    if (closes.current?.(!inTime) === true || !isEdited(success, form)) {
       form.reset();
       const run = pendingRun.current;
       if (run !== null) {

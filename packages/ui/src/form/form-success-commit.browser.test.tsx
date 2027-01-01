@@ -241,6 +241,33 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     expect([sent, input().value]).toEqual([["row"], ""]);
   });
 
+  it("a kept-mounted dialog, edited and closed by Escape meanwhile, opens empty (#363)", async () => {
+    await show(
+      <Dialog.Root defaultOpen>
+        <Dialog.Trigger data-testid="open">New</Dialog.Trigger>
+        <Dialog.Popup data-testid="popup" keepMounted aria-label="New">
+          <Dialog.Form data-testid="form" action={send}>
+            <input data-testid="a" name="a" autoComplete="off" />
+            <Form.Submit data-testid="submit">Create</Form.Submit>
+          </Dialog.Form>
+        </Dialog.Popup>
+      </Dialog.Root>,
+    );
+    const isOpen = () => (byId("popup") as HTMLDialogElement).open;
+    await expect.poll(isOpen).toBe(true);
+    await submit("helo");
+    await user.type(input(), "!");
+    await user.keyboard("{Escape}");
+    await expect.poll(isOpen).toBe(false);
+    requests[0]!.resolve();
+    if (save === "pending") other[0]!.resolve();
+    await quietPeriod(50, "the end of the submission");
+    await user.click(byId("open"));
+    await expect.poll(isOpen).toBe(true);
+    await expect.poll(() => input().value).toBe("");
+    expect(pending()).toBe(false);
+  });
+
   it("a dialog's form with autoReset={false}: pending until it closes", async () => {
     await show(
       <Dialog.Root defaultOpen>
