@@ -1,0 +1,7 @@
+.picker-popup {
+  inset: auto;
+  margin: 4px 0;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
