@@ -351,7 +351,7 @@ describe("an edit in a control of the library", () => {
             <DateField.Input aria-label="c" />
           </DateField.Root>
         ),
-        (user: User) => user.type(screen.getByLabelText("c"), "1"),
+        (user: User) => user.type(screen.getByLabelText("c"), "1/2/2027"),
       ] as Control,
     }),
     OTPField: [
