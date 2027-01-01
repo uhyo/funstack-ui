@@ -119,6 +119,7 @@ export function DateFieldPage() {
         rows={[
           ["`31/02/2026`", "The day does not exist. It is never moved to another day."],
           ["`5/9/206`, `5/9/20266`", "A year has four digits, or two."],
+          ["`5/9/0206`", "A year before 1000 is a slip, unless `min` allows it."],
           ["`2005031`, `050920266`", "Without separators, a date has eight digits, or six."],
           ["`Fri 5 Sep 2026`", "That day is a Saturday."],
           ["`5 septembre 2026`", "The name of the month is not in the language of the `locale`."],
@@ -157,8 +158,8 @@ export function DateFieldPage() {
           September 2026 or September 2026.
         </li>
         <li>
-          <strong>A year with zeros</strong> is a year too: <code>5/9/0206</code> is in the year
-          206. Pass a <code>min</code> to refuse such a slip.
+          <strong>A year before 1000</strong> is refused, unless you pass a <code>min</code> in such
+          a year. The user then types <code>0206</code> for the year 206.
         </li>
       </ul>
 
@@ -260,7 +261,7 @@ export function DateFieldPage() {
             name: "min, max",
             type: "DateLike",
             description:
-              "The first and the last valid day. The browser writes the error, with the day in its own format.",
+              "The first and the last valid day. The browser writes the error, with the day in its own format. Set `min` in a field for recent dates: a slip such as 1926 for 2026 is a date too.",
           },
           {
             name: "today",
