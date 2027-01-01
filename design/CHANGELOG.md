@@ -28802,3 +28802,29 @@ Changed: `components/field-form.md` 7.6. Both found by rev-329d-2.
 - **A controlled NumberField kept a number refused with `details.reject()`** when a submission had made the commit, and the next
   submission posted it without asking the action. There is no `"dismiss"` step in that mode: the step core has `onDropped`.
 - **Rounding** is now stated as the exception it is (arch-329). Refusing `1.239` would be a false message.
+
+## 2027-01-02: the second press of a double click on a pick is swallowed (#371)
+
+Design only, not built. New: `overlay-open-state.md` 3.9.21; `conventions.md` 3.9 (the range of numbers). Found by the review
+of DatePicker (people double-click days); decided by the architect and the team lead.
+
+- **Measured with a plain popover** (Chromium and Firefox; a button in the popup hides it at its `click`, a button lies under
+  it): the second press, 60 ms after the pick, gives the button underneath `pointerdown`, `mousedown`, the focus and the
+  `click`. It is the same for every popup that closes on a pick.
+- **Prototyped**: a guard of 500 ms and 6 px, on `pointerdown`, that stops the five events of the press in capture and
+  prevents the default of `mousedown` and `click`. The press at 60 ms reaches nothing and the focus stays on the field; a press
+  at 700 ms works as before. Both engines.
+- **Not chosen: `detail > 1`.** `pointerdown` has no `detail`, so a control that acts on `pointerdown` would still be pressed;
+  and the test mouse reports 1 for every click, so it could not be verified here.
+- **Not chosen: the popup's whole area.** A double click is at one place; a quick press elsewhere in that area is another act.
+- **Against #348**: a press on a Trigger right after a close opens again. The second press of a double click is the exception.
+- **Not covered**: a pick that leaves the popup open; a dialog's Close button; a double tap's zoom.
+- **Not verified**: WebKit; touch (a row with the CDP finger in Chromium); whether `dblclick` needs stopping at all once the
+  second `click` is stopped; the 500 ms against a system set to a longer time.
+- **Rows to write**: for Select, Combobox, Menu and DatePicker, a second press at 60 ms on a button under the option reaches
+  nothing, and at 700 ms reaches it; the Trigger under the option does not open again, and does by Enter; a Menu item that
+  opens a dialog under the pointer; a press 10 px away is not swallowed; a right click is not; a second press that becomes a
+  drag ends with its release; a close that waits for `openChangeAction`; a pick that leaves the popup open is unchanged; a
+  touch double tap (Chromium).
+- **Release notes** (no API change): "Select, Combobox, Menu, DatePicker: the second click of a double click on an option no
+  longer reaches what lies under the closed popup."

@@ -1526,3 +1526,39 @@ menu, opened it again through the Trigger that got the focus, and ran the first 
    whose popup takes no focus, a `<details>`), and the Enter that follows a link (a Tree row). It
    repeats them. Nor does item 3 reach a popup in a closed shadow root, whose events do not tell the
    document where they come from.
+
+### 3.9.21 The second press of a double click on a pick
+
+**A double click is one act, like a held key (3.9.20).** A pick closes its popup: an option of a
+Select or a Combobox, a Menu item, a day of a DatePicker. The second press of a double click then
+lands on whatever lies under the place where the popup was: the page, the Trigger, or a dialog that
+the pick has just opened, with its Confirm button. So the library swallows that press.
+
+1. **When.** The library has hidden a popup for a pick that a pointer made (a close with the
+   reason `"activate"` whose event is a `click` inside the popup). A `pointerdown` of the same kind
+   of pointer, with the main button, that comes within 500 ms of that `click` and within 6 px of its
+   place, is the second press. The time runs from the `click`, also when the popup is hidden later
+   (a close that waits for `openChangeAction`): a press before the hide meets the popup itself and
+   is none of this rule's.
+2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
+   `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
+   `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
+   the focus stays where the pick put it, and no listener of the app hears the press. It ends with
+   the `click`, or with the release when no `click` follows.
+3. **500 ms and 6 px** because a page cannot read the system's double-click time or distance; 500 ms
+   is the usual default. `detail` is not used: `pointerdown` has none.
+4. **Only that one press.** A third press, a press elsewhere, a press later, another button, and
+   every key are as always.
+5. **A Trigger under the option.** A press on a Trigger right after a close opens the popup again
+   (3.9.2.2, #348). The second press of a double click does not: it is swallowed before the Trigger
+   hears it. A key on the Trigger, and a press after the 500 ms, open it.
+6. **A pick that opens a dialog, or replaces the page's content, at that place.** The same: the rule
+   is about the place and the time, not about what is there now.
+7. **Touch.** The same events, for a second tap. What the browser does with a double tap itself (a
+   zoom) is its own.
+8. **A pick that leaves the popup open** (multiple selection, `closeOnPick={false}`) is not
+   covered: the second press meets the option again, as before.
+9. **Not a pick**: a `Close` part, a light dismiss, Escape, a close by the app. A double click on a
+   dialog's Close button still reaches what is under it.
+10. **JS-free mode has no such case**: a pick is always the library's code, also in a popup that the
+    platform opens.
