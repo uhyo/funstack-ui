@@ -10,6 +10,7 @@ import type {
   ReactNode,
 } from "react";
 import { dataAttr } from "../internal/data-attr.js";
+import { belongsToPopup } from "../internal/overlay/label-click.js";
 import { isFromPopup, keepFocusOnPress } from "../internal/popup-boundary.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevWarning } from "../internal/use-dev-warning.js";
@@ -379,10 +380,14 @@ export function ComboboxChipRemove({
     BUTTON_NAME,
   );
   const { registerRemove } = ctx.chips;
+  const { triggerRef } = ctx.popover;
   // Registered so that its content (a "×") is not read as part of the chip's label (15.7).
   const registerRef = useCallback(
-    (element: HTMLElement) => registerRemove(element),
-    [registerRemove],
+    (element: HTMLElement) => {
+      belongsToPopup(element, triggerRef);
+      return registerRemove(element);
+    },
+    [registerRemove, triggerRef],
   );
   const ref = useMergedRefs<HTMLElement>(registerRef, nameWarning);
   // Read-only (conventions 3.6.1 rule 7): a part whose only job is to change the value.

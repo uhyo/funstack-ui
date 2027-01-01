@@ -831,7 +831,8 @@ the first control of that name in `form.elements`. If one of them precedes every
 document order, the Form makes a reveal request for it (`design/components/tabs.md` 5.5). The
 request is answered with `true` when the control is shown or nothing claimed it, with `false` when
 the reveal was refused. The Form then focuses the first errored Field that is shown: the revealed
-one if the reveal worked, otherwise the first shown candidate as before. A control that is not
+one if the reveal worked, otherwise the first shown candidate as before. If there is none, the label and the server
+messages of the control are announced, with the form-level ones before them (`tabs.md` 5.5 point 5). A control that is not
 rendered and that no panel hides (`type="hidden"`, the app's own CSS) is passed over.
 
 **An answer that came while the form itself was hidden** (a form inside a panel the user has left)
