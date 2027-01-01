@@ -28733,3 +28733,12 @@ Changed: `components/date-field.md` 1, 4. Found by the reviewer, decided by the 
 - **The property test** also checks the month and the weekday of a text that has them as words.
 - **An autosave at every key, `ja-JP`, `2026/9/15`**, with a slow action, a slow form, and a first call that fails: 15 September is saved
   last in the three engines, and the text is as typed.
+
+## 2027-01-01: DateField, a typed year before 1000 needs a `min` that early (#356)
+
+Changed: `components/date-field.md` 3, 4. Decided by the team lead, against the entry "a submission does not touch the text", which allowed
+every year with four digits: a slip that makes `2047` into `0247` is far more common than such a date.
+
+- **The input writes the year with four digits** (`05/09/0206`), asked for by the architect: the text of `Intl`, `05/09/206`, was refused once
+  its day was edited.
+- Written down: what the blur shows when a controlled parent did not adopt the day of a submission.

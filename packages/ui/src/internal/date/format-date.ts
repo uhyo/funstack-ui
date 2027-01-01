@@ -48,6 +48,29 @@ export function formatDateToParts(
 }
 
 /**
+ * `formatDate` for a text that is read back: the years 1 to 999 with four digits (`05/09/0206`), as
+ * they must be typed (date-field.md 4). `Intl` writes `05/09/206`.
+ */
+export function formatDateInput(
+  date: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  const { year } = toPlainDate(date);
+  if (year < 1 || year > 999) return formatDate(date, locale, options);
+  const { numberingSystem } = formatterFor(locale, options).resolvedOptions();
+  const digits = (length: number) =>
+    new Intl.NumberFormat(locale as string | string[] | undefined, {
+      numberingSystem,
+      useGrouping: false,
+      minimumIntegerDigits: length,
+    }).format(year);
+  return formatDateToParts(date, locale, options)
+    .map(({ type, value }) => (type === "year" ? value.replace(digits(1), digits(4)) : value))
+    .join("");
+}
+
+/**
  * `options` as text with each field's name in the locale (`day/month/year`, `年/月/日`). A text that
  * already says the name after the number (`2027年`) gives it once: `年月日`, not `年年月月日日`.
  */

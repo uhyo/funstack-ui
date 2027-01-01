@@ -19,6 +19,8 @@ export interface ReadDateOptions {
   readonly format: Intl.DateTimeFormatOptions;
   /** For a two-digit year. */
   readonly today: string;
+  /** In a year before 1000, it allows such years; else one is a slip (`0247`). */
+  readonly min?: string | null;
   /** A two-digit year after it is the one a century before (a date of birth). */
   readonly max?: string | null;
   /** A two-digit year is not a date: the text is still being typed (field-form.md 7.6). */
@@ -234,8 +236,11 @@ function dateOfNames(
 }
 
 /** Rule 6. A year is written with four digits or with two. */
-function yearOf(digits: string, { today, max, whole }: ReadDateOptions): number | null {
-  if (digits.length === 4) return Number(digits);
+function yearOf(digits: string, { today, min, max, whole }: ReadDateOptions): number | null {
+  if (digits.length === 4) {
+    const year = Number(digits);
+    return year >= 1000 || (min != null && toPlainDate(min).year < 1000) ? year : null;
+  }
   if (digits.length !== 2 || whole === true) return null;
   const first = toPlainDate(today).year - 80;
   const offset = (Number(digits) - first) % 100;

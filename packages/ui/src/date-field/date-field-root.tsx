@@ -21,6 +21,7 @@ import { dateInputValue } from "../internal/date/date-input-value.js";
 import type { DateLike } from "../internal/date/date-like.js";
 import {
   formatDate,
+  formatDateInput,
   formatPattern,
   isKnownLocale,
   resolvedLocale,
@@ -136,7 +137,10 @@ export interface DateFieldRootProps extends Omit<
     Temporal.PlainDate | null,
     DateFieldValueChangeDetails & DraftKeepable
   >;
-  /** The first valid day (native `min` on the hidden input). */
+  /**
+   * The first valid day (native `min` on the hidden input). The user can type a year before 1000 only
+   * when this is in such a year.
+   */
   min?: DateLike;
   /** The last valid day (native `max` on the hidden input). */
   max?: DateLike;
@@ -306,7 +310,7 @@ export function DateFieldRoot({
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   const format = useMemo(() => formatProp, [formatKey]);
   const textOf = useCallback(
-    (date: string | null) => (date === null ? "" : formatDate(date, locale, format)),
+    (date: string | null) => (date === null ? "" : formatDateInput(date, locale, format)),
     [locale, format],
   );
 
@@ -520,11 +524,12 @@ export function DateFieldRoot({
    */
   const read = useCallback(
     (open: string, whole = false): string | null | undefined => {
-      const { locale: l, format: f, max: hi, today: day } = latest.current;
+      const { locale: l, format: f, min: lo, max: hi, today: day } = latest.current;
       const next = readDate(open, {
         locale: draftLocale.current ?? l,
         format: f,
         today: day ?? systemToday(),
+        min: lo,
         max: hi,
         whole,
       });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hasTemporal } from "../../__tests__/temporal.js";
 import { dateInputValue } from "./date-input-value.js";
-import { formatDate } from "./format-date.js";
+import { formatDate, formatDateInput } from "./format-date.js";
 import { isReadable, NUMERIC_DATE, readDate } from "./read-date.js";
 import type { ReadDateOptions } from "./read-date.js";
 import { roundTripFailures, SERVER_TEXTS, textsIn } from "./read-date-round-trip.js";
@@ -85,6 +85,29 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     expect(read("15/12/26", "en-GB")).toBe("2026-12-15");
   });
 
+  it("a `min` before the year 1000 allows such years, with their zeros", () => {
+    const min = "0999-12-31";
+    expect(read("5/9/0206", "en-GB", { min })).toBe("0206-09-05");
+    expect(read("0206/9/5", "en-GB", { min })).toBe("0206-09-05");
+    expect(read("02060905", "ja-JP", { min })).toBe("0206-09-05");
+    expect(read("5/9/0000", "en-GB", { min })).toBe(NO);
+    expect(read("5/9/206", "en-GB", { min })).toBe(NO);
+    expect(read("5/9/0206", "en-GB", { min: "1000-01-01" })).toBe(NO);
+  });
+
+  it("the text of the input has the zeros, in the digits of the locale, and is read back", () => {
+    const min = "0001-01-01";
+    expect(formatDateInput("0206-09-05", "en-GB", NUMERIC_DATE)).toBe("05/09/0206");
+    for (const locale of ["en-US", "de-DE", "ja-JP", "ar-EG", "fa-IR", "hi-IN", "th-TH"]) {
+      for (const format of [NUMERIC_DATE, { dateStyle: "long" }] as const) {
+        for (const date of ["0005-05-05", "0206-09-05", "0999-12-31", "1000-01-01", "2026-09-05"]) {
+          const text = formatDateInput(date, locale, format);
+          expect(readDate(text, { locale, format, today: "2027-01-01", min }), text).toBe(date);
+        }
+      }
+    }
+  });
+
   it("`whole`: a two-digit year is not a date yet", () => {
     for (const text of ["5/9/20", "050926", "5 Sep 26", "26년 9월 5일"]) {
       expect(read(text, "en-GB")).not.toBe(undefined);
@@ -114,12 +137,15 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     ["200926", "en-GB", "2026-09-20"],
     ["200912", "en-GB", "2012-09-20"],
     ["260905", "ja-JP", SEP],
-    ["5/9/0206", "en-GB", "0206-09-05"],
-    ["0206/9/5", "en-GB", "0206-09-05"],
+    // A year before 1000 is a slip.
+    ["5/9/0206", "en-GB", NO],
+    ["0206/9/5", "en-GB", NO],
+    ["5/9/0999", "en-GB", NO],
+    ["5/9/1000", "en-GB", "1000-09-05"],
     ["5/9/0000", "en-GB", NO],
     // Without separators a 0 first is the day's or the month's, except where the year is first.
     ["05091203", "en-GB", "1203-09-05"],
-    ["02060905", "ja-JP", "0206-09-05"],
+    ["02060905", "ja-JP", NO],
     ["5/9/206", "en-GB", NO],
     ["5/9/202026", "en-GB", NO],
     ["5/9/2", "en-GB", NO],

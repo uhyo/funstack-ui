@@ -93,7 +93,9 @@ it and consumes the key. **Two more commits** (field-form.md 7.6): the form's `s
 commit has seen, and an `input` event while the field does not have the focus (autofill, a script),
 which is not announced. A submission while the focus is in the field leaves the text as typed: the
 blur re-formats it and requests nothing more, and Escape has nothing to revert. If its action
-fails, the text stays as an unsaved draft; after `details.reject()` it is the saved text again.
+fails, the text stays as an unsaved draft; after `details.reject()` it is the saved text again. When a controlled parent did not adopt the day, or set
+another one meanwhile, the blur shows the parent's value, as after an Enter; until then the text, `DateField.Value` and the
+form keep the day as it was typed.
 
 | The draft | Result |
 | --- | --- |
@@ -145,7 +147,7 @@ writes the year first, but last with an era), and the month and weekday names an
      equal without accents (`st` and `št` in Slovak): each reading is tried, and the text is a
      date when exactly one date comes out (`mar 28 abr 2026`, `28 mar 2026`). `Fri 5 Sep 2026`, a
      Saturday, is not a date.
-   - **The year** is the number with more than two digits, at the start or at the end, and has exactly four (`0206` is the year 206; from 0001 to 9999). With none, it is the number in the locale's year position, and
+   - **The year** is the number with more than two digits, at the start or at the end, and has exactly four. **One below 1000 is a slip** (`0247` for `2047`) and not a date, unless `min` is in such a year. With none, it is the number in the locale's year position, and
      must have two digits (rule 6).
    - **Year first: month, then day**, in every locale (`2026-09-05`, `2026/9/5`).
    - **Year last: day and month in the locale's order.** In a locale that writes the year first
@@ -163,9 +165,10 @@ writes the year first, but last with an era), and the month and weekday names an
    31 February is not a date and is not moved to the 28th. A month of 13 is not a date and the
    two numbers are not swapped.
 
-So the years 1 to 9999 can be typed, those before 1000 with their zeros; `min` is for an
-application that wants no such year. `Intl` writes them without the zeros (`05/09/206`), and that text is
-refused once it is edited. So is the text of a value after 9999.
+So the years 1000 to 9999 can be typed, and with such a `min` those from 1 on, with their zeros. The input
+writes these zeros too (`05/09/0206`; `Intl` writes `05/09/206`), so that its own text can be edited;
+`DateField.Value` and the announcement keep the words of `Intl`. A value from a prop shows whatever its year is;
+its text is refused once it is edited when its year cannot be typed.
 
 **The test of these rules** (`read-date-slips.test.ts`) turns the question round: for random texts in
 11 locales, with and without slips (a digit too many, too few, doubled or swapped, another separator), the day that comes back is one the text is a way to write, with the month and the weekday that were written as words, or the text is refused.
@@ -189,7 +192,8 @@ What it returns (Node 26, today 2027-01-01; `read-date.test.ts`):
 | `٥/٩/٢٠٢٦` | 9 May 2026 | 5 Sep 2026 | not a date |
 | `9/5`, `tomorrow` | not a date | not a date | not a date |
 | `5/9/20266`, `5/9/206`, `Fri 5 Sep 2026` | not a date | not a date | not a date |
-| `5/9/0206` | 9 May 206 | 5 Sep 206 | not a date |
+| `5/9/0206` | not a date | not a date | not a date |
+| `5/9/0206`, with `min="0001-01-01"` | 9 May 206 | 5 Sep 206 | not a date |
 | `20050312` | 12 Mar 2005 | 12 Mar 2005 | 12 Mar 2005 |
 
 **The ambiguous date** is the first row: the same text is two different days in two locales,

@@ -370,8 +370,6 @@ describe("DateField in an engine", () => {
   it("holds every year a text can mean, from the first to the last one", async () => {
     render(<Due defaultValue={null} />);
     for (const [text, value] of [
-      ["5/9/0001", "0001-09-05"],
-      ["5/9/0206", "0206-09-05"],
       ["5/9/1000", "1000-09-05"],
       ["31/12/9999", "9999-12-31"],
     ] as const) {
@@ -379,6 +377,28 @@ describe("DateField in an engine", () => {
       await user.tab();
       expect(hidden().value).toBe(value);
     }
+  });
+
+  it("a year before 1000 only with a `min` that early; its own text can be edited", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { rerender } = render(<Due />);
+    await write("5/9/0206");
+    await user.tab();
+    expect(hidden().value).toBe("");
+    expect(input()).toHaveAttribute("data-unsaved");
+    rerender(<Due min="0001-01-01" />);
+    for (const [text, value] of [
+      ["5/9/0001", "0001-09-05"],
+      ["5/9/0206", "0206-09-05"],
+    ] as const) {
+      await write(text);
+      await user.tab();
+      expect(hidden().value).toBe(value);
+    }
+    expect(input().value).toBe("05/09/0206");
+    await write(input().value.replace("05", "06"));
+    await user.tab();
+    expect(hidden().value).toBe("0206-09-06");
   });
 
   it.runIf(supportsAriaNotify)("announces the day in words", async () => {

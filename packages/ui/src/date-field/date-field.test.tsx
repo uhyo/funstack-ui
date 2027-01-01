@@ -668,6 +668,32 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(action).toHaveBeenCalledTimes(1);
     });
 
+    it("a parent that corrects the day of a submission: the blur shows it, and asks no more", async () => {
+      const action = vi.fn<Fn>();
+      function Corrected() {
+        const [value, setValue] = useState(DAY);
+        return (
+          <Harness
+            {...({ value } as object)}
+            mode="controlled"
+            action={(next, details) => {
+              action(next, details);
+              startTransition(() => setValue("2026-05-07"));
+            }}
+          />
+        );
+      }
+      render(<Corrected />);
+      typeText("5/9/2026");
+      expect(await submitted()).toBe("2026-05-09");
+      expect(field().value).toBe("5/9/2026");
+      expect(screen.getByTestId("words")).toHaveTextContent("Saturday, May 9, 2026");
+      blur();
+      await flushMicrotasks();
+      expectSaved("05/07/2026", "2026-05-07");
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
     it("after a submission Escape has nothing to revert, and is not consumed", async () => {
       render(<Harness />);
       typeText("5/9/2026");
