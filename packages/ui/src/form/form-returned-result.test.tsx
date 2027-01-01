@@ -228,6 +228,7 @@ describe.each(["none", "pending"])(
       ["errors: a list in an entry", { errors: { title: [{ message: "db" }] } }],
       ["errors: a list", { errors: [{ path: "title", message: "db" }] }],
       ["errors: a string", { errors: "nope" }],
+      ["errors: a Map", { errors: new Map([["title", "Taken"]]) }],
     ];
     it.each(failures)("%s: nothing shown or reset, reported, one message", async (name, value) => {
       const endOther = await startOther();
@@ -306,6 +307,7 @@ describe.each(["none", "pending"])(
       ["errors: null", { errors: null }],
       ["errors: false", { errors: false }],
       ["errors: an empty list", { errors: [] }],
+      ["errors: an empty Map", { errors: new Map() }],
       ["error: null next to `data`", { data: {}, error: null }],
       ["error: false", { error: false }],
       ["error: 0", { error: 0 }],

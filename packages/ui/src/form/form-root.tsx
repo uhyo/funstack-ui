@@ -275,11 +275,13 @@ function checkedResult({ errors, error }: FormActionResult): ReturnedResult {
   const shownError = messages(error, "error");
   const given: unknown = errors;
   const shownErrors: Record<string, readonly string[]> = {};
-  if (typeof given === "object" && given !== null && !Array.isArray(given)) {
+  // A list, a `Map`: no object with a message for each name.
+  const isIterable = typeof given === "object" && given !== null && Symbol.iterator in given;
+  if (typeof given === "object" && given !== null && !isIterable) {
     for (const [name, value] of Object.entries(given)) {
       shownErrors[name] = messages(value, `errors.${name}`);
     }
-  } else if (Array.isArray(given) ? given.some(Boolean) : Boolean(given)) {
+  } else if (isIterable ? [...(given as Iterable<unknown>)].some(Boolean) : Boolean(given)) {
     unshown ??= { name: "errors", value: given };
     unseen ??= { name: "errors", value: given };
   }

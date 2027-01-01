@@ -28555,3 +28555,8 @@ costs documented under "#345, findings of the review".
 - **A returned failure that nothing shows is reported** with the value as `cause` (arch-329, accepted by the team lead).
 - **`Dialog.Form` with `method="dialog"`** no longer registers `holdRepeats` with a `Form.Root` it is portalled out of.
 - Rows: `form-success-commit.browser.test.tsx` and `form-returned-result.test.tsx`, with another save pending and with none.
+
+## 2027-01-01: #345, a returned `errors` that is a `Map`
+
+No rule changed. `components/field-form.md` 3.2 says that anything else is a failure, and a `Map` with entries was a success, because it has no
+keys of its own (review). Every iterable `errors` is now treated as a list is: a failure if it has an entry. Two rows.
