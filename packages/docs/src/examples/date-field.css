@@ -49,8 +49,3 @@
 .demo-date-words {
   min-block-size: 1.5em;
 }
-
-/* The saved date in words says nothing about a text that is not saved. */
-.demo-date-field[data-unsaved] .demo-date-words {
-  visibility: hidden;
-}

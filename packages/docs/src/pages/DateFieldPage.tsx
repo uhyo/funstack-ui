@@ -118,7 +118,7 @@ export function DateFieldPage() {
         head={["The user types", "Why it is refused"]}
         rows={[
           ["`31/02/2026`", "The day does not exist. It is never moved to another day."],
-          ["`5/9/206`, `5/9/20266`, `5/9/0206`", "A year has four digits, or two."],
+          ["`5/9/206`, `5/9/20266`", "A year has four digits, or two."],
           ["`2005031`, `050920266`", "Without separators, a date has eight digits, or six."],
           ["`Fri 5 Sep 2026`", "That day is a Saturday."],
           ["`5 septembre 2026`", "The name of the month is not in the language of the `locale`."],
@@ -147,6 +147,10 @@ export function DateFieldPage() {
           after <code>max</code>, it is a century earlier. For a date of birth, pass{" "}
           <code>{"max={today}"}</code>: then <code>30</code> is 1930.
         </li>
+        <li>
+          <strong>A year with zeros</strong> is a year too: <code>5/9/0206</code> is in the year
+          206. Pass a <code>min</code> to refuse such a slip.
+        </li>
       </ul>
 
       <h4 id="show-the-format">Show the format, and what was understood</h4>
@@ -169,7 +173,8 @@ export function DateFieldPage() {
           <strong>
             <code>DateField.Value</code>
           </strong>{" "}
-          shows the date in words. It is the only text on screen that tells 5 September from 9 May.
+          shows the date in words, also while the user types. It is the only text on screen that
+          tells 5 September from 9 May. It is empty while the text is not a date, or not yet.
         </li>
         <li>
           <strong>A screen reader</strong> hears the date in words after the user has typed it. To
@@ -401,7 +406,7 @@ export function DateFieldPage() {
             type: "ReactNode | (({ date, text }: { date: Temporal.PlainDate; text: string }) => ReactNode)",
             default: "the date as text",
             description:
-              "Content, or a function of the date. Nothing is rendered while the field has no date.",
+              "Content, or a function of the date. Nothing is rendered while the text on screen is not a date.",
           },
           renderProp("span", "DateFieldState"),
         ]}
@@ -470,7 +475,7 @@ export function DateFieldPage() {
       <BehaviourSection
         id="optimistic-and-pending"
         summary={
-          "The new date shows at once, in the Input and the Value. `data-pending` stays until the action has settled. If the action fails, the Value goes back to the saved date, and the Input keeps the new one with `data-unsaved`. After `details.reject()`, both go back."
+          "The new date shows at once, in the Input and the Value. `data-pending` stays until the action has settled. If the action fails, both keep the new date, with `data-unsaved` on the Root and the Input. After `details.reject()`, both go back. `state.value` is the saved date in both cases."
         }
       />
 
@@ -503,13 +508,14 @@ export function DateFieldPage() {
       </p>
       <ul>
         <li>
-          A text that is a date is submitted, and <code>valueChangeAction</code> is called for it,
-          as after Enter.
+          A text that is a date is submitted, and <code>valueChangeAction</code> is called for it.
+          The text stays as it was typed until the user leaves the field. This can be a date on the
+          way to another one: <code>2026/9/1</code> before <code>2026/9/15</code>.
         </li>
         <li>
-          A text that is not a date, or not yet, blocks the form. A two-digit year blocks it until
-          the user leaves the field or presses Enter, because <code>5/9/20</code> can be the start
-          of <code>5/9/2026</code>.
+          A text that is not a date, or not yet, blocks the form. A two-digit year blocks it,
+          without an error at first, until the user leaves the field or presses Enter, because{" "}
+          <code>5/9/20</code> can be the start of <code>5/9/2026</code>.
         </li>
         <li>
           A date that the browser fills in while the user is not in the field is saved at once.

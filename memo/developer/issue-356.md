@@ -59,5 +59,6 @@ Branch `dev/356`, 2027-01-01. Code: `packages/ui/src/calendar/`, `packages/ui/sr
   other way round (`read-date-slips.test.ts`): is the text a way to write the day that came back?
 - React's `onInput` on a `<form>` runs before `onChange` of the input in it, and a native listener of the form before
   both. What a form may post must be written in a capture listener on the input itself.
-- An autosave at every key commits, so it re-formats the text under the user's fingers. With the year last that is
-  after the last digit; with the year first (`2026/9/1` on the way to `2026/9/15`) it is in the middle.
+- An autosave at every key commits. The text must stay as typed then (`isCommitted`): a re-format in the middle
+  of `2026/9/15` turned the next key into `2026/09/015`.
+- `DateField.Value` and the hidden input have one source (`textValue`): what is in words is what the form posts.
