@@ -606,7 +606,7 @@ export function PopoverPage() {
           [
             "Enter / Space",
             "Trigger",
-            "Opens or closes. An open moves the focus into the popup (see Initial focus below).",
+            "Opens or closes. An open moves the focus into the popup (see Initial focus below). While the key is held, it does not press the control that gets the focus.",
             "the browser (JS-free) or the Trigger",
           ],
           [

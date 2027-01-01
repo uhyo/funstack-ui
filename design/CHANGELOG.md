@@ -28169,3 +28169,19 @@ Changed: `overlay-open-state.md` 3.9.5. Found by the developer while adding the 
 - The row for the second case is added (`open` to `false`, then `true`, the close rejects: nothing more is called and
   the popup stays open). The script's open has a row too: asked for when the close fails, and nothing
   is told.
+
+## 2027-01-01: a held key and the controls inside a popup (#347)
+
+Changed: `overlay-open-state.md` 3.9.20 items 3 to 6, `internal-hooks.md` (`held-key.ts`), `components/multi-select.md` B.8.
+Written by the developer with the build.
+
+- **Measured** in Chromium and Firefox with five repeats of an Enter that opened a dialog: a `Button` ran its action five
+  times, a field submitted its form five times, a `MultiSelect.Trigger` toggled its option five times, and a JS-free dialog
+  opened and closed for as long as the key was down. An app's own button that opens a dialog opened it again after Enter
+  on its Close.
+- **Not in `Button`**: that would leave out native buttons, fields and links, and would stop a "+" Button that the user holds
+  on purpose. What is wrong is not the repeat but that the key was pressed for something else, so the popup, which moved the
+  focus, cancels it.
+- **JS-free Triggers and Close parts** were left out as the browser's. The popup's listeners are there in that mode too, and
+  end the loop. Before hydration nothing does.
+- New: `internal/overlay/held-key.browser.test.tsx`. No existing row changed.

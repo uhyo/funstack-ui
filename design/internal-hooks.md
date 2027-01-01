@@ -595,6 +595,7 @@ packages/ui/src/internal/
     invokers.ts           # eventSource, namesPopup, markInvokerOpen, openReason, closedByPopoverTarget, isPopoverInvoker, isInterestInvoker, listenInvokerPresses (popover.md 2.3, menu.md 2.2, conventions 3.9.18); directive-free
     outside-press.ts      # listenOutsidePress: the right- and middle-click outside close of Menu, Popover and NavigationMenu, one document listener pair, innermost first (conventions 3.9.17); directive-free
     flat-tree.ts          # flatTreeParent, flatTreeContains: the flat-tree walk of outside-press.ts, dialog-show-hides.ts and press-during-transition.ts; directive-free
+    held-key.ts           # cancelRepeatsAcross(popup), called by use-popover-popup.ts and dialog-popup.tsx: the repeats of an Enter or Space pressed on the other side of the popup's opening or closing (conventions 3.9.20); directive-free
     press-during-transition.ts # endTransitionOnPress(popup), called by use-popover-popup.ts and dialog-popup.tsx: a press on a shown popup ends the running view transition; uncoveredTarget(event), what that press is really on, for every JS outside press (conventions 3.9.19); directive-free
     focus-visible.ts      # QuietFocusTarget, supportsFocusVisibleOption, resetFocusVisibleOption (popover.md 6.1); directive-free
     anchor-position.ts    # positionArea, parsePositionArea, POSITION_TRY_FALLBACKS (section 13); the placement recipes areaRecipe, FLIP, FLIP_INLINE, placementRecipes (placement.md 12.1); directive-free

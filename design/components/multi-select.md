@@ -564,6 +564,7 @@ the popup's `:popover-open` (combobox.md 8). Events with `ctrlKey` or `metaKey` 
 | PageDown / PageUp | open | ten options forward / back, clamped (APG) | yes |
 | Enter, Space | open, active option | toggle it (B.5); the listbox stays open | yes |
 | Enter, Space | open, no active option | nothing | yes |
+| Enter, Space, a repeat of the held key | any | nothing (conventions 3.9.20) | yes |
 | Printable character | open | typeahead: the active option moves to the match; nothing is toggled | yes |
 | Alt+ArrowUp | open | close; nothing is toggled | yes |
 | Escape | open | platform: closes; focus stays on the Trigger | no |

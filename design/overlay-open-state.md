@@ -1480,9 +1480,17 @@ through the Trigger, and ran the first item.
    the Close parts. The `keydown` is cancelled (`internal/key-repeat.ts`), so the browser does not
    click either. A Space held on the element itself still clicks at its release.
    In a text field (a Trigger rendered as an `<input>`) the repeats are the user's text and are left
-   alone.
+   alone. Only where the library installs the click handler, so not in JS-free mode.
 2. **Arrow keys go on repeating.**
-3. **Where the library installs the click handler**: not on a Trigger or Close in JS-free mode,
-   which stays the browser's.
-4. **Not covered**: a `Button`, a form field or any other control inside the overlay that takes the
-   focus while Enter is held. `MultiSelect.Trigger` keeps the focus itself and has its own keys.
+3. **A key that was pressed on the other side of a popup's opening or closing activates nothing**,
+   whatever control has the focus now: a `Button`, a native button, a field whose Enter submits its
+   form, a link, in both modes (`internal/overlay/held-key.ts`, in the Popup of every dialog and
+   popover part). Pressed before the popup opened, its repeats are cancelled inside the popup;
+   pressed inside, they are cancelled wherever the focus went when the popup closed, until the key
+   is released. In a text field too: the key was not pressed for it.
+4. **A key pressed and held on one control repeats as in the browser**: a "+" `Button` in an open
+   popup counts on. So the rule is the popup's, and `Button` has none.
+5. **`MultiSelect.Trigger`** keeps the focus while its listbox opens, so item 3 does not reach it: it
+   ignores the repeats of Enter and Space itself, as the Combobox does those of Enter.
+6. **Not covered**: a JS-free Trigger whose popup takes no focus. The key stays on the button it was
+   pressed on, and the browser toggles the popup at every repeat.
