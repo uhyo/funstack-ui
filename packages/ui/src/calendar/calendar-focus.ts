@@ -214,6 +214,8 @@ export function createCalendarFocus(
         element.removeEventListener("focusout", onFocusOut);
         unwatch();
         setStop(null);
+        // Hidden by an `<Activity>` with the focus in it: no `focusout` is heard any more.
+        element.setAttribute("tabindex", "0");
         if (container === element) container = null;
       };
     },

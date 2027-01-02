@@ -94,6 +94,24 @@ function listenFocusLeave(popup: HTMLElement, root: CauseRecorder): () => void {
 }
 
 /**
+ * A press on what takes no focus (the month's name) gives it to the popup (`tabindex="-1"`), and not to a
+ * focusable element around the picker, which would be a leave. At the click it goes back to the day. Not
+ * in the press, and not when the user has selected text: a move of focus drops the selection.
+ */
+function listenPlainPress(popup: HTMLElement): () => void {
+  const onClick = (): void => {
+    const doc = popup.ownerDocument;
+    if (doc.activeElement !== popup) return;
+    const selection = doc.getSelection();
+    if (selection !== null && !selection.isCollapsed && popup.contains(selection.anchorNode))
+      return;
+    popup.querySelector<HTMLElement>(GRID)?.focus({ preventScroll: true });
+  };
+  popup.addEventListener("click", onClick);
+  return () => popup.removeEventListener("click", onClick);
+}
+
+/**
  * The calendar's container: `<div popover="auto" role="dialog">`, not modal, named by the Label and
  * placed against the Root. Opening moves focus to the Grid. Style it with `:popover-open`.
  *
@@ -129,6 +147,7 @@ export function DatePickerPopup({
     whileShown: (element, shown) => {
       const stops = [
         listenFocusLeave(element, popover),
+        listenPlainPress(element),
         // A press on the Trigger would move the focus there, which closes, and its click open it again.
         listenInvokerPresses(element),
         listenOutsidePress(element, { root: popover, source: shown.source, sparesInvokers: true }),
@@ -160,7 +179,7 @@ export function DatePickerPopup({
     style,
     styleRecipe: placement.styleRecipe,
     children: (s: DatePickerPopupState) => renderContent(() => resolveStateValue(children, s)),
-    props: { role: "dialog", ...rest },
+    props: { role: "dialog", tabIndex: -1, ...rest },
     libraryProps,
     ref,
   });
