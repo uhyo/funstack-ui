@@ -192,6 +192,10 @@ export function CalendarPage() {
           one step.
         </li>
         <li>
+          <strong>A screen reader announces both picks.</strong> The text after the first one is
+          English: for another language, pass <code>announce</code>.
+        </li>
+        <li>
           <strong>A range never goes over a disabled day that the user has seen.</strong> After the
           first pick, the days behind it are disabled too. The Calendar does not know a month that
           the user skipped, or that had not loaded, so check the whole range in your action.
@@ -301,6 +305,13 @@ export function CalendarPage() {
             type: "string",
             description:
               "Submits the day as an ISO string, in a hidden input (see [Forms](#forms)). Without it, nothing is submitted. Not for a range.",
+          },
+          {
+            name: "announce",
+            type: "(range: { start, end }, state: CalendarRootRangeState) => string | null",
+            default: '"Start: …. Choose the end date.", then the range',
+            description:
+              "For a range: what a screen reader announces after each of the two picks. `end` is `null` after the first one, and `start` and `end` are `Temporal.PlainDate` values. That text comes again when the keyboard focus returns to the days. Return `null` for silence.",
           },
           {
             name: "startName, endName",
@@ -512,7 +523,7 @@ export function CalendarPage() {
       />
       <PartFacts
         state={
-          "`CalendarDayState` is `{ date, selected, pending, disabled, busy, today, rangeStart, rangeEnd, rangePreview }`. `selected` is optimistic, and `true` for every day of a range. `pending` is `true` while an action runs that changes this day. `disabled` includes the Root's `disabled`, `min` and `max`."
+          "`CalendarDayState` is `{ date, selected, pending, disabled, busy, today, rangeStart, rangeEnd, rangePreview }`. `selected` is optimistic, and `true` for every day of a range. `pending` is `true` while an action runs that changes this day. `disabled` includes the Root's `disabled`, `min` and `max`, and, between the two picks of a range, the days behind a disabled one."
         }
         owned={
           "`tabIndex`, `aria-selected`, `aria-current`, `aria-disabled`, `onClick`, and the data attributes below."
@@ -583,7 +594,10 @@ export function CalendarPage() {
             "Focuses the first or last day that can be picked. From a day outside them, a key that leads further away does nothing.",
           ],
           ["Enter / Space", "Picks the focused day. Enter does not submit the form."],
-          ["Shift+Enter / Shift+Space", "In a range, picks the end, from the saved start."],
+          [
+            "Shift+Enter / Shift+Space",
+            "In a range, picks the end: from the first pick if there is one, or else from the saved start. Without either, it is the first pick.",
+          ],
           [
             "Escape",
             "Between the two picks of a range, drops the first pick. A popup around the Calendar stays open then. Otherwise not handled.",
