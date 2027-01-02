@@ -29536,3 +29536,9 @@ From trial app 14 (`memo/product-owner/dogfood-14-booking.md`, frictions 1 and 2
   once the commit that kept it has settled; nothing is compared while the control's own action is pending". With the patch, 35 of 809 tests of
   `text-field` and `field` fail: those that state the old rules (a reset to an invalid text, details without `valid`, a value from outside) and
   none else. Not prototyped: NumberField, DateField, DatePicker, Slider; a real browser.
+
+## 2027-01-02: accepted: a form reset leaves no draft; a kept draft the user has left follows another value (#382, #383)
+
+The user agreed to both rules as proposed (conventions 3.3.1 rules 10 and 11), including that a commit action is called with an empty `required`
+value at a form reset, with `details.valid` `false`. No text of the rules changed. To build: TextField, NumberField, Slider, DateField and DatePicker;
+the prototype covered TextField only.
