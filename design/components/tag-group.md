@@ -99,7 +99,7 @@ export interface TagGroupRootProps<V extends string = string> {
   removeAction?: Action<[value: InferredValue<V>, details: TagGroupRemoveDetails & Rejectable]>;
   /**
    * The screen-reader announcement of a removal. Default: `` `${labels.join(", ")} removed` ``.
-   * `state` is the Root's state before this removal (`removing` does not list it yet).
+   * `state` is the Root's state after this removal (conventions 11): `removing` lists it, `pending` is true.
    * `null` announces nothing (conventions 11).
    */
   announceRemoved?: (labels: readonly string[], state: TagGroupRootState) => string | null;

@@ -4788,6 +4788,12 @@ result-count announcement through `ariaNotify`). Rules:
 - It is **always overridable** through a prop that takes a **function** of the relevant state
   (`announce(count, state)`), never a plain string, so a localised message can depend on
   pluralisation and state; returning `null` announces nothing.
+- **`state` is the state after the event**, in every such function: what the parts render once the change the
+  message is about has been applied, the optimistic value included. A removal's state no longer has the removed
+  entry (`removing` lists it, a Combobox's `value` lacks it); a stepped number's state has the new number. What
+  changed is the first argument, so the state before can be derived, and a message about what is left ("2 labels
+  left") needs no arithmetic. The functions: `announce` (Combobox, NumberField, DateField, DatePicker, Calendar,
+  FileUpload), `announceRemoved` (Combobox, TagGroup), `announceSort` (Grid). Toast's `announce(toast)` has no state.
 - The library ships **no locale mechanism** (no provider, no `lang` detection): localisation is
   the consumer passing the function, and the docs show the one-liner next to every example.
 - Toast adds two: the announcement default (the `textContent` of `Toast.Title` and

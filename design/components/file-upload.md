@@ -301,7 +301,7 @@ list until the user removes them or the form is reset.
    wants it uses `XMLHttpRequest` (the docs have the function). Measured: `xhr.upload` progress events in the three
    engines, from 4 to over 1000 per upload.
 4. **Cancel.** `details.signal` aborts when the user removes the file or replaces it, at a form reset, and when the
-   Root unmounts. The item leaves at once. Whatever the action does after that is dropped and not reported: a result, an
+   Root unmounts (section 8 has the one exception). The item leaves at once. Whatever the action does after that is dropped and not reported: a result, an
    `AbortError`, and any other rejection (a wrapper of `XMLHttpRequest` rejects with its own error). An `AbortError`
    of an upload that was not cancelled keeps the file and is not reported (conventions 2.4).
 5. **How it ends** (the table of conventions 2.4.2, with a file where the text is):
@@ -351,8 +351,9 @@ list until the user removes them or the form is reset.
   short: the Form is `pending` from the submit, and the wait holds nothing in React. The `FormData` is the one of the
   submit; when the uploads that ran at the submit have ended, their values are set under `name` and the action is
   called. If one of them failed, the action is not called: the error shows and focus moves to the Trigger's input. A
-  file removed meanwhile is not sent; a file added meanwhile is not part of it. A second submit with the same data is
-  ignored. A reset or an unmount while it waits withdraws the submission. In a plain `<form>` nothing can wait: the
+  file removed meanwhile is not sent, and a `required` field left empty that way refuses the submission; a file added
+  meanwhile is not part of it. A second submit with the same data is ignored. A reset while it waits withdraws the
+  submission; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing can wait: the
   submit is refused with `"Wait until the files are uploaded."`, and so is a submitter with its own `formaction`.
 - **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
   page's buttons, and a running member does not stop an upload.
@@ -377,6 +378,8 @@ list until the user removes them or the form is reset.
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
   show or submit the result.
+- **Except the uploads that a submission waits for** (`field-form.md` 3.6.2 rule 10): they go on after the unmount,
+  and the form is sent with them. One that fails then is reported (conventions 2.4), since no list can show it.
 - Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
   hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
   runs no such cleanup.
@@ -419,8 +422,7 @@ is unmounted when it fails to load (a type the browser cannot draw), so whatever
   | `"removed"` | the user removed a file | `"report.pdf removed"` |
   | `"uploaded"` | the last running upload has ended | `"3 files uploaded"`, `"2 files uploaded, 1 not uploaded"` |
 
-  `state` is the state after the event (TagGroup's `announceRemoved` gets the one before; here three of the four
-  events only make sense after). One add with both kinds is two strings, `"added"` then `"refused"`. Files adopted at
+  `state` is the state after the event (conventions 11). One add with both kinds is two strings, `"added"` then `"refused"`. Files adopted at
   hydration are announced as added. `"uploaded"` counts the uploads that ended since the last time none ran; a
   cancelled one and one that ended by `details.reject()` are in neither number, and nothing is said for two zeros.
 

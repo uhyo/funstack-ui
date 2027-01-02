@@ -1067,7 +1067,7 @@ the only control that does. The control registers with the Form; a plain `<form>
    blocks the submit.
 2. **What is sent.** The `FormData` of the submit, as for every submission (3.6), with the submitter's entry. When the
    wait has ended, the entries of the control's `name` are set again: the values, in list order, of the files that were
-   in the list at the submit, are still in it and are uploaded. Every other field has the value of the submit.
+   in the list at the submit, that the user has not removed since, and that are uploaded. Every other field has the value of the submit.
 3. **The wait holds nothing in React.** It is outside any transition and is not counted as a pending action
    (conventions 2.3.1): a control the user changes meanwhile saves as on an idle page. The Form's transition, and its
    count, begin when the action is called.
@@ -1083,17 +1083,23 @@ the only control that does. The control registers with the Form; a plain `<form>
    Nothing is reset. A submission that waits behind it ends the same way, since it waits for the same file. An upload
    that ends by `details.reject()` removed its file; that is no failure, and the submission goes on without it.
 7. **A file removed while it waits** is not sent and no longer waited for, whether it was uploading or uploaded. If it
-   was the last one running, the action is called at once. Validation is not run again: a `required` field whose only
-   file the user removed is sent empty, and the server answers.
+   was the last one running, the action is called at once. **When the wait ends the control is judged again**, for the files that are left: if its input is not valid (a
+   `required` field whose only file the user removed), the submission ends as a refused attempt, as in rule 6, with
+   the browser's message. The form must not send what the browser would refuse. Only the control that was waited for
+   is judged; every other field has the value of the submit, which was valid.
 8. **A file added after the submit** is not part of it: not waited for, not sent. It is an edit, so a success does not
    reset the form (3.2).
 9. **A reset while it waits** withdraws the submission: nothing is sent, `pending` ends, nothing is reported. The reset
    cancels the uploads, and the user has emptied the form before anything left it. Once the action has been called a
    reset changes nothing of that run, as in 3.6.
-10. **Unmount while it waits**: the FileUpload's uploads are cancelled with it, and the submission is withdrawn. This
-    differs from a submission that waits for its turn (3.6), which is called after an unmount too: that one has all its
-    data. A form hidden by an `<Activity>` goes on and is sent. A FileUpload that unmounts alone, in a form that stays,
-    is rule 7 for all its files.
+10. **Unmount while it waits: the submission is still sent**, as one that waits for its turn is (3.6). The user
+    pressed the button; a dialog that closes after that must not drop the record. The uploads of the submit go on
+    after the unmount, of the form or of the FileUpload alone, and are not cancelled through `signal`; the action is
+    called when they have ended, with their values. Uploads that no submission waits for are cancelled as always
+    (`file-upload.md` 8). **A failure then has nowhere to show**, so it is reported (conventions 2.4): a throw as
+    itself, once; a `details.keepDraft(message)` as an `Error` with that message, or with the fallback of
+    `file-upload.md` 7. The action is not called. The control is not judged again (rule 7): nobody could have changed
+    it. A form hidden by an `<Activity>` goes on as a mounted one does.
 11. **A submitter with its own `formaction`** is React's path and cannot wait. While uploads run the Form cancels
     that submit and shows the control's message `"Wait until the files are uploaded."`, as a plain form does.
 12. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, waiting or not. A member that runs does not stop
@@ -1101,7 +1107,7 @@ the only control that does. The control registers with the Form; a plain `<form>
     Form's `pending`, which covers the wait.
 13. **In a `Dialog.Form`** the dialog stays open through the wait and the run, and closes after a success, as before.
     When its content unmounts, uploads of files added after the submit are cancelled. A dialog the user dismisses while
-    the submission waits: content that unmounts withdraws it (rule 10); content that is kept sends it, and the close
+    the submission waits: it is sent all the same (rule 10), whether the content unmounts or is kept, and the close
     that the success asks for finds the dialog closed.
 14. **The event log** has no entry for the wait; the submission has none either (conventions 16.5).
 
