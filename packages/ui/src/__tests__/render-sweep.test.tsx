@@ -19,6 +19,7 @@ import { Avatar } from "../avatar/index.js";
 import { Button } from "../button/index.js";
 import { Calendar } from "../calendar/index.js";
 import { DateField } from "../date-field/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -85,6 +86,14 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "Calendar.Weekdays": true,
   "Calendar.Month": true,
   "Calendar.Day": true,
+  "DatePicker.Root": true,
+  "DatePicker.Label": true,
+  "DatePicker.Input": true,
+  "DatePicker.Format": true,
+  "DatePicker.Value": true,
+  "DatePicker.Trigger": true,
+  "DatePicker.Popup": true,
+  "DatePicker.Calendar": true,
   "DateField.Root": true,
   "DateField.Label": true,
   "DateField.Input": true,
@@ -840,6 +849,31 @@ const TREES: readonly SweepTree[] = [
           ),
         } satisfies SweepTree,
         {
+          name: "DatePicker",
+          ui: (r) => (
+            <DatePicker.Root
+              defaultValue="2027-01-15"
+              locale="en-US"
+              defaultOpen
+              render={r("DatePicker.Root", "div")}
+            >
+              <DatePicker.Label render={r("DatePicker.Label", "label")}>Due</DatePicker.Label>
+              <DatePicker.Input render={r("DatePicker.Input", "input")} />
+              <DatePicker.Format render={r("DatePicker.Format", "span")} />
+              <DatePicker.Value render={r("DatePicker.Value", "span")} />
+              <DatePicker.Trigger render={r("DatePicker.Trigger", "button")}>
+                Open
+              </DatePicker.Trigger>
+              <DatePicker.Popup render={r("DatePicker.Popup", "div")}>
+                <DatePicker.Calendar render={r("DatePicker.Calendar", "div")}>
+                  <Calendar.Heading />
+                  <Calendar.Grid />
+                </DatePicker.Calendar>
+              </DatePicker.Popup>
+            </DatePicker.Root>
+          ),
+        } satisfies SweepTree,
+        {
           name: "DateField",
           ui: (r) => (
             <DateField.Root
@@ -945,7 +979,7 @@ describe("every part with render, under a render element that merges refs old-st
   it("the trees cover every part that accepts render", () => {
     // The date components need `Temporal`, which Node 24 has not.
     const expected = Object.keys(RENDER_PARTS).filter(
-      (part) => hasTemporal || !/^(Calendar|DateField)\./.test(part),
+      (part) => hasTemporal || !/^(Calendar|DateField|DatePicker)\./.test(part),
     );
     expect([...swept].sort()).toEqual(expected.sort());
   });
@@ -1060,6 +1094,15 @@ const popoverTrigger = (mode: "library" | "js-free") => (a: UnavailableArgs) => 
     </Popover.Trigger>
     <Popover.Popup aria-label="Share">Link</Popover.Popup>
   </Popover.Root>
+);
+const datePickerTrigger = (a: UnavailableArgs) => (
+  <DatePicker.Root locale="en-US" openChangeAction={a.action}>
+    <DatePicker.Input aria-label="Due" />
+    <DatePicker.Trigger disabled={a.disabled} render={a.render} {...a.pass}>
+      Choose
+    </DatePicker.Trigger>
+    <DatePicker.Popup aria-label="Due">Calendar</DatePicker.Popup>
+  </DatePicker.Root>
 );
 const menuTrigger = (a: UnavailableArgs) => (
   <Menu.Root openChangeAction={a.action}>
@@ -1438,6 +1481,9 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     )),
   },
   { part: "Popover.Trigger", sources: OWN, ui: popoverTrigger("library") },
+  ...(hasTemporal
+    ? [{ part: "DatePicker.Trigger", sources: OWN, ui: datePickerTrigger } as const]
+    : []),
   { part: "Popover.Trigger", context: "JS-free", sources: OWN, ui: popoverTrigger("js-free") },
   {
     part: "Popover.Trigger",
@@ -1719,6 +1765,8 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
   "Calendar.Previous": "row",
   "Calendar.Next": "row",
   "DateField.Root": { exempt: "native input" },
+  "DatePicker.Root": { exempt: "native input; the Trigger: date-picker.test.tsx" },
+  "DatePicker.Trigger": "row",
   "Calendar.Day": { exempt: "a <td>: no element form that a click activates; calendar.test.tsx" },
   Checkbox: { exempt: "native input: always natively disabled" },
   "CheckboxGroup.Root": { exempt: "native inputs" },
@@ -1856,7 +1904,7 @@ describe("an unavailable part runs no click handler (#255, conventions 3.6.2)", 
   it("every part with `disabled` has a row or a recorded exemption", () => {
     const rowParts = new Set(UNAVAILABLE_ROWS.map((row) => row.part));
     for (const [part, entry] of Object.entries(UNAVAILABLE_PARTS)) {
-      if (!hasTemporal && part.startsWith("Calendar.")) continue;
+      if (!hasTemporal && /^(Calendar|DatePicker)\./.test(part)) continue;
       if (entry === "row") expect.soft(rowParts.has(part as DisabledPart), part).toBe(true);
     }
   });

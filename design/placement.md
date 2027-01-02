@@ -206,7 +206,7 @@ part withholds its `style` it names its recipes instead:
 | `pan-x`, `pan-y` | `touch-action` | `Slider.Track`, `Slider.Thumb` (by orientation) |
 | `pan-x-zoom`, `pan-y-zoom` | `touch-action: pan-x pinch-zoom` / `pan-y pinch-zoom` | `Drawer.Popup` with `swipeDismiss` (by side) |
 | `interpolate-size` | `interpolate-size: allow-keywords` | `Accordion.Root`, `Collapsible.Root` with `experimental_interpolateSize` |
-| `area-<side>`, `area-<side>-start`, `area-<side>-end` (18) | the `position-area` of 13.1's table | every anchored Popup with a `side` (Popover, Tooltip, HoverCard, Menu, NavigationMenu) |
+| `area-<side>`, `area-<side>-start`, `area-<side>-end` (18) | the `position-area` of 13.1's table | every anchored Popup with a `side` (Popover, DatePicker, Tooltip, HoverCard, Menu, NavigationMenu) |
 | `flip`, `flip-inline` | `position-try-fallbacks` (both axes; a submenu's) | the same Popups |
 | `listbox` | `position-area: self-block-end span-self-inline-end`, `position-try-fallbacks: flip-block`, `min-width: anchor-size(width)` | `Combobox.Popup`, `MultiSelect.Popup` |
 

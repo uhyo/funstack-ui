@@ -172,7 +172,7 @@ export interface DateFieldRootProps extends Omit<
    */
   format?: Intl.DateTimeFormatOptions;
   /**
-   * What is announced (`ariaNotify()`) after a typed day was requested. Return `null` to announce
+   * What is announced (`ariaNotify()`) after a typed day (in a DatePicker also a picked one) was requested. Return `null` to announce
    * nothing.
    *
    * @defaultValue the day in words (`{ dateStyle: "full" }`)
@@ -215,8 +215,6 @@ export interface DateFieldRootProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, DateFieldState>;
 }
 
-const TYPES = transitionTypes("date-field");
-const changeTypes = () => TYPES;
 const IN_WORDS: Intl.DateTimeFormatOptions = { dateStyle: "full" };
 
 /**
@@ -234,13 +232,13 @@ interface KeptDraft {
   readonly isLost?: boolean;
 }
 
-function parseLimit(value: DateLike | undefined, prop: string): string | null {
-  return value === undefined ? null : parseDate(value, `DateField.Root ${prop}`);
+function parseLimit(value: DateLike | undefined, name: string): string | null {
+  return value === undefined ? null : parseDate(value, name);
 }
 
 /** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
-function parseValue(value: DateLike | null | undefined, prop: string): string | null | undefined {
-  return value === undefined || value === null ? value : parseDate(value, `DateField.Root ${prop}`);
+function parseValue(value: DateLike | null | undefined, name: string): string | null | undefined {
+  return value === undefined || value === null ? value : parseDate(value, name);
 }
 
 /** The browser's own message for a text in the wrong format, in its language, and the format. */
@@ -260,33 +258,65 @@ function formatMessage(doc: Document, format: string): string {
  *
  * @see https://ui.funstack.work/components/date-field
  */
-export function DateFieldRoot({
-  value: valueProp,
-  defaultValue: defaultValueProp,
-  valueChangeAction,
-  min: minProp,
-  max: maxProp,
-  today: todayProp,
-  locale: localeProp,
-  format: formatProp = NUMERIC_DATE,
-  announce,
-  name: nameProp,
-  form,
-  required: requiredProp = false,
-  disabled: disabledProp = false,
-  readOnly: readOnlyProp = false,
-  className,
-  style,
-  children,
-  render,
-  ...rest
-}: DateFieldRootProps) {
-  requireTemporal("DateField.Root");
-  const controlled = parseValue(valueProp, "value");
-  const defaultValue = parseValue(defaultValueProp, "defaultValue");
-  const min = parseLimit(minProp, "min");
-  const max = parseLimit(maxProp, "max");
-  const today = parseLimit(todayProp, "today");
+export function DateFieldRoot(props: DateFieldRootProps) {
+  const { context, element } = useDateFieldRoot(props, "DateField");
+  return <DateFieldContext value={context}>{element}</DateFieldContext>;
+}
+
+DateFieldRoot.displayName = "DateFieldRoot";
+
+export interface DateFieldRootHook {
+  /** For a `DateFieldContext` around `element`. */
+  readonly context: DateFieldContextValue;
+  readonly element: ReactNode;
+  /** The day as its ISO string. */
+  readonly optimistic: string | null;
+  readonly committed: string | null;
+  readonly pending: boolean;
+  readonly min: string | null;
+  readonly max: string | null;
+  readonly today: string | null;
+  /** A day that the user chose outside the input. Ends a draft; requests the day if it is another one. `close` runs
+   * after the action was called, and before anything is announced: a move of focus would cut it off.
+   */
+  readonly pick: (date: string, event: Event, close: () => void) => void;
+}
+
+const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
+
+/** `DateField.Root` and `DatePicker.Root`. `component` is the name in messages and in the event log. */
+export function useDateFieldRoot(
+  props: DateFieldRootProps,
+  component: keyof typeof NAMESPACES,
+): DateFieldRootHook {
+  const {
+    value: valueProp,
+    defaultValue: defaultValueProp,
+    valueChangeAction,
+    min: minProp,
+    max: maxProp,
+    today: todayProp,
+    locale: localeProp,
+    format: formatProp = NUMERIC_DATE,
+    announce,
+    name: nameProp,
+    form,
+    required: requiredProp = false,
+    disabled: disabledProp = false,
+    readOnly: readOnlyProp = false,
+    className,
+    style,
+    children,
+    render,
+    ...rest
+  } = props;
+  const part = `${component}.Root`;
+  requireTemporal(part);
+  const controlled = parseValue(valueProp, `${part} value`);
+  const defaultValue = parseValue(defaultValueProp, `${part} defaultValue`);
+  const min = parseLimit(minProp, `${part} min`);
+  const max = parseLimit(maxProp, `${part} max`);
+  const today = parseLimit(todayProp, `${part} today`);
   // Memoised on their content: an inline object or array is a new one at every render.
   const localeKey = JSON.stringify(localeProp);
   // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -332,10 +362,10 @@ export function DateFieldRoot({
         DateFieldValueChangeDetails & DraftKeepable
       >),
     consumer: { prop: "valueChangeAction", action: valueChangeAction },
-    transitionTypes: changeTypes,
-    warn: { component: "DateField.Root", prop: "value" },
+    transitionTypes: () => transitionTypes(NAMESPACES[component]),
+    warn: { component: part, prop: "value" },
     // Typed: a date of birth (conventions 16.7).
-    log: { component: "DateField", state: "value", typed: () => visibleRef.current },
+    log: { component, state: "value", typed: () => visibleRef.current },
   });
 
   const [draft, setDraft] = useState<string | null>(null);
@@ -556,12 +586,15 @@ export function DateFieldRoot({
   // --- The commit (design 3) --------------------------------------------------------------------
 
   const nextValidity = useNextValidity();
-  const adviseRefusal = useRefusalAdvice("DateField.Root");
+  const adviseRefusal = useRefusalAdvice(part);
   const rendersState = typeof children === "function" || typeof render === "function";
 
-  /** The one way to the action: `next` is valid. */
+  /**
+   * The one way to the action: `next` is valid. `picked`: there is no text of the user's to keep, so a
+   * failure shows the saved day.
+   */
   const save = useCallback(
-    (next: string | null, event: Event | undefined, reason: ChangeReason) => {
+    (next: string | null, event: Event | undefined, reason: ChangeReason, picked = false) => {
       const previous = latest.current.committed;
       // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
       const details = createActionDetails(event, {
@@ -569,7 +602,7 @@ export function DateFieldRoot({
         previous: previous === null ? null : objects.date(previous),
       }) as DateFieldValueChangeDetails & DraftKeepable;
       dispatch(next, details, {
-        keepDraft: true,
+        keepDraft: picked ? "when-asked" : true,
         onReject: ({ keptDraft, latest: isLatest, mounted, message }: Refusal) => {
           // A submission's own text, not edited since (see `isCommitted`).
           const left = typingRef.current?.isCommitted === true ? draftRef.current : null;
@@ -692,6 +725,42 @@ export function DateFieldRoot({
       leave,
       nextValidity,
       read,
+      rendersState,
+      revertDraft,
+      save,
+      say,
+      showCommitError,
+      syncHidden,
+    ],
+  );
+
+  const pick = useCallback(
+    (date: string, event: Event, close: () => void) => {
+      const { optimistic: shown, textOf: toText } = latest.current;
+      if (date === shown) {
+        if (draftRef.current !== null) revertDraft(shown);
+        close();
+        return;
+      }
+      clearDraft();
+      syncHidden(date);
+      if (!nextValidity.native(hiddenRef.current)) {
+        keep(toText(date), { kind: "invalid", value: date, reason: "activate" });
+        close();
+        showCommitError?.(true);
+        adviseRefusal(visibleRef.current, rendersState);
+        return;
+      }
+      save(date, event, "activate", true);
+      close();
+      say(date);
+    },
+    [
+      adviseRefusal,
+      clearDraft,
+      keep,
+      latest,
+      nextValidity,
       rendersState,
       revertDraft,
       save,
@@ -846,7 +915,7 @@ export function DateFieldRoot({
 
   useDevWarning(
     min !== null && max !== null && compareDates(min, max) > 0,
-    isDev && `DateField.Root: \`min\` (${min}) is after \`max\` (${max}); no day is valid.`,
+    isDev && `${part}: \`min\` (${min}) is after \`max\` (${max}); no day is valid.`,
   );
   const readable = useMemo(
     () => !isDev || isReadable(locale, format, (date) => formatDate(date, locale, format)),
@@ -855,12 +924,12 @@ export function DateFieldRoot({
   useDevWarning(
     !readable,
     isDev &&
-      `DateField.Root: the field cannot read its own text in this \`format\` ` +
+      `${part}: the field cannot read its own text in this \`format\` ` +
         `("${formatDate("2026-09-05", locale, format)}"). Show the day, the month and the whole ` +
         'year, in numbers or names: `{ dateStyle: "long" }`, for example. A two-digit year ' +
         "is the same text for 1926 and 2026.",
   );
-  useLocaleWarning("DateField", locale, resolvedLocale(locale));
+  useLocaleWarning(component, locale, resolvedLocale(locale));
 
   // --- Render -------------------------------------------------------------------------------------
 
@@ -942,7 +1011,5 @@ export function DateFieldRoot({
     props: rest,
     libraryProps,
   });
-  return <DateFieldContext value={context}>{element}</DateFieldContext>;
+  return { context, element, optimistic, committed, pending, min, max, today, pick };
 }
-
-DateFieldRoot.displayName = "DateFieldRoot";

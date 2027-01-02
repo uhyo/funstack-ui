@@ -9,10 +9,11 @@ export function DatesPage() {
       description="How FUNSTACK UI takes and gives dates: native Temporal without a polyfill, a Temporal value or an ISO string in props, a Temporal value in actions, strings for Server Functions, today on the server, and the runtimes and TypeScript version this needs."
     >
       <p className="page-intro">
-        The <a href="/components/calendar">Calendar</a> and the{" "}
-        <a href="/components/date-field">DateField</a> use <code>Temporal</code>, the date API built
-        into JavaScript. A day is a <code>Temporal.PlainDate</code>, which has no time and no time
-        zone. So a day never shifts to the one before it, as a <code>Date</code> can.
+        The <a href="/components/calendar">Calendar</a>, the{" "}
+        <a href="/components/date-field">DateField</a> and the{" "}
+        <a href="/components/date-picker">DatePicker</a> use <code>Temporal</code>, the date API
+        built into JavaScript. A day is a <code>Temporal.PlainDate</code>, which has no time and no
+        time zone. So a day never shifts to the one before it, as a <code>Date</code> can.
       </p>
 
       <h3 id="requirements">What you need</h3>
@@ -90,7 +91,7 @@ import { saveDueDate } from "./actions"; // "use server"; takes a string
 <Calendar.Root defaultValue={due} valueChangeAction={(date) => date && saveDueDate(date.toString())}>`}</CodeBlock>
       <p>
         In a Calendar, <code>date</code> is <code>null</code> only when a form is reset to no day.
-        In a DateField, the user can also empty the field. To save that too, send{" "}
+        In a DateField or a DatePicker, the user can also empty the field. To save that too, send{" "}
         <code>{"date?.toString() ?? null"}</code>.
       </p>
       <CodeBlock>{`// From a Server Component to a Client Component: pass the string.

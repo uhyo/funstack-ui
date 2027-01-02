@@ -609,6 +609,8 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   contenteditable inside the form: the data shows neither. A control that belongs to another form is not one of this form, also inside its element.
 - **A limit**: a control without a `name` that submits its form from its own handler or action counts as edited after the submit, because its
   edit is heard only then, and the form is kept. With a `name` the entries decide, and the form is reset. `OTPField` is exempt (7.1).
+- **The commit at a submission is no edit**: a NumberField, a DateField or a Combobox that commits its typed text at the `submit` event
+  does not report it as one, with or without a `name`. The edit was the typing before it, which has also dismissed a server error.
 - **The entries** are those of the controls (`new FormData(form)`), so the name and value of the submit button play no part.
   They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
   draft keeps its entry in step with its text (7.6).

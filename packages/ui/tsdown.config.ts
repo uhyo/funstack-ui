@@ -31,6 +31,7 @@ export default defineConfig({
     "src/grid/index.ts",
     "src/calendar/index.ts",
     "src/date-field/index.ts",
+    "src/date-picker/index.ts",
     "src/toast/index.ts",
     "src/slider/index.ts",
     "src/number-field/index.ts",

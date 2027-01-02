@@ -31,6 +31,8 @@ export interface CalendarFocus {
   readonly current: () => string | null;
   /** The day that last had focus, on screen or not. */
   readonly last: () => string | null;
+  /** The chosen day comes first again when focus enters the Grid. */
+  readonly forget: () => void;
   /** A keyboard move: focus now if the day shows, else in the commit that shows it. */
   readonly goTo: (date: string) => void;
 }
@@ -46,6 +48,18 @@ export function createCalendarFocus(
   let last: string | null = null;
   /** Focus is put on the container for a moment: no hand-over. */
   let parking = false;
+
+  /**
+   * The focused day is a Tab stop while the Grid is none. WebKit, in a popover with a `source`, takes
+   * Tab from an element with `tabindex="-1"` to the first stop of the popover: the user could not leave it.
+   */
+  let stop: Element | null = null;
+  const setStop = (element: Element | null): void => {
+    if (stop === element) return;
+    stop?.setAttribute("tabindex", "-1");
+    stop = element;
+    stop?.setAttribute("tabindex", "0");
+  };
 
   const isHidden = (element: Element): boolean => element.closest("[hidden]") !== null;
 
@@ -141,6 +155,7 @@ export function createCalendarFocus(
   /** Focus left the Grid. */
   const leave = (): void => {
     unwatch();
+    setStop(null);
     container?.setAttribute("tabindex", "0");
     wanted = null;
   };
@@ -158,12 +173,14 @@ export function createCalendarFocus(
       const onFocusIn = (event: FocusEvent): void => {
         unwatch();
         if (event.target === element) {
+          setStop(null);
           element.setAttribute("tabindex", "0");
           if (!parking) handOver(matchesFocusVisible(element));
           return;
         }
         element.setAttribute("tabindex", "-1");
         const target = event.target as Element;
+        setStop(dates.has(target) ? target : null);
         watch(target);
         // Other content is not waiting for a day: its Enter and Space are its own. The day is where
         // focus goes on.
@@ -189,12 +206,16 @@ export function createCalendarFocus(
       if (active === element) handOver(matchesFocusVisible(element));
       else if (element.contains(active)) {
         element.setAttribute("tabindex", "-1");
+        setStop(dates.has(active!) ? active : null);
         watch(active!);
       }
       return () => {
         element.removeEventListener("focusin", onFocusIn);
         element.removeEventListener("focusout", onFocusOut);
         unwatch();
+        setStop(null);
+        // Hidden by an `<Activity>` with the focus in it: no `focusout` is heard any more.
+        element.setAttribute("tabindex", "0");
         if (container === element) container = null;
       };
     },
@@ -238,6 +259,9 @@ export function createCalendarFocus(
     entry: (date) => days.get(date),
     current: () => wanted ?? dateOf(container?.ownerDocument.activeElement ?? null) ?? entryDate(),
     last: () => last,
+    forget() {
+      last = null;
+    },
     goTo(date) {
       const entry = shown(date);
       if (entry === null) wanted = date;

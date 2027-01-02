@@ -4,7 +4,7 @@
 // focus through all of it, the hidden rows, a real Dialog, view transitions with their types,
 // the accessibility tree (Chromium) and axe.
 import { screen } from "@testing-library/react";
-import { Component, use, useState } from "react";
+import { Activity, Component, use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
@@ -23,6 +23,7 @@ import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { nextFrame } from "../__tests__/stream-late.js";
 import { Dialog } from "../dialog/index.js";
+import { Popover } from "../popover/index.js";
 import { Calendar } from "./index.js";
 import type { CalendarMonthProps, CalendarRootProps } from "./index.js";
 
@@ -544,5 +545,67 @@ describe("Calendar in the browser", () => {
       expect(node.role?.value).toBe("gridcell");
       expect(node.name?.value).toBe("Sunday, January 10, 2027");
     }
+  });
+
+  it("in a Popover, Tab from a day leaves the popup, and the Grid is one Tab stop", async () => {
+    mount(
+      <>
+        <Popover.Root defaultOpen={false}>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Popup aria-label="Day" initialFocus='[role="grid"]'>
+            <Calendar.Root locale="en-US" defaultValue="2027-01-10">
+              <Calendar.Previous>p</Calendar.Previous>
+              <Calendar.Grid aria-label="Days" data-testid="tab-grid" />
+            </Calendar.Root>
+          </Popover.Popup>
+        </Popover.Root>
+        <button data-testid="after-popover">After</button>
+      </>,
+    );
+    await user.click(await screen.findByText("Open"));
+    const grid = screen.getByTestId("tab-grid");
+    await expect.poll(() => document.activeElement?.tagName).toBe("TD");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(1);
+    expect(grid).toHaveAttribute("tabindex", "-1");
+    await user.keyboard("{ArrowRight}");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(1);
+    await user.keyboard("{Tab}");
+    expect(document.activeElement).toBe(screen.getByTestId("after-popover"));
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(0);
+    expect(grid).toHaveAttribute("tabindex", "0");
+  });
+
+  it("hidden by an Activity while a day has the focus: Tab reaches the days again", async () => {
+    let setMode: (mode: "visible" | "hidden") => void = () => {};
+    function App() {
+      const [mode, set] = useState<"visible" | "hidden">("visible");
+      setMode = set;
+      return (
+        <>
+          <button data-testid="before-activity">Before</button>
+          <Activity mode={mode}>
+            <Calendar.Root locale="en-US" defaultValue="2027-01-10">
+              <Calendar.Grid aria-label="Days" data-testid="kept-grid" />
+            </Calendar.Root>
+          </Activity>
+        </>
+      );
+    }
+    mount(<App />);
+    const grid = await screen.findByTestId("kept-grid");
+    grid.focus();
+    await user.keyboard("{ArrowRight}");
+    const label = "Monday, January 11, 2027";
+    expect(document.activeElement).toHaveAttribute("aria-label", label);
+    setMode("hidden");
+    await expect.poll(() => grid.checkVisibility()).toBe(false);
+    await sleep(50);
+    setMode("visible");
+    await expect.poll(() => grid.checkVisibility()).toBe(true);
+    screen.getByTestId("before-activity").focus();
+    expect(grid).toHaveAttribute("tabindex", "0");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(0);
+    await user.keyboard("{Tab}");
+    expect(document.activeElement).toHaveAttribute("aria-label", label);
   });
 });

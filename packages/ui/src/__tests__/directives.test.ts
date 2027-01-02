@@ -188,6 +188,13 @@ const clientFiles = [
   "calendar/calendar-grid.mjs",
   "calendar/calendar-month.mjs",
   "calendar/calendar-day.mjs",
+  // Every DatePicker part and its context (design/components/date-picker.md 1).
+  "date-picker/date-picker-context.mjs",
+  "date-picker/date-picker-root.mjs",
+  "date-picker/date-picker-field-parts.mjs",
+  "date-picker/date-picker-trigger.mjs",
+  "date-picker/date-picker-popup.mjs",
+  "date-picker/date-picker-calendar.mjs",
   // Every DateField part and its context (design/components/date-field.md 1).
   "date-field/date-field-context.mjs",
   "date-field/date-field-root.mjs",
@@ -363,6 +370,7 @@ const directiveFreeFiles = [
   "multi-select/index.mjs",
   "calendar/index.mjs",
   "date-field/index.mjs",
+  "date-picker/index.mjs",
   // The Calendar's keys and its focus (design/components/calendar.md 5).
   "calendar/calendar-keyboard.mjs",
   "calendar/calendar-focus.mjs",

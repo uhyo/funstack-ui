@@ -119,6 +119,14 @@ type PublicProps = {
   CalendarMonthProps: UI.CalendarMonthProps;
   CalendarDaysProps: UI.CalendarDaysProps;
   CalendarDayProps: UI.CalendarDayProps;
+  DatePickerRootProps: UI.DatePickerRootProps;
+  DatePickerLabelProps: UI.DatePickerLabelProps;
+  DatePickerInputProps: UI.DatePickerInputProps;
+  DatePickerFormatProps: UI.DatePickerFormatProps;
+  DatePickerValueProps: UI.DatePickerValueProps;
+  DatePickerTriggerProps: UI.DatePickerTriggerProps;
+  DatePickerPopupProps: UI.DatePickerPopupProps;
+  DatePickerCalendarProps: UI.DatePickerCalendarProps;
   DateFieldRootProps: UI.DateFieldRootProps;
   DateFieldLabelProps: UI.DateFieldLabelProps;
   DateFieldInputProps: UI.DateFieldInputProps;
@@ -354,6 +362,14 @@ const listedKeys = {
   CalendarMonthProps: true,
   CalendarDaysProps: true,
   CalendarDayProps: true,
+  DatePickerRootProps: true,
+  DatePickerLabelProps: true,
+  DatePickerInputProps: true,
+  DatePickerFormatProps: true,
+  DatePickerValueProps: true,
+  DatePickerTriggerProps: true,
+  DatePickerPopupProps: true,
+  DatePickerCalendarProps: true,
   DateFieldRootProps: true,
   DateFieldLabelProps: true,
   DateFieldInputProps: true,
@@ -649,7 +665,9 @@ describe("action naming (conventions 10.1)", () => {
     type WithMonthChange = {
       [K in keyof PublicProps]: "onMonthChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
     }[keyof PublicProps];
-    expectTypeOf<WithMonthChange>().toEqualTypeOf<"CalendarRootProps">();
+    expectTypeOf<WithMonthChange>().toEqualTypeOf<
+      "CalendarRootProps" | "DatePickerCalendarProps"
+    >();
     // The event log (#288, conventions 16.1): only its provider has `onEvent`.
     type WithEvent = {
       [K in keyof PublicProps]: "onEvent" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
