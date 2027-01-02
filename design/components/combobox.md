@@ -2204,6 +2204,7 @@ single mode. Toggling the active option needs no announcement from the library: 
 (Backspace, Delete, `ChipRemove`, Clear) has no such feedback, and with Backspace focus does not
 even move, so the Root announces it with `ariaNotify()` on the Input: `announceRemoved`, default
 English `"Japan removed"` (labels joined with `", "`), a built-in string under conventions 11.
+Its `state` is the state after the removal: `value` no longer has the removed values.
 The label is the Chip's `label` prop, else the label cache's entry, else the chip's text read
 before it unmounts: its text nodes, skipping `[aria-hidden="true"]` subtrees and the
 `ChipRemove` (so a "×" in the remove button, or in an `aria-hidden` element, is not read),

@@ -1,6 +1,7 @@
 # FileUpload
 
-Status: **proposed** (#381). Not implemented. The open questions for the owner are in section 15.
+Status: **accepted** (#381; decided by the user on 2027-01-02). Not implemented yet. How the six questions were
+answered is in `design/CHANGELOG.md`.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.3 to 2.5, 2.7, 3.6, 11), `design/components/field-form.md`,
 `design/components/tag-group.md`, `design/components/progress.md` 4, `design/components/toast.md`,
@@ -217,7 +218,7 @@ previews. Each has one behaviour, below.
 | The picker | A click on the Trigger, or Enter or Space on its input. The browser's own. |
 | A drop | On the `DropZone`. Files only: a drag of text or a link is not touched. |
 | A folder in a drop | Its files are added, at any depth, in the order the browser lists them, with `item.path`. `.DS_Store`, `Thumbs.db` and `desktop.ini` are left out. Without `multiple` a folder is refused. |
-| A paste | While the focus is inside the `DropZone`, and the clipboard has files and no `text/plain`. So a screenshot pasted into a text area inside the zone is added, and text copied from a spreadsheet (text and a picture of it) stays text. |
+| A paste | While the focus is inside the `DropZone`, and the clipboard has files and either no `text/plain` or one that is only the files' names (files copied in a file manager). So a screenshot pasted into a text area inside the zone is added, and text copied from a spreadsheet (text and a picture of it) stays text. |
 | The phone's camera | `accept="image/*"` makes the system's chooser offer it. `capture` opens it at once. |
 
 - **With `multiple`, every way adds** to the list, at the end, in the order given. The native input replaces its
@@ -229,12 +230,21 @@ previews. Each has one behaviour, below.
   `DataTransfer`'s list). So the form data, `required` and what a screen reader reads on the input ("3 files") are
   the platform's own. Measured in the three engines: the write works, fires no event, and `FormData`,
   `validity.valueMissing` and a form reset follow it.
+- **What is written is a copy of each file** (`new File([file], file.name, { type, lastModified })`; no bytes are
+  copied). A browser compares a pick with the input's files by path, and fires `cancel`, not `change`, when they are
+  equal. A copy has no path, so the same file can be picked again. `item.file`, and what `uploadAction` gets, is the
+  file the user gave.
 - **While a drag with files is over the page**, every `DropZone` has `data-dragging`, and the one under the pointer
   `data-droptarget`. There is no "will be refused" state during the drag: the browser does not show the files before the drop.
 - **A drop that misses.** A file dropped elsewhere on a page makes the browser open it, and the page is gone. While a
   `DropZone` is mounted, the library cancels a drop of files that nothing else on the page took (another handler that
   called `preventDefault()`, a native file input), and the pointer shows that a drop does nothing there.
-- `disabled` and `readOnly`: nothing is added by any way. The zone takes no drop, and a miss is still cancelled.
+- **A drag that began on this page is ignored**: a picture of the page dragged by accident carries a file (the Image
+  part's too), and its drop would add a copy.
+- `disabled` and `readOnly`: nothing is added by any way. The zone takes no drop and has no `data-dragging`; a miss
+  is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing.
+- **The app can veto.** The library listens on the window, after the app: a drop or a paste whose event the app's own
+  `onDrop` or `onPaste` on the `DropZone` cancelled (`preventDefault()`) is not taken.
 
 ## 4. Keyboard and pointer
 
@@ -250,6 +260,9 @@ A file is refused when it does not pass `accept` (`"accept"`), is larger than `m
 none is added), or is a folder where one file is allowed (`"folder"`).
 
 - **A refused file is not added.** The others of the same pick or drop are.
+- **One reason per file, the first that applies.** With `multiple`: `"accept"`, `"maxSize"`, then `"maxFiles"` for
+  what passed. Without it, several things at once: every file is `"multiple"` (also one that fails `accept`) and a
+  folder is `"folder"`; one file alone: `"accept"`, then `"maxSize"`.
 - **`accept` is the platform's syntax and rule**: an extension token matches the name's end, a MIME token
   (`image/*`, `application/pdf`) matches `file.type`. A file whose type the browser does not know has `type` `""` and
   passes no MIME token (`.heic` on Windows, `.md`): list the extension too. The picker filters by the same
@@ -258,7 +271,8 @@ none is added), or is a folder where one file is allowed (`"folder"`).
   reset.
 - **In a Field they are the field's error**, as a refusal message (`field-form.md` 2.1): shown by `Field.Error`, not a
   constraint, so they never block a submission. The text is `announce`'s for `"refused"` (section 11).
-- **They are announced** at the add.
+- **They are announced** at the add. An `announce` that returns `null` for `"refused"` also leaves the Field without
+  this error: the app shows `state.refused` itself.
 - Outside a Field the app renders `state.refused` itself (the Root's `children` function). A FileUpload with limits
   belongs in a Field.
 - A check that needs the file's content (the size of a picture) is the upload's: `uploadAction` refuses with
@@ -273,7 +287,9 @@ Only with `uploadAction`. Each file is one call: `uploadAction(file, details)`.
 once when fewer than three run. `"uploaded"` when the action resolved; `"failed"` when it did not. Items stay in the
 list until the user removes them or the form is reset.
 
-1. **Three uploads run at once**, in list order. The others wait.
+1. **Three uploads run at once**, in list order. The others wait. A waiting file is uploaded with the `uploadAction`
+   of the moment it was chosen (conventions 2.5 rule 4). Whether a Root has `uploadAction` is fixed at its mount
+   (development error on a change).
 2. **It is not a React transition.** React holds every transition in the app while an async action is pending
    (conventions 2.3 item 5). An upload can take minutes. So the action is called in the event, outside any
    transition, and the list is urgent state, as the Toast queue is (conventions 2.6). An upload is not counted as
@@ -285,8 +301,9 @@ list until the user removes them or the form is reset.
    wants it uses `XMLHttpRequest` (the docs have the function). Measured: `xhr.upload` progress events in the three
    engines, from 4 to over 1000 per upload.
 4. **Cancel.** `details.signal` aborts when the user removes the file or replaces it, at a form reset, and when the
-   Root unmounts. The item leaves at once. The rejection that follows, an `AbortError`, is not reported (conventions
-   2.4). A client that ignores the signal finishes unseen: its result is dropped.
+   Root unmounts (section 8 has the one exception). The item leaves at once. Whatever the action does after that is dropped and not reported: a result, an
+   `AbortError`, and any other rejection (a wrapper of `XMLHttpRequest` rejects with its own error). An `AbortError`
+   of an upload that was not cancelled keeps the file and is not reported (conventions 2.4).
 5. **How it ends** (the table of conventions 2.4.2, with a file where the text is):
 
    | The action | The item | Reported |
@@ -306,7 +323,9 @@ list until the user removes them or the form is reset.
    the result.
 8. **Removing.** `Remove` on a waiting or uploading item cancels it. On a failed or selected one it drops it. On an
    uploaded one with `removeAction`: the item is hidden at once, the action runs in the Root's transition, and a
-   rejection shows it again, exactly as `tag-group.md` 3. Without `removeAction` it is dropped; what stays on the
+   rejection shows it again, in its place, exactly as `tag-group.md` 3. While the action runs the file is in no
+   count: not in `state.items` or the List's `items`, not in `maxFiles`, the input, `required` or the hidden inputs.
+   When it resolves the item is dropped. Without `removeAction` it is dropped at once; what stays on the
    server is the app's to clean.
 9. **Order.** The hidden inputs are in list order, not in the order the uploads ended.
 10. **Another client** (chunks, resuming, a storage service's own library) is wrapped in the action: start it,
@@ -326,14 +345,18 @@ list until the user removes them or the form is reset.
   browser's.
 - **A failed upload blocks a submission.** The form cannot send what the user chose. The message is the control's own
   constraint (`ownMessage`, `field-form.md` 7.1): `"Remove the files that were not uploaded, or try again."`, a
-  fallback that a Field replaces through `Field.Error`.
-- **A submit while uploads run.** In a `Form.Root` it waits for them (open question 1). The Form is `pending` from
-  the submit. The wait is outside the Form's transition, so it holds nothing. The `FormData` is the one of the submit;
-  when the uploads that ran at the submit have ended, their values are added under `name`, and the action is called.
-  If one of them failed, the action is not called: the error shows and focus moves to the Trigger's input, as after a
-  refused attempt. A file added after the submit is not part of it. A second submit meanwhile is a duplicate
-  (`whilePending`). In a plain `<form>` nothing can wait: the submit is refused with
-  `"Wait until the files are uploaded."`.
+  fallback that a Field replaces through `Field.Error`. Outside a Field the library writes it into the input's custom
+  validity itself, as Combobox does.
+- **A submit while uploads run.** In a `Form.Root` it waits for them, and the full rule is `field-form.md` 3.6.2. In
+  short: the Form is `pending` from the submit, and the wait holds nothing in React. The `FormData` is the one of the
+  submit; when the uploads that ran at the submit have ended, their values are set under `name` and the action is
+  called. If one of them failed, the action is not called: the error shows and focus moves to the Trigger's input. A
+  file removed meanwhile is not sent, and a `required` field left empty that way refuses the submission; a file added
+  meanwhile is not part of it. A second submit with the same data is ignored. A reset while it waits withdraws the
+  submission; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing can wait: the
+  submit is refused with `"Wait until the files are uploaded."`, and so is a submitter with its own `formaction`.
+- **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
+  page's buttons, and a running member does not stop an upload.
 - **Reset** (a reset button, `autoReset` after a success): every item leaves and running uploads are cancelled.
   `removeAction` is not called: after a success the files belong to the record. A file added after the submit counts as an
   edit, so that form is not reset (`field-form.md` 3.2).
@@ -355,6 +378,8 @@ list until the user removes them or the form is reset.
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
   show or submit the result.
+- **Except the uploads that a submission waits for** (`field-form.md` 3.6.2 rule 10): they go on after the unmount,
+  and the form is sent with them. One that fails then is reported (conventions 2.4), since no list can show it.
 - Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
   hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
   runs no such cleanup.
@@ -373,7 +398,7 @@ is unmounted when it fails to load (a type the browser cannot draw), so whatever
 - Before hydration the Trigger works; the `DropZone` and the list do not. Files chosen then are in the input and are
   adopted as items at hydration (`reason: "platform"`). With `uploadAction` their uploads start then.
 - **With `uploadAction`, the input has the `name` in the server HTML** and loses it to the hidden inputs after
-  hydration (open question 5). So a form posted before hydration carries the files themselves, and the form's action
+  hydration (in the commit after the hydration render, so nothing mismatches). So a form posted before hydration carries the files themselves, and the form's action
   accepts both: `typeof entry === "string" ? entry : await store(entry)`.
 - Gap, stated: before hydration the user sees no list, since the input is visually hidden.
 
@@ -397,6 +422,10 @@ is unmounted when it fails to load (a type the browser cannot draw), so whatever
   | `"removed"` | the user removed a file | `"report.pdf removed"` |
   | `"uploaded"` | the last running upload has ended | `"3 files uploaded"`, `"2 files uploaded, 1 not uploaded"` |
 
+  `state` is the state after the event (conventions 11). One add with both kinds is two strings, `"added"` then `"refused"`. Files adopted at
+  hydration are announced as added. `"uploaded"` counts the uploads that ended since the last time none ran; a
+  cancelled one and one that ended by `details.reject()` are in neither number, and nothing is said for two zeros.
+
   Progress is not announced. A `Progress.Root` in the item has the value for a user who goes to it. One summary at the
   end replaces a message per file.
 - The app shows a failure as text in the item (`item.message`, or its own words), not by colour alone.
@@ -406,7 +435,7 @@ is unmounted when it fails to load (a type the browser cannot draw), so whatever
 | Part | Relation |
 | --- | --- |
 | Progress | The app renders `Progress.Root value={item.progress}` in an item. No progress part here. |
-| TagGroup | Not used in the markup. Same focus and removal rules, shared internally. A list of files the server already has is a TagGroup (open question 4). |
+| TagGroup | Not used in the markup. Same focus and removal rules, shared internally. A list of files the server already has is a TagGroup (section 14). |
 | Toast | Not used. A thrown upload error reaches the app's `ActionErrorProvider`, which may show a toast. |
 | Button | The Trigger is a label, so it is not a `Button`. `Remove` and `Retry` are plain buttons of this component, as `TagGroup.Remove`. |
 | `Field.Control type="file"` | Stays the plain native input, for an app that wants nothing more. |
@@ -417,44 +446,71 @@ No part has a `transition` prop, as no item of a collection has one (conventions
 
 - Chunked and resumable uploads, pause, speed and time left: another client's, through `uploadAction` (section 6).
 - Editing, cropping or shrinking a picture; thumbnails.
+- **Files the record already has**, as items of this list (a `defaultValue` of described files). For now the app lists
+  them itself (section 14). **Open, to look at again** after the component has been tried in a real edit form:
+  `required` and `maxFiles` do not count such files, and there are two lists.
 - A controlled list, and adding a file from a script.
 - Picking a folder with the button (`webkitdirectory`): one input cannot offer files and folders.
 - A second Trigger (a "take a photo" button beside "choose files").
 - Reordering the files.
 - Files from a URL or another service.
+- A network client. The library ships none; the docs have the function for progress (section 14).
 - One request for many files with progress: that is the form's own submission, without progress.
 
-## 14. What the conventions gain when this is accepted
+## 14. Docs page
 
-- 1.1: the parts `DropZone` and `Retry`; `Trigger` as a label around the control.
-- 2.1, 2.3, 2.3.1: `uploadAction`, an action that is awaited outside a transition and not counted.
-- 2.4.2: `keepDraft` on `uploadAction`. 2.7: the returned string; a control that makes a `Form.Root` submission wait.
-- 3.6.1 and `field-form.md` 7.2: FileUpload as a form value control.
-- 4.1: `status` for an item, `dragging` and `dropTarget` for a `DropZone`. 11: the strings of sections 7 and 11.
-- 16.5: entries for an add and a removal, without file names (16.7).
+The page shows, in this order: the smallest use (section 1); upload at once with progress, cancel and retry; the
+function for progress with `XMLHttpRequest` (about 15 lines, with `signal` and `reportProgress`); a drop area with a
+paste; a Form that waits; `announce` in another language; another client wrapped in `uploadAction`; and an edit form.
 
-## 15. Open questions for the owner
+**An edit form with files the record already has.** The library has no prop for them in v1. The app lists them itself,
+in a TagGroup with its own hidden inputs, above the FileUpload and under the same `name`:
 
-1. **A submit while files are still uploading.** Recommended: in a `Form.Root` the submit waits for them and then
-   sends; if one fails, nothing is sent and the error shows. The other way: refuse the submit with "Wait until the
-   files are uploaded", and the user presses again. Cost of waiting: `Form.Root` gets a new rule (a control can make a
-   submission wait), and a form can be pending for as long as an upload takes.
-2. **How many uploads run at once.** Recommended: three, with no prop. The other ways: one at a time, which is the
-   rule for every other action (conventions 2.5) and is slow for many small files; or a prop. Cost of three: the
-   server gets the files in no fixed order, and an app with a stricter server must queue inside its own action.
-3. **How a refused file is shown** (wrong type, too large, too many). Recommended: it is not added, and one message
-   says so: the Field's error, an announcement, and `state.refused`, until the user's next add or removal. The other
-   way: a row in the list marked as refused, until removed. Cost of the message: it is gone at the next change, and it
-   needs one English default text that is visible in a Field (overridable). A row per file is bad when 90 of 100 files
-   exceed a limit.
-4. **Files the record already has** (an edit form with two attachments). Recommended for v1: the app lists them itself
-   (a TagGroup with its own hidden inputs) next to the FileUpload. The other way: a `defaultValue` of described files
-   that the Root shows as uploaded items. Cost of waiting: `required` and `maxFiles` do not count the existing files,
-   and there are two lists in the markup.
-5. **Upload at once, in a form that is posted before hydration.** Recommended: until hydration the file input has
-   the form's `name`, so such a post carries the files themselves. The other ways: never a name (the post then lacks
-   files chosen before hydration, silently), or a disabled Trigger until hydration. Cost: the form's action must take
-   a `File` as well as an id. TypeScript already asks for that check.
-6. **Progress needs `XMLHttpRequest` today.** Recommended: the library ships no network client, and the docs have the
-   function (about 15 lines). The other way: export a small `upload()` helper. Cost of none: every app copies those
-   lines. `fetch` may get progress later (a proposal is open); nothing in this design changes then.
+```tsx
+function Attachments({ saved }: { saved: readonly { id: string; name: string }[] }) {
+  const [kept, setKept] = useState(saved);
+  return (
+    <Field.Root name="attachments" required={kept.length === 0}>
+      <Field.Label>Attachments</Field.Label>
+      <TagGroup.Root removeAction={(id) => setKept((files) => files.filter((file) => file.id !== id))}>
+        <TagGroup.List aria-label="Attached files">
+          {kept.map((file) => (
+            <TagGroup.Tag key={file.id} value={file.id}>
+              {file.name}
+              <input type="hidden" name="attachments" value={file.id} />
+              <TagGroup.Remove aria-label={`Remove ${file.name}`}>×</TagGroup.Remove>
+            </TagGroup.Tag>
+          ))}
+        </TagGroup.List>
+      </TagGroup.Root>
+      <FileUpload.Root multiple maxFiles={5 - kept.length} uploadAction={uploadAttachment}>
+        <FileUpload.Trigger>Add files</FileUpload.Trigger>
+        <FileUpload.List>{/* as in section 1 */}</FileUpload.List>
+      </FileUpload.Root>
+      <Field.Error />
+    </Field.Root>
+  );
+}
+```
+
+The page says with it:
+
+- The form's action gets the kept ids and then the new ones, under one name. The record's files are that list.
+- Removing a kept file deletes nothing until the form is saved: `removeAction` only changes the app's state.
+- The FileUpload does not know the kept files. So the app passes what is left of the limit (`maxFiles`), and
+  `required` only while none is kept.
+- A reset of the form empties the FileUpload; the app puts `kept` back itself (an `onReset` on the form, or a `key`).
+- There are two lists, and a screen reader hears two. One list of both kinds is not possible with these parts. That
+  is why this is looked at again (section 13).
+
+## 15. To verify at implementation
+
+- A screen reader: what it reads on the file input inside the label, and that `ariaNotify()` on it is spoken.
+- A real drag from the desktop in Firefox and WebKit, a folder there, and that the page-wide cancel keeps a missed
+  drop from opening the file.
+- That a copy written into the input makes a second pick of the same file fire `change` (Chromium through CDP; the
+  other engines by hand), and that a file manager's copy comes with `text/plain` of the names only.
+- Whether the app's own `useFormStatus` can be pending during the run that follows a wait (`field-form.md` 3.6.2 rule
+  4 promises nothing for it).
+- Where focus is after the picker closes.
+- A phone: `capture`, the system's chooser, a paste.
