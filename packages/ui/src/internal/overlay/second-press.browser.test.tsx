@@ -19,6 +19,7 @@ import {
   sleep,
 } from "../../__tests__/browser-helpers.js";
 import { mouse, touch } from "../../__tests__/browser-commands.js";
+import { deferred } from "../../__tests__/helpers.js";
 
 const el = (id: string): HTMLElement => screen.getByTestId(id);
 const isOpen = () => el("popup").matches(":popover-open, dialog[open]");
@@ -36,6 +37,7 @@ beforeEach(() => {
     .under { position: fixed; left: 100px; top: 100px; width: 120px; height: 60px; }
     .aside { position: fixed; left: 400px; top: 10px; }
     .input { position: fixed; left: 400px; top: 60px; }
+    .save { position: fixed; left: 10px; top: 200px; }
     .popup { position: fixed !important; inset: 90px auto auto 90px !important;
       position-area: none !important; position-try: none !important; box-sizing: border-box;
       margin: 0 !important; padding: 10px; border: 0; width: 140px !important;
@@ -493,6 +495,50 @@ describe("a button that closes its popup", () => {
     const at = await pick(form(600, remove));
     await mouse.click(at.x, at.y);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  });
+
+  it("a dialog that closes late does not end the wait of a newer click", async (context) => {
+    const remove = vi.fn();
+    const work = deferred();
+    render(
+      <>
+        <Dialog.Root {...library}>
+          <Dialog.Trigger data-testid="open">Edit</Dialog.Trigger>
+          <Dialog.Popup data-testid="dialog" aria-label="Edit">
+            <Popover.Root {...library}>
+              <Popover.Trigger {...triggerProps} />
+              {/* Kept: the clicked Save is still in the dialog when that closes. */}
+              <Popover.Popup {...popupProps} keepMounted>
+                <Popover.Close {...closeProps} />
+                <Dialog.Close data-testid="save" className="save" action={() => work.promise}>
+                  Save
+                </Dialog.Close>
+              </Popover.Popup>
+            </Popover.Root>
+          </Dialog.Popup>
+        </Dialog.Root>
+        <Delete action={remove} />
+      </>,
+    );
+    const dialog = el("dialog") as HTMLDialogElement;
+    el("open").click();
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    el("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await sleep(50);
+    const [save, at] = [center("save"), center("option")];
+    expect(document.elementFromPoint(save.x, save.y)).toBe(el("save"));
+    await mouse.click(save.x, save.y);
+    await vi.waitFor(() => expect(el("save")).toHaveAttribute("data-pending"));
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(isOpen()).toBe(false));
+    expect(dialog.open).toBe(true);
+    work.resolve();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    await pressAgain(context, () => mouse.click(at.x, at.y));
+    await quietPeriod(50, "an event of the press");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it.each(["library", "JS-free"] as const)("closed by a key, %s: a press there", async (mode) => {
