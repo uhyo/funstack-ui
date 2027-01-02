@@ -12,8 +12,11 @@ import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-help
 import { user } from "../__tests__/browser-user.js";
 import { browserName } from "../__tests__/engine.js";
 import { Calendar } from "../calendar/index.js";
+import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
+import { Popover } from "../popover/index.js";
+import { Tabs } from "../tabs/index.js";
 import { DatePicker } from "./index.js";
 import type { DatePickerOpenChangeDetails, DatePickerRootProps } from "./index.js";
 
@@ -29,11 +32,14 @@ const at = () => {
 
 function Picker({
   children,
+  extra,
   keepsFocus = false,
   keepMounted = false,
   ...props
 }: Omit<DatePickerRootProps, "children"> & {
   readonly children?: ReactNode;
+  /** The app's own content in the popup, after the days. */
+  readonly extra?: ReactNode;
   /** As Safari on a Mac: a press on the button moves no focus. */
   readonly keepsFocus?: boolean;
   readonly keepMounted?: boolean;
@@ -60,6 +66,7 @@ function Picker({
           <Calendar.Heading data-testid="heading" />
           <Calendar.Next data-testid="next">n</Calendar.Next>
           <Calendar.Grid>{children}</Calendar.Grid>
+          {extra}
         </DatePicker.Calendar>
       </DatePicker.Popup>
     </DatePicker.Root>
@@ -374,6 +381,146 @@ describe("DatePicker in an engine", () => {
       await sleep(100);
       expect(isOpen()).toBe(true);
       expect(told()).toEqual([]);
+    });
+
+    it("not by a dialog opened in the popup, nor by its close", async () => {
+      await mount(
+        <Picker
+          closeOnPick={false}
+          extra={
+            <Dialog.Root>
+              <Dialog.Trigger data-testid="more">More</Dialog.Trigger>
+              <Dialog.Popup aria-label="More" data-testid="dialog">
+                <button data-testid="in-dialog">In the dialog</button>
+              </Dialog.Popup>
+            </Dialog.Root>
+          }
+        />,
+      );
+      await user.click(q("trigger"));
+      await opened();
+      await user.keyboard("{ArrowRight}{Enter}");
+      expect(isOpen()).toBe(true);
+      await user.click(q("more"));
+      await expect.poll(at).toBe("in-dialog");
+      expect(isOpen()).toBe(true);
+      await user.keyboard("{Escape}");
+      await expect.poll(() => q("dialog")?.matches("[open]") ?? false).toBe(false);
+      await sleep(100);
+      expect(isOpen()).toBe(true);
+      expect(at()).toBe("more");
+    });
+
+    it("not by a window that loses the focus: the day stays the active element", async () => {
+      const told = await scene();
+      document.activeElement!.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      window.dispatchEvent(new FocusEvent("blur"));
+      await sleep(50);
+      expect(isOpen()).toBe(true);
+      expect(told()).toEqual([]);
+    });
+
+    it("not while a month loads and its days replace the busy ones", async () => {
+      let load = (): void => {};
+      const february = new Promise<void>((resolve) => (load = resolve));
+      function Loading({ month }: { month: string }) {
+        if (month !== "2027-01") use(february);
+        return <Calendar.Days />;
+      }
+      await mount(
+        <Picker>
+          <Calendar.Month>{({ month }) => <Loading month={month.toString()} />}</Calendar.Month>
+        </Picker>,
+      );
+      await user.click(q("trigger"));
+      await opened();
+      await expect.poll(at).toBe(JAN10);
+      await user.keyboard("{PageDown}");
+      await expect.poll(() => q("popup").querySelector("[data-busy]")).not.toBeNull();
+      load();
+      await expect.poll(() => q("popup").querySelector("[data-busy]")).toBeNull();
+      await expect.poll(at).toBe("Wednesday, February 10, 2027");
+      expect(isOpen()).toBe(true);
+    });
+
+    // Each takes the focus of a press on plain text inside it.
+    const around: Record<string, (picker: ReactNode) => ReactNode> = {
+      Dialog: (picker) => (
+        <Dialog.Root defaultOpen>
+          <Dialog.Popup aria-label="Task">{picker}</Dialog.Popup>
+        </Dialog.Root>
+      ),
+      Popover: (picker) => (
+        <Popover.Root defaultOpen>
+          <Popover.Trigger>Task</Popover.Trigger>
+          <Popover.Popup aria-label="Task">{picker}</Popover.Popup>
+        </Popover.Root>
+      ),
+      "Tabs.Panel": (picker) => (
+        <Tabs.Root defaultValue="a">
+          <Tabs.List aria-label="Task">
+            <Tabs.Tab value="a">A</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="a">{picker}</Tabs.Panel>
+        </Tabs.Root>
+      ),
+      "<main tabindex>": (picker) => <main tabIndex={-1}>{picker}</main>,
+    };
+    describe.each(Object.entries(around))("in a %s", (_name, wrap) => {
+      async function inside() {
+        const onOpen = vi.fn();
+        await mount(
+          wrap(
+            <Picker
+              openChangeAction={onOpen}
+              extra={
+                <p data-testid="text" style={{ font: "20px monospace", width: 300 }}>
+                  some plain text here
+                </p>
+              }
+            />,
+          ),
+        );
+        await user.click(q("trigger"));
+        await opened();
+        await expect.poll(at).toBe(JAN10);
+        onOpen.mockClear();
+        return onOpen;
+      }
+
+      it("not by a press on plain text: the day has the focus again", async () => {
+        const onOpen = await inside();
+        await user.keyboard("{ArrowRight}");
+        for (const id of ["heading", "text"]) {
+          await press(q(id));
+          await expect.poll(at).toBe(JAN11);
+        }
+        await sleep(50);
+        expect(isOpen()).toBe(true);
+        expect(onOpen).not.toHaveBeenCalled();
+      });
+
+      it("the user can select text", async () => {
+        const onOpen = await inside();
+        const box = q("text").getBoundingClientRect();
+        const y = box.top + box.height / 2;
+        await mouse.move(box.left + 2, y);
+        await mouse.down(box.left + 2, y);
+        await mouse.move(box.left + 60, y);
+        await mouse.move(box.left + 120, y);
+        await mouse.up(box.left + 120, y);
+        await sleep(50);
+        // Not its text: Firefox gives "" for it in the Dialog, where the same characters are selected.
+        const { anchorNode, anchorOffset, focusOffset } = getSelection()!;
+        expect(q("text").contains(anchorNode)).toBe(true);
+        expect([anchorOffset, focusOffset]).toEqual([0, 10]);
+        expect(isOpen()).toBe(true);
+        expect(onOpen).not.toHaveBeenCalled();
+        // The focus is still in the popup.
+        await user.keyboard("{Escape}");
+        await closed();
+        expect(at()).toBe("trigger");
+      });
     });
 
     it("a press on the Trigger closes by its click, once, and does not open it again", async () => {

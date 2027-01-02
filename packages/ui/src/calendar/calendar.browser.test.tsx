@@ -4,7 +4,7 @@
 // focus through all of it, the hidden rows, a real Dialog, view transitions with their types,
 // the accessibility tree (Chromium) and axe.
 import { screen } from "@testing-library/react";
-import { Component, use, useState } from "react";
+import { Activity, Component, use, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
@@ -573,5 +573,39 @@ describe("Calendar in the browser", () => {
     expect(document.activeElement).toBe(screen.getByTestId("after-popover"));
     expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(0);
     expect(grid).toHaveAttribute("tabindex", "0");
+  });
+
+  it("hidden by an Activity while a day has the focus: Tab reaches the days again", async () => {
+    let setMode: (mode: "visible" | "hidden") => void = () => {};
+    function App() {
+      const [mode, set] = useState<"visible" | "hidden">("visible");
+      setMode = set;
+      return (
+        <>
+          <button data-testid="before-activity">Before</button>
+          <Activity mode={mode}>
+            <Calendar.Root locale="en-US" defaultValue="2027-01-10">
+              <Calendar.Grid aria-label="Days" data-testid="kept-grid" />
+            </Calendar.Root>
+          </Activity>
+        </>
+      );
+    }
+    mount(<App />);
+    const grid = await screen.findByTestId("kept-grid");
+    grid.focus();
+    await user.keyboard("{ArrowRight}");
+    const label = "Monday, January 11, 2027";
+    expect(document.activeElement).toHaveAttribute("aria-label", label);
+    setMode("hidden");
+    await expect.poll(() => grid.checkVisibility()).toBe(false);
+    await sleep(50);
+    setMode("visible");
+    await expect.poll(() => grid.checkVisibility()).toBe(true);
+    screen.getByTestId("before-activity").focus();
+    expect(grid).toHaveAttribute("tabindex", "0");
+    expect(grid.querySelectorAll('td[tabindex="0"]')).toHaveLength(0);
+    await user.keyboard("{Tab}");
+    expect(document.activeElement).toHaveAttribute("aria-label", label);
   });
 });

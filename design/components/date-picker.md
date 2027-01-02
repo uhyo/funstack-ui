@@ -158,6 +158,10 @@ text, which the user replaced by the pick.
   falls to nothing (a day that goes with its month, a window switch) is no leave. Focus that leaves the document is one. Not as in
   a Popover, which stays open (`popover.md` 6.3). A press on the Trigger moves no focus while the popup is open: it would
   close the popup, and its click would open it again.
+- **A press on plain text in the popup is no leave** (the Heading, the app's own text). The popup has `tabindex="-1"` and takes the focus; without it the
+  focus would go to a focusable element around the picker (a Dialog, a Popover, a `Tabs.Panel`, `<main tabindex="-1">`) and close the
+  popup. At the click the focus goes back to the day, unless the user has selected text in the popup: a move of focus, or a prevented
+  `mousedown`, would drop the selection.
 - **Where Tab goes**: the Root is the `source` of the popup, so the browser puts the popup right after the Root's start. Tab
   leads to the Input, Shift+Tab to what is before the Root.
 

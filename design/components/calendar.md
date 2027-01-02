@@ -235,7 +235,8 @@ Real focus (17.4): every `Day` renders `tabindex="-1"`, the Grid `tabindex="0"` 
 to the **entry day**: the day that last had focus, if it is shown; else the chosen day (the
 start of a range); else today; else the first enabled day of the month; else its first day.
 While a day has focus, the library writes `tabindex="0"` on it and `-1` on the Grid, through the DOM: with both at `-1`, WebKit takes Tab
-to the first stop of the popover around the calendar, and the user cannot leave it by Tab.
+to the first stop of the popover around the calendar, and the user cannot leave it by Tab. Both are written back
+when the focus leaves the Grid, or goes to the Grid itself, and when the Grid unmounts or an `<Activity>` hides it: the Grid is the one stop again.
 
 | Key | Does |
 | --- | --- |

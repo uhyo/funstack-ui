@@ -29083,3 +29083,12 @@ the user could type under it, and Alt+ArrowDown did not lead back.
 - **Changed in the Calendar too** (`components/calendar.md` 5): in WebKit, Tab never left a Calendar in a popup, also in a plain
   Popover: day, Previous, Next, day. It takes Tab from an element with `tabindex="-1"` to the first stop of a popover that has a
   `source`. The focused day is `tabindex="0"` now, while the Grid is `-1`; in plain DOM that is enough, and changes nothing in the other engines.
+
+## 2027-01-02: DatePicker, a press on plain text; Calendar in an Activity (#356)
+
+Changed: `components/date-picker.md` 3, `components/calendar.md` 5. Found by rev-329d-2.
+
+- **A press on the month's name closed the popup** when the picker was inside a focusable element, which took the focus. Tried in plain DOM in three
+  engines: preventing the `mousedown` (Menu's way) loses the text selection in all; giving the focus back during the press loses it in
+  Chromium and WebKit. So the popup takes the focus, and gives it back at the click.
+- **A Calendar hidden by an `<Activity>` while a day had the focus** was skipped by Tab when it showed again: the Grid had kept `-1`.
