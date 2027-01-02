@@ -398,7 +398,7 @@ function hiddenErrors(
   const names = new Set(
     Object.keys(errors).filter((name) => normaliseErrorValue(errors[name]).length > 0),
   );
-  for (const field of fields) names.delete(field.name() ?? "");
+  for (const field of fields) for (const name of field.names()) names.delete(name);
   if (names.size === 0) return [];
   const data = new FormData(form);
   const controls: Element[] = [];
