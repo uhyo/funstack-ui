@@ -28,6 +28,7 @@ import { rememberClicks } from "./second-press.js";
 import { stopLabelClicks } from "./label-click.js";
 import { createBlockedShowRetry, tryShowPopover } from "./popover-show.js";
 import { notePopupOf } from "./trigger-popup.js";
+import { writeUrgently } from "../action/write-urgently.js";
 import { paragraphBreakMessage } from "../paragraph-break.js";
 import { useElementCheck } from "../use-element-check.js";
 import { useClosedDisplayCheck } from "./closed-display-check.js";
@@ -234,6 +235,7 @@ export function usePopoverPopup(
 
   // `held`: children stay mounted while the hide animates (design 4.4).
   const exit = useCloseHold(ctx.deferred, isLibrary, transition);
+  const committedHeld = useLatest(exit.held);
   // The commit at the end of a fact's hide (conventions 3.9.3, 3.9.4): the fact was told at the
   // `beforetoggle`, and the apply effect must run again to re-open a refused one. Normally the
   // `toggle`'s `setShown(false)` (the mirror goes from `true` to `false`) or the release of the
@@ -541,7 +543,7 @@ export function usePopoverPopup(
       if (isLibrary) {
         // The children stay mounted until the `toggle` reads the exit animations, also with
         // `transition` (the fact's commit is no view transition).
-        exit.holdDuringRender();
+        writeUrgently(exit.holdDuringRender, () => committedHeld.current);
         interest.noteClosed();
         reportFact(ctx, flags, intent, event, true);
       } else {

@@ -84,7 +84,8 @@ const [open, setOpen] = useState(false);
 `openChangeAction(false, details)` with `details.kind: "fact"`, the way an `on*` handler is called
 (2.1): in the fact's event,
 synchronously, outside any transition, not awaited. So `openChangeAction={setOpen}` adopts a
-dismissal urgently, in the fact's commit (3.9.4).
+dismissal urgently, in the fact's commit (3.9.4). The one exception to "outside any transition" is a
+popup that the app itself hides before the first `await` of an action (3.9.3).
 It is not a request:
 
 - nothing is pending or optimistic for it, and the popup is already closed;
@@ -517,6 +518,21 @@ In the listener of the fact's event (3.9.2.1), in this order, in one batch:
 One urgent commit follows. In it the Trigger loses `data-open` and nothing is pending. No
 transition is started, so no view transition runs and no `fsui-<component>-close` type is
 added. An unrelated async action pending elsewhere in the app delays none of this.
+
+**The same holds when the app hides the popup in an action of its own**: `hidePopover()`, or the
+`.click()` of an invoker, before the action's first `await`. The closing `beforetoggle` then fires
+inside React's transition scope, where every `setState` is a transition update that React holds
+until the action has ended. So the library makes the writes of the fact (committed `open`, the
+unanswered mark of 3.9.4, `held`) once more in a microtask, when that scope is over and before the
+`toggle` (`internal/action/write-urgently.ts`), unless a commit has them by then. The popup stays
+closed while the action runs. After an `await`, and for a dialog, whose `close` event is a task, the
+listener runs outside the scope and nothing is different.
+
+The action is still told in the event (3.9.1), so there it is called inside the app's transition:
+what a controlled parent sets in it commits when the app's action ends. Until then the fact is
+unanswered (3.9.4): the popup is hidden and the Trigger has no `data-open`, although `open` is still
+`true`. A parent that keeps `open={true}` gets the popup back when the app's action has ended, or at
+once with `details.reject()`.
 
 **The end of the hide.** For a dialog it is the same event, `close`: the listener also reads
 the exit animations, and the children unmount in the fact's commit, or stay for the CSS exit
@@ -1399,7 +1415,7 @@ popup.current.showModal();
 13. **A script's close needs no rule of its own.** `hidePopover()`, `close(v)` and
     `requestClose(v)` are facts with `"dismiss"` (3.9.2), and stay so: their closing event is
     the one Escape fires (`source: null`, trusted), so the library cannot put them anywhere
-    else.
+    else. Inside an action of the app too (3.9.3).
 
 **The `open` attribute of a `<dialog>` is not a way to open or close one.** No engine fires an
 event when a script writes or removes it, so it cannot be routed, and removing it from a modal

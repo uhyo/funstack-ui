@@ -189,6 +189,14 @@ export function BrowserOwnedStatePage() {
         <code>showPopover()</code> or <code>showModal()</code> makes a request too, with the reason{" "}
         <code>{'"platform"'}</code>.
       </p>
+      <p>
+        A script that calls <code>hidePopover()</code> or <code>close()</code> makes a{" "}
+        <a href="#requests-and-facts">dismissal</a>. You can also do this in an action, for example
+        to close a popover before a save. The popover stays closed while the action runs. If you
+        control <code>open</code>, call <code>hidePopover()</code> before you start the action.
+        Otherwise <code>openChangeAction</code> runs inside your action, and React holds the state
+        that you set there until the action has ended.
+      </p>
       <h3 id="one-escape">One Escape closes one layer</h3>
       <p>
         A layer is anything that Escape can close: a popup, a dialog, a toast, or typed text that

@@ -223,8 +223,10 @@ request or fact. A promise that `call` returns takes the turn; nothing is pendin
 means that the call before it has brought about `next` already, so the action is not called.
 
 **`adoptFact(next)`** (3.9.5) is the one way a state owner takes a change it could not hold.
-It is called from the platform event's listener (an overlay's `toggle` / `close`), never inside
-a transition, and never calls the action. It:
+It is called from the platform event's listener (an overlay's closing `beforetoggle`, `toggle` or `close`)
+and never calls the action. The library never makes that call inside a transition, but an app can: it hides the
+popup in the synchronous part of its own action. So the writes below are made with `writeUrgently`, which
+repeats them in a microtask when no commit has them by then (overlay-open-state.md 3.9.3). It:
 
 - drops the dispatches that wait for a turn (conventions 2.5 rule 9);
 - advances the latest-dispatch counter, so no dispatch in flight commits uncontrolled state any
@@ -561,6 +563,7 @@ packages/ui/src/internal/
     use-patches.ts        # section 3.4: usePatches, optimistic patches that show until the commit of what the action wrote
     reveal-hold.ts        # RevealHoldContext, useRevealHold: an action tells the parts around it that hide their content in an `<Activity>` (tabs.md 5.7 rule 2, conventions 5.5)
     kept-content.tsx      # KeptContent: the `<Activity>` of `keepMounted` in the overlays and Tree.Group, with that hold
+    write-urgently.ts     # writeUrgently(write, done): `setState` calls that are urgent although an app's action is on the stack, repeated in a microtask unless `done()` (overlay-open-state.md 3.9.3); directive-free
     use-turns.ts          # section 3.4: useTurns(part, prop), conventions 2.5: one call at a time of an action prop, whose turn is next, the 10-second development warning
     call-urgent-handler.ts # callUrgentHandler: the one rule of every `on*` handler (2.1); directive-free
     event-log.ts          # EventLogContext (one node per <EventLogProvider>: parent, frozen scope, typedValues, onEvent ref); emitRequest, called by `dispatch` of use-controllable-action.ts, the one place a value is withheld (16.7, with isSecretInput); and emitEventLog, called by overlay/use-overlay-root.ts where `openChangeAction` is or would be asked or told, and through its `logShown` for a JS-free popup's open and close facts (conventions 16, 16.6); in action/ because it calls callUrgentHandler

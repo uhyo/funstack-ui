@@ -38,6 +38,7 @@ import { useUndoRender } from "./use-undo-render.js";
 import { useTurns } from "./use-turns.js";
 import { useModeWarnings } from "../use-dev-warning.js";
 import { arraysEqual, setsEqual } from "../value-set.js";
+import { writeUrgently } from "./write-urgently.js";
 
 export interface UseControllableActionOptions<T, Details extends ActionDetails> {
   /** The controlled prop (`x`). `undefined` means uncontrolled. */
@@ -1003,12 +1004,25 @@ export function useControllableAction<T, Details extends ActionDetails = ActionD
       const urgent = urgentIntent.current;
       if (urgent !== null) urgentIntent.current = { ...urgent, next };
       epochRef.current += 1;
-      setEpoch(epochRef.current);
-      setFactNext({ value: next });
+      const epoch = epochRef.current;
+      const fact = { value: next };
       if (!props.current.isControlled) settledValue.current = next;
-      setInternal({ value: settledValue.current, through: latest.current });
+      const id = latest.current;
+      const internal = { value: settledValue.current, through: id };
+      let again = false;
+      writeUrgently(
+        () => {
+          setEpoch(epoch);
+          setFactNext(fact);
+          setInternal(internal);
+          // The app's action made the hide (#380): rendered before the next task, its `toggle`.
+          if (again) renderUndo();
+          again = true;
+        },
+        () => latest.current !== id || props.current.through >= id,
+      );
     },
-    [props, supersede],
+    [props, supersede, renderUndo],
   );
 
   const tell = useCallback(

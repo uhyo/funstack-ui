@@ -87,8 +87,8 @@ outside it**, and then tells
 `openChangeAction(false, details)` with `kind: "fact"` and `reason: "activate"`. A controlled
 parent that keeps `open={true}` gets the popup back, as after any dismissal (3.9.4).
 
-Inside the action the hide would be part of its transition: the popup closes, comes back, and stays until the save
-ends (measured in three engines).
+Inside the action, `openChangeAction` would be called in its transition: the popup stays closed, but what a
+controlled parent sets there would commit only when the save ends (overlay-open-state.md 3.9.3).
 
 The Calendar tells the picker of every pick through its context, which is internal: for the day that is the value it
 calls no action. In a range the same holds for a second pick that completes the range that is already the value.

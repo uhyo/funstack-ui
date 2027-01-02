@@ -16,6 +16,7 @@ import { createActionDetails } from "../action/action-details.js";
 import { emitEventLog, EventLogContext } from "../action/event-log.js";
 import { isThenable } from "../action/is-thenable.js";
 import { tellAction } from "../action/tell-action.js";
+import { writeUrgently } from "../action/write-urgently.js";
 import { isPopoverOpen } from "./popover-open.js";
 import { swallowSecondPress } from "./second-press.js";
 import { instanceTransitionType, transitionTypes } from "../transition-types.js";
@@ -444,6 +445,7 @@ export function useOverlayRoot<
     unanswered !== null &&
     !(unanswered.step === "released" && deferredUnanswered === unanswered);
   const facts = useRef(0);
+  const committedUnanswered = useLatest(unanswered);
   const optimistic = state.optimistic && !factUnanswered;
 
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -561,13 +563,19 @@ export function useOverlayRoot<
       // Batched with what the callback sets: a parent that adopts the fact at once ends it here.
       const id = ++facts.current;
       let refused = false;
+      /** What was written last, for the urgent write below. */
+      let written: UnansweredFact | null = null;
       const wait = (step: UnansweredFact["step"]): void => {
-        if (!refused) setUnanswered({ id, step });
+        if (refused) return;
+        written = { id, step };
+        setUnanswered(written);
       };
-      const answered = (): void =>
+      const answered = (): void => {
+        if (written?.step === "waiting") written = { id, step: "answered" };
         setUnanswered((latest) =>
           latest?.id === id && latest.step === "waiting" ? { id, step: "answered" } : latest,
         );
+      };
       const waitFor = (answer: PromiseLike<unknown>, failed: (error: unknown) => void): void => {
         wait("waiting");
         answer.then(answered, (error: unknown) => {
@@ -575,6 +583,17 @@ export function useOverlayRoot<
           failed(error);
         });
       };
+      // Again, outside the action in which the app hid the popup (#380), with what is written by then.
+      writeUrgently(
+        () => {
+          if (written !== null) setUnanswered(written);
+        },
+        () =>
+          facts.current !== id ||
+          latestIntentRef.current !== false ||
+          callbacks.current.open !== true ||
+          committedUnanswered.current?.id === id,
+      );
       if (openChangeAction === undefined) {
         // Nobody to tell: a controlled popup is shown again.
         wait("answered");
@@ -584,6 +603,7 @@ export function useOverlayRoot<
       // action's failures (2.4). `details.reject()`: shown again now.
       const reject = (): void => {
         refused = true;
+        written = null;
         setUnanswered((latest) => (latest?.id === id ? null : latest));
       };
       const call = (repeats: boolean): unknown => {
@@ -617,10 +637,10 @@ export function useOverlayRoot<
         return;
       }
       // Until the turn, `open` may become `true` by the answer to the request before the fact.
-      if (callbacks.current.open !== undefined) setUnanswered({ id, step: "untold" });
+      if (callbacks.current.open !== undefined) wait("untold");
       tell(false, call, () => !refused);
     },
-    [isLibrary, callbacks, adoptFact, tell, logName, report],
+    [isLibrary, callbacks, committedUnanswered, adoptFact, tell, logName, report],
   );
 
   const requestClose = useCallback(

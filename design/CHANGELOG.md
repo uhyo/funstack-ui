@@ -29429,3 +29429,21 @@ Changed: `components/date-picker.md` 5, 6; `components/calendar.md` 6. Found by 
 - **Row**: random orders of typing, leaving, Enter and results, with two checks: what is requested was on screen at its commit, and no result changes a date
   beside an edit.
 - `Calendar.Grid offset` is out of the example, as it is not built.
+
+## 2027-01-02: a popup that the app hides inside its own action stays closed (#380)
+
+Changed: `overlay-open-state.md` 3.9.1, 3.9.3, 3.9.18 item 13; `internal-hooks.md` 3.4 (`adoptFact`) and the file list;
+`components/date-picker.md` 2.1. No new rule: 3.9.3 already said that the fact's commit is urgent and that no action delays it.
+
+- **Fault**: `hidePopover()` before the first `await` of an app's action closed the popup, which came back at the `toggle` and stayed until the
+  action had ended. All seven popover parts, uncontrolled or controlled, with or without `openChangeAction`, in Chromium, Firefox and WebKit. Also
+  by the `.click()` of a `popovertargetaction="hide"` button. Not after an `await`, and not Dialog, AlertDialog or Drawer (`close()`,
+  `requestClose()`), whose fact is told at `close`, a task later.
+- **Cause**: the closing `beforetoggle` fires inside the call, so the fact's `setState` calls ran in React's transition scope and were held.
+  The apply effect ran at the `toggle`, found committed `true` and nothing in flight, and showed the popup.
+- **Fix**: `writeUrgently` repeats the fact's writes in a microtask when no commit has them. React has no public way to ask whether a
+  transition scope is open, and `flushSync` would render inside the hide and skip a running view transition.
+- **Kept**: the action is told in the event. Telling it in the microtask would make a controlled parent's `setOpen(false)` urgent, but the
+  popup would be hidden already, against 3.9.2.1, and the order of the facts of one gesture would depend on who hid the popups. The cost is that
+  such a parent's `open` stays `true` until the app's action ends, with the popup hidden.
+- **Rows**: `internal/overlay/close-in-action.browser.test.tsx`.
