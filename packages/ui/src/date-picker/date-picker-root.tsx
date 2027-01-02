@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useId, useMemo, useRef } from "react";
+import { use, useCallback, useMemo, useRef } from "react";
 import type { CalendarRootSingleProps } from "../calendar/calendar-root.js";
 import { DateFieldContext } from "../date-field/date-field-context.js";
 import type { DateFieldContextValue } from "../date-field/date-field-context.js";
@@ -137,7 +137,7 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     details: popoverDetails,
   });
 
-  const labelId = `${useId()}-label`;
+  const { labelId } = field.context;
   const { present: hasLabel, register: registerLabel } = usePartPresence();
   const fieldLabelId = use(FieldContext)?.referencedIds.label;
   const labelledBy = hasLabel ? labelId : fieldLabelId;
@@ -164,14 +164,14 @@ export function DatePickerRoot(props: DatePickerRootProps) {
   const commitDraft = useCallback(
     (event: Event) => {
       // As a blur does, not as Enter: a draft that an action refused is not requested again.
-      latest.current.base.commitDraft(event, false);
+      latest.current.base.start.commitDraft(event, false);
     },
     [latest],
   );
   const prepareFocusReturn = useCallback(() => {
     const { base: input, popover: root } = latest.current;
-    const active = input.visibleRef.current?.ownerDocument.activeElement ?? null;
-    if (active === input.visibleRef.current) return;
+    const active = input.start.visibleRef.current?.ownerDocument.activeElement ?? null;
+    if (active === input.start.visibleRef.current) return;
     // The platform returns focus to what had it: never another element of the page (design 3).
     root.triggerRef.current?.focus({ preventScroll: true });
   }, [latest]);
@@ -185,13 +185,13 @@ export function DatePickerRoot(props: DatePickerRootProps) {
         !event.metaKey &&
         !event.shiftKey;
       if (!opens || isComposingKey(event)) {
-        input.keyDown(event);
+        input.start.keyDown(event);
         return;
       }
       if (off) return;
       event.preventDefault();
       if (event.repeat || root.intended()) return;
-      toggleFromTrigger(root, event, () => input.commitDraft(event, false));
+      toggleFromTrigger(root, event, () => input.start.commitDraft(event, false));
     },
     [latest],
   );
@@ -241,7 +241,7 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     ],
   );
   const fieldContext = useMemo<DateFieldContextValue>(
-    () => ({ ...base, keyDown }),
+    () => ({ ...base, start: { ...base.start, keyDown } }),
     [base, keyDown],
   );
 

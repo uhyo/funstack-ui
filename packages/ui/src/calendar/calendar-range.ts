@@ -3,6 +3,7 @@
 import { isOnInteractive } from "../internal/interactive-content.js";
 import { addToDate, clampDate, compareDates, isOutside } from "../internal/date/calendar-date.js";
 
+import { endsOf, joinRange } from "../internal/date/date-range.js";
 import type { CalendarFocus } from "./calendar-focus.js";
 
 /** The days that an end can be, both included; `null`: no limit on that side. */
@@ -17,17 +18,6 @@ export interface Choosing extends RangeLimits {
   readonly anchor: string;
   /** The day that the preview goes to: the one that the user last moved to, by key or by pointer. */
   readonly over: string;
-}
-
-/** Two days in any order as a range (`"2027-01-10/2027-01-14"`, design/dates.md 18.2 rule 4). */
-export function joinRange(a: string, b: string): string {
-  return compareDates(a, b) <= 0 ? `${a}/${b}` : `${b}/${a}`;
-}
-
-/** The two ends of a value: a range, or a day, which is both. */
-export function endsOf(value: string): readonly [start: string, end: string] {
-  const [start, end] = value.split("/") as [string, string?];
-  return [start, end ?? start];
 }
 
 /** Whether `date` is the value, or in it. */

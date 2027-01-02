@@ -10,21 +10,10 @@ import {
 import type { Refusal } from "../internal/action/use-controllable-action.js";
 import { announce as speak } from "../internal/announce.js";
 import { dataAttr } from "../internal/data-attr.js";
-import {
-  compareDates,
-  createDateObjects,
-  parseDate,
-  requireTemporal,
-} from "../internal/date/calendar-date.js";
+import { createDateObjects, parseDate, requireTemporal } from "../internal/date/calendar-date.js";
 import { dateInputValue } from "../internal/date/date-input-value.js";
 import type { DateLike } from "../internal/date/date-like.js";
-import {
-  formatDate,
-  formatDateInput,
-  formatPattern,
-  resolvedLocale,
-} from "../internal/date/format-date.js";
-import { isReadable, NUMERIC_DATE } from "../internal/date/read-date.js";
+import { formatDate, formatPattern } from "../internal/date/format-date.js";
 import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/escape-key.js";
 import { hasLeft } from "../internal/form/draft-input.js";
 import { FieldContext } from "../internal/form/field-context.js";
@@ -44,17 +33,14 @@ import type {
   RenderProp,
   StateValue,
 } from "../internal/types.js";
-import { useDevWarning } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
-import { useLocaleWarning } from "../internal/use-locale-warning.js";
-import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { DateFieldContext } from "./date-field-context.js";
-import type { DateFieldContextValue } from "./date-field-context.js";
+import type { DateFieldContextValue, DateInputBinding } from "./date-field-context.js";
+import { limitValue, useDateFieldContextValue } from "./use-date-field-context-value.js";
+import { useDateSettings } from "./use-date-settings.js";
 import { useDateDraft } from "./use-date-draft.js";
-
-const isDev = process.env.NODE_ENV !== "production";
 
 /** Details passed as the second argument of `DateField.Root`'s `valueChangeAction`. */
 export interface DateFieldValueChangeDetails extends ActionDetails {
@@ -206,11 +192,10 @@ export interface DateFieldRootProps extends Omit<
   render?: RenderProp<ComponentPropsWithRef<"div">, DateFieldState>;
 }
 
-const IN_WORDS: Intl.DateTimeFormatOptions = { dateStyle: "full" };
+/** A single day's Label names its input with `for`. */
+const noLabel = () => () => {};
 
-function parseLimit(value: DateLike | undefined, name: string): string | null {
-  return value === undefined ? null : parseDate(value, name);
-}
+const IN_WORDS: Intl.DateTimeFormatOptions = { dateStyle: "full" };
 
 /** `undefined` (the prop is not given) stays itself: it decides controlled or not. */
 function parseValue(value: DateLike | null | undefined, name: string): string | null | undefined {
@@ -251,7 +236,7 @@ export interface DateFieldRootHook {
   readonly pick: (date: string, event: Event, close: () => void) => void;
 }
 
-const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
+export const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
 
 /** `DateField.Root` and `DatePicker.Root`. `component` is the name in messages and in the event log. */
 export function useDateFieldRoot(
@@ -262,11 +247,11 @@ export function useDateFieldRoot(
     value: valueProp,
     defaultValue: defaultValueProp,
     valueChangeAction,
-    min: minProp,
-    max: maxProp,
-    today: todayProp,
-    locale: localeProp,
-    format: formatProp = NUMERIC_DATE,
+    min: _min,
+    max: _max,
+    today: _today,
+    locale: _locale,
+    format: _format,
     announce,
     name: nameProp,
     form,
@@ -283,20 +268,8 @@ export function useDateFieldRoot(
   requireTemporal(part);
   const controlled = parseValue(valueProp, `${part} value`);
   const defaultValue = parseValue(defaultValueProp, `${part} defaultValue`);
-  const min = parseLimit(minProp, `${part} min`);
-  const max = parseLimit(maxProp, `${part} max`);
-  const today = parseLimit(todayProp, `${part} today`);
-  // Memoised on their content: an inline object or array is a new one at every render.
-  const localeKey = JSON.stringify(localeProp);
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const locale = useMemo(() => localeProp, [localeKey]);
-  const formatKey = JSON.stringify(formatProp);
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const format = useMemo(() => formatProp, [formatKey]);
-  const textOf = useCallback(
-    (date: string | null) => (date === null ? "" : formatDateInput(date, locale, format)),
-    [locale, format],
-  );
+  const settings = useDateSettings(props, component);
+  const { min, max, today, locale, format, textOf } = settings;
 
   const field = use(FieldContext);
   const { disabled, required, readOnly, name } = resolveFieldDefaults(field, {
@@ -335,21 +308,6 @@ export function useDateFieldRoot(
     log: { component, state: "value", typed: () => visibleRef.current },
   });
 
-  /** The text of the mounted `DateField.Format`, which the message of a text that is no date names. */
-  const formatText = useRef<string | null>(null);
-  const { present: formatPresent, register: registerFormatPart } = usePartPresence();
-  const registerFormat = useCallback(
-    (shown: string) => {
-      formatText.current = shown;
-      const unregister = registerFormatPart();
-      return () => {
-        formatText.current = null;
-        unregister();
-      };
-    },
-    [registerFormatPart],
-  );
-
   const draft = useDateDraft({
     visibleRef,
     shown: optimistic,
@@ -361,7 +319,7 @@ export function useDateFieldRoot(
     max,
     disabled,
     readOnly,
-    formatText,
+    formatText: settings.formatText,
   });
   const { text, textValue, unsaved, kept, reverts } = draft;
   const {
@@ -668,47 +626,19 @@ export function useDateFieldRoot(
     onResetEvent: () => writeResetTarget(resetTarget),
   });
 
-  // --- Development warnings ---------------------------------------------------------------------
-
-  useDevWarning(
-    min !== null && max !== null && compareDates(min, max) > 0,
-    isDev && `${part}: \`min\` (${min}) is after \`max\` (${max}); no day is valid.`,
-  );
-  const readable = useMemo(
-    () => !isDev || isReadable(locale, format, (date) => formatDate(date, locale, format)),
-    [locale, format],
-  );
-  useDevWarning(
-    !readable,
-    isDev &&
-      `${part}: the field cannot read its own text in this \`format\` ` +
-        `("${formatDate("2026-09-05", locale, format)}"). Show the day, the month and the whole ` +
-        'year, in numbers or names: `{ dateStyle: "long" }`, for example. A two-digit year ' +
-        "is the same text for 1926 and 2026.",
-  );
-  useLocaleWarning(component, locale, resolvedLocale(locale));
-
   // --- Render -------------------------------------------------------------------------------------
 
-  const minValue = min === null ? undefined : dateInputValue(min);
-  const maxValue = max === null ? undefined : dateInputValue(max);
-  const formatId = `${id}-format`;
-  const context = useMemo<DateFieldContextValue>(
+  const start = useMemo<DateInputBinding>(
     () => ({
       state,
       textValue,
-      objects,
-      locale,
-      format,
       inputId,
-      formatId,
-      formatPresent,
       name,
-      form,
-      min: minValue,
-      max: maxValue,
+      min: limitValue(min),
+      max: limitValue(max),
+      required,
       resetTargetValue,
-      fieldInvalid,
+      invalid: fieldInvalid,
       visibleRef,
       hiddenRef,
       typed,
@@ -719,23 +649,16 @@ export function useDateFieldRoot(
       ownMessage,
       isUnfinished,
       refuse,
-      registerFormat,
-      onItemMounted,
     }),
     [
       hiddenRef,
       state,
       textValue,
-      objects,
-      locale,
-      format,
       inputId,
-      formatId,
-      formatPresent,
       name,
-      form,
-      minValue,
-      maxValue,
+      min,
+      max,
+      required,
       resetTargetValue,
       fieldInvalid,
       typed,
@@ -746,10 +669,19 @@ export function useDateFieldRoot(
       ownMessage,
       isUnfinished,
       refuse,
-      registerFormat,
-      onItemMounted,
     ],
   );
+  const context = useDateFieldContextValue({
+    state,
+    start,
+    end: null,
+    objects,
+    form,
+    settings,
+    id,
+    registerLabel: noLabel,
+    onItemMounted,
+  });
 
   const libraryProps: Partial<ComponentPropsWithRef<"div">> & DataAttributes = {
     ...(field !== null ? { "data-invalid": dataAttr(invalid) } : {}),

@@ -68,6 +68,7 @@ import type {
 } from "../internal/types.js";
 import { useDevWarning, useModeWarnings } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
+import { endsOf, joinRange, parseRange } from "../internal/date/date-range.js";
 import { useLocaleWarning } from "../internal/use-locale-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
@@ -86,7 +87,7 @@ import type {
 } from "./calendar-context.js";
 import { createCalendarFocus } from "./calendar-focus.js";
 import { calendarMove } from "./calendar-keyboard.js";
-import { endsOf, includes, joinRange, limitsAround } from "./calendar-range.js";
+import { includes, limitsAround } from "./calendar-range.js";
 import type { Choosing } from "./calendar-range.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -327,18 +328,9 @@ function parseValue(
   name: string,
   isRange: boolean,
 ): string | null | undefined {
-  if (value === undefined || value === null) return value;
-  if (!isRange) return parseDate(value as DateLike, name);
-  const { start, end } = value as DateRangeLike;
-  const first = parseDate(start, `${name}.start`);
-  const last = parseDate(end, `${name}.end`);
-  if (isDev && compareDates(first, last) > 0) {
-    adviseOnce(
-      `${name}:order`,
-      `${name}: \`start\` (${first}) is after \`end\` (${last}); the two are swapped.`,
-    );
-  }
-  return joinRange(first, last);
+  return isRange
+    ? parseRange(value as DateRangeLike | null | undefined, name)
+    : value && parseDate(value as DateLike, name);
 }
 
 /**
