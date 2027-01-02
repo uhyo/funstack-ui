@@ -587,6 +587,7 @@ packages/ui/src/internal/
     field-context.ts      # FieldContext, FormContext, fieldDataAttributes (7.1)
     use-field-control.ts  # useFieldControl, useFieldValueChange, fieldInputProps, resolveFieldDefaults (3.8)
     validity.ts, focus-first-invalid.ts, submission-check.ts # Field helpers; directive-free
+    shown-text.ts         # shownText(element): what a Field.Error says on screen, for its announcement (field-form.md 2.5); directive-free
     submission-attempt.ts   # isSubmissionAttempt(form), in an `invalid` event: submitted, or checked by a script (tabs.md 5.5 point 1); isAttempt(control), the same or the library's own reportAttempt(target) (field-form.md 2.5); invalidControls(form); directive-free
     form-pending.tsx      # FormPendingProvider (around the children of Form.Root), useFormPending, usePendingEdge: the pending of a form (field-form.md 3.2)
     hidden-values.tsx     # HiddenValues: one hidden input per value of a set-valued Root (Combobox in multiple mode, MultiSelect), `disabled` while the owner is (conventions 3.6); directive-free

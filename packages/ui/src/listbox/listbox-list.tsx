@@ -177,7 +177,7 @@ export function ListboxList({ className, style, children, render, ...rest }: Lis
         event.preventDefault();
         if (handled) return;
         if (isAttempt(select)) {
-          collectInvalid(containerRef.current, select.validationMessage, select);
+          collectInvalid(containerRef.current, () => select.validationMessage, select);
         }
       };
       select.addEventListener("invalid", onInvalid);

@@ -6,8 +6,8 @@ interface Batch {
   /** What was collected: the elements whose `invalid` fired (a group's members, not its target). */
   readonly sources: Set<object>;
   readonly targets: HTMLElement[];
-  /** The message each target's Field shows, for the announcement when focus does not move. */
-  readonly messages: Map<HTMLElement, string>;
+  /** Reads the message each target's Field shows, for the announcement when focus does not move. */
+  readonly messages: Map<HTMLElement, () => string>;
   /** `document.activeElement` when the first target arrived. */
   readonly activeBefore: Element | null;
   /** The batch moved focus (later microtasks then re-focus, never announce). */
@@ -44,11 +44,17 @@ let focusing = false;
  * An `invalid` that arrives while the focus itself is being moved comes from the app, which checks the
  * form in a `blur` or `focus` handler. It belongs to no new attempt and is left out (#353).
  *
+ * `message` is called when it is spoken, in the microtask: React has rendered the error by then.
+ *
  * Skips the focus when focus moved during the attempt to an element that is not one of the
  * collected targets: a plain `<input required>` with no Field kept the platform's behaviour
  * (bubble and focus), and the library does not fight it.
  */
-export function collectInvalid(target: HTMLElement | null, message: string, source: object): void {
+export function collectInvalid(
+  target: HTMLElement | null,
+  message: () => string,
+  source: object,
+): void {
   if (target === null || focusing) return;
   if (batch !== null && batch.sources.has(source)) batch = null;
   if (batch === null) {
@@ -102,6 +108,6 @@ function focusFirst(current: Batch): void {
     // Focus was already on the first invalid control (an implicit submission with Enter): the
     // cancelled bubble was the only announcement, so speak the message instead.
     current.announced = first;
-    announce(first, current.messages.get(first) ?? "");
+    announce(first, current.messages.get(first)?.() ?? "");
   }
 }

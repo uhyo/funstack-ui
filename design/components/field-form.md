@@ -434,13 +434,16 @@ read: this is the implicit submission (Enter in a text field that is itself the 
 one), where the cancelled bubble was the platform's announcement. The collector then speaks the
 Field's messages through `element.ariaNotify()` (feature-checked; every supported engine has it,
 research survey; nothing elsewhere), once per attempt, and never after a focus move in the same
-batch. A blur-and-refocus was the alternative; it is noisier and moves the caret. Product-owner
+batch. What is spoken is the text that the `Field.Error` shows, read from the page when it is spoken
+(`shownText`): its function `children` can have words of their own, which the library does not know before they are
+rendered. Left out is what is hidden or `aria-hidden`. A part that shows no text (an icon alone) gives `messages`. A blur-and-refocus was the alternative; it is noisier and moves the caret. Product-owner
 decision (review M2).
 
 **The commit key in a control** (`showCommitError`, 7.1) uses the same collector, so an Enter
 that commits invalid text and also submits the form speaks the message once. When the submission
 is certain to validate (an enabled submit button without `formnovalidate`, a form without
-`novalidate`) it is left to that attempt.
+`novalidate`) it is left to that attempt. A refused step or completed code (`speak` is `true`) is spoken in the commit that shows its
+error, so during a press that holds the error before it (2.4.1), at the end of that press.
 
 **A submission attempt, not a script's check** (#352). `:user-invalid` alone does not tell them
 apart: it is false for a script's check before any attempt, but it stays after the first

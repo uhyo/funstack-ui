@@ -213,7 +213,7 @@ export function MultiSelectTrigger({
         event.preventDefault();
         if (handled) return;
         if (isAttempt(select)) {
-          collectInvalid(triggerRef.current, select.validationMessage, select);
+          collectInvalid(triggerRef.current, () => select.validationMessage, select);
         }
       };
       select.addEventListener("invalid", onInvalid);

@@ -29560,3 +29560,12 @@ Changed: `internal-hooks.md` (file tree). Conventions 3.3.1 rule 11 is built as 
   ("left on" is the value once the commit has settled); the next change of the value replaces it.
 - A save that the action does not return or await is over at once for the library, so the value it brings later counts as another one.
 - Tests: `packages/ui/src/__tests__/left-draft.test.tsx` and `left-draft.browser.test.tsx`.
+
+## 2027-01-03: an announced validation message is the text that Field.Error shows (#386)
+
+Changed: `components/field-form.md` 2.5; `internal-hooks.md` (file tree).
+The announcement had the Field's `messages`, so the browser's words for a native rule, also when a function `children` showed others. It is now read from
+the rendered part. The collector's microtask comes after React's flush of the event. A refused step speaks from a layout effect, which also
+waits for a press that holds the error. Unchanged: the Form's announcement of server errors, which are the
+application's strings, and the messages for a control in a tab that did not open, whose error is not on screen.
+Tests: `packages/ui/src/field/spoken-error.test.tsx`, `spoken-error.browser.test.tsx`.

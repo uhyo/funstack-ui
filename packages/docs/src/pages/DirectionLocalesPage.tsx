@@ -275,14 +275,6 @@ export function FieldError() {
           <code>typeMismatch</code>, <code>patternMismatch</code>, <code>stepMismatch</code> or{" "}
           <code>tooShort</code>.
         </li>
-        <li>
-          <strong>In one case, a screen reader still hears the browser's message</strong>: the user
-          presses Enter in an invalid field, and the focus stays there. A message that the{" "}
-          <a href="/components/field#custom-rules">
-            <code>validate</code>
-          </a>{" "}
-          of the Field returns takes the place of the browser's there too.
-        </li>
       </ul>
 
       <h4 id="built-in-strings">What is in English</h4>

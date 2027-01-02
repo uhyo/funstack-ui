@@ -72,6 +72,11 @@ export function RoadmapPage() {
           with <code>details.reject()</code>, the control shows the saved value again. Before, it
           showed the reset value.
         </li>
+        <li>
+          When the user presses Enter in an invalid field and the focus stays there, a screen reader
+          hears the text that your <code>Field.Error</code> shows, such as your translation. Before,
+          it heard the browser's message.
+        </li>
       </ul>
       <h3 id="beta-32">Changes in 0.1.0-beta.32</h3>
       <p>

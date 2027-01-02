@@ -27,6 +27,7 @@ import { flushSyncOutsideViewTransition } from "../internal/flush-sync.js";
 import { announce } from "../internal/announce.js";
 import { setFieldLabelId } from "../internal/form/field-label.js";
 import { collectInvalid } from "../internal/form/focus-first-invalid.js";
+import { shownText } from "../internal/form/shown-text.js";
 import { currentPress, endPress, watchPresses } from "../internal/form/press-hold.js";
 import type { Press } from "../internal/form/press-hold.js";
 import { checkAtSubmission } from "../internal/form/submission-check.js";
@@ -449,6 +450,33 @@ export function FieldRoot({
   // The Field goes, or is hidden.
   useLayoutEffect(() => showNow, [showNow]);
 
+  /**
+   * What an announcement says: the text that the `Field.Error` shows, as the app has written it (its
+   * own words for `validity`, a translation). Read after React has rendered the error; `messages`
+   * when the part shows no text, such as an icon alone.
+   */
+  const spokenError = useCallback(
+    (messages: readonly string[]): string => {
+      const root = controlRef.current?.element.getRootNode() as Partial<DocumentOrShadowRoot> & {
+        getElementById?: (id: string) => Element | null;
+      };
+      const part = root?.getElementById?.(ids.error) ?? null;
+      return (part === null ? "" : shownText(part)) || messages.join(" ");
+    },
+    [ids],
+  );
+  /** An error to speak in the commit that shows it: after a press that holds the one before (2.4.1). */
+  const [speech, setSpeech] = useState<{
+    readonly target: HTMLElement;
+    readonly messages: readonly string[];
+  } | null>(null);
+  const spoken = useRef<typeof speech>(null);
+  useLayoutEffect(() => {
+    if (speech === null || speech === spoken.current || held !== null) return;
+    spoken.current = speech;
+    announce(speech.target, spokenError(speech.messages));
+  }, [speech, held, spokenError]);
+
   /** Since the last result there was an edit in the form or a submission: no server error blocks. */
   const released = useRef(false);
   const settledAt = useRef(settles);
@@ -683,7 +711,7 @@ export function FieldRoot({
       if (attempt) {
         event.preventDefault();
         const messages = refresh();
-        collectInvalid(focusOf(control), messages.join(" "), target);
+        collectInvalid(focusOf(control), () => spokenError(messages), target);
         return;
       }
       refresh();
@@ -711,7 +739,7 @@ export function FieldRoot({
       unwatchPresses();
       if (listenOutside) outside.removeEventListener("invalid", onInvalid, true);
     };
-  }, [element, control, refresh, refreshAfterEdit, latest, errorCount]);
+  }, [element, control, refresh, refreshAfterEdit, latest, errorCount, spokenError]);
 
   // `validate` judges the values that are posted, also those that changed with no event. Only the
   // slot is written: the error shows when the refused submission's `invalid` event comes.
@@ -873,16 +901,17 @@ export function FieldRoot({
       if (speak === false || errorCount.current === 0) return;
       const target = focusOf(registration);
       if (target === null) return;
-      const message = messages.join(" ");
       // A step or a completed code: focus is left where it is, a pressed button's included.
       if (speak === true || target.ownerDocument.activeElement !== target) {
-        announce(target, message);
+        setSpeech({ target, messages });
         return;
       }
       // The submission attempt that follows speaks for the whole form (design 2.5).
-      if (!submitsForm(target, speak)) collectInvalid(target, message, commitAttempted);
+      if (!submitsForm(target, speak)) {
+        collectInvalid(target, () => spokenError(messages), commitAttempted);
+      }
     },
-    [refresh, errorCount],
+    [refresh, errorCount, spokenError],
   );
   const refreshControl = useCallback(() => void refresh(), [refresh]);
   // The function forms receive `messages`: the consumer may render them.
