@@ -81,7 +81,7 @@ Uploaded at once, with a drop area, in a Form:
 
 | Part | Element | Notes |
 | --- | --- | --- |
-| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the form's data (field-form.md 3.6.2 rule 2). |
+| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the data taken at an unmount (field-form.md 3.6.2 rule 7). |
 | `Trigger` | `label` | Contains the visually hidden native `<input type="file">`, which is the focusable, labelled form control (the `Slider.Thumb` exception of conventions 1.1: `ref` to the label, `inputRef` to the input). **Required, one per Root** (development error otherwise). Must stay a `<label>`. `data-disabled`, `data-readonly`, `data-pending`, `data-invalid`. |
 | `DropZone` | `div` | The area that takes a drop and a paste (sections 3, 4). No role, not focusable. `data-dragging`, `data-droptarget`, `data-disabled`. Optional. |
 | `List` | `ul` | `children` is a function of `{ items }`, as `Toast.Viewport`'s. Must stay a `<ul>` or `<ol>`. `data-empty`, `data-pending`. |
@@ -347,18 +347,18 @@ list until the user removes them or the form is reset.
   constraint (`ownMessage`, `field-form.md` 7.1): `"Remove the files that were not uploaded, or try again."`, a
   fallback that a Field replaces through `Field.Error`. Outside a Field the library writes it into the input's custom
   validity itself, as Combobox does.
-- **A submit while uploads run.** In a `Form.Root` it waits for them, and the full rule is `field-form.md` 3.6.2. In
-  short: the Form is `pending` from the submit, and the wait holds nothing in React. The `FormData` is the one of the
-  submit; when the uploads that ran at the submit have ended, their values are set under `name` and the action is
-  called. If one of them failed, the action is not called: the error shows and focus moves to the Trigger's input. A
-  file removed meanwhile is not sent, and a `required` field left empty that way refuses the submission; a file added
-  meanwhile is not part of it. A second submit with the same data is ignored. A reset while it waits withdraws the
-  submission; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing can wait: the
-  submit is refused with `"Wait until the files are uploaded."`, and so is a submitter with its own `formaction`.
+- **A submit while uploads run.** In a `Form.Root` the press is held, and the full rule is `field-form.md` 3.6.2. In
+  short: the Form is `pending` from the press, and the hold holds nothing in React. When no upload runs any more, and
+  the user is not typing in a field, the Form makes an ordinary submission from the form as it is then: validation
+  and `FormData` are those of that moment. So a file added or replaced meanwhile is waited for and sent, a file
+  removed is not sent, and a `required` field left empty that way refuses the submission. If an upload failed,
+  nothing is sent: the error shows and focus moves to the Trigger's input. A second press sends nothing more. A reset
+  drops the press; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing
+  can be held: the submit is refused with `"Wait until the files are uploaded."`.
 - **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
   page's buttons, and a running member does not stop an upload.
 - **Reset** (a reset button, `autoReset` after a success): every item leaves and running uploads are cancelled.
-  `removeAction` is not called: after a success the files belong to the record. A file added after the submit counts as an
+  `removeAction` is not called: after a success the files belong to the record. A file added while the submission runs counts as an
   edit, so that form is not reset (`field-form.md` 3.2).
 - **Server errors** (`Form.Root errors`) are the Field's, as for every control. The next add or removal is the edit
   that dismisses one.
@@ -378,7 +378,7 @@ list until the user removes them or the form is reset.
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
   show or submit the result.
-- **Except the uploads that a submission waits for** (`field-form.md` 3.6.2 rule 10): they go on after the unmount,
+- **Except when the form unmounts while it holds a submit** (`field-form.md` 3.6.2 rule 7): the uploads go on after the unmount,
   and the form is sent with them. One that fails then is reported (conventions 2.4), since no list can show it.
 - Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
   hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
@@ -511,6 +511,6 @@ The page says with it:
 - That a copy written into the input makes a second pick of the same file fire `change` (Chromium through CDP; the
   other engines by hand), and that a file manager's copy comes with `text/plain` of the names only.
 - Whether the app's own `useFormStatus` can be pending during the run that follows a wait (`field-form.md` 3.6.2 rule
-  4 promises nothing for it).
+  3 promises nothing for it).
 - Where focus is after the picker closes.
 - A phone: `capture`, the system's chooser, a paste.

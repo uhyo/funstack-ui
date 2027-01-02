@@ -29516,3 +29516,25 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 5, 11; `components/file-uploa
   time too, and does not wait. Kept as built: the message is true and ends by itself. Making the normal button wait there would need the constraint
   cleared before the browser's validation of that one click.
 - A file that waits or uploads has a disabled, empty hidden input: the place of its value.
+
+## 2027-01-03: the Form holds the press, not the data (#381)
+
+Changed: `components/field-form.md` 3.6.2 (rewritten, 14 rules to 10); `components/file-upload.md` 1, 7, 8, 15; `conventions.md` 2.3.1, 2.5.2, 2.7.
+Asked by the lead after a review of the build found 12 faults in the waiting submission.
+
+- **Before**: the `FormData` of the submit was kept and the file entries were set again when the uploads had ended. That sent a mix, the other
+  fields of the press with the files of the end, which was on the screen at no moment, and which the browser and `validate` could not judge: they
+  judge the form that exists. A single file replaced during the wait sent the record without a file; `validate` judged the files of the submit; a
+  file removed from another FileUpload was still sent. Each repair was one more rule about entries corrected later.
+- **Now**: the Form remembers the press and its submitter, and when no upload runs it makes an ordinary submission from the form as it is then.
+  Validation, `validate`, `FormData`, duplicates and turns are the ordinary ones. What is sent was on the screen at the sending.
+- **Half-typed text**: the submission is not made while the user is in the middle of something, by the rule and the code of the late commit
+  (conventions 3.3.1 rule 6). A press then sends at once.
+- **A second press** replaces the submitter and makes no second submission (before: a file added since made a second one).
+- **A `formaction` submitter** is held like any other (before: refused, and the normal button with it).
+- **A reset** drops the press; one the user did not ask for is reported. `autoReset` does not run while a press is held.
+- **Unmount**: the data is taken and judged then; only there are the values of the running uploads filled in later.
+- **What it costs against the old model**: after React's own reset of a form the user had edited, the old model could still send its copy. The new
+  one has nothing to send, and reports it. That needs a `formaction` submission in flight, then a file added, then a press.
+- The three points of the entry before ("three points the build settled") are replaced with the section.
+- Not yet compared with the reviewer's full list of 12; the four cases the lead named were.

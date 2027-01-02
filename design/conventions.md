@@ -1112,7 +1112,7 @@ which every action prop is called, and `Form.Root`.
 **What does not count**, because the library does not await it and it holds nothing: a promise
 returned by an `on*` handler, or by an action that is told a fact (3.9.1); work an action
 starts and does not return (`void save()`); the promise of an `uploadAction` (2.3: it is outside React's action
-scope, so it holds no transition); a `Form.Root` submission while it waits for uploads, until its action is called
+scope, so it holds no transition); a `Form.Root` that holds a submit for uploads, until it makes the submission
 (`design/components/field-form.md` 3.6.2).
 
 **What the library cannot see.** A dispatch made while one of these is pending takes the
@@ -1884,7 +1884,7 @@ Not members, and the reason: a value control (its changes wait their turn, 2.5; 
 would lose the user's value); a `Form.Root` (its own rule, 2.7); a `Button` that submits with a
 function `formAction` (React's form channel: the library sees no promise); the parts of a
 FileUpload (`Remove` and `Retry` are not pure triggers, and an upload must not disable a page's
-buttons for its length). A `Form.Root` that waits for uploads is no member either: its
+buttons for its length). A `Form.Root` that holds a submit for uploads is no member either: its
 `pending` is what an app disables other controls with.
 
 **The recipe without it**, for triggers that no common parent can wrap, and why it is not the
@@ -2069,8 +2069,9 @@ are independent and the library does not couple them:
   two return values of an action prop that the library reads; a Form has no `details` to carry a
   `reject()` or a message. The other is the string an `uploadAction` returns, the form value of that file: a Server
   Function passed directly has no other way to give it.
-- **A submission waits for the uploads of a FileUpload in the form**, and is sent when they have ended
-  (`design/components/field-form.md` 3.6.2). The Form is pending meanwhile; nothing in React is held.
+- **A submit is held while a FileUpload in the form uploads**, and the submission is made when the uploads have
+  ended, from the form as it is then (`design/components/field-form.md` 3.6.2). The Form is pending meanwhile;
+  nothing in React is held.
 - "Autosave on change" is `checkedChangeAction={saveSetting}` (a Server Function may be passed
   directly, section 2.2); "submit on change" is
   `checkedChangeAction={() => formRef.current?.requestSubmit()}`.
