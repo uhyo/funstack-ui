@@ -302,6 +302,48 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
     expect(action).not.toHaveBeenCalled();
   });
 
+  it("a kept range that becomes valid without an edit is requested", async () => {
+    const action = vi.fn<Fn>();
+    const view = render(<Range max="2027-01-31" action={action} />);
+    await write(start(), "1/20/2027");
+    await write(end(), "2/2/2027");
+    await key(end(), "Enter");
+    await act(async () => end().blur());
+    expect(action).not.toHaveBeenCalled();
+    view.rerender(<Range max="2027-02-28" action={action} />);
+    await flushMicrotasks();
+    expect(asked(action)).toEqual(["2027-01-20/2027-02-02"]);
+    expect(unsaved()).toEqual(NONE);
+  });
+
+  describe("typed before hydration", () => {
+    async function hydrate(from: string, to: string, action: Fn) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      host.innerHTML = renderToString(<Range defaultValue={SAVED} action={action} />);
+      start().value = from;
+      end().value = to;
+      render(<Range defaultValue={SAVED} action={action} />, { container: host, hydrate: true });
+      await flushMicrotasks();
+    }
+
+    it("a whole range is requested once", async () => {
+      const action = vi.fn<Fn>();
+      await hydrate("1/12/2027", "1/20/2027", action);
+      expect(asked(action)).toEqual(["2027-01-12/2027-01-20"]);
+      expect(action.mock.calls[0]![1].reason).toBe("platform");
+      expect(shown()).toEqual(["01/12/2027", "01/20/2027"]);
+    });
+
+    it("one date alone is a draft", async () => {
+      const action = vi.fn<Fn>();
+      await hydrate("1/12/2027", "", action);
+      expect(action).not.toHaveBeenCalled();
+      expect(shown()).toEqual(["01/12/2027", ""]);
+      expect(unsaved()).toEqual(ALL);
+    });
+  });
+
   describe("forms", () => {
     it("a submission commits the pair, and posts what it shows", async () => {
       const action = vi.fn<Fn>();
@@ -389,6 +431,16 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
       await go(screen.getByTestId("outside"));
       expect(screen.queryByTestId("error")).toBeNull();
       expect(invalid()).toEqual(["false", "false"]);
+    });
+
+    it("the end alone: the error is the start's", async () => {
+      render(<Stay />);
+      await write(end(), "1/20/2027");
+      await go(screen.getByTestId("outside"));
+      expect(screen.getByTestId("error")).not.toBeEmptyDOMElement();
+      expect(invalid()).toEqual(["true", "false"]);
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+      expect(document.activeElement).toBe(start());
     });
 
     it("a refused submission focuses the input at fault", async () => {

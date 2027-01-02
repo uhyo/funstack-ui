@@ -47,9 +47,10 @@ interface PickerProps extends Omit<
   readonly action?: Fn | undefined;
   readonly calendar?: DatePickerCalendarProps;
   readonly off?: string;
+  readonly keepMounted?: boolean;
   readonly children?: ReactNode;
 }
-function Picker({ action, calendar, off, children, ...props }: PickerProps) {
+function Picker({ action, calendar, off, keepMounted = false, children, ...props }: PickerProps) {
   return (
     <DatePicker.Root
       selectionMode="range"
@@ -64,7 +65,7 @@ function Picker({ action, calendar, off, children, ...props }: PickerProps) {
       <DatePicker.Input range="end" aria-label="Last night" data-testid="end" />
       <DatePicker.Trigger data-testid="trigger" />
       {children}
-      <DatePicker.Popup data-testid="popup">
+      <DatePicker.Popup data-testid="popup" keepMounted={keepMounted}>
         <DatePicker.Calendar data-testid="calendar" {...calendar}>
           <Calendar.Heading data-testid="heading" />
           <Calendar.Next data-testid="next">n</Calendar.Next>
@@ -207,6 +208,17 @@ describe.runIf(hasTemporal)("DatePicker, a range", () => {
       expect(selected()).toEqual([20]);
       await pick("2027-03-22");
       expect(asked(action)).toEqual(["2027-03-20/2027-03-22"]);
+    });
+
+    it("also when the calendar stayed mounted, on another month", async () => {
+      render(<Picker defaultValue={SAVED} keepMounted />);
+      await open();
+      await act(async () => screen.getByTestId("popup").hidePopover());
+      await write(end(), "");
+      await write(start(), "3/20/2027");
+      await open();
+      expect(heading()).toBe("March 2027");
+      expect(selected()).toEqual([20]);
     });
 
     it("that cannot be picked is none: the next pick is the first one", async () => {

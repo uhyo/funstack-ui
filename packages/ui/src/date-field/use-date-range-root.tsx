@@ -364,22 +364,22 @@ export function useDateRangeRoot(
   /** Both texts stay as they are, and nothing is requested. */
   const keepPair = useCallback(
     (from: Day, to: Day, reason: ChangeReason) => {
-      const { optimistic: shown, textOf: toText } = latest.current;
+      const { textOf: toText } = latest.current;
       showRefusal(undefined);
       // One date alone shows as a saved one does, so that its year is clear. Not under the caret.
       const isHalf = from !== undefined && to !== undefined && (from === null) !== (to === null);
-      const keep = (draft: DateDraftApi, day: Day, saved: string | null): void => {
+      const keep = (draft: DateDraftApi, day: Day): void => {
         const { text, kept } = draft.now();
         const isWritten = isHalf && hasLeft(draft.visibleRef.current);
-        draft.keep(text === null ? toText(saved) : isWritten ? toText(day ?? null) : text, {
+        draft.keep(text === null || isWritten ? toText(day ?? null) : text, {
           kind: day === undefined ? "unread" : "invalid",
           value: day ?? null,
           reason,
           isLost: kept?.kind === "unread" && kept.isLost === true,
         });
       };
-      keep(a, from, startOf(shown));
-      keep(b, to, endOf(shown));
+      keep(a, from);
+      keep(b, to);
       syncPair();
     },
     [a, b, latest, showRefusal, syncPair],
