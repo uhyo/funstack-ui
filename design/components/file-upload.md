@@ -83,7 +83,7 @@ Uploaded at once, with a drop area, in a Form:
 | --- | --- | --- |
 | `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the data of a submission that waits (field-form.md 3.6.2 rule 2). A Root with no file has a place too. |
 | `Trigger` | `label` | Contains the visually hidden native `<input type="file">`, which is the focusable, labelled form control (the `Slider.Thumb` exception of conventions 1.1: `ref` to the label, `inputRef` to the input). **Required, one per Root** (development error otherwise). Must stay a `<label>`. `data-disabled`, `data-readonly`, `data-pending`, `data-invalid`. |
-| `DropZone` | `div` | The area that takes a drop and a paste (sections 3, 4). No role, not focusable. `data-dragging`, `data-droptarget`, `data-disabled`. Optional. |
+| `DropZone` | `div` | The area that takes a drop and a paste (sections 3, 4). No role, not focusable. `data-dragging`, `data-droptarget`, `data-disabled`, and `data-pending` while a dropped folder is being read (section 3). Optional. |
 | `List` | `ul` | `children` is a function of `{ items }`, as `Toast.Viewport`'s. Must stay a `<ul>` or `<ol>`. `data-empty`, `data-pending`. |
 | `Item` | `li` | Takes `item`. `children` may be a function of the item. `data-status`, `data-pending`. Renders nothing while its removal is optimistic (section 6). |
 | `Remove` | `button` | Inside an Item. Removes the file; cancels its upload if one runs. Needs a name (development warning), as `TagGroup.Remove`. |
@@ -134,7 +134,7 @@ export interface FileUploadRefusal {
   readonly name: string;
   readonly size: number;
   readonly type: string;
-  readonly reason: "accept" | "maxSize" | "maxFiles" | "multiple" | "folder";
+  readonly reason: "accept" | "maxSize" | "maxFiles" | "multiple" | "folder" | "emptyFolder" | "unreadable";
 }
 
 export interface FileUploadUploadDetails extends ActionDetails {
@@ -161,7 +161,7 @@ export interface FileUploadRootState {
   readonly items: readonly FileUploadItem[];
   /** The files the last add refused (section 5). */
   readonly refused: readonly FileUploadRefusal[];
-  /** An upload or a removal is in flight. */
+  /** An upload or a removal is in flight, or a dropped folder is being read. */
   readonly pending: boolean;
   readonly disabled: boolean;
   readonly readOnly: boolean;
@@ -245,7 +245,10 @@ previews. Each has one behaviour, below.
 - **The focus decides for a paste** whose event is not in a zone: Firefox fires `paste` where the caret is, which is
   the `<body>` while a button or the Trigger's input has the focus.
 - `disabled` and `readOnly`: nothing is added by any way. The zone takes no drop and has no `data-dragging`; a miss
-  is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing. A submit in that time waits for the read (section 7).
+  is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing.
+- **While a dropped folder is being read**, `state.pending` is true and every `DropZone` of the Root has
+  `data-pending`: a large folder takes time, nothing is in the list yet, and a submission waits for it (section 7).
+  When the read ends the files are added, or the folder is refused (section 5).
 - **The app can veto.** The library listens on the window, after the app: a drop or a paste whose event the app's own
   `onDrop` or `onPaste` on the `DropZone` cancelled (`preventDefault()`) is not taken.
 
@@ -260,7 +263,11 @@ fill it with CSS.
 
 A file is refused when it does not pass `accept` (`"accept"`), is larger than `maxSize` (`"maxSize"`), would exceed
 `maxFiles` (`"maxFiles"`: the first ones that fit are added), comes with others where one is allowed (`"multiple"`:
-none is added), or is a folder where one file is allowed (`"folder"`).
+none is added), or is a folder where one file is allowed (`"folder"`). A dropped folder is refused when it holds no
+file (`"emptyFolder"`; the files that section 3 leaves out do not count) or cannot be read (`"unreadable"`: the
+browser reported an error for it or for something inside it; nothing of that folder is added). For these two the
+refusal has the folder's name, `size` 0 and `type` `""`. A read that a reset, an unmount or `disabled` interrupted
+is no refusal.
 
 - **A refused file is not added.** The others of the same pick or drop are.
 - **One reason per file, the first that applies.** With `multiple`: `"accept"`, `"maxSize"`, then `"maxFiles"` for
@@ -273,7 +280,22 @@ none is added), or is a folder where one file is allowed (`"folder"`).
 - **The refusals of the last add are `state.refused`**, until the user next adds or removes a file, or the form is
   reset.
 - **In a Field they are the field's error**, as a refusal message (`field-form.md` 2.1): shown by `Field.Error`, not a
-  constraint, so they never block a submission. The text is `announce`'s for `"refused"` (section 11).
+  constraint, so they never block a submission. The text is `announce`'s for `"refused"` (section 11): one string
+  for the eye and the ear.
+- **The default text names the files and the reason.** It is the Field's visible error, and a count alone tells the
+  user neither which file nor what to do.
+  - One file: `"big.mov was not added: larger than 10 MB"`.
+  - Several: the count, then one clause per reason, in the order of this section, joined by `"; "`:
+    `"2 files were not added: a.jpg and b.jpg are larger than 10 MB"`,
+    `"3 files were not added: a.jpg and b.jpg are larger than 10 MB; run.exe is not of an accepted type"`.
+  - A clause names at most two files, then the rest as a number: `"90 files were not added: a.jpg, b.jpg and 88 more
+    are larger than 10 MB"`. The name is `file.name`, without the path.
+  - The clauses: `"accept"`: is / are not of an accepted type. `"maxSize"`: is / are larger than `maxSize`, written
+    as the item sizes are. `"maxFiles"`: is / are over the limit of `maxFiles` files. `"multiple"`: the whole text is
+    `"3 files were not added: only one file can be added"`. `"folder"`: is a folder / are folders. `"emptyFolder"`:
+    is an empty folder / are empty folders. `"unreadable"`: could not be read.
+  - English, as every built-in string (conventions 11); another language is the `announce` function, which gets the
+    refusals with their reasons.
 - **They are announced** at the add. An `announce` that returns `null` for `"refused"` also leaves the Field without
   this error: the app shows `state.refused` itself.
 - Outside a Field the app renders `state.refused` itself (the Root's `children` function). A FileUpload with limits
@@ -432,7 +454,7 @@ is unmounted when it fails to load (a type the browser cannot draw), so whatever
   | `event.type` | When | Default |
   | --- | --- | --- |
   | `"added"` | files were added | `"report.pdf added"`, `"3 files added"` |
-  | `"refused"` | files were refused | `"big.mov was not added: larger than 10 MB"`, `"3 files were not added"` |
+  | `"refused"` | files were refused | `"big.mov was not added: larger than 10 MB"`, `"2 files were not added: a.jpg and b.jpg are larger than 10 MB"` (section 5) |
   | `"removed"` | the user removed a file | `"report.pdf removed"` |
   | `"uploaded"` | the last running upload has ended | `"3 files uploaded"`, `"2 files uploaded, 1 not uploaded"` |
 

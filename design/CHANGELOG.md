@@ -29633,3 +29633,13 @@ Changed: `components/field-form.md` 3.6.2 rules 1, 3, 7, 9.
 - The `formaction` message is a refusal message in a `Form.Root`, not a constraint, so it does not block the normal button.
 - Not in this change, a question of its own: whether a refused attempt after a press counts like an edit in 3.2, so that a success of the waiting
   draft does not close a `Dialog.Form` under a user who is correcting errors.
+
+## 2027-01-03: FileUpload, the refusal text names files and reasons; a folder that is empty or unreadable; a folder being read (#381)
+
+Changed: `components/file-upload.md` 1, 2, 3, 5, 11. From the review of the build (rev-381-ui), agreed by the lead.
+
+- `"2 files were not added"` named no file and no reason, and it is the Field's visible error. The default for several refused files is now the
+  count and one clause per reason with at most two names and the rest as a number.
+- A dropped folder that holds no file, or cannot be read, said nothing. Two new refusal reasons: `"emptyFolder"` and `"unreadable"`.
+- While a dropped folder is being read, `state.pending` is true and the DropZones have `data-pending`; before, nothing showed it, and it now
+  makes a submission wait.
