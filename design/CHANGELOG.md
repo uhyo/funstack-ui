@@ -29313,3 +29313,15 @@ click it fast on purpose.
 - **Rows**: `toast-double-click.browser.test.tsx`, "Toast.Action". Without the guard 4 of 8 fail in Chromium and Firefox; the other
   4 are the cases in which the toast stays or the time is over.
 - **Docs**: Toast's `Close` and `Action` are named in "A double click counts once".
+
+## 2027-01-02: a NumberField's commit at the submission is no edit (#375)
+
+Changed: `components/field-form.md` 3.2. Ends the known case of the #366 entry.
+
+- **A NumberField without a `name`** reported the number that it commits at the `submit` event (Ctrl+S, `requestSubmit()`) as an edit, after the
+  submit, and its form was kept. Now it takes the mark back, as Combobox does.
+- **Only for that commit.** A step (an arrow key, a button) whose action submits the form is still reported: no `input` event has dismissed
+  the server error. Without a `name` that form is kept, which is the limit stated in 3.2.
+- **DateField** never reported a commit as an edit. It has the same rows.
+- **Server errors are unchanged**: the `input` event of the typing dismisses them, and the next settle shows the new ones.
+- **Tests**: `form-edited-reset.test.tsx`.
