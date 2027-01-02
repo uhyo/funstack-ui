@@ -1056,88 +1056,103 @@ The dialog closes after a failed submission and is opened again: the form is new
 The memory is a module-level `WeakMap` keyed by the `errors` object or the action, written in
 the unmount cleanup, so it holds nothing alive.
 
-### 3.6.2 A submit that is held for uploads
+### 3.6.2 A submission that waits for files
 
-A FileUpload with `uploadAction` makes a submit wait while its uploads run (`file-upload.md` 7). It is the only control
-that does. **The Form holds the press, not the data**: it remembers that the user pressed submit, and makes the
-submission when the uploads have ended, from the form as it is then. Nothing is sent that is not on the screen at the
-sending. A plain `<form>` cannot hold a press, and refuses instead.
+A FileUpload makes a submission wait while its files are not ready (`file-upload.md` 7). It is the only control that
+does. **The press takes the fields, the submitter and the action in the `submit` event, as every submission does; only
+the files are taken later, from the lists.** So what `pending` does to the form afterwards (a `<fieldset
+disabled={pending}>`), another record shown in the same form, or an unmount changes nothing of what is sent. A plain
+`<form>` cannot wait, and refuses instead.
 
-1. **The press is held.** At a `submit` event that passed the browser's validation, while the files of a FileUpload
-   of the form that posts (it has a `name` and is not disabled) are not ready, the Form cancels that
-   submit and remembers the press and its submitter. **Not ready**: an upload is `"waiting"` or `"uploading"`, or a
-   dropped folder is still being read, with or without `uploadAction` (what it holds is not known yet; a read that
-   is interrupted adds nothing and ends the wait). "An upload runs" below includes such a read. A form that is not valid at the press is refused then, as always.
-   With no such upload nothing of this section applies.
-   - **An upload runs until its value is in the form**: from the event that adds the file (the `change`, the drop,
-     the paste) until React has committed its hidden input. So a submit made in the `change` of the pick, or right
-     when the upload ends, sends the file. The FileUpload renders what it has at the `submit` event, before the
-     Form looks (`file-upload.md` 7), so a result that only lacked its render does not hold the press.
-   - **The Field's `validate` is not judged at the press for a FileUpload with an upload running.** Its value is not
-     complete: a rule "at least two files" must not refuse while two files upload. It is judged when the submission
-     is made. The native constraints are judged at the press: the input holds the chosen files, so `required` is
-     met by a file that still uploads.
-2. **The submission is made** when no such upload runs any more and the user is not in the middle of something
-   (conventions 3.3.1 rule 6: typing in a field they have not left, a pointer or a key held down; nothing waits
-   forever). It is made as `requestSubmit(submitter)` would make it: the browser's validation, `validate`, the
-   `FormData`, the submitter's entry, the duplicate check and the turn among other submissions (3.6) are the ordinary
-   ones, of that moment. Every Field of the form runs its `validate` again first, so none is out of date. A submitter
-   that has left the form: without it.
-   **In the middle of something is narrow, and bounded.** Typing counts only from an `input` event that came after
-   the press: a user who submitted with Enter has the focus in that field and has typed nothing since, so nothing
-   holds the submission back, and a blur is not waited for. Typing ends with the field's `change` or blur, and in any
-   case **2 seconds after the last `input` event**, except while an IME composition is open (from `compositionstart`
-   to `compositionend`): choosing a conversion can take longer, and the text is not the user's yet. So a user who typed a word and then looks at the screen is sent
-   2 seconds later, with that word. What they see meanwhile is what they saw during the uploads: the form is `pending`.
-   So:
-   - a file added or replaced during the wait is waited for and sent; a file removed is not sent;
-   - a field edited during the wait is sent as edited;
-   - a form that is not valid any more (a `required` FileUpload whose file was removed) is refused then, with the
-     ordinary messages and focus;
-   - a submitter with its own `formaction` needs no rule: it is held and made like any other, and is React's from there.
-3. **`pending`** is true from the press: `data-pending` on the form, `Form.Submit`, `Form.Error` and the Fields, and
-   `state.pending`. After the submission is made it ends as 3.2 says. The hold is outside any transition and is not
-   counted as a pending action (conventions 2.3.1): a control the user changes meanwhile saves as on an idle page. The
-   app's own `useFormStatus` is React's: it is not pending during the hold.
-4. **An upload fails** (its item is `"failed"`): the held press ends and nothing is sent. It is a refused attempt
-   (2.5): the control's message shows, focus moves to the Trigger's input, and the message is spoken. An upload that
-   ends by `details.reject()` removed its file; that is no failure. A file added during the hold is part of the
-   submission, so its failure ends the press as well. The failure is a constraint of the input from the moment the
+1. **When.** At a `submit` event that passed the browser's validation and is no repeat (3.6, with the entries that
+   3.6 keeps for controls disabled while pending), the Form looks at the FileUploads of the form that post: those in
+   the form at the press with a `name` and not disabled, with their `name`, `required` and `readOnly` of the press. If
+   the files of one are **not ready**, the submission waits. Not ready: an upload is `"waiting"` or `"uploading"`, or
+   a dropped folder is still being read, with or without `uploadAction`.
+   - A file is not ready from the event that adds it until React has committed it. The FileUpload renders what it
+     has at the `submit` event, before the Form looks (`file-upload.md` 7), so a result that only lacked its render
+     does not make the submission wait.
+   - The Field's `validate` is not judged at the press for a FileUpload whose files are not ready: a rule "at least
+     two files" must not refuse while two files upload. The native constraints are judged: the input holds the
+     chosen files, so `required` is met by a file that still uploads.
+   - Every FileUpload of the press has a place in the data, also one whose list is empty then.
+   With every file ready, nothing of this section applies.
+2. **What is sent.** The `FormData` of the press, with the submitter's entry, to the action of the press. When every
+   file is ready, the entries of each FileUpload of the press are taken **from its list, not from the DOM**, and put
+   in its place: the values of the uploaded files in list order, or the files themselves without `uploadAction`. An
+   entry of another input with the same `name` (the kept ids of an edit form, `file-upload.md` 14) is the one of the
+   press.
+   - A file added or replaced during the wait is waited for and sent. A file removed is not sent, whether it was
+     uploaded or not. A file whose `removeAction` still runs then is not sent and not waited for; if that removal is
+     rejected, the file is back in the list of a record that was saved without it. Accepted.
+   - A field the user edits during the wait is **not** sent with this press. The edit stays in the form, which a
+     success then does not reset (3.2); the next press sends it (rule 5).
+3. **The files are judged when they are taken**, from the lists and never from the input's validity:
+   - a failed upload: rule 6;
+   - `required` and no file left: refused, with the browser's message for a missing value;
+   - then every Field's `validate` runs on the data that will be sent, not on a new reading of the form, which may
+     be disabled, edited or gone.
+   Not valid: the submission ends as a refused attempt (2.5) and nothing is sent. With a submitter that has
+   `formNoValidate`, `required` and `validate` are not judged, as at its press.
+4. **`pending`** is true from the press: `data-pending` on the form, `Form.Submit`, `Form.Error` and the Fields, and
+   `state.pending`. It ends as 3.2 says for the run. The wait is outside any transition and is not counted as a
+   pending action (conventions 2.3.1): a control the user changes meanwhile saves as on an idle page. The Form's
+   transition, and its count, begin when the action is called. The app's own `useFormStatus` is React's: it is not
+   pending during the wait.
+5. **A press while it waits replaces it.** Nothing has been sent yet, so the last press counts, and there is one
+   record.
+   - The new press is compared with the waiting one without the FileUploads' entries, which are not taken yet. The
+     same data is a repeat and is ignored. Other data, or another submitter, replaces: the fields, the submitter and
+     the action are those of the new press, and "edited since the submit" (3.2) starts again from it.
+   - Also with `whilePending="run"`, which otherwise calls the action for every press.
+   - A press that the browser refuses fires no `submit` event and leaves the waiting one as it is: "Save draft",
+     then "Publish" on a form that is not valid, shows the errors and saves the draft.
+   - **Once the files are taken** (the action is called, or the submission waits for its turn behind an earlier
+     one), it is an ordinary submission. A later press is compared with all of its entries, the files included, and
+     other data is a second submission with a wait of its own (3.6).
+   - **Only a press on the same filling replaces.** After a reset that was not the reset button, or an unmount (rule
+     8), the waiting submission is detached: it is never replaced, keeps its files, and is sent before later ones.
+   - **A form that shows another record without a `key` loses the first one**: a press for A, the switch, a press
+     for B during A's wait, and B replaces A, which is not saved. 3.6 asks for the `key`; here forgetting it costs a
+     record. The docs page says so.
+6. **An upload fails** (its item is `"failed"`): the submission ends and the action is not called. It is a refused
+   attempt (2.5): the control's message shows, focus moves to the Trigger's input, and the message is spoken. An
+   upload that ends by `details.reject()` removed its file; that is no failure. A file added during the wait is part
+   of the submission, so its failure ends it as well. The failure is a constraint of the input from the moment the
    upload settles, written to the element then and not with a render, so it also holds while an `<Activity>` hides
-   the FileUpload. **A FileUpload that is hidden inside a form that is shown** is a hidden control of a refused
-   attempt (2.5, `tabs.md` 5.5): a reveal is requested, and without one the label and the message are spoken.
-   **When the form itself is not rendered** (a dismissed dialog that keeps its content, an `<Activity>` around the
-   form), nobody sees the message: the failure is reported as at an unmount (rule 7), also one the action handled
-   with `details.keepDraft(message)`, and the message is at the control when the form is shown again. The same holds
-   for a submission that the validation refuses while the form is not rendered.
-5. **Another press while one is held** makes no second submission. Its submitter replaces the first one: "Save
-   draft", then "Publish", publishes. With no upload running (the Form was only waiting for the user to leave a
-   field) it makes the submission at once.
-6. **A reset drops the held press**: nothing is sent and `pending` ends. The reset also cancels the uploads.
-   - A reset button is the user's wish, and nothing more is said.
-   - A reset the user did not ask for (`form.reset()` from code, React's own reset after a `formaction` submission)
-     has emptied the form and the press with it. It is reported (conventions 2.4), so that the user is told.
-   - The Form's own `autoReset` after an earlier success does not run while a press is held, as for a form the user
-     has edited (3.2).
-7. **Unmount of the form while a press is held: the submission is still made.** The user pressed the button; a dialog
-   that closes after that must not drop the record. The data is taken and judged at the unmount, as in rule 2. The
-   uploads that run go on, not cancelled through `signal`, and when they have ended their values are put in their
-   places and the action is called. This is the only case in which an entry is filled in later: nobody can change
-   the form any more. **Nothing there can show a failure**, so it is reported (conventions 2.4) and nothing is sent.
-   The report is the only sign that the record was not saved: the app gets it in the `onError` of an
+   the FileUpload.
+   - **A FileUpload that is hidden inside a form that is shown** is a hidden control of a refused attempt (2.5,
+     `tabs.md` 5.5): a reveal is requested, and without one the label and the message are spoken.
+   - **When the form itself is not rendered** (a dismissed dialog that keeps its content, an `<Activity>` around the
+     form), nobody sees the message: the failure is reported as in rule 8, also one the action handled with
+     `details.keepDraft(message)`, and the message is at the control when the form is shown again. The same holds
+     for a refusal of rule 3 there.
+7. **The reset button withdraws it**: nothing is sent, `pending` ends, nothing is reported, and the reset cancels the
+   uploads. The user has emptied the form before anything left it. The Form knows the button by its click on a reset
+   button of this form that no handler cancelled; the `reset` event does not tell. Once the action has been called
+   a reset changes nothing of that run, as in 3.6.
+8. **Any other reset, and an unmount, detach it: the submission is still sent.** `form.reset()` from code, React's
+   own reset after a `formaction` submission, the unmount of the form, or of one FileUpload alone (a conditional
+   field): the user pressed the button, and none of these is their wish to take it back. The lists of that moment
+   stay the submission's, taken before the FileUploads clear them; their uploads go on, not cancelled through
+   `signal`; when they have ended the files are judged (rule 3) and the action is called. Uploads of files that
+   belong to no submission are cancelled as always (`file-upload.md` 8). **Nothing there can show a failure**, so it
+   is reported (conventions 2.4) and nothing is sent: a throw as itself, once; a `details.keepDraft(message)` as an
+   `Error` with that message, or with the fallback of `file-upload.md` 7; a refusal of rule 3 as an `Error` with its
+   message. The report is the only sign that the record was not saved: the app gets it in the `onError` of an
    `ActionErrorProvider` that is above what unmounts (around the dialog, not inside it) and shows it there, for
-   example as a toast; without one it goes to `reportError`. Reported are: a
-   form that is not valid at the unmount; an upload that throws (as itself, once) or calls
-   `details.keepDraft(message)` (as an `Error` with that message, or the fallback of `file-upload.md` 7).
-   A FileUpload that unmounts alone is no longer in the form: its uploads are cancelled as always
-   (`file-upload.md` 8) and the Form does not wait for them. A form hidden by an `<Activity>` goes on as a mounted
+   example as a toast; without one it goes to `reportError`. A form hidden by an `<Activity>` goes on as a mounted
    one does.
-8. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, holding or not. An app that must block buttons
-   during a submission reads the Form's `pending`, which covers the hold.
-9. **In a `Dialog.Form`** the dialog stays open through the hold and the run, and closes after a success, as before.
-   A dialog the user dismisses while a press is held: the submission is made all the same (rule 7 when the content
-   unmounts, rule 2 when it is kept), and the close that the success asks for finds the dialog closed.
-10. **The event log** has no entry for the hold; a submission has none either (conventions 16.5).
+9. **A submitter with its own `formaction`** is React's path and cannot wait. While files are not ready the Form
+   cancels that submit and shows the control's message `"Wait until the files are ready."`, as a plain form does.
+   The message is a constraint only while files are not ready, and it never touches a submission that waits (rule 3
+   judges from the lists).
+10. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, waiting or not. An app that must block
+    buttons during a submission reads the Form's `pending`, which covers the wait.
+11. **In a `Dialog.Form`** the dialog stays open through the wait and the run, and closes after a success, as
+    before. A dialog the user dismisses while the submission waits: it is sent all the same (rule 8 when the content
+    unmounts; as a mounted form when it is kept), and the close that the success asks for finds the dialog closed.
+12. **The event log** has no entry for the wait; the submission has none either (conventions 16.5).
 
 ### 3.7 Form-level errors: `error` and `Form.Error`
 

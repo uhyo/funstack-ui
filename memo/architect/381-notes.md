@@ -119,3 +119,23 @@ The reviewer's rule questions:
   engines: fieldset and submit button disabled while pending send `title=one&files=id-a&intent=publish`; another record shown during the wait
   sends A's fields to A's action. WebKit not run.
 - The lead's idea (take the data again at each edit of the user) was judged on paper only: see the message to the lead of that time.
+
+## 3.6.2 as rewritten (fields of the last press, files live): what changed for the cases above
+
+The 16 cases and the answers to the 12 findings above were written for the held press. Under the rule now:
+- Cases 1, 3, 4, 7, 9, 12 to 16 and findings 1 to 4, 8 to 12: the same result. The reason is now "the files are taken from the lists when
+  ready and judged then" (rules 1 to 3, 6).
+- Cases 5 and 6 (typing): no rule. A field edited during the wait is not sent with this press (rule 2).
+- Case 8 (Save draft, then Publish): one submission, Publish's, by replacement (rule 5). If Publish is refused by the browser, the draft is sent.
+- Case 10: the reset button withdraws; `form.reset()` from code detaches, and the submission is sent (rules 7, 8). Nothing is reported for it.
+- Case 11 (unmount): sent; the files are judged at the end on the filled data, not at the unmount (rule 8).
+- Case 12: a FileUpload that unmounts alone keeps its list for the submission, uploads go on (rule 8). This is the opposite of the held press.
+- Case 14 and findings 5, 6: a `formaction` submitter is refused while files are not ready; the message ends with readiness and does not touch
+  a waiting submission (rule 9).
+- Finding 7 (React's reset after a `formaction` submission): detached and sent (rule 8).
+- New rows: `<fieldset disabled={pending}>` and a disabled submit button (fields, file and intent sent); another record shown during the wait
+  (A's fields to A's action); press for A, switch without `key`, press for B (B replaces A: the stated loss); edit during the wait without a
+  press (not sent, form not reset after the success); press, add c after the files were taken, press with the same fields (not a repeat: c is
+  sent); a `removeAction` running when the files are taken; a FileUpload with an empty list at the press and a file added later, among kept ids
+  of the same name (its place).
+

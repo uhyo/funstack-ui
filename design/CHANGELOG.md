@@ -29577,3 +29577,35 @@ case of dev-381: a submit while a dropped folder was being read went without its
   in Firefox, the cancelled `dragstart`, and the second plain `flushSync` at a `submit`. The `flushSync` stays under the held press: it is what a
   plain form has, and in a `Form.Root` it keeps a result that only lacked its render from holding the press. Where it cannot render (a submit
   from an effect), the files are not ready and the press is held, or in a plain form refused.
+
+## 2027-01-03: the held press withdrawn; fields of the last press, files live (#381)
+
+User decision. Changed: `components/field-form.md` 3.6.2 (rewritten, 12 rules); `components/file-upload.md` 1, 7, 8, 14, 15; `conventions.md`
+2.3.1, 2.5.2, 2.7. The held press and its typing, 2-second and IME rules are removed. Depends on the rule of #389 (3.6, on `design/389`).
+
+- **Why the held press was withdrawn. Do not propose it again.** It read the form when the uploads had ended. A submission that reads the form
+  later than its `submit` event is wrong by its nature, and this file had said so already: the entry of 2026-12-31 ("a Tabs in a form hides its
+  panels with the `hidden` attribute") withdrew a submission that waited for hidden panels for the same four faults. Here they were:
+  - `<fieldset disabled={pending}>`, a common lock: the Form is pending during the wait, a disabled control is neither in the form data nor
+    validated, so a record with no fields was sent and nothing refused it (the reviewer measured the platform part in three engines). The submit
+    button's own entry was lost the same way, and a FileUpload disabled by `pending` stopped being waited for.
+  - Another record shown in the same form at the sending: the press for A saved B.
+  - An unmount had to take a copy of the data after all, with values filled in later.
+  - It needed guesses: when a user has stopped typing (2 seconds), and how long an IME composition may stay open (Android keyboards keep one
+    open for ordinary words). The app's `onSubmit` ran twice.
+- **Also not chosen**: taking the data of the press again at each edit of the user (the lead's idea). A value the app derives from the edit is
+  not in the DOM at the edit; a form that disables only some controls loses those at a retake; an edit in record B after a switch makes the
+  press for A save B; and the half-typed text comes back. And the first model of this section (the entries of the submit corrected later, file
+  by file): its rules judged files that were no longer the list's.
+- **The model**: the press takes the fields, the submitter and the action in the `submit` event, as every submission. Only the files are taken
+  later: from the lists of the FileUploads of the press, when every file is ready, files added or replaced since included. They are judged then
+  from the lists, and `validate` runs on the data to be sent. Measured on the built snapshot (dev/381 at 4e83ef10, Chromium and Firefox, WebKit
+  not run; `memo/architect/probes-381/snapshot-two-cases.browser.test.tsx`): with the fieldset and the submit button disabled while pending the
+  record has its fields, its file and the button's entry; with another record shown during the wait, A's fields go to A's action.
+- **The user decided**: a press during the wait replaces the waiting submission, so there is one record, and an edit without a press stays in
+  the form and is not sent. Known cost, stated in the rule and for the docs: a form that shows another record without a `key` loses the record
+  that waited when the next one is submitted.
+- **From the review** (rev-381-form): the reset button withdraws and any other reset detaches; a detached submission is never replaced; the
+  final judgement never reads the input's validity; the FileUploads and their props are those of the press, each with a place in the data;
+  `validate` gets the data to be sent; a running `removeAction` is not waited for.
+- The entries above of 2027-01-03 about the held press describe a rule that no longer exists.

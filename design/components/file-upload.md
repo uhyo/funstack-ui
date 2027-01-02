@@ -81,7 +81,7 @@ Uploaded at once, with a drop area, in a Form:
 
 | Part | Element | Notes |
 | --- | --- | --- |
-| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the data taken at an unmount (field-form.md 3.6.2 rule 7). |
+| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the data of a submission that waits (field-form.md 3.6.2 rule 2). A Root with no file has a place too. |
 | `Trigger` | `label` | Contains the visually hidden native `<input type="file">`, which is the focusable, labelled form control (the `Slider.Thumb` exception of conventions 1.1: `ref` to the label, `inputRef` to the input). **Required, one per Root** (development error otherwise). Must stay a `<label>`. `data-disabled`, `data-readonly`, `data-pending`, `data-invalid`. |
 | `DropZone` | `div` | The area that takes a drop and a paste (sections 3, 4). No role, not focusable. `data-dragging`, `data-droptarget`, `data-disabled`. Optional. |
 | `List` | `ul` | `children` is a function of `{ items }`, as `Toast.Viewport`'s. Must stay a `<ul>` or `<ol>`. `data-empty`, `data-pending`. |
@@ -352,14 +352,16 @@ list until the user removes them or the form is reset.
   validity itself, as Combobox does.
 - **A submit while files are not ready.** Files are not ready while an upload waits or runs, and while a dropped
   folder is still being read (with or without `uploadAction`: what the folder holds is not known yet). In a
-  `Form.Root` the press is held, and the full rule is `field-form.md` 3.6.2. In
-  short: the Form is `pending` from the press, and the hold holds nothing in React. When the files are ready, and
-  the user is not typing in a field, the Form makes an ordinary submission from the form as it is then: validation
-  and `FormData` are those of that moment. So a file added or replaced meanwhile is waited for and sent, a file
-  removed is not sent, and a `required` field left empty that way refuses the submission. If an upload failed,
-  nothing is sent: the error shows and focus moves to the Trigger's input. A second press sends nothing more. A reset
-  drops the press; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing
-  can be held: the submit is refused with `"Wait until the files are ready."`. That message is a constraint only while
+  `Form.Root` the submission waits, and the full rule is `field-form.md` 3.6.2. In
+  short: the fields, the submitter and the action are those of the press, as for every submission, so a form that
+  disables its fields while `pending` loses nothing. The Form is `pending` from the press, and the wait holds nothing
+  in React. When every file is ready, the Form takes each FileUpload's entries from its list: a file added or
+  replaced meanwhile is waited for and sent, a file removed is not sent. The files are judged then: a `required`
+  field left empty, or a `validate` that refuses, ends the submission as a refused attempt. If an upload failed,
+  nothing is sent: the error shows and focus moves to the Trigger's input. A field edited during the wait is not
+  sent with this press; a press during the wait replaces the waiting one, so there is one record. The reset button
+  withdraws the submission; any other reset and an unmount do not, and it is sent when the uploads have ended. In a plain `<form>` nothing
+  can wait: the submit is refused with `"Wait until the files are ready."`. That message is a constraint only while
   files are not ready, inside a Field or not: it is gone when the last upload or read has ended, and the next submit
   is not blocked by it.
 - **A submit before React has rendered the newest files or results** (an upload has just ended, a folder has just been
@@ -390,7 +392,7 @@ list until the user removes them or the form is reset.
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
   show or submit the result. Also when an Activity hides the Root at the time of the unmount.
-- **Except when the form unmounts while it holds a submit** (`field-form.md` 3.6.2 rule 7): the uploads go on after the unmount,
+- **Except the uploads that a submission waits for** (`field-form.md` 3.6.2 rule 8): the uploads go on after the unmount,
   and the form is sent with them. An app whose dialog can close during an upload puts an `ActionErrorProvider` around the dialog. One that fails then is reported (conventions 2.4), since no list can show it.
 - The test is the cleanup of an insertion effect, which runs at the unmount only. A passive effect's has run at the hide
   already, and does not run again when a hidden Root unmounts. The work is done a microtask later: an `abort` listener
@@ -474,6 +476,10 @@ No part has a `transition` prop, as no item of a collection has one (conventions
 The page shows, in this order: the smallest use (section 1); upload at once with progress, cancel and retry; the
 function for progress with `XMLHttpRequest` (about 15 lines, with `signal` and `reportProgress`); a drop area with a
 paste; a Form that waits; `announce` in another language; another client wrapped in `uploadAction`; and an edit form.
+The Form example says three things in words: the record has the fields as they were at the press and the files as they
+are when the uploads end; a form that is used for several records needs a `key`, or a press for the next record
+replaces one that still waits; and an app whose dialog can close during an upload puts an `ActionErrorProvider`
+around the dialog.
 
 **An edit form with files the record already has.** The library has no prop for them in v1. The app lists them itself,
 in a TagGroup with its own hidden inputs, above the FileUpload and under the same `name`:
@@ -523,6 +529,6 @@ The page says with it:
 - That a copy written into the input makes a second pick of the same file fire `change` (Chromium through CDP; the
   other engines by hand), and that a file manager's copy comes with `text/plain` of the names only.
 - Whether the app's own `useFormStatus` can be pending during the run that follows a wait (`field-form.md` 3.6.2 rule
-  3 promises nothing for it).
+  4 promises nothing for it).
 - Where focus is after the picker closes.
 - A phone: `capture`, the system's chooser, a paste.
