@@ -1076,6 +1076,9 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
      two files" must not refuse while two files upload. The native constraints are judged: the input holds the
      chosen files, so `required` is met by a file that still uploads.
    - Every FileUpload of the press has a place in the data, also one whose list is empty then.
+   - **A FileUpload that `pending` disabled** (`disabled={pending}` on it, its Field or a fieldset around it) is
+     locked in the sense of 3.6: at a press that replaces (rule 5) it counts as it did at the press before, with its
+     props of that press. It is waited for, and its files are sent.
    With every file ready, nothing of this section applies.
 2. **What is sent.** The `FormData` of the press, with the submitter's entry, to the action of the press. When every
    file is ready, the entries of each FileUpload of the press are taken **from its list, not from the DOM**, and put
@@ -1092,7 +1095,12 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
    - `required` and no file left: refused, with the browser's message for a missing value;
    - then every Field's `validate` runs on the data that will be sent, not on a new reading of the form, which may
      be disabled, edited or gone.
-   Not valid: the submission ends as a refused attempt (2.5) and nothing is sent. With a submitter that has
+   Not valid: the submission ends as a refused attempt (2.5) and nothing is sent. **`pending` ends first, and is
+   committed, and then the message shows and the focus moves**: a control that `pending` disabled takes no focus and
+   has no message before that. A message of `validate` that was judged on the data to be sent is shown at its Field
+   until the next edit there, as a server error is (3.4): the form on the screen may be valid by now (a note that is
+   needed without a file, typed during the wait, and then the file removed), and the user must still be told why
+   nothing was sent. With a submitter that has
    `formNoValidate`, `required` and `validate` are not judged, as at its press.
 4. **`pending`** is true from the press: `data-pending` on the form, `Form.Submit`, `Form.Error` and the Fields, and
    `state.pending`. It ends as 3.2 says for the run. The wait is outside any transition and is not counted as a
@@ -1141,9 +1149,11 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
      form), nobody sees the message: the failure is reported as in rule 8, also one the action handled with
      `details.keepDraft(message)`, and the message is at the control when the form is shown again. The same holds
      for a refusal of rule 3 there.
-7. **The reset button withdraws it**: nothing is sent, `pending` ends, nothing is reported, and the reset cancels the
+7. **The reset button withdraws it** (the one that waits on this filling; a detached one goes on): nothing is sent, `pending` ends, nothing is reported, and the reset cancels the
    uploads. The user has emptied the form before anything left it. The Form knows the button by its click on a reset
-   button of this form that no handler cancelled; the `reset` event does not tell. Once the action has been called
+   button of this form that no handler cancelled; the `reset` event does not tell. So an app's own "Discard?"
+   dialog that calls `form.reset()` after a confirmation is a reset from code (rule 8), and the record is sent: the
+   docs page says that such an app must not offer it while the form is pending, or must use a reset button. Once the action has been called
    a reset changes nothing of that run, as in 3.6.
 8. **Any other reset, and an unmount, detach it: the submission is still sent.** `form.reset()` from code, React's
    own reset after a `formaction` submission, the unmount of the form: the user pressed the button, and none of
@@ -1159,9 +1169,11 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
    example as a toast; without one it goes to `reportError`. A form hidden by an `<Activity>` goes on as a mounted
    one does.
 9. **A submitter with its own `formaction`** is React's path and cannot wait. While files are not ready the Form
-   cancels that submit and shows the control's message `"Wait until the files are ready."`, as a plain form does.
-   The message is a constraint only while files are not ready, and it never touches a submission that waits (rule 3
-   judges from the lists).
+   cancels that submit and shows the control's message `"Wait until the files are ready."`. In a `Form.Root` it is
+   shown as a refusal message (2.1), not as a constraint: the normal button is not refused by it, so its press
+   waits, or replaces, as always. It goes when the files are ready or at the next press, and it never touches a
+   submission that waits (rule 3 judges from the lists). In a plain form it is a constraint, while files are not
+   ready.
 10. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, waiting or not. An app that must block
     buttons during a submission reads the Form's `pending`, which covers the wait.
 11. **In a `Dialog.Form`** the dialog stays open through the wait and the run, and closes after a success, as

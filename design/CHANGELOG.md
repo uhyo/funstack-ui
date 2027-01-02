@@ -29621,3 +29621,15 @@ Changed: `components/field-form.md` 3.6.2 rules 5 and 8. Decided by the lead, fr
 - **A FileUpload that unmounts alone** fixes its list for the waiting submission, but the form is the same filling, so a press still replaces the
   fields.
 - A press that a handler of the app cancels leaves the waiting submission as it was.
+
+## 2027-01-03: the waiting submission, from the reviewer's reading of the draft (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 1, 3, 7, 9.
+
+- A FileUpload that `pending` disabled counts at a replacing press as at the press before (or the replacement would go out without its files).
+- A refusal at the end: `pending` ends and is committed before the message and the focus; a `validate` message judged on the data to be sent is
+  shown at its Field until the next edit, also when the form on the screen is valid by then.
+- The reset button withdraws the submission of this filling only. A "Discard?" dialog that calls `form.reset()` is a reset from code: for the docs.
+- The `formaction` message is a refusal message in a `Form.Root`, not a constraint, so it does not block the normal button.
+- Not in this change, a question of its own: whether a refused attempt after a press counts like an edit in 3.2, so that a success of the waiting
+  draft does not close a `Dialog.Form` under a user who is correcting errors.
