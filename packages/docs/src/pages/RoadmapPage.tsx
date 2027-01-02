@@ -40,7 +40,7 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
-      <h3 id="next">Changes in the next release</h3>
+      <h3 id="beta-32">Changes in 0.1.0-beta.32</h3>
       <p>
         <strong>New</strong>
       </p>
