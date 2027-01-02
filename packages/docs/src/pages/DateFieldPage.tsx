@@ -255,7 +255,8 @@ export function DateFieldPage() {
         <li>
           <strong>One date alone is not saved.</strong> It stays in the field with{" "}
           <code>data-unsaved</code>. The empty input has the browser's error for a required field,
-          and a form is not submitted.
+          and a form is not submitted. A form with <code>noValidate</code> is: it then sends the one
+          date, and an empty text for the other.
         </li>
         <li>
           <strong>A last day before the first one</strong> is the browser's error for{" "}

@@ -1706,7 +1706,8 @@ focused, where a group's first member is otherwise.
 **A control with several entries** (the same range) registers `names?: readonly string[]` and `readValue?: () => string | null`.
 Each name is a key of a server error; the messages come in the order of the names, and the context's `errorNames` tells the control
 which ones are shown. The Field's own `name` is not used then, and warns. `validate` gets what `readValue` returns, and is not run for `null`.
-The names are known from the first commit on, so the server's HTML shows no server error for such a control.
+The names are known from the first commit on, so the server's HTML shows no server error for such a control
+(#377: to be designed before 1.0, for a form posted without JavaScript).
 
 **Amendment (#67, NumberField).** The registration may carry `validityElement?: () =>
 ValidatableElement | null`. When given, `validity`, `validationMessage` and the custom-validity
