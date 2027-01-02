@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const SITE = fileURLToPath(new URL("../dist/public", import.meta.url));
 const PAGE = "/components/menu";
+const PAGE_TITLE = "Menu";
 const SECTION = "close-after-work";
 const OTHER_PAGE = "/components/button";
 
@@ -178,7 +179,21 @@ describe.each(selected)("section links in %s", (_name, engine) => {
     withPage(async (page) => {
       await page.goto(origin + OTHER_PAGE);
       await settled(page);
+      // The URL changes before the page does. Read in the first frame that shows the new page, and
+      // only once: a scroll that comes later than the page is a fault. Watched from before the click.
+      await page.evaluate((title) => {
+        const onFrame = () => {
+          if (document.querySelector(".docs-content h2")?.textContent === title) {
+            document.documentElement.dataset["firstScroll"] = String(window.scrollY);
+          } else {
+            requestAnimationFrame(onFrame);
+          }
+        };
+        requestAnimationFrame(onFrame);
+      }, PAGE_TITLE);
       await follow(page, PAGE);
+      await page.waitForSelector("html[data-first-scroll]");
+      expect(await page.getAttribute("html", "data-first-scroll")).toBe("0");
       expect(await settled(page)).toBe(0);
     }));
 });
