@@ -213,7 +213,7 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 - **A save that fails while a draft is open in the pair changes nothing that the inputs show**: text in either input that no
   commit has read yet, or a half range. The half that was requested keeps its date as an unsaved draft beside the one being typed, and the
   next commit requests what both show. So for a typed and for a picked half, for a throw, a rejection and `details.reject()`; the
-  failure is reported as always. `details.keepDraft(message)` shows its message too, unless the user has replaced the refused date already.
+  failure is reported as always. `details.keepDraft(message)` shows its message too (in a Field), unless the user has replaced the refused date already.
   A half whose requested date is the saved one is no draft. With no draft open (the focus alone is none) it is as in a single field.
   Escape in the input that is being edited takes that edit back alone, and the next one the half of the failed save. That half is a refused draft
   (conventions 2.4.2): Enter requests it again, and leaving the field does not.
@@ -234,8 +234,8 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 - **What a screen reader is told**: the calendar announces the first pick (`calendar.md` 6), the Root the range, typed or
   picked, by its own `announce(range, state)`. `DatePicker.Calendar announce` is asked about the first pick only.
 - **In a Field** (`field-form.md` 7.1, 7.2) the group is the one control, with the Field's label and description. The input at fault
-  is the start if that is invalid, else the end: the Field reads its validity, a refused submission focuses it, and it alone has
-  `aria-invalid` and the error's id. A refusal (`details.keepDraft(message)`) and a message of `validate` are about the pair, and are on the end.
+  is the start if that is invalid, else the end: the Field reads its validity, and a refused submission focuses it. `aria-invalid` and
+  the error's id are on every input that has an error: on both for two unread texts, for an empty range that is `required`, and for server errors under both names. A refusal (`details.keepDraft(message)`) and a message of `validate` are about the pair, and are on the end.
   - **`validate`** gets the range as one string, `"2027-01-10/2027-01-14"` (18.2 rule 4), and `""` for none. Its `formData` has the two
     entries. It is not run for half a range, for an end before its start, nor beside a text that is not a date: there is no value to judge.
   - **Server errors**: the entries under `startName` and `endName` both show, the start's first, and each marks its own input.
