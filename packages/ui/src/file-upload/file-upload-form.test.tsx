@@ -412,7 +412,7 @@ describe("a submission that waits for uploads (field-form.md 3.6.2)", () => {
 
   it("a submitter with its own action is refused with the message", async () => {
     const uploads = controlledUploads();
-    const { action, sent } = recordingAction();
+    const { action, sent, ends } = recordingAction();
     const draft = vi.fn();
     render(
       <Ticket form={{ action }}>
@@ -434,6 +434,14 @@ describe("a submission that waits for uploads (field-form.md 3.6.2)", () => {
     expect(draft).toHaveBeenCalledOnce();
     await submit();
     expect(sent).toHaveLength(1);
+    // The refusal does not outlive those uploads: the normal button waits for a later one.
+    await act(async () => ends[0]!.resolve(undefined));
+    await drop("b");
+    await submit();
+    expect(screen.queryByTestId("error")).toBeNull();
+    expect(sent).toHaveLength(1);
+    await uploads.end("b");
+    expect(sent[1]).toContain("files=id-b");
   });
 
   it("a plain form is refused, and a later submit goes through", async () => {
