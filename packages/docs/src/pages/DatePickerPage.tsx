@@ -146,6 +146,8 @@ import { DatePicker } from "@funstack/ui/date-picker";
           <strong>Render two inputs</strong>, one with <code>range="start"</code> and one with{" "}
           <code>range="end"</code>, and name each with <code>aria-label</code>. The Label names both
           together. In a form, give the Root a <code>startName</code> and an <code>endName</code>.
+          For errors and <code>validate</code>, see{" "}
+          <a href="/components/date-field#range-in-a-field">A range in a Field</a>.
         </li>
         <li>
           <strong>The first pick</strong> shows in the first input. The second one calls{" "}
@@ -360,6 +362,13 @@ import { DatePicker } from "@funstack/ui/date-picker";
             name: "month, defaultMonth, onMonthChange",
             type: "MonthLike, MonthLike, (month, details) => void",
             description: "The shown month, as in a Calendar.",
+          },
+          {
+            name: "announce",
+            type: "(range: { start: Temporal.PlainDate; end: Temporal.PlainDate | null }, state) => string | null",
+            default: '"Start: Sunday, January 10, 2027. Choose the end date."',
+            description:
+              "For a range: the text that a screen reader hears after the first pick. `end` is always `null`. Only the date follows the `locale`, so pass your own text in another language. `null` announces nothing. The whole range is announced by the `announce` of the Root.",
           },
           ...stylingProps("DatePickerCalendarState"),
           renderProp("div", "DatePickerCalendarState"),

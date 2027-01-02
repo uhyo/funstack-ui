@@ -197,6 +197,11 @@ import { Form } from "@funstack/ui/form";
           two thumbs, gives the first one. Read all of them with <code>formData.getAll(name)</code>.
         </li>
         <li>
+          <strong>A range of dates</strong> gives both days in one string, and its Field has no{" "}
+          <code>name</code>. See{" "}
+          <a href="/components/date-field#range-in-a-field">A range in a Field</a>.
+        </li>
+        <li>
           <strong>A file input</strong> gives <code>""</code>, and so does a{" "}
           <a href="/components/file-upload">FileUpload</a> that sends its files with the form. Read
           the files with <code>formData.getAll(name)</code>.
@@ -819,7 +824,7 @@ async function createTask(formData: FormData): Promise<FormActionResult> {
             type: "ReactNode | ((state: FieldState) => ReactNode)",
             default: 'messages.join(" ")',
             description:
-              'Rendered only while an error shows. The default is the message. For a text of your own, pass a function: `({ validity, messages }) => validity.valueMissing ? "Enter your email" : messages.join(" ")`. Must not suspend.',
+              'Rendered only while an error shows. The default is the message. For a text of your own, pass a function: `({ validity, messages }) => validity.valueMissing ? "Enter your email" : messages.join(" ")`. See also [the language of the messages](/concepts/direction-and-locales#browser-messages). Must not suspend.',
           },
           ...stylingProps("FieldState"),
           renderProp("div", "FieldState"),

@@ -7,7 +7,7 @@ export function DirectionLocalesPage() {
   return (
     <DocPage
       title="Direction and locales"
-      description="Right-to-left pages, and number and date formatting in FUNSTACK UI: dir is the only direction switch (no DirectionProvider), which keys mirror, the engine differences, OTPField's ltr default, and the locale prop per Root (no LocaleProvider) with SSR recipes."
+      description="Right-to-left pages, and number and date formatting in FUNSTACK UI: dir is the only direction switch (no DirectionProvider), which keys mirror, the engine differences, OTPField's ltr default, the locale prop per Root (no LocaleProvider) with SSR recipes, and the list of texts to translate in a localised app."
     >
       <p className="page-intro">
         FUNSTACK UI needs no provider for text direction or for the locale. Direction comes from the{" "}
@@ -212,11 +212,104 @@ export async function UploadStatus({ done }: { done: number }) {
   );
 }`}</CodeBlock>
 
-      <h3 id="built-in-strings">Built-in strings</h3>
-      <p>A few parts have a default text in English. Each has its own override:</p>
+      <h3 id="translate">Translate the whole app</h3>
+      <p>
+        Most of the text on the page is yours. The texts that are not yours come in three languages:
+        that of the <code>locale</code> prop, that of the browser, and English.
+      </p>
+
+      <h4 id="follows-locale">
+        What follows <code>locale</code>
+      </h4>
+      <p>These texts need only the prop:</p>
+      <Table
+        head={["Component", "What follows the prop"]}
+        rows={[
+          [
+            "[NumberField](/components/number-field)",
+            "the text in the input, how a typed number is read, and the number that is announced after a step",
+          ],
+          [
+            "[Calendar](/components/calendar)",
+            "the Heading, the weekdays, the names of the days, the first day of the week, and the range that is announced after the second pick",
+          ],
+          [
+            "[DateField](/components/date-field), [DatePicker](/components/date-picker)",
+            "the text in the input, how a typed date is read, the Format, the Value and the date that is announced; in a DatePicker also its calendar",
+          ],
+          [
+            "[Progress](/components/progress), [Meter](/components/meter)",
+            "the Value, and the same text for a screen reader",
+          ],
+        ]}
+      />
+
+      <h4 id="browser-messages">What is in the language of the browser</h4>
+      <p>
+        The browser writes the messages of its own rules, such as <code>required</code>,{" "}
+        <code>min</code> and <code>type</code>. They do not follow <code>locale</code>, and neither
+        does a limit that they name. The message for a text that is not a date is one of them. To
+        translate them all, write one error component, and use it in every{" "}
+        <a href="/components/field">Field</a>:
+      </p>
+      <CodeBlock>{`"use client";
+import { Field } from "@funstack/ui/field";
+import { useMessages } from "./i18n"; // your i18n library's hook
+
+export function FieldError() {
+  const t = useMessages();
+  return (
+    <Field.Error>
+      {({ validity, messages }) => {
+        if (validity.valueMissing) return t.required;
+        if (validity.badInput) return t.unreadable; // for example, not a date
+        if (validity.rangeUnderflow || validity.rangeOverflow) return t.outOfRange;
+        return messages.join(" "); // from validate, from the server, or from another rule
+      }}
+    </Field.Error>
+  );
+}`}</CodeBlock>
+      <ul>
+        <li>
+          <strong>Add a line for every other rule that you use</strong>, such as{" "}
+          <code>typeMismatch</code>, <code>patternMismatch</code>, <code>stepMismatch</code> or{" "}
+          <code>tooShort</code>.
+        </li>
+        <li>
+          <strong>In one case, a screen reader still hears the browser's message</strong>: the user
+          presses Enter in an invalid field, and the focus stays there. A message that the{" "}
+          <a href="/components/field#custom-rules">
+            <code>validate</code>
+          </a>{" "}
+          of the Field returns takes the place of the browser's there too.
+        </li>
+      </ul>
+
+      <h4 id="built-in-strings">What is in English</h4>
+      <p>These are all the default texts in English. Each has its own override:</p>
       <Table
         head={["Component", "Default", "Override"]}
         rows={[
+          [
+            "[Calendar](/components/calendar#props)",
+            '`"Previous month"`, `"Next month"`',
+            "`aria-label` on `Previous` / `Next`, also in a DatePicker",
+          ],
+          [
+            "[Calendar](/components/calendar#ranges) with a range",
+            '`"Start: Sunday, January 10, 2027. Choose the end date."`, announced after the first pick',
+            "`announce` on the Root, which then also writes the text after the second pick",
+          ],
+          [
+            "[DatePicker](/components/date-picker#props)",
+            '`"Choose date"`, the first words of the button\'s name (the label follows); in a range also the text of the Calendar after the first pick',
+            "`aria-label` on `DatePicker.Trigger`; `announce` on `DatePicker.Calendar`",
+          ],
+          [
+            "[NumberField](/components/number-field#props)",
+            '`"Increase"` / `"Decrease"`, the first word of the buttons\' names (the label follows: "Increase Quantity")',
+            "`aria-label` on `Increment` / `Decrement`",
+          ],
           [
             "[Combobox](/components/combobox#props)",
             '`"No results"`, `"1 result"`, `"N results"`; `"Japan removed"` in multiple mode',
@@ -233,22 +326,37 @@ export async function UploadStatus({ done }: { done: number }) {
             "a function in the `Field.Error`",
           ],
           [
+            "[TagGroup](/components/tag-group#props)",
+            '`"bug removed"`',
+            "`announceRemoved` on the Root",
+          ],
+          [
             "[Toast](/components/toast#props)",
             '`"Notifications (F8)"`, the Viewport\'s name',
             "`aria-label` on `Toast.Viewport`",
           ],
-          [
-            "[Calendar](/components/calendar#props)",
-            '`"Previous month"`, `"Next month"`',
-            "`aria-label` on `Previous` / `Next`",
-          ],
-          [
-            "[NumberField](/components/number-field#props)",
-            '`"Increase"` / `"Decrease"`, the first word of the buttons\' names (the label follows: "Increase Quantity")',
-            "`aria-label` on `Increment` / `Decrement`",
-          ],
         ]}
       />
+      <p>
+        Put the overrides in a wrapper of your own, together with the <code>locale</code>, and use
+        the wrapper everywhere:
+      </p>
+      <CodeBlock>{`export function RangeCalendar() { // the popup of a DatePicker with a range
+  const t = useMessages();
+  return (
+    <DatePicker.Calendar announce={({ start }) => t.chooseEnd(start)}>
+      <Calendar.Previous aria-label={t.previousMonth}>‹</Calendar.Previous>
+      <Calendar.Heading />
+      <Calendar.Next aria-label={t.nextMonth}>›</Calendar.Next>
+      <Calendar.Grid />
+    </DatePicker.Calendar>
+  );
+}`}</CodeBlock>
+      <p>
+        Other buttons with only an icon, such as <code>Toast.Close</code> or{" "}
+        <code>TagGroup.Remove</code>, have no default name. You write it, and a warning in
+        development tells you if it is missing.
+      </p>
       <Callout title="Not formatted by the library">
         <p>
           Two things are yours to format or compare, with <code>Intl</code> in your own function:
