@@ -21,6 +21,7 @@ import { Switch } from "../switch/index.js";
 import { TextField } from "../text-field/index.js";
 import { Harness } from "./combobox-harness.js";
 import { deferred, errorProbe, ErrorWatch, expectReported, flushTasks } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 
 interface Details {
   readonly reason?: string;
@@ -45,9 +46,12 @@ interface Case {
 }
 
 const D = (iso: string) => Temporal.PlainDate.from(iso);
-const RANGE = { start: D("2027-01-10"), end: D("2027-01-12") };
+/** Only date rows read it, which do not run without `Temporal`. */
+const RANGE = hasTemporal
+  ? { start: D("2027-01-10"), end: D("2027-01-12") }
+  : { start: null!, end: null! };
 
-const cases: readonly Case[] = [
+const allCases: readonly Case[] = [
   {
     name: "TextField",
     empty: "",
@@ -255,6 +259,7 @@ const cases: readonly Case[] = [
     ),
   },
 ];
+const cases = allCases.filter(({ name }) => hasTemporal || !name.startsWith("Date"));
 
 const form = () => screen.getByTestId<HTMLFormElement>("form");
 const error = () => screen.queryByTestId("error");

@@ -12,6 +12,7 @@ import { NumberField } from "../number-field/index.js";
 import { Slider } from "../slider/index.js";
 import { TextField } from "../text-field/index.js";
 import { deferred, flushTasks } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 
 interface Details {
   readonly keepDraft: (message?: string) => void;
@@ -50,7 +51,7 @@ const ranges = {
   other: () => ({ start: D("2027-02-20"), end: D("2027-06-12") }),
 };
 
-const cases: readonly Case[] = [
+const allCases: readonly Case[] = [
   {
     name: "TextField",
     saved: () => "saved",
@@ -134,6 +135,7 @@ const cases: readonly Case[] = [
     ),
   },
 ];
+const cases = allCases.filter(({ name }) => hasTemporal || !name.startsWith("Date"));
 
 const field = () => screen.getAllByRole<HTMLInputElement>("textbox")[0]!;
 const form = () => screen.getByTestId<HTMLFormElement>("form");
@@ -348,19 +350,22 @@ describe.each(cases.filter(({ name }) => !["TextField", "DateField"].includes(na
   },
 );
 
-it("one date of a range alone: a value from elsewhere replaces it, null too", async () => {
-  const of = cases.find(({ name }) => name === "DatePicker, a range")!;
-  render(<App of={of} />);
-  enter();
-  type("");
-  await leave();
-  expect(isUnsaved()).toBe(true);
-  await outside(null);
-  const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
-  expect(inputs.map(({ value }) => value)).toEqual(["", ""]);
-  expect(isUnsaved()).toBe(false);
-  expect(error()).toBeNull();
-});
+it.runIf(hasTemporal)(
+  "one date of a range alone: a value from elsewhere replaces it, null too",
+  async () => {
+    const of = cases.find(({ name }) => name === "DatePicker, a range")!;
+    render(<App of={of} />);
+    enter();
+    type("");
+    await leave();
+    expect(isUnsaved()).toBe(true);
+    await outside(null);
+    const inputs = screen.getAllByRole<HTMLInputElement>("textbox");
+    expect(inputs.map(({ value }) => value)).toEqual(["", ""]);
+    expect(isUnsaved()).toBe(false);
+    expect(error()).toBeNull();
+  },
+);
 
 it("NumberField: the change channel hears no dismiss for the end", async () => {
   const change = vi.fn();
