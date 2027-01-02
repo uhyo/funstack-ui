@@ -1101,17 +1101,31 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
    pending during the wait.
 5. **A press while it waits replaces it.** Nothing has been sent yet, so the last press counts, and there is one
    record.
-   - The new press is compared with the waiting one without the FileUploads' entries, which are not taken yet. The
-     same data is a repeat and is ignored. Other data, or another submitter, replaces: the fields, the submitter and
-     the action are those of the new press, and "edited since the submit" (3.2) starts again from it.
-   - Also with `whilePending="run"`, which otherwise calls the action for every press.
-   - A press that the browser refuses fires no `submit` event and leaves the waiting one as it is: "Save draft",
-     then "Publish" on a form that is not valid, shows the errors and saves the draft.
+   - The new press is compared with the waiting one without the FileUploads' entries: they are left out for as long
+     as a file added now would still join the waiting submission. The same data is a repeat and is ignored. Other
+     data, or another submitter, replaces: the fields, the submitter and the action are those of the new press, and
+     "edited since the submit" (3.2) starts again from it. Its data is the one of 3.6, with the entries kept for
+     controls that `pending` disabled.
+   - A press that the browser refuses fires no `submit` event, and one that a handler of the app cancels is no
+     submission: both leave the waiting one as it is. "Save draft", then "Publish" on a form that is not valid,
+     shows the errors and saves the draft.
+   - **With `whilePending="run"` nothing is replaced**: the prop says that every press calls the action, and means it
+     here. Each press during the wait is a submission of its own, also with the same data, with the fields, the
+     submitter and the action of its press. The next press fixes the file set of the ones before it: a file added
+     later belongs to the newest only, a file removed later leaves every one that still waits. Each action is
+     called when its own files are ready and judged, in the order of the presses when several are ready together;
+     none waits for another's action, as always with `"run"`. A failed upload ends every submission whose set has
+     that file, with one message.
    - **Once the files are taken** (the action is called, or the submission waits for its turn behind an earlier
      one), it is an ordinary submission. A later press is compared with all of its entries, the files included, and
      other data is a second submission with a wait of its own (3.6).
-   - **Only a press on the same filling replaces.** After a reset that was not the reset button, or an unmount (rule
-     8), the waiting submission is detached: it is never replaced, keeps its files, and is sent before later ones.
+   - **Only a press on the same filling replaces.** After a reset that was not the reset button, or an unmount of
+     the form (rule 8), the waiting submission is detached: its file set is fixed, it is never replaced and never
+     compared with as a repeat, and the next press is a submission of its own, after it in order. Title T with file
+     a, a press, `form.reset()` from code, title T with file b, a press: two submissions, the second with b.
+   - A FileUpload that unmounts alone (rule 8) fixes its own list for the waiting submission, and the form is still
+     the same filling: a press replaces the fields and keeps that list. If another FileUpload has mounted in its
+     place, the files of the one that was in the form at the press count.
    - **A form that shows another record without a `key` loses the first one**: a press for A, the switch, a press
      for B during A's wait, and B replaces A, which is not saved. 3.6 asks for the `key`; here forgetting it costs a
      record. The docs page says so.
@@ -1132,9 +1146,10 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
    button of this form that no handler cancelled; the `reset` event does not tell. Once the action has been called
    a reset changes nothing of that run, as in 3.6.
 8. **Any other reset, and an unmount, detach it: the submission is still sent.** `form.reset()` from code, React's
-   own reset after a `formaction` submission, the unmount of the form, or of one FileUpload alone (a conditional
-   field): the user pressed the button, and none of these is their wish to take it back. The lists of that moment
-   stay the submission's, taken before the FileUploads clear them; their uploads go on, not cancelled through
+   own reset after a `formaction` submission, the unmount of the form: the user pressed the button, and none of
+   these is their wish to take it back. The lists of that moment
+   stay the submission's, and so does the list of one FileUpload that unmounts alone (a conditional field), while
+   the rest of the form goes on as before. They are taken before the FileUploads clear them; their uploads go on, not cancelled through
    `signal`; when they have ended the files are judged (rule 3) and the action is called. Uploads of files that
    belong to no submission are cancelled as always (`file-upload.md` 8). **Nothing there can show a failure**, so it
    is reported (conventions 2.4) and nothing is sent: a throw as itself, once; a `details.keepDraft(message)` as an

@@ -29609,3 +29609,15 @@ User decision. Changed: `components/field-form.md` 3.6.2 (rewritten, 12 rules); 
   final judgement never reads the input's validity; the FileUploads and their props are those of the press, each with a place in the data;
   `validate` gets the data to be sent; a running `removeAction` is not waited for.
 - The entries above of 2027-01-03 about the held press describe a rule that no longer exists.
+
+## 2027-01-03: the waiting submission: `whilePending="run"`, detached submissions, a FileUpload that unmounts alone (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 5 and 8. Decided by the lead, from the reviewer's reading of the draft.
+
+- **`whilePending="run"` does not replace.** Each press during the wait is a submission of its own; the next press fixes the file set of the
+  ones before it; each action is called when its own files are ready. The default gives one record, and the prop that exists gives one per press.
+- **Files are left out of the comparison only while a file added now would still join the waiting submission.** So a press after a reset by code
+  is never taken for a repeat of the detached one, and its file is not lost.
+- **A FileUpload that unmounts alone** fixes its list for the waiting submission, but the form is the same filling, so a press still replaces the
+  fields.
+- A press that a handler of the app cancels leaves the waiting submission as it was.
