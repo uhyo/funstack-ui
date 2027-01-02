@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Combobox } from "../combobox/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { HoverCard } from "../hover-card/index.js";
@@ -17,6 +18,7 @@ import { NavigationMenu } from "../navigation-menu/index.js";
 import { Popover } from "../popover/index.js";
 import { deferred, ErrorWatch, errorProbe, expectReported, flushTasks } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 
 interface OpenProps {
   readonly open?: boolean;
@@ -40,6 +42,21 @@ const part = (id: string): HTMLElement => screen.getByTestId(id);
 const click = (id: string) => (): void => void fireEvent.click(part(id));
 
 const overlays: readonly Overlay[] = [
+  ...(hasTemporal
+    ? [
+        {
+          name: "DatePicker",
+          ui: (props) => (
+            <DatePicker.Root locale="en-US" {...props}>
+              <DatePicker.Input aria-label="P" />
+              <DatePicker.Trigger data-testid="trigger">Open</DatePicker.Trigger>
+              <DatePicker.Popup aria-label="P" data-testid="popup" />
+            </DatePicker.Root>
+          ),
+          close: click("trigger"),
+        } satisfies Overlay,
+      ]
+    : []),
   {
     name: "Dialog",
     ui: (props) => (

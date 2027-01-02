@@ -135,9 +135,9 @@ interface Rejectable {
       <h4 id="commit-valid">A commit action gets only valid values</h4>
       <p>
         <code>valueCommitAction</code> of a TextField, NumberField or Slider,{" "}
-        <code>valueChangeAction</code> of a DateField and <code>completeAction</code> of an OTPField
-        are never called with an invalid value. You write no check, and their <code>details</code>{" "}
-        have no <code>valid</code>.
+        <code>valueChangeAction</code> of a DateField or a DatePicker and{" "}
+        <code>completeAction</code> of an OTPField are never called with an invalid value. You write
+        no check, and their <code>details</code> have no <code>valid</code>.
       </p>
       <p>
         The refused value stays on screen. If it becomes valid later, for example because the user

@@ -87,7 +87,7 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>Every form control of FUNSTACK UI works in a Field</strong> without a{" "}
           <code>Field.Control</code>: Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox,
-          MultiSelect, Slider, NumberField, DateField, TextField and OTPField. The{" "}
+          MultiSelect, Slider, NumberField, DateField, DatePicker, TextField and OTPField. The{" "}
           <code>Field.Label</code> also names a group, such as a RadioGroup or a Slider with several
           thumbs. See <a href="#recipes">FUNSTACK controls in a Field</a>.
         </li>
@@ -241,11 +241,11 @@ import { Form } from "@funstack/ui/form";
       </p>
       <ul>
         <li>
-          <strong>TextField, NumberField, DateField, Slider and OTPField</strong> do not call the
-          action that saves (<code>valueCommitAction</code>, <code>completeAction</code>, the{" "}
-          <code>valueChangeAction</code> of a DateField) with an invalid value. The value stays on
-          screen, and the Field shows its error at once, also after Enter. A screen reader reads the
-          error if the focus stays in the control.
+          <strong>TextField, NumberField, DateField, DatePicker, Slider and OTPField</strong> do not
+          call the action that saves (<code>valueCommitAction</code>, <code>completeAction</code>,
+          the <code>valueChangeAction</code> of a DateField or a DatePicker) with an invalid value.
+          The value stays on screen, and the Field shows its error at once, also after Enter. A
+          screen reader reads the error if the focus stays in the control.
         </li>
         <li>
           <strong>The other controls</strong>, such as Checkbox and Select, call their action for an

@@ -381,6 +381,30 @@ export type {
   TreeEmptyState,
 } from "./tree/index.js";
 export { Calendar } from "./calendar/index.js";
+export { DatePicker } from "./date-picker/index.js";
+export type {
+  DatePickerRootProps,
+  DatePickerState,
+  DatePickerRootState,
+  DatePickerValueChangeDetails,
+  DatePickerOpenChangeDetails,
+  DatePickerLabelProps,
+  DatePickerLabelState,
+  DatePickerInputProps,
+  DatePickerInputState,
+  DatePickerFormatProps,
+  DatePickerFormatState,
+  DatePickerValueProps,
+  DatePickerValueState,
+  DatePickerTriggerProps,
+  DatePickerTriggerState,
+  DatePickerPopupProps,
+  DatePickerPopupState,
+  DatePickerCalendarProps,
+  DatePickerCalendarState,
+  DatePickerSide,
+  DatePickerAlign,
+} from "./date-picker/index.js";
 export { DateField } from "./date-field/index.js";
 export type {
   DateFieldRootProps,

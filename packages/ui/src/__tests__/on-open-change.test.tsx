@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { AlertDialog } from "../alert-dialog/index.js";
 import { Combobox } from "../combobox/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { HoverCard } from "../hover-card/index.js";
@@ -13,6 +14,7 @@ import { MultiSelect } from "../multi-select/index.js";
 import { NavigationMenu } from "../navigation-menu/index.js";
 import { Popover } from "../popover/index.js";
 import { flushTasks, silenceErrors } from "./helpers.js";
+import { hasTemporal } from "./temporal.js";
 
 /** The owner as a JavaScript caller sees it: any prop. */
 type Loose = ComponentType<Record<string, unknown>>;
@@ -28,6 +30,20 @@ const owners: readonly {
     Owner: Popover.Root,
     children: <Popover.Popup data-testid="popup" aria-label="p" />,
   },
+  ...(hasTemporal
+    ? [
+        {
+          name: "DatePicker.Root",
+          Owner: DatePicker.Root,
+          children: (
+            <>
+              <DatePicker.Input aria-label="d" />
+              <DatePicker.Popup data-testid="popup" aria-label="d" />
+            </>
+          ),
+        },
+      ]
+    : []),
   {
     name: "Menu.Root",
     Owner: Menu.Root,

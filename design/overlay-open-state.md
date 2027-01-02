@@ -15,13 +15,13 @@ The `open` state of an overlay is the one state in the library that both kinds o
 reach: parts ask for a change (a request), and the browser performs one in front of the user (a
 fact). Both go to the state's one callback, `openChangeAction`: it is asked for a request and
 told a fact, and `details.kind` says which (3.9.1). This section is the rule for **every owner
-of an overlay's `open`, and this sentence is the one list of them** (nine props types, the
+of an overlay's `open`, and this sentence is the one list of them** (ten props types, the
 last three named below): `Popover.Root`, `Menu.Root` (a
 context-menu Root and each submenu Root included), `Combobox.Root` and `MultiSelect.Root`
-(their `open` only), `Dialog.Root`, `HoverCard.Root`, and `NavigationMenu.Item`, the owner of
+(their `open` only), `DatePicker.Root` (its `open` only), `Dialog.Root`, `HoverCard.Root`, and `NavigationMenu.Item`, the owner of
 one flyout with Popover's model (`navigation-menu.md` 2). All of them run on
 `internal/overlay/use-overlay-root.ts`. Each component doc has a table of which cause goes to
-which channel: `popover.md` 2.8, `menu.md` 2.4, `combobox.md` 5.6, `dialog.md` 2.7,
+which channel: `popover.md` 2.8, `menu.md` 2.4, `combobox.md` 5.6, `date-picker.md` 2, `dialog.md` 2.7,
 `hover-card.md` 2.5, `navigation-menu.md` 3.3. `AlertDialog.Root` is `Dialog.Root` with `modal` fixed
 (`alert-dialog.md` 5), and `Drawer.Root` is `Dialog.Root` with its own transition types
 (`drawer.md` 4.4, 9): what this section says of Dialog holds for both. Tooltip has no `open` prop and no callback
@@ -1296,7 +1296,7 @@ implementation; each Popup installs it while shown (its `whileShown`).
 Something other than a part can ask a popup to open: a consumer's own invoker button
 (`popovertarget`, `commandfor`, `interestfor`), or a script calling `showPopover()`,
 `togglePopover()`, `showModal()` or `show()` on the element (#325). **In library mode every
-such open is cancelled and routed through the Root as a request**, on all nine owners: the
+such open is cancelled and routed through the Root as a request**, on all ten owners: the
 Popup cancels the opening `beforetoggle` of every show it did not start itself and calls
 `requestOpen`. The event is cancelable, and honoured, for a popover and for a `<dialog>`
 (`showModal()` and `show()`) in Chromium, Firefox and WebKit
@@ -1432,7 +1432,7 @@ popup ends the document's running view transition** (`document.activeViewTransit
 capture phase, only while a popup is shown.
 
 1. **Which popups.** Every Popup of Popover, Menu (submenus included), Combobox, MultiSelect,
-   HoverCard, NavigationMenu, Dialog, AlertDialog and Drawer, both modes. Not Tooltip, which any
+   DatePicker, HoverCard, NavigationMenu, Dialog, AlertDialog and Drawer, both modes. Not Tooltip, which any
    press closes, and not Select: the browser draws its picker, there is no element to
    compare with, so a press on it during the app's transition closes it without a pick.
 2. **Which presses.** The primary pointer (mouse, touch, pen), any button, with the point inside

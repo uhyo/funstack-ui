@@ -619,8 +619,7 @@ export function CalendarPage() {
           <strong>Ranges of days, and several days.</strong> Ranges are planned.
         </li>
         <li>
-          <strong>A popup.</strong> A date picker is planned. Until then, you can put a Calendar in
-          a <a href="/components/popover">Popover</a>.
+          <strong>A popup.</strong> Use a <a href="/components/date-picker">DatePicker</a>.
         </li>
         <li>
           <strong>Several months side by side</strong>, and the days of the neighbouring months.

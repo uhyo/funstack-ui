@@ -49,6 +49,10 @@ export function RoadmapPage() {
           <a href="/components/date-field">DateField</a>, a text field that reads a date as the user
           types it. It needs <a href="/concepts/dates">Temporal</a>, as the Calendar does.
         </li>
+        <li>
+          <a href="/components/date-picker">DatePicker</a>, a DateField with a calendar in a
+          popover. A typed and a picked day call the same action.
+        </li>
       </ul>
       <p>
         <strong>Combobox</strong>
@@ -212,8 +216,9 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        A date picker, and ranges in the <a href="/components/calendar">Calendar</a> and the{" "}
-        <a href="/components/date-field">DateField</a>. After them, more components, toward a full
+        Ranges of dates in the <a href="/components/calendar">Calendar</a>, the{" "}
+        <a href="/components/date-field">DateField</a> and the{" "}
+        <a href="/components/date-picker">DatePicker</a>. After them, more components, toward a full
         set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.
       </p>

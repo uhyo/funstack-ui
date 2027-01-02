@@ -52,6 +52,8 @@ export function isKeptDraft(error: unknown): boolean {
  */
 export interface KeepDraftRecord {
   message: string | undefined;
+  /** A throw or a rejection is an ordinary failure: only a `keepDraft()` call keeps the text. */
+  readonly onlyAsked?: boolean;
 }
 
 /**
@@ -146,7 +148,8 @@ export function callAction<D extends ActionDetails>(
   /** What to throw for an action that threw or rejected with `error`. */
   const failure = (error: unknown): unknown => {
     settled = true;
-    if (keepDraft === undefined || error instanceof ActionRefusal) return error;
+    if (keepDraft === undefined || keepDraft.onlyAsked === true) return error;
+    if (error instanceof ActionRefusal) return error;
     keepDraft.message = kept ? message : undefined;
     return new ActionRefusal(true, { error });
   };

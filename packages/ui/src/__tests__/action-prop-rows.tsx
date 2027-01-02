@@ -8,6 +8,7 @@ import { AlertDialog } from "../alert-dialog/index.js";
 import { Button } from "../button/index.js";
 import { Calendar } from "../calendar/index.js";
 import { DateField } from "../date-field/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
@@ -295,6 +296,30 @@ export const actionPropRows: readonly ActionPropRow[] = [
       </DateField.Root>
     ),
     activate: () => type("1/15/2027", "Enter"),
+  },
+  {
+    part: "DatePicker.Root",
+    prop: "valueChangeAction",
+    needsTemporal: true,
+    ui: (action) => (
+      <DatePicker.Root locale="en-US" valueChangeAction={action}>
+        <DatePicker.Input data-testid="part" aria-label="Due" />
+      </DatePicker.Root>
+    ),
+    activate: () => type("1/15/2027", "Enter"),
+  },
+  {
+    part: "DatePicker.Root",
+    prop: "openChangeAction",
+    needsTemporal: true,
+    ui: (action) => (
+      <DatePicker.Root locale="en-US" openChangeAction={action}>
+        <DatePicker.Input aria-label="Due" />
+        <DatePicker.Trigger data-testid="part">Choose</DatePicker.Trigger>
+        <DatePicker.Popup aria-label="Due">popup</DatePicker.Popup>
+      </DatePicker.Root>
+    ),
+    activate: () => click(),
   },
   {
     part: "Listbox.Root",

@@ -29213,3 +29213,74 @@ Combobox too. It needed code, and it is not done for Combobox.
   edit, so its form is kept with no typing since.
 - **The limit of a Combobox without a `name`** is stated in 11.1.1 and on its page (agreed with the architect).
 - **Tests**: `form-edited-reset.test.tsx`; the filter in a form in `combobox-post.browser.test.tsx`.
+
+## 2027-01-01: DatePicker, the open points tried with a prototype (#356)
+
+Changed: `components/date-picker.md` 2, 2.1, 3, 7. A DateField, a Popover and a Calendar with a save of 300 ms, in Chromium, Firefox
+and Playwright's WebKit, which agreed in every step. The four rules are agreed with arch-329.
+
+- **The hide is outside the value action.** Popup gone within 100 ms of the pick, by mouse and by Enter. Inside the action it was
+  open 60 ms after the pick, with the focus on the Trigger already, and closed for good only when the save ended.
+- **The day that is the value**: the Calendar calls no action, and the prototype's popup stayed open.
+- **Focus on close**: opened with Alt+ArrowDown, or by a Trigger that took no focus, it returned to the input, not to the Trigger.
+- **As designed**: focus goes to the entry day on opening, by click, Enter and Alt+ArrowDown; with `closeOnPick={false}` it stays on
+  the picked day, which is selected at once; after browsing and closing, the next opening shows the month of the value; a submission right
+  after the pick posts the picked day; after a failed save the input shows the old day, with the popup closed.
+
+## 2027-01-01: DatePicker, a draft at the opening and at a pick (#356)
+
+Changed: `components/date-picker.md` 2, 2.2 (new). Agreed with arch-329 after a second prototype, with a save of 600 ms and
+presses held 80 ms, the same in the three engines.
+
+- **The commit in the opening event.** A typed 15th over a saved 5th: by a press that moves the focus, the calendar opened on the 15th; by
+  Alt+ArrowDown or a Trigger that took no focus, on the 5th, with the 15th selected. Committed first, on the 15th, and the popup opened
+  at once although the save ran. Only where the popup opened before React had rendered (the Popover's JS-free mode), it was the 5th again.
+- **The pick over `31/2/2026`** was saved, but the input kept the text and the form posted nothing: a DateField keeps its draft over a
+  new `value`.
+
+## 2027-01-01: DatePicker, the single day (#356)
+
+Changed: `components/date-picker.md` 2.2, 4, 7, `conventions.md` 2.4.2, 5 (the types), 16.5, 16.7, `internal-hooks.md` 3.4,
+`overlay-open-state.md` 3.9, 3.9.19, `placement.md` 13. `DatePicker.Root` runs on the hook of `DateField.Root`, and
+`DatePicker.Calendar` on that of `Calendar.Root` with the picker as the owner of the value.
+
+Settled while building, where the design was silent:
+
+- **`details.keepDraft()` on a pick** keeps the picked day as an unsaved text, because the action asked for it. A throw or a rejection
+  does not (2.2), so the dispatch has the option `keepDraft: "when-asked"`.
+- **A picked day that is not valid** (only a Field's `validate` can say so, the calendar disables the rest) is not requested and
+  stays in the input as an unsaved text with its error, as a typed one.
+- **A draft that the action refused is not requested again by an opening.** The opening commits as a blur does.
+- **The anchor is the `source` of the show**, so the popup counts as nested in a popover that the picker is in.
+
+## 2027-01-02: DatePicker, three findings of the review (#356)
+
+Changed: `components/date-picker.md` 1, 2.2, 3. Found by rev-329d-2.
+
+- **`keepMounted`, opened while a typed day was being saved**: the calendar showed the month of the saved day, or today's, and
+  Enter there replaced the typed day. Its month followed the committed value only. In the same month the focus went to the day that last
+  had it.
+- **A pick was silent**, and the Trigger that gets the focus does not say the day. It is announced now, and so is the error of a picked day that
+  `validate` refuses (arch-329).
+- **The Trigger's name** has the field's label.
+
+## 2027-01-02: DatePicker, focus that leaves the popup closes it (#356)
+
+Changed: `components/date-picker.md` 2, 3; `components/calendar.md` 5. Decided by arch-329 after a finding of rev-329d-2: Tab led to the Input with the popup open, so
+the user could type under it, and Alt+ArrowDown did not lead back.
+
+- **The rule is the picker's alone**; Popover's ("Tab leaves, the popup stays") is untouched.
+- **Measured in plain DOM** (Chromium, Firefox, Playwright's WebKit): with the Root as `source`, Tab goes to the Input and Shift+Tab to
+  what is before the Root. With the Trigger as `source` it would be the element after the Trigger, and the Trigger.
+- **Changed in the Calendar too** (`components/calendar.md` 5): in WebKit, Tab never left a Calendar in a popup, also in a plain
+  Popover: day, Previous, Next, day. It takes Tab from an element with `tabindex="-1"` to the first stop of a popover that has a
+  `source`. The focused day is `tabindex="0"` now, while the Grid is `-1`; in plain DOM that is enough, and changes nothing in the other engines.
+
+## 2027-01-02: DatePicker, a press on plain text; Calendar in an Activity (#356)
+
+Changed: `components/date-picker.md` 3, `components/calendar.md` 5. Found by rev-329d-2.
+
+- **A press on the month's name closed the popup** when the picker was inside a focusable element, which took the focus. Tried in plain DOM in three
+  engines: preventing the `mousedown` (Menu's way) loses the text selection in all; giving the focus back during the press loses it in
+  Chromium and WebKit. So the popup takes the focus, and gives it back at the click.
+- **A Calendar hidden by an `<Activity>` while a day had the focus** was skipped by Tab when it showed again: the Grid had kept `-1`.
