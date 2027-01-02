@@ -1098,7 +1098,8 @@ disabled={pending}>`), another record shown in the same form, or an unmount chan
    Not valid: the submission ends as a refused attempt (2.5) and nothing is sent. **`pending` ends first, and is
    committed, and then the message shows and the focus moves**: a control that `pending` disabled takes no focus and
    has no message before that. A message of `validate` that was judged on the data to be sent is shown at its Field
-   until the next edit there, as a server error is (3.4): the form on the screen may be valid by now (a note that is
+   only, as a refusal message (2.1), and is no constraint. It goes at the next edit there or at the next press,
+   which judges the form as it is then: the form on the screen may be valid by now (a note that is
    needed without a file, typed during the wait, and then the file removed), and the user must still be told why
    nothing was sent. With a submitter that has
    `formNoValidate`, `required` and `validate` are not judged, as at its press.

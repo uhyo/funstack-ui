@@ -29643,3 +29643,8 @@ Changed: `components/file-upload.md` 1, 2, 3, 5, 11. From the review of the buil
 - A dropped folder that holds no file, or cannot be read, said nothing. Two new refusal reasons: `"emptyFolder"` and `"unreadable"`.
 - While a dropped folder is being read, `state.pending` is true and the DropZones have `data-pending`; before, nothing showed it, and it now
   makes a submission wait.
+
+## 2027-01-03: the message of a refusal at the end is shown, and blocks nothing (#381)
+
+Changed: `components/field-form.md` 3.6.2 rule 3. From the reviewer. "As a server error is" was wrong: a server error blocks while the values have
+not changed, and here the form on the screen may be valid, so the next press with no edit must go through.
