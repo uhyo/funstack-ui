@@ -905,16 +905,16 @@ describe("TagGroup (jsdom)", () => {
       ]);
     });
 
-    it("announceRemoved overrides the string, gets the state, and null announces nothing", async () => {
+    it("announceRemoved overrides the string, gets the state after the removal, and null announces nothing", async () => {
       const notify = stubAriaNotify();
       const compose = vi.fn((labels: readonly string[], state: TagGroupRootState) =>
-        labels[0] === "bug" ? null : `${labels.join("+")} gone (${state.removing.length})`,
+        labels[0] === "bug" ? null : `${labels.join("+")} gone (${state.removing.join("+")}, ${state.pending})`,
       );
       render(<Tags removeAction={() => deferred().promise} announceRemoved={compose} />);
       const user = setupUser();
       await user.click(rm("bug"));
       await user.click(rm("docs"));
-      expect(notify.mock.calls.map(([, m]) => m)).toEqual(["docs gone (1)"]);
+      expect(notify.mock.calls.map(([, m]) => m)).toEqual(["docs gone (bug+docs, true)"]);
       expect(compose).toHaveBeenCalledTimes(2);
     });
 

@@ -165,7 +165,7 @@ export function TagGroupPage() {
             type: "(labels: readonly string[], state: TagGroupRootState) => string | null",
             default: '`${labels.join(", ")} removed`',
             description:
-              "Returns the text that a screen reader hears when the user removes a tag. `labels` has the text of the removed tag, and `state` is the Root's state before the removal. `null` announces nothing.",
+              "Returns the text that a screen reader hears when the user removes a tag. `labels` has the text of the removed tag, and `state` is the Root's state after the removal: its `removing` has the tag. `null` announces nothing.",
           },
           {
             name: "disabled",

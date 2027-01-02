@@ -558,7 +558,7 @@ if (shownLocale !== locale) {
             type: "(labels: readonly string[], state: ComboboxMultipleRootState) => string | null",
             default: '"Japan removed" (the labels joined with ", ")',
             description:
-              'With `selectionMode="multiple"`, returns the text that a screen reader hears when the user removes chips. `null` announces nothing.',
+              'With `selectionMode="multiple"`, returns the text that a screen reader hears when the user removes chips. `state` is the state after the removal: its `value` lacks the removed values. `null` announces nothing.',
           },
           {
             name: "name",

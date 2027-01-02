@@ -42,6 +42,18 @@ export function RoadmapPage() {
       </p>
       <h3 id="beta-33">Changes in 0.1.0-beta.33</h3>
       <p>
+        <strong>Breaking changes</strong>
+      </p>
+      <ul>
+        <li>
+          The <code>state</code> that <code>announceRemoved</code> gets is now the state after the
+          removal, as in every other announcement. In a{" "}
+          <a href="/components/tag-group#props">TagGroup</a>, <code>removing</code> has the removed
+          tag. In a <a href="/components/combobox#props">Combobox</a>, <code>value</code> lacks the
+          removed values. If you subtract them yourself, remove that code.
+        </li>
+      </ul>
+      <p>
         <strong>New components</strong>
       </p>
       <ul>

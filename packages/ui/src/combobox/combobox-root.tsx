@@ -761,7 +761,13 @@ export function ComboboxRoot(publicProps: ComboboxRootProps) {
     if (removed.length === 0 || input === null || !canAnnounce(input)) return;
     const chipTexts = removed.map((v) => announcedName(v, labels.get(v)));
     const compose = propsRef.current.announceRemoved ?? defaultRemovedAnnouncement;
-    const message = compose(chipTexts, state as ComboboxMultipleRootState);
+    // The state after the removal (conventions 11), which has not rendered yet.
+    const message = compose(chipTexts, {
+      ...baseState,
+      inputValue: textRef.current,
+      value: multi.values.filter((v) => !removed.includes(v)),
+      pending: baseState.pending || propsRef.current.valueChangeAction !== undefined,
+    });
     if (message !== null) announce(input, message);
   };
 

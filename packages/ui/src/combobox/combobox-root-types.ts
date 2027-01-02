@@ -329,8 +329,9 @@ export interface ComboboxRootMultipleProps<
   >;
   /**
    * The message `ariaNotify()` announces on the Input when chips are removed outside the
-   * listbox (Backspace, Delete, `ChipRemove`, Clear), from the removed chips' labels. Return
-   * `null` to announce nothing. Ignored where `ariaNotify` is missing.
+   * listbox (Backspace, Delete, `ChipRemove`, Clear), from the removed chips' labels. `state` is
+   * the state after the removal: `value` no longer has the removed values. Return `null` to
+   * announce nothing. Ignored where `ariaNotify` is missing.
    *
    * @defaultValue English: the labels joined with `", "`, then `" removed"`
    */

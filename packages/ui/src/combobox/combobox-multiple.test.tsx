@@ -396,11 +396,11 @@ describe("Combobox multiple (jsdom)", () => {
       expect(action).toHaveBeenCalledTimes(2);
     });
 
-    it("announceRemoved overrides the message; null announces nothing", async () => {
+    it("announceRemoved overrides the message and gets the state after the removal; null announces nothing", async () => {
       const notify = stubAriaNotify();
       const announceRemoved = vi.fn(
         (labels: readonly string[], state: ComboboxMultipleRootState) =>
-          `${labels.join("+")} gone of ${state.value.length}`,
+          `${labels.join("+")} gone, ${state.value.join("+")} left`,
       );
       const user = setupUser();
       const { unmount } = render(
@@ -408,7 +408,7 @@ describe("Combobox multiple (jsdom)", () => {
       );
       await user.click(input());
       await user.keyboard("{Backspace}");
-      expect(notify).toHaveBeenLastCalledWith(input(), "fr gone of 2");
+      expect(notify).toHaveBeenLastCalledWith(input(), "fr gone, jp left");
       unmount();
       notify.mockClear();
       render(<Harness root={{ defaultValue: ["jp"], announceRemoved: () => null }} />);

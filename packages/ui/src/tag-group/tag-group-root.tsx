@@ -72,7 +72,7 @@ export interface TagGroupRootProps<V extends string = string> {
   /**
    * The screen-reader announcement of a removal, made on the List when the user presses a
    * Remove. `labels` are the removed tags' texts (a Tag's `label`, else its text without the
-   * Remove). `state` is the Root's state before this removal: `removing` does not list it yet.
+   * Remove). `state` is the Root's state after the press: `removing` lists the tag.
    * `null` announces nothing.
    *
    * @defaultValue `` `${labels.join(", ")} removed` ``
@@ -231,7 +231,11 @@ export function TagGroupRoot(props: TagGroupRootProps) {
             : (entry.label ??
               tagText(entry.element, (element) => removes.elements.has(element as HTMLElement)));
         const compose = current.announceRemoved ?? defaultRemovedAnnouncement;
-        const message = compose([text !== "" ? text : value], currentState);
+        const message = compose([text !== "" ? text : value], {
+          ...currentState,
+          removing: [...currentState.removing, value],
+          pending: true,
+        });
         if (message !== null) announce(list, message);
       }
 
