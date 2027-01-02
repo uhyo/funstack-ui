@@ -29549,3 +29549,14 @@ The owner agreed to the proposal of 2027-01-02 (#382, #383). Conventions 3.3.1 r
   then, and commits.
 - A range's error was still allowed to show after a reset (`mayShow`); it waits for the user again.
 - Tests: `packages/ui/src/__tests__/reset-to-invalid.test.tsx` has the same rows for every form control.
+
+## 2027-01-03: built: a kept draft belongs to the value it was left on (#383)
+
+Changed: `internal-hooks.md` (file tree). Conventions 3.3.1 rule 11 is built as written, in one hook (`useLeftDraft`), called by all five controls.
+
+- The focus is read as the document's active element, so a switch to another window is no leave: a refetch on window focus keeps the text.
+- Measured in Chromium, Firefox and WebKit (Playwright, Linux): a click on a button takes the focus out of the input in all three.
+- **Clear during a pending save that then fails**: the text comes back as an unsaved draft, left on the cleared value. This is the rule as written
+  ("left on" is the value once the commit has settled); the next change of the value replaces it.
+- A save that the action does not return or await is over at once for the library, so the value it brings later counts as another one.
+- Tests: `packages/ui/src/__tests__/left-draft.test.tsx` and `left-draft.browser.test.tsx`.

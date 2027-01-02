@@ -1,6 +1,6 @@
 "use client";
 import { use, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
+import type { ComponentPropsWithRef, CSSProperties, FocusEvent, ReactNode, RefObject } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { commitWithAction } from "../internal/action/action-scope.js";
 import {
@@ -21,6 +21,7 @@ import { resolveFieldDefaults, useFieldValueChange } from "../internal/form/use-
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
+import { focusStaysIn, hasFocusIn, useLeftDraft } from "../internal/form/use-left-draft.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
@@ -286,6 +287,7 @@ export interface DateFieldRootHook {
 export function useDateFieldRoot(
   props: DateFieldRootSingleProps,
   component: DateComponent,
+  isPopupOpen?: () => boolean,
 ): DateFieldRootHook {
   const {
     selectionMode: _mode,
@@ -390,6 +392,14 @@ export function useDateFieldRoot(
     restoreText,
     writeResetTarget,
   } = draft.api;
+  const rootRef = useRef<HTMLElement | null>(null);
+  const { keptNow, leaveField } = useLeftDraft({
+    value: controlled,
+    pending,
+    isHeld: () => now().kept !== null || now().isUnsaved,
+    isInside: () => isPopupOpen?.() === true || hasFocusIn(rootRef.current ?? visibleRef.current),
+    end: () => revertDraft(optimistic),
+  });
   const invalid = fieldInvalid === true;
   const state = useMemo<DateFieldState>(
     () => ({
@@ -451,11 +461,12 @@ export function useDateFieldRoot(
           }
           // The text that the commit showed while it was pending: nothing on screen changes.
           const shown = left ?? latest.current.textOf(next);
+          keptNow(true);
           commitWithAction(takeBack(shown, { kind: "refused", value: next, reason }, message));
         },
       });
     },
-    [clearDraft, dispatch, latest, now, objects, takeBack],
+    [clearDraft, dispatch, keptNow, latest, now, objects, takeBack],
   );
 
   const say = useCallback(
@@ -518,6 +529,8 @@ export function useDateFieldRoot(
         tryDay(next);
       }
       if (next === undefined || !nextValidity.native(hiddenRef.current)) {
+        // Not one that the user did not touch since.
+        if (draftKept === null) keptNow();
         keep(open, {
           kind: next === undefined ? "unread" : "invalid",
           value: next ?? null,
@@ -540,6 +553,7 @@ export function useDateFieldRoot(
       adviseRefusal,
       clearDraft,
       keep,
+      keptNow,
       latest,
       leave,
       nextValidity,
@@ -567,6 +581,7 @@ export function useDateFieldRoot(
       clearDraft();
       syncHidden(date);
       if (!nextValidity.native(hiddenRef.current)) {
+        keptNow();
         keep(toText(date), { kind: "invalid", value: date, reason: "activate" });
         close();
         showCommitError?.(true);
@@ -583,6 +598,7 @@ export function useDateFieldRoot(
       adviseRefusal,
       clearDraft,
       keep,
+      keptNow,
       latest,
       nextValidity,
       rendersState,
@@ -748,6 +764,10 @@ export function useDateFieldRoot(
   });
 
   const libraryProps: Partial<ComponentPropsWithRef<"div">> & DataAttributes = {
+    onBlur: (event: FocusEvent<HTMLDivElement>) => {
+      if (isPopupOpen?.() !== true && !focusStaysIn(event.currentTarget, event.nativeEvent))
+        leaveField();
+    },
     ...(field !== null ? { "data-invalid": dataAttr(invalid) } : {}),
     "data-pending": dataAttr(pending),
     "data-unsaved": dataAttr(unsaved),
@@ -763,6 +783,7 @@ export function useDateFieldRoot(
     children,
     props: rest,
     libraryProps,
+    ref: rootRef,
   });
   return { context, element, optimistic, committed, pending, min, max, today, pick };
 }

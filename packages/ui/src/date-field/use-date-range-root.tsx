@@ -31,6 +31,7 @@ import {
 import { useResetTarget } from "../internal/form/use-form-reset.js";
 import { useFormOwnerEvent } from "../internal/form/use-form-owner-event.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
+import { focusStaysIn, hasFocusIn, useLeftDraft } from "../internal/form/use-left-draft.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
@@ -191,6 +192,7 @@ function constrain(
 export function useDateRangeRoot(
   props: DateFieldRootRangeProps,
   component: DateComponent,
+  isPopupOpen?: () => boolean,
 ): DateRangeRootHook {
   const {
     selectionMode: _mode,
@@ -385,6 +387,14 @@ export function useDateRangeRoot(
     b.revertDraft(endOf(shown));
     syncPair();
   }, [a, b, latest, showRefusal, syncPair]);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const { keptNow, leaveField } = useLeftDraft({
+    value: controlled,
+    pending,
+    isHeld: () => [a.now(), b.now()].some(({ kept, isUnsaved }) => kept !== null || isUnsaved),
+    isInside: () => isPopupOpen?.() === true || hasFocusIn(rootRef.current),
+    end: revertPair,
+  });
   /** Both texts stay as they are, and nothing is requested. */
   const keepPair = useCallback(
     (from: Day, to: Day, reason: ChangeReason) => {
@@ -480,6 +490,7 @@ export function useDateRangeRoot(
             );
           if (writes.length === 0) return;
           refusalRef.current = message;
+          keptNow(true);
           commitWithAction(() => {
             for (const write of writes) write();
             reportRefusal?.(message);
@@ -487,7 +498,7 @@ export function useDateRangeRoot(
         },
       });
     },
-    [a, b, clearPair, dispatch, latest, objects, reportRefusal],
+    [a, b, clearPair, dispatch, keptNow, latest, objects, reportRefusal],
   );
 
   const say = useCallback(
@@ -564,6 +575,7 @@ export function useDateRangeRoot(
           return;
         }
       }
+      if (isEdited) keptNow();
       keepPair(from, to, "activate");
       if (!shows) return;
       mayShow.current = true;
@@ -578,6 +590,7 @@ export function useDateRangeRoot(
       b,
       isPairValid,
       keepPair,
+      keptNow,
       latest,
       rendersState,
       revertPair,
@@ -598,13 +611,14 @@ export function useDateRangeRoot(
       const { textOf: toText } = latest.current;
       isPicked.current = true;
       showRefusal(undefined);
+      keptNow();
       const keep = (draft: DateDraftApi, value: string | null) =>
         draft.keep(toText(value), { kind: "invalid", value, reason: "activate" });
       keep(a, date);
       keep(b, null);
       syncPair();
     },
-    [a, b, latest, showRefusal, syncPair],
+    [a, b, keptNow, latest, showRefusal, syncPair],
   );
   const pick = useCallback(
     (range: string, event: Event, close: () => void) => {
@@ -619,6 +633,7 @@ export function useDateRangeRoot(
       tryPair(from, to);
       if (!isPairValid()) {
         const { textOf: toText } = latest.current;
+        keptNow();
         a.keep(toText(from), { kind: "invalid", value: from, reason: "activate" });
         b.keep(toText(to), { kind: "invalid", value: to, reason: "activate" });
         close();
@@ -639,6 +654,7 @@ export function useDateRangeRoot(
       b,
       clearPair,
       isPairValid,
+      keptNow,
       latest,
       rendersState,
       revertPair,
@@ -804,7 +820,6 @@ export function useDateRangeRoot(
 
   // --- The Field: the group is its control, and the input at fault has the validity -----------------
 
-  const rootRef = useRef<HTMLElement | null>(null);
   const names = useMemo(
     () => [startName, endName].filter((name) => name !== undefined),
     [startName, endName],
@@ -855,19 +870,15 @@ export function useDateRangeRoot(
   /** In a listener of the Root, React's: a blur of an input commits, and one that leaves the Root shows. */
   const blur = useCallback(
     (event: globalThis.FocusEvent) => {
-      const root = rootRef.current;
-      const next = event.relatedTarget;
-      const isInside =
-        next instanceof Node
-          ? root?.contains(next) === true
-          : root !== null && root.contains(root.ownerDocument.activeElement);
+      const isInside = focusStaysIn(rootRef.current, event);
       commit(event, false, !isInside);
+      if (!isInside && isPopupOpen?.() !== true) leaveField();
       // Without a draft, what is there can be an error too: a `required` range, typed into and cleared again.
       if (isInside || a.now().text !== null || b.now().text !== null || isPairValid()) return;
       mayShow.current = true;
       refreshField?.();
     },
-    [a, b, commit, isPairValid, refreshField],
+    [a, b, commit, isPairValid, isPopupOpen, leaveField, refreshField],
   );
   const shared = {
     state,

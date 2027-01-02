@@ -356,6 +356,7 @@ export function useDateDraft(options: DateDraftOptions) {
       text: draftRef.current,
       kept: keptRef.current,
       typing: typingRef.current,
+      isUnsaved: unsavedRef.current,
       /** Begun in the locale that the server wrote, which is not the shown text's. */
       isForeign: draftLocale.current !== null,
     }),

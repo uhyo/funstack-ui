@@ -220,6 +220,12 @@ export function DateFieldPage() {
         that the <code>validate</code> of a Field rejects. If it becomes valid later, for example
         because <code>max</code> changes, it is saved then.
       </p>
+      <p>
+        If you change a controlled <code>value</code> after the user has left the field, for example
+        with a Clear button, the new value replaces such a text, and also one date of a range that
+        was entered alone. While the user is in the field, their text stays. See{" "}
+        <a href="/components/text-field#a-value-that-changes">A value that changes</a>.
+      </p>
 
       <h4 id="a-save-that-fails">A save that fails</h4>
       <p>

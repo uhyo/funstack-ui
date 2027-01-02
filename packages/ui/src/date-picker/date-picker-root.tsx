@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useMemo, useRef } from "react";
+import { use, useCallback, useInsertionEffect, useMemo, useRef } from "react";
 import type { ReactNode, Ref } from "react";
 import type { CalendarRootSingleProps } from "../calendar/calendar-root.js";
 import { DateFieldContext } from "../date-field/date-field-context.js";
@@ -182,21 +182,34 @@ function useSplitProps<P extends DatePickerRootCommonProps & { ref?: Ref<HTMLDiv
   } = props as P & { onOpenChange?: unknown };
   const rootRef = useRef<HTMLDivElement | null>(null);
   const ref = useMergedRefs<HTMLDivElement | null>(rootRef, consumerRef);
+  // The field is called before the popup, and asks after the render.
+  const openRef = useRef(false);
+  const isPopupOpen = useCallback(() => openRef.current, []);
   return {
     fieldProps: { ...rest, ref },
-    popup: { weekStartsOn, open, defaultOpen, openChangeAction, closeOnPick, rootRef, props },
+    isPopupOpen,
+    popup: {
+      weekStartsOn,
+      open,
+      defaultOpen,
+      openChangeAction,
+      closeOnPick,
+      rootRef,
+      openRef,
+      props,
+    },
   };
 }
 
 function SingleRoot(props: DatePickerRootSingleProps) {
-  const { fieldProps, popup } = useSplitProps(props);
-  return useDatePicker(useDateFieldRoot(fieldProps, "DatePicker"), popup);
+  const { fieldProps, isPopupOpen, popup } = useSplitProps(props);
+  return useDatePicker(useDateFieldRoot(fieldProps, "DatePicker", isPopupOpen), popup);
 }
 
 function RangeRoot(props: DatePickerRootRangeProps) {
-  const { fieldProps, popup } = useSplitProps(props);
+  const { fieldProps, isPopupOpen, popup } = useSplitProps(props);
   return useDatePicker(
-    useDateRangeRoot(fieldProps as DateFieldRootRangeProps, "DatePicker"),
+    useDateRangeRoot(fieldProps as DateFieldRootRangeProps, "DatePicker", isPopupOpen),
     popup,
   );
 }
@@ -211,6 +224,7 @@ function useDatePicker(
     openChangeAction,
     closeOnPick,
     rootRef,
+    openRef,
     props,
   }: ReturnType<typeof useSplitProps>["popup"],
 ): ReactNode {
@@ -225,6 +239,11 @@ function useDatePicker(
     mode: "library",
     details: popoverDetails,
   });
+
+  const isOpen = popover.deferred || popover.optimistic;
+  useInsertionEffect(() => {
+    openRef.current = isOpen;
+  }, [openRef, isOpen]);
 
   const { labelId } = field.context;
   const { present: hasLabel, register: registerLabel } = usePartPresence();

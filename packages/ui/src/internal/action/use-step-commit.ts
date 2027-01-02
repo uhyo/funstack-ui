@@ -145,9 +145,9 @@ export interface StepCommit<T, V, S> {
   readonly notifyDismiss: () => void;
   /**
    * `keepsLive`: ends a kept value with no step of its own. The saved value is shown again and the
-   * preview channel hears one `"dismiss"`. Returns whether there was one.
+   * preview channel hears one `"dismiss"`, unless `silent`. Returns whether there was one.
    */
-  readonly endKept: () => boolean;
+  readonly endKept: (silent?: boolean) => boolean;
   /** `keepsLive`: a kept value that no open gesture is moving. */
   readonly isKept: () => boolean;
   /**
@@ -513,16 +513,19 @@ export function useStepCommit<T, V, S, F extends object>(
     tellStep(shownRef.current, null, "dismiss", undefined);
   }, [shownRef, tellStep]);
 
-  const endKept = useCallback((): boolean => {
-    if (keptRef.current === null) return false;
-    markKept(null);
-    setStepHeld(false);
-    gestureStart.current = null;
-    const equal = latest.current.equals(shownRef.current, latest.current.optimisticShown);
-    dropLive();
-    if (!equal) notifyDismiss();
-    return true;
-  }, [dropLive, latest, markKept, notifyDismiss, shownRef]);
+  const endKept = useCallback(
+    (silent = false): boolean => {
+      if (keptRef.current === null) return false;
+      markKept(null);
+      setStepHeld(false);
+      gestureStart.current = null;
+      const equal = latest.current.equals(shownRef.current, latest.current.optimisticShown);
+      dropLive();
+      if (!equal && !silent) notifyDismiss();
+      return true;
+    },
+    [dropLive, latest, markKept, notifyDismiss, shownRef],
+  );
 
   // A controlled parent adopted the kept value (it takes every step): the value is the parent's
   // from here, and must follow it.

@@ -29,6 +29,7 @@ import { useLatest } from "../internal/use-latest.js";
 import { useNativeGroupReconciliation } from "../internal/form/use-native-group-reconciliation.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { useLeftDraft } from "../internal/form/use-left-draft.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { sortByDocumentOrder } from "../internal/dom-order.js";
@@ -639,6 +640,15 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     isKept,
     isValid: () => nextValidity(true, thumbPatch(registry, shownRef.current)),
     commit: commitKept,
+  });
+
+  // An open gesture starts from the unsaved value, and its end leaves that on the value of then.
+  useLeftDraft({
+    value: valueKey,
+    pending,
+    isHeld: isKept,
+    isInside: () => false,
+    end: () => endKept(true),
   });
 
   // `disabled` or `readOnly` turning on ends an unsaved value (conventions 3.3.1 rule 5).

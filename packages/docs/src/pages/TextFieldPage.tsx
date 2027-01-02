@@ -124,13 +124,6 @@ export function TextFieldPage() {
           <code>if (!details.valid) return details.reject();</code>.
         </li>
         <li>
-          <strong>
-            If a controlled <code>value</code> changes while the user types
-          </strong>
-          , the draft stays on screen, and Escape shows the new value. Otherwise the new value shows
-          at once.
-        </li>
-        <li>
           <strong>An unmount commits nothing.</strong> The draft is lost.
         </li>
         <li>
@@ -138,6 +131,33 @@ export function TextFieldPage() {
           controlled field and set your state to the changed text.
         </li>
       </ul>
+
+      <h4 id="a-value-that-changes">A value that changes</h4>
+      <p>
+        Your code can change a controlled <code>value</code> while the field has a draft, for
+        example with a Clear button or with new data from the server.
+      </p>
+      <ul>
+        <li>
+          <strong>While the user is in the field</strong>, the draft stays on screen. Escape shows
+          the new value.
+        </li>
+        <li>
+          <strong>After the user has left the field</strong>, the new value replaces a text that was
+          not saved, with its error. No action is called.
+        </li>
+        <li>
+          <strong>If the user comes back to such a text</strong> and changes nothing, the new value
+          shows when they leave again. A text that they edited is committed as always.
+        </li>
+        <li>
+          <strong>An equal value is no change.</strong> New data with the same text keeps the draft.
+        </li>
+      </ul>
+      <p>
+        So a text that could not be saved is lost if the same value changes somewhere else, for
+        example when another user saves it and your page loads it again.
+      </p>
 
       <h4 id="a-save-that-fails">A save that fails</h4>
       <p>
@@ -177,8 +197,8 @@ export function TextFieldPage() {
         </li>
         <li>
           <strong>To give up</strong>, the user presses Escape, which shows the saved text. A form
-          reset, <code>disabled</code> and <code>readOnly</code> also drop the kept text. A change
-          of a controlled <code>value</code> does not.
+          reset, <code>disabled</code> and <code>readOnly</code> also drop the kept text, and so
+          does <a href="#a-value-that-changes">a new value</a> after the user has left the field.
         </li>
         <li>
           <strong>

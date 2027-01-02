@@ -121,7 +121,8 @@ export function NumberFieldPage() {
         <li>
           <strong>While a button is held or an action runs</strong>, the input shows the new number
           and does not jump back. If a controlled <code>value</code> changes from outside, it shows
-          at once, unless the user is typing.
+          at once, unless the user is in the field with a draft. It also replaces a number that was
+          not saved, as in a <a href="/components/text-field#a-value-that-changes">TextField</a>.
         </li>
         <li>
           <strong>When a save fails</strong>, the action chooses what the field shows. If it throws

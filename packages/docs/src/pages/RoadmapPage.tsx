@@ -54,6 +54,14 @@ export function RoadmapPage() {
           add <a href="/concepts/action-details#commit-valid">one line</a>:{" "}
           <code>if (!details.valid) return details.reject();</code>.
         </li>
+        <li>
+          <strong>Breaking:</strong> a text that was not saved gives way when the controlled{" "}
+          <code>value</code> changes and the user is not in the field. So a Clear button of yours
+          also clears a half-entered date range. Before, the text stayed until the user pressed
+          Escape. This holds for TextField, NumberField, Slider, DateField and DatePicker. While the
+          user is in the field, the text stays, as before. See{" "}
+          <a href="/components/text-field#a-value-that-changes">A value that changes</a>.
+        </li>
       </ul>
       <p>
         <strong>Fixed</strong>

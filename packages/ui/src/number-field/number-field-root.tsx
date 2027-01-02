@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { commitWithAction } from "../internal/action/action-scope.js";
-import type { ComponentPropsWithRef, CSSProperties, ReactNode, RefObject } from "react";
+import type { ComponentPropsWithRef, CSSProperties, FocusEvent, ReactNode, RefObject } from "react";
 import { afterDispatch } from "../internal/after-dispatch.js";
 import { announce as speak } from "../internal/announce.js";
 import { dataAttr } from "../internal/data-attr.js";
@@ -41,6 +41,7 @@ import type { FormAssociatedElement } from "../internal/form/use-form-owner-even
 import { useLatest } from "../internal/use-latest.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { focusStaysIn, hasFocusIn, useLeftDraft } from "../internal/form/use-left-draft.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import { useRegisterCount } from "../internal/use-register-count.js";
@@ -464,6 +465,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
   const holdBase = useRef<number | null>(null);
   const holdRef = useRef<StepDirection | null>(null);
   const committingLate = useRef(false);
+  const rootRef = useRef<HTMLElement | null>(null);
   const visibleRef = useRef<HTMLInputElement | null>(null);
   const hiddenRef = useRef<HTMLInputElement | null>(null);
 
@@ -665,6 +667,14 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     },
   });
 
+  const { keptNow, leaveField } = useLeftDraft({
+    value,
+    pending,
+    isHeld: () => keptRef.current !== null || unsavedRef.current,
+    isInside: () => holdRef.current !== null || hasFocusIn(rootRef.current ?? visibleRef.current),
+    end: () => revertDraft(shownRef.current),
+  });
+
   const text = draft ?? formatter.format(shown);
   // Never on a draft that is the shown value's text: a parent that adopted the number (one that
   // adopts every step) has nothing unsaved (number-field.md 4.1).
@@ -808,6 +818,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     const token: KeptDraft = { text, value: next, kind: "refused", source, reason: "activate" };
     draftRef.current = text;
     keptRef.current = token;
+    keptNow(true);
     typingRef.current = null;
     unsavedRef.current = true;
     refusalRef.current = message;
@@ -831,10 +842,11 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       setTypingNumber(null);
       keptRef.current = token;
       setKept(token);
+      keptNow();
       showRefusal(undefined);
       markUnsaved(true);
     },
-    [markUnsaved, setTypingNumber, showRefusal],
+    [keptNow, markUnsaved, setTypingNumber, showRefusal],
   );
 
   const commitDraft = useCallback(
@@ -1247,6 +1259,9 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
 
   const libraryProps: Partial<ComponentPropsWithRef<"div">> & DataAttributes = {
     role: "group",
+    onBlur: (event: FocusEvent<HTMLDivElement>) => {
+      if (!focusStaysIn(event.currentTarget, event.nativeEvent)) leaveField();
+    },
     ...(fieldContext !== null ? { "data-invalid": dataAttr(fieldInvalid === true) } : {}),
     "data-pending": dataAttr(pending),
     "data-unsaved": dataAttr(unsaved),
@@ -1263,6 +1278,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     children,
     props: rest,
     libraryProps,
+    ref: rootRef,
   });
 
   return <NumberFieldContext value={context}>{element}</NumberFieldContext>;

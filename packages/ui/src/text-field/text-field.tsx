@@ -19,6 +19,7 @@ import { consumeEscape, isComposingKey, isEscapeRequest } from "../internal/esca
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import { useResetTarget } from "../internal/form/use-form-reset.js";
+import { focusStaysIn, hasFocusIn, useLeftDraft } from "../internal/form/use-left-draft.js";
 import { useLateCommit, useRefusalAdvice } from "../internal/form/use-late-commit.js";
 import { useNextValidity } from "../internal/form/use-next-validity.js";
 import type { FormAssociatedElement } from "../internal/form/use-form-owner-event.js";
@@ -314,6 +315,14 @@ export function TextField(props: TextFieldProps) {
     setDraft(null);
   }, [markUnsaved, showRefusal]);
 
+  const { keptNow, leaveField } = useLeftDraft({
+    value,
+    pending,
+    isHeld: () => keptRef.current !== null || unsavedRef.current,
+    isInside: () => hasFocusIn(elementRef.current),
+    end: clearDraft,
+  });
+
   /**
    * Puts `kept.text` back as a kept draft after a refusal (conventions 2.4.2): unsaved, with the
    * action's message. The characters on screen are the same as before (the draft, then the
@@ -328,6 +337,7 @@ export function TextField(props: TextFieldProps) {
     (kept: KeptDraft, message: string | undefined) => {
       draftRef.current = kept.text;
       keptRef.current = kept;
+      keptNow(true);
       unsavedRef.current = true;
       refusalRef.current = message;
       commitWithAction(() => {
@@ -336,7 +346,7 @@ export function TextField(props: TextFieldProps) {
         reportRefusal(message);
       });
     },
-    [reportRefusal],
+    [keptNow, reportRefusal],
   );
 
   /**
@@ -371,13 +381,15 @@ export function TextField(props: TextFieldProps) {
   /** Invalid text stays a draft, unsaved, and nothing is dispatched (conventions 3.3.1). */
   const keepInvalid = useCallback(
     (text: string, reason: ChangeReason) => {
+      // Not one that the user did not touch since.
+      if (keptRef.current === null) keptNow();
       draftRef.current = text;
       setDraft(text);
       keptRef.current = { text, kind: "invalid", reason };
       showRefusal(undefined);
       markUnsaved(true);
     },
-    [markUnsaved, showRefusal],
+    [keptNow, markUnsaved, showRefusal],
   );
 
   /** `byKey`: the commit key (Enter, Ctrl+Enter), which retries a refused draft; else a blur. */
@@ -589,6 +601,7 @@ export function TextField(props: TextFieldProps) {
     },
     onBlur: (event: FocusEvent<HTMLInputElement>) => {
       commit(event.nativeEvent, false);
+      if (!focusStaysIn(event.currentTarget, event.nativeEvent)) leaveField();
     },
     "data-pending": dataAttr(pending),
     "data-unsaved": dataAttr(unsaved),

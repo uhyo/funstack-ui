@@ -581,6 +581,10 @@ export function SliderPage() {
           press, it is saved.
         </li>
         <li>
+          <strong>A new controlled value</strong> replaces a value that was not saved, unless the
+          user is moving a thumb. No action is called.
+        </li>
+        <li>
           <strong>After a form reset</strong>, the slider has the reset value, also if{" "}
           <code>validate</code> rejects it. Both actions are then called with{" "}
           <code>details.valid</code> <code>false</code>.

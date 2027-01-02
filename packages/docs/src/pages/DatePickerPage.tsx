@@ -157,7 +157,9 @@ import { DatePicker } from "@funstack/ui/date-picker";
         <li>
           <strong>One date alone is not saved</strong>, typed or picked. It stays in the field, with{" "}
           <code>data-unsaved</code>, also when the popup closes. When the user leaves the field, the
-          empty input has the browser's error for a required field. A form is not submitted.
+          empty input has the browser's error for a required field. A form is not submitted. A new
+          controlled <code>value</code> replaces it when the user is not in the field and the popup
+          is closed, so your Clear button works for it too.
         </li>
         <li>
           <strong>A typed first day is the first pick.</strong> If the user then opens the calendar,

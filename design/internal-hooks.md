@@ -573,6 +573,7 @@ packages/ui/src/internal/
     use-multiple-selection.ts # the set-valued selection of a listbox (Combobox in multiple mode, MultiSelect, Listbox, Tree): patch reducer, absolute reset (combobox.md 15.4); `validity: undefined` leaves `valid` out of the details (Tree)
   form/                   # native form controls and Field (section 3.8); imports action/ and flat modules
     use-late-commit.ts    # useLateCommit: commits a refused value that became valid (conventions 3.3.1 rule 6); useRefusalAdvice (rule 4)
+    use-left-draft.ts     # useLeftDraft: a kept draft ends when the controlled value is another one and the user is not in the field (conventions 3.3.1 rule 11); hasFocusIn, focusStaysIn
     use-form-reset.ts     # section 3.8; also useResetTarget(value, defaultValue), the reset target by mode (rule 6)
     use-form-owner-event.ts # section 3.8; declares FormAssociatedElement
     use-native-checked.ts # section 3.8; also exports guardCheckableChange
