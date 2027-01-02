@@ -294,7 +294,8 @@ TagGroup. They differ where it matters:
 | Element | `ul` / `li` | `div[role=list]` / `div[role=listitem]` |
 
 What they share is internal: the reader of a tag's text, the `announceRemoved` default and
-contract, and the rule "next, else previous, else a fallback" for focus. When the selectable
+contract, and the rule "next, else previous, else a fallback" for focus. FileUpload's list (`file-upload.md`) is a third user of the same internals: its list is the
+library's, so it has its own `Item` and `Remove`. When the selectable
 TagGroup exists (one Tab stop, arrows between tags), the question of building the chips on it
 is worth asking again.
 
