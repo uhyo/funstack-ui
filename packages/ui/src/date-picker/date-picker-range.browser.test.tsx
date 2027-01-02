@@ -193,6 +193,74 @@ describe("DatePicker, a range in an engine", () => {
     await expect.poll(shown).toEqual(["01/10/2027", "01/21/2027"]);
   });
 
+  it.each(["typed", "picked"])(
+    "the save of a %s end fails while the start is typed: leaving requests both",
+    async (how) => {
+      const action = vi.fn(async (_next: DateRange | null, details: { reject: () => void }) => {
+        if (action.mock.calls.length > 1) return;
+        await sleep(600);
+        details.reject();
+      });
+      await mount(
+        <>
+          <Picker valueChangeAction={action} />
+          <button data-testid="after">After</button>
+        </>,
+      );
+      if (how === "typed") {
+        await write("end", "1/20/2027");
+        await user.keyboard("{Enter}");
+      } else {
+        await press(q("trigger"));
+        await opened();
+        await press(day(label(10, "Sunday")));
+        await press(day(WED20));
+        await closed();
+      }
+      await write("start", "1/12/2027");
+      expect(q("root").hasAttribute("data-pending")).toBe(true);
+      await expect.poll(() => q("root").hasAttribute("data-pending")).toBe(false);
+      await sleep(50);
+      expect(shown()).toEqual(["1/12/2027", "01/20/2027"]);
+      await user.click(q("after"));
+      await expect.poll(() => action.mock.calls.length).toBe(2);
+      const [next] = action.mock.calls[1]!;
+      expect(`${next!.start}/${next!.end}`).toBe("2027-01-12/2027-01-20");
+      await expect.poll(shown).toEqual(["01/12/2027", "01/20/2027"]);
+    },
+  );
+
+  // Not in jsdom, as above.
+  it("the half of a failed save is no draft once the parent gives its date", async () => {
+    let set: (range: DateRangeLike) => void = () => {};
+    function Parent() {
+      const [value, setValue] = useState<DateRangeLike>({
+        start: "2027-01-10",
+        end: "2027-01-14",
+      });
+      useEffect(() => void (set = setValue), []);
+      return (
+        <Picker
+          value={value}
+          valueChangeAction={async (_next, details) => {
+            await sleep(600);
+            details.reject();
+          }}
+        />
+      );
+    }
+    await mount(<Parent />);
+    await write("end", "1/20/2027");
+    await user.keyboard("{Enter}");
+    await write("start", "1/12/2027");
+    await expect.poll(() => q("root").hasAttribute("data-unsaved")).toBe(true);
+    set({ start: "2027-01-10", end: "2027-01-20" });
+    await expect.poll(() => q("root").hasAttribute("data-unsaved")).toBe(false);
+    await sleep(100);
+    set({ start: "2027-01-10", end: "2027-01-21" });
+    await expect.poll(shown).toEqual(["1/12/2027", "01/21/2027"]);
+  });
+
   describe("in a Field", () => {
     const Stay = (props: Parameters<typeof Picker>[0]) => (
       <Form.Root data-testid="form" autoReset={false} action={() => {}}>

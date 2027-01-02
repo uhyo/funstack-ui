@@ -478,6 +478,7 @@ export function useCalendarRoot(
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   /** The disabled days that were ever shown. Another month may hide them again. */
   const [disabledDays] = useState(() => new Set<string>());
+  const [, recheck] = useState(0);
   const limitsOf = (from: string) => limitsAround(from, disabledDays);
   // A first pick whose day is not one to begin from any more is dropped. An owner has it, as the start that is
   // there alone; one that cannot be picked here (typed) is none.
@@ -763,6 +764,8 @@ export function useCalendarRoot(
     if (!isRange || disabledDays.has(date) === isDisabled) return;
     if (isDisabled) disabledDays.add(date);
     else disabledDays.delete(date);
+    // An owner's start that was not free can be the first pick now: `held` is read again.
+    if (!isDisabled) recheck((n) => n + 1);
     // Also a first pick that is not free any more.
     setChoosing((now) => {
       if (now === null) return null;

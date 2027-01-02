@@ -166,6 +166,11 @@ import { DatePicker } from "@funstack/ui/date-picker";
           the calendar, the next Escape closes the popup.
         </li>
         <li>
+          <strong>If a save fails while the user types in the other input</strong>, the two dates on
+          screen stay, and both are saved together next. Otherwise it is as{" "}
+          <a href="#a-save-that-fails">for one day</a>.
+        </li>
+        <li>
           <strong>A typed last day before the first one</strong> is an error, from the browser. The
           two are not exchanged.
         </li>

@@ -56,7 +56,7 @@ import type { DataAttributes } from "../internal/use-render.js";
 import type { DateFieldContextValue, DateInputBinding } from "./date-field-context.js";
 import type { DateFieldRootCommonProps, DateFieldState } from "./date-field-root.js";
 import { useDateDraft } from "./use-date-draft.js";
-import type { DateDraft, DateDraftApi } from "./use-date-draft.js";
+import type { DateDraft, DateDraftApi, KeptDraft } from "./use-date-draft.js";
 import { limitValue, useDateFieldContextValue } from "./use-date-field-context-value.js";
 import { NAMESPACES, useDateSettings } from "./use-date-settings.js";
 import type { DateComponent } from "./use-date-settings.js";
@@ -445,27 +445,31 @@ export function useDateRangeRoot(
         keepDraft: picked ? "when-asked" : true,
         onReject: ({ keptDraft, latest: isLatest, mounted, message }: Refusal) => {
           if (!isLatest || !mounted) return;
-          // A submission's own text, not edited since (see `Typing.isCommitted`).
-          const texts = [a, b].map((draft) => {
+          const { textOf: toText, committed: saved } = latest.current;
+          const halves = (
+            [
+              [a, startOf(next), startOf(saved)],
+              [b, endOf(next), endOf(saved)],
+            ] as const
+          ).map(([draft, value, before]) => {
             const { text, typing } = draft.now();
-            return { left: typing?.isCommitted === true ? text : null, isOpen: text !== null };
-          }) as [
-            { left: string | null; isOpen: boolean },
-            { left: string | null; isOpen: boolean },
-          ];
-          // Not when the user has opened a draft meanwhile (conventions 2.4.2 item 5).
-          if (texts.some(({ left, isOpen }) => isOpen && left === null)) return;
-          if (!keptDraft) {
-            if (texts.some(({ isOpen }) => isOpen)) commitWithAction(clearPair);
+            // A submission's own text, not edited since (see `Typing.isCommitted`).
+            const left = typing?.isCommitted === true ? text : null;
+            return { draft, value, before, left, isOpen: text !== null && left === null };
+          });
+          const isEdited = halves.some(({ isOpen }) => isOpen);
+          if (!keptDraft && !isEdited) {
+            if (halves.some(({ left }) => left !== null)) commitWithAction(clearPair);
             return;
           }
-          const { textOf: toText } = latest.current;
-          const takeBack = (draft: DateDraftApi, left: string | null, value: string | null) =>
-            draft.takeBack(left ?? toText(value), { kind: "refused", value, reason }, undefined);
-          const writes = [
-            takeBack(a, texts[0].left, startOf(next)),
-            takeBack(b, texts[1].left, endOf(next)),
-          ];
+          // While one input is edited, the other one keeps the date that was requested: the next commit takes
+          // what both show (design/components/date-picker.md 5). The edited text is the user's (2.4.2 item 5).
+          const writes = halves
+            .filter(({ isOpen, value, before }) => !isOpen && !(isEdited && value === before))
+            .map(({ draft, left, value }) =>
+              draft.takeBack(left ?? toText(value), { kind: "refused", value, reason }, undefined),
+            );
+          if (writes.length === 0) return;
           refusalRef.current = message;
           commitWithAction(() => {
             for (const write of writes) write();
@@ -698,6 +702,15 @@ export function useDateRangeRoot(
   useLayoutEffect(() => {
     if (adopted) clearPair();
   }, [adopted, clearPair]);
+  // Or the half that a failed save left beside an edit.
+  const isSaved = (kept: KeptDraft | null, other: KeptDraft | null, day: string | null): boolean =>
+    kept?.kind === "refused" && other === null && kept.value === day && !pending;
+  const startSaved = isSaved(start.kept, end.kept, startOf(optimistic));
+  const endSaved = isSaved(end.kept, start.kept, endOf(optimistic));
+  useLayoutEffect(() => {
+    if (startSaved) a.clearDraft();
+    if (endSaved) b.clearDraft();
+  }, [a, b, startSaved, endSaved]);
 
   const keyDown = useCallback(
     (event: KeyboardEvent) => {
@@ -714,11 +727,23 @@ export function useDateRangeRoot(
         if (text === null || text === toText(saved)) return false;
         return !(typing?.isCommitted === true && typing.value === saved);
       };
-      if (!isDirty(a, startOf(shown)) && !isDirty(b, endOf(shown))) return;
-      revertPair();
+      const isStartDirty = isDirty(a, startOf(shown));
+      const isEndDirty = isDirty(b, endOf(shown));
+      if (!isStartDirty && !isEndDirty) return;
+      const isEnd = event.target === b.visibleRef.current;
+      const [own, other] = isEnd ? [b, a] : [a, b];
+      if (
+        (isEnd ? isEndDirty : isStartDirty) &&
+        own.now().kept === null &&
+        other.now().kept?.kind === "refused"
+      ) {
+        // The edit beside the half of a failed save goes first, and that half with the next Escape.
+        own.revertDraft(isEnd ? endOf(shown) : startOf(shown));
+        syncPair();
+      } else revertPair();
       consumeEscape(event);
     },
-    [a, b, commit, latest, revertPair],
+    [a, b, commit, latest, revertPair, syncPair],
   );
 
   const resetTarget = useResetTarget(controlled, defaultValue) ?? null;

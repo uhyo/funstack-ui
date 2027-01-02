@@ -4,11 +4,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deferred,
   errorProbe,
   ErrorWatch,
+  expectReported,
   flushMicrotasks,
   flushTasks,
   silenceErrors,
@@ -398,6 +399,195 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
       expect([start(), end()].map((input) => hidden(input).required)).toEqual([true, true]);
       view.rerender(<Range readOnly />);
       expect([start(), end()].map((input) => input.readOnly)).toEqual([true, true]);
+    });
+  });
+
+  // date-picker.md 5: the pair is one field, so a failure under an edit changes no text in it.
+  describe("a save that fails while the other input is edited", () => {
+    type How = "throws" | "rejects" | "reject()" | "keepDraft()";
+    async function scene(how: How, edited: "start" | "end") {
+      const save = deferred();
+      const probe = errorProbe();
+      const action = vi.fn<Fn>(async (_next, details) => {
+        if (action.mock.calls.length > 1) return;
+        await save.promise;
+        if (how === "reject()") details.reject();
+        else if (how === "keepDraft()") details.keepDraft("Full");
+        else if (how === "rejects") await Promise.reject(new Error("no"));
+        else throw new Error("no");
+      });
+      render(
+        <ErrorWatch probe={probe}>
+          <Field.Root>
+            <Range defaultValue={{ start: "2027-01-10", end: "2027-01-24" }} action={action}>
+              {""}
+            </Range>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          {outside}
+        </ErrorWatch>,
+      );
+      const [first, second] = edited === "start" ? [end(), start()] : [start(), end()];
+      await write(first, edited === "start" ? "1/20/2027" : "1/12/2027");
+      await go(second);
+      await write(second, edited === "start" ? "1/12/2027" : "1/20/2027");
+      await act(async () => save.resolve());
+      await flushTasks(2);
+      return { action, first, second, probe };
+    }
+    it.each(
+      (["throws", "rejects", "reject()", "keepDraft()"] as const).flatMap((how) =>
+        (["start", "end"] as const).map((edited) => [how, edited] as const),
+      ),
+    )("%s, the %s edited: both texts stay, and both are requested", async (how, edited) => {
+      const { action, probe } = await scene(how, edited);
+      expect(shown()).toEqual(
+        edited === "start" ? ["1/12/2027", "01/20/2027"] : ["01/12/2027", "1/20/2027"],
+      );
+      expect(screen.queryByTestId("error")?.textContent ?? null).toBe(
+        how === "keepDraft()" ? "Full" : null,
+      );
+      if (how === "throws" || how === "rejects") expectReported(probe, new Error("no"));
+      await go(screen.getByTestId("outside"));
+      expect(asked(action)).toEqual([
+        edited === "start" ? "2027-01-10/2027-01-20" : "2027-01-12/2027-01-24",
+        "2027-01-12/2027-01-20",
+      ]);
+      expect(unsaved()).toEqual(NONE);
+    });
+
+    it("Escape takes the edit back, the next one the half of the failed save", async () => {
+      const { action } = await scene("throws", "start");
+      expect(await key(start(), "Escape")).toBe(false);
+      expect(shown()).toEqual(["01/10/2027", "01/20/2027"]);
+      expect(unsaved()).toEqual(ALL);
+      await go(screen.getByTestId("outside"));
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(await key(start(), "Escape")).toBe(false);
+      expect(shown()).toEqual(["01/10/2027", "01/24/2027"]);
+      expect(unsaved()).toEqual(NONE);
+    });
+
+    it("the edit taken back, Enter requests the failed range again", async () => {
+      const { action } = await scene("throws", "start");
+      await key(start(), "Escape");
+      await key(start(), "Enter");
+      expect(asked(action)).toEqual(["2027-01-10/2027-01-20", "2027-01-10/2027-01-20"]);
+      expect(unsaved()).toEqual(NONE);
+    });
+
+    it("the refused date itself replaced: its message does not show, and nothing else is a draft", async () => {
+      const save = deferred();
+      const action = vi.fn<Fn>(async (_next, details) => {
+        await save.promise;
+        details.keepDraft("Full");
+      });
+      render(
+        <Field.Root>
+          <Range defaultValue={SAVED} action={action}>
+            {""}
+          </Range>
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+      await write(end(), "1/20/2027");
+      await key(end(), "Enter");
+      await write(end(), "1/22/2027");
+      await act(async () => save.resolve());
+      await flushTasks(2);
+      expect(shown()).toEqual(["01/10/2027", "1/22/2027"]);
+      expect(unsaved()).toEqual(NONE);
+      expect(screen.queryByTestId("error")).toBeNull();
+    });
+
+    it("only the focus is there: the saved range for `reject()`", async () => {
+      const save = deferred();
+      const action = vi.fn<Fn>(async (_next, details) => {
+        await save.promise;
+        details.reject();
+      });
+      render(<Range defaultValue={SAVED} action={action} />);
+      await write(end(), "1/20/2027");
+      await go(start());
+      await act(async () => save.resolve());
+      await flushTasks(2);
+      expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+      await go(screen.getByTestId("inside"));
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    // No range is requested that was not on screen at its commit, and no result changes a date beside an edit.
+    it.each(Array.from({ length: 40 }, (_, seed) => seed))("any order, seed %i", async (seed) => {
+      let state = seed * 7919 + 1;
+      const random = (n: number) => {
+        state = (state * 48271) % 2147483647;
+        return state % n;
+      };
+      const probe = errorProbe();
+      const open: { settle: () => void }[] = [];
+      const wrong: string[] = [];
+      const iso = (value: string) => {
+        const [m, d, y] = value.split("/").map(Number);
+        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      };
+      const look = () => `${iso(start().value)}/${iso(end().value)}`;
+      // By the event: a request can wait for the one before it.
+      const seen = new WeakMap<Event, string>();
+      const note = (event: Event) => void seen.set(event, look());
+      for (const type of ["focusout", "blur", "keydown"]) {
+        document.addEventListener(type, note, true);
+        onTestFinished(() => document.removeEventListener(type, note, true));
+      }
+      let isEditing = false;
+      const action: Fn = (next, details) => {
+        const screenThen = seen.get(details.event!);
+        if (next !== screenThen) wrong.push(`${next} for ${screenThen}`);
+        const request = deferred();
+        const how = random(5);
+        open.push({
+          settle: () => {
+            if (how === 1) details.reject();
+            if (how === 2) details.keepDraft("Full");
+            if (how === 3) request.reject(new Error("no"));
+            else request.resolve();
+          },
+        });
+        return request.promise;
+      };
+      const view = render(
+        <ErrorWatch probe={probe}>
+          <Range defaultValue={{ start: "2027-01-10", end: "2027-01-24" }} action={action} />
+          {outside}
+        </ErrorWatch>,
+      );
+      for (let step = 0; step < 14; step++) {
+        const input = random(2) === 0 ? start() : end();
+        const kind = random(6);
+        if (kind <= 1) {
+          await go(input);
+          const date = input === start() ? 1 + random(12) : 15 + random(12);
+          await act(
+            async () => void fireEvent.input(input, { target: { value: `1/${date}/2027` } }),
+          );
+          isEditing = true;
+        } else if (kind === 2) {
+          await key(input, "Enter");
+          isEditing = false;
+        } else if (kind === 3) {
+          await go(screen.getByTestId("outside"));
+          isEditing = false;
+        } else {
+          const before = look();
+          const [request] = open.splice(random(Math.max(open.length, 1)), 1);
+          await act(async () => request?.settle());
+          await flushTasks(1);
+          if (isEditing && look() !== before) wrong.push(`${before} became ${look()}`);
+        }
+      }
+      for (const { settle } of open) await act(async () => settle());
+      await flushTasks(2);
+      view.unmount();
+      expect(wrong).toEqual([]);
     });
   });
 

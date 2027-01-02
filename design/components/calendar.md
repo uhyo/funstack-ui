@@ -333,7 +333,7 @@ interface DateRangeLike { readonly start: DateLike; readonly end: DateLike }
   same again when the focus comes back into the Grid while an end is to come (not by a press, whose click speaks for itself). After the second pick the range, by
   `Intl`'s `formatRange`, also when it is the saved one. Nothing at a move in the preview, nor at Escape. `announce({ start, end }, state)` on the
   Root replaces both texts: `end` is `null` after the first pick, and a returned `null` is silence.
-- Two months side by side are `Calendar.Grid offset={1}` (section 12).
+- Two months side by side will be `Calendar.Grid offset={1}` (section 12, not built).
 
 ## 7. `min`, `max`, `disabled`, today
 

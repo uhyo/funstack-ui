@@ -29418,3 +29418,14 @@ Changed: `components/date-picker.md` 5; `components/field-form.md` 7.1, 7.2; `co
 - **Fault**: a message of `validate` stayed on the end's visible input when the start became the one at fault, and blocked the form.
 - **Fault**: a `required` range, typed into and cleared again, showed no error when the focus left it.
 - A double click on a day stays a range of one day (`calendar.md` 6).
+
+## 2027-01-02: a range, a save that fails under an edit (#356)
+
+Changed: `components/date-picker.md` 5, 6; `components/calendar.md` 6. Found by rev-329d-2, decided by arch-329 and the lead.
+
+- **Fault**: saved 10 to 24; the end typed as 20 and being saved, 12 typed as the start; the save failed. The end went back to 24, and leaving the field
+  requested 12 to 24, which nobody had typed. The rule that a failure spares an open draft (conventions 2.4.2 item 5) was read for one input; it is for the pair.
+- **Fault**: a typed start whose day was disabled, and became free while the calendar was open, was not the first pick.
+- **Row**: random orders of typing, leaving, Enter and results, with two checks: what is requested was on screen at its commit, and no result changes a date
+  beside an edit.
+- `Calendar.Grid offset` is out of the example, as it is not built.

@@ -191,7 +191,6 @@ picked day.
     <DatePicker.Calendar>
       <Calendar.Heading />
       <Calendar.Grid />
-      <Calendar.Grid offset={1} />
     </DatePicker.Calendar>
   </DatePicker.Popup>
 </DatePicker.Root>
@@ -211,6 +210,13 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
   end, or on to the Trigger and the calendar, shows none. When the focus leaves the Root, or at a submission, the empty input has the
   browser's message for a required field (its hidden input is `required` while the other holds a
   date), and the form is refused: it posts what it shows, or nothing (`field-form.md` 7.6).
+- **A save that fails while a draft is open in the pair changes nothing that the inputs show**: text in either input that no
+  commit has read yet, or a half range. The half that was requested keeps its date as an unsaved draft beside the one being typed, and the
+  next commit requests what both show. So for a typed and for a picked half, for a throw, a rejection and `details.reject()`; the
+  failure is reported as always. `details.keepDraft(message)` shows its message too, unless the user has replaced the refused date already.
+  A half whose requested date is the saved one is no draft. With no draft open (the focus alone is none) it is as in a single field.
+  Escape in the input that is being edited takes that edit back alone, and the next one the half of the failed save. That half is a refused draft
+  (conventions 2.4.2): Enter requests it again, and leaving the field does not.
 - **The order is the platform's check**: the hidden end input's `min` is the start (or `min`,
   if that is later), so an end typed before the start is `rangeUnderflow` on the end input, with
   the browser's message, which names the start. **The two are not swapped**: that would move a
@@ -238,10 +244,11 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 - **Focus** after the second pick and after the Escape that closes goes where the single picker sends it
   (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
-  the calendar opens with, in its month. One that cannot be picked (outside `min` / `max`, a disabled day) is none there.
+  the calendar opens with, in its month. One that cannot be picked (outside `min` / `max`, a disabled day) is none there, until it can be.
 
 ## 6. Not in the first version
 
+- Two months side by side (`Calendar.Grid offset`, `calendar.md` 12: not built).
 - Presets ("next week"), a time, a native picker on touch (18.8).
 - Typing while the popup is open; a calendar that follows the draft.
 

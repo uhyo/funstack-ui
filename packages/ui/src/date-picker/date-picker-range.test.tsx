@@ -9,6 +9,7 @@ import {
   deferred,
   errorProbe,
   ErrorWatch,
+  expectReported,
   flushMicrotasks,
   flushTasks,
 } from "../__tests__/helpers.js";
@@ -235,6 +236,23 @@ describe.runIf(hasTemporal)("DatePicker, a range", () => {
       expect(asked(action)).toEqual(["2027-01-12/2027-01-13"]);
     });
 
+    it.each([false, true])(
+      "on a disabled day is the first pick once the day is free (closed meanwhile: %s)",
+      async (isClosed) => {
+        const action = vi.fn<Fn>();
+        const view = render(<Picker keepMounted off="2027-01-20" action={action} />);
+        await write(start(), "1/20/2027");
+        await open();
+        expect(selected()).toEqual([]);
+        if (isClosed) await act(async () => screen.getByTestId("popup").hidePopover());
+        view.rerender(<Picker keepMounted action={action} />);
+        if (isClosed) await open();
+        expect(selected()).toEqual([20]);
+        await pick("2027-01-22");
+        expect(asked(action)).toEqual(["2027-01-20/2027-01-22"]);
+      },
+    );
+
     it("the end typed after a first pick requests the pair", async () => {
       const action = vi.fn<Fn>();
       render(<Picker defaultValue={SAVED} action={action} />);
@@ -285,6 +303,35 @@ describe.runIf(hasTemporal)("DatePicker, a range", () => {
     expect(shown()).toEqual(["01/20/2027", "01/22/2027"]);
     expect(root()).toHaveAttribute("data-unsaved");
   });
+
+  it.each(["throws", "reject()"])(
+    "a picked range whose save fails (%s) while the start is typed: the end stays, and both are requested",
+    async (how) => {
+      const probe = errorProbe();
+      const save = deferred();
+      const action = vi.fn<Fn>(async (_next, details) => {
+        if (action.mock.calls.length > 1) return;
+        await save.promise;
+        if (how === "reject()") details.reject();
+        else throw new Error("no");
+      });
+      render(
+        <ErrorWatch probe={probe}>
+          <Picker defaultValue={SAVED} action={action} />
+        </ErrorWatch>,
+      );
+      await open();
+      await pick("2027-01-11");
+      await pick("2027-01-20");
+      await write(start(), "1/12/2027");
+      await act(async () => save.resolve());
+      await flushMicrotasks();
+      expect(shown()).toEqual(["1/12/2027", "01/20/2027"]);
+      if (how === "throws") expectReported(probe, new Error("no"));
+      await act(async () => void fireEvent.keyDown(start(), { key: "Enter" }));
+      expect(asked(action)).toEqual(["2027-01-11/2027-01-20", "2027-01-12/2027-01-20"]);
+    },
+  );
 
   it("the first pick dismisses the server errors of both dates", async () => {
     render(
