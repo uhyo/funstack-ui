@@ -240,7 +240,10 @@ previews. Each has one behaviour, below.
   `DropZone` is mounted, the library cancels a drop of files that nothing else on the page took (another handler that
   called `preventDefault()`, a native file input), and the pointer shows that a drop does nothing there.
 - **A drag that began on this page is ignored**: a picture of the page dragged by accident carries a file (the Image
-  part's too), and its drop would add a copy.
+  part's too), and its drop would add a copy. A `dragstart` that a listener cancelled began none. A source that left
+  the page fires no `dragend`, so the next movement of the pointer ends that drag.
+- **The focus decides for a paste** whose event is not in a zone: Firefox fires `paste` where the caret is, which is
+  the `<body>` while a button or the Trigger's input has the focus.
 - `disabled` and `readOnly`: nothing is added by any way. The zone takes no drop and has no `data-dragging`; a miss
   is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing.
 - **The app can veto.** The library listens on the window, after the app: a drop or a paste whose event the app's own
@@ -355,6 +358,10 @@ list until the user removes them or the form is reset.
   meanwhile is not part of it. A second submit with the same data is ignored. A reset while it waits withdraws the
   submission; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing can wait: the
   submit is refused with `"Wait until the files are uploaded."`, and so is a submitter with its own `formaction`.
+- **A submit before React has rendered the newest files or results** (an upload has just ended, a folder has just been
+  read) renders them first, in the `submit` event before the form's own listeners, so the form's data has them. If that
+  shows a message that the browser had not judged (a failed upload), the submit is refused as the browser would. What a
+  folder holds is not known while it is being read, so a submit in that time lacks it.
 - **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
   page's buttons, and a running member does not stop an upload.
 - **Reset** (a reset button, `autoReset` after a success): every item leaves and running uploads are cancelled.
@@ -377,12 +384,12 @@ list until the user removes them or the form is reset.
 - **Hidden** (an `<Activity>`, a panel of Tabs, a `keepMounted` popup): they go on. The list is there, with the
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
-  show or submit the result.
+  show or submit the result. Also when an Activity hides the Root at the time of the unmount.
 - **Except the uploads that a submission waits for** (`field-form.md` 3.6.2 rule 10): they go on after the unmount,
   and the form is sent with them. One that fails then is reported (conventions 2.4), since no list can show it.
-- Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
-  hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
-  runs no such cleanup.
+- The test is the cleanup of an insertion effect, which runs at the unmount only. A passive effect's has run at the hide
+  already, and does not run again when a hidden Root unmounts. The work is done a microtask later: an `abort` listener
+  of the app may set state, which React does not allow in that cleanup.
 - Leaving the page is not the library's: an app that warns looks for `[data-pending]`.
 
 ## 9. Previews

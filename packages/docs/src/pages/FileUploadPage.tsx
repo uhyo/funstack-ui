@@ -80,8 +80,9 @@ export function FileUploadPage() {
         </li>
         <li>
           <strong>Trigger is a label around the file input</strong>, and a press on it opens the
-          browser's file picker. Every Root needs one Trigger. To show the focus, style{" "}
-          <code>:has(:focus-visible)</code>, because the input inside has the focus.
+          browser's file picker. Every Root needs one Trigger, also while files are in the list,
+          because the input holds them. To take it out of sight, hide it with CSS. To show the
+          focus, style <code>:has(:focus-visible)</code>, because the input inside has the focus.
         </li>
         <li>
           <strong>DropZone takes drops and pastes.</strong> A click on it does nothing. If the whole
@@ -233,7 +234,8 @@ export function uploadFile(
     request.upload.onprogress = (event) => reportProgress(event.loaded, event.total);
     request.onerror = () => reject(new Error("The upload failed."));
     request.onload = () => {
-      if (request.status < 300) resolve(request.response.id);
+      const id = request.response?.id; // null if the answer is not JSON, as from a login page
+      if (request.status < 300 && typeof id === "string") resolve(id);
       else reject(new Error(\`The upload failed (\${request.status}).\`));
     };
     signal.addEventListener("abort", () => request.abort());
@@ -257,7 +259,7 @@ export function uploadFile(
       const upload = new tus.Upload(file, {
         endpoint: "/files",
         metadata: { filename: file.name },
-        onProgress: reportProgress,
+        onProgress: (sent) => reportProgress(sent),
         onError: reject,
         onSuccess: () => resolve(upload.url),
       });

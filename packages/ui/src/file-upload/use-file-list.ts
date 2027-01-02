@@ -1,5 +1,13 @@
 "use client";
-import { addTransitionType, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  addTransitionType,
+  useCallback,
+  useInsertionEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import { createActionDetails } from "../internal/action/action-details.js";
 import { isCancellation, useActionErrorReport } from "../internal/action/action-error.js";
 import { commitWithAction } from "../internal/action/action-scope.js";
@@ -88,6 +96,11 @@ export interface FileList {
    * one has ended or one has failed. They go on after the unmount, until `leave`.
    */
   readonly wait: (onEnd: Wait["onEnd"]) => UploadWait;
+  /**
+   * Stable. Renders the list as of now, for a submission that reads the form in this task; whether
+   * something had not been rendered.
+   */
+  readonly flush: () => boolean;
   /** Stable. The object URL of an item's file, until the item leaves. */
   readonly urlOf: (id: string) => string | null;
 }
@@ -419,17 +432,27 @@ export function useFileList(options: FileListOptions): FileList {
     };
   });
 
-  // Not when an `<Activity>` hides the Root: uploads go on there (design 8).
+  // The cleanup of an insertion effect: not when an `<Activity>` hides the Root, as uploads go on
+  // there, and also at the unmount of a hidden one (design 8). A microtask, because an `abort`
+  // listener of the app may set state, which React does not allow in the cleanup.
   const mounted = useMounted();
-  useEffect(
-    () => () => {
-      if (!mounted.current) queue.dispose();
-    },
+  useInsertionEffect(
+    () => () =>
+      queueMicrotask(() => {
+        if (!mounted.current) queue.dispose();
+      }),
     [mounted, queue],
   );
 
   const items = useMemo(() => shownOf(entries), [entries]);
   const current = useCallback(() => shownOf(entriesRef.current), []);
+  const rendered = useLatest(entries);
+  const flush = useCallback((): boolean => {
+    if (rendered.current === entriesRef.current) return false;
+    // A plain one: the form is read in this task (conventions 5.5).
+    flushSync(() => setEntries(entriesRef.current));
+    return true;
+  }, [rendered]);
   const { add, start, remove, retry, clear, wait, urlOf } = queue;
-  return { items, current, removing, add, start, remove, retry, clear, wait, urlOf };
+  return { items, current, removing, add, start, remove, retry, clear, wait, flush, urlOf };
 }

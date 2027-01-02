@@ -380,12 +380,14 @@ export function FileUploadRoot(props: FileUploadRootProps) {
   /** The number of resets: a folder that was being read is not added after one. */
   const resets = useRef(0);
   const takes = (): boolean => !disabled && !readOnly;
+  /** The message on the input, outside a Field, where nobody else writes it. */
+  const ownWritten = useRef("");
   /** Shows why the form is not sent, as the browser does after a submit that it refused. */
   const showRefusal = (): void => {
     const input = inputRef.current;
     if (input === null) return;
     // The commit that writes it may be to come.
-    if (ownMessage() !== "") input.setCustomValidity(ownMessage());
+    if (ownMessage() !== "") input.setCustomValidity((ownWritten.current = ownMessage()));
     reportAttempt(input);
   };
   /** The inputs of the uploads' strings, by the item's id. Kept while an `<Activity>` hides them. */
@@ -413,6 +415,18 @@ export function FileUploadRoot(props: FileUploadRootProps) {
       showRefusal();
     },
     showRefusal,
+    submitted: (input: HTMLInputElement, event: SubmitEvent): void => {
+      const { form } = input;
+      if (!uploads || form === null || event.target !== form || !list.flush()) return;
+      // The browser has judged the input without what was rendered just now.
+      const isJudged =
+        !form.noValidate && (event.submitter as HTMLButtonElement | null)?.formNoValidate !== true;
+      if (!isJudged || input.disabled || readOnly || ownMessage() === "") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      wasRefused.current = true;
+      showRefusal();
+    },
     takes,
     attach: (input: HTMLInputElement): void => {
       if (inputRef.current === input) return;
@@ -506,8 +520,23 @@ export function FileUploadRoot(props: FileUploadRootProps) {
       attachInput: (input: HTMLInputElement) => {
         handlers.current.attach(input);
         triggers.current += 1;
+        // Before the listeners of the form, so that they read the files as they are now.
+        const root = input.getRootNode();
+        const onSubmit = (event: Event): void =>
+          handlers.current.submitted(input, event as SubmitEvent);
+        root.addEventListener("submit", onSubmit, true);
         return () => {
+          root.removeEventListener("submit", onSubmit, true);
           triggers.current -= 1;
+          if (!isDev) return;
+          // Not when an `<Activity>` hides it, nor at the unmount of the Root.
+          queueMicrotask(() => {
+            if (triggers.current > 0 || !mounted.current || input.isConnected) return;
+            console.error(
+              "FileUpload.Root: its FileUpload.Trigger was removed. The file input in it holds the " +
+                "files, so the form gets none of them. Keep the Trigger, and hide it with CSS.",
+            );
+          });
         };
       },
       picked: (input: HTMLInputElement, event: Event) => handlers.current.picked(input, event),
@@ -523,7 +552,7 @@ export function FileUploadRoot(props: FileUploadRootProps) {
       remove: (id: string, event: Event) => handlers.current.remove(id, event),
       retry: (id: string, event: Event) => handlers.current.retry(id, event),
     }),
-    [handlers],
+    [handlers, mounted],
   );
 
   /** The mounted Triggers. */
@@ -562,8 +591,6 @@ export function FileUploadRoot(props: FileUploadRootProps) {
   };
   // The strings of the uploads are not there yet, so the form's data does not show the edit.
   useFieldValueChange(signature, takeEdit, { name: uploads ? undefined : name, attempts: true });
-  // Outside a Field nobody else writes the message.
-  const ownWritten = useRef("");
   useLayoutEffect(() => {
     const input = inputRef.current;
     if (inField || input === null) return;

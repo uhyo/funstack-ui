@@ -24,10 +24,28 @@ const watches = new Map<Window, Watch>();
 
 /** The innermost target that the event happened in. */
 function targetOf(event: Event, targets: ReadonlySet<DropTarget>): DropTarget | null {
-  for (const node of event.composedPath()) {
+  return innermost(event.composedPath(), targets);
+}
+
+function innermost(
+  path: Iterable<EventTarget>,
+  targets: ReadonlySet<DropTarget>,
+): DropTarget | null {
+  for (const node of path) {
     for (const target of targets) if (target.element === node) return target;
   }
   return null;
+}
+
+/** The focused element and what contains it, out of shadow roots too. */
+function* focusPath(doc: Document): Generator<Node> {
+  let node: Node | null = doc.activeElement;
+  for (;;) {
+    const inner: Element | null = (node as Element | null)?.shadowRoot?.activeElement ?? null;
+    if (inner === null) break;
+    node = inner;
+  }
+  for (; node !== null; node = node instanceof ShadowRoot ? node.host : node.parentNode) yield node;
 }
 
 /** A file input of the page that takes the drop itself. */
@@ -47,21 +65,27 @@ function watch(view: Window): Watch {
   const targets = new Set<DropTarget>();
   /** The element that the drag entered last: when it leaves that one, it has left the page. */
   let entered: EventTarget | undefined;
-  /** A drag that began on this page: a picture of it "has files" too, and is not one the user chose. */
-  let own = false;
+  /**
+   * A drag that began on this page: a picture of it "has files" too, and is not one the user chose.
+   * `event` tells whether a listener cancelled it: then there is no drag, and no `dragend`.
+   */
+  let own: { readonly event: Event; readonly source: Node } | null = null;
 
   const show = (dragging: boolean, over: DropTarget | null): void => {
     for (const target of targets) target.onDrag(dragging && target.takes(), target === over);
   };
   const hasFiles = (event: DragEvent): boolean =>
-    !own && event.dataTransfer?.types.includes("Files") === true;
+    own?.event.defaultPrevented !== false && event.dataTransfer?.types.includes("Files") === true;
 
-  const onStart = (): void => {
-    own = true;
+  const onStart = (event: Event): void => {
+    own = { event, source: event.composedPath()[0] as Node };
   };
-  // A `pointerdown` too: a source that left the page has fired no `dragend`.
   const onOwnEnd = (): void => {
-    own = false;
+    own = null;
+  };
+  // A source that left the page fires no `dragend`, but the pointer moves again after the drag.
+  const onMove = (): void => {
+    if (own?.source.isConnected === false) own = null;
   };
   const onOver = (event: DragEvent): void => {
     if (!hasFiles(event)) return;
@@ -88,7 +112,8 @@ function watch(view: Window): Watch {
   };
   const onPaste = (event: ClipboardEvent): void => {
     const data = event.clipboardData;
-    const target = targetOf(event, targets);
+    // Firefox fires it where the caret is, which a focused button does not move.
+    const target = targetOf(event, targets) ?? innermost(focusPath(view.document), targets);
     if (target === null || data === null || event.defaultPrevented || !target.takes()) return;
     const files = [...data.files];
     // Text of a spreadsheet comes with a picture of it, and stays text.
@@ -101,6 +126,7 @@ function watch(view: Window): Watch {
   view.addEventListener("dragstart", onStart, true);
   view.addEventListener("dragend", onOwnEnd, true);
   view.addEventListener("pointerdown", onOwnEnd, true);
+  view.addEventListener("pointermove", onMove, true);
   view.addEventListener("dragenter", onOver);
   view.addEventListener("dragover", onOver);
   view.addEventListener("dragleave", onLeave);
@@ -112,6 +138,7 @@ function watch(view: Window): Watch {
       view.removeEventListener("dragstart", onStart, true);
       view.removeEventListener("dragend", onOwnEnd, true);
       view.removeEventListener("pointerdown", onOwnEnd, true);
+      view.removeEventListener("pointermove", onMove, true);
       view.removeEventListener("dragenter", onOver);
       view.removeEventListener("dragover", onOver);
       view.removeEventListener("dragleave", onLeave);

@@ -185,6 +185,29 @@ describe("parts and roles (file-upload.md 1, 11)", () => {
     expect(String(errors.mock.calls[0]?.[0])).toMatch(/`uploadAction` was given the dispatch/);
   });
 
+  it("warns in development when the Trigger goes, not when it is hidden or replaced", async () => {
+    const errors = silenceErrors();
+    const ui = (trigger: ReactNode, mode: "visible" | "hidden" = "visible") => (
+      <Activity mode={mode}>
+        <FileUpload.Root>{trigger}</FileUpload.Root>
+      </Activity>
+    );
+    const first = <FileUpload.Trigger key="1">Choose</FileUpload.Trigger>;
+    const { rerender, unmount } = render(ui(first));
+    await act(async () => rerender(ui(first, "hidden")));
+    await act(async () => rerender(ui(first)));
+    await act(async () => rerender(ui(<FileUpload.Trigger key="2">Choose</FileUpload.Trigger>)));
+    expect(errors).not.toHaveBeenCalled();
+    await act(async () => rerender(ui(null)));
+    expect(errors.mock.calls.map(([text]) => String(text))).toEqual([
+      expect.stringMatching(/its FileUpload.Trigger was removed/),
+    ]);
+    await act(async () => rerender(ui(first)));
+    unmount();
+    await flushTasks();
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+
   it("warns in development about what cannot work", async () => {
     const errors = silenceErrors();
     const warnings = silenceWarnings();
@@ -337,6 +360,51 @@ describe("choosing files (file-upload.md 3)", () => {
     await transferEvent(zone, "dragend", picture);
     expect(names()).toEqual([]);
     await transferEvent(zone, "drop", picture);
+    expect(names()).toEqual(["a.png"]);
+  });
+
+  it("takes a desktop drop after a drag of the page that was cancelled or lost its source", async () => {
+    const source = (cancels: boolean) => (
+      <span data-testid="source" onDragStart={(event) => cancels && event.preventDefault()} />
+    );
+    const ui = (children: ReactNode) => (
+      <>
+        {children}
+        <Files zone multiple />
+      </>
+    );
+    const { rerender } = render(ui(source(true)));
+    const files = fakeTransfer([textFile("a.txt")]);
+    await transferEvent(screen.getByTestId("source"), "dragstart", files);
+    expect((await transferEvent(screen.getByTestId("zone"), "drop", files)).defaultPrevented).toBe(
+      true,
+    );
+    expect(names()).toEqual(["a.txt"]);
+
+    rerender(ui(source(false)));
+    await transferEvent(screen.getByTestId("source"), "dragstart", files);
+    document.body.dispatchEvent(new Event("pointermove", { bubbles: true }));
+    await transferEvent(screen.getByTestId("zone"), "drop", files);
+    expect(names()).toEqual(["a.txt"]);
+    rerender(ui(null));
+    document.body.dispatchEvent(new Event("pointermove", { bubbles: true }));
+    await transferEvent(screen.getByTestId("zone"), "drop", files);
+    expect(names()).toEqual(["a.txt", "a.txt"]);
+  });
+
+  it("a paste with the focus in the zone counts where its event is elsewhere (Firefox)", async () => {
+    render(
+      <>
+        <Files zone multiple />
+        <button>Outside</button>
+      </>,
+    );
+    const picture = fakeTransfer([textFile("a.png", 3, "image/png")]);
+    act(() => button("Outside").focus());
+    await transferEvent(document.body, "paste", picture);
+    expect(names()).toEqual([]);
+    act(() => fileInput().focus());
+    expect((await transferEvent(document.body, "paste", picture)).defaultPrevented).toBe(true);
     expect(names()).toEqual(["a.png"]);
   });
 
@@ -843,6 +911,7 @@ describe("unmount and Activity (file-upload.md 8)", () => {
     await pick([textFile("a")]);
     expect(call("a").details.signal.aborted).toBe(false);
     unmount();
+    await flushMicrotasks();
     expect(call("a").details.signal.aborted).toBe(true);
   });
 
@@ -865,6 +934,50 @@ describe("unmount and Activity (file-upload.md 8)", () => {
     await act(async () => rerender(ui("visible")));
     expect(hiddenValues()).toEqual(["id-a", "id-b", "id-c", "id-d"]);
     expect(names()).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("the unmount of a hidden Root (file-upload.md 8)", () => {
+  it("cancels the uploads, starts no other, and takes the URLs back", async () => {
+    const urls = stubObjectUrls();
+    const errors = silenceErrors();
+    const { uploadAction, call, started } = controlledUploads();
+    function Hidden({ mode }: { mode: "visible" | "hidden" }) {
+      const [aborted, setAborted] = useState(0);
+      return (
+        <>
+          <output>{aborted}</output>
+          <Activity mode={mode}>
+            {mode === "visible" || !gone ? (
+              <Files
+                multiple
+                uploadAction={(file, details) => {
+                  details.signal.addEventListener("abort", () => setAborted((n) => n + 1));
+                  return uploadAction(file, details);
+                }}
+              />
+            ) : null}
+          </Activity>
+        </>
+      );
+    }
+    let gone = false;
+    const { rerender } = render(<Hidden mode="visible" />);
+    await pick(["a", "b", "c", "d"].map((name) => textFile(name, 3, "image/png")));
+    await act(async () => rerender(<Hidden mode="hidden" />));
+    expect(urls.revoked).toEqual([]);
+    gone = true;
+    await act(async () => rerender(<Hidden mode="hidden" />));
+    await flushTasks();
+    expect(["a", "b", "c"].map((name) => call(name).details.signal.aborted)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(started()).toEqual(["a", "b", "c"]);
+    expect(urls.revoked).toHaveLength(4);
+    expect(screen.getByRole("status")).toHaveTextContent("3");
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 
@@ -922,6 +1035,7 @@ describe("previews (file-upload.md 9)", () => {
     act(() => void document.images[0]!.dispatchEvent(new Event("error")));
     expect(pictures()).toEqual([]);
     unmount();
+    await flushMicrotasks();
     expect(urls.revoked).toEqual(["blob:1", "blob:2"]);
   });
 });

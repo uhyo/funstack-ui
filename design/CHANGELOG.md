@@ -29516,3 +29516,14 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 5, 11; `components/file-uploa
   time too, and does not wait. Kept as built: the message is true and ends by itself. Making the normal button wait there would need the constraint
   cleared before the browser's validation of that one click.
 - A file that waits or uploads has a disabled, empty hidden input: the place of its value.
+
+## 2027-01-03: FileUpload, what the review of the build found (#381)
+
+Changed: `components/file-upload.md` 3, 7, 8; `conventions.md` 5.5. By dev-381, from the findings of rev-381-ui and a question of the lead.
+
+- **The unmount of a hidden Root cancels its uploads.** The passive cleanup of section 8 had run at the hide, so a route left with the FileUpload in a
+  hidden Tabs panel uploaded on.
+- **A paste goes by the focus** when its event is outside every zone (Firefox).
+- **A cancelled `dragstart`, or a source that left the page**, no longer makes the next desktop drop count as a drag of the page.
+- **A submit before the render of the newest files or results** has them: a second plain `flushSync` (conventions 5.5). A folder that is still being
+  read is not covered.

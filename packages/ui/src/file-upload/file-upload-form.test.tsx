@@ -444,6 +444,105 @@ describe("a submission that waits for uploads (field-form.md 3.6.2)", () => {
     expect(sent[1]).toContain("files=id-b");
   });
 
+  it("without a Field too, the refusal ends with the uploads", async () => {
+    const uploads = controlledUploads();
+    const { action, sent } = recordingAction();
+    render(
+      <Ticket form={{ action }}>
+        <Upload uploadAction={uploads.uploadAction} />
+        <button formAction={() => {}}>Draft</button>
+      </Ticket>,
+    );
+    await drop("a");
+    await click("Draft");
+    expect(fileInput().validationMessage).toBe("Wait until the files are uploaded.");
+    await uploads.end("a");
+    expect(fileInput().validationMessage).toBe("");
+    await submit();
+    expect(sent).toEqual([["title=T", "files=id-a", "do=create"]]);
+  });
+
+  describe("a submit before React has rendered what happened", () => {
+    /** `change`, and the submit as soon as the microtasks after it have run, in one task. */
+    const submitRightAfter = (change: () => void) =>
+      act(async () => {
+        change();
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        form().requestSubmit();
+      });
+
+    it("has a file that was dropped", async () => {
+      const uploads = controlledUploads();
+      const { action, sent } = recordingAction();
+      render(
+        <Ticket form={{ action }}>
+          <Upload uploadAction={uploads.uploadAction} />
+        </Ticket>,
+      );
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: fakeTransfer([textFile("a")]) });
+      await act(async () => {
+        screen.getByTestId("zone-files").dispatchEvent(event);
+        form().requestSubmit();
+      });
+      expect(isPending()).toBe(true);
+      expect(sent).toEqual([]);
+      await uploads.end("a");
+      expect(sent).toEqual([["title=T", "files=id-a"]]);
+    });
+
+    it("has the value of an upload that has just ended, also in a plain form", async () => {
+      const uploads = controlledUploads();
+      const { action, sent } = recordingAction();
+      const { unmount } = render(
+        <Ticket form={{ action }}>
+          <Upload uploadAction={uploads.uploadAction} />
+        </Ticket>,
+      );
+      await drop("a");
+      await submitRightAfter(() => uploads.calls.get("a")!.result.resolve("id-a"));
+      expect(sent).toEqual([["title=T", "files=id-a"]]);
+      unmount();
+
+      const posted: unknown[] = [];
+      render(
+        <form
+          data-testid="form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            posted.push(...new FormData(event.currentTarget).getAll("files"));
+          }}
+        >
+          <Upload uploadAction={uploads.uploadAction} />
+        </form>,
+      );
+      await drop("b");
+      await submitRightAfter(() => uploads.calls.get("b")!.result.resolve("id-b"));
+      expect(posted).toEqual(["id-b"]);
+    });
+
+    it("is refused for an upload that has just failed", async () => {
+      const uploads = controlledUploads();
+      const { action, sent } = recordingAction();
+      const probe = errorProbe();
+      render(
+        <ErrorWatch probe={probe}>
+          <Ticket form={{ action }}>
+            <Upload uploadAction={uploads.uploadAction} />
+          </Ticket>
+        </ErrorWatch>,
+      );
+      await drop("a");
+      await submitRightAfter(() => uploads.calls.get("a")!.result.reject(new Error("no")));
+      expect(sent).toEqual([]);
+      expect(fileInput().validationMessage).toMatch(/^Remove the files/);
+      await click("Remove a");
+      await submit();
+      expect(sent).toHaveLength(1);
+    });
+  });
+
   it("a plain form is refused, and a later submit goes through", async () => {
     const uploads = controlledUploads();
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
