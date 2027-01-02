@@ -534,6 +534,8 @@ export function useDateFieldRoot(
     ],
   );
 
+  /** The next change of the value is a pick, of which the Field hears no `input` event. */
+  const isPicked = useRef(false);
   const pick = useCallback(
     (date: string, event: Event, close: () => void) => {
       const { optimistic: shown, textOf: toText } = latest.current;
@@ -542,6 +544,7 @@ export function useDateFieldRoot(
         close();
         return;
       }
+      isPicked.current = true;
       clearDraft();
       syncHidden(date);
       if (!nextValidity.native(hiddenRef.current)) {
@@ -609,6 +612,12 @@ export function useDateFieldRoot(
   // (which writes the hidden input by script) or a message in another language.
   useFieldValueChange(
     kept?.kind === "unread" ? `unread ${formatPattern(locale, format)}` : (kept ?? optimistic),
+    () => {
+      const wasPicked = isPicked.current;
+      isPicked.current = false;
+      return wasPicked;
+    },
+    { name },
   );
   useFieldValueChange(reverts);
 

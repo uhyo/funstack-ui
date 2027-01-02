@@ -137,6 +137,7 @@ text, which the user replaced by the pick.
 - **A picked day that a Field's `validate` refuses** is not requested. It stays in the input as an unsaved text with its
   error, as a typed one does (3.3.1). The popup closes and the focus returns as for any pick, because the close is a fact of the
   pick and not of the save, and the error is spoken there, as after a commit key.
+- **A pick is the user's edit**: it dismisses a server error of the Field, as typing does (`field-form.md` 3.4).
 - **A requested pick is announced** once, as a typed day is (`date-field.md` 6, `announce`): the focus can return to the Trigger,
   which does not say the day. After the hide, because a move of focus can cut an announcement off. Nothing is announced
   for the day that is the value.

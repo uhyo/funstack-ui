@@ -18,6 +18,7 @@ import { Checkbox } from "../checkbox/index.js";
 import { CheckboxGroup } from "../checkbox-group/index.js";
 import { Combobox } from "../combobox/index.js";
 import { DateField } from "../date-field/index.js";
+import { DatePicker } from "../date-picker/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { Field } from "../field/index.js";
@@ -756,6 +757,17 @@ describe("an edit in a control of the library", () => {
           <DateField.Root locale="en-US" {...(name && { name })}>
             <DateField.Input aria-label="c" />
           </DateField.Root>
+        ),
+        value: "1/2/2027",
+        part: "{Backspace}8",
+        unread: "1/",
+        loose: ["1/2/2027", "01/02/2027"] as [string, string],
+      },
+      DatePicker: {
+        ui: (name?: string) => (
+          <DatePicker.Root locale="en-US" {...(name && { name })}>
+            <DatePicker.Input aria-label="c" />
+          </DatePicker.Root>
         ),
         value: "1/2/2027",
         part: "{Backspace}8",

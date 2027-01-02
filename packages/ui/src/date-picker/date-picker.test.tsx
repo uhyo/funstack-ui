@@ -535,6 +535,55 @@ describe.runIf(hasTemporal)("DatePicker", () => {
       await flushTasks(3);
     });
 
+    // No `input` event tells the Field of a pick.
+    it.each([["due"], [undefined]])(
+      "dismisses the Field's server error, and the value again does not (own name: %s)",
+      async (name) => {
+        const errors = { due: "Taken" };
+        const ui = (shown: Record<string, string>) => (
+          <Form.Root errors={shown}>
+            <Field.Root name="due">
+              <Picker {...(name && { name })} />
+              <Field.Error data-testid="error" />
+            </Field.Root>
+          </Form.Root>
+        );
+        render(ui(errors));
+        await flushTasks(2);
+        expect(screen.getByTestId("error")).toHaveTextContent("Taken");
+        await open();
+        await pick(DAY);
+        expect(screen.getByTestId("error")).toHaveTextContent("Taken");
+        await open();
+        await pick("2027-01-15");
+        expect(field().value).toBe("01/15/2027");
+        expect(screen.queryByTestId("error")).toBeNull();
+      },
+    );
+
+    it("keepMounted, opened again during its save: at once, with the new day; the old one if it fails (#372)", async () => {
+      const errors = errorProbe();
+      const save = deferred();
+      render(
+        <ErrorWatch probe={errors}>
+          <Picker keepMounted action={() => save.promise} />
+        </ErrorWatch>,
+      );
+      await open();
+      await pick("2027-01-15");
+      expect(isOpen()).toBe(false);
+      await open();
+      expect(isOpen()).toBe(true);
+      expect(day("2027-01-15")).toBeVisible();
+      expect(chosen()).toBe("Friday, January 15, 2027");
+      await act(async () => save.reject(new Error("offline")));
+      await flushTasks(3);
+      expect(isOpen()).toBe(true);
+      expect(chosen()).toBe("Sunday, January 10, 2027");
+      expect(field().value).toBe("01/10/2027");
+      expectReported(errors, new Error("offline"));
+    });
+
     it("the day that is the value: the popup closes and nothing is requested", async () => {
       const action = vi.fn<Fn>();
       render(<Picker action={action} />);

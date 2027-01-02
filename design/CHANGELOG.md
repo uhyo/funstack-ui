@@ -29388,3 +29388,8 @@ Changed: `components/date-picker.md` 5, 6; `components/date-field.md` 9; `compon
 - **Breaking, types only**: `DateFieldRootProps` and `DatePickerRootProps` are unions; `DateFieldRootSingleProps` and `DatePickerRootSingleProps` are what they
   were.
 - **Not verified**: a screen reader, a real touch device, Safari itself.
+
+## 2027-01-02: a pick dismisses the server error of a DatePicker (#356)
+
+Changed: `components/date-picker.md` 2.2. Found while the range was wired to the Field. In 0.1.0-beta.31 the error about the old day stayed after a pick: the
+calendar writes the input by script, which makes no `input` event, and nothing told the Field that the user had edited.
