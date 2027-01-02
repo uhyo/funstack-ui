@@ -39,7 +39,10 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { DateFieldContext } from "./date-field-context.js";
 import type { DateFieldContextValue, DateInputBinding } from "./date-field-context.js";
 import { limitValue, useDateFieldContextValue } from "./use-date-field-context-value.js";
-import { useDateSettings } from "./use-date-settings.js";
+import { useDateRangeRoot } from "./use-date-range-root.js";
+import type { DateFieldRootRangeProps } from "./use-date-range-root.js";
+import { NAMESPACES, useDateSettings } from "./use-date-settings.js";
+import type { DateComponent } from "./use-date-settings.js";
 import { useDateDraft } from "./use-date-draft.js";
 
 /** Details passed as the second argument of `DateField.Root`'s `valueChangeAction`. */
@@ -90,37 +93,11 @@ export type DateFieldFormatState = DateFieldState;
 /** State of `DateField.Value`. */
 export type DateFieldValueState = DateFieldState;
 
-/**
- * Props of `DateField.Root`.
- *
- * @see https://ui.funstack.work/components/date-field
- */
-export interface DateFieldRootProps extends Omit<
+/** What both modes of `DateField.Root` have. */
+export interface DateFieldRootCommonProps extends Omit<
   ComponentPropsWithRef<"div">,
   "defaultValue" | "className" | "style" | "children"
 > {
-  /** Controlled day: a `Temporal.PlainDate` or its ISO string. `null`: none. */
-  value?: DateLike | null;
-  /**
-   * Initial day in uncontrolled mode; also the form-reset target (the latest value).
-   *
-   * @defaultValue `null`
-   */
-  defaultValue?: DateLike | null;
-  /**
-   * Runs inside the Root's transition when the user has typed another day and leaves the input or
-   * presses Enter, and for a form reset. `next` is `null` for an emptied input. Never called for a
-   * text that is not a date, nor for an invalid day (`min`, `max`, `required`, a Field's
-   * `validate`): both stay in the field, unsaved. A rejection keeps the text as an unsaved draft
-   * (Enter tries again) and is reported to the nearest `ActionErrorProvider`.
-   * `details.keepDraft(message?)` keeps it the same way and reports nothing; inside a Field the
-   * message is its error. `details.reject()` shows the saved day again. A Server Function receives a
-   * string: wrap it, `(date) => save(date?.toString() ?? null)`.
-   */
-  valueChangeAction?: ChangeAction<
-    Temporal.PlainDate | null,
-    DateFieldValueChangeDetails & DraftKeepable
-  >;
   /**
    * The first valid day (native `min` on the hidden input). The user can type a year before 1000 only
    * when this is in such a year.
@@ -148,19 +125,6 @@ export interface DateFieldRootProps extends Omit<
    * @defaultValue `{ year: "numeric", month: "2-digit", day: "2-digit" }`
    */
   format?: Intl.DateTimeFormatOptions;
-  /**
-   * What is announced (`ariaNotify()`) after a typed day (in a DatePicker also a picked one) was requested. Return `null` to announce
-   * nothing.
-   *
-   * @defaultValue the day in words (`{ dateStyle: "full" }`)
-   */
-  announce?: (date: Temporal.PlainDate, state: DateFieldState) => string | null;
-  /**
-   * Form participation: the day's ISO string is posted under it, `""` without a day.
-   *
-   * @defaultValue the Field's `name` inside a `Field.Root`
-   */
-  name?: string;
   /** The `form` attribute of the hidden input. */
   form?: string;
   /**
@@ -182,6 +146,56 @@ export interface DateFieldRootProps extends Omit<
    * @defaultValue `false`
    */
   readOnly?: boolean;
+}
+
+/**
+ * Props of `DateField.Root` for one day (the default).
+ *
+ * @see https://ui.funstack.work/components/date-field
+ */
+export interface DateFieldRootSingleProps extends DateFieldRootCommonProps {
+  /**
+   * One day (the default). `"range"`: two inputs, for the first and the last day of a range (see
+   * `DateFieldRootRangeProps`). Fixed at mount.
+   *
+   * @defaultValue `"single"`
+   */
+  selectionMode?: "single";
+  /** Controlled day: a `Temporal.PlainDate` or its ISO string. `null`: none. */
+  value?: DateLike | null;
+  /**
+   * Initial day in uncontrolled mode; also the form-reset target (the latest value).
+   *
+   * @defaultValue `null`
+   */
+  defaultValue?: DateLike | null;
+  /**
+   * Runs inside the Root's transition when the user has typed another day and leaves the input or
+   * presses Enter, and for a form reset. `next` is `null` for an emptied input. Never called for a
+   * text that is not a date, nor for an invalid day (`min`, `max`, `required`, a Field's
+   * `validate`): both stay in the field, unsaved. A rejection keeps the text as an unsaved draft
+   * (Enter tries again) and is reported to the nearest `ActionErrorProvider`.
+   * `details.keepDraft(message?)` keeps it the same way and reports nothing; inside a Field the
+   * message is its error. `details.reject()` shows the saved day again. A Server Function receives a
+   * string: wrap it, `(date) => save(date?.toString() ?? null)`.
+   */
+  valueChangeAction?: ChangeAction<
+    Temporal.PlainDate | null,
+    DateFieldValueChangeDetails & DraftKeepable
+  >;
+  /**
+   * What is announced (`ariaNotify()`) after a typed day (in a DatePicker also a picked one) was requested. Return `null` to announce
+   * nothing.
+   *
+   * @defaultValue the day in words (`{ dateStyle: "full" }`)
+   */
+  announce?: (date: Temporal.PlainDate, state: DateFieldState) => string | null;
+  /**
+   * Form participation: the day's ISO string is posted under it, `""` without a day.
+   *
+   * @defaultValue the Field's `name` inside a `Field.Root`
+   */
+  name?: string;
   /** Class name, or a function of the part's state that returns one. */
   className?: StateValue<string | undefined, DateFieldState>;
   /** Inline style, or a function of the part's state that returns one. */
@@ -191,6 +205,13 @@ export interface DateFieldRootProps extends Omit<
   /** Replace the default `<div>` (element form) or take over rendering (function form). */
   render?: RenderProp<ComponentPropsWithRef<"div">, DateFieldState>;
 }
+
+/**
+ * Props of `DateField.Root`, discriminated on `selectionMode`.
+ *
+ * @see https://ui.funstack.work/components/date-field
+ */
+export type DateFieldRootProps = DateFieldRootSingleProps | DateFieldRootRangeProps;
 
 /** A single day's Label names its input with `for`. */
 const noLabel = () => () => {};
@@ -212,8 +233,20 @@ function parseValue(value: DateLike | null | undefined, name: string): string | 
  *
  * @see https://ui.funstack.work/components/date-field
  */
-export function DateFieldRoot(props: DateFieldRootProps) {
+export function DateFieldRoot(props: DateFieldRootRangeProps): ReactNode;
+export function DateFieldRoot(props: DateFieldRootSingleProps): ReactNode;
+export function DateFieldRoot(props: DateFieldRootProps): ReactNode;
+export function DateFieldRoot(props: DateFieldRootProps): ReactNode {
+  return props.selectionMode === "range" ? <RangeRoot {...props} /> : <SingleRoot {...props} />;
+}
+
+function SingleRoot(props: DateFieldRootSingleProps) {
   const { context, element } = useDateFieldRoot(props, "DateField");
+  return <DateFieldContext value={context}>{element}</DateFieldContext>;
+}
+
+function RangeRoot(props: DateFieldRootRangeProps) {
+  const { context, element } = useDateRangeRoot(props, "DateField");
   return <DateFieldContext value={context}>{element}</DateFieldContext>;
 }
 
@@ -236,14 +269,13 @@ export interface DateFieldRootHook {
   readonly pick: (date: string, event: Event, close: () => void) => void;
 }
 
-export const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
-
-/** `DateField.Root` and `DatePicker.Root`. `component` is the name in messages and in the event log. */
+/** `DateField.Root` and `DatePicker.Root` for one day. `component` is the name in messages and in the event log. */
 export function useDateFieldRoot(
-  props: DateFieldRootProps,
-  component: keyof typeof NAMESPACES,
+  props: DateFieldRootSingleProps,
+  component: DateComponent,
 ): DateFieldRootHook {
   const {
+    selectionMode: _mode,
     value: valueProp,
     defaultValue: defaultValueProp,
     valueChangeAction,
@@ -280,6 +312,7 @@ export function useDateFieldRoot(
   });
   const fieldInvalid = field === null ? undefined : field.state.invalid;
   const showCommitError = field?.showCommitError;
+  const reportRefusal = field?.reportRefusal;
   const id = useId();
   const inputId = field?.ids.control ?? `${id}-input`;
 
@@ -320,6 +353,8 @@ export function useDateFieldRoot(
     disabled,
     readOnly,
     formatText: settings.formatText,
+    reportRefusal,
+    inField: field !== null,
   });
   const { text, textValue, unsaved, kept, reverts } = draft;
   const {

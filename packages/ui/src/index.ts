@@ -384,6 +384,10 @@ export { Calendar } from "./calendar/index.js";
 export { DatePicker } from "./date-picker/index.js";
 export type {
   DatePickerRootProps,
+  DatePickerRootSingleProps,
+  DatePickerRootRangeProps,
+  DatePickerRootRangeState,
+  DatePickerRangeValueChangeDetails,
   DatePickerState,
   DatePickerRootState,
   DatePickerValueChangeDetails,
@@ -408,6 +412,10 @@ export type {
 export { DateField } from "./date-field/index.js";
 export type {
   DateFieldRootProps,
+  DateFieldRootSingleProps,
+  DateFieldRootRangeProps,
+  DateFieldRootRangeState,
+  DateFieldRangeValueChangeDetails,
   DateFieldState,
   DateFieldRootState,
   DateFieldValueChangeDetails,

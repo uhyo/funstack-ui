@@ -27,6 +27,7 @@ export const DateField = {
 
 export type {
   DateFieldRootProps,
+  DateFieldRootSingleProps,
   DateFieldState,
   DateFieldRootState,
   DateFieldLabelState,
@@ -35,6 +36,11 @@ export type {
   DateFieldValueState,
   DateFieldValueChangeDetails,
 } from "./date-field-root.js";
+export type {
+  DateFieldRootRangeProps,
+  DateFieldRootRangeState,
+  DateFieldRangeValueChangeDetails,
+} from "./use-date-range-root.js";
 export type { DateFieldLabelProps } from "./date-field-label.js";
 export type { DateFieldInputProps } from "./date-field-input.js";
 export type { DateFieldFormatProps } from "./date-field-format.js";

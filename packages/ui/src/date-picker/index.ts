@@ -33,6 +33,10 @@ export const DatePicker = {
 
 export type {
   DatePickerRootProps,
+  DatePickerRootSingleProps,
+  DatePickerRootRangeProps,
+  DatePickerRootRangeState,
+  DatePickerRangeValueChangeDetails,
   DatePickerRootState,
   DatePickerState,
   DatePickerValueChangeDetails,

@@ -22,8 +22,12 @@ export interface DateSettingsProps {
   readonly format?: Intl.DateTimeFormatOptions | undefined;
 }
 
+/** The namespaces of the transition types. */
+export const NAMESPACES = { DateField: "date-field", DatePicker: "date-picker" } as const;
+export type DateComponent = keyof typeof NAMESPACES;
+
 /** What the inputs of one Root share: the limits, and how a day is written. `component`: its name in messages. */
-export function useDateSettings(props: DateSettingsProps, component: string) {
+export function useDateSettings(props: DateSettingsProps, component: DateComponent) {
   const {
     min: minProp,
     max: maxProp,

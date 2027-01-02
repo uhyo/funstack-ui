@@ -62,7 +62,8 @@ export function syncValidity(
   own: string,
   written: RefObject<string>,
 ): void {
-  if (written.current !== own) {
+  // Also when a Field cleared it: in a range it writes into the input that is at fault.
+  if (written.current !== own || (own !== "" && hidden.validationMessage !== own)) {
     written.current = own;
     hidden.setCustomValidity(own);
   }

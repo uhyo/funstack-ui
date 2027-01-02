@@ -30,7 +30,11 @@ import { Form } from "../form/index.js";
 import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import { Tabs } from "../tabs/index.js";
 import { DateField } from "./index.js";
-import type { DateFieldRootProps, DateFieldState, DateFieldValueChangeDetails } from "./index.js";
+import type {
+  DateFieldRootSingleProps,
+  DateFieldState,
+  DateFieldValueChangeDetails,
+} from "./index.js";
 
 type Details = DateFieldValueChangeDetails & Rejectable & DraftKeepable;
 type Fn = (next: string | null, details: Details) => unknown;
@@ -80,7 +84,10 @@ function expectSaved(text: string, postedDay: string): void {
   expect(hidden().value).toBe(postedDay);
 }
 
-type HarnessProps = Omit<DateFieldRootProps, "value" | "defaultValue" | "valueChangeAction"> & {
+type HarnessProps = Omit<
+  DateFieldRootSingleProps,
+  "value" | "defaultValue" | "valueChangeAction"
+> & {
   mode?: ControlMode;
   initial?: string | null;
   action?: Fn;
@@ -840,9 +847,9 @@ describe.runIf(hasTemporal)("DateField", () => {
       errors,
       onSubmit,
       ...props
-    }: Omit<DateFieldRootProps, "valueChangeAction"> & {
+    }: Omit<DateFieldRootSingleProps, "valueChangeAction"> & {
       validate?: (value: string) => string | null;
-      action?: DateFieldRootProps["valueChangeAction"];
+      action?: DateFieldRootSingleProps["valueChangeAction"];
       errors?: Record<string, string>;
       onSubmit?: (data: FormData) => void;
     }) {

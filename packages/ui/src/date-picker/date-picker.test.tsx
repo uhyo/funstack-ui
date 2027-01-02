@@ -28,7 +28,7 @@ import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import { DatePicker } from "./index.js";
 import type {
   DatePickerOpenChangeDetails,
-  DatePickerRootProps,
+  DatePickerRootSingleProps,
   DatePickerValueChangeDetails,
 } from "./index.js";
 
@@ -51,7 +51,7 @@ function Picker({
   calendar,
   keepMounted,
   ...props
-}: Omit<DatePickerRootProps, "valueChangeAction" | "children"> & {
+}: Omit<DatePickerRootSingleProps, "valueChangeAction" | "children"> & {
   action?: Fn;
   children?: ReactNode;
   calendar?: Parameters<typeof DatePicker.Calendar>[0];

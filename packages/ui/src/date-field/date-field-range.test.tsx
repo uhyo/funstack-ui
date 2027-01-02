@@ -1,0 +1,442 @@
+// A range in a DateField (design/components/date-picker.md 5): two inputs, one draft, one request. What each
+// input does by itself is in date-field.test.tsx; the calendar is in date-picker-range.test.tsx.
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import {
+  deferred,
+  errorProbe,
+  ErrorWatch,
+  flushMicrotasks,
+  silenceErrors,
+} from "../__tests__/helpers.js";
+import { hasTemporal } from "../__tests__/temporal.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
+import type { DateRange, DateRangeLike } from "../internal/date/date-like.js";
+import type { DraftKeepable, Rejectable } from "../internal/types.js";
+import { DateField } from "./index.js";
+import type { DateFieldRangeValueChangeDetails, DateFieldRootRangeProps } from "./index.js";
+
+type Details = DateFieldRangeValueChangeDetails & Rejectable & DraftKeepable;
+type Fn = (next: string | null, details: Details) => unknown;
+const SAVED = { start: "2027-01-10", end: "2027-01-14" };
+const text = (range: DateRange | null) => range && `${range.start}/${range.end}`;
+const asked = (fn: ReturnType<typeof vi.fn<Fn>>) => fn.mock.calls.map(([next]) => next);
+
+const start = () => screen.getByTestId<HTMLInputElement>("start");
+const end = () => screen.getByTestId<HTMLInputElement>("end");
+const root = () => screen.getByTestId("root");
+const hidden = (input: HTMLInputElement) => input.nextElementSibling as HTMLInputElement;
+const shown = () => [start().value, end().value];
+const posted = () => [hidden(start()).value, hidden(end()).value];
+const unsaved = () =>
+  [root(), start(), end()].map((element) => element.hasAttribute("data-unsaved"));
+const ALL = [true, true, true];
+const NONE = [false, false, false];
+
+interface RangeProps extends Omit<
+  DateFieldRootRangeProps,
+  "selectionMode" | "valueChangeAction" | "children"
+> {
+  readonly action?: Fn | undefined;
+  readonly children?: ReactNode;
+}
+function Range({ action, children, ...props }: RangeProps) {
+  return (
+    <DateField.Root
+      selectionMode="range"
+      data-testid="root"
+      locale="en-US"
+      today="2027-01-05"
+      startName="from"
+      endName="to"
+      valueChangeAction={(next, details) => action?.(text(next), details) as Promise<void> | void}
+      {...props}
+    >
+      {children ?? <DateField.Label data-testid="label">Stay</DateField.Label>}
+      <DateField.Input range="start" aria-label="First night" data-testid="start" />
+      <DateField.Input range="end" aria-label="Last night" data-testid="end" />
+      <button type="button" data-testid="inside">
+        Inside
+      </button>
+    </DateField.Root>
+  );
+}
+const outside = <button data-testid="outside">Outside</button>;
+
+async function go(element: HTMLElement): Promise<void> {
+  await act(async () => element.focus());
+}
+async function write(input: HTMLInputElement, value: string): Promise<void> {
+  await go(input);
+  await act(async () => void fireEvent.input(input, { target: { value } }));
+}
+async function key(element: HTMLElement, name: string): Promise<boolean> {
+  let goesOn = true;
+  await act(async () => {
+    goesOn = fireEvent.keyDown(element, { key: name });
+  });
+  return goesOn;
+}
+
+describe.runIf(hasTemporal)("DateField, a range", () => {
+  it("two inputs with their hidden ones, in a group that the Label names", () => {
+    const html = renderToString(<Range defaultValue={SAVED} />);
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.append(host);
+    expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+    expect(posted()).toEqual(["2027-01-10", "2027-01-14"]);
+    expect([hidden(start()).name, hidden(end()).name]).toEqual(["from", "to"]);
+    expect(root()).toHaveAttribute("role", "group");
+    expect(root()).toHaveAccessibleName("Stay");
+    expect(screen.getByTestId("label")).not.toHaveAttribute("for");
+    expect(start()).toHaveAccessibleName("First night");
+    expect(start().id).not.toBe(end().id);
+    expect(hidden(end()).min).toBe("2027-01-10");
+    expect(hidden(start()).min).toBe("");
+    for (const prop of ["selectionmode", "startname", "endname"]) {
+      expect(root()).not.toHaveAttribute(prop);
+    }
+    host.remove();
+  });
+
+  describe("the request", () => {
+    it("is for both days: at a commit of either input", async () => {
+      const action = vi.fn<Fn>();
+      render(<Range defaultValue={SAVED} action={action} />);
+      await write(start(), "1/12/2027");
+      expect(action).not.toHaveBeenCalled();
+      await go(end());
+      expect(asked(action)).toEqual(["2027-01-12/2027-01-14"]);
+      await write(end(), "1/20/2027");
+      await key(end(), "Enter");
+      expect(asked(action)).toEqual(["2027-01-12/2027-01-14", "2027-01-12/2027-01-20"]);
+      expect(text(action.mock.calls[1]![1].previous)).toBe("2027-01-12/2027-01-14");
+      expect(action.mock.calls[1]![1].reason).toBe("activate");
+      expect(shown()).toEqual(["01/12/2027", "01/20/2027"]);
+      expect(unsaved()).toEqual(NONE);
+    });
+
+    it("both empty: `null`; the saved range typed again: none", async () => {
+      const action = vi.fn<Fn>();
+      render(<Range defaultValue={SAVED} action={action} />);
+      await write(start(), "1/10/27");
+      await go(end());
+      expect(shown()[0]).toBe("01/10/2027");
+      expect(action).not.toHaveBeenCalled();
+      await write(start(), "");
+      await write(end(), "");
+      await go(document.body.appendChild(document.createElement("button")));
+      expect(asked(action)).toEqual([null]);
+      expect(posted()).toEqual(["", ""]);
+    });
+
+    it("is pending and optimistic, for both inputs", async () => {
+      const save = deferred();
+      render(<Range defaultValue={SAVED} action={() => save.promise} />);
+      await write(end(), "1/20/2027");
+      await key(end(), "Enter");
+      for (const element of [root(), start(), end()]) {
+        expect(element).toHaveAttribute("data-pending");
+      }
+      expect(shown()).toEqual(["01/10/2027", "01/20/2027"]);
+      await act(async () => save.resolve());
+      expect(root()).not.toHaveAttribute("data-pending");
+    });
+
+    it("controlled: a parent that does not adopt the range gets the old one back", async () => {
+      const seen = vi.fn<Fn>();
+      function Parent({ adopts }: { readonly adopts: boolean }) {
+        const [value, setValue] = useState<DateRangeLike | null>(SAVED);
+        return (
+          <DateField.Root
+            selectionMode="range"
+            locale="en-US"
+            value={value}
+            valueChangeAction={(next, details) => {
+              seen(text(next), details);
+              if (adopts) setValue(next);
+            }}
+          >
+            <DateField.Input range="start" aria-label="From" data-testid="start" />
+            <DateField.Input range="end" aria-label="To" data-testid="end" />
+          </DateField.Root>
+        );
+      }
+      const view = render(<Parent adopts={false} />);
+      await write(start(), "1/12/2027");
+      await key(start(), "Enter");
+      expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+      view.rerender(<Parent adopts />);
+      await write(start(), "1/12/2027");
+      await key(start(), "Enter");
+      expect(shown()).toEqual(["01/12/2027", "01/14/2027"]);
+      expect(asked(seen)).toHaveLength(2);
+    });
+  });
+
+  describe("a failure", () => {
+    it("keeps both texts, and Enter in either input tries again", async () => {
+      silenceErrors();
+      let fails = true;
+      const action = vi.fn<Fn>(async () => {
+        if (fails) throw new Error("no");
+      });
+      const probe = errorProbe();
+      render(
+        <ErrorWatch probe={probe}>
+          <Range defaultValue={SAVED} action={action} />
+        </ErrorWatch>,
+      );
+      await write(start(), "1/12/2027");
+      await write(end(), "1/20/2027");
+      await key(end(), "Enter");
+      await flushMicrotasks();
+      expect(shown()).toEqual(["01/12/2027", "01/20/2027"]);
+      expect(unsaved()).toEqual(ALL);
+      const calls = action.mock.calls.length;
+      await go(start());
+      await go(end());
+      expect(action).toHaveBeenCalledTimes(calls);
+      fails = false;
+      await key(end(), "Enter");
+      expect(action.mock.lastCall![0]).toBe("2027-01-12/2027-01-20");
+      expect(unsaved()).toEqual(NONE);
+    });
+
+    it("`details.reject()` shows the saved range", async () => {
+      render(<Range defaultValue={SAVED} action={(_next, details) => details.reject()} />);
+      await write(start(), "1/12/2027");
+      await key(start(), "Enter");
+      expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+      expect(unsaved()).toEqual(NONE);
+    });
+  });
+
+  describe("one date alone", () => {
+    it("is an unsaved draft: nothing is requested, and the other input is required", async () => {
+      const action = vi.fn<Fn>();
+      render(
+        <form data-testid="form">
+          <Range action={action} />
+        </form>,
+      );
+      await write(start(), "1/20/2027");
+      expect(hidden(end()).required).toBe(true);
+      expect(hidden(start()).required).toBe(false);
+      await go(end());
+      expect(action).not.toHaveBeenCalled();
+      expect(shown()).toEqual(["01/20/2027", ""]);
+      expect(unsaved()).toEqual(ALL);
+      expect(end().validity.valid).toBe(false);
+      expect(start().validity.valid).toBe(true);
+      expect(screen.getByTestId<HTMLFormElement>("form").checkValidity()).toBe(false);
+      await write(end(), "1/22/2027");
+      await key(end(), "Enter");
+      expect(asked(action)).toEqual(["2027-01-20/2027-01-22"]);
+      expect([start(), end()].map((input) => input.validity.valid)).toEqual([true, true]);
+    });
+
+    it("the end alone requires the start", async () => {
+      render(<Range />);
+      await write(end(), "1/20/2027");
+      await go(document.body);
+      expect([start(), end()].map((input) => input.validity.valid)).toEqual([false, true]);
+    });
+
+    it("Escape in either input shows the saved range again", async () => {
+      const action = vi.fn<Fn>();
+      render(<Range defaultValue={SAVED} action={action} />);
+      await write(end(), "");
+      await write(start(), "1/20/2027");
+      expect(await key(start(), "Escape")).toBe(false);
+      expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+      expect(unsaved()).toEqual(NONE);
+      expect(posted()).toEqual(["2027-01-10", "2027-01-14"]);
+      expect([start(), end()].map((input) => input.validity.valid)).toEqual([true, true]);
+      expect(hidden(end()).min).toBe("2027-01-10");
+      // Nothing to take back: the key is free for a dialog around it.
+      expect(await key(start(), "Escape")).toBe(true);
+      expect(action).not.toHaveBeenCalled();
+    });
+  });
+
+  it("an end before the start is the platform's `rangeUnderflow` on the end, and is not swapped", async () => {
+    const action = vi.fn<Fn>();
+    render(<Range defaultValue={SAVED} action={action} />);
+    await write(start(), "1/20/2027");
+    await go(end());
+    expect(action).not.toHaveBeenCalled();
+    expect(hidden(end()).validity.rangeUnderflow).toBe(true);
+    expect(shown()).toEqual(["1/20/2027", "01/14/2027"]);
+    expect(unsaved()).toEqual(ALL);
+    await write(end(), "1/22/2027");
+    await key(end(), "Enter");
+    expect(asked(action)).toEqual(["2027-01-20/2027-01-22"]);
+  });
+
+  it("`min` of the Root when it is later than the start, and `max`", async () => {
+    const action = vi.fn<Fn>();
+    render(<Range min="2027-01-05" max="2027-01-31" action={action} />);
+    expect([hidden(start()).min, hidden(end()).min]).toEqual(["2027-01-05", "2027-01-05"]);
+    await write(start(), "1/20/2027");
+    expect(hidden(end()).min).toBe("2027-01-20");
+    await write(end(), "2/2/2027");
+    await key(end(), "Enter");
+    expect(hidden(end()).validity.rangeOverflow).toBe(true);
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("a text that is not a date stays, and blocks", async () => {
+    const action = vi.fn<Fn>();
+    render(<Range defaultValue={SAVED} action={action} />);
+    await write(end(), "soon");
+    await go(start());
+    expect(shown()).toEqual(["01/10/2027", "soon"]);
+    expect(end().validationMessage).not.toBe("");
+    expect(start().validationMessage).toBe("");
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  describe("forms", () => {
+    it("a submission commits the pair, and posts what it shows", async () => {
+      const action = vi.fn<Fn>();
+      const sent: string[][] = [];
+      render(
+        <form
+          data-testid="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            sent.push([...data.values()].map(String));
+          }}
+        >
+          <Range action={action} />
+        </form>,
+      );
+      await write(start(), "1/20/2027");
+      await write(end(), "1/22/2027");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+      expect(sent).toEqual([["2027-01-20", "2027-01-22"]]);
+      expect(asked(action)).toEqual(["2027-01-20/2027-01-22"]);
+      // The text under the caret is as typed until the user leaves.
+      expect(shown()).toEqual(["01/20/2027", "1/22/2027"]);
+      await go(document.body.appendChild(document.createElement("button")));
+      expect(shown()).toEqual(["01/20/2027", "01/22/2027"]);
+      expect(action).toHaveBeenCalledTimes(1);
+    });
+
+    it("a reset goes back to the default, also from one date alone", async () => {
+      const action = vi.fn<Fn>();
+      render(
+        <form data-testid="form">
+          <Range defaultValue={SAVED} action={action} />
+        </form>,
+      );
+      await write(start(), "1/12/2027");
+      await key(start(), "Enter");
+      await write(end(), "");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
+      expect(shown()).toEqual(["01/10/2027", "01/14/2027"]);
+      expect(posted()).toEqual(["2027-01-10", "2027-01-14"]);
+      expect(unsaved()).toEqual(NONE);
+      expect(asked(action)).toEqual(["2027-01-12/2027-01-14", "2027-01-10/2027-01-14"]);
+    });
+
+    it("`disabled`, `readOnly` and `required` are both inputs'", () => {
+      const view = render(<Range required disabled />);
+      expect([start(), end()].map((input) => input.disabled)).toEqual([true, true]);
+      expect([start(), end()].map((input) => hidden(input).required)).toEqual([true, true]);
+      view.rerender(<Range readOnly />);
+      expect([start(), end()].map((input) => input.readOnly)).toEqual([true, true]);
+    });
+  });
+
+  describe("in a Field", () => {
+    const Stay = ({ errors, ...props }: RangeProps & { errors?: Record<string, string> }) => (
+      <>
+        <Form.Root data-testid="form" {...(errors && { errors })}>
+          <Field.Root name="from" data-testid="field">
+            <Field.Label>Stay</Field.Label>
+            <Range {...props}>{""}</Range>
+            <Field.Error data-testid="error" />
+          </Field.Root>
+        </Form.Root>
+        {outside}
+      </>
+    );
+    const invalid = () => [start(), end()].map((input) => input.getAttribute("aria-invalid"));
+
+    it("the Label names the group, and no error shows while the focus is in the Root", async () => {
+      render(<Stay />);
+      expect(root()).toHaveAccessibleName("Stay");
+      await write(start(), "1/20/2027");
+      await go(end());
+      expect(screen.queryByTestId("error")).toBeNull();
+      await go(screen.getByTestId("inside"));
+      expect(screen.queryByTestId("error")).toBeNull();
+      await go(screen.getByTestId("outside"));
+      const error = screen.getByTestId("error");
+      expect(error).not.toBeEmptyDOMElement();
+      expect(invalid()).toEqual(["false", "true"]);
+      expect(end()).toHaveAccessibleDescription(error.textContent!);
+      expect(root()).toHaveAttribute("data-invalid");
+      await write(end(), "1/22/2027");
+      await go(screen.getByTestId("outside"));
+      expect(screen.queryByTestId("error")).toBeNull();
+      expect(invalid()).toEqual(["false", "false"]);
+    });
+
+    it("a refused submission focuses the input at fault", async () => {
+      render(<Stay />);
+      await write(start(), "1/20/2027");
+      await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+      expect(document.activeElement).toBe(end());
+      expect(screen.getByTestId("error")).not.toBeEmptyDOMElement();
+    });
+
+    it("`details.keepDraft(message)` is the Field's error, until an edit of either input", async () => {
+      const action = vi.fn<Fn>((_next, details) => details.keepDraft("Fully booked"));
+      render(<Stay defaultValue={SAVED} action={action} />);
+      await write(end(), "1/20/2027");
+      await key(end(), "Enter");
+      await flushMicrotasks();
+      expect(screen.getByTestId("error")).toHaveTextContent("Fully booked");
+      expect(unsaved()).toEqual(ALL);
+      await write(start(), "1/11/2027");
+      expect(screen.queryByTestId("error")).toBeNull();
+    });
+  });
+
+  it("the announcement is the range in words, or `announce`'s", async () => {
+    const said: string[] = [];
+    const listen = () =>
+      Object.assign(start(), { ariaNotify: (words: string) => said.push(words) });
+    const view = render(<Range defaultValue={SAVED} />);
+    listen();
+    await write(end(), "1/20/2027");
+    await key(end(), "Enter");
+    expect(said.map((words) => words.replace(/\s+/g, " "))).toEqual([
+      "Sunday, January 10 – Wednesday, January 20, 2027",
+    ]);
+    view.rerender(<Range defaultValue={SAVED} announce={(range) => text(range)} />);
+    await write(end(), "1/21/2027");
+    await key(end(), "Enter");
+    expect(said[1]).toBe("2027-01-10/2027-01-21");
+  });
+
+  it("`DateField.Value` shows one end", () => {
+    render(
+      <Range defaultValue={SAVED}>
+        <DateField.Value data-testid="from" />
+        <DateField.Value range="end" data-testid="to" />
+      </Range>,
+    );
+    expect(screen.getByTestId("from")).toHaveTextContent("Sunday, January 10, 2027");
+    expect(screen.getByTestId("to")).toHaveTextContent("Thursday, January 14, 2027");
+  });
+});

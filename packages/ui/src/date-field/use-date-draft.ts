@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { systemToday } from "../internal/date/calendar-date.js";
 import { dateInputValue } from "../internal/date/date-input-value.js";
@@ -13,7 +13,6 @@ import {
   syncValidity,
 } from "../internal/form/draft-input.js";
 import type { Typing } from "../internal/form/draft-input.js";
-import { FieldContext } from "../internal/form/field-context.js";
 import { isAttempt } from "../internal/form/submission-attempt.js";
 import { syncValueTracker } from "../internal/form/sync-value-tracker.js";
 import type { ChangeReason } from "../internal/types.js";
@@ -54,6 +53,9 @@ export interface DateDraftOptions {
   readonly max: string | null;
   readonly disabled: boolean;
   readonly readOnly: boolean;
+  /** Hands the Field the message of a refusal. Not for one input of a range, where the pair does it. */
+  readonly reportRefusal: ((message: string | undefined) => void) | undefined;
+  readonly inField: boolean;
   /** The text of the mounted `DateField.Format`, which the message of a text that is no date names. */
   readonly formatText: RefObject<string | null>;
 }
@@ -63,10 +65,8 @@ export interface DateDraftOptions {
  * and what a commit left in the field. It requests nothing: its owner commits (one day, or a range of two inputs).
  */
 export function useDateDraft(options: DateDraftOptions) {
-  const field = use(FieldContext);
-  const reportRefusal = field?.reportRefusal;
-  const inField = field !== null;
   const { shown: shownDay, textOf: format, formatText, disabled, readOnly } = options;
+  const { reportRefusal, inField } = options;
   const latest = useLatest(options);
   const { visibleRef } = options;
   const hiddenRef = useRef<HTMLInputElement | null>(null);
