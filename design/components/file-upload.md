@@ -240,9 +240,12 @@ previews. Each has one behaviour, below.
   `DropZone` is mounted, the library cancels a drop of files that nothing else on the page took (another handler that
   called `preventDefault()`, a native file input), and the pointer shows that a drop does nothing there.
 - **A drag that began on this page is ignored**: a picture of the page dragged by accident carries a file (the Image
-  part's too), and its drop would add a copy.
+  part's too), and its drop would add a copy. A `dragstart` that a listener cancelled began none. A source that left
+  the page fires no `dragend`, so the next movement of the pointer ends that drag.
+- **The focus decides for a paste** whose event is not in a zone: Firefox fires `paste` where the caret is, which is
+  the `<body>` while a button or the Trigger's input has the focus.
 - `disabled` and `readOnly`: nothing is added by any way. The zone takes no drop and has no `data-dragging`; a miss
-  is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing.
+  is still cancelled. A folder that is still being read at a reset, an unmount or `disabled` adds nothing. A submit in that time waits for the read (section 7).
 - **The app can veto.** The library listens on the window, after the app: a drop or a paste whose event the app's own
   `onDrop` or `onPaste` on the `DropZone` cancelled (`preventDefault()`) is not taken.
 
@@ -347,15 +350,23 @@ list until the user removes them or the form is reset.
   constraint (`ownMessage`, `field-form.md` 7.1): `"Remove the files that were not uploaded, or try again."`, a
   fallback that a Field replaces through `Field.Error`. Outside a Field the library writes it into the input's custom
   validity itself, as Combobox does.
-- **A submit while uploads run.** In a `Form.Root` the press is held, and the full rule is `field-form.md` 3.6.2. In
-  short: the Form is `pending` from the press, and the hold holds nothing in React. When no upload runs any more, and
+- **A submit while files are not ready.** Files are not ready while an upload waits or runs, and while a dropped
+  folder is still being read (with or without `uploadAction`: what the folder holds is not known yet). In a
+  `Form.Root` the press is held, and the full rule is `field-form.md` 3.6.2. In
+  short: the Form is `pending` from the press, and the hold holds nothing in React. When the files are ready, and
   the user is not typing in a field, the Form makes an ordinary submission from the form as it is then: validation
   and `FormData` are those of that moment. So a file added or replaced meanwhile is waited for and sent, a file
   removed is not sent, and a `required` field left empty that way refuses the submission. If an upload failed,
   nothing is sent: the error shows and focus moves to the Trigger's input. A second press sends nothing more. A reset
   drops the press; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing
-  can be held: the submit is refused with `"Wait until the files are uploaded."`. That message is a constraint only while
-  an upload runs, inside a Field or not: it is gone when the last one has ended, and the next submit is not blocked by it.
+  can be held: the submit is refused with `"Wait until the files are ready."`. That message is a constraint only while
+  files are not ready, inside a Field or not: it is gone when the last upload or read has ended, and the next submit
+  is not blocked by it.
+- **A submit before React has rendered the newest files or results** (an upload has just ended, a folder has just been
+  read) renders them first, in the `submit` event before the form's own listeners (a plain `flushSync`, conventions
+  5.5), so the form's data has them. If that shows a message that the browser had not judged (a failed upload), the
+  submit is refused as the browser would. Where React cannot render then (a submit made from an effect), the files
+  are not ready, and the rule above holds.
 - **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
   page's buttons, and a running member does not stop an upload.
 - **Reset** (a reset button, `autoReset` after a success): every item leaves and running uploads are cancelled.
@@ -378,12 +389,12 @@ list until the user removes them or the form is reset.
 - **Hidden** (an `<Activity>`, a panel of Tabs, a `keepMounted` popup): they go on. The list is there, with the
   results, when the Root is shown again. Nothing is announced meanwhile.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
-  show or submit the result.
+  show or submit the result. Also when an Activity hides the Root at the time of the unmount.
 - **Except when the form unmounts while it holds a submit** (`field-form.md` 3.6.2 rule 7): the uploads go on after the unmount,
   and the form is sent with them. An app whose dialog can close during an upload puts an `ActionErrorProvider` around the dialog. One that fails then is reported (conventions 2.4), since no list can show it.
-- Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
-  hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
-  runs no such cleanup.
+- The test is the cleanup of an insertion effect, which runs at the unmount only. A passive effect's has run at the hide
+  already, and does not run again when a hidden Root unmounts. The work is done a microtask later: an `abort` listener
+  of the app may set state, which React does not allow in that cleanup.
 - Leaving the page is not the library's: an app that warns looks for `[data-pending]`.
 
 ## 9. Previews

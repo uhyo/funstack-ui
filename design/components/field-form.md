@@ -1063,13 +1063,16 @@ that does. **The Form holds the press, not the data**: it remembers that the use
 submission when the uploads have ended, from the form as it is then. Nothing is sent that is not on the screen at the
 sending. A plain `<form>` cannot hold a press, and refuses instead.
 
-1. **The press is held.** At a `submit` event that passed the browser's validation, while an upload is `"waiting"` or
-   `"uploading"` in a FileUpload of the form that posts (it has a `name` and is not disabled), the Form cancels that
-   submit and remembers the press and its submitter. A form that is not valid at the press is refused then, as always.
+1. **The press is held.** At a `submit` event that passed the browser's validation, while the files of a FileUpload
+   of the form that posts (it has a `name` and is not disabled) are not ready, the Form cancels that
+   submit and remembers the press and its submitter. **Not ready**: an upload is `"waiting"` or `"uploading"`, or a
+   dropped folder is still being read, with or without `uploadAction` (what it holds is not known yet; a read that
+   is interrupted adds nothing and ends the wait). "An upload runs" below includes such a read. A form that is not valid at the press is refused then, as always.
    With no such upload nothing of this section applies.
    - **An upload runs until its value is in the form**: from the event that adds the file (the `change`, the drop,
      the paste) until React has committed its hidden input. So a submit made in the `change` of the pick, or right
-     when the upload ends, is held and sends the file.
+     when the upload ends, sends the file. The FileUpload renders what it has at the `submit` event, before the
+     Form looks (`file-upload.md` 7), so a result that only lacked its render does not hold the press.
    - **The Field's `validate` is not judged at the press for a FileUpload with an upload running.** Its value is not
      complete: a rule "at least two files" must not refuse while two files upload. It is judged when the submission
      is made. The native constraints are judged at the press: the input holds the chosen files, so `required` is

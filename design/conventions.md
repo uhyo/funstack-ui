@@ -3920,10 +3920,11 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
     or it goes through `flushSyncOutsideViewTransition` (`internal/flush-sync.ts`), which is a
     plain call while `document.activeViewTransition` is set. The users are the placement observer
     (`placement.md` 13.2, "Write") and the Field's deferred edit writes (`field-form.md` 2.4).
-  - The one plain `flushSync` is a closed Combobox's Enter (`combobox.md` 5.3, 15.8): the form
+  - There are two plain `flushSync`. One is a closed Combobox's Enter (`combobox.md` 5.3, 15.8): the form
     submission the key starts reads the DOM in the same task, so the committed value outranks an
     animation. It can only meet a preparing transition if one started in the frame before the
-    key.
+    key. The other is a `submit` that comes before React has rendered a FileUpload's newest files
+    or upload results (`file-upload.md` 7): the browser reads the form right after the event.
   - Any other `flushSync` needs a line here.
 - Render the boundary conditionally on `transition !== undefined` (5.1); never render
   `<ViewTransition default="none">` as a fallback, and never wrap a part that mounts in a
@@ -4837,7 +4838,7 @@ result-count announcement through `ariaNotify`). Rules:
   `announce(event, state)`, `null` for silence. The one for refused files is also the Field's error, as a refusal
   message: the one built-in string that is visible, because a refused file leaves nothing else on screen. It adds two
   **fallbacks** with no prop, as Combobox's: `"Remove the files that were not uploaded, or try again."` and
-  `"Wait until the files are uploaded."`, the messages of a form it refuses; a Field replaces them through
+  `"Wait until the files are ready."` (true for an upload that runs and for a folder that is being read), the messages of a form it refuses; a Field replaces them through
   `Field.Error` (`design/components/file-upload.md` 7, 11).
 
 ---

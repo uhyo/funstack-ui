@@ -29565,3 +29565,15 @@ Changed: `components/field-form.md` 3.6.2 rules 1, 2, 4; `components/file-upload
 
 The user agreed: a `Form.Root` with uploads running holds the press and sends what is on the screen when the uploads have ended, edits made
 during the wait included (`components/field-form.md` 3.6.2). No rule text changed with this entry.
+
+## 2027-01-03: a folder that is being read holds the press; one message for files that are not ready (#381)
+
+Changed: `components/field-form.md` 3.6.2 rule 1; `components/file-upload.md` 3, 7, 8; `conventions.md` 5.5, 11. Decided by the lead, from a
+case of dev-381: a submit while a dropped folder was being read went without its files, silently.
+
+- In a `Form.Root` a folder that is being read holds the press, with or without `uploadAction`. In a plain form the submit is refused.
+- The fallback message is `"Wait until the files are ready."` (was `"Wait until the files are uploaded."`), true for an upload and for a read.
+- Taken over from dev/381 (4e83ef10) and checked: the cancel at the unmount of a hidden Root (an insertion effect's cleanup), the paste by focus
+  in Firefox, the cancelled `dragstart`, and the second plain `flushSync` at a `submit`. The `flushSync` stays under the held press: it is what a
+  plain form has, and in a `Form.Root` it keeps a result that only lacked its render from holding the press. Where it cannot render (a submit
+  from an effect), the files are not ready and the press is held, or in a plain form refused.
