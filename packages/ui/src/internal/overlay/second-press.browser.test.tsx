@@ -132,6 +132,9 @@ function listen(): void {
   }
 }
 
+const focusIsBack = () =>
+  document.activeElement !== document.body && document.activeElement!.checkVisibility();
+
 /**
  * Runs `press` right after the pick. On a slow machine the press can come later than the 500 ms of
  * the rule, and the row says nothing: a failure in CI, skipped elsewhere.
@@ -139,6 +142,8 @@ function listen(): void {
 async function pressAgain(context: TestContext, press: () => Promise<unknown>): Promise<void> {
   const picked = last.click;
   const before = last.pointerdown;
+  // The focus returns a moment after the popup is hidden. It is not of the press.
+  await vi.waitFor(() => expect(focusIsBack()).toBe(true), { interval: 5 });
   listen();
   await press();
   const gap = last.pointerdown - picked;
