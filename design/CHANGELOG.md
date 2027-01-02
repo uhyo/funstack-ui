@@ -29474,3 +29474,17 @@ Written out for the first time with this entry:
   has no kind for a pure trigger yet.
 - **No part of a FileUpload is a member of an `ExclusiveActions`.**
 - **The docs page** shows the edit form with a TagGroup (`file-upload.md` 14).
+
+## 2027-01-02: FileUpload, points the build settled (#381)
+
+Changed: `components/file-upload.md` 3, 5, 6, 7, 11, 15. Asked by dev-381, agreed by the architect; nothing of what the user decided changes.
+
+- **The input holds copies of the files.** Chromium and WebKit fire `cancel`, not `change`, for a pick that equals the input's files by path; a copy
+  has no path. This replaces the fallback of a second input.
+- **A file whose `removeAction` runs is in no count** (items, `maxFiles`, `required`, the inputs), so an empty state is right at once.
+- **After a cancel every outcome is dropped**, not only an `AbortError`.
+- **A drag that began on the page is ignored**; a disabled zone has no `data-dragging`; the app's `preventDefault()` on a drop or paste is a veto.
+- **One reason per refused file**, in a fixed order. `announce` gets the state after the event, unlike TagGroup's `announceRemoved`; `null` for
+  `"refused"` also leaves the Field without the error.
+- **A waiting file uses the `uploadAction` of its pick.** Whether a Root has one is fixed at mount.
+- **Paste**: `text/plain` that is only the files' names does not stop it (files copied in a file manager). Not measured on macOS.
