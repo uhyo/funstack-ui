@@ -132,6 +132,9 @@ took its entry day first, so the focus was on the saved day while the typed one 
 value, without a request. If the save of the pick fails, the input shows the saved day and not the old
 text, which the user replaced by the pick.
 
+- **A form reset and a value from outside** are DateField's (conventions 3.3.1 rules 10 and 11): a reset leaves no unsaved text and
+  tells the action, also for an empty `required` field; another controlled value replaces an unsaved text the user has left. The focus in
+  the popup counts as in the field, so a half-picked range is not replaced while the popup is open.
 - **`details.keepDraft(message?)`** on a pick keeps the picked day in the input as an unsaved text, with the message as the Field's error:
   the action asked for it. A throw and a rejection do not.
 - **A picked day that a Field's `validate` refuses** is not requested. It stays in the input as an unsaved text with its

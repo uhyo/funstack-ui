@@ -150,8 +150,8 @@ settles between two ticks of a hold. Here the only dispatch is the commit, and `
 holds its value for as long as the commit is pending.
 
 A controlled `value` that changes from outside while **no draft is open** shows at once. While
-a draft is open the draft wins; the new value is visible after the next commit or revert
-(NumberField 2.2). So a title another user renamed does not replace what this user is typing,
+the user is in the field a draft wins; the new value is visible after the next commit or revert.
+A kept draft the user has left is replaced by another value (conventions 3.3.1 rule 11). So a title another user renamed does not replace what this user is typing,
 and Escape then shows the other user's title.
 
 ### 2.1 One action, and its name
@@ -318,9 +318,9 @@ What a commit does:
    input shows the same characters before and after (the draft, then the optimistic value), so
    the caret does not move.
 
-**The action is never called with invalid text**, typed or written by the browser (a form
-reset to an empty `required` field shows the empty field, unsaved, and saves nothing), so it
-needs no check and its details have no `valid`:
+**The action is never called with invalid text the user typed**, so a save needs no check for
+it. A form reset is the one call that can carry invalid text, with `details.valid` `false`
+(conventions 3.3.1 rule 10); `valid` is `true` in every other call:
 
 ```tsx
 <TextField required valueCommitAction={saveName} />
@@ -337,7 +337,9 @@ text and `state.value` is still the saved one. Then:
 - Escape shows the saved text again (4.3);
 - a later save that is refused with `details.reject()` returns to the saved text, never to the
   invalid one (section 5);
-- a form reset, or `disabled` / `readOnly` turning on, drops it as it drops any draft.
+- a form reset, or `disabled` / `readOnly` turning on, drops it as it drops any draft;
+- another controlled value, once the user is out of the field, replaces it (conventions 3.3.1
+  rule 11).
 
 Why the draft and not the value: writing the invalid text as the value made it the rollback
 target, and a rollback writes the text from script. The platform flags `tooShort` and
@@ -348,10 +350,10 @@ those two flags keep working.
 A commit of invalid text while a valid save is still in flight does not touch that save:
 nothing is dispatched for it (conventions 3.3.1).
 
-A `"platform"` commit (a form reset, text adopted at mount, 4.4) of an invalid text keeps that
-text as the draft in the same way. On a click on a reset button the library gets there before
-the engine's reset algorithm has written the text, so it writes the target into the element
-before it reads the validity.
+Text adopted at mount (4.4) that is invalid is kept as the draft in the same way. A form reset
+keeps no draft: the target is dispatched, with `details.valid` (conventions 3.3.1 rule 10). On a
+click on a reset button the library gets there before the engine's reset algorithm has written
+the text, so it writes the target into the element before it reads the validity.
 
 **The Field shows why** (conventions 3.3.1 rule 4): a blur or the commit key on invalid text
 calls the Field's `showCommitError` (field-form.md 2.2). `:user-invalid` alone would miss
@@ -481,7 +483,8 @@ for text that must not stay:
 - It works the same controlled and uncontrolled: the parent does not adopt the text, and the
   draft is the component's.
 - A form reset, and `disabled` or `readOnly` turning on, drop it; unmount drops it silently;
-  a controlled `value` changed from outside does not replace it (section 2).
+  a controlled `value` changed from outside replaces it once the user is out of the field
+  (section 2).
 - If the user is typing again when the save fails, their newer text is on screen and stays;
   it is an ordinary draft, not `data-unsaved`, and commits at their next blur or commit key.
 - `keepDraft()` and `reject()` in one action: the text is kept, with a development warning.
@@ -601,8 +604,10 @@ model" applies word for word: the text the user sees is the text the form posts)
   also works before hydration, where Enter submits it natively.
 - **`autoReset`**: a `Form.Root` that resets after a successful submission resets this field
   too, and the reset target is offered through `valueCommitAction` with `reason: "platform"`,
-  as for every control with an action. An action that saves checks `details.reason` if a reset
-  must not be saved.
+  as for every control with an action, also when the target is invalid (an empty `required`
+  field). An action that saves checks `details.reason` if a reset must not be saved, and
+  `details.valid` if only an invalid one must not: `if (!details.valid) return details.reject();`
+  shows the saved text again.
 
 Inside a `Field.Root` the component calls `useFieldControl({ labelable: true, … })` and merges
 the returned ref and attributes, which is `Field.Control`'s registration:
@@ -792,7 +797,7 @@ jsdom, the component's test file:
 | Area | Rows |
 | --- | --- |
 | Roles and ARIA | Renders one `input[type=text]` with the value; `render={<textarea />}` renders a textarea; no attribute the consumer did not pass, outside a Field. `type="search"` and `type="number"`, as a prop and on the `render` element, each warn once in development and render as given; the `search` warning names `type="text"`, `role="searchbox"` and `enterKeyHint="search"`; `tel`, `url`, `email`, `password` do not warn. |
-| Draft | Typing shows at once and dispatches nothing; `state.text` follows the draft and `state.value` does not; a controlled `value` changed from outside shows when no draft is open and does not replace an open one. |
+| Draft | Typing shows at once and dispatches nothing; `state.text` follows the draft and `state.value` does not; a controlled `value` changed from outside shows when no draft is open, does not replace a draft while the field has the focus, and replaces a kept draft the user has left. |
 | Commit (both) | Blur and Enter each dispatch once with `(next, { reason: "activate" })` and the native event; Enter is not `defaultPrevented`; a draft equal to the shown value dispatches nothing and is cleared; no draft, nothing; `disabled` / `readOnly` clear and dispatch nothing; an Enter with `isComposing`, and one with `keyCode` 229, dispatch nothing. |
 | Commit key, textarea (both) | Enter alone, with Shift and with Alt: nothing dispatched, not `defaultPrevented`. With `ctrlKey`, with `metaKey`, and with Shift or Alt held as well: one dispatch with `(next, { reason: "activate" })` and the `keydown`, `defaultPrevented`, the draft cleared. With no draft, an equal draft, `disabled` and `readOnly`: nothing dispatched, still `defaultPrevented`. With `isComposing` or `keyCode` 229: nothing, not prevented. A blur with a draft open commits; a blur after the key dispatches nothing more. Typing after it opens a new draft and a second key press commits it. An `<input>` with Ctrl+Enter: commits, not prevented (unchanged). |
 | Escape | With an edited draft: the text returns, nothing is dispatched, the event is `defaultPrevented` and marked consumed; with no draft, with an equal draft, when already prevented, and while composing: untouched. Inside a non-modal Dialog: the first Escape reverts and the dialog stays, the second closes it. |
@@ -801,7 +806,7 @@ jsdom, the component's test file:
 | Rejection (both) | Reported once; the text stays as a kept draft, `data-unsaved`, and the commit key tries again; the uncontrolled value is unchanged. Caught inside: resolves and commits (uncontrolled). A controlled parent that does not adopt: the saved text returns. A draft opened before the settle is kept in each case. |
 | Overlap, superseded rejection (both) | Two commits resolved out of order: the later text wins, `data-pending` until both settled; the older one's rejection is reported once, after and separately while the newer pends. |
 | Suspending content (both) | Content keyed on the committed value suspends: the old content stays, no fallback, `data-pending` on, the field shows the new text. |
-| Platform path (both) | Hydration with changed text, unfocused: one `"platform"` dispatch with `event === undefined`, once under StrictMode; focused: no dispatch, the text is the draft and a blur commits it. Reset through `form.reset()`, a reset button and React's reset after a form action: one dispatch with the `reset` event and the computed target; an open draft is cleared; a cancelled reset dispatches nothing; a controlled parent that refuses gets its value back in the input. |
+| Platform path (both) | Hydration with changed text, unfocused: one `"platform"` dispatch with `event === undefined`, once under StrictMode; focused: no dispatch, the text is the draft and a blur commits it. Reset through `form.reset()`, a reset button and React's reset after a form action: one dispatch with the `reset` event and the computed target, `valid: false` for an invalid one, and nothing unsaved after it; an open draft is cleared; a cancelled reset dispatches nothing; a controlled parent that refuses gets its value back in the input. |
 | Inside a Field, `keepDraft(message)` | After the settle: `Field.Error` renders the message, `aria-invalid="true"`, the error id in `aria-describedby`, `data-invalid` on the element and the Field parts, `state.invalid`; the element's `validity.valid` is unchanged and `validationMessage` is empty; the form submits. The message leaves at the first keystroke (`data-unsaved` stays), at a retry's dispatch, on Escape, on a reset and when `disabled` / `readOnly` turns on. A second refusal shows its own message; `keepDraft()` with none after one with a message shows none. With a `:user-invalid` text as well: both messages, the refusal first. Without a `Field.Error`: `data-invalid` and `aria-invalid`, no error id. Focus does not move. |
 | Inside a Field | The Field's `id`, `name`, `aria-describedby`, `aria-invalid`, `disabled` / `required`; `Field.Label`'s `for`; `data-invalid` on the element; its `data-pending` is its own and the Field parts' is the form's; an Escape revert and a rollback re-run `validate` (no event); a server error is dismissed by the first keystroke. |
 | Form | `FormData` holds the text shown, draft included; Enter in a `Form.Root` dispatches the commit and then submits with the same text; `autoReset` after a successful submission dispatches a `"platform"` commit. A textarea's Ctrl+Enter in a `Form.Root` commits and does not submit; with the form-level handler of section 7 the commit is dispatched before the submission, once each. |

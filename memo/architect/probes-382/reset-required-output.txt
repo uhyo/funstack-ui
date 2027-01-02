@@ -1,0 +1,38 @@
+ RUN  v5.1.2 /home/uhyo/repos/funstack-ui-382/packages/ui
+stderr | src/probe382/reset-required.test.tsx > TextField (valueCommitAction) required=true
+TextField: the field has no accessible name. Associate a <label for>, use Field.Label, or give it aria-label / aria-labelledby.
+stderr | src/probe382/reset-required.test.tsx > TextField (valueCommitAction) required=false
+TextField: the field has no accessible name. Associate a <label for>, use Field.Label, or give it aria-label / aria-labelledby.
+stderr | src/probe382/reset-required.test.tsx > CheckboxGroup required=true
+CheckboxGroup.Root: the group has no accessible name. Render a CheckboxGroup.Label (its <legend>) or a Field.Label, or give the Root aria-label / aria-labelledby.
+stderr | src/probe382/reset-required.test.tsx > CheckboxGroup required=false
+CheckboxGroup.Root: the group has no accessible name. Render a CheckboxGroup.Label (its <legend>) or a Field.Label, or give the Root aria-label / aria-labelledby.
+stdout | src/probe382/reset-required.test.tsx > print
+TextField (valueCommitAction) | required=true | calls at reset: none | parent: abc | DOM: "" | posts: "" | data-unsaved: 1
+TextField (valueCommitAction) | required=false | calls at reset:  platform | parent:  | DOM: "" | posts: "" | data-unsaved: 0
+NumberField (valueCommitAction) | required=true | calls at reset: none | parent: 5 | DOM: "" "" | posts: "" | data-unsaved: 2
+NumberField (valueCommitAction) | required=false | calls at reset: null platform | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+NumberField (valueChangeAction, the step channel) | required=true | calls at reset: null platform valid=false | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+NumberField (valueChangeAction, the step channel) | required=false | calls at reset: null platform valid=true | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+DateField | required=true | calls at reset: none | parent: 2027-01-10 | DOM: "" "" | posts: "" | data-unsaved: 2
+DateField | required=false | calls at reset: null platform | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+DatePicker | required=true | calls at reset: none | parent: 2027-01-10 | DOM: "" "" | posts: "" | data-unsaved: 2
+DatePicker | required=false | calls at reset: null platform | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+OTPField (onValueChange) | required=true | calls at reset:  platform | parent:  | DOM: "" | posts: "" | data-unsaved: 0
+OTPField (onValueChange) | required=false | calls at reset:  platform | parent:  | DOM: "" | posts: "" | data-unsaved: 0
+Select | required=true | calls at reset:  platform valid=false | parent:  | DOM: "" | posts: "" | data-unsaved: 0
+Select | required=false | calls at reset:  platform valid=true | parent:  | DOM: "" | posts: "" | data-unsaved: 0
+RadioGroup | required=true | calls at reset: null platform valid=false | parent: null | DOM: false false | posts: "" | data-unsaved: 0
+RadioGroup | required=false | calls at reset: null platform valid=true | parent: null | DOM: false false | posts: "" | data-unsaved: 0
+CheckboxGroup | required=true | calls at reset: [] platform valid=false | parent: [] | DOM: false false | posts: "" | data-unsaved: 0
+CheckboxGroup | required=false | calls at reset: [] platform valid=true | parent: [] | DOM: false false | posts: "" | data-unsaved: 0
+Checkbox | required=true | calls at reset: false platform valid=false | parent: false | DOM: false | posts: "" | data-unsaved: 0
+Checkbox | required=false | calls at reset: false platform valid=true | parent: false | DOM: false | posts: "" | data-unsaved: 0
+Combobox | required=true | calls at reset: null platform valid=true | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+Combobox | required=false | calls at reset: null platform valid=true | parent: null | DOM: "" "" | posts: "" | data-unsaved: 0
+MultiSelect | required=true | calls at reset: [] platform valid=false | parent: [] | DOM: "" | posts: "" | data-unsaved: 0
+MultiSelect | required=false | calls at reset: [] platform valid=true | parent: [] | DOM:  | posts: "" | data-unsaved: 0
+ Test Files  1 passed (1)
+      Tests  25 passed (25)
+   Start at  23:15:22
+   Duration  35.18s (transform 47%, environment 21%, tests 17%, setup 9%, import 6%)

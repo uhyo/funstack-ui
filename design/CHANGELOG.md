@@ -29504,3 +29504,35 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 7, 10, 13; `components/file-u
   NumberField, DateField, DatePicker and Calendar and `announceSort` of Grid already get it. **`announceRemoved` of TagGroup and of Combobox got the state
   before, and change** (breaking): `removing` now lists the removed tag and `pending` is true; a Combobox's `value` lacks the removed values. What changed
   is the first argument, so nothing is lost. FileUpload's `announce` follows the rule from the start.
+
+## 2027-01-02: proposed: a form reset leaves no draft; a kept draft a user has left follows another value (#382, #383)
+
+Changed: `conventions.md` 2.2, 2.4.1 item 11, 2.4.2 item 8, 3.3.1 (intro, rules 4, 5, 7, new rules 10 and 11), 3.5; `components/text-field.md`,
+`components/number-field.md`, `components/date-field.md`, `components/date-picker.md`; `components/field-form.md` 7.5; `testing.md`.
+From trial app 14 (`memo/product-owner/dogfood-14-booking.md`, frictions 1 and 2). **Proposed, on the branch `design/382-383`; the user has not decided.**
+
+- **#382, measured first** (`memo/architect/probes-382/reset-required-output.txt`; jsdom, a controlled mirror, `required`, reset to empty). Checkbox,
+  RadioGroup, CheckboxGroup, Select, MultiSelect, Combobox, OTPField's `onValueChange` and NumberField's change channel call the action at the reset
+  and the parent has the empty value. TextField, NumberField's commit action, DateField and DatePicker call nothing: the parent keeps the old value and
+  the empty inputs carry `data-unsaved`. Without `required` all of them call.
+- **The rule**: a reset target is the application's value, not the user's entry, so every control holds it after a reset and tells its action, with
+  `details.valid`. The commit details of TextField, NumberField, Slider, DateField and DatePicker gain `valid` (breaking for code that compares the
+  details exactly; `true` except at a reset to an invalid target).
+- **What it costs**: a commit action that saves is now called with an empty `required` value at a reset. It was already called for a reset to a valid
+  target, and the change controls have always been called for an invalid one. One line refuses it: `if (!details.valid) return details.reject();`.
+- **Not chosen**: call nothing and let the value change anyway (a controlled parent cannot follow); split by controlled and uncontrolled (an
+  uncontrolled field with an action that derives other state is stale all the same); decide by where the field is, in a `Form.Root` or not (a rule
+  nobody can see at the call site); a second action for the mirror on TextField and the dates (a new prop for one corner).
+- **#383, the rule**: a kept draft belongs to the saved value it was left on. Out of the field, another value replaces it; in the field, the draft
+  wins. The same value again, as a new object too, changes nothing.
+- **Not chosen**: "who set the value" (a Clear button and a refetch are both a new prop value; user activation is still on seconds after a click and a
+  navigation may answer later); only `null` wins (the pick in another calendar of the trial is not `null`); only an invalid draft gives way and one the
+  action refused stays (Clear would then work after one kind of refusal and not the other); the value always wins, in the field too (fresh data would
+  remove text under the caret).
+- **What it costs**: a text that could not be saved and that the user left is lost when the same field's value changes from elsewhere.
+- **Prototype** (`memo/architect/probes-382/prototype-text-field.patch`, TextField only, not for merging; checks in
+  `prototype-text-field.test.tsx`, 10 pass). It found one thing the rule needed: two saves of one field in turn, the first resolves and a controlled
+  parent adopts it, the second fails and its text is kept. The adopted value arrived after the keep and removed the draft. Hence "left on the value
+  once the commit that kept it has settled; nothing is compared while the control's own action is pending". With the patch, 35 of 809 tests of
+  `text-field` and `field` fail: those that state the old rules (a reset to an invalid text, details without `valid`, a value from outside) and
+  none else. Not prototyped: NumberField, DateField, DatePicker, Slider; a real browser.

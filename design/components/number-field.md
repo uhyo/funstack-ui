@@ -228,9 +228,10 @@ const text = draft ?? format(shown);                                     // the 
   accessibility tree agree in every phase; a rollback re-applies the committed value in the
   commit that ends the rejected action.
 - A controlled `value` that changes from outside while **no draft is open** shows at once
-  (`optimistic` follows `committed`). While a draft is open the draft wins; the new value is
+  (`optimistic` follows `committed`). While the focus is in the field a draft wins; the new value is
   visible after the next commit (which may replace it with the user's number, as the user is
-  editing). Documented on the component page; React Aria behaves the same.
+  editing). A kept draft the user has left is replaced by another value (conventions 3.3.1
+  rule 11). Documented on the component page.
 
 This is **not** the urgent lane of conventions 2.6 (an `on<State>Change: UrgentChangeHandler` prop): no consumer-facing
 action is urgent and a controlled `value` still gates committed state. The draft is the fourth
@@ -553,9 +554,10 @@ Subpath `@funstack/ui/number-field`; the root entry re-exports the namespace.
     value commits normally; a reset, `disabled` or `readOnly` drops it;
   - `valueChangeAction` never heard a typed number, so the end of its kept draft sends no
     `"dismiss"` step;
-  - a gesture of steps that ends on a number a Field's `validate` refuses, and a form reset to
-    an invalid number, are kept in the same way (conventions 3.3.1 rule 7):
-    `valueCommitAction` is not called and its details have no `valid`. `valueChangeAction`
+  - a gesture of steps that ends on a number a Field's `validate` refuses is kept in the same
+    way (conventions 3.3.1 rule 7): `valueCommitAction` is not called. A form reset to an
+    invalid number keeps nothing: `valueCommitAction` is called with `valid: false`
+    (conventions 3.3.1 rule 10). `valueChangeAction`
     heard those numbers, so the end of such a kept draft sends it one `"dismiss"` step;
   - the Root and the Input carry `data-unsaved` from that commit, through an edit of the kept
     draft, until the draft is cleared (conventions 3.3.1 rule 9). A later commit that fails
@@ -583,7 +585,7 @@ action called it and no draft is open at the settle:
   step (a key, a button, the wheel) uses the draft as its base and replaces it, as always;
   the buttons' `disabled` state follows that base.
 - **Escape** reverts it (4.2); a reset, `disabled` or `readOnly` drops it; a controlled
-  `value` changed from outside does not replace it (2.2).
+  `value` changed from outside replaces it once the focus is out of the field (2.2).
 - **The preview channel stays on the draft's number.** The refusal sends no `"dismiss"` step
   (2.4): `valueChangeAction` heard the number the text still shows. When the kept draft then
   ends without a step of its own, it hears the one `"dismiss"` step of an invalid kept

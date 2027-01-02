@@ -109,8 +109,14 @@ form keep the day as it was typed.
   unsaved draft, Enter tries again), call `details.reject()` (the text returns to the saved
   date) or `details.keepDraft(message)` (conventions 2.4.2).
 - **`disabled` or `readOnly`**: a commit only clears the draft.
-- `details` is `{ reason, event, previous }`; `reason` is `"activate"`, or `"platform"` for a
-  form reset and for text found at mount (typed before hydration).
+- `details` is `{ reason, event, previous, valid }`; `reason` is `"activate"`, or `"platform"` for a
+  form reset and for text found at mount (typed before hydration). `valid` is `false` only for a
+  form reset to a value the field would refuse (an empty `required` field): the field is then
+  empty with nothing unsaved, and a controlled parent hears `null` (conventions 3.3.1 rule 10).
+- **A kept draft the user has left is replaced by another controlled value** (a Clear button, a
+  pick in another calendar), with its error; the same day or range again changes nothing. While
+  the focus is in the field the text stays (conventions 3.3.1 rule 11). In a range, the focus in
+  either input counts.
 - No key steps the date in the first version: the arrow keys are the caret's.
 
 ## 4. Reading the text

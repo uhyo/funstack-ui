@@ -1,0 +1,88 @@
+diff --git a/packages/ui/src/text-field/text-field.tsx b/packages/ui/src/text-field/text-field.tsx
+index 350e3572..54ed2ab4 100644
+--- a/packages/ui/src/text-field/text-field.tsx
++++ b/packages/ui/src/text-field/text-field.tsx
+@@ -242,6 +242,7 @@ export function TextField(props: TextFieldProps) {
+    * ordinary draft and for none.
+    */
+   const keptRef = useRef<KeptDraft | null>(null);
++  const keptOnRef = useRef<{ readonly on: string } | null>(null); // PROTOTYPE 383
+   /** A commit left the draft unsaved (conventions 3.3.1 rule 9); survives an edit. */
+   const [unsavedMark, setUnsavedMark] = useState(false);
+   const unsavedRef = useRef(false);
+@@ -321,6 +322,7 @@ export function TextField(props: TextFieldProps) {
+   const keepDraft = useCallback(
+     (kept: KeptDraft, message: string | undefined) => {
+       draftRef.current = kept.text;
++      keptOnRef.current = null; // PROTOTYPE 383
+       keptRef.current = kept;
+       unsavedRef.current = true;
+       refusalRef.current = message;
+@@ -354,9 +356,9 @@ export function TextField(props: TextFieldProps) {
+   const nextValidity = useNextValidity();
+   /** The one way to the action: `text` is valid (conventions 3.3.1). */
+   const save = useCallback(
+-    (text: string, event: Event | undefined, reason: ChangeReason) => {
++    (text: string, event: Event | undefined, reason: ChangeReason, valid = true) => {
+       // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
+-      const details = createActionDetails(event, { reason }) as TextFieldValueCommitDetails &
++      const details = createActionDetails(event, { reason, valid } as never) as TextFieldValueCommitDetails &
+         DraftKeepable;
+       dispatch(text, details, { keepDraft: true, onReject: keepOnRefusal(text, reason) });
+     },
+@@ -367,6 +369,8 @@ export function TextField(props: TextFieldProps) {
+     (text: string, reason: ChangeReason) => {
+       draftRef.current = text;
+       setDraft(text);
++      // PROTOTYPE 383: text the user edited is left on the value of this attempt.
++      if (keptRef.current === null) keptOnRef.current = null;
+       keptRef.current = { text, kind: "invalid", reason };
+       showRefusal(undefined);
+       markUnsaved(true);
+@@ -438,6 +442,27 @@ export function TextField(props: TextFieldProps) {
+     if (unsavedMark && !unsaved && refusalRef.current !== undefined) showRefusal(undefined);
+   }, [unsavedMark, unsaved, showRefusal]);
+ 
++  // PROTOTYPE 383: a kept draft, or unsaved text typed on from one, is left on a saved value.
++  // Out of the field, another controlled value replaces it.
++  const dropStale = useCallback((left = false) => {
++    const element = elementRef.current;
++    if (keptRef.current === null && !unsavedRef.current) {
++      keptOnRef.current = null;
++      return;
++    }
++    // Its own action is running: the value may be on its way to what that action sets.
++    if (value === undefined || pending) return;
++    if (keptOnRef.current === null) {
++      keptOnRef.current = { on: value };
++      return;
++    }
++    if (keptOnRef.current.on === value) return;
++    if (!left && element !== null && element.ownerDocument.activeElement === element) return;
++    keptOnRef.current = null;
++    clearDraft();
++  }, [value, pending, clearDraft]);
++  useLayoutEffect(() => dropStale());
++
+   // `disabled` or `readOnly` turning on ends a kept draft, and an unsaved one the user typed on
+   // (conventions 3.3.1 rule 5, 2.4.2 item 8); an open draft is dropped by its commit (4.2 step 2).
+   useLayoutEffect(() => {
+@@ -503,7 +528,9 @@ export function TextField(props: TextFieldProps) {
+       const element = elementRef.current;
+       // A click on a reset button gets here before the engine's reset algorithm has written it.
+       if (element !== null && element.value !== next) element.value = next;
+-      if (nextValidity.native(element)) save(next, event, "platform");
++      // PROTOTYPE 382: a reset (an event) goes to the action whatever the validity.
++      const ok = nextValidity.native(element);
++      if (ok || event !== undefined) save(next, event, "platform", ok);
+       else keepInvalid(next, "platform");
+     },
+     // Read-only (internal-hooks 3.8 rule 10): text restored by the browser is put back.
+@@ -582,6 +609,7 @@ export function TextField(props: TextFieldProps) {
+     },
+     onBlur: (event: FocusEvent<HTMLInputElement>) => {
+       commit(event.nativeEvent, false);
++      dropStale(true); // PROTOTYPE 383
+     },
+     "data-pending": dataAttr(pending),
+     "data-unsaved": dataAttr(unsaved),

@@ -752,7 +752,8 @@ carries several changes at once (mount reconciliation, a form reset) lists them 
 constraint validation.** A *form control* is a component that registers with a Field
 (field-form.md 7.2) and has a value action: Checkbox and Switch (`checkedChangeAction`),
 RadioGroup, CheckboxGroup, Select, MultiSelect and Combobox (`valueChangeAction`), NumberField
-and Slider (`valueChangeAction`). Their details types all carry
+and Slider (`valueChangeAction` and `valueCommitAction`), TextField (`valueCommitAction`), DateField
+and DatePicker (`valueChangeAction`). Their details types all carry
 
 ```ts
 /** The control would be valid holding this value: its native constraints and, inside a Field, `validate`. */
@@ -774,11 +775,15 @@ readonly valid: boolean;
   user unchecked is unchecked, `required` or not: the action is called (the control holds what
   the user entered; validity is a separate fact that a Field shows and a form submission
   enforces). An action that must not save such a value checks it: `if (!details.valid) return;`.
-- **A commit action is never called with an invalid value**, whatever the reason (3.3.1): the
-  `valueCommitAction` of TextField, NumberField and Slider, and OTPField's `completeAction`.
+- **A commit action is never called with an invalid value the user entered** (3.3.1): the
+  `valueCommitAction` of TextField, NumberField and Slider, the `valueChangeAction` of DateField
+  and DatePicker, and OTPField's `completeAction`.
   These actions save what the user entered, so the control keeps the value on screen, marked
-  `data-unsaved`, and calls nothing. Their details carry **no `valid`**: it would always be
-  `true`.
+  `data-unsaved`, and calls nothing. **A form reset is the one exception** (3.3.1 rule 10): the
+  reset target is the application's value, the control holds it after the reset like every other
+  control, and the action is told, with `valid: false` when the target fails a constraint. So
+  `valid` is `true` for every commit of the user's, and an action that saves needs the check only
+  for a reset. OTPField's `completeAction` has no `valid`: it is called for a complete code only.
 - **Every reason** of a change action: `"activate"`, `"platform"` (a form reset, a value
   adopted at mount) and NumberField's `"dismiss"` notice all carry it, computed the same way.
 - **Serialisable** (a boolean own property), so a Server Function passed directly receives it.
@@ -1352,8 +1357,8 @@ The contract:
 
     A copy of `details` (`{ ...details }`) has no `reject`, as it has no `event`. The function
     does not depend on `this`: `({ reject }) => …` works.
-11. **With `details.valid`** (2.2; change actions only, a commit action is never called with an
-    invalid value, 3.3.1). The two compose into the two things a change action that saves can do
+11. **With `details.valid`** (2.2; for a change action, and for a commit action at a form reset,
+    the one time it is called with an invalid value, 3.3.1 rule 10). The two compose into the two things a change action that saves can do
     with an invalid value: `if (!details.valid) return;` keeps what the user entered in the
     control and saves nothing (the Field shows why); `if (!details.valid) return
     details.reject();` puts the saved value back.
@@ -1462,8 +1467,10 @@ The contract:
    through an edit (3.3.1 rule 9). Escape puts the saved value back and consumes the key
    (15). A form reset, and `disabled` or `readOnly` turning on, drop
    the draft: an application that makes a field read-only while it holds unsaved text discards
-   that text. A controlled `value` that changes from outside does **not** end it: the draft
-   wins, as every draft does, and the new value shows after Escape or the next commit.
+   that text. A controlled `value` that changes from outside ends it **when the user is not in
+   the field** (3.3.1 rule 11): a Clear button, a pick elsewhere and fresh data with another value
+   replace a text the user has left. While the user is in the field the draft wins, as every
+   draft does, and the new value shows after Escape or the next commit.
 9. **Controlled mode is the same**, and that is what the call adds over a recipe: the draft is
    the component's in both modes. The parent does not adopt the value. A parent that adopts it
    anyway holds a value equal to the draft: the field is then not `unsaved`, and the draft is
@@ -2372,8 +2379,8 @@ on screen, also after a blur, and it is not the value. There are two ways into i
 is the first: the text was invalid. The second is the action's own `details.keepDraft()`
 (2.4.2). Both show **`data-unsaved`** (rule 9).
 
-A value that is invalid when it is committed is **not committed, and no commit action is
-called**, in both modes and for every reason. Invalid means: a native constraint of the element
+A value the user entered that is invalid when it is committed is **not committed, and no commit
+action is called**, in both modes. (A form reset is not the user's entry: rule 10.) Invalid means: a native constraint of the element
 fails (`required`, `pattern`, `minLength`, `maxLength`, `type`; NumberField: `required`, `min`,
 `max`, `step`; DateField: `required`, `min`, `max`, and a text that is not a date), or, inside a Field, `validate` returns a message. The control goes on showing
 what the user (or the browser) entered, as a kept draft.
@@ -2404,13 +2411,13 @@ what the user (or the browser) entered, as a kept draft.
    piece of advice per control (`console.warn`, 9.5): no Field, or a Field without a mounted
    `Field.Error`. Not where the consumer may show it: a function `children` or `render` of the
    Field or of the control, `aria-errormessage`, or an `aria-describedby` that names more than the
-   Field's own parts. A `"platform"` commit is no attempt: right after a form
-   reset the Field shows no error, as for any reset field. Outside a Field the
+   Field's own parts. Text adopted at mount is no attempt, and a form reset leaves no draft and no error (rule 10). Outside a Field the
    marks are `data-unsaved` and the browser's pseudo-classes.
 5. **What ends a kept draft**: the user edits it (it is an ordinary draft again, which stays
    marked unsaved, rule 9); Escape (reverts to the saved value, as for any draft); a later
    commit that is dispatched; a step (NumberField: the draft is its base, as always); a form
-   reset to a valid value; `disabled` or `readOnly` turning on; a controlled parent that adopts
+   reset (rule 10); another saved value while the user is not in the field (rule 11);
+   `disabled` or `readOnly` turning on; a controlled parent that adopts
    the number of a step or a Slider gesture (the value is the parent's then, and nothing is
    unsaved).
 6. **A commit of a kept draft that has not changed and is still invalid does nothing more.**
@@ -2445,9 +2452,8 @@ what the user (or the browser) entered, as a kept draft.
    again, a blur does not, 2.4.2.)
 7. **Every reason, every way to commit.**
    - Typed text (TextField, NumberField, DateField): the draft is kept as typed.
-   - A `"platform"` commit (a form reset, text adopted at mount): the field shows what the
-     browser wrote, as a kept draft. A reset to an empty `required` title shows the empty
-     field, unsaved, and does not save `""`.
+   - Text adopted at mount (typed before hydration, a `"platform"` commit): the user's text,
+     kept as a draft. A form reset is not in this list: rule 10.
    - A NumberField gesture of steps (keys, buttons, wheel) that ends on a number a Field's
      `validate` refuses: the number stays in the input as a kept draft.
    - A Slider gesture that ends on a value `validate` refuses: the thumbs stay where the user
@@ -2473,6 +2479,77 @@ what the user (or the browser) entered, as a kept draft.
    never `unsaved`: it is being typed, and `:focus` says so.
    The name is not `data-dirty`: in form libraries "dirty" is "differs from the initial
    value", which is true of any text being typed.
+
+10. **A form reset leaves no draft.** The reset target is a value the application gave the
+    control (the latest `defaultX`, or the value it was mounted with: 3.8 rule 6), not text the
+    user entered. After a reset the control holds the target as its value, valid or not, as a
+    newly mounted control does, and the action is offered it as for any `"platform"` change.
+
+    ```tsx
+    const [stay, setStay] = useState<DateRange | null>(null);
+    <Form.Root action={book}>
+      <Field.Root required>
+        <DatePicker.Root selectionMode="range" value={stay} valueChangeAction={setStay}>…</DatePicker.Root>
+      </Field.Root>
+      <RoomSelect stay={stay} />   {/* after a reset: stay is null again */}
+    </Form.Root>
+    ```
+
+    - **Every control is the same.** Checkbox, Switch, RadioGroup, CheckboxGroup, Select,
+      MultiSelect, Combobox and the change channel of NumberField and Slider have always been
+      called for a reset with `details.valid`. The commit controls (TextField, NumberField,
+      Slider, DateField, DatePicker) now are too: `details.reason` is `"platform"`,
+      `details.event` the `reset` event, and `details.valid` is `false` when the target fails a
+      constraint or the Field's `validate` (2.2).
+    - **The form looks new.** Any draft ends, kept or open, with `data-unsaved`, a refusal
+      message and the Field's error. No error is shown for the target: the user has attempted
+      nothing (field-form.md 4.2), and the browser clears `:user-invalid`.
+    - **The action decides what an invalid target means**, with the tools of every commit:
+      - it returns (a parent's `setState`, a mirror): the target is the value;
+      - `if (!details.valid) return details.reject();` (2.4.1): the field shows the saved value
+        again. This is the line for an action that saves and must not save an empty `required`
+        value;
+      - `if (!details.valid) return details.keepDraft();` (2.4.2): the target stays on screen,
+        unsaved;
+      - it saves and the server refuses: the throw is reported and the target stays as an
+        unsaved draft, as after any failed save.
+    - Without an action the target is simply the value. A target equal to the value dispatches
+      nothing (2.3 item 8) and still ends a draft. A cancelled reset does nothing.
+    - Rule 6 has nothing to commit late after a reset. Text adopted at mount is the user's text
+      and stays under rule 7.
+    - OTPField: `onValueChange` hears the reset as before; `completeAction` is for a complete
+      code.
+11. **A kept draft belongs to the saved value it was left on.** When the control's value is
+    another one and the user is not in the field, the draft ends and the field shows the value.
+    While the user is in the field, every draft wins, as before.
+
+    ```tsx
+    <DateField.Root selectionMode="range" value={fromUrl} valueChangeAction={toUrl}>…</DateField.Root>
+    <Button action={() => navigate("/bookings")}>Clear</Button>   {/* replaces a half range the user left */}
+    ```
+
+    - **Another value** is judged by the control's own equality (2.3 item 8): the same text,
+      number, day or range is no change, also as a new object. A refetch that brings the value
+      the field already had changes nothing, whatever else it brought.
+    - **In the field** means that the focus is in the control (TextField: the element;
+      NumberField, DateField: the Root; DatePicker: the Root or its popup; Slider: a gesture is
+      open). Fresh data never replaces text under the caret; Escape shows the new value.
+    - **Leaving the field.** Text the user edited is theirs and is committed as always; if that
+      commit keeps it, it is left on the value of that moment. A kept draft they did not touch
+      ends at the blur, when the value changed while they were in the field.
+    - **Left on** is the value once the commit that kept the draft has settled, so a value the
+      control's own action brings is not "another one": an earlier save of the same field that
+      resolves, or a parent that adopts at once and undoes on failure. Nothing is compared while
+      the control's own action is pending.
+    - What ends with it: `data-unsaved`, the refusal message, the Field's error for the draft.
+      No action is called and nothing is spoken: the application set the value. NumberField's
+      change channel hears no `"dismiss"` step for it.
+    - Uncontrolled, the value changes only through the control's own commits, steps and a reset,
+      which have their own rules above, so this rule is about a controlled `value`.
+    - **The cost**: a text that could not be saved, left in the field, is lost when the same
+      field's value is changed from elsewhere (another user's save that a refetch brings). The
+      field then shows what is saved. Telling a Clear button from such a refetch needs to know
+      who set the value, which the library cannot.
 
 **No opt-in.** An application that wants the action for a value the field would refuse removes
 the constraint and checks in the action, where `details.keepDraft(message)` shows its message
@@ -2539,7 +2616,7 @@ can bring the DOM back to either value by itself while a request is in flight. F
   `<form action>` (`requestFormReset`), which restores controlled inputs to their mount-time
   default without telling React. Each native-input component listens to `reset` on `input.form`
   through its ref and, after the reset (3.8 rule 5), dispatches the new value with `event` set
-  to the `reset` event. What the reset target is, and how it reaches each kind of input (a
+  to the `reset` event, whether the target is valid or not (3.3.1 rule 10). What the reset target is, and how it reaches each kind of input (a
   checkable input, a controlled value input, a hidden input, a hidden native input that is not
   the user's surface), is 3.8 rule 6. A component that owns a form value with no visible form
   element of its own **mirrors the optimistic value into a hidden input** and listens to
