@@ -99,3 +99,36 @@ export function CalendarDemo() {
     </Demo>
   );
 }
+
+/** A range: the first pick is the calendar's, the second one saves. */
+export function CalendarRangeDemo() {
+  const [fail, setFail] = useState(false);
+  return (
+    <Demo title="Calendar: a range" className="cal-demo" eventLog>
+      <label>
+        <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> The
+        save fails
+      </label>
+      <DemoActionErrors>
+        <Calendar.Root
+          selectionMode="range"
+          className="cal-root"
+          locale="en-US"
+          defaultValue={{ start: "2027-01-10", end: "2027-01-14" }}
+          valueChangeAction={async (next) => {
+            await sleep(800);
+            if (fail) throw new Error("The range was not saved.");
+            console.log("[calendar] range", next && `${next.start}/${next.end}`);
+          }}
+        >
+          <div className="cal-header">
+            <Calendar.Previous>‹</Calendar.Previous>
+            <Calendar.Heading />
+            <Calendar.Next>›</Calendar.Next>
+          </div>
+          <Calendar.Grid className="cal-grid" />
+        </Calendar.Root>
+      </DemoActionErrors>
+    </Demo>
+  );
+}

@@ -111,6 +111,8 @@ type PublicProps = {
   AvatarRootProps: UI.AvatarRootProps;
   ButtonProps: UI.ButtonProps;
   CalendarRootProps: UI.CalendarRootProps;
+  CalendarRootRangeProps: UI.CalendarRootRangeProps;
+  CalendarRootSingleProps: UI.CalendarRootSingleProps;
   CalendarHeadingProps: UI.CalendarHeadingProps;
   CalendarPreviousProps: UI.CalendarPreviousProps;
   CalendarNextProps: UI.CalendarNextProps;
@@ -354,6 +356,8 @@ const listedKeys = {
   AvatarRootProps: true,
   ButtonProps: true,
   CalendarRootProps: true,
+  CalendarRootRangeProps: true,
+  CalendarRootSingleProps: true,
   CalendarHeadingProps: true,
   CalendarPreviousProps: true,
   CalendarNextProps: true,
@@ -666,7 +670,10 @@ describe("action naming (conventions 10.1)", () => {
       [K in keyof PublicProps]: "onMonthChange" extends OwnHandlerKeys<PublicProps[K]> ? K : never;
     }[keyof PublicProps];
     expectTypeOf<WithMonthChange>().toEqualTypeOf<
-      "CalendarRootProps" | "DatePickerCalendarProps"
+      | "CalendarRootProps"
+      | "CalendarRootRangeProps"
+      | "CalendarRootSingleProps"
+      | "DatePickerCalendarProps"
     >();
     // The event log (#288, conventions 16.1): only its provider has `onEvent`.
     type WithEvent = {

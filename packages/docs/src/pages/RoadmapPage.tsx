@@ -130,8 +130,7 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        Ranges of dates in the <a href="/components/calendar">Calendar</a>, the{" "}
-        <a href="/components/date-field">DateField</a> and the{" "}
+        Ranges of dates in the <a href="/components/date-field">DateField</a> and the{" "}
         <a href="/components/date-picker">DatePicker</a>. After them, more components, toward a full
         set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.
