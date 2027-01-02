@@ -199,15 +199,15 @@ picked day.
 The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form works on
 `DateField.Root` without a calendar.
 
-- **Two inputs, one field.** Each is a DateField input with its own text and its own hidden
+- **Two inputs, one field.** `Input` takes `range="start"` or `range="end"`, and so does `Value` (default: the start). Each is a DateField input with its own text and its own hidden
   `<input type="date">` (`startName`, `endName`). The Root is `role="group"`, named by the
   Label. **A half range is the field's draft**: the four rules below follow from that.
 - **One request for the pair.** A commit of either input requests `{ start, end }` when both
   hold a date, the pair is valid and it differs from the value; both empty requests `null`.
 - **One date alone** is an unsaved draft, and nothing is requested. The input with the date shows
   it, the other is empty, the Root and both inputs have `data-unsaved`, and the saved range stays
-  the value. **Nothing shows while the focus is in either input**, so going from the start to the
-  end shows no error. When the focus leaves the pair, or at a submission, the empty input has the
+  the value. **No error shows while the focus is in the Root**, so going from the start to the
+  end, or on to the Trigger and the calendar, shows none. When the focus leaves the Root, or at a submission, the empty input has the
   browser's message for a required field (its hidden input is `required` while the other holds a
   date), and the form is refused: it posts what it shows, or nothing (`field-form.md` 7.6).
 - **The order is the platform's check**: the hidden end input's `min` is the start (or `min`,
@@ -224,14 +224,18 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
   Escape takes it back**, in the popup as in an input: the anchor is dropped and the inputs show
   the saved range again. One Escape, one layer (conventions 15): that Escape leaves the popup open, and the next one
   closes it.
+- **What a screen reader is told**: the calendar announces the first pick (`calendar.md` 6), the Root the range, typed or
+  picked, by its own `announce(range, state)`. `DatePicker.Calendar announce` is asked about the first pick only.
+- **In a Field** the group is the one control, and the input at fault is the one that the Field reads, focuses and
+  gives the message (`surface`, `field-form.md` 7.1): the start if that is invalid, else the end. Only that one has
+  `aria-invalid`. The Field's `name` is best `startName`: the key of a server error, and of the value that `validate` gets.
 - **Focus** after the second pick and after the Escape that closes goes where the single picker sends it
   (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
-  the calendar opens with.
+  the calendar opens with, in its month. One that cannot be picked (outside `min` / `max`, a disabled day) is none there.
 
 ## 6. Not in the first version
 
-- The range (section 5), after the single day.
 - Presets ("next week"), a time, a native picker on touch (18.8).
 - Typing while the popup is open; a calendar that follows the draft.
 

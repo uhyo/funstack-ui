@@ -296,7 +296,6 @@ locale than the browser does: react-dom writes the client's text into an untouch
 - A date without a year (`9/5`), words (`tomorrow`), month names of another language than the
   locale's.
 - Stepping with the arrow keys; segments.
-- A range: two inputs in one Root (`date-picker.md` 5), after the single day.
 - Editing a saved date of a year before 1000 without a `min` in such a year: the edited text is refused (section 4). An
   application that holds such dates sets `min`.
 

@@ -29375,3 +29375,16 @@ and the lead.
 - **The form posts the saved range** between the picks (was open).
 - **DatePicker**: Escape takes two steps in a range; the first text closed the popup at once. An arrow key gives the focus from the popup to the day.
 - **Not verified with a screen reader.**
+
+## 2027-01-02: a range in DateField and DatePicker, built (#356)
+
+Changed: `components/date-picker.md` 5, 6; `components/date-field.md` 9; `components/field-form.md` 7.1.
+
+- **No error while the focus is in the Root**, not only in an input: a press on the Trigger from a start typed alone is the way to the second day.
+- **`surface`** in a Field's registration. Without it the Field wrote the end's message into the hidden start, which was then the one at fault, and so on
+  without an end.
+- **In the code**: `useDateDraft` is the draft of one input. A single day's Root has one, a range's has two and commits them together.
+- A double click on a day is two picks: a range of one day.
+- **Breaking, types only**: `DateFieldRootProps` and `DatePickerRootProps` are unions; `DateFieldRootSingleProps` and `DatePickerRootSingleProps` are what they
+  were.
+- **Not verified**: a screen reader, a real touch device, Safari itself.

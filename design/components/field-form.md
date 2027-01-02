@@ -1699,6 +1699,10 @@ render could only reach the Field's state from an effect, one commit late. The h
 the message when the control unmounts. A refused save's restore is a transition update, so the
 message also lands with the end of the control's `data-pending` (text-field.md 5).
 
+**A group of which one member is at fault** (a range of dates, `date-picker.md` 5) registers with `surface?: () =>
+HTMLElement | null` as well, next to its `validityElement`: the visible element of that member. It is mirrored into and
+focused, where a group's first member is otherwise.
+
 **Amendment (#67, NumberField).** The registration may carry `validityElement?: () =>
 ValidatableElement | null`. When given, `validity`, `validationMessage` and the custom-validity
 slot are read and written on that element instead of the resolved validity element, while

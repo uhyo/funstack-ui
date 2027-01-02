@@ -5,6 +5,7 @@ import { DocPage } from "../components/DocPage.js";
 import { Example } from "../components/Example.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { DatePickerDueDate } from "../examples/DatePickerDueDate.js";
+import { DatePickerRange } from "../examples/DatePickerRange.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
 
 export function DatePickerPage() {
@@ -132,6 +133,49 @@ import { DatePicker } from "@funstack/ui/date-picker";
         check the day where you save it, or in the <code>validate</code> of a Field.
       </p>
 
+      <h3 id="ranges">Ranges</h3>
+      <p>
+        With <code>selectionMode="range"</code>, the field has two inputs, for the first and the
+        last day. Both days are one value, and your action runs once for both.
+      </p>
+      <Example file="DatePickerRange.tsx" css="date-picker.css">
+        <DatePickerRange />
+      </Example>
+      <ul>
+        <li>
+          <strong>Render two inputs</strong>, one with <code>range="start"</code> and one with{" "}
+          <code>range="end"</code>, and name each with <code>aria-label</code>. The Label names both
+          together. In a form, give the Root a <code>startName</code> and an <code>endName</code>.
+        </li>
+        <li>
+          <strong>The first pick</strong> shows in the first input. The second one calls{" "}
+          <code>valueChangeAction</code> and closes the popup. The user can pick the two days in any
+          order.
+        </li>
+        <li>
+          <strong>One date alone is not saved</strong>, typed or picked. It stays in the field, with{" "}
+          <code>data-unsaved</code>, also when the popup closes. When the user leaves the field, the
+          empty input has the browser's error for a required field. A form is not submitted.
+        </li>
+        <li>
+          <strong>A typed first day is the first pick.</strong> If the user then opens the calendar,
+          one pick is enough.
+        </li>
+        <li>
+          <strong>Escape brings the saved dates back</strong>, in the calendar and in the inputs. In
+          the calendar, the next Escape closes the popup.
+        </li>
+        <li>
+          <strong>A typed last day before the first one</strong> is an error, from the browser. The
+          two are not exchanged.
+        </li>
+        <li>
+          <strong>Disabled days and the preview</strong> are as in a{" "}
+          <a href="/components/calendar#ranges">Calendar</a>. Typed dates can go over a disabled
+          day, so check the whole range in your action.
+        </li>
+      </ul>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>DatePicker.Root</code>
@@ -146,6 +190,13 @@ import { DatePicker } from "@funstack/ui/date-picker";
       <PropsTable
         rows={[
           {
+            name: "selectionMode",
+            type: '"single" | "range"',
+            default: '"single"',
+            description:
+              "One day, or a [range](#ranges). In a range, the props of the value are those of a [DateField with a range](/components/date-field#ranges). Fixed at mount.",
+          },
+          {
             name: "valueChangeAction",
             type: "ChangeAction<Temporal.PlainDate | null, DatePickerValueChangeDetails>",
             description:
@@ -158,7 +209,7 @@ import { DatePicker } from "@funstack/ui/date-picker";
             type: "boolean",
             default: "true",
             description:
-              "With `false`, the popup stays open after a pick, and the picked day has `data-pending` in the calendar.",
+              "With `false`, the popup stays open after a pick (in a range, after the second one), and the picked day has `data-pending` in the calendar.",
           },
           {
             name: "weekStartsOn",
@@ -418,9 +469,6 @@ import { DatePicker } from "@funstack/ui/date-picker";
 
       <h3 id="not-included">Not included</h3>
       <ul>
-        <li>
-          <strong>A range of two dates.</strong> It is planned.
-        </li>
         <li>
           <strong>Buttons for fixed dates</strong>, such as "next week". You can put your own next
           to the field, with a controlled <code>value</code>.
