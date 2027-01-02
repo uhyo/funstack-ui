@@ -29335,3 +29335,16 @@ so a double click on that `Close` dismissed the next toast too. A late close of 
 - **Code**: `second-press.ts` keeps the time of the `click` it waits for, and an older `click` does not replace it.
 - **Row**: `toast-double-click.browser.test.tsx`, "a late close does not end the wait of a newer click". It fails without the
   comparison, in both engines.
+
+## 2027-01-02: the double-click rule when the clicked element has left the popup (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 1. Whether the `click` was inside the popup was read at the close. With a close that
+waits for an action, the clicked element could be gone by then, and the second press reached the page.
+
+- **Cases**: `Dialog.Close`, `Popover.Close`, `AlertDialog.Action` and the submit button of a `Dialog.Form` whose label becomes
+  another element while pending (a text that changes was never affected: the button is the target), and a `Dialog.Close` in a
+  nested popover that unmounts before the dialog closes.
+- **Code**: `rememberClicks` records at the `click` which popups it was in.
+- **Rows**: `second-press.browser.test.tsx`, "%s whose label changes while pending" (4) and "a Dialog.Close in a popover that has
+  left the dialog". All 5 fail without the change, in Chromium and Firefox. "A dialog that closes late does not end the wait of a
+  newer click" is the popup's row for the entry about a late close (#373).

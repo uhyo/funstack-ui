@@ -1,5 +1,6 @@
 // The second press of a double click on a pick (conventions 3.9.21, #371), with real input.
 import type { ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import type { TestContext } from "vitest";
@@ -42,7 +43,8 @@ beforeEach(() => {
       position-area: none !important; position-try: none !important; box-sizing: border-box;
       margin: 0 !important; padding: 10px; border: 0; width: 140px !important;
       height: 80px !important; max-height: none !important; }
-    .option { display: block; width: 120px; height: 60px; }`);
+    .option { display: block; width: 120px; height: 60px; padding: 0; border: 0; }
+    .label { display: block; height: 60px; }`);
   const onEvent = (event: Event) => (last[event.type as keyof typeof last] = event.timeStamp);
   for (const type of Object.keys(last)) window.addEventListener(type, onEvent, true);
   return () => {
@@ -450,6 +452,67 @@ const closes: readonly [string, ReactNode][] = [
   }),
 ];
 
+/** Another element while pending, as a spinner is. It fills the button. */
+const label = ({ pending }: { pending: boolean }) =>
+  pending ? (
+    <i key="busy" className="label" />
+  ) : (
+    <b key="idle" data-testid="idle" className="label" />
+  );
+const SubmitLabel = () => label(useFormStatus());
+const labelProps = { ...closeProps, "aria-label": "Close", children: label } as const;
+
+const changing: readonly [string, (action: () => Promise<void>) => ReactNode][] = [
+  [
+    "a Dialog.Close",
+    (action) => (
+      <Dialog.Root {...library}>
+        <Dialog.Trigger {...triggerProps} />
+        <Dialog.Popup {...popupProps}>
+          <Dialog.Close {...labelProps} action={action} />
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+  ],
+  [
+    "a Popover.Close",
+    (action) => (
+      <Popover.Root {...library}>
+        <Popover.Trigger {...triggerProps} />
+        <Popover.Popup {...popupProps}>
+          <Popover.Close {...labelProps} action={action} />
+        </Popover.Popup>
+      </Popover.Root>
+    ),
+  ],
+  [
+    "an AlertDialog.Action",
+    (action) => (
+      <AlertDialog.Root {...library}>
+        <AlertDialog.Trigger {...triggerProps} />
+        <AlertDialog.Popup {...popupProps}>
+          <AlertDialog.Action {...labelProps} action={action} />
+        </AlertDialog.Popup>
+      </AlertDialog.Root>
+    ),
+  ],
+  [
+    "the submit button of a Dialog.Form",
+    (action) => (
+      <Dialog.Root {...library}>
+        <Dialog.Trigger {...triggerProps} />
+        <Dialog.Popup {...popupProps}>
+          <Dialog.Form action={action}>
+            <button {...closeProps} aria-label="Save">
+              <SubmitLabel />
+            </button>
+          </Dialog.Form>
+        </Dialog.Popup>
+      </Dialog.Root>
+    ),
+  ],
+];
+
 describe("a button that closes its popup", () => {
   it.for(closes)("%s: the second press reaches nothing", async ([, part], context) => {
     const remove = vi.fn();
@@ -495,6 +558,73 @@ describe("a button that closes its popup", () => {
     const at = await pick(form(600, remove));
     await mouse.click(at.x, at.y);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(1));
+  });
+
+  // The clicked element has left the popup by the time of the close.
+  it.for(changing)("%s whose label changes while pending", async ([, part], context) => {
+    const remove = vi.fn();
+    const work = deferred();
+    render(
+      <>
+        {part(() => work.promise)}
+        <Delete action={remove} />
+      </>,
+    );
+    el("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await sleep(50);
+    const at = center("option");
+    const clicked = document.elementFromPoint(at.x, at.y)!;
+    expect(clicked).toBe(el("idle"));
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(clicked.isConnected).toBe(false));
+    expect(isOpen()).toBe(true);
+    work.resolve();
+    await vi.waitFor(() => expect(isOpen()).toBe(false));
+    await pressAgain(context, () => mouse.click(at.x, at.y));
+    await quietPeriod(50, "an event of the press");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("a Dialog.Close in a popover that has left the dialog", async (context) => {
+    const remove = vi.fn();
+    const work = deferred();
+    render(
+      <>
+        <Dialog.Root {...library}>
+          <Dialog.Trigger data-testid="open">Edit</Dialog.Trigger>
+          <Dialog.Popup data-testid="dialog" aria-label="Edit">
+            <Popover.Root {...library}>
+              <Popover.Trigger {...triggerProps} />
+              <Popover.Popup {...popupProps}>
+                <Dialog.Close {...closeProps} action={() => work.promise} />
+              </Popover.Popup>
+            </Popover.Root>
+          </Dialog.Popup>
+        </Dialog.Root>
+        <Delete action={remove} />
+      </>,
+    );
+    const dialog = el("dialog") as HTMLDialogElement;
+    el("open").click();
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    el("trigger").click();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    await sleep(50);
+    const at = center("option");
+    const clicked = el("option");
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(clicked).toHaveAttribute("data-pending"));
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(clicked.isConnected).toBe(false));
+    expect(dialog.open).toBe(true);
+    work.resolve();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    await pressAgain(context, () => mouse.click(at.x, at.y));
+    await quietPeriod(50, "an event of the press");
+    expect(heard).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("a dialog that closes late does not end the wait of a newer click", async (context) => {
