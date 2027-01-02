@@ -543,7 +543,7 @@ export function usePopoverPopup(
       if (isLibrary) {
         // The children stay mounted until the `toggle` reads the exit animations, also with
         // `transition` (the fact's commit is no view transition).
-        writeUrgently(exit.holdDuringRender, () => committedHeld.current);
+        writeUrgently(exit.holdForFact, () => committedHeld.current);
         interest.noteClosed();
         reportFact(ctx, flags, intent, event, true);
       } else {

@@ -41,6 +41,8 @@ export interface ExitAnimation {
   readonly release: () => void;
   /** Set `held` during render (the "previous value in state" pattern). */
   readonly holdDuringRender: () => void;
+  /** Set `held` in the event of a fact (the closing `beforetoggle`), with `writeUrgently`. */
+  readonly holdForFact: () => void;
   /** Whether a `holdUntil` wait is still running. Handlers and effects only. */
   readonly waiting: () => boolean;
   /**
@@ -60,6 +62,9 @@ export interface ExitAnimation {
  */
 export function useExitAnimation(): ExitAnimation {
   const [held, setHeld] = useState(false);
+  // Apart from `held`: an app's action can hold the first write of a fact (`writeUrgently`), and React
+  // forgets what `holdDuringRender` has set in render while the same state has a held update.
+  const [heldByFact, setHeldByFact] = useState(false);
   // The generation of the wait in progress, or null; a newer wait supersedes an older one.
   const wait = useRef<number | null>(null);
   const generation = useRef(0);
@@ -74,6 +79,7 @@ export function useExitAnimation(): ExitAnimation {
       if (generation.current !== current) return;
       wait.current = null;
       setHeld(false);
+      setHeldByFact(false);
     });
   };
 
@@ -81,13 +87,15 @@ export function useExitAnimation(): ExitAnimation {
     generation.current++;
     wait.current = null;
     setHeld(false);
+    setHeldByFact(false);
   };
 
   return {
-    held,
+    held: held || heldByFact,
     holdUntil,
     release,
     holdDuringRender: () => setHeld(true),
+    holdForFact: () => setHeldByFact(true),
     waiting: () => wait.current !== null,
     recordBaseline: (element) => {
       baseline.current = animationBaseline(element);

@@ -532,7 +532,12 @@ The action is still told in the event (3.9.1), so there it is called inside the 
 what a controlled parent sets in it commits when the app's action ends. Until then the fact is
 unanswered (3.9.4): the popup is hidden and the Trigger has no `data-open`, although `open` is still
 `true`. A parent that keeps `open={true}` gets the popup back when the app's action has ended, or at
-once with `details.reject()`.
+once with `details.reject()`. The app's own `setOpen(true)` does nothing until then, since `open` is `true`
+already; after an update that made it `false` it opens the popup at once.
+
+Two writes of one value, of which React holds the first, are replayed in their order with every later one.
+An update made in render is not: React drops it. So nothing that the fact writes this way is undone by a
+`setState` in render: the unanswered mark ends in a layout effect, and the content's hold is a state of its own.
 
 **The end of the hide.** For a dialog it is the same event, `close`: the listener also reads
 the exit animations, and the children unmount in the fact's commit, or stay for the CSS exit

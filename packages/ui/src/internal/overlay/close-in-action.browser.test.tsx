@@ -1,11 +1,20 @@
 // An app that hides a popup itself inside an action of its own (#380): in the synchronous part of
 // an action React makes every `setState` a transition update and holds it, so the fact's writes were
 // held too and the popup came back at the `toggle`, until the action had ended. Conventions 3.9.3.
-import { act, render, screen } from "@testing-library/react";
-import { startTransition, useState } from "react";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { startTransition, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { describe, expect, it } from "vitest";
-import { addStyle, flushFor, settle } from "../../__tests__/browser-helpers.js";
+import { userEvent } from "vitest/browser";
+import {
+  addStyle,
+  flushFor,
+  leaveActEnvironment,
+  onCleanup,
+  settle,
+  sleep,
+} from "../../__tests__/browser-helpers.js";
 import { deferred, errorProbe, ErrorWatch, expectReported } from "../../__tests__/helpers.js";
 import type { Deferred } from "../../__tests__/helpers.js";
 import { AlertDialog } from "../../alert-dialog/index.js";
@@ -182,6 +191,8 @@ async function expectStaysClosed({ shows, save }: Opened): Promise<void> {
 }
 
 const hide = () => popup().hidePopover();
+/** Rendered before the next task, whatever lane React would pick. */
+const flushSyncSoon = (update: () => void) => queueMicrotask(() => flushSync(update));
 /** A `popovertargetaction="hide"` button that the action clicks. */
 const clickInvoker = () => {
   const button = document.createElement("button");
@@ -417,3 +428,212 @@ for (const transition of [undefined, "none"] as const)
     await expectStaysClosed(row);
     expect(screen.queryByTestId("text")).toBeNull();
   });
+
+// Without `act`, which makes React wait with its renders until the interaction is over.
+describe("as React renders it in an app", () => {
+  /**
+   * Mounted open, hidden in an action; that and what follows run outside `act`. `by`: the action is the
+   * app's own transition, or that of a library Button, for which no request waits (conventions 2.3).
+   */
+  async function mounted(
+    children: ReactNode,
+    by: "transition" | "Button" = "transition",
+  ): Promise<() => void> {
+    const save = deferred();
+    const action = async () => {
+      hide();
+      await save.promise;
+    };
+    render(
+      <>
+        <Button data-testid="save" action={action}>
+          Save
+        </Button>
+        {children}
+      </>,
+    );
+    await settle(() => expect(isShown()).toBe(true));
+    await flushFor();
+    onCleanup(leaveActEnvironment());
+    onCleanup(() => save.resolve());
+    if (by === "Button") screen.getByTestId("save").click();
+    else startTransition(action);
+    return () => save.resolve();
+  }
+  const isMarkedOpen = () => trigger().hasAttribute("data-open");
+
+  it("the Trigger has no data-open any more at the toggle of the hide", async () => {
+    const atToggle: boolean[] = [];
+    document.addEventListener("toggle", () => atToggle.push(isMarkedOpen()), { capture: true });
+    for (let i = 0; i < 5; i++) {
+      const end = await mounted(popovers.Popover!({ defaultOpen: true }, "Text"));
+      atToggle.length = 0;
+      await expect.poll(() => atToggle.length).toBe(1);
+      expect(atToggle).toEqual([false]);
+      end();
+      cleanup();
+    }
+  });
+
+  describe("a controlled popup that the app opens again during the action", () => {
+    let setOpen!: (open: boolean) => void;
+    function App({ late, calls }: { readonly late: boolean; readonly calls: string[] }) {
+      const [open, set] = useState(true);
+      useEffect(() => void (setOpen = set), []);
+      return (
+        <Popover.Root
+          open={open}
+          openChangeAction={async (next, { kind }) => {
+            calls.push(`${next} ${kind}`);
+            if (late) await null;
+            set(next);
+          }}
+        >
+          <Popover.Trigger {...triggerProps} />
+          <Popover.Popup {...popupProps}>
+            <Popover.Close data-testid="close">Close</Popover.Close>
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    const closes = {
+      "a Close part": () => screen.getByTestId("close").click(),
+      "the Trigger": () => trigger().click(),
+      Escape: () => userEvent.keyboard("{Escape}"),
+    };
+    for (const late of [true, false])
+      for (const [by, close] of Object.entries(closes))
+        it(`it is open, and ${by} closes it (the parent adopts ${late ? "after an await" : "at once"})`, async () => {
+          const calls: string[] = [];
+          const end = await mounted(
+            <App late={late} calls={calls} />,
+            late ? "transition" : "Button",
+          );
+          await sleep(60);
+          expect(isShown()).toBe(false);
+          // The state that the parent set at once is held by the action: the app sets it itself.
+          if (!late) {
+            setOpen(false);
+            await sleep(30);
+          }
+          setOpen(true);
+          await expect.poll(isShown).toBe(true);
+          await expect.poll(isMarkedOpen).toBe(true);
+          await sleep(60);
+          expect([isShown(), isMarkedOpen()]).toEqual([true, true]);
+          await close();
+          await expect.poll(isShown).toBe(false);
+          await expect.poll(isMarkedOpen).toBe(false);
+          expect(calls).toEqual(["false fact", by === "Escape" ? "false fact" : "false request"]);
+          end();
+          await sleep(60);
+          expect([isShown(), isMarkedOpen()]).toEqual([false, false]);
+        });
+
+    it("setOpen(true) while open is still true changes nothing until the action has ended", async () => {
+      const end = await mounted(<App late={false} calls={[]} />);
+      await sleep(60);
+      setOpen(true);
+      await sleep(60);
+      expect([isShown(), isMarkedOpen()]).toEqual([false, false]);
+      end();
+      await expect.poll(isShown).toBe(true);
+      await expect.poll(isMarkedOpen).toBe(true);
+    });
+  });
+
+  describe("hidden while a call of openChangeAction runs: closed until the dismissal is told at its turn", () => {
+    it.each(["an open that still loads", "a close, and a re-open that waits"])(
+      "%s",
+      async (which) => {
+        const reopens = which !== "an open that still loads";
+        const calls: string[] = [];
+        const work = deferred();
+        const save = deferred();
+        onCleanup(() => (work.resolve(), save.resolve()));
+        let setOpen!: (open: boolean) => void;
+        function App() {
+          const [open, set] = useState(reopens);
+          useEffect(() => void (setOpen = set), []);
+          return (
+            <Popover.Root
+              open={open}
+              openChangeAction={async (next, { kind }) => {
+                calls.push(`${next} ${kind}`);
+                await null;
+                set(next);
+                if (kind === "request") await work.promise;
+              }}
+            >
+              <Popover.Trigger {...triggerProps} />
+              <Popover.Popup {...popupProps}>
+                <Popover.Close data-testid="close">Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Root>
+          );
+        }
+        render(<App />);
+        if (reopens) await settle(() => expect(isShown()).toBe(true));
+        await flushFor();
+        onCleanup(leaveActEnvironment());
+        if (reopens) {
+          screen.getByTestId("close").click();
+          trigger().click();
+        } else trigger().click();
+        await expect.poll(isShown).toBe(true);
+        await sleep(60);
+        let shows = 0;
+        popup().addEventListener("beforetoggle", (event) => {
+          if (event.newState === "open") shows += 1;
+        });
+        startTransition(async () => {
+          hide();
+          await save.promise;
+        });
+        await sleep(60);
+        // The answer to the call that runs, not to the dismissal.
+        setOpen(true);
+        await sleep(60);
+        expect([isShown(), isMarkedOpen(), shows]).toEqual([false, false, 0]);
+        const first = `${!reopens} request`;
+        expect(calls).toEqual([first]);
+        work.resolve();
+        await sleep(60);
+        expect(calls).toEqual([first, "false fact"]);
+        save.resolve();
+        await sleep(60);
+        expect([isShown(), isMarkedOpen(), shows]).toEqual([false, false, 0]);
+      },
+    );
+  });
+
+  it("opened again and closed by a part: the content stays until the toggle, whatever renders", async () => {
+    let rerender!: (n: number) => void;
+    function App() {
+      const [n, set] = useState(0);
+      useEffect(() => void (rerender = set), []);
+      return (
+        <Popover.Root defaultOpen>
+          <Popover.Trigger {...triggerProps} />
+          <Popover.Popup {...popupProps}>
+            <p data-testid="text">Text {n}</p>
+            <Popover.Close data-testid="close">Close</Popover.Close>
+          </Popover.Popup>
+        </Popover.Root>
+      );
+    }
+    await mounted(<App />);
+    await sleep(60);
+    trigger().click();
+    await expect.poll(isShown).toBe(true);
+    await sleep(60);
+    const content: boolean[] = [];
+    popup().addEventListener("beforetoggle", () => flushSyncSoon(() => rerender(1)));
+    popup().addEventListener("toggle", () => content.push(screen.queryByTestId("text") !== null), {
+      capture: true,
+    });
+    screen.getByTestId("close").click();
+    await expect.poll(() => content.length).toBe(1);
+    expect(content).toEqual([true]);
+  });
+});

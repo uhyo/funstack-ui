@@ -29522,3 +29522,16 @@ Changed: `overlay-open-state.md` 3.9.1, 3.9.3, 3.9.18 item 13; `internal-hooks.m
   popup would be hidden already, against 3.9.2.1, and the order of the facts of one gesture would depend on who hid the popups. The cost is that
   such a parent's `open` stays `true` until the app's action ends, with the popup hidden.
 - **Rows**: `internal/overlay/close-in-action.browser.test.tsx`.
+
+## 2027-01-03: a popup opened again while the action that hid it still runs (#380)
+
+Changed: `overlay-open-state.md` 3.9.3. Found by rev-380 in the first fix (the entry of 2027-01-02 above), which was not released.
+
+- **Fault 1**: a controlled popup that the app opened again during the action was shown but treated as closed: no `data-open`, a Close part did
+  nothing, and the first click on the Trigger asked for an open. The mark of the unanswered fact was cleared by a `setState` in render, which
+  React drops when it replays the held first write and the repeated one. It is cleared in a layout effect now.
+- **Fault 2, the same cause**: the hold of the content for the exit. Opened again and closed by a part, the content could be gone before the
+  `toggle`. The hold of a fact is a state of its own (`holdForFact`). The other repeated writes (`epoch`, the fact's value, the committed value)
+  have no update in render and are replayed in order.
+- **Fault 3**: a dismissal that waits for a call of `openChangeAction` while `open` is `false` was not marked again, and the popup came back when
+  that call set `open` to `true`.

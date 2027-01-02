@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useInsertionEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -419,7 +420,13 @@ export function useOverlayRoot<
   // A fact the parent has not answered (conventions 3.9.4), `null` for none. Over once the parent
   // has changed `open`; not while it is untold: that change is the answer to the request before.
   const [unanswered, setUnanswered] = useState<UnansweredFact | null>(null);
-  if (unanswered !== null && open !== true && unanswered.step !== "untold") setUnanswered(null);
+  // Not by a `setState` in render: React forgets that one when it replays the updates of a fact that an
+  // app's action holds (`writeUrgently`), and the mark would be back when the parent opens again.
+  const isOver = unanswered !== null && open !== true && unanswered.step !== "untold";
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- a queued update, which a replay keeps
+    if (isOver) setUnanswered(null);
+  }, [isOver]);
   // The answer may be in a transition of the parent's (a router), which must commit first, or the
   // popup flashes. So the wait ends in steps, taken after the fact's own commit (a parent that
   // adopted the fact there is done, and no transition starts). "settled" is set in a transition,
@@ -566,7 +573,8 @@ export function useOverlayRoot<
       /** What was written last, for the urgent write below. */
       let written: UnansweredFact | null = null;
       const wait = (step: UnansweredFact["step"]): void => {
-        if (refused) return;
+        // Uncontrolled, committed `false` is the whole answer.
+        if (refused || callbacks.current.open === undefined) return;
         written = { id, step };
         setUnanswered(written);
       };
@@ -591,7 +599,7 @@ export function useOverlayRoot<
         () =>
           facts.current !== id ||
           latestIntentRef.current !== false ||
-          callbacks.current.open !== true ||
+          (callbacks.current.open !== true && written?.step !== "untold") ||
           committedUnanswered.current?.id === id,
       );
       if (openChangeAction === undefined) {
@@ -637,7 +645,7 @@ export function useOverlayRoot<
         return;
       }
       // Until the turn, `open` may become `true` by the answer to the request before the fact.
-      if (callbacks.current.open !== undefined) wait("untold");
+      wait("untold");
       tell(false, call, () => !refused);
     },
     [isLibrary, callbacks, committedUnanswered, adoptFact, tell, logName, report],
