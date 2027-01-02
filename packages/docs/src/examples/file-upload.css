@@ -26,6 +26,9 @@
   border-radius: 8px;
   color: var(--color-text-secondary);
 }
+.demo-drop p {
+  margin: 0;
+}
 .demo-drop[data-dragging] {
   border-color: var(--color-primary);
 }
@@ -34,17 +37,18 @@
   background: var(--color-bg-secondary);
 }
 
-.demo-files {
+ul.demo-files {
   display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.demo-files[data-empty] {
+ul.demo-files[data-empty] {
   display: none;
 }
-.demo-file {
+li.demo-file {
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

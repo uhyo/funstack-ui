@@ -23,6 +23,7 @@ import { CalendarDemo, CalendarRangeDemo } from "./calendar-demo.js";
 import { DateFieldDemo } from "./date-field-demo.js";
 import { DatePickerDemo, DatePickerRangeDemo } from "./date-picker-demo.js";
 import { ListboxDemo } from "./listbox-demo.js";
+import { FileUploadDemo } from "./file-upload-demo.js";
 import { TagGroupDemo } from "./tag-group-demo.js";
 import { TreeDemo } from "./tree-demo.js";
 import { GridDemo } from "./grid-demo.js";
@@ -93,6 +94,7 @@ export function App() {
         <DatePickerDemo />
         <DatePickerRangeDemo />
         <SliderDemo />
+        <FileUploadDemo />
         <NumberFieldDemo />
         <OTPFieldDemo />
         <TextFieldDemo />

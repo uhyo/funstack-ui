@@ -1,7 +1,7 @@
 # FileUpload
 
-Status: **accepted** (#381; decided by the user on 2027-01-02). Not implemented yet. How the six questions were
-answered is in `design/CHANGELOG.md`.
+Status: **accepted** (#381; decided by the user on 2027-01-02). Implemented in
+`packages/ui/src/file-upload/`. How the six questions were answered is in `design/CHANGELOG.md`.
 
 Inputs: `docs/vision.md`, `design/conventions.md` (2.3 to 2.5, 2.7, 3.6, 11), `design/components/field-form.md`,
 `design/components/tag-group.md`, `design/components/progress.md` 4, `design/components/toast.md`,

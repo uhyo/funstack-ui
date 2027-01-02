@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Field } from "@funstack/ui/field";
 import { FileUpload } from "@funstack/ui/file-upload";
+import type { FileUploadUploadControls } from "@funstack/ui/file-upload";
 import { Form } from "@funstack/ui/form";
 import { TagGroup } from "@funstack/ui/tag-group";
 import { fakeUploadFile, sleep } from "./fake-api.js";
@@ -12,6 +13,17 @@ interface SavedFile {
 }
 
 const MAX = 4;
+
+// What the server knows: the name of each uploaded file.
+const names = new Map<FormDataEntryValue, string>([
+  ["file-1", "contract.pdf"],
+  ["file-2", "floor-plan.png"],
+]);
+const upload = async (file: File, controls: FileUploadUploadControls) => {
+  const id = await fakeUploadFile(file, controls);
+  names.set(id, file.name);
+  return id;
+};
 
 // The files that the record has are the app's own list, a TagGroup with hidden inputs of the same
 // `name`. New ones are in the FileUpload. The action gets the kept ids, then the new ones.
@@ -35,7 +47,7 @@ function Attachments({ saved }: { readonly saved: readonly SavedFile[] }) {
           ))}
         </TagGroup.List>
       </TagGroup.Root>
-      <FileUpload.Root multiple maxFiles={MAX - kept.length} uploadAction={fakeUploadFile}>
+      <FileUpload.Root multiple maxFiles={MAX - kept.length} uploadAction={upload}>
         <FileUpload.List aria-label="New files" className="demo-files">
           {({ items }) =>
             items.map((item) => (
@@ -76,9 +88,8 @@ export function FileUploadEdit() {
       className="demo-form"
       action={async (formData) => {
         await sleep(800);
-        const names = new Map(record.files.map((file) => [file.id, file.name]));
         const files = formData.getAll("attachments").map((id) => {
-          return { id: String(id), name: names.get(String(id)) ?? `New file ${String(id)}` };
+          return { id: String(id), name: names.get(id) ?? "" };
         });
         setRecord((old) => ({ version: old.version + 1, files }));
       }}

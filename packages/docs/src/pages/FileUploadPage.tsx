@@ -304,7 +304,7 @@ export function uploadFile(
         <code>uploadAction</code>:
       </p>
       <Table
-        head={["", "Without `uploadAction`", "With `uploadAction`"]}
+        head={["", "Without an uploadAction", "With an uploadAction"]}
         rows={[
           [
             "`formData.getAll(name)`",

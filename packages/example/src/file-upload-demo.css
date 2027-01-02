@@ -1,0 +1,40 @@
+.fu-zone {
+  padding: 1em;
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+}
+.fu-zone[data-dragging] {
+  border-color: #2563eb;
+}
+.fu-zone[data-droptarget] {
+  background: #dbeafe;
+}
+.fu-trigger {
+  display: inline-block;
+  padding: 0.2em 0.8em;
+  border: 1px solid #999;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.fu-trigger:has(:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.fu-list {
+  padding: 0;
+  list-style: none;
+}
+.fu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.fu-item[data-status="failed"] {
+  color: #b91c1c;
+}
+.fu-image {
+  inline-size: 2em;
+  block-size: 2em;
+  object-fit: cover;
+}
