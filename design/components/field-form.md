@@ -1066,16 +1066,21 @@ the only control that does. The control registers with the Form; a plain `<form>
    at that moment. With none, nothing of this section applies. A failed upload never gets here: it is a constraint and
    blocks the submit.
 2. **What is sent.** The `FormData` of the submit, as for every submission (3.6), with the submitter's entry. When the
-   wait has ended, the entries of the control's `name` are set again: the values, in list order, of the files that were
-   in the list at the submit, that the user has not removed since, and that are uploaded. Every other field has the value of the submit.
+   wait has ended, the control's own entries are set again, in their place among the other entries: the values, in list
+   order, of the files that were in the list at the submit, that the user has not removed since, and that are uploaded.
+   Every other field has the value of the submit, and so has another input with the same `name` (the kept ids of an
+   edit form, `file-upload.md` 14).
 3. **The wait holds nothing in React.** It is outside any transition and is not counted as a pending action
    (conventions 2.3.1): a control the user changes meanwhile saves as on an idle page. The Form's transition, and its
    count, begin when the action is called.
 4. **`pending`** is true from the submit: `data-pending` on the form, `Form.Submit`, `Form.Error` and the Fields, and
    `state.pending`. It then ends as 3.2 says for the run. The app's own `useFormStatus` is React's: it is not pending
    during the wait.
-5. **A second submit while it waits** is compared without the entries of the control's `name`, which are not final. The
-   same data otherwise is a duplicate and is ignored (`whilePending`). Other data is a second submission: it has its own
+5. **A second submit while it waits** is compared without the control's own entries, which are not final, and by the
+   control's files. The same data otherwise, with no file added since the first submit, is a duplicate and is ignored
+   (`whilePending`); a file removed since does not make it another one (rule 7 has taken it out of the first). **A
+   file added since makes it other data**, also when the first one's action runs already: the user added a file and
+   submitted again, and ignoring that would drop the file without a word. Other data is a second submission: it has its own
    uploads of the submit, and is called after the first, in order (conventions 2.7). With `whilePending="run"` each
    submission is called when its own uploads have ended.
 6. **An upload of the submit fails** (its item is `"failed"`): the submission ends and the action is not called. It is
@@ -1101,7 +1106,9 @@ the only control that does. The control registers with the Form; a plain `<form>
     `file-upload.md` 7. The action is not called. The control is not judged again (rule 7): nobody could have changed
     it. A form hidden by an `<Activity>` goes on as a mounted one does.
 11. **A submitter with its own `formaction`** is React's path and cannot wait. While uploads run the Form cancels
-    that submit and shows the control's message `"Wait until the files are uploaded."`, as a plain form does.
+    that submit and shows the control's message `"Wait until the files are uploaded."`, as a plain form does. The
+    message is a constraint of the control from then until the uploads have ended, so a submit by the normal button
+    in that time is refused with the same message and does not wait.
 12. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, waiting or not. A member that runs does not stop
     the submit, and a waiting Form disables no member. An app that must block buttons during a submission reads the
     Form's `pending`, which covers the wait.
