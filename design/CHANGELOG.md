@@ -29474,3 +29474,33 @@ Written out for the first time with this entry:
   has no kind for a pure trigger yet.
 - **No part of a FileUpload is a member of an `ExclusiveActions`.**
 - **The docs page** shows the edit form with a TagGroup (`file-upload.md` 14).
+
+## 2027-01-02: FileUpload, points the build settled (#381)
+
+Changed: `components/file-upload.md` 3, 5, 6, 7, 11, 15. Asked by dev-381, agreed by the architect; nothing of what the user decided changes.
+
+- **The input holds copies of the files.** Chromium and WebKit fire `cancel`, not `change`, for a pick that equals the input's files by path; a copy
+  has no path. This replaces the fallback of a second input.
+- **A file whose `removeAction` runs is in no count** (items, `maxFiles`, `required`, the inputs), so an empty state is right at once.
+- **After a cancel every outcome is dropped**, not only an `AbortError`.
+- **A drag that began on the page is ignored**; a disabled zone has no `data-dragging`; the app's `preventDefault()` on a drop or paste is a veto.
+- **One reason per refused file**, in a fixed order. `announce` gets the state after the event, unlike TagGroup's `announceRemoved`; `null` for
+  `"refused"` also leaves the Field without the error.
+- **A waiting file uses the `uploadAction` of its pick.** Whether a Root has one is fixed at mount.
+- **Paste**: `text/plain` that is only the files' names does not stop it (files copied in a file manager). Not measured on macOS.
+
+## 2027-01-02: a waiting submission survives an unmount and is judged again; `announce` gets the state after (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 2, 7, 10, 13; `components/file-upload.md` 6, 7, 8, 11; `conventions.md` 11;
+`components/tag-group.md` 2; `components/combobox.md` 15.7. Asked by the lead.
+
+- **Unmount while a submission waits for uploads: it is still sent.** The first rule withdrew it. The case against that: Create, then Escape closes the
+  dialog and unmounts its content, and the record is gone without a word, while the same two presses save it when no file is uploading. So the uploads
+  of the submit go on after the unmount and the action is called; other uploads are cancelled as before. A failure then is reported (conventions 2.4),
+  since no list can show it. A reset still withdraws.
+- **The control is judged again when the wait ends.** The first rule sent a `required` field empty when the user removed its last file during the wait.
+  The browser would refuse that form, so the submission ends as a refused attempt.
+- **The `state` of every announcement function is the state after the event** (conventions 11). Surveyed in the code: `announce` of Combobox,
+  NumberField, DateField, DatePicker and Calendar and `announceSort` of Grid already get it. **`announceRemoved` of TagGroup and of Combobox got the state
+  before, and change** (breaking): `removing` now lists the removed tag and `pending` is true; a Combobox's `value` lacks the removed values. What changed
+  is the first argument, so nothing is lost. FileUpload's `announce` follows the rule from the start.
