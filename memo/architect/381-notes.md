@@ -123,7 +123,7 @@ The reviewer's rule questions:
 ## 3.6.2 as rewritten (fields of the last press, files live): what changed for the cases above
 
 The 16 cases and the answers to the 12 findings above were written for the held press. Under the rule now:
-- Cases 1, 3, 4, 7, 9, 12 to 16 and findings 1 to 4, 8 to 12: the same result. The reason is now "the files are taken from the lists when
+- Cases 1, 3, 4, 7, 9, 13, 15, 16 and findings 1 to 4, 8 to 12: the same result. The reason is now "the files are taken from the lists when
   ready and judged then" (rules 1 to 3, 6).
 - Cases 5 and 6 (typing): no rule. A field edited during the wait is not sent with this press (rule 2).
 - Case 8 (Save draft, then Publish): one submission, Publish's, by replacement (rule 5). If Publish is refused by the browser, the draft is sent.
