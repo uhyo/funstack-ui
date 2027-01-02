@@ -379,7 +379,7 @@ list until the user removes them or the form is reset.
 - **Unmounted** (a route left, a dialog that unmounts its content): they are cancelled through `signal`. Nothing could
   show or submit the result.
 - **Except when the form unmounts while it holds a submit** (`field-form.md` 3.6.2 rule 7): the uploads go on after the unmount,
-  and the form is sent with them. One that fails then is reported (conventions 2.4), since no list can show it.
+  and the form is sent with them. An app whose dialog can close during an upload puts an `ActionErrorProvider` around the dialog. One that fails then is reported (conventions 2.4), since no list can show it.
 - Measured (React 19.3.1): in the cleanup of a passive effect the Root's input is still connected when an Activity
   hides it and disconnected when it unmounts. That is the test. A Suspense boundary that shows its fallback again
   runs no such cleanup.

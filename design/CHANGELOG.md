@@ -29538,3 +29538,11 @@ Asked by the lead after a review of the build found 12 faults in the waiting sub
   one has nothing to send, and reports it. That needs a `formaction` submission in flight, then a file added, then a press.
 - The three points of the entry before ("three points the build settled") are replaced with the section.
 - Not yet compared with the reviewer's full list of 12; the four cases the lead named were.
+
+## 2027-01-03: the held press, what "in the middle of something" is, and where the report of an unmount goes (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 2 and 7; `components/file-upload.md` 8. Asked by the lead.
+
+- Typing holds the submission back only from an `input` event after the press, and for at most 2 seconds after the last one. A submit with
+  Enter is therefore not held back by the focus it leaves in the field.
+- The report of a failure after an unmount reaches an `ActionErrorProvider` above what unmounts; the docs say to put one around such a dialog.

@@ -1071,7 +1071,13 @@ sending. A plain `<form>` cannot hold a press, and refuses instead.
    (conventions 3.3.1 rule 6: typing in a field they have not left, a pointer or a key held down; nothing waits
    forever). It is made as `requestSubmit(submitter)` would make it: the browser's validation, `validate`, the
    `FormData`, the submitter's entry, the duplicate check and the turn among other submissions (3.6) are the ordinary
-   ones, of that moment. A submitter that has left the form: without it. So:
+   ones, of that moment. A submitter that has left the form: without it.
+   **In the middle of something is narrow, and bounded.** Typing counts only from an `input` event that came after
+   the press: a user who submitted with Enter has the focus in that field and has typed nothing since, so nothing
+   holds the submission back, and a blur is not waited for. Typing ends with the field's `change` or blur, and in any
+   case **2 seconds after the last `input` event**: a user who typed a word and then looks at the screen is sent
+   2 seconds later, with that word. What they see meanwhile is what they saw during the uploads: the form is `pending`.
+   So:
    - a file added or replaced during the wait is waited for and sent; a file removed is not sent;
    - a field edited during the wait is sent as edited;
    - a form that is not valid any more (a `required` FileUpload whose file was removed) is refused then, with the
@@ -1097,7 +1103,10 @@ sending. A plain `<form>` cannot hold a press, and refuses instead.
    that closes after that must not drop the record. The data is taken and judged at the unmount, as in rule 2. The
    uploads that run go on, not cancelled through `signal`, and when they have ended their values are put in their
    places and the action is called. This is the only case in which an entry is filled in later: nobody can change
-   the form any more. **Nothing there can show a failure**, so it is reported (conventions 2.4) and nothing is sent: a
+   the form any more. **Nothing there can show a failure**, so it is reported (conventions 2.4) and nothing is sent.
+   The report is the only sign that the record was not saved: the app gets it in the `onError` of an
+   `ActionErrorProvider` that is above what unmounts (around the dialog, not inside it) and shows it there, for
+   example as a toast; without one it goes to `reportError`. Reported are: a
    form that is not valid at the unmount; an upload that throws (as itself, once) or calls
    `details.keepDraft(message)` (as an `Error` with that message, or the fallback of `file-upload.md` 7).
    A FileUpload that unmounts alone is no longer in the form: its uploads are cancelled as always

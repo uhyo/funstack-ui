@@ -44,3 +44,34 @@ Design: `design/components/file-upload.md`. Research: `docs/research/file-upload
   navigate on a missed drop, so that rule needs a human check.
 - Same file picked again while the input holds it: does `change` fire? Not measurable with Playwright. If it does
   not, empty a second, nameless input per pick instead (React Aria empties `value` before each open).
+
+## The held press (field-form.md 3.6.2, 2027-01-03): cases, one by one
+
+Each: the steps, and what the rule gives. For dev-381 to turn into test rows. The reviewer's full list had not arrived when this was written;
+cases 1 to 4 are the ones the lead named, the rest are mine. Add the others here when they arrive.
+
+1. One file (no `multiple`), press, pick another file during the wait. The new file uploads, so the press stays held; sent with the new file's
+   value and nothing of the old one (rules 1, 2).
+2. A `formaction` submission runs (React's), the user adds a file and presses the normal button, the first succeeds and React resets the form. The
+   held press is dropped, the uploads are cancelled, and it is reported (rule 6). With the Form's own submission in flight instead: no reset while
+   the press is held (rule 6), the second is made after the uploads.
+3. A Field `validate` that reads the files: it runs at the press (a failure refuses at once) and again when the submission is made, on the files of
+   that moment (rule 2).
+4. Two FileUploads, press while B uploads, remove an uploaded file from A. A's file is not in the form at the sending, so it is not sent (rule 2).
+5. Press with Enter in a text field, upload ends, nothing typed since: sent at once, focus still in the field (rule 2).
+6. Press, type in another field, upload ends mid-word: sent at the field's `change` or blur, or 2 seconds after the last `input`, with the text of
+   then. A press in that time sends at once (rules 2, 5).
+7. Press, remove the only file of a `required` FileUpload, the other upload ends: refused with the browser's message, focus on the Trigger's
+   input, `pending` ends (rule 2).
+8. Press "Save draft", press "Publish", upload ends: one submission, with Publish's entry (rule 5).
+9. Press, the upload throws: nothing sent, the message shows at the control, focus to the Trigger's input, spoken; `pending` ends (rule 4). With
+   `details.reject()`: the file is gone and the submission is made without it.
+10. Press, reset button: nothing sent, nothing said. `form.reset()` from code: nothing sent, reported (rule 6).
+11. Press in a dialog, Escape, content unmounts, upload ends: the action is called once with the data of the unmount plus the upload's value in
+    its place. The upload fails instead: not called, reported once. The form was not valid at the unmount: not called, reported (rule 7).
+12. Press, the FileUpload alone unmounts (a conditional field): its uploads are cancelled, the press is made from the rest of the form (rule 7).
+13. Press, add a file after the first upload ended but before the submission was made (the user was typing): held again until it ends (rule 2).
+14. A submitter with `formaction`, press while an upload runs: held, then React's path runs it with that submitter; no message (rule 2).
+15. A FileUpload without `name`, or disabled, uploading: the press is not held (rule 1).
+16. A plain `<form>`: refused with "Wait until the files are uploaded." (unchanged).
+
