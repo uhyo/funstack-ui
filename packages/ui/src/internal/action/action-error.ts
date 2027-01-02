@@ -70,7 +70,7 @@ function isNextControlFlow(error: unknown): boolean {
  * back like a failure, and nothing to tell the user (conventions 2.4). A `TimeoutError` is a
  * failure.
  */
-function isCancellation(error: unknown): boolean {
+export function isCancellation(error: unknown): boolean {
   return stringOf(error, "name") === "AbortError";
 }
 

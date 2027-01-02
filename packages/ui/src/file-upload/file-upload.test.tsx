@@ -80,7 +80,9 @@ const names = (): string[] =>
 const button = (name: string): HTMLElement => screen.getByRole("button", { name });
 const status = (name: string): string | undefined => screen.getByTestId(name).dataset["status"];
 const hiddenValues = (): string[] =>
-  [...document.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map(({ value }) => value);
+  [...document.querySelectorAll<HTMLInputElement>("input[type=hidden]")]
+    .map(({ value }) => value)
+    .filter(Boolean);
 
 /** Records what is spoken (`ariaNotify`, which jsdom has not). */
 function recordSpeech(): string[] {

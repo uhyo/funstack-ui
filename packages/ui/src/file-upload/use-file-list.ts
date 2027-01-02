@@ -1,7 +1,7 @@
 "use client";
 import { addTransitionType, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createActionDetails } from "../internal/action/action-details.js";
-import { useActionErrorReport } from "../internal/action/action-error.js";
+import { isCancellation, useActionErrorReport } from "../internal/action/action-error.js";
 import { commitWithAction } from "../internal/action/action-scope.js";
 import { callAction, failureOf, isKeptDraft } from "../internal/action/call-action.js";
 import type { KeepDraftRecord } from "../internal/action/call-action.js";
@@ -11,6 +11,7 @@ import { useConnected } from "../internal/action/use-connected.js";
 import { useMounted } from "../internal/action/use-mounted.js";
 import { useTurns } from "../internal/action/use-turns.js";
 import { transitionTypes } from "../internal/transition-types.js";
+import type { UploadWait } from "../internal/form/submission-wait.js";
 import type { ActionDetails, ChangeReason } from "../internal/types.js";
 import { useLatest } from "../internal/use-latest.js";
 import type { GivenFile } from "./file-rules.js";
@@ -43,6 +44,12 @@ interface Job {
   running: boolean;
 }
 
+/** A submission that waits for the uploads that ran at the submit (field-form.md 3.6.2). */
+interface Wait {
+  readonly uploads: readonly string[];
+  readonly onEnd: (result: "uploaded" | "failed" | "cleared") => void;
+}
+
 export interface FileListOptions {
   readonly uploadAction: UploadAction | undefined;
   readonly removeAction: FileUploadRootProps["removeAction"];
@@ -50,6 +57,8 @@ export interface FileListOptions {
   readonly onFiles: (files: readonly File[]) => void;
   /** The last running upload has ended. */
   readonly onUploaded: (uploaded: number, failed: number) => void;
+  /** What an upload says that failed without an error and that no list can show. */
+  readonly failedMessage: string;
 }
 
 export interface FileList {
@@ -74,6 +83,11 @@ export interface FileList {
   readonly retry: (id: string, event: Event) => void;
   /** Stable. Every file leaves (a form reset). */
   readonly clear: () => void;
+  /**
+   * Stable. Waits for the uploads that run now: `onEnd` is called once, in the task in which the last
+   * one has ended or one has failed. They go on after the unmount, until `leave`.
+   */
+  readonly wait: (onEnd: Wait["onEnd"]) => UploadWait;
   /** Stable. The object URL of an item's file, until the item leaves. */
   readonly urlOf: (id: string) => string | null;
 }
@@ -133,6 +147,24 @@ export function useFileList(options: FileListOptions): FileList {
       urls.delete(id);
       write(entriesRef.current.filter((entry) => entry.item.id !== id));
     };
+    const waits = new Set<Wait>();
+    /** Tells the submissions whose uploads have ended. */
+    const endWaits = (): void => {
+      for (const wait of [...waits]) {
+        const hasFailed = entriesRef.current.some(
+          ({ item }) => item.status === "failed" && wait.uploads.includes(item.id),
+        );
+        if (!hasFailed && wait.uploads.some((id) => jobs.has(id))) continue;
+        // Another one may have been told of a reset meanwhile.
+        if (waits.delete(wait)) wait.onEnd(hasFailed ? "failed" : "uploaded");
+      }
+    };
+    /** After the unmount: the uploads that nobody waits for end. */
+    const cancelUnwanted = (): void => {
+      const wanted = new Set([...waits].flatMap((wait) => wait.uploads));
+      for (const id of [...jobs.keys()]) if (!wanted.has(id)) cancel(id);
+    };
+    let isDisposed = false;
     /** Ends the upload of a file that is not wanted any more: its result is dropped. */
     const cancel = (id: string): void => {
       const job = jobs.get(id);
@@ -187,8 +219,12 @@ export function useFileList(options: FileListOptions): FileList {
         if (jobs.get(id) !== job) return;
         const failure = failureOf(error);
         // `details.reject()`: the action has dealt with the file.
-        end(isKeptDraft(error) ? { status: "failed", message: kept.message } : null);
-        if (failure !== null) report(failure.error);
+        const keeps = isKeptDraft(error);
+        // A submission waited for it, and there is no list to show the failure in.
+        const isUnseen = isDisposed && keeps && (failure === null || isCancellation(failure.error));
+        end(keeps ? { status: "failed", message: kept.message } : null);
+        if (isUnseen) report(new Error(kept.message ?? latest.current.failedMessage));
+        else if (failure !== null) report(failure.error);
       };
       let called: Promise<void> | undefined;
       try {
@@ -215,11 +251,21 @@ export function useFileList(options: FileListOptions): FileList {
       else void called.then(succeeded, refused);
     };
 
+    /** Every upload that could start has started. Then what follows the ones that ended. */
+    const pump = (): void => {
+      if (pumping) return;
+      startUploads();
+      if (jobs.size === 0) {
+        const { uploaded, failed } = ended.current;
+        ended.current = { uploaded: 0, failed: 0 };
+        if (uploaded + failed > 0) latest.current.onUploaded(uploaded, failed);
+      }
+      endWaits();
+    };
+    // An action that returns no promise ends, and asks again, inside the loop below.
     let pumping = false;
     /** Starts what may start, in the order of the list. */
-    const pump = (): void => {
-      // An action that returns no promise ends, and asks again, inside the loop below.
-      if (pumping) return;
+    const startUploads = (): void => {
       pumping = true;
       try {
         for (;;) {
@@ -227,7 +273,7 @@ export function useFileList(options: FileListOptions): FileList {
           for (const job of jobs.values()) if (job.running) running += 1;
           if (running >= AT_ONCE) return;
           const next = entriesRef.current.find(({ item }) => jobs.get(item.id)?.running === false);
-          if (next === undefined) break;
+          if (next === undefined) return;
           const { id, file } = next.item;
           change(id, { status: "uploading" });
           start(id, file, jobs.get(id)!);
@@ -235,10 +281,6 @@ export function useFileList(options: FileListOptions): FileList {
       } finally {
         pumping = false;
       }
-      if (jobs.size > 0) return;
-      const { uploaded, failed } = ended.current;
-      ended.current = { uploaded: 0, failed: 0 };
-      if (uploaded + failed > 0) latest.current.onUploaded(uploaded, failed);
     };
 
     const enqueue = (
@@ -265,6 +307,7 @@ export function useFileList(options: FileListOptions): FileList {
       for (const { item } of entriesRef.current) drop(item.id);
       ended.current = { uploaded: 0, failed: 0 };
       filesChanged();
+      for (const wait of [...waits]) if (waits.delete(wait)) wait.onEnd("cleared");
     };
 
     return {
@@ -346,10 +389,22 @@ export function useFileList(options: FileListOptions): FileList {
         );
       },
       clear,
-      /** At the unmount: nobody can see or send a result any more. */
+      wait: (onEnd: Wait["onEnd"]): UploadWait => {
+        const wait: Wait = { uploads: [...jobs.keys()], onEnd };
+        waits.add(wait);
+        return {
+          valueOf: (id) => shownOf(entriesRef.current).find((item) => item.id === id)?.value,
+          leave: () => {
+            waits.delete(wait);
+            if (isDisposed) cancelUnwanted();
+          },
+        };
+      },
+      /** At the unmount: nobody can see a result any more, and only a submission can send one. */
       dispose: (): void => {
+        isDisposed = true;
         cancelAnimationFrame(progress.current.frame);
-        for (const id of [...jobs.keys()]) cancel(id);
+        cancelUnwanted();
         for (const url of urls.values()) URL.revokeObjectURL(url);
         urls.clear();
       },
@@ -375,6 +430,6 @@ export function useFileList(options: FileListOptions): FileList {
 
   const items = useMemo(() => shownOf(entries), [entries]);
   const current = useCallback(() => shownOf(entriesRef.current), []);
-  const { add, start, remove, retry, clear, urlOf } = queue;
-  return { items, current, removing, add, start, remove, retry, clear, urlOf };
+  const { add, start, remove, retry, clear, wait, urlOf } = queue;
+  return { items, current, removing, add, start, remove, retry, clear, wait, urlOf };
 }

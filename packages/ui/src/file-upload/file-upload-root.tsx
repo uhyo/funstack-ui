@@ -10,7 +10,9 @@ import {
   matchesFocusVisible,
   useFocusRepair,
 } from "../internal/collection/use-focus-repair.js";
-import { isAttempt } from "../internal/form/submission-attempt.js";
+import { isAttempt, reportAttempt } from "../internal/form/submission-attempt.js";
+import type { UploadControl } from "../internal/form/submission-wait.js";
+import { registerUploadControl, waitsForUploads } from "../internal/form/submission-wait.js";
 import { useFieldControl, useFieldValueChange } from "../internal/form/use-field-control.js";
 import { useFormReset } from "../internal/form/use-form-reset.js";
 import type {
@@ -261,7 +263,10 @@ export function FileUploadRoot(props: FileUploadRootProps) {
   const ownMessageNow = (): string => {
     if (!uploads) return "";
     if (list.current().some((item) => item.status === "failed")) return FAILED_MESSAGE;
-    return isUploading() ? WAIT_MESSAGE : "";
+    if (!isUploading()) return "";
+    // A submission of a `Form.Root` waits itself (field-form.md 3.6.2), unless it could not.
+    const waits = !wasRefused.current && waitsForUploads(inputRef.current?.form ?? null);
+    return waits ? "" : WAIT_MESSAGE;
   };
   /** A submission was refused because of an upload that runs: the message shows from then on. */
   const wasRefused = useRef(false);
@@ -292,6 +297,7 @@ export function FileUploadRoot(props: FileUploadRootProps) {
     removeAction,
     onFiles: writeFiles,
     onUploaded: (uploaded, failed) => void say({ type: "uploaded", uploaded, failed }),
+    failedMessage: FAILED_MESSAGE,
   });
   const { items } = list;
   const pending = list.removing || items.some((item) => item.pending);
@@ -372,11 +378,44 @@ export function FileUploadRoot(props: FileUploadRootProps) {
   /** The number of resets: a folder that was being read is not added after one. */
   const resets = useRef(0);
   const takes = (): boolean => !disabled && !readOnly;
+  /** Shows why the form is not sent, as the browser does after a submit that it refused. */
+  const showRefusal = (): void => {
+    const input = inputRef.current;
+    if (input === null) return;
+    // The commit that writes it may be to come.
+    if (ownMessage() !== "") input.setCustomValidity(ownMessage());
+    reportAttempt(input);
+  };
+  /** The inputs of the uploads' strings, by the item's id. Kept while an `<Activity>` hides them. */
+  const [hidden] = useState(() => new Map<string, HTMLInputElement>());
+  const registerInput = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (input !== null) hidden.set(input.dataset["item"]!, input);
+    },
+    [hidden],
+  );
   const handlers = useLatest({
+    isBusy: () => !disabled && isUploading(),
+    wait: (onEnd: (isSent: boolean) => void) =>
+      list.wait((result) => {
+        if (result === "cleared") return onEnd(false);
+        // Nobody can have changed it since the unmount, and nothing can show here.
+        if (!mounted.current) return onEnd(result === "uploaded");
+        // The user may have removed the only file of a `required` field.
+        const isSent = result === "uploaded" && inputRef.current?.validity.valid !== false;
+        onEnd(isSent);
+        if (!isSent) handlers.current.showRefusal();
+      }),
+    refuse: () => {
+      wasRefused.current = true;
+      showRefusal();
+    },
+    showRefusal,
     takes,
     attach: (input: HTMLInputElement): void => {
       if (inputRef.current === input) return;
       inputRef.current = input;
+      if (uploads) registerUploadControl(input, control);
       const files = list.current().map(({ file }) => file);
       if (files.length > 0) {
         writeFiles(files);
@@ -448,6 +487,18 @@ export function FileUploadRoot(props: FileUploadRootProps) {
       list.retry(id, event);
     },
   });
+  const control = useMemo<UploadControl>(
+    () => ({
+      isBusy: () => handlers.current.isBusy(),
+      inputs: () => {
+        for (const [id, input] of hidden) if (!input.isConnected) hidden.delete(id);
+        return hidden;
+      },
+      wait: (onEnd) => handlers.current.wait(onEnd),
+      refuse: () => handlers.current.refuse(),
+    }),
+    [handlers, hidden],
+  );
   const stable = useMemo(
     () => ({
       attachInput: (input: HTMLInputElement) => {
@@ -571,15 +622,18 @@ export function FileUploadRoot(props: FileUploadRootProps) {
     <FileUploadContext value={context}>
       {uploads &&
         name !== undefined &&
-        items.map(({ id, value }) =>
-          value === undefined ? null : (
+        items.map(({ id, pending, value }) =>
+          // One for an upload that runs, too: its place in the data of a submission that waits.
+          value === undefined && !pending ? null : (
             <input
               key={id}
+              ref={registerInput}
+              data-item={id}
               type="hidden"
               name={name}
               form={form}
-              value={value}
-              disabled={disabled}
+              value={value ?? ""}
+              disabled={disabled || value === undefined}
             />
           ),
         )}

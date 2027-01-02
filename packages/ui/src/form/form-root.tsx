@@ -24,6 +24,12 @@ import { FormPendingProvider } from "../internal/form/form-pending.js";
 import { draftEntryOf } from "../internal/form/draft-input.js";
 import { elementsOf } from "../internal/form/submission-attempt.js";
 import { attemptedForm } from "../internal/form/submission-check.js";
+import {
+  busyUploads,
+  readUnfinished,
+  setWaitsForUploads,
+} from "../internal/form/submission-wait.js";
+import type { UnfinishedData, UploadControl } from "../internal/form/submission-wait.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import {
   afterScope,
@@ -48,6 +54,7 @@ import { claimReveal } from "../internal/reveal.js";
 import type { RevealAnswer } from "../internal/reveal.js";
 import { hasFormError, normaliseErrorValue } from "../internal/form/validity.js";
 import type { FieldErrorValue, FormErrors } from "../internal/form/validity.js";
+import { useWaitingSubmissions } from "./use-waiting-submissions.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -101,6 +108,10 @@ export interface FormRootProps extends Omit<
    * a failure too: it is reported like an error that the action throws. Not together with the
    * `errors` or `error` prop, and not for a submission made before hydration: for that, use
    * `useActionState` and the props.
+   *
+   * While files of a `FileUpload` in the form upload, a submission waits for them and is `pending`:
+   * the action is called with their values, or not at all if one fails. It gets what the other
+   * controls held at the submit.
    *
    * An action that throws or rejects is reported to the nearest `ActionErrorProvider`: the form
    * keeps its values, is not reset, and no focus moves. This does not cover the function of
@@ -170,8 +181,8 @@ interface Submission extends FormSubmission {
   /** The Form ran the action itself (`onSubmit` + its own transition). */
   intercepted: boolean;
   formData: FormData | null;
-  /** What the form held, without the submitter's entry. */
-  readonly sent: FormData;
+  /** What the form held, without the submitter's entry. Written again when its uploads have ended. */
+  sent: FormData;
   /** The texts behind entries of `sent` (`draftTexts`). */
   readonly texts: ReadonlyMap<Element, string>;
   /** The inputs of `texts` that the user has typed in since. */
@@ -247,7 +258,9 @@ function noteInput(
 /** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
 interface PendingRun {
   readonly id: number;
-  readonly data: FormData | null;
+  data: FormData | null;
+  /** Its uploads run (design 3.6.2): `data` is not final. */
+  unfinished: { readonly data: UnfinishedData; readonly busy: readonly UploadControl[] } | null;
   /** It is no longer pending: a repeat is ignored only while `holdRepeats` says so. */
   over: boolean;
   /** The form's data after the reset of its success: untouched, it is a repeat too. */
@@ -482,7 +495,10 @@ export function FormRoot(props: FormRootProps) {
   // React runs the submission, so its form status counts: a `formAction` submitter, or one that it
   // replays at hydration, which no event here begins.
   const [reacts, setReacts] = useState(true);
-  const pending = isPending || (reacts && statusPending);
+  // A submission waits for uploads (design 3.6.2), outside any transition.
+  const [isWaiting, waiting] = useWaitingSubmissions();
+  const isOwnPending = isPending || isWaiting;
+  const pending = isOwnPending || (reacts && statusPending);
   // The result that the action returned. Not with the props: then the parent has it.
   const [returned, setReturned] = useState<ReturnedResult | null>(null);
   const warnedReturned = useRef(false);
@@ -546,8 +562,12 @@ export function FormRoot(props: FormRootProps) {
   const pendingRun = useRef<PendingRun | null>(null);
   // The user edited a control that the form data does not show (no `name`) since that submission.
   const editedUnnamed = useRef(false);
-  const begin = (id: number, data: FormData | null): void => {
-    pendingRun.current = { id, data, over: false, reset: null };
+  const begin = (
+    id: number,
+    data: FormData | null,
+    unfinished: PendingRun["unfinished"] = null,
+  ): void => {
+    pendingRun.current = { id, data, unfinished, over: false, reset: null };
     editedUnnamed.current = false;
   };
   const release = (id: number): void => {
@@ -585,7 +605,17 @@ export function FormRoot(props: FormRootProps) {
     if (run.over && heldBy.current?.() !== true && !isFinishing()) return false;
     const { submitter } = event;
     if (submitter?.hasAttribute("formaction") === true) return false;
-    const data = new FormData(event.target as HTMLFormElement, submitter);
+    const form = event.target as HTMLFormElement;
+    const { unfinished } = run;
+    const isNew = (control: UploadControl): boolean => unfinished?.busy.includes(control) !== true;
+    // Files that were added since.
+    if (busyUploads(form).some(isNew)) return false;
+    if (unfinished !== null) {
+      const now = readUnfinished(form, submitter, unfinished.busy);
+      const { places, others } = unfinished.data;
+      return [...now.places].every((place) => places.has(place)) && sameData(others, now.others);
+    }
+    const data = new FormData(form, submitter);
     return sameData(run.data, data) || (run.reset !== null && sameData(run.reset, data));
   });
   // The newest submission that is over when its transition commits (no promise, or a success with
@@ -688,6 +718,7 @@ export function FormRoot(props: FormRootProps) {
         if (event.target !== form || event.defaultPrevented || submission.current === null) return;
         submission.current.edited = false;
         submission.current.typed.clear();
+        waiting.withdraw();
       };
       // Before the browser validates: a value may have changed with no event, and then no server
       // error blocks (design 3.4).
@@ -714,8 +745,11 @@ export function FormRoot(props: FormRootProps) {
         if (formRef.current === form) formRef.current = null;
       };
     },
-    [checkElement, ignored, latest],
+    [checkElement, ignored, latest, waiting],
   );
+  useLayoutEffect(() => {
+    if (formRef.current !== null) setWaitsForUploads(formRef.current, isFunction);
+  }, [isFunction]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (typeof action !== "function") return; // a navigating form: the browser's
@@ -736,13 +770,23 @@ export function FormRoot(props: FormRootProps) {
       event.preventDefault();
       return;
     }
+    const form = event.currentTarget;
+    const isReacts = submitter?.hasAttribute("formaction") === true;
+    const busy = busyUploads(form);
+    if (isReacts && busy.length > 0) {
+      // React calls that action, and cannot wait (design 3.6.2 rule 11).
+      event.preventDefault();
+      const refused = submission.current;
+      if (refused?.event === native) submission.current = refused.previous;
+      for (const control of busy) control.refuse();
+      return;
+    }
     setFailed(false);
     let current = submission.current;
-    if (current?.event !== native)
-      submission.current = current = newSubmission(native, event.currentTarget, null);
+    if (current?.event !== native) submission.current = current = newSubmission(native, form, null);
     current.previous = null; // no veto can come any more
     // A per-button action: React's own path (and its automatic reset).
-    if (submitter?.hasAttribute("formaction") === true) {
+    if (isReacts) {
       setReacts(true);
       setReactRuns(reactRuns + 1);
       return;
@@ -751,14 +795,12 @@ export function FormRoot(props: FormRootProps) {
     if (!statusPending) setReacts(false);
     // react-dom now skips its action run and its reset, and still starts the form's status.
     event.preventDefault();
-    const formData = new FormData(event.currentTarget, submitter);
+    let formData = new FormData(form, submitter);
     current.intercepted = true;
     current.formData = formData;
     const id = ++latestRun.current;
-    begin(id, formData);
     // One call at a time (conventions 2.5, 2.7); `whilePending="run"` neither waits nor makes wait.
     const takesTurns = whilePending === "ignore";
-    const waits = takesTurns && turns.taken();
     /**
      * This submission is over. If it is the newest, nothing follows an earlier success any more, so
      * that one is over too. Its transition can wait for data it loads, which would hold a transition
@@ -883,24 +925,55 @@ export function FormRoot(props: FormRootProps) {
       if (holds) turns.pass();
       return end;
     };
-    const turn = waits
-      ? turns.wait(
-          false,
-          () => {},
-          (begin) => void act(begin).then((end) => end()),
-        )
-      : undefined;
-    // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
-    // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
-    const run = async (): Promise<EndRun | void> => {
-      if (turn === undefined) return act();
-      const begin = await turn;
-      // `null`: called without this transition, which has to end (`Turns.lost`).
-      if (begin !== null) return act(begin);
-    };
     let endRun: () => void = ignore;
-    startInScope(() => {
-      endRun = startOwnTransition(run);
+    const send = (): void => {
+      const turn =
+        takesTurns && turns.taken()
+          ? turns.wait(
+              false,
+              () => {},
+              (begin) => void act(begin).then((end) => end()),
+            )
+          : undefined;
+      // Always in the Form's transition, also while something is pending (conventions 2.3.1): a
+      // `useActionState` dispatch must be called in one, and the Form cannot know that it has one.
+      const run = async (): Promise<EndRun | void> => {
+        if (turn === undefined) return act();
+        const begin = await turn;
+        // `null`: called without this transition, which has to end (`Turns.lost`).
+        if (begin !== null) return act(begin);
+      };
+      startInScope(() => {
+        endRun = startOwnTransition(run);
+      });
+    };
+    const isBehind = takesTurns && waiting.isOrdered();
+    if (busy.length === 0 && !isBehind) {
+      begin(id, formData);
+      send();
+      return;
+    }
+    // Design 3.6.2: called when the uploads that run now have ended, with their values.
+    const data = readUnfinished(form, submitter, busy);
+    const sent = readUnfinished(form, null, busy);
+    begin(id, formData, busy.length === 0 ? null : { data, busy });
+    waiting.add({
+      busy,
+      inOrder: takesTurns,
+      onUploaded: (valueOf) => {
+        current.formData = formData = data.fill(valueOf);
+        current.sent = sent.fill(valueOf);
+        if (pendingRun.current?.id === id) {
+          pendingRun.current.data = formData;
+          pendingRun.current.unfinished = null;
+        }
+      },
+      send,
+      // Nothing was sent: what the form shows stays, as after an action that threw.
+      onDrop: () => {
+        release(id);
+        if (id === latestRun.current) setFailed(true);
+      },
     });
   };
 
@@ -1083,7 +1156,7 @@ export function FormRoot(props: FormRootProps) {
     style,
     children: (s) => (
       <FormPendingProvider
-        own={isPending}
+        own={isOwnPending}
         reacts={reacts}
         onStatusChange={isFunction ? onStatusChange : ignore}
         onEnd={onEnd}
