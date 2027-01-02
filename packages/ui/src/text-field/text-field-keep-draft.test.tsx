@@ -591,8 +591,8 @@ describe("TextField: details.keepDraft() per mode (#300)", () => {
     await flushMicrotasks(2);
     expect(typeof seen!.keepDraft).toBe("function");
     expect("keepDraft" in seen!).toBe(true);
-    expect(Object.keys(seen!)).toEqual(["reason"]);
-    expect(JSON.stringify(seen)).toBe('{"reason":"activate"}');
+    expect(Object.keys(seen!)).toEqual(["reason", "valid"]);
+    expect(JSON.stringify(seen)).toBe('{"reason":"activate","valid":true}');
   });
 });
 

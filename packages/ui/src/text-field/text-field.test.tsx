@@ -265,7 +265,7 @@ describe("TextField", () => {
       expect(next).toBe("Report");
       expect(details.reason).toBe("activate");
       expect(details.event?.type).toBe("focusout");
-      expect(JSON.stringify(details)).toBe('{"reason":"activate"}');
+      expect(JSON.stringify(details)).toBe('{"reason":"activate","valid":true}');
       expect(field().value).toBe("Report");
       expect(committed()).toBe("Report");
     });
@@ -1245,7 +1245,7 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     expect(seen.at(-1)).toMatchObject({ value: "Untitled draft", text: "ab" });
   });
 
-  it("reset to a text that is invalid itself: shown, unsaved, not dispatched; Escape shows the saved text", async () => {
+  it("reset to a text that is invalid itself: dispatched with valid false, and it is the value", async () => {
     const action = vi.fn<Fn>();
     render(<Inline action={action} defaultValue="" />);
     typeText("Good title");
@@ -1256,12 +1256,14 @@ describe("TextField: an invalid draft stays a draft (#220)", () => {
     await flushMicrotasks();
     await act(async () => (screen.getByTestId("form") as HTMLFormElement).reset());
     await flushMicrotasks();
-    expect(action.mock.calls.map(([n, d]) => [n, d.reason])).toEqual([["Good title", "activate"]]);
+    expect(action.mock.calls.map(([n, d]) => [n, d.reason, d.valid])).toEqual([
+      ["Good title", "activate", true],
+      ["", "platform", false],
+    ]);
     expect(field().value).toBe("");
-    expect(field()).toHaveAttribute("data-unsaved", "");
-    expect(key("Escape").defaultPrevented).toBe(true);
-    expect(field().value).toBe("Good title");
     expect(field()).not.toHaveAttribute("data-unsaved");
+    expect(key("Escape").defaultPrevented).toBe(false);
+    expect(field().value).toBe("");
   });
 
   it.each(["readOnly", "disabled"] as const)("%s turning on drops the kept draft", async (prop) => {

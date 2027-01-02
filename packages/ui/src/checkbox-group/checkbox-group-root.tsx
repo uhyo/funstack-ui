@@ -334,6 +334,10 @@ export function CheckboxGroupRoot({
   // the HTML default (design 3.1).
 
   const base = (): ValueSet => intendedValue(latestInFlight, optimistic);
+  const writeItems = () => {
+    const want = base();
+    for (const item of readItems(fieldsetRef.current, name)) item.checked = want.has(item.value);
+  };
 
   /** The latest dispatch was a form reset (see `reducer`); read by `dispatchEqualReset`. */
   const latestIsReset = useRef(false);
@@ -436,12 +440,8 @@ export function CheckboxGroupRoot({
     // Read-only: boxes clicked before hydration are put back, nothing dispatched (the Parents
     // undo their own click when they mount).
     readOnly,
-    restore: () => {
-      const want = base();
-      for (const item of readItems(fieldsetRef.current, name)) {
-        item.checked = want.has(item.value);
-      }
-    },
+    restore: writeItems,
+    writeAfterReset: writeItems,
   });
 
   useLayoutEffect(() => {

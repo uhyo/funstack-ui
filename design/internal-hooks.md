@@ -414,6 +414,11 @@ Rules, which component docs cite instead of restating:
      number input) is uncontrolled: `defaultValue` is the reset target, `.value` is written
      through the ref at every change and re-applied after every commit, so the platform's own
      reset applies and no `onResetEvent` mirror is needed.
+   **A target that is refused in the same event** (a synchronous `details.reject()`) changes no
+   prop, so react-dom writes nothing and the members of a group keep what the reset algorithm
+   wrote. A group of native inputs (RadioGroup, CheckboxGroup, Slider) passes `writeAfterReset`:
+   after a reset was dispatched, `useNativeGroupReconciliation` renders once more and the group
+   writes `base()` to its members. A single checkable input does it at every commit (rule 8).
 7. **A cancelled `reset`** dispatches nothing: the hook reads `event.defaultPrevented` when
    the callback is due (rule 5), after every listener has run, so a `preventDefault()` from
    any of them counts (React's delegated `onReset` on the form, a listener on `document`).

@@ -82,7 +82,7 @@ export interface NumberFieldValueChangeDetails extends ActionDetails {
    * `max`, `step`) and, inside a Field, `validate`. Not a server error. Always `true` for typed
    * text: neither action is called for an invalid typed number, which stays in the field as a
    * draft (conventions 3.3.1). `false` for a form reset to an invalid value, and for a step that a
-   * Field's `validate` refuses; those are not passed to `valueCommitAction`.
+   * Field's `validate` refuses; of these two, `valueCommitAction` hears the reset only.
    */
   readonly valid: boolean;
 }
@@ -100,6 +100,11 @@ export interface NumberFieldValueCommitDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** What produced the value: typed text, a button, a key, the wheel; `null` for "platform". */
   readonly source: NumberFieldSource | null;
+  /**
+   * The field is valid with this value: its native constraints and, inside a Field, `validate`.
+   * `false` only for a form reset to an invalid value (an empty `required` field).
+   */
+  readonly valid: boolean;
 }
 
 /** The state every NumberField part's function props receive (one object, Field's precedent). */
@@ -165,8 +170,9 @@ export interface NumberFieldRootProps extends Omit<
    */
   valueChangeAction?: ChangeAction<number | null, NumberFieldValueChangeDetails>;
   /**
-   * Never called with an invalid number, which stays in the field, unsaved, and is committed when it
-   * becomes valid without another edit.
+   * Never called with an invalid number of the user's, which stays in the field, unsaved, and is
+   * committed when it becomes valid without another edit. A form reset is the one call with
+   * `details.valid` `false`, when its target is invalid.
    * Runs inside the Root's commit transition once per gesture: a valid typed text's blur or Enter, a
    * hold's release, each key press, each wheel event, a form reset, text typed before hydration.
    * Where the save goes; uncontrolled state is committed when it resolves. A rejection keeps what
@@ -593,7 +599,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
     stepAction: valueChangeAction,
     // `keepDraft` is virtual: `useStepCommit` attaches it for this action (`onKeptDraft`).
     commitAction: valueCommitAction as
-      | ChangeAction<number | null, NumberFieldDetailsFields & ActionDetails>
+      | ChangeAction<number | null, NumberFieldValueCommitDetails>
       | undefined,
     stepTypes: STEP_TYPES,
     commitTypes: COMMIT_TYPES,

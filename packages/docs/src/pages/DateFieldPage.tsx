@@ -326,7 +326,7 @@ export function DateFieldPage() {
             name: "valueChangeAction",
             type: "ChangeAction<Temporal.PlainDate | null, DateFieldValueChangeDetails>",
             description:
-              "Called when the user has typed another date, and for a form reset. Runs in the Root's transition, and the field shows the new date with `data-pending` until the action has settled. Never called for a text that is not a date, or for a date that is not valid. See [A save that fails](#a-save-that-fails). " +
+              "Called when the user has typed another date, and for a form reset. Runs in the Root's transition, and the field shows the new date with `data-pending` until the action has settled. Never called for a text that is not a date, or for a date of the user's that is not valid. See [A save that fails](#a-save-that-fails). " +
               ACTION_WAITS +
               " A Server Function gets a string: [wrap it](/concepts/dates#server-functions). The event log has an entry for each call, [without the date](/concepts/event-log#privacy).",
           },
@@ -408,7 +408,7 @@ export function DateFieldPage() {
           "`data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field."
         }
         note={
-          'The details of `valueChangeAction` are `{ reason, event, previous }` (`DateFieldValueChangeDetails`). `reason` is `"activate"` for a typed date. It is `"platform"` for a form reset and for a date typed before hydration. `previous` is the saved date before this change, or `null`.'
+          'The details of `valueChangeAction` are `{ reason, event, previous, valid }` (`DateFieldValueChangeDetails`). `reason` is `"activate"` for a typed date. It is `"platform"` for a form reset and for a date typed before hydration. `previous` is the saved date before this change, or `null`. `valid` is `false` only for a form reset to a date that is not valid, such as an empty `required` field.'
         }
       />
 
@@ -650,7 +650,11 @@ export function DateFieldPage() {
         </li>
         <li>
           <strong>A form reset</strong> shows the latest <code>defaultValue</code> again, and drops
-          a draft.
+          a draft. For a controlled field, the action gets the <code>value</code> that the field had
+          when it mounted. A <code>required</code> field can become empty in this way.{" "}
+          <code>valueChangeAction</code> is then called with <code>null</code> and{" "}
+          <code>details.valid</code> <code>false</code>, and an action that saves can{" "}
+          <a href="/concepts/action-details#commit-valid">refuse it</a>.
         </li>
       </ul>
 

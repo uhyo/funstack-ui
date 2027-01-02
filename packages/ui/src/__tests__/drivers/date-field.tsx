@@ -47,7 +47,7 @@ export const dateFieldDriver: NativeGroupPlatformDriver<
     await user.tab();
   },
   eventType: () => "focusout",
-  detailsFields: (i) => ({ reason: "activate", previous: VALUES[i]! }),
+  detailsFields: (i) => ({ reason: "activate", previous: VALUES[i]!, valid: true }),
   expectShown: (v) => {
     expect(field().value).toBe(text(v));
     expect(hidden().value).toBe(v ?? "");
@@ -74,6 +74,6 @@ export const dateFieldDriver: NativeGroupPlatformDriver<
   setDomValue: (container, v) => {
     container.querySelector("input")!.value = text(v);
   },
-  platformDetails: (from) => ({ reason: "platform", previous: from }),
+  platformDetails: (from) => ({ reason: "platform", previous: from, valid: true }),
   expectResetTarget: () => {},
 };

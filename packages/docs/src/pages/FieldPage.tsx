@@ -248,9 +248,9 @@ import { Form } from "@funstack/ui/form";
         <li>
           <strong>TextField, NumberField, DateField, DatePicker, Slider and OTPField</strong> do not
           call the action that saves (<code>valueCommitAction</code>, <code>completeAction</code>,
-          the <code>valueChangeAction</code> of a DateField or a DatePicker) with an invalid value.
-          The value stays on screen, and the Field shows its error at once, also after Enter. A
-          screen reader reads the error if the focus stays in the control.
+          the <code>valueChangeAction</code> of a DateField or a DatePicker) with an invalid value
+          of the user. The value stays on screen, and the Field shows its error at once, also after
+          Enter. A screen reader reads the error if the focus stays in the control.
         </li>
         <li>
           <strong>The other controls</strong>, such as Checkbox and Select, call their action for an
@@ -258,6 +258,13 @@ import { Form } from "@funstack/ui/form";
           that saves must check it: <code>if (!details.valid) return;</code>. An uncontrolled
           control keeps the value. For example, the user can clear a <code>required</code> checkbox.
           See <a href="/concepts/action-details#valid">details.valid</a>.
+        </li>
+        <li>
+          <strong>After a form reset, every control holds the reset value</strong>, without an
+          error. If the value is invalid, such as an empty <code>required</code> field, the action
+          of every control but the OTPField's <code>completeAction</code> is called with{" "}
+          <code>details.valid</code> <code>false</code>. An action that saves can{" "}
+          <a href="/concepts/action-details#commit-valid">refuse it</a>.
         </li>
       </ul>
 
@@ -390,6 +397,12 @@ import { Form } from "@funstack/ui/form";
           values after a success too, for example in a settings form, pass{" "}
           <code>{"autoReset={false}"}</code>. Code that submits the same data again after every save
           needs it too.
+        </li>
+        <li>
+          <strong>After the reset, the form looks new.</strong> Every control holds its latest{" "}
+          <code>defaultValue</code>, or offers the <code>value</code> that it had when it mounted to
+          its action. No text stays unsaved, and no error shows, also in a <code>required</code>{" "}
+          field that is empty again.
         </li>
         <li id="edited-since">
           <strong>A form that the user has edited since the submit is not reset.</strong> What they

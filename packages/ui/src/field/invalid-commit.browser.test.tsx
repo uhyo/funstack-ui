@@ -57,7 +57,7 @@ it("Enter in a form: neither the save nor the form's action runs; the error is s
   expect(error()).not.toBeEmptyDOMElement();
 });
 
-it("a reset to an empty required field saves nothing and shows no error", async () => {
+it("a reset to an empty required field: the action hears it, no error, nothing unsaved", async () => {
   const save = vi.fn();
   render(
     <form>
@@ -73,9 +73,14 @@ it("a reset to an empty required field saves nothing and shows no error", async 
   await user.keyboard("Plan");
   await user.click(screen.getByRole("button", { name: "Reset" }));
   await flushTasks(3);
-  expect(save.mock.calls.map(([next]) => next as string)).toEqual(["Plan"]);
+  expect(
+    save.mock.calls.map(([next, { reason, valid }]) => [next, reason, valid] as unknown),
+  ).toEqual([
+    ["Plan", "activate", true],
+    ["", "platform", false],
+  ]);
   expect(field().value).toBe("");
-  expect(field()).toHaveAttribute("data-unsaved", "");
+  expect(field()).not.toHaveAttribute("data-unsaved");
   expect(error()).toBeNull();
 });
 

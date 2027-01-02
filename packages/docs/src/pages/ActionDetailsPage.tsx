@@ -132,16 +132,35 @@ interface Rejectable {
       <p>
         To put the saved value back instead, write <code>return details.reject()</code>.
       </p>
-      <h4 id="commit-valid">A commit action gets only valid values</h4>
+      <h4 id="commit-valid">A commit action gets no invalid value from the user</h4>
       <p>
         <code>valueCommitAction</code> of a TextField, NumberField or Slider,{" "}
         <code>valueChangeAction</code> of a DateField or a DatePicker and{" "}
-        <code>completeAction</code> of an OTPField are never called with an invalid value. You write
-        no check, and their <code>details</code> have no <code>valid</code>.
+        <code>completeAction</code> of an OTPField are never called with an invalid value that the
+        user entered.
       </p>
       <p>
         The refused value stays on screen. If it becomes valid later, for example because the user
         changed another field, the action is called then.
+      </p>
+      <p>
+        <strong>A form reset is the exception</strong>, because the reset value comes from you. For
+        example, a <code>required</code> field without a <code>defaultValue</code> becomes empty.
+        The action is then called with <code>details.valid</code> <code>false</code>, so that your
+        state follows. If the action saves, refuse the value there:
+      </p>
+      <CodeBlock>{`<TextField
+  required
+  value={title}
+  valueCommitAction={async (next, details) => {
+    if (!details.valid) return details.reject(); // a form reset: the saved title shows again
+    await saveTitle(next);
+    startTransition(() => setTitle(next));
+  }}
+/>`}</CodeBlock>
+      <p>
+        You need this only for a field in a form that can be reset. An OTPField does not call{" "}
+        <code>completeAction</code> for a reset.
       </p>
       <h3 id="handlers">
         <code>on*</code> handlers

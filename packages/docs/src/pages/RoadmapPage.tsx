@@ -40,6 +40,31 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
+      <h3 id="next">Changes in the next release</h3>
+      <p>
+        <strong>Forms</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>Breaking:</strong> after a form reset, every control holds the reset value,
+          without <code>data-unsaved</code> or an error, also if that value is invalid. An example
+          is a <code>required</code> field that becomes empty. TextField, NumberField, Slider,
+          DateField and DatePicker now tell their action in this case too. The action gets{" "}
+          <code>details.valid</code>, which is <code>false</code> only then. If your action saves,
+          add <a href="/concepts/action-details#commit-valid">one line</a>:{" "}
+          <code>if (!details.valid) return details.reject();</code>.
+        </li>
+      </ul>
+      <p>
+        <strong>Fixed</strong>
+      </p>
+      <ul>
+        <li>
+          If the action of a RadioGroup, a CheckboxGroup or a Slider refuses a form reset at once,
+          with <code>details.reject()</code>, the control shows the saved value again. Before, it
+          showed the reset value.
+        </li>
+      </ul>
       <h3 id="beta-32">Changes in 0.1.0-beta.32</h3>
       <p>
         <strong>New</strong>

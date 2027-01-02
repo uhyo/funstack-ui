@@ -54,6 +54,11 @@ export interface TextFieldValueCommitDetails extends ActionDetails {
    * before hydration, restored by the browser).
    */
   readonly reason: ChangeReason;
+  /**
+   * The field is valid with this text: its native constraints and, inside a Field, `validate`.
+   * `false` only for a form reset to an invalid text (an empty `required` field).
+   */
+  readonly valid: boolean;
 }
 
 /** The state the function props (`className`, `style`, `render`) receive. */
@@ -109,9 +114,10 @@ export interface TextFieldProps extends Omit<
   /**
    * Runs inside the field's transition once per edit (blur, or the commit key: Enter in an
    * `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), and for a platform change (a form reset,
-   * text adopted at mount). Never called with invalid text (the native constraints and a Field's
-   * `validate`), which stays in the field, unsaved, and is committed when it becomes valid without
-   * another edit. Where the save goes: uncontrolled state is committed when it resolves;
+   * text adopted at mount). Never called with invalid text of the user's (the native constraints and a
+   * Field's `validate`), which stays in the field, unsaved, and is committed when it becomes valid
+   * without another edit. A form reset is the one call with `details.valid` `false`, when its target
+   * is invalid: `if (!details.valid) return details.reject()` saves nothing. Where the save goes: uncontrolled state is committed when it resolves;
    * a rejection keeps the text as an unsaved draft (the commit key tries again) and is reported to
    * the nearest `ActionErrorProvider`. `details.keepDraft(message?)` keeps it the same way and
    * reports nothing; inside a Field the message is its error. `details.reject()` shows the saved
@@ -352,11 +358,11 @@ export function TextField(props: TextFieldProps) {
   // field-form.md 7.5: at every commit the element already holds the text (the draft being
   // committed, the reset text, the text adopted at mount).
   const nextValidity = useNextValidity();
-  /** The one way to the action: `text` is valid (conventions 3.3.1). */
+  /** The one way to the action. `text` is valid, unless a form reset brings it (conventions 3.3.1). */
   const save = useCallback(
-    (text: string, event: Event | undefined, reason: ChangeReason) => {
+    (text: string, event: Event | undefined, reason: ChangeReason, valid = true) => {
       // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
-      const details = createActionDetails(event, { reason }) as TextFieldValueCommitDetails &
+      const details = createActionDetails(event, { reason, valid }) as TextFieldValueCommitDetails &
         DraftKeepable;
       dispatch(text, details, { keepDraft: true, onReject: keepOnRefusal(text, reason) });
     },
@@ -498,12 +504,13 @@ export function TextField(props: TextFieldProps) {
     },
     base: () => intendedValue(latestInFlight, latest.current.optimistic),
     onPlatformChange: (next, event) => {
-      // A reset to an empty `required` field, for example, shows what the browser wrote and saves
-      // nothing. No attempt of the user's, so the Field shows no error for it (field-form.md 3.6).
       const element = elementRef.current;
       // A click on a reset button gets here before the engine's reset algorithm has written it.
       if (element !== null && element.value !== next) element.value = next;
-      if (nextValidity.native(element)) save(next, event, "platform");
+      const valid = nextValidity.native(element);
+      // A reset (the one with an event) is not the user's entry: no draft, valid or not (conventions
+      // 3.3.1 rule 10).
+      if (valid || event !== undefined) save(next, event, "platform", valid);
       else keepInvalid(next, "platform");
     },
     // Read-only (internal-hooks 3.8 rule 10): text restored by the browser is put back.

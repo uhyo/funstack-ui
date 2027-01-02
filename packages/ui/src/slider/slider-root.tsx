@@ -88,7 +88,7 @@ export interface SliderValueChangeDetails extends ActionDetails {
    * The slider would be valid holding this value: inside a Field, `validate` for it (a range is
    * never invalid natively, so `true` without one). Not a server error. Information only: this
    * action hears every step (conventions 2.2); a gesture that ends on an invalid value does not
-   * call `valueCommitAction`.
+   * call `valueCommitAction`, a form reset to one does.
    */
   readonly valid: boolean;
 }
@@ -104,6 +104,11 @@ export interface SliderValueCommitDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** Index of the thumb the gesture moved; `null` on a platform path. */
   readonly thumb: number | null;
+  /**
+   * A Field's `validate` returns no message for this value. `false` only for a form reset to a
+   * value it refuses.
+   */
+  readonly valid: boolean;
 }
 
 /**
@@ -189,9 +194,9 @@ export interface SliderRootProps<T extends SliderValue = number> extends Omit<
   valueChangeAction?: ChangeAction<SliderActionValue<T>, SliderValueChangeDetails>;
   /**
    * Runs inside the Root's commit transition once per gesture: pointer release, each key press,
-   * a form reset, a value found at mount. Never called with a value that a Field's `validate`
-   * refuses: the thumbs stay on it, unsaved, and it is committed when it becomes valid without
-   * another gesture. Awaited; the thumb keeps the gesture's value and shows
+   * a form reset, a value found at mount. Never called with a value of the user's that a Field's
+   * `validate` refuses: the thumbs stay on it, unsaved, and it is committed when it becomes valid
+   * without another gesture. A form reset is the one call with `details.valid` `false`. Awaited; the thumb keeps the gesture's value and shows
    * `data-pending` until it settles; in uncontrolled mode the value is committed when it
    * resolves and reverts to the previous value if it rejects. May be a Server Function. With
    * several thumbs `next` is a fresh `number[]`.
@@ -598,7 +603,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
       if (equalValues(target, optimisticValues)) endKept();
       return target;
     },
-    base: () => shownRef.current,
+    // An unsaved value is not the slider's: a reset to the same one still makes it that.
+    base: () => (isKept() ? optimisticValues : shownRef.current),
     // Compare as the DOM would hold the values: a consumer's off-grid value is sanitised by the
     // browser (not by jsdom), and that is not a platform change.
     equals: (a, b) => {
@@ -616,9 +622,8 @@ function SliderRootImpl<T extends SliderValue = number>(props: SliderRootProps<T
     },
     // Read-only (internal-hooks 3.8 rule 10): a key pressed before hydration is undone.
     readOnly,
-    restore: () => {
-      writeValues(registry, shownRef.current);
-    },
+    restore: () => writeValues(registry, shownRef.current),
+    writeAfterReset: () => writeValues(registry, shownRef.current),
     onResetEvent: () => {
       // react-dom writes `defaultValue = value` after every update of a controlled input, so the
       // reset target is written here, right before the browser's reset algorithm reads it.

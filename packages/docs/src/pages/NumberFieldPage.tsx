@@ -200,7 +200,8 @@ export function NumberFieldPage() {
       </p>
       <p>
         <strong>
-          <code>valueCommitAction</code> is never called with an invalid number.
+          <code>valueCommitAction</code> is never called with an invalid number that the user
+          entered.
         </strong>{" "}
         The number stays on screen as a draft instead:
       </p>
@@ -217,10 +218,15 @@ export function NumberFieldPage() {
           Escape, <code>disabled</code> and <code>readOnly</code> show the saved number again.
         </li>
         <li>
-          The same holds for a step to a number that the <code>validate</code> of a Field rejects,
-          and for a form reset to an invalid number.
+          The same holds for a step to a number that the <code>validate</code> of a Field rejects.
         </li>
       </ul>
+      <p>
+        After a form reset, the field has the reset number, also if it is invalid. An example is a{" "}
+        <code>required</code> field that becomes empty. Both actions are then called with{" "}
+        <code>details.valid</code> <code>false</code>, and an action that saves can{" "}
+        <a href="/concepts/action-details#commit-valid">refuse the number</a>.
+      </p>
       <p>
         <code>valueChangeAction</code> is not called with an invalid typed number either. It is
         called for every step, with <code>details.valid</code>. When the field goes back from such a
@@ -398,7 +404,7 @@ export function NumberFieldPage() {
           "`role`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field. The group has no name. You can pass an `aria-label` or `aria-labelledby`."
         }
         note={
-          'The details of `valueChangeAction` are `{ reason, source, valid, event }` (`NumberFieldValueChangeDetails`). The details of `valueCommitAction` are the same without `valid` (`NumberFieldValueCommitDetails`).\n\n`reason` is `"activate"` for a change by the user. It is `"platform"` for a form reset and for a number typed before hydration. `valueChangeAction` also has `"dismiss"`, when the old number comes back.\n\n`source` is a `NumberFieldSource`: `"input"`, `"increment"`, `"decrement"`, `"keyboard"` or `"wheel"`. It is `null` if the change does not come from the user.\n\n`valid` is `true` if the field is valid with this number. It is `false` for a step that the `validate` of a Field rejects, and for a form reset to an invalid number ([details.valid](/components/field#details-valid)). `event` can be `undefined`, for example for the repeats of a held button.'
+          'The details of `valueChangeAction` are `{ reason, source, valid, event }` (`NumberFieldValueChangeDetails`). The details of `valueCommitAction` have the same fields (`NumberFieldValueCommitDetails`).\n\n`reason` is `"activate"` for a change by the user. It is `"platform"` for a form reset and for a number typed before hydration. `valueChangeAction` also has `"dismiss"`, when the old number comes back.\n\n`source` is a `NumberFieldSource`: `"input"`, `"increment"`, `"decrement"`, `"keyboard"` or `"wheel"`. It is `null` if the change does not come from the user.\n\n`valid` is `true` if the field is valid with this number. It is `false` for a step that the `validate` of a Field rejects, and for a form reset to an invalid number ([details.valid](/components/field#details-valid)). `event` can be `undefined`, for example for the repeats of a held button.'
         }
       />
 

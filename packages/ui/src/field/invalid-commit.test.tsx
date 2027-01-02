@@ -229,8 +229,7 @@ for (const testCase of cases)
           await commitKey();
           await flushTasks(2);
           expect(commit).toHaveBeenCalledTimes(1);
-          expect(commit.mock.calls[0]![1]).toMatchObject({ reason: "activate" });
-          expect(commit.mock.calls[0]![1]).not.toHaveProperty("valid");
+          expect(commit.mock.calls[0]![1]).toMatchObject({ reason: "activate", valid: true });
           expect(field()).toHaveValue(good);
           expect(field()).not.toHaveAttribute("data-unsaved");
           expect(error()).toBeNull();
@@ -371,10 +370,11 @@ async function reset(): Promise<void> {
   await flushTasks(2);
 }
 
-// The browser wrote the value, not the user: kept the same way, with no error shown for it.
+// A reset is not the user's entry (conventions 3.3.1 rule 10): every control is in
+// `__tests__/reset-to-invalid.test.tsx`. Text typed before hydration is.
 describe("a platform commit of an invalid value", () => {
   for (const mode of ["uncontrolled", "controlled"] as const) {
-    it(`TextField, ${mode}: a reset to an empty required field shows it, unsaved, and saves nothing`, async () => {
+    it(`TextField, ${mode}: a reset to an empty required field: the action hears it, nothing is unsaved`, async () => {
       const commit = vi.fn<Call>();
       // Controlled: the reset target is the saved text of a parent that had saved nothing yet.
       const Reset = () => {
@@ -401,18 +401,18 @@ describe("a platform commit of an invalid value", () => {
       await flushTasks(2);
       expect(commit).toHaveBeenCalledTimes(1);
       await reset();
-      if (mode === "controlled" && field().value === "Plan") return; // Its target is its value.
-      expect(commit).toHaveBeenCalledTimes(1);
+      expect(commit).toHaveBeenCalledTimes(2);
+      expect(commit.mock.calls[1]).toEqual(["", { reason: "platform", valid: false }]);
       expect(isActionPending()).toBe(false);
       expect(field()).toHaveValue("");
-      expect(field()).toHaveAttribute("data-unsaved", "");
+      expect(field()).not.toHaveAttribute("data-unsaved");
       expect(error()).toBeNull();
       act(() => void fireEvent.keyDown(field(), { key: "Escape" }));
-      expect(field()).toHaveValue("Plan");
+      expect(field()).toHaveValue("");
     });
   }
 
-  it("NumberField: the change channel hears the reset, then the end of the kept draft", async () => {
+  it("NumberField: both channels hear the reset, and no draft is left", async () => {
     const change = vi.fn<Call>();
     const commit = vi.fn<Call>();
     render(
@@ -432,19 +432,19 @@ describe("a platform commit of an invalid value", () => {
     await leave();
     await flushTasks(2);
     await reset();
-    expect(commit.mock.calls.map(([next]) => next)).toEqual([5]);
-    expect(field()).toHaveValue("0");
-    expect(field()).toHaveAttribute("data-unsaved", "");
-    act(() => void fireEvent.keyDown(field(), { key: "Escape" }));
-    await flushTasks(2);
-    expect(field()).toHaveValue("5");
-    expect(
-      change.mock.calls.map(([next, d]) => [next, d.reason, (d as { valid?: boolean }).valid]),
-    ).toEqual([
+    const heard = (action: typeof change) =>
+      action.mock.calls.map(([next, d]) => [next, d.reason, (d as { valid?: boolean }).valid]);
+    const both = [
       [5, "activate", true],
       [0, "platform", false],
-      [5, "dismiss", true],
-    ]);
+    ];
+    expect(heard(commit)).toEqual(both);
+    expect(field()).toHaveValue("0");
+    expect(field()).not.toHaveAttribute("data-unsaved");
+    act(() => void fireEvent.keyDown(field(), { key: "Escape" }));
+    await flushTasks(2);
+    expect(field()).toHaveValue("0");
+    expect(heard(change)).toEqual(both);
   });
 
   it("text typed before hydration that is invalid is kept, not saved", async () => {
@@ -739,19 +739,35 @@ describe("a Slider gesture refused by validate", () => {
     }
   });
 
-  it("a reset to a value validate refuses: shown, unsaved, no error, not committed", async () => {
+  it("a reset to a value validate refuses: it is the value, with no error", async () => {
     const commit = vi.fn();
     const { rerender } = render(<Range commit={commit} />);
     await move(20);
     expect(commit).toHaveBeenCalledTimes(1);
     rerender(<Range commit={commit} limit={30} />);
     await reset();
-    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit.mock.calls[1]).toEqual([50, { reason: "platform", thumb: null, valid: false }]);
     expect(thumbs()[0]).toHaveValue("50");
-    expect(rootOf()).toHaveAttribute("data-unsaved", "");
+    expect(rootOf()).not.toHaveAttribute("data-unsaved");
     expect(error()).toBeNull();
     escape();
-    expect(thumbs()[0]).toHaveValue("20");
+    expect(thumbs()[0]).toHaveValue("50");
+  });
+
+  it("a reset to the unsaved value on the thumb makes it the value", async () => {
+    const commit = vi.fn();
+    const { rerender } = render(<Range commit={commit} />);
+    await move(20);
+    rerender(<Range commit={commit} limit={30} />);
+    await move(50);
+    expect(rootOf()).toHaveAttribute("data-unsaved", "");
+    expect(commit).toHaveBeenCalledTimes(1);
+    await reset();
+    expect(commit.mock.calls.map(([next]) => next)).toEqual([20, 50]);
+    expect(thumbs()[0]).toHaveValue("50");
+    expect(rootOf()).not.toHaveAttribute("data-unsaved");
+    expect(error()).toBeNull();
   });
 
   it("an earlier commit that fails meanwhile does not move the kept thumb; Escape shows the saved value", async () => {

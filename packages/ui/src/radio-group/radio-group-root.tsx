@@ -251,6 +251,15 @@ export function RadioGroupRoot({
     [fieldsetRef, name, nextValidity],
   );
 
+  const writeRadios = () => {
+    const fieldset = fieldsetRef.current;
+    if (fieldset === null) return;
+    const want = base();
+    for (const radio of fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
+      if (radio.name === name) radio.checked = radio.value === want;
+    }
+  };
+
   // The residual browser paths (design section 5): one dispatch per group, from here. Items that
   // mount after the Root report through `onItemMounted` so the group is reconciled again.
   const { onItemMounted } = useNativeGroupReconciliation<string | null>({
@@ -261,14 +270,8 @@ export function RadioGroupRoot({
     onPlatformChange: (next, event) => dispatch(next, details(event, "platform")),
     // Read-only: a radio checked before hydration is unchecked again, nothing dispatched.
     readOnly,
-    restore: () => {
-      const fieldset = fieldsetRef.current;
-      if (fieldset === null) return;
-      const want = base();
-      for (const radio of fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
-        if (radio.name === name) radio.checked = radio.value === want;
-      }
-    },
+    restore: writeRadios,
+    writeAfterReset: writeRadios,
   });
 
   // Dev-only partial-hydration detection. The radios present in the fieldset when the Root

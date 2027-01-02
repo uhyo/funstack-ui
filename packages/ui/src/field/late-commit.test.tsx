@@ -343,7 +343,7 @@ describe("constraint props", () => {
     expect(commit.mock.calls.map(([next]) => next)).toEqual([""]);
   });
 
-  it("a reset to an invalid value is an attempt of the browser: committed later as `platform`", async () => {
+  it("nothing is committed late after a reset to an invalid value", async () => {
     const commit = vi.fn<Commit>();
     const ui = (required: boolean) => (
       <form data-testid="form">
@@ -353,15 +353,13 @@ describe("constraint props", () => {
     const { rerender } = render(ui(true));
     type(control(), "Plan");
     await enter();
-    commit.mockClear();
     await act(async () => screen.getByTestId<HTMLFormElement>("form").reset());
     await settle();
-    expect(control()).toHaveAttribute("data-unsaved");
+    expect(control()).not.toHaveAttribute("data-unsaved");
+    expect(commit).toHaveBeenCalledTimes(2);
     await act(async () => rerender(ui(false)));
     await settle();
-    expect(commit.mock.calls.map(([next, { reason }]) => [next, reason])).toEqual([
-      ["", "platform"],
-    ]);
+    expect(commit).toHaveBeenCalledTimes(2);
   });
 });
 

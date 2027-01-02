@@ -105,9 +105,9 @@ export function TextFieldPage() {
       />
       <ul>
         <li>
-          <strong>The action is never called with invalid text</strong>, which fails{" "}
-          <code>required</code>, <code>pattern</code>, <code>minLength</code> or a Field's{" "}
-          <code>validate</code>. Your action needs no check for it.
+          <strong>The action is never called with invalid text that the user typed.</strong> Invalid
+          is a text that fails <code>required</code>, <code>pattern</code>, <code>minLength</code>{" "}
+          or a Field's <code>validate</code>.
         </li>
         <li>
           <strong>Invalid text stays a draft</strong>, also in a controlled field. The text stays on
@@ -116,9 +116,12 @@ export function TextFieldPage() {
           form reset, <code>disabled</code> and <code>readOnly</code> drop the draft.
         </li>
         <li>
-          <strong>A form reset to an invalid text saves nothing.</strong> For example, a{" "}
-          <code>required</code> field without a <code>defaultValue</code> becomes empty, with{" "}
-          <code>data-unsaved</code>. Escape shows the saved text again.
+          <strong>A form reset always calls the action</strong>, unless the field already has the
+          text to which it is reset. If that text is invalid, <code>details.valid</code> is{" "}
+          <code>false</code>. For example, a <code>required</code> field without a{" "}
+          <code>defaultValue</code> becomes empty. An action that saves can{" "}
+          <a href="/concepts/action-details#commit-valid">refuse it</a> with{" "}
+          <code>if (!details.valid) return details.reject();</code>.
         </li>
         <li>
           <strong>
@@ -273,7 +276,7 @@ export function TextFieldPage() {
           "`value`, `onChange`, `onKeyDown`, `onBlur`, `data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`. Inside a Field also `id`, `name`, `disabled`, `required`, `readOnly`, `aria-invalid`, `aria-describedby` (merged with yours) and `data-invalid`. Other handlers pass through, such as `onInput` and `onFocus`."
         }
         note={
-          '`TextFieldValueCommitDetails` is `{ reason, event }`. `reason` is `"activate"` for a commit by the user. It is `"platform"` for a form reset, and for a text typed before hydration, which has no `event`. A field without an accessible name logs a warning in development. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`.'
+          '`TextFieldValueCommitDetails` is `{ reason, valid, event }`. `reason` is `"activate"` for a commit by the user. It is `"platform"` for a form reset, and for a text typed before hydration, which has no `event`. `valid` is `false` only for a form reset to an invalid text. A field without an accessible name logs a warning in development. Name it with a `<label>`, a `Field.Label`, `aria-label` or `aria-labelledby`.'
         }
       />
 
@@ -387,7 +390,7 @@ export function TextFieldPage() {
       <BehaviourSection
         id="browser-owned-state"
         summary={
-          'The focus, the selection and the validity are the browser\'s.\n\nA form reset drops the draft. It calls `valueCommitAction` with `reason: "platform"`, unless the field already shows the text to which it is reset. If a reset must not be saved, check `details.reason` in your action.'
+          'The focus, the selection and the validity are the browser\'s.\n\nA form reset drops the draft. It calls `valueCommitAction` with `reason: "platform"`, unless the field already shows the text to which it is reset. If a reset must not be saved, check `details.reason` in your action, or `details.valid` if only an invalid text must not.'
         }
       />
 

@@ -244,7 +244,7 @@ export function SliderPage() {
           '`role` (`"group"` with several thumbs), `aria-labelledby` (the Label\'s id while a Label is mounted and there are several thumbs; merged with yours), `data-pending`, `data-unsaved`, `data-dragging`, `data-orientation`, `data-disabled`, `data-readonly`, and the `--slider-*` custom properties in `style` (your entries win).'
         }
         note={
-          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a change made before hydration, or `"dismiss"` when the slider goes back to the saved value. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` only if the Field\'s `validate` rejects the value, and only the details of `valueChangeAction` have it ([details.valid](/components/field#details-valid)). No part has a `transition` prop.'
+          'Details are `{ reason, thumb, valid, event }`. `reason` is `"activate"`, `"platform"` for a form reset or a change made before hydration, or `"dismiss"` when the slider goes back to the saved value. `thumb` is the index of the thumb that moved, or `null` if the user did not move one. `valid` is `false` if the Field\'s `validate` rejects the value ([details.valid](/components/field#details-valid)). For `valueCommitAction`, that is only after a form reset. No part has a `transition` prop.'
         }
       />
 
@@ -576,9 +576,14 @@ export function SliderPage() {
           </strong>{" "}
           The thumb stays where the user left it, with the error, and the Root has{" "}
           <code>data-unsaved</code>. The next drag or key press starts from there. Escape on a thumb
-          and a form reset show the saved value again. <code>valueChangeAction</code> is then called
-          with it, with <code>{'reason: "dismiss"'}</code>. If the value becomes valid without
-          another drag or key press, it is saved.
+          shows the saved value again. <code>valueChangeAction</code> is then called with it, with{" "}
+          <code>{'reason: "dismiss"'}</code>. If the value becomes valid without another drag or key
+          press, it is saved.
+        </li>
+        <li>
+          <strong>After a form reset</strong>, the slider has the reset value, also if{" "}
+          <code>validate</code> rejects it. Both actions are then called with{" "}
+          <code>details.valid</code> <code>false</code>.
         </li>
         <li>
           The Field validates at each <strong>commit</strong>, not at each step. A commit also

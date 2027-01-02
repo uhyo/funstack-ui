@@ -30,8 +30,8 @@ interface ToldStep {
   undo?: () => void;
 }
 
-/** A step says whether its value is valid (conventions 2.2); a commit is only made of a valid one. */
-type StepFields<F> = F & { readonly valid: boolean };
+/** Whether the value is valid (conventions 2.2). Of an invalid one, only a form reset makes a commit. */
+type WithValid<F> = F & { readonly valid: boolean };
 
 export interface StepCommitOptions<T, V, S, F extends object> {
   /** The controlled value (`undefined`: uncontrolled). */
@@ -39,9 +39,9 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   readonly defaultValue: T | undefined;
   readonly initialValue: T;
   /** `valueChangeAction`: run in the step transition on every step. */
-  readonly stepAction: ChangeAction<T, StepFields<F> & ActionDetails> | undefined;
+  readonly stepAction: ChangeAction<T, WithValid<F> & ActionDetails> | undefined;
   /** `valueCommitAction`: the action of `useControllableAction`, once per gesture. */
-  readonly commitAction: ChangeAction<T, F & ActionDetails> | undefined;
+  readonly commitAction: ChangeAction<T, WithValid<F> & ActionDetails> | undefined;
   /** What the consumer passed, when the two above are functions around it (Slider). */
   readonly consumerActions?: { readonly step: unknown; readonly commit: unknown } | undefined;
   /** The step transition's types (`transitionTypes(component, "change")`). */
@@ -59,8 +59,7 @@ export interface StepCommitOptions<T, V, S, F extends object> {
   /** The no-op test of a step and of a commit (conventions 2.3 item 8). */
   readonly equals: (a: V, b: V) => boolean;
   /**
-   * The component's `details` fields for a step or a commit from `source`. A step's also get
-   * `valid`.
+   * The component's `details` fields for a step or a commit from `source`. This adds `valid`.
    */
   readonly details: (reason: ChangeReason, source: S | null) => F;
   /**
@@ -229,7 +228,7 @@ export function useStepCommit<T, V, S, F extends object>(
   const mounted = useMounted();
 
   /** The library's wrapper around the consumer's `commitAction`; synchronous when that is. */
-  const runCommit = (next: T, details: F & ActionDetails): Promise<void> | undefined => {
+  const runCommit = (next: T, details: WithValid<F> & ActionDetails): Promise<void> | undefined => {
     // Nobody to ask about the commit: the step was the request, and it has failed already.
     if (asksSteps && lastTold.current?.state === "failed") {
       (details as Partial<Rejectable>).reject?.();
@@ -301,7 +300,7 @@ export function useStepCommit<T, V, S, F extends object>(
   // number-field.md 2.3): nothing can reject, nothing is pending for a save elsewhere. The hand-
   // over from `live` is in one batch: `setStepHeld(false)` and the urgent write land together.
   const wraps = controlled !== undefined || commitAction !== undefined;
-  const commitState = useControllableAction<T, F & ActionDetails>({
+  const commitState = useControllableAction<T, WithValid<F> & ActionDetails>({
     controlled,
     defaultValue,
     initialValue,
@@ -482,8 +481,11 @@ export function useStepCommit<T, V, S, F extends object>(
         return false;
       }
       const next = reached.value;
-      // Conventions 3.3.1 rule 7: an invalid value is not committed, whatever the way to it.
-      if (!isValid(next)) {
+      // Conventions 3.3.1 rule 7: an invalid value is not committed, whatever the way to it. Except by a
+      // form reset (rule 10): that is not the user's entry.
+      const valid = isValid(next);
+      const isReset = reason === "platform" && event !== undefined;
+      if (!valid && !isReset) {
         lastReason.current = reason;
         if (latest.current.keepsLive) markKept({ source, reason });
         else dropLive();
@@ -495,7 +497,7 @@ export function useStepCommit<T, V, S, F extends object>(
       setPendingSource(source);
       dispatchSource.current = source;
       commitSeq.current += 1;
-      dispatch(fromShown(next), createActionDetails(event, details(reason, source)));
+      dispatch(fromShown(next), createActionDetails(event, { ...details(reason, source), valid }));
       if (latest.current.asksSteps && lastTold.current?.state === "open") {
         lastTold.current.undo = undoLatest();
       }
@@ -545,7 +547,10 @@ export function useStepCommit<T, V, S, F extends object>(
     setPendingSource(source);
     dispatchSource.current = source;
     commitSeq.current += 1;
-    dispatch(fromShown(reached.value), createActionDetails(undefined, details(reason, source)));
+    dispatch(
+      fromShown(reached.value),
+      createActionDetails(undefined, { ...details(reason, source), valid: true }),
+    );
   }, [dispatch, isKept, latest, markKept]);
 
   const openGesture = useCallback(() => {

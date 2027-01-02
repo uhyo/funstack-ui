@@ -25,6 +25,10 @@ import type {
   ComboboxMultipleValueChangeDetails,
   ComboboxValueChangeDetails,
 } from "../combobox/index.js";
+import type {
+  DateFieldRangeValueChangeDetails,
+  DateFieldValueChangeDetails,
+} from "../date-field/index.js";
 import { Form } from "../form/index.js";
 import { MultiSelect } from "../multi-select/index.js";
 import type { MultiSelectValueChangeDetails } from "../multi-select/index.js";
@@ -604,7 +608,7 @@ describe("a commit action and validity: TextField", () => {
     await user.type(field(), "Chores{Enter}");
     await flushTasks(2);
     expect(action).toHaveBeenCalledExactlyOnceWith("Chores", expect.anything());
-    expect(action.mock.calls[0]![1]).not.toHaveProperty("valid");
+    expect(valids(action)).toEqual([true]);
   });
 
   it("pattern, and a blur commit", async () => {
@@ -659,7 +663,7 @@ describe("a commit action and validity: TextField", () => {
     expect(action).toHaveBeenCalledExactlyOnceWith("Two", expect.anything());
   });
 
-  it("a reset (platform) to an invalid text calls nothing", async () => {
+  it("a reset (platform) to an invalid text: valid is false", async () => {
     const action = vi.fn();
     render(
       <InForm>
@@ -670,7 +674,8 @@ describe("a commit action and validity: TextField", () => {
     await user.type(field(), "abc");
     await user.tab();
     await resetForm();
-    expect(action).toHaveBeenCalledExactlyOnceWith("abc", expect.anything());
+    expect(action.mock.calls.map(([next]) => next as string)).toEqual(["abc", ""]);
+    expect(valids(action)).toEqual([true, false]);
     expect(field().value).toBe("");
   });
 });
@@ -991,7 +996,7 @@ describe("details.valid: an invalid value is written where there is no draft", (
 });
 
 describe("details.valid: types", () => {
-  it("every change action's details type has readonly valid: boolean; no commit action's has", () => {
+  it("every value action's details type of a form control has readonly valid: boolean; completeAction's has none", () => {
     expectTypeOf<CheckboxCheckedChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<SwitchCheckedChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<RadioGroupValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
@@ -1002,9 +1007,12 @@ describe("details.valid: types", () => {
     expectTypeOf<ComboboxMultipleValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<NumberFieldValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<SliderValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
-    expectTypeOf<TextFieldValueCommitDetails>().not.toHaveProperty("valid");
-    expectTypeOf<NumberFieldValueCommitDetails>().not.toHaveProperty("valid");
-    expectTypeOf<SliderValueCommitDetails>().not.toHaveProperty("valid");
+    // `false` for a form reset only (conventions 3.3.1 rule 10).
+    expectTypeOf<TextFieldValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<NumberFieldValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<SliderValueCommitDetails["valid"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<DateFieldValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<DateFieldRangeValueChangeDetails["valid"]>().toEqualTypeOf<boolean>();
     expectTypeOf<OTPFieldCompleteDetails>().not.toHaveProperty("valid");
     // Not on handlers (conventions 2.2).
     expectTypeOf<OTPFieldValueChangeDetails>().not.toHaveProperty("valid");

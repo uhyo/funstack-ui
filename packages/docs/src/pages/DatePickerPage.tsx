@@ -478,7 +478,9 @@ import { DatePicker } from "@funstack/ui/date-picker";
         The form submits the ISO date of the input, as for a{" "}
         <a href="/components/date-field#forms">DateField</a>: pass a <code>name</code>, or put the
         DatePicker in a Field with one. A picked day is in the form at once, also while it is being
-        saved. A form reset shows the latest <code>defaultValue</code> again.
+        saved. A form reset works as for a DateField too: it drops a text that was not saved, and
+        calls <code>valueChangeAction</code>, also for a <code>required</code> field that becomes
+        empty.
       </p>
 
       <h3 id="not-included">Not included</h3>

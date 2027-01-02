@@ -55,6 +55,11 @@ export interface DateFieldValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** The saved day before this change. */
   readonly previous: Temporal.PlainDate | null;
+  /**
+   * The field is valid with this day: `min`, `max`, `required` and, inside a Field, `validate`. `false`
+   * only for a form reset to an invalid day (an empty `required` field).
+   */
+  readonly valid: boolean;
 }
 
 /** The state every DateField part's function props receive. */
@@ -172,8 +177,9 @@ export interface DateFieldRootSingleProps extends DateFieldRootCommonProps {
   /**
    * Runs inside the Root's transition when the user has typed another day and leaves the input or
    * presses Enter, and for a form reset. `next` is `null` for an emptied input. Never called for a
-   * text that is not a date, nor for an invalid day (`min`, `max`, `required`, a Field's
-   * `validate`): both stay in the field, unsaved. A rejection keeps the text as an unsaved draft
+   * text that is not a date, nor for an invalid day of the user's (`min`, `max`, `required`, a Field's
+   * `validate`): both stay in the field, unsaved. A form reset is the one call with `details.valid`
+   * `false`, when its target is invalid. A rejection keeps the text as an unsaved draft
    * (Enter tries again) and is reported to the nearest `ActionErrorProvider`.
    * `details.keepDraft(message?)` keeps it the same way and reports nothing; inside a Field the
    * message is its error. `details.reject()` shows the saved day again. A Server Function receives a
@@ -251,6 +257,13 @@ function RangeRoot(props: DateFieldRootRangeProps) {
 }
 
 DateFieldRoot.displayName = "DateFieldRoot";
+
+/** How a day or a range is requested. */
+export interface SaveOptions {
+  /** From a calendar. */
+  readonly picked?: boolean;
+  readonly valid?: boolean;
+}
 
 export interface DateFieldRootHook {
   /** For a `DateFieldContext` around `element`. */
@@ -407,16 +420,22 @@ export function useDateFieldRoot(
   const rendersState = typeof children === "function" || typeof render === "function";
 
   /**
-   * The one way to the action: `next` is valid. `picked`: there is no text of the user's to keep, so a
-   * failure shows the saved day.
+   * The one way to the action. `next` is valid, unless a form reset brings it (conventions 3.3.1).
+   * `picked`: there is no text of the user's to keep, so a failure shows the saved day.
    */
   const save = useCallback(
-    (next: string | null, event: Event | undefined, reason: ChangeReason, picked = false) => {
+    (
+      next: string | null,
+      event: Event | undefined,
+      reason: ChangeReason,
+      { picked = false, valid = true }: SaveOptions = {},
+    ) => {
       const previous = latest.current.committed;
       // `keepDraft` is virtual: `callAction` attaches it for the action (conventions 2.4.2).
       const details = createActionDetails(event, {
         reason,
         previous: previous === null ? null : objects.date(previous),
+        valid,
       }) as DateFieldValueChangeDetails & DraftKeepable;
       dispatch(next, details, {
         keepDraft: picked ? "when-asked" : true,
@@ -554,7 +573,7 @@ export function useDateFieldRoot(
         adviseRefusal(visibleRef.current, rendersState);
         return;
       }
-      save(date, event, "activate", true);
+      save(date, event, "activate", { picked: true });
       close();
       say(date);
     },
@@ -660,9 +679,10 @@ export function useDateFieldRoot(
     },
     base: () => intendedValue(latestInFlight, latest.current.optimistic),
     onPlatformChange: (next, event) => {
-      // No attempt of the user's, so the Field shows no error for it (field-form.md 3.6).
       syncHidden(next);
-      if (nextValidity.native(hiddenRef.current)) save(next, event, "platform");
+      const valid = nextValidity.native(hiddenRef.current);
+      // A reset is not the user's entry: no draft, valid or not (conventions 3.3.1 rule 10).
+      if (valid || event !== undefined) save(next, event, "platform", { valid });
       else keep(textOf(next), { kind: "invalid", value: next, reason: "platform" });
     },
     readOnly,

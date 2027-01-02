@@ -29536,3 +29536,16 @@ From trial app 14 (`memo/product-owner/dogfood-14-booking.md`, frictions 1 and 2
   once the commit that kept it has settled; nothing is compared while the control's own action is pending". With the patch, 35 of 809 tests of
   `text-field` and `field` fail: those that state the old rules (a reset to an invalid text, details without `valid`, a value from outside) and
   none else. Not prototyped: NumberField, DateField, DatePicker, Slider; a real browser.
+
+## 2027-01-03: built: a form reset leaves no draft (#382)
+
+Changed: `components/slider.md` 2.3, 3.1; `internal-hooks.md` 3.8 rule 6.
+The owner agreed to the proposal of 2027-01-02 (#382, #383). Conventions 3.3.1 rule 10 is built as written. Found while building:
+
+- **A reset that is refused in the same event left the group on the target.** With a synchronous `details.reject()` no prop changes, so react-dom does
+  not write the members of a RadioGroup, a CheckboxGroup or a Slider, and they kept what the reset algorithm wrote. Older than #382, and now the
+  recommended line, so fixed for all three (`writeAfterReset`).
+- **Slider: a reset to the unsaved value on the thumbs** was no change against what is shown, and stayed unsaved. It is compared with the saved value
+  then, and commits.
+- A range's error was still allowed to show after a reset (`mayShow`); it waits for the user again.
+- Tests: `packages/ui/src/__tests__/reset-to-invalid.test.tsx` has the same rows for every form control.

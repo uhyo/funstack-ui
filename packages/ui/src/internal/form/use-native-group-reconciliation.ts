@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useFormReset } from "./use-form-reset.js";
 import type { FormAssociatedElement } from "./use-form-owner-event.js";
@@ -64,6 +64,12 @@ export interface UseNativeGroupReconciliationOptions<T> {
   readonly readOnly?: boolean | undefined;
   /** Read-only mount reconciliation: write `base()` back to the members' DOM state. */
   readonly restore?: (() => void) | undefined;
+  /**
+   * Members that are native inputs: writes `base()` to them, once rendered after a reset was
+   * dispatched. An action that refuses the target in the same event changes no prop, so react-dom
+   * leaves them on what the reset algorithm wrote.
+   */
+  readonly writeAfterReset?: (() => void) | undefined;
 }
 
 export interface UseNativeGroupReconciliationResult {
@@ -140,6 +146,11 @@ export function useNativeGroupReconciliation<T>(
     });
   }, [latest]);
 
+  const [resets, setResets] = useState(0);
+  useLayoutEffect(() => {
+    if (resets > 0) latest.current.writeAfterReset?.();
+  }, [latest, resets]);
+
   useFormReset(
     element,
     (event) => {
@@ -147,6 +158,7 @@ export function useNativeGroupReconciliation<T>(
       const next = options.readDefault();
       if (options.dispatchEqualReset?.()) options.onPlatformChange(next, event, "reset");
       else reconcile(options, next, "reset", event);
+      if (options.writeAfterReset !== undefined) setResets((n) => n + 1);
     },
     (event) => {
       if (element.current === null) return;

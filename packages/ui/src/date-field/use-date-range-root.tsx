@@ -54,7 +54,7 @@ import { usePartPresence } from "../internal/use-part-presence.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { DateFieldContextValue, DateInputBinding } from "./date-field-context.js";
-import type { DateFieldRootCommonProps, DateFieldState } from "./date-field-root.js";
+import type { DateFieldRootCommonProps, DateFieldState, SaveOptions } from "./date-field-root.js";
 import { useDateDraft } from "./use-date-draft.js";
 import type { DateDraft, DateDraftApi, KeptDraft } from "./use-date-draft.js";
 import { limitValue, useDateFieldContextValue } from "./use-date-field-context-value.js";
@@ -74,6 +74,8 @@ export interface DateFieldRangeValueChangeDetails extends ActionDetails {
   readonly reason: ChangeReason;
   /** The saved range before this change. */
   readonly previous: DateRange | null;
+  /** As a single day's: `false` only for a form reset to an invalid range (an empty `required` one). */
+  readonly valid: boolean;
 }
 
 /** State of `DateField.Root selectionMode="range"`. */
@@ -103,6 +105,7 @@ export interface DateFieldRootRangeProps extends DateFieldRootCommonProps {
    * Runs inside the Root's transition when the user has changed the range and leaves an input or presses
    * Enter, and for a form reset. `next` is `null` when both inputs are empty. Not called for one date
    * alone, for an end before the start, nor for a text that is not a date: they stay in the field, unsaved.
+   * A form reset is the one call with `details.valid` `false`, when its target is invalid.
    * A rejection and `details.keepDraft(message?)` keep the texts, `details.reject()` shows the saved
    * range again. A Server Function receives strings: wrap it.
    */
@@ -435,11 +438,17 @@ export function useDateRangeRoot(
 
   /** The one way to the action, as in a single day's Root. */
   const save = useCallback(
-    (next: string | null, event: Event | undefined, reason: ChangeReason, picked = false) => {
+    (
+      next: string | null,
+      event: Event | undefined,
+      reason: ChangeReason,
+      { picked = false, valid = true }: SaveOptions = {},
+    ) => {
       const previous = latest.current.committed;
       const details = createActionDetails(event, {
         reason,
         previous: previous === null ? null : objects.range(previous),
+        valid,
       }) as DateFieldRangeValueChangeDetails & DraftKeepable;
       dispatch(next, details, {
         keepDraft: picked ? "when-asked" : true,
@@ -618,7 +627,7 @@ export function useDateRangeRoot(
         adviseRefusal(atFault().visibleRef.current, rendersState);
         return;
       }
-      save(range, event, "activate", true);
+      save(range, event, "activate", { picked: true });
       close();
       say(range);
     },
@@ -764,17 +773,19 @@ export function useDateRangeRoot(
     readDefault: () => {
       a.resetText();
       b.resetText();
+      mayShow.current = false;
       showRefusal(undefined);
       return resetTarget;
     },
     base: () => intendedValue(latestInFlight, latest.current.optimistic),
     onPlatformChange: (next, event) => {
-      // No attempt of the user's, so the Field shows no error for it (field-form.md 3.6).
       const from = startOf(next);
       const to = endOf(next);
       tryPair(from, to);
-      if (isPairValid()) {
-        save(next, event, "platform");
+      const valid = isPairValid();
+      // A reset is not the user's entry: no draft, valid or not (conventions 3.3.1 rule 10).
+      if (valid || event !== undefined) {
+        save(next, event, "platform", { valid });
         return;
       }
       a.keep(textOf(from), { kind: "invalid", value: from, reason: "platform" });
