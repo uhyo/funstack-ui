@@ -5,6 +5,7 @@ import { BehaviourIndex, BehaviourSection } from "../components/Concept.js";
 import { DocPage } from "../components/DocPage.js";
 import { PartFacts, PropsTable, Table } from "../components/Tables.js";
 import { SelectCountry } from "../examples/SelectCountry.js";
+import { SelectLoadError } from "../examples/SelectLoadError.js";
 import { SelectForm } from "../examples/SelectForm.js";
 import { SelectFruit } from "../examples/SelectFruit.js";
 import { ACTION_WAITS, functionProps, renderProp, stylingProps } from "./shared-props.js";
@@ -449,6 +450,33 @@ export function SelectPage() {
           You cannot load options when the picker opens, because a native select has no event for
           it. Use a <a href="/components/combobox">Combobox</a> for that.
         </p>
+        <h4 id="load-errors">If a load fails</h4>
+        <p>
+          Turn the error into a value, and show the message and a Retry button next to the Select.
+          In this example, the first load fails.
+        </p>
+        <Example file="SelectLoadError.tsx" css="select.css">
+          <SelectLoadError />
+        </Example>
+        <ul>
+          <li>
+            <strong>
+              The <code>catch</code> keeps the Select on screen.
+            </strong>{" "}
+            Without it, <code>use()</code> throws, and the nearest Error Boundary above replaces the
+            Select. If there is none, React removes the whole app.
+          </li>
+          <li>
+            <strong>The message is outside the Select</strong>, because a <code>{"<select>"}</code>{" "}
+            can only show options, so neither a fallback nor an Error Boundary inside it can have a
+            button. The message and the options read the same promise.
+          </li>
+          <li>
+            <strong>Retry changes the promise in its action.</strong> The button has{" "}
+            <code>data-pending</code> until the new load has ended. The focus then moves to the
+            Select, because the button goes away.
+          </li>
+        </ul>
       </BehaviourSection>
 
       <BehaviourSection

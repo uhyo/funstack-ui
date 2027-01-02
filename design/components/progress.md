@@ -530,6 +530,7 @@ transition is pending and reverts when it settles, and the value is not optimist
 | Determinate from an action's progress | plain `setState` after each `await` (4.2) | urgent |
 | Busy while a form submits | `<Form.Root action={save}>{({ pending }) => (<>…{pending && <Progress.Root aria-label="Saving" />}</>)}</Form.Root>` (`Form.Root`'s `children(state)`), or `useFormStatus` in the consumer's own component | the form channel (conventions 2.7) |
 | Progress of a long-running job, server-rendered | `<Progress.Root value={job.done} max={job.total} format={…} />` from a Server Component, refreshed by the router (`router.refresh()`, polling, or a stream) | the router's transition; a refresh that is held by a pending action is the router's concern, not Progress's |
+| Progress of an upload in a FileUpload | `<Progress.Root value={item.progress} max={1} />` in the item (`file-upload.md` 6); the library writes `item.progress` | urgent, by the library |
 | Progress inside a toast | `toast.promise` reports pending / settled; a determinate bar inside `Toast.Root` reads a value the consumer updates with `toast.update(id, { data })` (the urgent queue) | urgent by design (Toast) |
 | Fill animation | CSS `transition` on the registered `--progress-value` (section 7) | compositor; independent of React's lanes |
 

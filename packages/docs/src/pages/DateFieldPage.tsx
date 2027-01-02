@@ -266,17 +266,35 @@ export function DateFieldPage() {
           <strong>No error shows while the user goes from one input to the other.</strong> It shows
           when the focus leaves the field, or when a form is submitted.
         </li>
-        <li>
-          <strong>Inside a Field</strong>, do not give the Field a <code>name</code>. It shows the
-          server errors under <code>startName</code> and <code>endName</code>. <code>validate</code>{" "}
-          gets both days in one string, such as <code>2027-01-10/2027-01-14</code>, and does not run
-          for one date alone.
-        </li>
       </ul>
       <p>
         To pick the two days in a calendar, use a{" "}
         <a href="/components/date-picker#ranges">DatePicker with a range</a>.
       </p>
+      <h4 id="range-in-a-field">A range in a Field</h4>
+      <p>
+        One <a href="/components/field">Field</a> goes around both inputs. These rules are the same
+        for a DatePicker:
+      </p>
+      <ul>
+        <li>
+          <strong>
+            Do not give the Field a <code>name</code>.
+          </strong>{" "}
+          The names are the <code>startName</code> and the <code>endName</code> of the Root.
+        </li>
+        <li>
+          <strong>Return a server error under one of these two names</strong>, as in{" "}
+          <code>{'{ errors: { from: "These nights are taken." } }'}</code>. The Field shows it, and
+          the focus moves to that input.
+        </li>
+        <li>
+          <strong>
+            <code>validate</code> gets both days in one string
+          </strong>
+          , such as <code>2027-01-10/2027-01-14</code>. It does not run for one date alone.
+        </li>
+      </ul>
 
       <h3 id="props">Props</h3>
       <h4>
@@ -659,9 +677,6 @@ export function DateFieldPage() {
         <li>
           <strong>A calendar popup.</strong> Use a <a href="/components/date-picker">DatePicker</a>,
           which is this field with a calendar.
-        </li>
-        <li>
-          <strong>A range of two dates.</strong> It is planned.
         </li>
         <li>
           <strong>Dates without a year, and words</strong> such as "tomorrow".

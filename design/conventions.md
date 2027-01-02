@@ -95,7 +95,7 @@ anatomy section says what the part renders there; this table fixes what the name
 | `Root` | Owns state, context and the transition. May render no DOM (overlays), a wrapper, the `<form>` itself (Form), the `<details>` itself (Collapsible) or a `div[role=group]` (NumberField); a Root that owns a form value but no visible form element renders exactly one `<input type="hidden">` when `name` is given (Combobox; one per value for a set: Combobox in multiple mode, MultiSelect). | `div` / `form` or none |
 | `List` | Groups triggers and owns keyboard navigation between them. In Combobox and MultiSelect it is the ARIA `listbox` inside the `Popup` (a listbox may contain only options and groups, so the Popup is the container; MultiSelect's is `aria-multiselectable`). | `div` |
 | `Item` | One entry in a multi-item component: Accordion's `details`, Menu's `button[role=menuitem]` with an `action`, ToggleGroup's `button[aria-pressed]` whose pressed state is the Root's. | `div` / `details` / `button` |
-| `Trigger` / `Tab` | The interactive element the user acts on. MultiSelect's is the combobox itself, `button[role=combobox]`: the one Tab stop, the owner surface for `data-pending`, DOM focus with `aria-activedescendant` while the listbox is open. | `button` |
+| `Trigger` / `Tab` | The interactive element the user acts on. MultiSelect's is the combobox itself, `button[role=combobox]`: the one Tab stop, the owner surface for `data-pending`, DOM focus with `aria-activedescendant` while the listbox is open. FileUpload's is a `label` around the visually hidden native `<input type="file">`, which is the control (the Slider exception below), so that it opens the picker before hydration. | `button` / `label` |
 | `ContextTrigger` | A region whose `contextmenu` (right-click, the keyboard's context-menu keys, a library long-press for touch) opens the owner's `Popup` at the pointer (Menu). A plain element with **no role and no ARIA**; may share a Root with a `Trigger`. | `div` |
 | `Panel` | Content region whose visibility is driven by library state (Tabs, Accordion, Collapsible). | `div` |
 | `Popup` | Content that lives in the top layer. An overlay's content region: its children render from committed state in library mode. | `div[popover]` (Tooltip, HoverCard, Menu, NavigationMenu, Combobox, MultiSelect), `dialog[popover]` (Popover) or `dialog` (Dialog, AlertDialog, Drawer) |
@@ -106,7 +106,9 @@ anatomy section says what the part renders there; this table fixes what the name
 | `SubmenuTrigger` | An `Item` of one menu that is also the `Trigger` of a nested Root (Menu). | `button[role=menuitem]` |
 | `CheckboxItem` / `RadioItem` / `RadioGroup` | Checkable entries of a menu: a `CheckboxItem` owns a `checked` state, a `RadioGroup` owns a `value` that its `RadioItem`s select (Menu). State owners, not pure triggers: no `whilePending` (2.5.1). | `button[role=menuitemcheckbox]` / `button[role=menuitemradio]` / `div[role=group]` |
 | `Chips` / `Chip` / `ChipRemove` | The selected values of a set-valued text control shown as removable entries (Combobox in multiple mode): the list, one entry per value (`value` required), and the button inside an entry that removes it. | `div` / `div` / `button` |
-| `Tag` / `Remove` | An entry of a list the consumer owns, and the button inside it that removes it (TagGroup). `Tag` renders nothing while its removal is optimistic. | `li` / `button` |
+| `Tag` / `Remove` | An entry of a list the consumer owns, and the button inside it that removes it (TagGroup). `Tag` renders nothing while its removal is optimistic. FileUpload's `Remove` is the same button inside an `Item` of the library's list: it removes the file and cancels its upload. | `li` / `button` |
+| `DropZone` | The area that takes a drop of files, and a paste of files while the focus is inside it (FileUpload). No role, not focusable: the owner's `Trigger` is the equal way without dragging, and is required. | `div` |
+| `Retry` | A button inside an `Item` that runs the item's failed action again, rendered only while it has failed (FileUpload). | `button` |
 | `Row` | The focusable element of an item that also holds other parts (Tree: the `treeitem`, beside the item's `Group`). | `div` |
 | `Indicator` | Purely visual element that tracks state: the active tab marker; the fill of a Slider, Progress or Meter, sized by the consumer's CSS from the Root's custom properties. In a Tree `Row` it is the branch's chevron and also the pointer's target for opening and closing the branch (hidden from assistive technology; `design/components/tree.md` 1). | `span` |
 | `Label` | Names the owner, in the form the owner's element needs: `<legend>` as the first child of a `<fieldset>` Root (RadioGroup, CheckboxGroup); `label[for]` for an input surface (Combobox, NumberField, a one-thumb Slider, Field's control) or a button surface whose forwarded click it turns into focus (MultiSelect's Trigger, as a label on a `<select>` focuses it); `label[id]` or `span[id]` referenced through `aria-labelledby` where the owner is a group or is not labelable (a multi-thumb Slider, a Field's group control, Progress, Meter). | `label` / `legend` / `span` |
@@ -130,7 +132,7 @@ anatomy section says what the part renders there; this table fixes what the name
 | `Submit` | A form's submit button with the form's `data-pending` (2.7). | `button[type=submit]` |
 | `GroupLabel` | Names a `Group` (or a `RadioGroup` in Menu) through `aria-labelledby`, while it is mounted (1.1.1). Not `Label`, which names the component's owner. | `div` |
 | `Button` | A pure-trigger `button` with a bare `action` and its own `data-pending`. The general one is the single-element `Button` (`@funstack/ui/button`; `whilePending`, 2.5.1), which is also a Toolbar's command button: the Toolbar has no button part, and every library button-like part reads `ToolbarContext` so that a disabled one stays focusable there (3.6). | `button` |
-| `Image` | A picture the owner shows while it is available, mirrored as a load `status` (Avatar): an `<img alt="">` rendered from the server render on, unmounted once its source failed; the owner carries the name. Never an `onLoad` prop of the library's (react-dom's commit wait, `design/components/avatar.md` 5). | `img` |
+| `Image` | A picture the owner shows while it is available, mirrored as a load `status` (Avatar): an `<img alt="">` rendered from the server render on, unmounted once its source failed; the owner carries the name. Never an `onLoad` prop of the library's (react-dom's commit wait, `design/components/avatar.md` 5). FileUpload's is the preview of an image file inside an `Item`, from an object URL the library makes and revokes. | `img` |
 | `Fallback` | What the owner shows in an `Image`'s place: rendered until the image has loaded, **under** it (the consumer's CSS stacks them), so nothing is swapped while it loads (Avatar). | `span` |
 | `Group`, `Separator`, `Arrow` | Structural or decorative. There is no `Header` part: a heading goes inside the `Trigger` (Accordion). `Separator` is an `<hr>` by default and renders `role="separator"` itself, so a `render` element of another tag is a separator too (`Select.Separator` is the exception: it must stay an `<hr>` and writes no role); inside a Toolbar it carries `aria-orientation` perpendicular to the toolbar's. The standalone single-element `Separator` (`@funstack/ui/separator`, directive-free) takes `orientation` and `decorative` (`role="none"`, no `aria-orientation`, `data-decorative`; the one spelling allowed inside a listbox). | as named |
 
@@ -145,6 +147,7 @@ the control as a **visually hidden child** of its one styled element (`Slider.Th
 goes to the styled element, a documented `inputRef` to the control, and the props the control
 needs (`name`, `form`, the `aria-label` / `aria-labelledby` / `aria-describedby` trio) are
 listed as forwarded to it rather than landing on the styled element.
+`FileUpload.Trigger` uses the same exception: a `<label>` with the visually hidden file input inside it.
 A second exception (NumberField, DateField): a part whose user surface is itself a native input and
 whose form control must be a different element renders the control as a **visually hidden
 sibling immediately after it** (`NumberField.Input`, `DateField.Input`): `ref` goes to the visible input, a
@@ -159,7 +162,8 @@ A third exception (Combobox): a `Root` that has no element of its own renders th
 value as hidden inputs, one for a single selection and **one per value** in multiple mode
 (`design/components/combobox.md` 15.8); they are form plumbing, take no `ref`, `className` or
 `render`, and sit before the children, outside every `<ViewTransition>`. MultiSelect's Root
-does the same, one per value (`design/components/multi-select.md` B.10).
+does the same, one per value (`design/components/multi-select.md` B.10), and so does FileUpload's
+with `uploadAction`, one per uploaded file (`design/components/file-upload.md` 7).
 
 #### 1.1.1 Referenced only while mounted
 
@@ -569,7 +573,8 @@ section 2.6 for what this means for the "no handlers" rule.
 | State change | `<state>ChangeAction` | `(next, details)` | `pressedChangeAction`, `valueChangeAction`, `openChangeAction` |
 | Pure trigger (nothing to change) | `action` | `(details)` | `<Button action>`, `<Menu.Item action>` |
 | Pure trigger that carries a value, named after its event | `<event>Action` | `(value, details)` | `completeAction` (`OTPField.Root`): the code became complete. Nothing changes that could be rolled back (the value is already the state's, urgent); the action is a request about that value, run in the owner's transition, awaited, with `data-pending`. Used where a bare `action` would read as a form's `action` or where the trigger is not a part the user presses. No `whilePending` (2.5.1). |
-| Removal of an item the consumer owns | `removeAction` | `(value, details)` | `TagGroup.Root`: the user removed a tag. The library holds no list, so there is no state to name: it hides the item optimistically while the action runs and shows it again on a rejection, or when the consumer still renders it after the action settled (`design/components/tag-group.md` 3). |
+| Removal of an item the consumer owns | `removeAction` | `(value, details)` | `TagGroup.Root`: the user removed a tag. The library holds no list, so there is no state to name: it hides the item optimistically while the action runs and shows it again on a rejection, or when the consumer still renders it after the action settled (`design/components/tag-group.md` 3). `FileUpload.Root` has the same prop for a file that is uploaded; its list is the library's, so the item is dropped when the action resolves. |
+| A long request about something the user gave | `uploadAction` | `(file, details)` | `FileUpload.Root`: upload one file. Awaited, with pending state, refusable, with the errors of 2.4, but **never in a transition** (2.3, "An action that runs for long"). Its `details` also has `signal` and `reportProgress`. A string it returns is the file's form value (2.7). |
 | Commit of a continuous state | `<state>CommitAction` | `(next, details)` | `valueCommitAction` (Slider): once per gesture (pointer release, key press, platform change), awaited in the owner's transition like a change action; the step action `<state>ChangeAction` runs per step. For a continuous control the commit action is the state owner's dispatch (section 3.3). **A text control has the commit alone** (`TextField`): one edit, from the first keystroke to the blur or the commit key (Enter in an `<input>`, Ctrl+Enter or Cmd+Enter in a `<textarea>`), is the gesture; its steps are keystrokes, which are facts and have no action, so there is no `valueChangeAction` there. |
 | Fact about a state (the library cannot hold the change) | `on<State>Change` | `(next, details) => void` | `onInputValueChange` (Combobox), `onValueChange` (OTPField): a controlled text input's text, which React requires to be urgent. Only for a state **none** of whose changes is a request ("One state, one callback", below). **Not an action** (the handler rule below). Type `UrgentChangeHandler`. |
 | Fact with no state | `on<Event>` | `(details) => void` | `onClose` (a toast, `toast({ onClose })`): the toast left. Same rule. Type `UrgentHandler`. A callback for something that already happened is never an action. |
@@ -581,7 +586,7 @@ Radix and Base UI, with the React docs' `Action` suffix.
 
 **The suffix is the contract**: a prop named `action` or
 `<anything>Action` is **always** a handler the component runs in a transition, sync or async,
-awaited, with pending state; and it is always a **request**: called before the change is
+awaited, with pending state (one prop, `uploadAction`, is awaited outside a transition: 2.3); and it is always a **request**: called before the change is
 committed, its outcome decides the state, and a rejection or a controlled parent that does not
 adopt rolls the UI back. A reader who sees `Action` may rely on that without opening the type.
 
@@ -896,6 +901,13 @@ submits in its own transition, also a second submission (2.7). Where this docume
 transition path and the event path together: the dispatch has something to await. What such
 a passage says about being held applies to the transition path only.
 
+**An action that runs for long is never in a transition.** An upload can take minutes, and React would hold every
+transition in the app for that time (item 5). So `uploadAction` (FileUpload) is always called in the event, outside any
+transition, and React's action scope is not opened for it: its promise is awaited by the component alone. The state it
+drives, the list of files, is urgent by design (2.6). `setState` in the action is an ordinary update, before and after an
+`await`. It is an action in everything else: a request, awaited, pending, refusable (2.4.1, 2.4.2), reported (2.4). It is
+the only such prop; a new one needs the same reason, work whose length is the user's data and not the server's answer.
+
 **The write after the action.** What the library writes itself when a promise has settled, the value
 or open state of an uncontrolled owner, follows the same test, made at that time. With nothing else pending it is a
 transition update, in one commit with the end of `data-pending`. While another action is pending it is an ordinary
@@ -1099,7 +1111,9 @@ which every action prop is called, and `Form.Root`.
 
 **What does not count**, because the library does not await it and it holds nothing: a promise
 returned by an `on*` handler, or by an action that is told a fact (3.9.1); work an action
-starts and does not return (`void save()`).
+starts and does not return (`void save()`); the promise of an `uploadAction` (2.3: it is outside React's action
+scope, so it holds no transition); a `Form.Root` submission while it waits for uploads, until its action is called
+(`design/components/field-form.md` 3.6.2).
 
 **What the library cannot see.** A dispatch made while one of these is pending takes the
 transition path and waits, as it did before this rule:
@@ -1398,7 +1412,7 @@ contract below covers all three unless it says otherwise. The saved value stays 
 The contract:
 
 1. **Where it exists.** On the `details` of `valueCommitAction` of TextField and NumberField and of
-   `valueChangeAction` of DateField and DatePicker (their one action, called at a commit), and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
+   `valueChangeAction` of DateField and DatePicker (their one action, called at a commit), and of FileUpload's `uploadAction`, where the draft is the chosen file (`design/components/file-upload.md` 6: the item stays, `"failed"`, with the message as `item.message`; the items below about text do not apply), and nowhere else: the type is `Details & Rejectable & DraftKeepable` (2.2), and on every
    other action the property is `undefined`. Those are the controls with a draft stage
    (3.3.1); a Switch, a Select or a Slider has no place to hold "entered but not saved", and
    their values take one gesture to enter again. NumberField's step action
@@ -1581,7 +1595,8 @@ prop again.** What happens to an act of the user in that time depends on what th
 | The action of a pure trigger (`Button`, the Close parts, `Menu.Item`, `Toast.Action`) | **ignored** (`whilePending`, 2.5.1) |
 | `Form.Root action` | the same data: **ignored** (`whilePending`); other data: waits its turn, every submission in order (2.7) |
 | A single value (Toggle, Tabs, Select, RadioGroup, an overlay's `open`, Collapsible's `open`, Accordion and ToggleGroup with `exclusive`, a commit action), and the steps of Slider and NumberField (`valueChangeAction`) | shown at once; **the newest waits**, and a value it replaces is never passed to the action |
-| A set (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox in multiple mode; MultiSelect), and TagGroup's `removeAction` | shown at once; **every change waits its turn**, in the user's order, none dropped |
+| `uploadAction` (FileUpload) | shown at once; each file is its own call, **three run at once** and the others wait in list order (`design/components/file-upload.md` 6). The rule of this section is about one value saved twice; two files are two values |
+| A set (CheckboxGroup; ToggleGroup and Accordion without `exclusive`; Combobox in multiple mode; MultiSelect), and the `removeAction` of TagGroup and FileUpload | shown at once; **every change waits its turn**, in the user's order, none dropped |
 
 ```tsx
 // Right as written: the saves reach the server in order, and the last `setOn` is the latest.
@@ -1867,7 +1882,10 @@ is visibly disabled. No message when a group unmounts during a run: leaving the 
 
 Not members, and the reason: a value control (its changes wait their turn, 2.5; being ignored
 would lose the user's value); a `Form.Root` (its own rule, 2.7); a `Button` that submits with a
-function `formAction` (React's form channel: the library sees no promise).
+function `formAction` (React's form channel: the library sees no promise); the parts of a
+FileUpload (`Remove` and `Retry` are not pure triggers, and an upload must not disable a page's
+buttons for its length). A `Form.Root` that waits for uploads is no member either: its
+`pending` is what an app disables other controls with.
 
 **The recipe without it**, for triggers that no common parent can wrap, and why it is not the
 default. State set in the action must be optimistic state to show at once (`useState` shows
@@ -1956,6 +1974,10 @@ pair, with one exception:
   `useState`. What the toast *drives* through a request (its Action part's action) is a
   transition as usual; the report that it left is a handler, `onClose` (2.1). Its commits never
   run a view transition (5.1).
+- **The files of a FileUpload.** The list, each file's status and its progress report on uploads that
+  are pending for long; a transition write would be held by any action in the app. Every change (an
+  add, a removal, a status, progress at most once per frame) is an ordinary update, and
+  `uploadAction` itself runs outside a transition (2.3). Only `removeAction` is a transition.
 - **Consumer state that reports on a pending action** (a progress value, Progress) is written
   with a plain `setState`, which after an `await` inside the action is urgent anyway; wrapping
   it in `startTransition` holds it until the very action it reports on settles (2.3 item 5), so
@@ -2043,9 +2065,12 @@ are independent and the library does not couple them:
 - Field errors an action returns reach fields through `Form.Root errors`, keyed by field `name`
   (`useActionState`'s result in the common case), or as the action's return value: a
   `FormActionResult`, `{ errors, error }`, which the Form then holds as its own state. A returned error that the Form cannot
-  show (another shape) is reported like a thrown one (2.4). It is the
-  one return value of an action prop that the library reads; a Form has no `details` to carry a
-  `reject()` or a message.
+  show (another shape) is reported like a thrown one (2.4). It is one of the
+  two return values of an action prop that the library reads; a Form has no `details` to carry a
+  `reject()` or a message. The other is the string an `uploadAction` returns, the form value of that file: a Server
+  Function passed directly has no other way to give it.
+- **A submission waits for the uploads of a FileUpload in the form**, and is sent when they have ended
+  (`design/components/field-form.md` 3.6.2). The Form is pending meanwhile; nothing in React is held.
 - "Autosave on change" is `checkedChangeAction={saveSetting}` (a Server Function may be passed
   directly, section 2.2); "submit on change" is
   `checkedChangeAction={() => formRef.current?.requestSubmit()}`.
@@ -2717,7 +2742,7 @@ collector, and the message is `Field.Error`'s (`design/components/multi-select.m
 **Every form value control takes `readOnly`, and nothing else does.** A form value control is
 a component that joins a Field (`design/components/field-form.md` 7.2): TextField,
 NumberField, OTPField, Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox,
-MultiSelect and Slider. The prop has one meaning everywhere: **the user can reach, read and
+MultiSelect, Slider and FileUpload. The prop has one meaning everywhere: **the user can reach, read and
 submit the value, and cannot change it.**
 
 | | `disabled` | `readOnly` |
@@ -3126,6 +3151,8 @@ here, a new name or a new meaning does.
 | `decorative` | boolean | `Separator`'s `decorative` prop: a line with `role="none"`, not a thematic break. A prop echo. |
 | `index` | number (stringified) | The part's `index` prop: which entry of the value array a `Slider.Thumb` edits (default `0`), which character position an `OTPField.Slot` shows (required). A consumer-chosen number, so a stylesheet can address a part by position (`[data-index="1"]`). |
 | `dragging` | boolean | A pointer is captured on a thumb of this Slider (urgent state; keyboard never sets it), on every Slider part whose state has it and on the captured `Thumb`. Style motion off under it (`[data-dragging] { transition: none }`). |
+| `dragging` | boolean | On a `FileUpload.DropZone`: a drag that carries files is over the page (urgent). |
+| `dropTarget` | boolean | A drag that carries files is over this `FileUpload.DropZone` (urgent); the attribute is `data-droptarget`. |
 | `swiping` | boolean | A pointer is dragging a Drawer toward its edge (from the drag's start to its release or abort), while `--drawer-swipe-x` / `-y` / `-progress` follow it. **Attribute only, no `state.swiping`**: a DOM write from the gesture's listeners in both modes (JS-free mode has no React state for it, and a render per gesture buys nothing), never server-rendered (`design/components/drawer.md` 4.3). Style motion off under it. |
 | `instant` | boolean | A Tooltip shown by an open that began while another `[role="tooltip"]:popover-open` existed in the document (the skip-delay condition, `design/components/tooltip.md` 6), so a stylesheet can skip the entry animation of a warm open and keep a cold one's. **Attribute only, no `state.instant`**: browser-owned, like the open state it qualifies, written by a DOM write from the popup's synchronous `beforetoggle` on both paths and removed at the close's (7.4). Never server-rendered. |
 | `context` | boolean | The current open of a `Menu.Popup` came from a `Menu.ContextTrigger` and the popup is placed at a point: `--menu-point-x` / `--menu-point-y` are set inline and `data-side` / `data-align` are absent. Written urgently with the placement (geometry, not a dispatch): present from the point open's request until the popup is hidden and its exit is over (`design/components/context-menu.md` 3.1). |
@@ -3135,6 +3162,7 @@ here, a new name or a new meaning does.
 | `align` | `"start" \| "center" \| "end"` | On an anchored Popup: the resolved alignment along that side, same rules. `start` / `end` are **inline-relative** on a top / bottom side (`start`: the popup's inline-start edge meets the anchor's; mirrored under `direction: rtl`) and block-relative on a left / right / inline side (`start`: top edges meet). |
 | `region` | `"optimum" \| "suboptimum" \| "even-less-good"` | HTML's meter region for a Meter's value against `low` / `high` / `optimum`, the platform's words. |
 | `status` | `"idle" \| "loading" \| "loaded" \| "error"` | The load state of an Avatar's image, an urgent mirror (2.6): `"idle"` until an image with a source reports (the server render and the hydration render too), `"loading"` while it is not complete, `"loaded"` once available, `"error"` when its current source failed (`design/components/avatar.md` 4). |
+| `status` | `"selected" \| "waiting" \| "uploading" \| "uploaded" \| "failed"` | On a `FileUpload.Item`: where the file is on its way (urgent, 2.6). `"selected"` without `uploadAction`. `pending` on the Item is `"waiting"` or `"uploading"` (`design/components/file-upload.md` 2). |
 | `type` | string | A toast's consumer-defined `type` (`"error"`, `"success"`, …), an enum whose vocabulary is the consumer's. |
 | `priority` | `"normal" \| "high"` | A toast's `priority`, which also decides its role (`alertdialog` when `"high"`). |
 | `ending` | boolean | A toast that is closed and kept mounted (and `inert`) until the animations the ending state started finish (`exitAnimations` filtered by a baseline of the animations already running before the close, Toast 10.2; a paused progress bar does not hold the exit); CSS animates on it. |
@@ -4760,6 +4788,12 @@ result-count announcement through `ariaNotify`). Rules:
 - It is **always overridable** through a prop that takes a **function** of the relevant state
   (`announce(count, state)`), never a plain string, so a localised message can depend on
   pluralisation and state; returning `null` announces nothing.
+- **`state` is the state after the event**, in every such function: what the parts render once the change the
+  message is about has been applied, the optimistic value included. A removal's state no longer has the removed
+  entry (`removing` lists it, a Combobox's `value` lacks it); a stepped number's state has the new number. What
+  changed is the first argument, so the state before can be derived, and a message about what is left ("2 labels
+  left") needs no arithmetic. The functions: `announce` (Combobox, NumberField, DateField, DatePicker, Calendar,
+  FileUpload), `announceRemoved` (Combobox, TagGroup), `announceSort` (Grid). Toast's `announce(toast)` has no state.
 - The library ships **no locale mechanism** (no provider, no `lang` detection): localisation is
   the consumer passing the function, and the docs show the one-liner next to every example.
 - Toast adds two: the announcement default (the `textContent` of `Toast.Title` and
@@ -4798,6 +4832,12 @@ result-count announcement through `ariaNotify`). Rules:
   pass-through (Toast's region-name rule); the announced stepped value is the formatted text,
   not a library string, overridable through `announce(value, state)`; no `aria-roledescription`
   and no string for it.
+- FileUpload adds four announcements (files added, refused, removed, uploads ended), overridable through one
+  `announce(event, state)`, `null` for silence. The one for refused files is also the Field's error, as a refusal
+  message: the one built-in string that is visible, because a refused file leaves nothing else on screen. It adds two
+  **fallbacks** with no prop, as Combobox's: `"Remove the files that were not uploaded, or try again."` and
+  `"Wait until the files are uploaded."`, the messages of a form it refuses; a Field replaces them through
+  `Field.Error` (`design/components/file-upload.md` 7, 11).
 
 ---
 
@@ -5287,7 +5327,7 @@ told a fact, so in library mode none has a `"fact"` entry.
 
 | Not logged | Why |
 | --- | --- |
-| Pure triggers: `action` (`Button`, `Menu.Item`, the Close parts, `AlertDialog.Action`, `Toast.Action`), `completeAction` (`OTPField.Root`), `removeAction` (`TagGroup.Root`), `Form.Root`'s `action` | **Not in this phase; a later entry kind may cover them.** They have no state to name, several parts of one component have an `action`, and each already has an action of the app's where it is logged at no cost (the trigger is on the awaited path whenever it does anything). The open question for that kind is how a trigger is named without a part field: a name the app gives, or one trigger name per component. Item 5 of 16.2 keeps the entry open for it. |
+| Pure triggers: `action` (`Button`, `Menu.Item`, the Close parts, `AlertDialog.Action`, `Toast.Action`), `completeAction` (`OTPField.Root`), `removeAction` (`TagGroup.Root`, `FileUpload.Root`), `uploadAction` (`FileUpload.Root`), `Form.Root`'s `action` | **Not in this phase; a later entry kind may cover them.** They have no state to name, several parts of one component have an `action`, and each already has an action of the app's where it is logged at no cost (the trigger is on the awaited path whenever it does anything). The open question for that kind is how a trigger is named without a part field: a name the app gives, or one trigger name per component. Item 5 of 16.2 keeps the entry open for it. |
 | `OTPField`'s `value` (`onValueChange`), `Combobox`'s `inputValue` (`onInputValueChange`) | Each call is one keystroke: a step, and steps are not logged. Neither state has a commit: an OTPField's is `completeAction` (a pure trigger, the row above), a Combobox's text ends in a `value` request or in nothing. So no entry ever carries a one-time code or a search text. |
 | `Calendar`'s `month` (`onMonthChange`) | Which month is shown is a place in the view, as scroll and the active item are. Nothing is requested: the handler is not awaited and has no `reject`. |
 | A toast: `toast()`, `onClose` | A toast is created by a command of the app's and has no controlled state; its `onClose` is a fact with no state (2.1). With the pure triggers, for the later kind. |
