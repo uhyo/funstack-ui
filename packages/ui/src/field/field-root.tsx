@@ -202,6 +202,19 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 }
 
 /**
+ * The element whose `:user-invalid` the user's interaction sets, and which has the messages: the control
+ * itself, a group's first member, or the one at fault (`surface`).
+ */
+function surfaceOf(registration: FieldControlRegistration): ValidatableElement | null {
+  return validityElementOf(registration.surface?.() ?? registration.element);
+}
+
+/** What a refused submission focuses in the control. */
+function focusOf(registration: FieldControlRegistration | null): HTMLElement | null {
+  return registration?.surface?.() ?? focusTargetOf(registration?.element ?? null);
+}
+
+/**
  * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
  * the Field, without one).
  */
@@ -433,7 +446,7 @@ export function FieldRoot({
       // The element whose validity is real (field-form.md, `validityElement`) and the
       // element whose `:user-invalid` the user's interaction sets; the same for every control but
       // NumberField.
-      const surface = validityElementOf(registration.element);
+      const surface = surfaceOf(registration);
       const el = validityTarget(registration);
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
@@ -636,7 +649,7 @@ export function FieldRoot({
       if (attempt) {
         event.preventDefault();
         const messages = refresh();
-        collectInvalid(focusTargetOf(element), messages.join(" "), target);
+        collectInvalid(focusOf(control), messages.join(" "), target);
         return;
       }
       refresh();
@@ -673,7 +686,7 @@ export function FieldRoot({
     if (!validates || control === null) return;
     const target = () => validityTarget(control);
     const blocks = () =>
-      [target(), validityElementOf(control.element)].some(
+      [target(), surfaceOf(control)].some(
         (el) => el !== null && el.willValidate && !el.validity.valid,
       );
     return checkAtSubmission(control.element, {
@@ -694,8 +707,7 @@ export function FieldRoot({
           // It has no answer for this value, so the one before does not block. The check at the
           // `submit` event reports the error.
           if (latest.current.serverShown) return;
-          for (const el of [target(), validityElementOf(control.element)])
-            el?.setCustomValidity("");
+          for (const el of [target(), surfaceOf(control)]) el?.setCustomValidity("");
           return;
         }
         refreshAfterEdit(event, false);
@@ -745,8 +757,7 @@ export function FieldRoot({
     const registration: FormFieldRegistration = {
       name: () => latest.current.name,
       // A read-only control is not focused for a server error: there is nothing to correct.
-      getFocusTarget: () =>
-        latest.current.readOnly ? null : focusTargetOf(controlRef.current?.element ?? null),
+      getFocusTarget: () => (latest.current.readOnly ? null : focusOf(controlRef.current)),
       // An edit whose dismissal is not written yet already counts (design 2.4).
       showsServerError: () => latest.current.serverShown && pendingEdit.current === null,
       serverMessages: () => latest.current.serverMessages,
@@ -826,7 +837,7 @@ export function FieldRoot({
       commitAttempted.current = validityTarget(registration);
       const messages = refresh();
       if (speak === false || errorCount.current === 0) return;
-      const target = focusTargetOf(registration.element);
+      const target = focusOf(registration);
       if (target === null) return;
       const message = messages.join(" ");
       // A step or a completed code: focus is left where it is, a pressed button's included.

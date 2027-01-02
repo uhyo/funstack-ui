@@ -64,6 +64,11 @@ export interface FieldControlRegistration {
    * a submission, and no error shows. One would be about a text that is not wrong.
    */
   readonly isUnfinished?: (() => boolean) | undefined;
+  /**
+   * For a group whose `validityElement` is one of several: the visible element of the one at fault (a range
+   * of dates). It gets the message and the focus, which the first member does otherwise.
+   */
+  readonly surface?: (() => HTMLElement | null) | undefined;
 }
 
 /**

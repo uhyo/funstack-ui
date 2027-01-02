@@ -33,6 +33,8 @@ export interface UseFieldControlOptions {
   readonly ownMessage?: (() => string) | undefined;
   /** `FieldControlRegistration.isUnfinished`. Keep its identity stable. */
   readonly isUnfinished?: (() => boolean) | undefined;
+  /** `FieldControlRegistration.surface`. Keep its identity stable. */
+  readonly surface?: (() => HTMLElement | null) | undefined;
 }
 
 /** The ARIA and state attributes a part spreads into its owned layer. */
@@ -157,6 +159,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
     validityElement,
     ownMessage,
     isUnfinished,
+    surface,
   } = options;
   const field = use(FieldContext);
   const registerControl = field?.registerControl;
@@ -181,6 +184,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
         validityElement,
         ownMessage,
         isUnfinished,
+        surface,
       });
     },
     [
@@ -192,6 +196,7 @@ export function useFieldControl(options: UseFieldControlOptions): FieldControlBi
       validityElement,
       ownMessage,
       isUnfinished,
+      surface,
     ],
   );
 
