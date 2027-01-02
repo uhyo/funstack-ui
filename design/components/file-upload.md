@@ -354,7 +354,8 @@ list until the user removes them or the form is reset.
   removed is not sent, and a `required` field left empty that way refuses the submission. If an upload failed,
   nothing is sent: the error shows and focus moves to the Trigger's input. A second press sends nothing more. A reset
   drops the press; an unmount does not, and the form is sent when the uploads have ended. In a plain `<form>` nothing
-  can be held: the submit is refused with `"Wait until the files are uploaded."`.
+  can be held: the submit is refused with `"Wait until the files are uploaded."`. That message is a constraint only while
+  an upload runs, inside a Field or not: it is gone when the last one has ended, and the next submit is not blocked by it.
 - **`ExclusiveActions`** (conventions 2.5.2): no part of a FileUpload is a member. An upload does not disable a
   page's buttons, and a running member does not stop an upload.
 - **Reset** (a reset button, `autoReset` after a success): every item leaves and running uploads are cancelled.

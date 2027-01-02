@@ -29546,3 +29546,17 @@ Changed: `components/field-form.md` 3.6.2 rules 2 and 7; `components/file-upload
 - Typing holds the submission back only from an `input` event after the press, and for at most 2 seconds after the last one. A submit with
   Enter is therefore not held back by the focus it leaves in the field.
 - The report of a failure after an unmount reaches an `ActionErrorProvider` above what unmounts; the docs say to put one around such a dialog.
+
+## 2027-01-03: the held press against the 12 findings of the review (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 1, 2, 4; `components/file-upload.md` 7. The findings, each with its answer, are in
+`memo/architect/381-notes.md`.
+
+- An upload runs until React has committed its hidden input, so a submit in the `change` of a pick or right at the end of an upload sends the file
+  (findings 1, 11).
+- `validate` of a FileUpload with a running upload is judged at the sending, not at the press; every Field runs `validate` again at the sending
+  (finding 10, and a rule that counts files).
+- A failed upload is a constraint from its settle, not from a render (finding 4). A hidden FileUpload in a shown form is a hidden control of a
+  refused attempt; a form that is not rendered reports, as at an unmount (finding 8).
+- An open IME composition is "in the middle of something" for as long as it is open.
+- The refusal message of a plain form ends with the uploads (finding 6).

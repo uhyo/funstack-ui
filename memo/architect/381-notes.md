@@ -75,3 +75,36 @@ cases 1 to 4 are the ones the lead named, the rest are mine. Add the others here
 15. A FileUpload without `name`, or disabled, uploading: the press is not held (rule 1).
 16. A plain `<form>`: refused with "Wait until the files are uploaded." (unchanged).
 
+## The review's 12 findings (against e9b84c3a) under the held press
+
+1. `onChange` of the form calls `requestSubmit()` at a pick: the file's upload runs from the `change` event, so the press is held and the file is
+   sent (rule 1, "runs until its value is in the form").
+2. Single, required: pick a, press, pick b: b uploads, the press stays held, sent with b (rules 1, 2). My case 1.
+3. Two FileUploads, A required: press, A ends, remove A's file, B ends: refused at the sending by A's `required`, message and focus at A (rule 2).
+4. An upload fails while an Activity hides the FileUpload: the constraint is written at the settle, so the next submit is refused; the control is a
+   hidden control of a refused attempt: reveal request, else label and message spoken (rule 4). With a press held: the press ends the same way.
+   `keepDraft` there: its message is the constraint's.
+5. `formaction` button while a press is held: it replaces the submitter; one submission, React's (rules 2, 5). No refusal any more.
+6. The plain-form message outside a Field that stayed for good: it ends with the last upload (file-upload.md 7). In a Form.Root there is no such
+   message any more.
+7. A `formaction` submission runs, a normal press is held, React resets: dropped and reported (rule 6). My case 2.
+8. Dismissed dialog, content kept, upload ends with `keepDraft`: the form is not rendered, so the failure is reported as an Error with the
+   message, and the message is at the control when the dialog opens again (rule 4).
+9. A file added after the press fails first: the press ends, refused. Intended now: the file is part of the submission (rule 4).
+10. `validate` out of date at the end (refuses exactly one file; two files, press, remove one): every Field runs `validate` again at the sending:
+    refused before anything is sent (rule 2).
+11. A submit between the end of the upload and React's commit: the upload still "runs" until the hidden input is committed: held (rule 1).
+12. `advance` over a copy of the queue: the queue of waiting submissions is gone. The held press is one slot; making the submission empties it
+    before the submit is dispatched, so an action that resets synchronously finds nothing to drop or send twice.
+
+The reviewer's rule questions:
+- React's own reset: drops the press, reported (rule 6).
+- A replaced file in an optional field: the new one is waited for and sent.
+- A file uploaded at the press and removed while another FileUpload uploads: not sent; if that empties a `required` field, refused at the sending.
+- `validate` that counts files while two upload: not judged at the press for that FileUpload, judged at the sending (rule 1).
+- A failure in a dismissed dialog that stays mounted: reported (rule 4).
+- A `formNoValidate` button ("Save draft"): the press is held without validation, and made without validation, as the platform does for that
+  submitter. A failed upload still ends the held press (rule 4): the user pressed for a record with that file. With no press held, such a button
+  sends the form without the failed file, which is what `formnovalidate` means; the failed item is on the screen.
+- IME: an open composition holds the submission back however long (rule 2). Row: compositionstart, upload ends, 3 s, compositionend: sent then.
+

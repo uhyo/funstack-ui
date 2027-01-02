@@ -1067,15 +1067,24 @@ sending. A plain `<form>` cannot hold a press, and refuses instead.
    `"uploading"` in a FileUpload of the form that posts (it has a `name` and is not disabled), the Form cancels that
    submit and remembers the press and its submitter. A form that is not valid at the press is refused then, as always.
    With no such upload nothing of this section applies.
+   - **An upload runs until its value is in the form**: from the event that adds the file (the `change`, the drop,
+     the paste) until React has committed its hidden input. So a submit made in the `change` of the pick, or right
+     when the upload ends, is held and sends the file.
+   - **The Field's `validate` is not judged at the press for a FileUpload with an upload running.** Its value is not
+     complete: a rule "at least two files" must not refuse while two files upload. It is judged when the submission
+     is made. The native constraints are judged at the press: the input holds the chosen files, so `required` is
+     met by a file that still uploads.
 2. **The submission is made** when no such upload runs any more and the user is not in the middle of something
    (conventions 3.3.1 rule 6: typing in a field they have not left, a pointer or a key held down; nothing waits
    forever). It is made as `requestSubmit(submitter)` would make it: the browser's validation, `validate`, the
    `FormData`, the submitter's entry, the duplicate check and the turn among other submissions (3.6) are the ordinary
-   ones, of that moment. A submitter that has left the form: without it.
+   ones, of that moment. Every Field of the form runs its `validate` again first, so none is out of date. A submitter
+   that has left the form: without it.
    **In the middle of something is narrow, and bounded.** Typing counts only from an `input` event that came after
    the press: a user who submitted with Enter has the focus in that field and has typed nothing since, so nothing
    holds the submission back, and a blur is not waited for. Typing ends with the field's `change` or blur, and in any
-   case **2 seconds after the last `input` event**: a user who typed a word and then looks at the screen is sent
+   case **2 seconds after the last `input` event**, except while an IME composition is open (from `compositionstart`
+   to `compositionend`): choosing a conversion can take longer, and the text is not the user's yet. So a user who typed a word and then looks at the screen is sent
    2 seconds later, with that word. What they see meanwhile is what they saw during the uploads: the form is `pending`.
    So:
    - a file added or replaced during the wait is waited for and sent; a file removed is not sent;
@@ -1089,7 +1098,15 @@ sending. A plain `<form>` cannot hold a press, and refuses instead.
    app's own `useFormStatus` is React's: it is not pending during the hold.
 4. **An upload fails** (its item is `"failed"`): the held press ends and nothing is sent. It is a refused attempt
    (2.5): the control's message shows, focus moves to the Trigger's input, and the message is spoken. An upload that
-   ends by `details.reject()` removed its file; that is no failure.
+   ends by `details.reject()` removed its file; that is no failure. A file added during the hold is part of the
+   submission, so its failure ends the press as well. The failure is a constraint of the input from the moment the
+   upload settles, written to the element then and not with a render, so it also holds while an `<Activity>` hides
+   the FileUpload. **A FileUpload that is hidden inside a form that is shown** is a hidden control of a refused
+   attempt (2.5, `tabs.md` 5.5): a reveal is requested, and without one the label and the message are spoken.
+   **When the form itself is not rendered** (a dismissed dialog that keeps its content, an `<Activity>` around the
+   form), nobody sees the message: the failure is reported as at an unmount (rule 7), also one the action handled
+   with `details.keepDraft(message)`, and the message is at the control when the form is shown again. The same holds
+   for a submission that the validation refuses while the form is not rendered.
 5. **Another press while one is held** makes no second submission. Its submitter replaces the first one: "Save
    draft", then "Publish", publishes. With no upload running (the Form was only waiting for the user to leave a
    field) it makes the submission at once.
