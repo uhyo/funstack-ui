@@ -29560,3 +29560,8 @@ Changed: `components/field-form.md` 3.6.2 rules 1, 2, 4; `components/file-upload
   refused attempt; a form that is not rendered reports, as at an unmount (finding 8).
 - An open IME composition is "in the middle of something" for as long as it is open.
 - The refusal message of a plain form ends with the uploads (finding 6).
+
+## 2027-01-03: the held press, accepted (#381)
+
+The user agreed: a `Form.Root` with uploads running holds the press and sends what is on the screen when the uploads have ended, edits made
+during the wait included (`components/field-form.md` 3.6.2). No rule text changed with this entry.
