@@ -108,3 +108,14 @@ The reviewer's rule questions:
   sends the form without the failed file, which is what `formnovalidate` means; the failed item is on the screen.
 - IME: an open composition holds the submission back however long (rule 2). Row: compositionstart, upload ends, 3 s, compositionend: sent then.
 
+
+## 2027-01-03, later: the held press withdrawn
+
+- rev-381-form's H2: `<fieldset disabled={pending}>` makes a held press send an empty, unvalidated record. The CHANGELOG entry of 2026-12-31
+  ("a Tabs in a form hides its panels with the `hidden` attribute") had withdrawn an earlier delayed submission for the same four reasons; I had
+  not read it. Its lesson: the data is read in the submit event.
+- `probes-381/snapshot-two-cases.browser.test.tsx`: run in a checkout of dev/381 at 4e83ef10 (the built snapshot model), copied to
+  `packages/ui/src/probe381e/`, `FUNSTACK_BROWSERS=chromium,firefox pnpm exec vitest run --project browser src/probe381e`. Both pass in both
+  engines: fieldset and submit button disabled while pending send `title=one&files=id-a&intent=publish`; another record shown during the wait
+  sends A's fields to A's action. WebKit not run.
+- The lead's idea (take the data again at each edit of the user) was judged on paper only: see the message to the lead of that time.
