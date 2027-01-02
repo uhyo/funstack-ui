@@ -148,9 +148,11 @@ export function DateFieldPage() {
           <strong>Digits of other scripts</strong>, such as Arabic ones, are read in every locale.
         </li>
         <li>
-          <strong>A two-digit year</strong> is at most 80 years ago or 19 years from now. If that is
-          after <code>max</code>, it is a century earlier. For a date of birth, pass{" "}
-          <code>{"max={today}"}</code>: then <code>30</code> is 1930.
+          <strong>A two-digit year</strong> is at most 80 years ago or 19 years from now. If that
+          year is after the year of <code>max</code>, it is a century earlier. For a date of birth,
+          pass <code>{"max={today}"}</code>: then <code>30</code> is 1930. A date after{" "}
+          <code>max</code> in the same year is not moved and gives the <code>max</code> error,
+          because otherwise a typing mistake would become a date a hundred years ago.
         </li>
         <li>
           <strong>Six digits</strong> have a two-digit year: <code>050926</code>. They are refused

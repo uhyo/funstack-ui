@@ -392,6 +392,26 @@ describe.runIf(hasTemporal)("DateField", () => {
       expect(hidden().validity.rangeUnderflow).toBe(true);
     });
 
+    it("a two-digit year after `max` in the year of `max`: the error, and no date in 1927 (#384)", async () => {
+      silenceWarnings();
+      const action = vi.fn<Fn>();
+      render(<Harness mode={mode} action={action} max="2027-01-02" />);
+      for (const [text, date] of [
+        ["1/3/27", "2027-01-03"],
+        ["12/31/27", "2027-12-31"],
+      ] as const) {
+        enter(text);
+        await flushMicrotasks();
+        expectUnsaved(text, date);
+        expect(hidden().validity.rangeOverflow).toBe(true);
+      }
+      expect(action).not.toHaveBeenCalled();
+      enter("1/3/1927");
+      await flushMicrotasks();
+      expect(action.mock.calls.map(([next]) => next)).toEqual(["1927-01-03"]);
+      expectSaved("01/03/1927", "1927-01-03");
+    });
+
     it("a date outside min and max: nothing requested, its text stays, the native constraint", async () => {
       const action = vi.fn<Fn>();
       silenceWarnings();

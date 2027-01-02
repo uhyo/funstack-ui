@@ -29504,3 +29504,12 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 7, 10, 13; `components/file-u
   NumberField, DateField, DatePicker and Calendar and `announceSort` of Grid already get it. **`announceRemoved` of TagGroup and of Combobox got the state
   before, and change** (breaking): `removing` now lists the removed tag and `pending` is true; a Combobox's `value` lacks the removed values. What changed
   is the first argument, so nothing is lost. FileUpload's `announce` follows the rule from the start.
+
+## 2027-01-03: why a two-digit year is compared with the year of `max` (#384)
+
+Changed: `components/date-field.md` 4 rule 6, the reason only. From trial app 14, decided by the lead.
+
+- With `max="2027-01-02"`, `6/1/28` is 1928 and `1/3/27` stays in 2027 with the error of `max`. The docs page said only "after `max`", which reads
+  like the whole date.
+- **Not taken: comparing the whole date.** With `max={today}` and no `min`, tomorrow typed by mistake would be requested as a date in 1927. An
+  error that the user sees is better than a wrong date that nobody sees.

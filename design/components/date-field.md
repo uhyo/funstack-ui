@@ -157,7 +157,10 @@ writes the year first, but last with an era), and the month and weekday names an
    - Two numbers and no month name (no year): not a date.
 6. **A two-digit year** is the year within 80 years before and 19 years after today (ICU's
    default window, one year shorter ahead). When that year is after `max`, it is the one a century
-   before: with `max={today}`, a date of birth, `30` is 1930. `min` never moves it: `15/12/26` typed
+   before: with `max={today}`, a date of birth, `30` is 1930. The year is compared, not the date: a day
+   after `max` in the year of `max` stays there and has the error of `max`, which the user sees. Moved back, tomorrow typed
+   by mistake (an expense, an arrival) would be a date in the century before, and nobody would see it without a `min`. Who means that year types four
+   digits. `min` never moves it: `15/12/26` typed
    in January 2027 with `min={today}` is December 2026, and the error of `min` says so. Today is 18.6's
    (the prop, else the browser's; a commit happens in the browser). **An uncommitted draft has no
    two-digit year** (field-form.md 7.6): for the form it is not a date yet.

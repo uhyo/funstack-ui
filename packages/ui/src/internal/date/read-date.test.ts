@@ -85,6 +85,19 @@ describe.runIf(hasTemporal)("readDate (design/components/date-field.md 4)", () =
     expect(read("15/12/26", "en-GB")).toBe("2026-12-15");
   });
 
+  it("a date after `max` in the year of `max` stays there, for its error (#384)", () => {
+    const max = "2027-01-02";
+    for (const [text, date] of [
+      ["1/2/27", "2027-01-02"],
+      ["1/3/27", "2027-01-03"],
+      ["12/31/27", "2027-12-31"],
+      ["6/1/28", "1928-06-01"],
+      ["1/3/1927", "1927-01-03"],
+    ] as const) {
+      expect(read(text, "en-US", { max }), text).toBe(date);
+    }
+  });
+
   it("a `min` before the year 1000 allows such years, with their zeros", () => {
     const min = "0999-12-31";
     expect(read("5/9/0206", "en-GB", { min })).toBe("0206-09-05");
