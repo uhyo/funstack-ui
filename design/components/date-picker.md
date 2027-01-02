@@ -218,11 +218,11 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
   second pick requests the pair and closes the popup; the calendar orders its two picks itself
   (`calendar.md` 6).
 - **A close without the second pick keeps that start**: a light dismiss, and the focus leaving
-  the popup (section 2), for example a click into the end input to type the end there. **Only
+  the popup (section 3), for example a click into the end input to type the end there. **Only
   Escape takes it back**, in the popup as in an input: the anchor is dropped and the inputs show
   the saved range again.
 - **Focus** after the second pick and after Escape goes where the single picker sends it
-  (section 2): to the input that had it when the popup opened, start or end, else to the Trigger.
+  (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
   the calendar opens with.
 
