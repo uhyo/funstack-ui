@@ -70,19 +70,33 @@ export function syncValidity(
   if (visible !== null && visible.validationMessage !== message) visible.setCustomValidity(message);
 }
 
+/** The input with the entry of a visible input's text. */
+type EntryOf = () => HTMLInputElement | null;
+const entries = new WeakMap<EventTarget, EntryOf>();
+
+/**
+ * The input with the entry that follows the text of `visible`, for the Form (field-form.md 3.2);
+ * `undefined` for every other control.
+ */
+export const draftEntryOf = (visible: EventTarget): EntryOf | undefined => entries.get(visible);
+
 /**
  * Hears an edit before every listener of the form, and React's: one that submits must find the
- * hidden input right. `refused`: a submission was refused. Returns the removal.
+ * hidden input right. `refused`: a submission was refused. `entry`: for a control whose entry always
+ * follows its text (not a Combobox, whose search has none). Returns the removal.
  */
 export function listenToDraft(
   visible: HTMLInputElement,
   typed: (text: string, event: Event) => void,
   refused: () => void,
+  entry?: EntryOf,
 ): () => void {
+  if (entry !== undefined) entries.set(visible, entry);
   const onInput = (event: Event) => typed(visible.value, event);
   visible.addEventListener("input", onInput, true);
   visible.addEventListener("invalid", refused, true);
   return () => {
+    entries.delete(visible);
     visible.removeEventListener("input", onInput, true);
     visible.removeEventListener("invalid", refused, true);
   };

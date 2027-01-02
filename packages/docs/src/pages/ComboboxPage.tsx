@@ -1194,6 +1194,14 @@ if (shownLocale !== locale) {
         </li>
         <li>
           <strong>
+            If your <code>onSubmit</code> reads the value from your own state
+          </strong>
+          , give the Combobox a <code>name</code>, a <code>Field.Root</code> or{" "}
+          <code>required</code>. Otherwise, Ctrl+S during a search saves the old selection. You can
+          also compare <code>inputValue</code> with the label of the selection before you save.
+        </li>
+        <li>
+          <strong>
             With <code>{'selectionMode="multiple"'}</code>
           </strong>
           , there is one hidden input for each value, so read them with{" "}
