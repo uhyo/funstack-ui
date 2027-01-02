@@ -595,6 +595,11 @@ means "go away", the same as Escape, and the Undo-window pattern needs exactly t
 `ChangeReason` value (conventions feedback 1): a close no user caused and no platform event
 carries, which neither `"dismiss"` nor `"platform"` describes.
 
+**A double click on `Toast.Close` or `Toast.Action` is for one toast** (conventions 3.9.21 item 11): the
+next toast moves to its place, and the second press, within 500 ms and 6 px of the `click`, reaches nothing. A
+key is never swallowed. `toast.dismiss()` closes all toasts at once, queued ones too. While an
+Action's promise is unsettled, and when its toast stays, the second click meets the same toast (3.2).
+
 ### 9.2 Swipe
 
 Not in v1 (product-owner question 4). Close, Escape and the timer satisfy WCAG 2.5.1 on their

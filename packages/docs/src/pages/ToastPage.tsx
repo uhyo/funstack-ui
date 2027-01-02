@@ -240,6 +240,29 @@ toast({ title: "Link copied" });`}</CodeBlock>
         </li>
       </ul>
 
+      <h4 id="clear-all">A button that clears all toasts</h4>
+      <p>
+        If your app can show many toasts, add a button that closes all of them. Without an id,{" "}
+        <code>toast.dismiss()</code> also closes the toasts that wait in the queue:
+      </p>
+      <CodeBlock>{`<Toast.Viewport>
+  {({ toasts, queued }) => (
+    <>
+      {toasts.map(renderToast)}
+      {toasts.length + queued > 1 && (
+        <button type="button" onClick={() => toast.dismiss()}>Clear all</button>
+      )}
+    </>
+  )}
+</Toast.Viewport>`}</CodeBlock>
+      <p>
+        Such a button is faster than <code>Toast.Close</code> for many toasts. When a toast closes,
+        the next one can move to its place, and a double click must not close that one unread. So
+        within 500 ms of a click on <code>Toast.Close</code>, a second click at the same place does
+        nothing. The same holds for a <code>Toast.Action</code> that closed its toast, so that a
+        double click on Undo does not undo two things. The keyboard has no such limit.
+      </p>
+
       <h4>Timers</h4>
       <p>
         A toast's timer starts when the toast is visible, its content has rendered and it is not

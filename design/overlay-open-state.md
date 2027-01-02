@@ -1571,8 +1571,8 @@ with its Confirm button. So the library swallows that press.
 8. **A pick that leaves the popup open** (multiple selection, `closeOnPick={false}`) is not
    covered: the second press meets the option again, as before.
 9. **Not covered**: a light dismiss, Escape, a swipe, a close by the app, and a press on a Trigger
-   outside the popup (its second press is the Trigger's own, and opens again). A Toast is not a
-   popup of this section. Two limits:
+   outside the popup (its second press is the Trigger's own, and opens again). A Toast closed by
+   Escape, a swipe or its timer. Two limits:
    - The browser's own light dismiss still acts on the second press, which no listener can prevent:
      it closes a popup that the first press opened elsewhere, or one around the closed popup (#374).
    - A second tap that goes down before the hide and comes up after it: Chromium sends its
@@ -1580,3 +1580,11 @@ with its Confirm button. So the library swallows that press.
 10. **JS-free mode** has no picks, but it has `Close` parts and `<form method="dialog">`: the browser
     closes the popup, and the rule holds as soon as the popup is hydrated. Before that no code of the
     library runs.
+11. **A Toast's `Close` and `Action`** (#373). A toast is no popup of its own, but the next toast moves to its
+    place, and a double click would dismiss that one unread, or run its action (a second Undo). So the rule holds from the `click`,
+    also while the toast is still there for its exit: a toast cannot refuse to close. Of a fast
+    series of clicks every second one is swallowed: a swallowed press starts no new 500 ms. To close
+    all toasts an app offers a button with `toast.dismiss()`. For an `Action` the rule begins when its
+    action has resolved and closes the toast, and the 500 ms count from the `click`. Before that, and
+    when the toast stays (a rejection, `closeOnActivate={false}`), a second click meets the same toast,
+    where `whilePending` answers it.

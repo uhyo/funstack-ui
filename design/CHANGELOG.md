@@ -29284,3 +29284,32 @@ Changed: `components/date-picker.md` 3, `components/calendar.md` 5. Found by rev
   engines: preventing the `mousedown` (Menu's way) loses the text selection in all; giving the focus back during the press loses it in
   Chromium and WebKit. So the popup takes the focus, and gives it back at the click.
 - **A Calendar hidden by an `<Activity>` while a day had the focus** was skipped by Tab when it showed again: the Grid had kept `-1`.
+
+## 2027-01-02: the double-click rule also for a Toast's `Close` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11 (new); `components/toast.md` 9.1. Agreed by the user. It replaces
+"Measured, not covered: a Toast's `Close`" of the entry about `Close` parts: a message that goes unread cannot be brought back,
+and an app that shows many toasts can offer "Clear all".
+
+- **Measured on three toasts** (mouse in Chromium and Firefox, a double tap in Chromium; region at the top and at the bottom;
+  pauses of 0, 60, 200 and 300 ms). Without an exit the second click dismissed the next toast at every pause; with an exit of
+  150 ms at 200 and 300 ms.
+- **Also while the toast leaves**: `swallowSecondPress` gets `isOpen`, which is `false` for a toast.
+- **Rows**: `toast-double-click.browser.test.tsx`. Without the guard 7 of 10 fail in Chromium and 6 of 9 in Firefox.
+- **Docs**: "A button that clears all toasts" on the Toast page.
+- **Measured, not built: `Toast.Action`.** With actions that settle at once, a double click runs the action of the next toast too
+  (the same pauses, Chromium and Firefox). Not part of what was agreed.
+
+## 2027-01-02: the double-click rule also for `Toast.Action` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11; `components/toast.md` 9.1. It replaces "Measured, not built:
+`Toast.Action`" of the entry before: a second Undo that nobody asked for is worse than a lost message, and there is no reason to
+click it fast on purpose.
+
+- **When**: where the resolved action closes the toast, with the time of the `click`. So a slow action, a failed one and
+  `closeOnActivate={false}` need no rule: the second click meets the same toast.
+- **The clicked element, not the button**, is what `swallowSecondPress` gets: a label that changes while pending may have removed
+  it from the button.
+- **Rows**: `toast-double-click.browser.test.tsx`, "Toast.Action". Without the guard 4 of 8 fail in Chromium and Firefox; the other
+  4 are the cases in which the toast stays or the time is over.
+- **Docs**: Toast's `Close` and `Action` are named in "A double click counts once".

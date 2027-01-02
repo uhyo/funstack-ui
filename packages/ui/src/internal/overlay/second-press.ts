@@ -33,12 +33,12 @@ function isPointerClick(event: Event): event is MouseEvent {
 }
 
 /** The last `click` of a pointer inside a popup. */
-const lastClicks = new WeakMap<HTMLElement, MouseEvent>();
+const lastClicks = new WeakMap<Element, MouseEvent>();
 /** The `click` that submitted a form, by the `submit` event: the popup closes when the action is done. */
 const submittedBy = new WeakMap<Event, MouseEvent>();
 
 /** The `click` in `popup` that made the browser send `event` (a `submit`, a `command`, a `beforetoggle`). */
-function clickBehind(popup: HTMLElement, event: Event): MouseEvent | undefined {
+function clickBehind(popup: Element, event: Event): MouseEvent | undefined {
   const button = (event as SubmitEvent).submitter ?? (event as ToggleEvent).source;
   const click = lastClicks.get(popup);
   return button instanceof Element &&
@@ -106,9 +106,14 @@ function swallowPress(view: Window): void {
  * Call when a part, or a button of the browser's own (`commandfor`, a form), closes `popup` for
  * `event`. If a pointer's `click` inside the popup is behind it, and the popup is hidden by the time
  * of the next press, a press at the same place within 500 ms of the `click` reaches nothing: it is
- * the second one of a double click, and was not meant for what lies under the popup.
+ * the second one of a double click, and was not meant for what lies under the popup. `isOpen`: for a
+ * Toast, which is no popup of its own and is closing for certain when this is called.
  */
-export function swallowSecondPress(popup: HTMLElement | null, event: Event | undefined): void {
+export function swallowSecondPress(
+  popup: Element | null,
+  event: Event | undefined,
+  isOpen: () => boolean = () => popup instanceof HTMLElement && isShown(popup),
+): void {
   if (popup === null || event === undefined) return;
   const click =
     event.type === "click" ? event : (submittedBy.get(event) ?? clickBehind(popup, event));
@@ -132,7 +137,7 @@ export function swallowSecondPress(popup: HTMLElement | null, event: Event | und
       press.timeStamp - timeStamp > TIME ||
       Math.hypot(press.clientX - clientX, press.clientY - clientY) > DISTANCE ||
       // Not closed yet, or kept open: the press is the popup's.
-      isShown(popup)
+      isOpen()
     ) {
       return;
     }

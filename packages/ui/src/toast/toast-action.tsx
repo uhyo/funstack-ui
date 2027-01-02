@@ -19,6 +19,7 @@ import {
   useButtonRender,
 } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
+import { swallowSecondPress } from "../internal/overlay/second-press.js";
 import type { ToastActionDetails, ToastItem } from "./toast.js";
 import { useToastRootContext } from "./toast-context.js";
 
@@ -149,7 +150,12 @@ export function ToastAction({
       () => callAction("Toast.Action", details, effective),
       () => {
         // Closing is idempotent: a dismissal meanwhile already closed it.
-        if (closeOnActivate) root.close("activate", native);
+        if (!closeOnActivate) return;
+        // Conventions 3.9.21: the next toast moves to this place, and a double click is for one.
+        // The target itself: a pending label may have replaced what was clicked in the button.
+        if (native.target instanceof Element)
+          swallowSecondPress(native.target, native, () => false);
+        root.close("activate", native);
       },
     );
   };
