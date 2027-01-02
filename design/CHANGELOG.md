@@ -29242,3 +29242,13 @@ click it fast on purpose.
 - **Rows**: `toast-double-click.browser.test.tsx`, "Toast.Action". Without the guard 4 of 8 fail in Chromium and Firefox; the other
   4 are the cases in which the toast stays or the time is over.
 - **Docs**: Toast's `Close` and `Action` are named in "A double click counts once".
+
+## 2027-01-02: a late close does not end the double-click wait of a newer click (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 item 1. Found while building `Toast.Action`, reproduced by rev-329-2 in Chromium and
+Firefox: Undo on one toast (200 ms), then `Close` on another, and the late close of the first took the place of the second's wait,
+so a double click on that `Close` dismissed the next toast too. A late close of a popup did the same.
+
+- **Code**: `second-press.ts` keeps the time of the `click` it waits for, and an older `click` does not replace it.
+- **Row**: `toast-double-click.browser.test.tsx`, "a late close does not end the wait of a newer click". It fails without the
+  comparison, in both engines.

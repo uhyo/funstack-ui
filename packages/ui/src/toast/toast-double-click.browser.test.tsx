@@ -272,6 +272,28 @@ describe("Toast.Action", () => {
     expect(undo.mock.calls.flat()).toEqual(["A", "B"]);
   });
 
+  it("a late close does not end the wait of a newer click", async (context) => {
+    const work = deferred();
+    const undo = vi.fn((_title: string) => work.promise);
+    const at = await show("ABCD", { undo, undoable: "A" });
+    await mouse.click(at.x, at.y);
+    await vi.waitFor(() => expect(undo).toHaveBeenCalled());
+    // The Close of C.
+    const close = screen.getAllByTestId("close")[2]!.getBoundingClientRect();
+    const [x, y] = [Math.round(close.x) + 10, Math.round(close.y) + 10];
+    await mouse.click(x, y);
+    await vi.waitFor(() => expect(left()).toBe("ABD"));
+    work.resolve();
+    await vi.waitFor(() => expect(left()).toBe("BD"));
+    const pressed = vi.fn();
+    window.addEventListener("click", pressed);
+    onCleanup(() => window.removeEventListener("click", pressed));
+    await mouse.click(x, y);
+    await quietPeriod(50, "the second press of the double click");
+    expectWithin(context, downs[2]! - downs[1]!);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
   it("an action that fails leaves the toast, and the next click runs it again", async () => {
     const undo = vi.fn((_title: string) => Promise.reject(new Error("offline")));
     const at = await show("AB", { undo });
