@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mouse } from "../__tests__/browser-commands.js";
 import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
+import { deferred } from "../__tests__/helpers.js";
 import { Calendar } from "../calendar/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
@@ -193,12 +194,21 @@ describe("DatePicker, a range in an engine", () => {
     await expect.poll(shown).toEqual(["01/10/2027", "01/21/2027"]);
   });
 
-  it.each(["typed", "picked"])(
-    "the save of a %s end fails while the start is typed: leaving requests both",
-    async (how) => {
+  // The save ends when the row says so: with a timer, a slow machine has it fail before the typing (#387).
+  describe.each(["typed", "picked"])("the save of a %s end fails", (how) => {
+    it.each([
+      // With no draft open, the pair is the saved one again.
+      ["before the start has the focus", 0, "01/14/2027"],
+      ["with only the focus in the start", 1, "01/14/2027"],
+      // With one, nothing that the inputs show changes, and leaving requests both.
+      ["after one key in the start", 2, "01/20/2027"],
+      ["in the middle of the typing", 3, "01/20/2027"],
+      ["when the start is typed", 4, "01/20/2027"],
+    ])("%s", async (_when, moment, end) => {
+      const save = deferred();
       const action = vi.fn(async (_next: DateRange | null, details: { reject: () => void }) => {
         if (action.mock.calls.length > 1) return;
-        await sleep(600);
+        await save.promise;
         details.reject();
       });
       await mount(
@@ -217,21 +227,37 @@ describe("DatePicker, a range in an engine", () => {
         await press(day(WED20));
         await closed();
       }
-      await write("start", "1/12/2027");
+      const steps = [
+        async () => {
+          await user.click(input("start"));
+          input("start").select();
+        },
+        () => user.keyboard("1"),
+        () => user.keyboard("/1"),
+        () => user.keyboard("2/2027"),
+      ];
+      for (const step of steps.slice(0, moment)) await step();
+      expect(shown()[1]).toBe("01/20/2027");
       expect(q("root").hasAttribute("data-pending")).toBe(true);
+      save.resolve();
       await expect.poll(() => q("root").hasAttribute("data-pending")).toBe(false);
-      await sleep(50);
-      expect(shown()).toEqual(["1/12/2027", "01/20/2027"]);
+      await expect.poll(() => shown()[1]).toBe(end);
+      for (const step of steps.slice(moment)) await step();
+      expect(shown()).toEqual(["1/12/2027", end]);
+      expect(action).toHaveBeenCalledTimes(1);
       await user.click(q("after"));
       await expect.poll(() => action.mock.calls.length).toBe(2);
       const [next] = action.mock.calls[1]!;
-      expect(`${next!.start}/${next!.end}`).toBe("2027-01-12/2027-01-20");
-      await expect.poll(shown).toEqual(["01/12/2027", "01/20/2027"]);
-    },
-  );
+      expect(`${next!.start}/${next!.end}`).toBe(
+        end === "01/14/2027" ? "2027-01-12/2027-01-14" : "2027-01-12/2027-01-20",
+      );
+      await expect.poll(shown).toEqual(["01/12/2027", end]);
+    });
+  });
 
   // Not in jsdom, as above.
   it("the half of a failed save is no draft once the parent gives its date", async () => {
+    const save = deferred();
     let set: (range: DateRangeLike) => void = () => {};
     function Parent() {
       const [value, setValue] = useState<DateRangeLike>({
@@ -243,7 +269,7 @@ describe("DatePicker, a range in an engine", () => {
         <Picker
           value={value}
           valueChangeAction={async (_next, details) => {
-            await sleep(600);
+            await save.promise;
             details.reject();
           }}
         />
@@ -253,6 +279,7 @@ describe("DatePicker, a range in an engine", () => {
     await write("end", "1/20/2027");
     await user.keyboard("{Enter}");
     await write("start", "1/12/2027");
+    save.resolve();
     await expect.poll(() => q("root").hasAttribute("data-unsaved")).toBe(true);
     set({ start: "2027-01-10", end: "2027-01-20" });
     await expect.poll(() => q("root").hasAttribute("data-unsaved")).toBe(false);
