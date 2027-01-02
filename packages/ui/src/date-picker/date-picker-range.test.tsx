@@ -14,6 +14,8 @@ import {
 } from "../__tests__/helpers.js";
 import { hasTemporal } from "../__tests__/temporal.js";
 import { Calendar } from "../calendar/index.js";
+import { Field } from "../field/index.js";
+import { Form } from "../form/index.js";
 import type { DateRange } from "../internal/date/date-like.js";
 import type { DraftKeepable, Rejectable } from "../internal/types.js";
 import { DatePicker } from "./index.js";
@@ -282,6 +284,24 @@ describe.runIf(hasTemporal)("DatePicker, a range", () => {
     await flushMicrotasks();
     expect(shown()).toEqual(["01/20/2027", "01/22/2027"]);
     expect(root()).toHaveAttribute("data-unsaved");
+  });
+
+  it("the first pick dismisses the server errors of both dates", async () => {
+    render(
+      <Form.Root errors={{ from: "Closed", to: "Full" }}>
+        <Field.Root>
+          <Picker defaultValue={SAVED} startName="from" endName="to" />
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await flushTasks(2);
+    expect(screen.getByTestId("error")).toHaveTextContent("Closed Full");
+    await open();
+    await pick("2027-01-20");
+    expect(screen.queryByTestId("error")).toBeNull();
+    await pick("2027-01-22");
+    expect(shown()).toEqual(["01/20/2027", "01/22/2027"]);
   });
 
   it("the calendar announces the first pick, the picker the range", async () => {

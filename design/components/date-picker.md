@@ -227,9 +227,14 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
   closes it.
 - **What a screen reader is told**: the calendar announces the first pick (`calendar.md` 6), the Root the range, typed or
   picked, by its own `announce(range, state)`. `DatePicker.Calendar announce` is asked about the first pick only.
-- **In a Field** the group is the one control, and the input at fault is the one that the Field reads, focuses and
-  gives the message (`surface`, `field-form.md` 7.1): the start if that is invalid, else the end. Only that one has
-  `aria-invalid`. The Field's `name` is best `startName`: the key of a server error, and of the value that `validate` gets.
+- **In a Field** (`field-form.md` 7.1, 7.2) the group is the one control, with the Field's label and description. The input at fault
+  is the start if that is invalid, else the end: the Field reads its validity, a refused submission focuses it, and it alone has
+  `aria-invalid` and the error's id. A refusal (`details.keepDraft(message)`) and a message of `validate` are about the pair, and are on the end.
+  - **`validate`** gets the range as one string, `"2027-01-10/2027-01-14"` (18.2 rule 4), and `""` for none. Its `formData` has the two
+    entries. It is not run for half a range, for an end before its start, nor beside a text that is not a date: there is no value to judge.
+  - **Server errors**: the entries under `startName` and `endName` both show, the start's first, and each marks its own input.
+    An edit of either input dismisses both, and so does a pick, the first one too.
+  - A `name` on the `Field.Root` has no effect, and warns in development.
 - **Focus** after the second pick and after the Escape that closes goes where the single picker sends it
   (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor

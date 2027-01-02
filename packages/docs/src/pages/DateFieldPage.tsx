@@ -266,10 +266,10 @@ export function DateFieldPage() {
           when the focus leaves the field, or when a form is submitted.
         </li>
         <li>
-          <strong>Inside a Field</strong>, give the Field the same <code>name</code> as{" "}
-          <code>startName</code>: a server error under it is then shown. <code>validate</code> gets
-          the first day, and both are in the <code>FormData</code>. It can also run while one of
-          them is empty.
+          <strong>Inside a Field</strong>, do not give the Field a <code>name</code>. It shows the
+          server errors under <code>startName</code> and <code>endName</code>. <code>validate</code>{" "}
+          gets both days in one string, such as <code>2027-01-10/2027-01-14</code>, and does not run
+          for one date alone.
         </li>
       </ul>
       <p>

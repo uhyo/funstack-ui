@@ -63,6 +63,8 @@ import type { DateComponent } from "./use-date-settings.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
+const NO_NAMES: readonly string[] = [];
+
 /** Details passed as the second argument of `DateField.Root selectionMode="range"`'s `valueChangeAction`. */
 export interface DateFieldRangeValueChangeDetails extends ActionDetails {
   /**
@@ -227,8 +229,10 @@ export function useDateRangeRoot(
   const fieldInvalid = field === null ? undefined : field.state.invalid;
   const showCommitError = field?.showCommitError;
   const reportRefusal = field?.reportRefusal;
+  const refreshField = field?.refresh;
   const inField = field !== null;
   const fieldState = field?.state;
+  const errorNames = field?.errorNames ?? NO_NAMES;
   const id = useId();
 
   // --- State ----------------------------------------------------------------------------------
@@ -303,6 +307,7 @@ export function useDateRangeRoot(
     textOf,
     announce,
     state,
+    errorNames,
   });
 
   // --- The two hidden inputs --------------------------------------------------------------------
@@ -325,11 +330,27 @@ export function useDateRangeRoot(
     },
     [a, b, latest],
   );
-  /** The input at fault: what a Field reads the validity of, and describes with its error. */
-  const atFault = useCallback(
-    (): DateDraftApi => (a.hiddenRef.current?.validity.valid === false ? a : b),
-    [a, b],
-  );
+  /**
+   * The input at fault, the start first: what a Field reads the validity of, and describes with its error. Not
+   * by the custom message in the slot, which the Field puts where this says.
+   */
+  const atFault = useCallback((): DateDraftApi => {
+    const first = a.hiddenRef.current;
+    const isFirst =
+      a.ownMessage() !== "" ||
+      (first !== null && !nativeValid(first)) ||
+      (startName !== undefined && latest.current.errorNames.includes(startName));
+    return isFirst ? a : b;
+  }, [a, b, latest, startName]);
+  /** The range in the two hidden inputs, for a Field's `validate`: `null` if there is none to judge. */
+  const readValue = useCallback((): string | null => {
+    const from = a.hiddenRef.current?.value ?? "";
+    const to = b.hiddenRef.current?.value ?? "";
+    if (from === "" && to === "") {
+      return a.ownMessage() === "" && b.ownMessage() === "" ? "" : null;
+    }
+    return from === "" || to === "" || compareDates(from, to) > 0 ? null : `${from}/${to}`;
+  }, [a, b]);
 
   // --- The draft --------------------------------------------------------------------------------
 
@@ -388,12 +409,15 @@ export function useDateRangeRoot(
   const typedInto = useCallback(
     (draft: DateDraftApi, text: string) => {
       const before = draft.now().text;
+      const isNew = a.now().text === null && b.now().text === null;
       draft.typed(text);
       if (draft.now().text === before) return;
+      // A new draft, and no error shows: the user is on the way again.
+      if (isNew && !latest.current.state.invalid) mayShow.current = false;
       showRefusal(undefined);
       syncPair();
     },
-    [showRefusal, syncPair],
+    [a, b, latest, showRefusal, syncPair],
   );
 
   // --- The commit -------------------------------------------------------------------------------
@@ -554,9 +578,12 @@ export function useDateRangeRoot(
 
   // --- The calendar's two picks -------------------------------------------------------------------
 
+  /** The next change is a pick, of which the Field hears no `input` event. */
+  const isPicked = useRef(false);
   const begin = useCallback(
     (date: string) => {
       const { textOf: toText } = latest.current;
+      isPicked.current = true;
       showRefusal(undefined);
       const keep = (draft: DateDraftApi, value: string | null) =>
         draft.keep(toText(value), { kind: "invalid", value, reason: "activate" });
@@ -574,6 +601,7 @@ export function useDateRangeRoot(
         return;
       }
       const [from, to] = endsOf(range);
+      isPicked.current = true;
       clearPair();
       tryPair(from, to);
       if (!isPairValid()) {
@@ -642,6 +670,12 @@ export function useDateRangeRoot(
     draft.kept === null ? "" : `${draft.kept.kind} ${draft.kept.value}`;
   useFieldValueChange(
     `${optimistic} ${keptKey(start)} ${keptKey(end)} ${formatPattern(locale, format)}`,
+    () => {
+      const wasPicked = isPicked.current;
+      isPicked.current = false;
+      return wasPicked;
+    },
+    { name: startName ?? endName },
   );
   useFieldValueChange(start.reverts);
 
@@ -735,7 +769,13 @@ export function useDateRangeRoot(
   // --- The Field: the group is its control, and the input at fault has the validity -----------------
 
   const rootRef = useRef<HTMLElement | null>(null);
+  const names = useMemo(
+    () => [startName, endName].filter((name) => name !== undefined),
+    [startName, endName],
+  );
   const fieldControl = useFieldControl({
+    names,
+    readValue,
     labelable: false,
     disabled,
     required,
@@ -749,15 +789,22 @@ export function useDateRangeRoot(
   /** Which inputs the shown error is about. */
   const [faults, setFaults] = useState<"" | "start" | "end" | "both">("");
   useLayoutEffect(() => {
-    const isBad = (draft: DateDraftApi) => draft.hiddenRef.current?.validity.valid === false;
-    const [first, last] = [invalid && isBad(a), invalid && isBad(b)];
+    const isBad = (draft: DateDraftApi, name: string | undefined) =>
+      draft.hiddenRef.current?.validity.valid === false ||
+      (name !== undefined && errorNames.includes(name));
+    const [first, last] = [invalid && isBad(a, startName), invalid && isBad(b, endName)];
+    const found = first && last ? "both" : first ? "start" : last ? "end" : "";
+    // A refusal is about the pair: no input is at fault. An error that a press holds keeps its input.
     // oxlint-disable-next-line react/set-state-in-effect -- read from the DOM's validity
-    setFaults(first && last ? "both" : first ? "start" : last ? "end" : "");
+    setFaults((previous) => (found !== "" || !invalid ? found : previous || "end"));
   }, [
     a,
     b,
     invalid,
     fieldState,
+    errorNames,
+    startName,
+    endName,
     start.kept,
     end.kept,
     start.textValue,
@@ -779,8 +826,12 @@ export function useDateRangeRoot(
           ? root?.contains(next) === true
           : root !== null && root.contains(root.ownerDocument.activeElement);
       commit(event, false, !isInside);
+      // Without a draft, what is there can be an error too: a `required` range, typed into and cleared again.
+      if (isInside || a.now().text !== null || b.now().text !== null || isPairValid()) return;
+      mayShow.current = true;
+      refreshField?.();
     },
-    [commit],
+    [a, b, commit, isPairValid, refreshField],
   );
   const shared = {
     state,
@@ -847,6 +898,7 @@ export function useDateRangeRoot(
     };
   }, []);
   const ref = useMergedRefs<HTMLElement>(attach, fieldControl.ref, checkName);
+  const describedBy = field?.referencedIds.description;
   const labelledBy = mergeTokenLists(
     hasLabel ? context.labelId : undefined,
     fieldControl.attributes["aria-labelledby"],
@@ -854,6 +906,7 @@ export function useDateRangeRoot(
   const libraryProps: Partial<ComponentPropsWithRef<"div">> & DataAttributes = {
     role: "group",
     ...(labelledBy !== "" && { "aria-labelledby": labelledBy }),
+    ...(describedBy !== undefined && { "aria-describedby": describedBy }),
     onBlur: (event: FocusEvent<HTMLDivElement>) => {
       // An input's own blur has committed already.
       if (event.target === startVisible.current || event.target === endVisible.current) return;

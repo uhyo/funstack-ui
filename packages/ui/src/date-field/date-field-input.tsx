@@ -1,5 +1,5 @@
 "use client";
-import { isValidElement, useCallback, useLayoutEffect, useRef } from "react";
+import { isValidElement, use, useCallback, useLayoutEffect, useRef } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithRef,
@@ -15,6 +15,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { LOCALE_ATTRIBUTE, listenToDraft } from "../internal/form/draft-input.js";
+import { FieldContext } from "../internal/form/field-context.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
@@ -121,6 +122,8 @@ export function DateFieldInput({
     isUnfinished,
   });
 
+  const errorId = use(FieldContext)?.referencedIds.error;
+
   const restName = (rest as { name?: unknown }).name;
   useDevWarning(
     restName !== undefined,
@@ -217,14 +220,17 @@ export function DateFieldInput({
           "aria-invalid": input.invalid ? ("true" as const) : ("false" as const),
           "data-invalid": dataAttr(input.invalid),
         };
-  // The Format first: what to type, then the Field's description and error.
+  // The Format first: what to type, then the Field's description and error. In a range the description is the
+  // group's, and the error that of the input at fault.
+  const { "aria-describedby": fieldDescribedBy, ...fieldAttributes } = field.attributes;
   const describedBy = mergeTokenLists(
     ctx.formatPresent ? ctx.formatId : undefined,
-    field.attributes["aria-describedby"],
+    !isRange ? fieldDescribedBy : input.invalid === true ? errorId : undefined,
   );
   const libraryProps: ComponentPropsWithRef<"input"> & DataAttributes = {
-    ...field.attributes,
-    ...(describedBy === "" ? {} : { "aria-describedby": describedBy }),
+    ...fieldAttributes,
+    // Omitted when empty: an owned `undefined` would remove the consumer's.
+    ...(describedBy !== "" && { "aria-describedby": describedBy }),
     id: input.inputId,
     type,
     [LOCALE_ATTRIBUTE]: resolvedLocale(ctx.locale),

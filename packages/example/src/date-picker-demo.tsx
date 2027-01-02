@@ -124,7 +124,7 @@ export function DatePickerRangeDemo() {
             setPosted(`${formData.get("from")} to ${formData.get("to")}`);
           }}
         >
-          <Field.Root name="from" className="date-root">
+          <Field.Root className="date-root">
             <Field.Label>Stay</Field.Label>
             <DatePicker.Root
               selectionMode="range"

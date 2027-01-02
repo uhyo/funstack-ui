@@ -10,10 +10,12 @@ import {
   errorProbe,
   ErrorWatch,
   flushMicrotasks,
+  flushTasks,
   silenceErrors,
 } from "../__tests__/helpers.js";
 import { hasTemporal } from "../__tests__/temporal.js";
 import { Field } from "../field/index.js";
+import type { FieldValidate } from "../field/index.js";
 import { Form } from "../form/index.js";
 import type { DateRange, DateRangeLike } from "../internal/date/date-like.js";
 import type { DraftKeepable, Rejectable } from "../internal/types.js";
@@ -23,6 +25,7 @@ import type { DateFieldRangeValueChangeDetails, DateFieldRootRangeProps } from "
 type Details = DateFieldRangeValueChangeDetails & Rejectable & DraftKeepable;
 type Fn = (next: string | null, details: Details) => unknown;
 const SAVED = { start: "2027-01-10", end: "2027-01-14" };
+const SAVED_TEXT = "2027-01-10/2027-01-14";
 const text = (range: DateRange | null) => range && `${range.start}/${range.end}`;
 const asked = (fn: ReturnType<typeof vi.fn<Fn>>) => fn.mock.calls.map(([next]) => next);
 
@@ -399,12 +402,23 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
   });
 
   describe("in a Field", () => {
-    const Stay = ({ errors, ...props }: RangeProps & { errors?: Record<string, string> }) => (
+    interface StayProps extends RangeProps {
+      readonly errors?: Record<string, string>;
+      readonly name?: string;
+      readonly validate?: FieldValidate;
+      readonly onSend?: (data: FormData) => unknown;
+    }
+    const Stay = ({ errors, name, validate, onSend, ...props }: StayProps) => (
       <>
-        <Form.Root data-testid="form" {...(errors && { errors })}>
-          <Field.Root name="from" data-testid="field">
+        <Form.Root
+          data-testid="form"
+          {...(errors && { errors })}
+          {...(onSend && { action: (data: FormData) => void onSend(data) })}
+        >
+          <Field.Root data-testid="field" {...(name && { name })} {...(validate && { validate })}>
             <Field.Label>Stay</Field.Label>
             <Range {...props}>{""}</Range>
+            <Field.Description data-testid="description">Two nights at least</Field.Description>
             <Field.Error data-testid="error" />
           </Field.Root>
         </Form.Root>
@@ -427,6 +441,8 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
       expect(invalid()).toEqual(["false", "true"]);
       expect(end()).toHaveAccessibleDescription(error.textContent!);
       expect(root()).toHaveAttribute("data-invalid");
+      expect(root()).toHaveAccessibleDescription("Two nights at least");
+      expect(start()).not.toHaveAccessibleDescription();
       await write(end(), "1/22/2027");
       await go(screen.getByTestId("outside"));
       expect(screen.queryByTestId("error")).toBeNull();
@@ -462,6 +478,137 @@ describe.runIf(hasTemporal)("DateField, a range", () => {
       await write(start(), "1/11/2027");
       expect(screen.queryByTestId("error")).toBeNull();
     });
+
+    describe("a Field's `validate`", () => {
+      it("gets the range as one string, and the two entries", async () => {
+        const validate = vi.fn<FieldValidate>((value, data) =>
+          value === "2027-01-10/2027-01-20" ? `Not ${data.get("from")} to ${data.get("to")}` : null,
+        );
+        const action = vi.fn<Fn>();
+        render(<Stay defaultValue={SAVED} action={action} validate={validate} />);
+        await write(end(), "1/20/2027");
+        await go(screen.getByTestId("outside"));
+        expect(action).not.toHaveBeenCalled();
+        expect(screen.getByTestId("error")).toHaveTextContent("Not 2027-01-10 to 2027-01-20");
+        expect(invalid()).toEqual(["false", "true"]);
+        await write(end(), "1/21/2027");
+        await go(screen.getByTestId("outside"));
+        expect(asked(action)).toEqual(["2027-01-10/2027-01-21"]);
+        expect(screen.queryByTestId("error")).toBeNull();
+        expect(new Set(validate.mock.calls.map(([value]) => value))).toEqual(
+          new Set([SAVED_TEXT, "2027-01-10/2027-01-20", "2027-01-10/2027-01-21"]),
+        );
+      });
+
+      it("does not judge half a range, an end before its start, nor a text that is no date", async () => {
+        const values = new Set<string>();
+        const validate = (value: string) => {
+          values.add(value);
+          return value === "" ? "Pick a stay" : null;
+        };
+        render(<Stay validate={validate} />);
+        const leave = async () => {
+          await go(screen.getByTestId("outside"));
+          const error = screen.getByTestId("error");
+          expect(error).not.toBeEmptyDOMElement();
+          return error.textContent;
+        };
+        await write(start(), "1/20/2027");
+        expect(await leave()).not.toContain("Pick a stay");
+        await write(end(), "1/10/2027");
+        expect(await leave()).not.toContain("Pick a stay");
+        await write(end(), "soon");
+        expect(await leave()).not.toContain("Pick a stay");
+        await write(start(), "");
+        expect(await leave()).not.toContain("Pick a stay");
+        await write(end(), "");
+        await go(screen.getByTestId("outside"));
+        await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+        expect(screen.getByTestId("error")).toHaveTextContent("Pick a stay");
+        expect([...values]).toEqual([""]);
+      });
+
+      it("its message does not stay on an input that is no longer at fault", async () => {
+        const onSend = vi.fn();
+        render(
+          <Stay
+            defaultValue={SAVED}
+            onSend={onSend}
+            validate={(value) => (value === "2027-01-10/2027-01-20" ? "Not then" : null)}
+          />,
+        );
+        await write(end(), "1/20/2027");
+        await go(screen.getByTestId("outside"));
+        expect(end().validationMessage).toBe("Not then");
+        await write(start(), "");
+        await go(screen.getByTestId("outside"));
+        expect(invalid()).toEqual(["true", "false"]);
+        expect(end().validationMessage).toBe("");
+        await write(start(), "1/11/2027");
+        await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+        expect(onSend).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe("server errors", () => {
+      const message = () => screen.queryByTestId("error")?.textContent ?? null;
+      it.each([
+        [{ from: "Closed" }, "Closed", ["true", "false"]],
+        [{ to: "Full" }, "Full", ["false", "true"]],
+        [{ to: "Full", from: "Closed" }, "Closed Full", ["true", "true"]],
+        [{ stay: "No" }, null, ["false", "false"]],
+      ] as const)(
+        "%j: under either name, on the input of that name",
+        async (errors, said, marks) => {
+          render(<Stay defaultValue={SAVED} errors={errors as Record<string, string>} />);
+          await flushMicrotasks();
+          expect(message()).toBe(said);
+          expect(invalid()).toEqual(marks);
+        },
+      );
+
+      it.each([
+        ["from", start, end],
+        ["to", end, start],
+      ] as const)(
+        "an answer under %s focuses its input; an edit of the other one dismisses it",
+        async (name, own, other) => {
+          render(
+            <Form.Root data-testid="form" action={async () => ({ errors: { [name]: "Taken" } })}>
+              <Field.Root>
+                <Range defaultValue={SAVED}>{""}</Range>
+                <Field.Error data-testid="error" />
+              </Field.Root>
+            </Form.Root>,
+          );
+          await act(async () => screen.getByTestId<HTMLFormElement>("form").requestSubmit());
+          await flushTasks(3);
+          expect(message()).toBe("Taken");
+          expect(document.activeElement).toBe(own());
+          expect(own()).toHaveAccessibleDescription("Taken");
+          await write(other(), "1/12/2027");
+          expect(message()).toBeNull();
+          expect([own().validationMessage, other().validationMessage]).toEqual(["", ""]);
+        },
+      );
+    });
+  });
+
+  it("warns for a `name` on the Field, and not for `validate` without one", async () => {
+    const errors = silenceErrors();
+    const ui = (name?: string) => (
+      <Field.Root {...(name && { name })} validate={() => null}>
+        <Field.Label>Stay</Field.Label>
+        <Range />
+      </Field.Root>
+    );
+    const view = render(ui());
+    await flushMicrotasks();
+    expect(errors.mock.calls).toEqual([]);
+    view.rerender(ui("from"));
+    expect(errors.mock.calls.map(([text]) => String(text))).toEqual([
+      expect.stringContaining("`name` has no effect around a range"),
+    ]);
   });
 
   it("the announcement is the range in words, or `announce`'s", async () => {

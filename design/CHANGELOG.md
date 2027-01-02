@@ -29393,3 +29393,15 @@ Changed: `components/date-picker.md` 5, 6; `components/date-field.md` 9; `compon
 
 Changed: `components/date-picker.md` 2.2. Found while the range was wired to the Field. In 0.1.0-beta.31 the error about the old day stayed after a pick: the
 calendar writes the input by script, which makes no `input` event, and nothing told the Field that the user had edited.
+
+## 2027-01-02: a range in a Field (#356)
+
+Changed: `components/date-picker.md` 5; `components/field-form.md` 7.1, 7.2; `components/calendar.md` 6. Decided by arch-329.
+
+- **`validate` gets one string** for the pair, not an object and not the start alone, which the first build gave it: every control gives it a string.
+- **Both names are the field's.** Before, the Field's `name` had to be `startName`, and an error under `endName` was shown nowhere.
+- **Added while building**: no `validate` for an end before its start either, which is no range; the description on the group, once, not on
+  both inputs.
+- **Fault**: a message of `validate` stayed on the end's visible input when the start became the one at fault, and blocked the form.
+- **Fault**: a `required` range, typed into and cleared again, showed no error when the focus left it.
+- A double click on a day stays a range of one day (`calendar.md` 6).

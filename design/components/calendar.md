@@ -301,7 +301,8 @@ interface DateRangeLike { readonly start: DateLike; readonly end: DateLike }
   dispatched. While there is an anchor, the range from it to the focused or hovered day shows as
   a preview (`data-range-preview`), and the saved range does not show. The second pick
   dispatches one request with `start` before or equal to `end`. Picking the anchor again is a
-  range of one day. The range that is the value already is no request.
+  range of one day, and so is a double click on a day: conventions 3.9.21 is about what lies under a popup that has closed, and does not
+  make the second click on a day no pick. The range that is the value already is no request.
 - **The preview** goes to the day that the user last moved to, by focus or by the pointer; when the pointer leaves the Grid,
   to the focused day. By `pointermove`, not `pointerover`, which also comes when a month changes under a pointer that
   rests. Not for touch. It goes only as far as a range can (below). It has `data-range-start` and `data-range-end` on

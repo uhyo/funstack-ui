@@ -196,7 +196,7 @@ describe("DatePicker, a range in an engine", () => {
   describe("in a Field", () => {
     const Stay = (props: Parameters<typeof Picker>[0]) => (
       <Form.Root data-testid="form" autoReset={false} action={() => {}}>
-        <Field.Root name="from">
+        <Field.Root>
           <Field.Label>Stay</Field.Label>
           <Picker {...props} />
           <Field.Error data-testid="error" />
@@ -261,6 +261,70 @@ describe("DatePicker, a range in an engine", () => {
       await expect.poll(() => submitted.mock.calls.length).toBe(1);
       const data = new FormData(q<HTMLFormElement>("form"));
       expect([data.get("from"), data.get("to")]).toEqual(["2027-01-20", "2027-01-22"]);
+    });
+
+    it("required, passed through once: still no error on the way to the other input", async () => {
+      await mount(<Stay {...alone} required />);
+      await user.click(input("start"));
+      await user.keyboard("{Tab}{Tab}{Tab}");
+      await sleep(100);
+      expect(error()).toBeNull();
+      await write("start", "1/20/2027");
+      await user.keyboard("{Tab}x{Backspace}{Shift>}{Tab}{/Shift}");
+      expect(at()).toBe("start");
+      await sleep(100);
+      expect(error()).toBeNull();
+    });
+
+    it("required, typed and cleared again: no error in the field, one after it", async () => {
+      await mount(<Stay {...alone} required />);
+      await write("start", "1/20/2027");
+      await user.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+      input("start").select();
+      await user.keyboard("{Backspace}{Tab}{Tab}");
+      expect(at()).toBe("trigger");
+      await sleep(100);
+      expect(error()).toBeNull();
+      await user.keyboard("{Tab}");
+      await expect.poll(error).not.toBeNull();
+      expect(input("start").getAttribute("aria-invalid")).toBe("true");
+      await write("start", "1/20/2027");
+      await user.keyboard("{Tab}1/22/2027{Enter}");
+      await expect.poll(error).toBeNull();
+      expect(calls()).toEqual(["2027-01-20/2027-01-22"]);
+    });
+
+    it("a server error under `endName`: the end has the focus, and a pick makes the form go again", async () => {
+      const sent: unknown[] = [];
+      await mount(
+        <Form.Root
+          autoReset={false}
+          action={async (data) => {
+            sent.push([data.get("from"), data.get("to")]);
+            await sleep(20);
+            return sent.length === 1 ? { errors: { to: "Full" } } : undefined;
+          }}
+        >
+          <Field.Root>
+            <Picker />
+            <Field.Error data-testid="error" />
+          </Field.Root>
+          <button data-testid="submit">Send</button>
+        </Form.Root>,
+      );
+      await press(q("submit"));
+      await expect.poll(error).toBe("Full");
+      await expect.poll(at).toBe("end");
+      expect(input("end").getAttribute("aria-invalid")).toBe("true");
+      await press(q("trigger"));
+      await opened();
+      await press(day(WED20));
+      await expect.poll(error).toBeNull();
+      await press(day(FRI22));
+      await closed();
+      await press(q("submit"));
+      await expect.poll(() => sent.at(-1)).toEqual(["2027-01-20", "2027-01-22"]);
+      expect(error()).toBeNull();
     });
 
     it("an end before the start has the browser's message for `min`", async () => {
