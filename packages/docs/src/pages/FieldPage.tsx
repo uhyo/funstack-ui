@@ -197,8 +197,9 @@ import { Form } from "@funstack/ui/form";
           two thumbs, gives the first one. Read all of them with <code>formData.getAll(name)</code>.
         </li>
         <li>
-          <strong>A file input</strong> gives <code>""</code>. Read the files with{" "}
-          <code>formData.getAll(name)</code>.
+          <strong>A file input</strong> gives <code>""</code>, and so does a{" "}
+          <a href="/components/file-upload">FileUpload</a> that sends its files with the form. Read
+          the files with <code>formData.getAll(name)</code>.
         </li>
         <li>
           <strong>An empty or disabled control</strong> gives <code>""</code>.
@@ -431,6 +432,12 @@ import { Form } from "@funstack/ui/form";
           newest one decides whether the form is reset and whether a <code>Dialog.Form</code>{" "}
           closes. With <code>{'whilePending="run"'}</code>, nothing waits. If your form submits
           itself while the user types, debounce it, because every submission is sent in turn.
+        </li>
+        <li>
+          <strong>The form waits for uploads.</strong> If files of a{" "}
+          <a href="/components/file-upload#waiting">FileUpload</a> in it are still uploading, the
+          form is pending from the submit, and the action is called when they have ended. If one
+          fails, the action is not called, and the field shows an error.
         </li>
         <li>
           <strong>
@@ -1156,6 +1163,12 @@ form[data-pending]           { cursor: progress; }`}</CodeBlock>
           </code>
           . <code>validate</code> receives the committed number, never a text that the user is still
           typing.
+        </li>
+        <li>
+          <strong>FileUpload.</strong> The file input in its Trigger takes the place of{" "}
+          <code>Field.Control</code>, and a click on the <code>Field.Label</code> opens the file
+          picker. Files that its limits refuse show in the <code>Field.Error</code> without blocking
+          the form.
         </li>
         <li>
           <strong>To submit the form when a control changes</strong>, use{" "}

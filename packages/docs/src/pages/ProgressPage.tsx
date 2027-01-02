@@ -34,6 +34,11 @@ export function ProgressPage() {
         <ProgressUpload />
       </Example>
 
+      <p>
+        For files that the user chooses, use a <a href="/components/file-upload">FileUpload</a>. It
+        holds the progress of each file for you.
+      </p>
+
       <Callout kind="warning" title="Report progress with a plain setState, not startTransition">
         <p>
           React holds a transition until the pending action has settled, so the bar would stay at 0%

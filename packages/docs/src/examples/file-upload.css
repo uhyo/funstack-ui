@@ -1,0 +1,105 @@
+/* FileUpload: the Trigger is a <label> around the file input, which is visually hidden and has the
+   focus. So the ring is drawn for `:has(:focus-visible)`. */
+
+.demo-file-trigger {
+  justify-self: start;
+  cursor: pointer;
+}
+.demo-file-trigger:has(:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.demo-file-trigger[data-disabled],
+.demo-file-trigger[data-readonly] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* `data-dragging`: files are dragged over the page. `data-droptarget`: over this zone. */
+.demo-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 2px dashed var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+}
+.demo-drop[data-dragging] {
+  border-color: var(--color-primary);
+}
+.demo-drop[data-droptarget] {
+  border-style: solid;
+  background: var(--color-bg-secondary);
+}
+
+.demo-files {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-files[data-empty] {
+  display: none;
+}
+.demo-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+.demo-file[data-status="failed"] {
+  border-color: #dc2626;
+}
+/* The picture covers a grey square, which stays for a file without one. */
+.demo-file-thumb {
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-bg-secondary);
+}
+.demo-file-image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.demo-file-name {
+  flex: 1;
+  min-inline-size: 8ch;
+  overflow-wrap: anywhere;
+}
+.demo-file-note {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+.demo-file-progress {
+  flex: 1;
+  min-inline-size: 6rem;
+}
+.demo-file-button {
+  padding: 0.1em 0.5em;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.demo-file-button:hover:not(:disabled) {
+  color: var(--color-text);
+}
+.demo-file-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.demo-file-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

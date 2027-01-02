@@ -267,6 +267,13 @@ valueChangeAction={(next) => { saveTab(next).catch(reportToMonitoring); }}`}</Co
           every change shows at once and waits its turn. If one fails, only that change is undone,
           and the <code>next</code> of the later calls does not contain it.
         </li>
+        <li>
+          <strong>
+            The <code>uploadAction</code> of a{" "}
+            <a href="/components/file-upload#uploading">FileUpload</a>
+          </strong>{" "}
+          is the exception: three files are uploaded at the same time, and not in a transition.
+        </li>
       </ul>
       <p>
         The calls of different components do not wait for each other, and neither do those of

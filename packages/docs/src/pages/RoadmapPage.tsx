@@ -40,6 +40,26 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
+      <h3 id="beta-33">Changes in 0.1.0-beta.33</h3>
+      <p>
+        <strong>New components</strong>
+      </p>
+      <ul>
+        <li>
+          <a href="/components/file-upload">FileUpload</a>: choose files with a button, a drop or a
+          paste. They go with the form, or are uploaded at once, with progress, cancel and retry.
+        </li>
+      </ul>
+      <p>
+        <strong>Forms</strong>
+      </p>
+      <ul>
+        <li>
+          A <code>Form.Root</code> and a <code>Dialog.Form</code>{" "}
+          <a href="/components/file-upload#waiting">wait for the uploads</a> of a FileUpload before
+          they call their action.
+        </li>
+      </ul>
       <h3 id="beta-32">Changes in 0.1.0-beta.32</h3>
       <p>
         <strong>New</strong>

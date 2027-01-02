@@ -89,6 +89,11 @@ export function ActionErrorsPage() {
         and the message becomes the error of the Field around it. <code>reject()</code> would remove
         the text. See <a href="/components/text-field#a-save-that-fails">A save that fails</a>.
       </p>
+      <p>
+        In the <code>uploadAction</code> of a{" "}
+        <a href="/components/file-upload#uploading">FileUpload</a>, <code>keepDraft(message)</code>{" "}
+        keeps the file in the list with your message, and <code>reject()</code> removes it.
+      </p>
       <h4 id="reject-server">With a Server Function</h4>
       <p>
         <code>reject</code> cannot be sent to a server. Let the Server Function return what went

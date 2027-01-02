@@ -223,6 +223,16 @@ export async function UploadStatus({ done }: { done: number }) {
             "`announce`, `announceRemoved` on the Root",
           ],
           [
+            "[FileUpload](/components/file-upload#announcements)",
+            '`"report.pdf added"`, `"big.mov was not added: larger than 10 MB"`, `"2 files uploaded, 1 not uploaded"`',
+            "`announce` on the Root",
+          ],
+          [
+            "[FileUpload](/components/file-upload#waiting), errors of the field",
+            '`"Remove the files that were not uploaded, or try again."`, `"Wait until the files are uploaded."`',
+            "a function in the `Field.Error`",
+          ],
+          [
             "[Toast](/components/toast#props)",
             '`"Notifications (F8)"`, the Viewport\'s name',
             "`aria-label` on `Toast.Viewport`",

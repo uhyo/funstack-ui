@@ -394,7 +394,8 @@ export function EventLogPage() {
           </strong>
           , such as a <code>Button</code> or a <code>Menu.Item</code>. Log in the action itself. The
           close of the menu that follows is logged. The <code>completeAction</code> of an OTPField
-          and the <code>removeAction</code> of a TagGroup are the same case.
+          and the <code>removeAction</code> of a TagGroup are the same case, and so are the uploads
+          and removals of a FileUpload.
         </li>
         <li>
           <strong>Each keystroke.</strong> The code in an OTPField and the text in a Combobox have

@@ -711,7 +711,9 @@ describe("uploads (file-upload.md 6)", () => {
         }}
       </FileUpload.Root>,
     );
-    const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((run) => frames.push(run));
+    const frame = () => act(async () => frames.splice(0).forEach((run) => run(0)));
     await pick([textFile("a", 10)]);
     expect(seen.at(-1)).toBeNull();
     const { reportProgress } = call("a").details;

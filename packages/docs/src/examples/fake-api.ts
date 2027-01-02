@@ -28,3 +28,29 @@ export async function* fakeUpload(_name: string): AsyncGenerator<UploadProgress>
     if (chunk < 12) await sleep(180);
   }
 }
+
+/**
+ * A pretend upload of one file, with the two functions that an `uploadAction` gets. Takes two to four
+ * seconds, and resolves with the id that the server gives the file.
+ */
+export async function fakeUploadFile(
+  file: File,
+  {
+    signal,
+    reportProgress,
+    fail = false,
+  }: {
+    readonly signal: AbortSignal;
+    readonly reportProgress: (loaded: number, total?: number) => void;
+    readonly fail?: boolean;
+  },
+): Promise<string> {
+  const chunks = 12 + Math.floor(Math.random() * 12);
+  for (let chunk = 1; chunk <= chunks; chunk++) {
+    await sleep(160);
+    signal.throwIfAborted();
+    if (fail && chunk === 8) throw new Error(`The connection was lost while sending ${file.name}.`);
+    reportProgress((file.size * chunk) / chunks);
+  }
+  return `upload-${crypto.randomUUID().slice(0, 8)}`;
+}
