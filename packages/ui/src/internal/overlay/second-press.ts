@@ -34,6 +34,11 @@ function isPointerClick(event: Event): event is MouseEvent {
 
 /** The last `click` of a pointer inside a popup. */
 const lastClicks = new WeakMap<Element, MouseEvent>();
+/**
+ * The popups that each `click` of a pointer was in, as it happened. By the time of a late close the
+ * clicked element may have left: a spinner in place of the label, a nested popup that has unmounted.
+ */
+const clickedPopups = new WeakMap<Event, Set<Element>>();
 /** The `click` that submitted a form, by the `submit` event: the popup closes when the action is done. */
 const submittedBy = new WeakMap<Event, MouseEvent>();
 
@@ -55,8 +60,13 @@ function clickBehind(popup: Element, event: Event): MouseEvent | undefined {
 export function rememberClicks(popup: HTMLElement): () => void {
   const onClick = (event: Event): void => {
     // A key's `click` takes the place of an older one.
-    if (isPointerClick(event)) lastClicks.set(popup, event);
-    else lastClicks.delete(popup);
+    if (!isPointerClick(event)) {
+      lastClicks.delete(popup);
+      return;
+    }
+    lastClicks.set(popup, event);
+    const popups = clickedPopups.get(event) ?? new Set();
+    clickedPopups.set(event, popups.add(popup));
   };
   const onSubmit = (event: Event): void => {
     const click = clickBehind(popup, event);
@@ -121,7 +131,10 @@ export function swallowSecondPress(
   const view = popup.ownerDocument.defaultView;
   // Empty for a close that comes later than the click (a `Close` with an async action).
   const target = click.composedPath()[0] ?? click.target;
-  if (view === null || !(target instanceof Node) || !flatTreeContains(popup, target)) return;
+  const inside =
+    clickedPopups.get(click)?.has(popup) === true ||
+    (target instanceof Node && flatTreeContains(popup, target));
+  if (view === null || !inside) return;
   const left = TIME - (performance.now() - click.timeStamp);
   if (left <= 0) return;
   const { clientX, clientY, timeStamp } = click;

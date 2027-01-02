@@ -1545,7 +1545,9 @@ with its Confirm button. So the library swallows that press.
    transition): a press before the hide meets the popup itself and is none of this rule's, and a
    hide that comes after the 500 ms has no second press to fear.
    Of several closes the newest `click` counts, not the last hide: a late close of an older `click`
-   does not end the wait of a newer one.
+   does not end the wait of a newer one. "Inside it" is decided at the `click`: a clicked element that
+   has left the popup by the time of the close (a spinner in place of the label while pending, a
+   nested popup that has unmounted) changes nothing.
 2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
    `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
    `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
