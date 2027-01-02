@@ -29325,3 +29325,13 @@ Changed: `components/field-form.md` 3.2. Ends the known case of the #366 entry.
 - **DateField** never reported a commit as an edit. It has the same rows.
 - **Server errors are unchanged**: the `input` event of the typing dismisses them, and the next settle shows the new ones.
 - **Tests**: `form-edited-reset.test.tsx`.
+
+## 2027-01-02: a late close does not end the double-click wait of a newer click (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 item 1. Found while building `Toast.Action`, reproduced by rev-329-2 in Chromium and
+Firefox: Undo on one toast (200 ms), then `Close` on another, and the late close of the first took the place of the second's wait,
+so a double click on that `Close` dismissed the next toast too. A late close of a popup did the same.
+
+- **Code**: `second-press.ts` keeps the time of the `click` it waits for, and an older `click` does not replace it.
+- **Row**: `toast-double-click.browser.test.tsx`, "a late close does not end the wait of a newer click". It fails without the
+  comparison, in both engines.

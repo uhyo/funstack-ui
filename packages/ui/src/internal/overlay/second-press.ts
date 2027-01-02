@@ -16,12 +16,12 @@ const PRESS_EVENTS = [
   "dblclick",
 ] as const;
 
-/** Stops waiting for a second press, per window: only the last `click` has one. */
-const waiting = new WeakMap<Window, () => void>();
+/** The `click` whose second press is waited for, per window: only the last one has a wait. */
+const waiting = new WeakMap<Window, { readonly clickedAt: number; readonly stop: () => void }>();
 
 /** Ends the wait for a second press, for the last `click` in `view`. */
 export function forgetSecondPress(view: Window): void {
-  waiting.get(view)?.();
+  waiting.get(view)?.stop();
 }
 
 /**
@@ -126,6 +126,8 @@ export function swallowSecondPress(
   if (left <= 0) return;
   const { clientX, clientY, timeStamp } = click;
   const { pointerType } = click as PointerEvent;
+  // A close that comes late, after a click that closed something else.
+  if ((waiting.get(view)?.clickedAt ?? 0) > timeStamp) return;
 
   const onPointerDown = (press: PointerEvent): void => {
     if (!press.isTrusted) return;
@@ -147,12 +149,12 @@ export function swallowSecondPress(
   const stop = (): void => {
     clearTimeout(timer);
     view.removeEventListener("pointerdown", onPointerDown, true);
-    if (waiting.get(view) === stop) waiting.delete(view);
+    if (waiting.get(view)?.stop === stop) waiting.delete(view);
   };
   // The time itself is read from the events; the timer only removes the listener, later than a
   // press that waits behind a slow render.
   const timer = setTimeout(stop, left + TIME);
   forgetSecondPress(view);
-  waiting.set(view, stop);
+  waiting.set(view, { clickedAt: timeStamp, stop });
   view.addEventListener("pointerdown", onPointerDown, true);
 }
