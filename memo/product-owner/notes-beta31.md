@@ -42,6 +42,7 @@ Both need `Temporal`, as the Calendar does: on a server that renders them, Node 
 
 - A `keepMounted` Dialog, Drawer or Popover that is opened again during its save shows at once. It used to wait for the save (#372).
 - A submit right after the previous one has settled is no longer taken for its success (#369).
+- A NumberField without a `name` no longer keeps the form after a submit from inside the field (#375).
 - TextField keeps the typed text if the user leaves the field during a save that then fails.
 - A pick in a Combobox inside a `<label>` is no longer cleared, and a click on text in a popup no longer reaches the Trigger (#361).
 - In WebKit, Tab leaves a Calendar inside a popup.
