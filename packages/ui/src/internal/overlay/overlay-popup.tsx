@@ -4,8 +4,9 @@
 // use-apply-open-state.ts. The two stay separate: Dialog has showModal / show, `close` /
 // `cancel` / `submit` and light dismiss. What they still write twice: mount reconciliation, the
 // platform listeners and the JS-free `autofocus` write.
-import { Activity, useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useInsertionEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject, ViewTransitionClass } from "react";
+import { KeptContent } from "../action/kept-content.js";
 import { focusDisabled } from "../kept-focus.js";
 import { ToolbarContext } from "../toolbar-context.js";
 import { useDevAdvice } from "../use-dev-warning.js";
@@ -24,6 +25,8 @@ export interface OverlayContentOptions {
   /** Committed open, or held while the exit animates (design/components/popover.md 4.4). */
   readonly visible: boolean;
   readonly wrapContent: (children: ReactNode) => ReactNode;
+  /** The Root's `holdKept`. */
+  readonly holdRef: RefObject<(() => void) | null>;
   /**
    * The popup's own layer gate (`useApplyOpenState`'s result): popups inside show after this one
    * (#247). `null` in JS-free mode.
@@ -40,14 +43,18 @@ export interface OverlayContentOptions {
  * called only when rendered.
  */
 export function renderOverlayContent(
-  { isLibrary, keepMounted, visible, wrapContent, layer }: OverlayContentOptions,
+  { isLibrary, keepMounted, visible, wrapContent, holdRef, layer }: OverlayContentOptions,
   children: () => ReactNode,
 ): ReactNode {
   let node: ReactNode;
   if (!isLibrary) {
     node = children();
   } else if (keepMounted === true) {
-    node = <Activity mode={visible ? "visible" : "hidden"}>{wrapContent(children())}</Activity>;
+    node = (
+      <KeptContent visible={visible} holdRef={holdRef}>
+        {wrapContent(children())}
+      </KeptContent>
+    );
   } else {
     node = visible ? wrapContent(children()) : null;
   }
