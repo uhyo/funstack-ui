@@ -939,6 +939,26 @@ is announced instead (3.7).
     Files are compared by name, size, type and `lastModified`. On, off, on is three submissions:
     each differs from the one before. A submission that is older than the newest is not compared
     with, also when it is the only one still pending.
+  - *Controls the app disables while it is pending* (`<fieldset disabled={pending}>`, `disabled={pending}` on
+    inputs; #389). A disabled control is not in the browser's form data and is not validated, so a second press
+    would read a form without them: not a duplicate, and sent without its fields. So, while the newest submission is
+    pending, **a control that was enabled at its press, and was already disabled when the user next did something in
+    the form (an edit, or this press), has its entries of that press**, in their place, in the data of this press:
+    for the comparison and for what is sent.
+    - All fields disabled, a double click: the data equals the newest submission's. A duplicate, ignored.
+    - Some fields disabled, the rest unchanged: the same. The rest edited: other data, a second submission, which
+      has the disabled fields too, so the record is whole.
+    - `whilePending="run"`: every press calls the action, each with the whole data.
+    - **The submitter's entry is not kept.** A button's entry belongs to the press that button makes. A disabled
+      submit button makes none (no click, and Enter does not submit through a disabled default button); a press by
+      another button, or `requestSubmit()` from code, has its own entry or none, and is other data when that differs.
+    - **A control that is disabled for another reason is not sent.** The user edits during the flight, and the app
+      disables a field in answer (a "no coupon" box that disables the code): that field was enabled when the user
+      next did something, so it is read as the browser reads it. What the app disables in the same update as
+      `pending`, for a reason of its own, cannot be told from the pending lock and keeps its entry of the press.
+    - Only while the newest submission is pending: after its settle the form is read as it is. The values are those
+      of the press, not what a script wrote into a disabled control since. Nothing is validated again for them: they
+      were valid at the press. A submitter with its own `formaction` is React's path and not covered, as above.
   - *A submit with other data waits its turn.* What the user changed is never dropped, and the
     server gets the submissions in the user's order. The `FormData` is taken at the submit; a
     plain function is called with it when the submissions before it have settled, also when they

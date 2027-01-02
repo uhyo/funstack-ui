@@ -29504,3 +29504,17 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 7, 10, 13; `components/file-u
   NumberField, DateField, DatePicker and Calendar and `announceSort` of Grid already get it. **`announceRemoved` of TagGroup and of Combobox got the state
   before, and change** (breaking): `removing` now lists the removed tag and `pending` is true; a Combobox's `value` lacks the removed values. What changed
   is the first argument, so nothing is lost. FileUpload's `announce` follows the rule from the start.
+
+## 2027-01-03: a press on a form whose fields are disabled while pending (#389)
+
+Changed: `components/field-form.md` 3.6. Found by the review of #381, measured on master at c3b3f6f4 in Chromium, Firefox and WebKit: with
+`<fieldset disabled={pending}>` a double click on the submit button called the action with `title=T` and then again with no field, since the
+second press read a form whose fields the first press had disabled, and `required` does not judge a disabled control.
+
+- **The rule**: while the newest submission is pending, a control that was enabled at its press and was already disabled when the user next did
+  something in the form has its entries of that press in the data of the next press, for the comparison and for what is sent.
+- **Not chosen**: ignore every press while pending and the fields are disabled (a form that disables only some fields would lose a real second
+  submission); keep the entries of every control that is disabled now (a field the app disables in answer to the user's edit would be sent);
+  read the current value of the disabled control (no way to read a control's entries as the browser would, and the user cannot have changed it).
+- **Known limit**: a control the app disables in the same update as `pending` for another reason keeps its entry.
+- Not prototyped. For the docs: the Form page should show `<fieldset disabled={pending}>` as safe.
