@@ -152,10 +152,22 @@ export function PendingOptimisticPage() {
         </li>
         <li>
           <strong>
-            A <code>key</code> must use the deferred value too
+            Put a <code>key</code> inside the <code>{"<Suspense>"}</code>
           </strong>
-          , as in <code>{"key={shown}"}</code>. With <code>{"key={query}"}</code>, the fallback
-          shows.
+          , and give it the deferred value. For example, an Error Boundary that starts again with
+          every query is <code>{"<RowsErrorBoundary key={shown}>"}</code> directly around the rows.
+          A <code>key</code> on the <code>{"<Suspense>"}</code>, or on an element around it, makes a
+          new boundary, which shows its fallback at every change.
+        </li>
+        <li>
+          <strong>
+            <code>data-stale</code> appears only if the state changes outside a transition
+          </strong>
+          , such as in an <code>onChange</code> or after an <code>await</code>. In a transition, the
+          old rows stay too, but both values change together. This is the case for{" "}
+          <code>{"valueChangeAction={setQuery}"}</code> and for the navigation of most routers. The
+          control then has <code>data-pending</code>, and you can dim the rows with it:{" "}
+          <code>.page:has(.filter[data-pending]) .results</code>.
         </li>
         <li>
           <strong>To load the same content again, change a number in the query.</strong> The number
