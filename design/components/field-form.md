@@ -39,7 +39,7 @@ reported no errors**, so a failed submission never wipes what the user typed.
 
 | # | Topic | Decision |
 | --- | --- | --- |
-| 1 | Anatomy | `Field.Root` (`div`), `Field.Label` (`label[for]`), `Field.Control` (a native `input`, or `textarea` / `select` through `render`), `Field.Description` (`p[id]`), `Field.Error` (`div[id]`, rendered only while an error is shown). `Form.Root` (`form`), `Form.Submit` (`button[type=submit]` with `data-pending`), `Form.Error` (`div`, rendered only while the form has a form-level error, 3.7). Any FUNSTACK form control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, Slider) placed inside a `Field.Root` is the field's control (section 7), no wrapper part needed. |
+| 1 | Anatomy | `Field.Root` (`div`), `Field.Label` (`label[for]`), `Field.Control` (a native `input`, or `textarea` / `select` through `render`), `Field.Description` (`p[id]`), `Field.Error` (`div[id]`, rendered only while an error is shown). `Form.Root` (`form`), `Form.Submit` (`button[type=submit]` with `data-pending`), `Form.Error` (`div`, rendered only while the form has a form-level error, 3.7). Any FUNSTACK form control (Checkbox, Switch, RadioGroup, CheckboxGroup, Select, Combobox, Slider, FileUpload) placed inside a `Field.Root` is the field's control (section 7), no wrapper part needed. |
 | 2 | Validity source | Native constraints (`required`, `type`, `pattern`, `min`/`max`, `minLength`, …) plus **one custom-validity slot** the Field owns: `validate(value, formData)` (sync, re-run on every `input` / `change` in the form and after a FUNSTACK control's value change that fired no event, 7.1) and the server error for the field, both written with `setCustomValidity`. Cleared on the control's next edit. No JS schema, no `validationMode`. |
 | 3 | When an error is shown | `invalid = userInvalid \|\| serverShown \|\| refusalShown` (`refusalShown`: a TextField or NumberField in the Field holds a message from `details.keepDraft(message)`, 2.2). `userInvalid` is read from the DOM (`control.matches(":user-invalid")`) on `input`, `change`, `focusout`, `invalid` and after `reset`: the platform's heuristic (changed-then-blurred, or a submission attempt; live afterwards; cleared by a reset). `serverShown` is the field's entry in `Form.Root errors` until the user edits the control, re-armed by the next settled submission (each Field re-arms itself on its own `useFormStatus` edge, in the settle commit, 3.4). |
 | 4 | The display state is urgent | `invalid`, `messages` and `validity` are a **mirror of a browser-owned fact**, written with plain `useState` from the DOM event (the urgent lane of conventions 2.6, like virtual focus): the DOM already holds the truth, and the error must be in the DOM when focus moves to the field. No `transition` prop on any Field or Form part; `Field.Error` animates with CSS. |
@@ -172,7 +172,8 @@ gives the message to its Field, which shows it as an error (2.2). It says "this 
 saved", not "this value is wrong": it is **not** in the control's `validity` and never written
 with `setCustomValidity`, so the control stays valid for the platform, `details.valid` of the
 retry does not see it, and a form submission, which is a legitimate way to save the text, is
-not blocked.
+not blocked. A FileUpload hands over the message for files it refused (wrong type, too large, too many) the same way: it is
+shown until the next file is added or removed, and blocks nothing (`file-upload.md` 5).
 
 The three constraints end up in the control's `validity`: the native flags, and `customError` for the other
 two. That is why the Field has no `invalid` prop and no validity of its own: the DOM's
@@ -1055,6 +1056,55 @@ The dialog closes after a failed submission and is opened again: the form is new
 The memory is a module-level `WeakMap` keyed by the `errors` object or the action, written in
 the unmount cleanup, so it holds nothing alive.
 
+### 3.6.2 A submission that waits for uploads
+
+A FileUpload with `uploadAction` in the form makes a submission wait while its uploads run (`file-upload.md` 7). It is
+the only control that does. The control registers with the Form; a plain `<form>` cannot wait, and refuses instead.
+
+1. **When.** At the `submit` event, after the browser's validation and after the duplicate check (rule 5), the Form asks
+   each such control for the files that are `"waiting"` or `"uploading"`. These are **the uploads of the submit**, fixed
+   at that moment. With none, nothing of this section applies. A failed upload never gets here: it is a constraint and
+   blocks the submit.
+2. **What is sent.** The `FormData` of the submit, as for every submission (3.6), with the submitter's entry. When the
+   wait has ended, the entries of the control's `name` are set again: the values, in list order, of the files that were
+   in the list at the submit, are still in it and are uploaded. Every other field has the value of the submit.
+3. **The wait holds nothing in React.** It is outside any transition and is not counted as a pending action
+   (conventions 2.3.1): a control the user changes meanwhile saves as on an idle page. The Form's transition, and its
+   count, begin when the action is called.
+4. **`pending`** is true from the submit: `data-pending` on the form, `Form.Submit`, `Form.Error` and the Fields, and
+   `state.pending`. It then ends as 3.2 says for the run. The app's own `useFormStatus` is React's: it is not pending
+   during the wait.
+5. **A second submit while it waits** is compared without the entries of the control's `name`, which are not final. The
+   same data otherwise is a duplicate and is ignored (`whilePending`). Other data is a second submission: it has its own
+   uploads of the submit, and is called after the first, in order (conventions 2.7). With `whilePending="run"` each
+   submission is called when its own uploads have ended.
+6. **An upload of the submit fails** (its item is `"failed"`): the submission ends and the action is not called. It is
+   a refused attempt (2.5): the control's message shows, focus moves to the Trigger's input, and the message is spoken.
+   Nothing is reset. A submission that waits behind it ends the same way, since it waits for the same file. An upload
+   that ends by `details.reject()` removed its file; that is no failure, and the submission goes on without it.
+7. **A file removed while it waits** is not sent and no longer waited for, whether it was uploading or uploaded. If it
+   was the last one running, the action is called at once. Validation is not run again: a `required` field whose only
+   file the user removed is sent empty, and the server answers.
+8. **A file added after the submit** is not part of it: not waited for, not sent. It is an edit, so a success does not
+   reset the form (3.2).
+9. **A reset while it waits** withdraws the submission: nothing is sent, `pending` ends, nothing is reported. The reset
+   cancels the uploads, and the user has emptied the form before anything left it. Once the action has been called a
+   reset changes nothing of that run, as in 3.6.
+10. **Unmount while it waits**: the FileUpload's uploads are cancelled with it, and the submission is withdrawn. This
+    differs from a submission that waits for its turn (3.6), which is called after an unmount too: that one has all its
+    data. A form hidden by an `<Activity>` goes on and is sent. A FileUpload that unmounts alone, in a form that stays,
+    is rule 7 for all its files.
+11. **A submitter with its own `formaction`** is React's path and cannot wait. While uploads run the Form cancels
+    that submit and shows the control's message `"Wait until the files are uploaded."`, as a plain form does.
+12. **`ExclusiveActions`** (conventions 2.5.2): the Form is no member, waiting or not. A member that runs does not stop
+    the submit, and a waiting Form disables no member. An app that must block buttons during a submission reads the
+    Form's `pending`, which covers the wait.
+13. **In a `Dialog.Form`** the dialog stays open through the wait and the run, and closes after a success, as before.
+    When its content unmounts, uploads of files added after the submit are cancelled. A dialog the user dismisses while
+    the submission waits: content that unmounts withdraws it (rule 10); content that is kept sends it, and the close
+    that the success asks for finds the dialog closed.
+14. **The event log** has no entry for the wait; the submission has none either (conventions 16.5).
+
 ### 3.7 Form-level errors: `error` and `Form.Error`
 
 ```tsx
@@ -1809,6 +1859,7 @@ hook is also what Slider needs (#60): a pointer gesture fires no native `input` 
 | `MultiSelect` | `MultiSelect.Trigger` registers the button (labelable) with the validity element as `validityElement` while it is rendered (`required`, or the Field's `usesCustomValidity`: `validate` or a server error); the Root reads `FieldContext` for `name`, `disabled`, `required`, the Trigger's id and the List's `aria-labelledby` (`referencedIds.label`: only while a `Field.Label` is mounted, 4.2) | yes | `for` on the Trigger; the Label's click focuses it (4.2) | the hidden one-option `<select>`, while rendered; else none (nothing to hold) | `validate`'s `value` is the first value (`formData.get(name)`); a rule over the selection reads `formData.getAll(name)`. The browser's bubble is never shown (multi-select.md B.10), so `Field.Error` is where the `required` message appears. `useFieldValueChange(selection, takeEdit)`. |
 | `OTPField` (#171) | `OTPField.Input` registers the one `<input>` (labelable), as `Field.Control` does; the Root reads `FieldContext` for `name`, `disabled`, `required` and `data-invalid` | yes | `for` on the Input | the Input itself (`required`, the derived `pattern`) | No hidden input and no validity mirror: the text shown is the value posted (`design/components/otp-field.md` 7). `useFieldValueChange(value, takeEdit)`: `takeEdit` is `true` for the library's write-back and a WebOTP fill, `false` for a controlled change, a reset and text adopted at hydration. |
 | `TextField` (#181) | its one `<input>` or `<textarea>` (labelable), as `Field.Control` does | yes | `for` | itself | `name` / `required` / `disabled` default from the Field. The text shown is the value posted, the draft included, and `validate` sees it per keystroke (`design/components/text-field.md` 7). Its `data-pending` is its own `valueCommitAction`'s. `useFieldValueChange(text)` with no `takeEdit`: an Escape revert, a rollback and a controlled change move the text with no event. |
+| `FileUpload` (#381) | `FileUpload.Trigger` registers its file `<input>` (labelable); the Root reads `FieldContext` for `name`, `disabled`, `required`, `readOnly` | yes | `for` on the input; a click on the Label opens the picker, as the platform does | the input itself: it always holds the files of the list, so `required` is native | With `uploadAction` the `name` is on the Root's hidden inputs, one per uploaded file. `ownMessage` (7.1): a failed upload blocks; outside a `Form.Root` a running upload blocks too, and inside one the submission waits (3.6.2). `reportRefusal`: the refused files. `validate`'s `value` is `""` for files and the first string with `uploadAction`; a rule about the files reads `formData.getAll(name)`. `useFieldValueChange` of the list; an add or a removal is an edit. |
 | `Toggle`, `Menu`, `Tabs`, … | nothing | | | | not form controls; a Field around them is a dev warning (no registration). |
 
 Landing Field therefore touches each of these parts with one hook call and the owned-layer merge

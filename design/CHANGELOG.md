@@ -29429,3 +29429,48 @@ Changed: `components/date-picker.md` 5, 6; `components/calendar.md` 6. Found by 
 - **Row**: random orders of typing, leaving, Enter and results, with two checks: what is requested was on screen at its commit, and no result changes a date
   beside an edit.
 - `Calendar.Grid offset` is out of the example, as it is not built.
+
+## 2027-01-02: FileUpload, proposed (#381)
+
+Added: `components/file-upload.md` (proposed, not implemented, not yet decided by the user). Research: `docs/research/file-upload.md`.
+
+- **One component for both ways to the server.** Without `uploadAction` the files are the value of a native file input. With it each file is uploaded at
+  once and the form submits what the uploads returned.
+- **The native input always holds the files of the list**, written through a `DataTransfer`. Measured in the three engines: the write works, fires no
+  event, and form data, `required` and a reset follow it.
+- **The Trigger is a label around the input**, so it works before hydration, by pointer and by keyboard (measured).
+- **An upload is an action that is not a React transition**: React would hold every other transition for its length. The list is urgent state.
+- **A failed upload keeps the file**, with the table of conventions 2.4.2 (`keepDraft`). **A refused file** (type, size, count) is a message, not a row.
+- **Uploads go on while hidden and stop at unmount**, told apart by whether the input is still connected in an effect cleanup (measured, React 19.3.1).
+- **Six questions are the owner's** (`file-upload.md` 15): a submit during uploads, how many at once, how refusals show, files a record already has,
+  a post before hydration, a network helper.
+- **Not verified**: a screen reader, a real drag in Firefox and WebKit, that a missed drop opens the file, a phone, Safari itself.
+
+## 2027-01-02: FileUpload accepted; the six questions, answered (#381)
+
+Changed: `components/file-upload.md` (accepted; sections 14 and 15 are now the docs page and what to verify); `conventions.md` 1.1, 2.1, 2.3, 2.3.1,
+2.4.2, 2.5, 2.5.2, 2.6, 2.7, 3.6.1, 4.1, 11, 16.5; `components/field-form.md` 2.1, 3.6.2 (new), 7.2; `components/tag-group.md` 10;
+`components/progress.md` 4.3. Decided by the user, who agreed with every recommendation.
+
+| Question | Answer | What it costs |
+| --- | --- | --- |
+| 1. A submit while files are still uploading | In a `Form.Root` it waits and then sends; if an upload fails, nothing is sent and the error shows. Not: refuse with "wait". | A new rule of `Form.Root` (`field-form.md` 3.6.2); a form can be pending for the length of an upload. |
+| 2. How many uploads at once | Three, no prop. Not: one at a time, nor a prop. | No fixed order on the server; a stricter server queues in the app's action. |
+| 3. How a refused file is shown | Not added; one message (the Field's error, an announcement, `state.refused`) until the next add or removal. Not: a row per refused file. | The message goes at the next change; one English default that is visible in a Field. |
+| 4. Files the record already has | Not in v1: the app lists them itself, in a TagGroup with its own hidden inputs. **To look at again** after the component has been tried in a real edit form. | `required` and `maxFiles` do not count them; two lists. |
+| 5. A form posted before hydration, with `uploadAction` | The file input has the form's `name` until hydration, so the files themselves are posted. Not: no name, nor a disabled Trigger. | The form's action takes a `File` as well as an id. |
+| 6. Progress needs `XMLHttpRequest` | No network client in the library; the docs have the function. Not: an exported helper. | Every app copies about 15 lines. |
+
+Written out for the first time with this entry:
+
+- **The waiting submission** (`field-form.md` 3.6.2). The `FormData` is the submit's, and the control's entries are set again when the wait ends. The
+  wait holds nothing in React and is not counted (conventions 2.3.1). A second submit is compared without the control's entries. A failed upload ends it
+  as a refused attempt. A removed file is not sent; an added one is not part of it. **A reset or an unmount while it waits withdraws it**, unlike a
+  submission that waits for its turn, which has all its data. A submitter with its own `formaction` cannot wait and is refused. The Form is no
+  member of an `ExclusiveActions`, waiting or not.
+- **`uploadAction` is the one action that is never in a transition** (conventions 2.1, 2.3): the naming contract says so in one clause. Its returned
+  string is the second return value the library reads (2.7).
+- **The event log** has no entry for uploads and removals, as for TagGroup's removal (16.5). The proposal had entries for an add and a removal; the log
+  has no kind for a pure trigger yet.
+- **No part of a FileUpload is a member of an `ExclusiveActions`.**
+- **The docs page** shows the edit form with a TagGroup (`file-upload.md` 14).

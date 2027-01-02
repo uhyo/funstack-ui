@@ -1,0 +1,32 @@
+ RUN  v5.1.2 /home/uhyo/repos/funstack-ui-381/packages/ui
+stdout | src/probe381/activity.test.tsx > effect cleanup: hidden keeps the node connected, unmount does not
+{
+ "hidden": [
+  "activity layout cleanup connected=true",
+  "activity passive cleanup connected=true",
+  "activity microtask after cleanup connected=true"
+ ],
+ "unmounted": [
+  "plain layout cleanup connected=true",
+  "plain passive cleanup connected=false",
+  "plain microtask after cleanup connected=false"
+ ],
+ "suspended": [
+  "suspense layout cleanup connected=true"
+ ],
+ "shown": [
+  "activity effect"
+ ],
+ "all": [
+  "activity layout cleanup connected=true",
+  "suspense layout cleanup connected=true",
+  "activity passive cleanup connected=false",
+  "suspense passive cleanup connected=false"
+ ]
+}
+stdout | src/probe381/activity.test.tsx > StrictMode double effect: the first cleanup sees a connected node
+["strict effect","strict layout cleanup connected=true","strict passive cleanup connected=true","strict effect","strict microtask after cleanup connected=true"]
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  22:38:33
+   Duration  5.97s (environment 56%, setup 28%, tests 10%, transform 5%, worker 1%)

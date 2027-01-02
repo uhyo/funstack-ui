@@ -1,0 +1,550 @@
+{
+ "engine": "chromium",
+ "version": "160.0.8195.19",
+ "features": {
+  "requestStream": true,
+  "webkitGetAsEntry": true,
+  "getAsFileSystemHandle": true,
+  "webkitdirectory": true,
+  "capture": false,
+  "showPicker": true,
+  "showOpenFilePicker": true,
+  "ariaNotify": true,
+  "dataTransferConstructor": true,
+  "fetchObserver": false
+ },
+ "assignFiles": {
+  "before": {
+   "missing": true,
+   "count": 0
+  },
+  "after": {
+   "missing": false,
+   "count": 2,
+   "names": [
+    "a.txt",
+    "b.png"
+   ],
+   "value": "C:\\fakepath\\a.txt",
+   "formData": [
+    "a.txt:4:text/plain",
+    "b.png:2:image/png"
+   ],
+   "userInvalid": false
+  },
+  "sameList": true,
+  "removed": {
+   "names": [
+    "b.png"
+   ]
+  },
+  "emptied": {
+   "count": 0,
+   "missing": true
+  },
+  "reset": {
+   "count": 0,
+   "missing": true
+  },
+  "events": []
+ },
+ "labelClick": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "enterOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "spaceOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "open:wrappingLabelClick": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:labelForHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonClick()": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonShowPicker()": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:enterOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:spaceOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:clickPreventedOnInput": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterWhenClickPrevented": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterOnVisibleInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/open"
+ },
+ "tabReachesInput": {
+  "active": "i",
+  "focusVisible": true
+ },
+ "pickThenAdd": {
+  "log": [
+   "change:a.txt",
+   "change:b.png"
+  ],
+  "names": [
+   "a.txt",
+   "b.png"
+  ],
+  "formData": [
+   "a.txt:7",
+   "b.png:8"
+  ],
+  "missing": false
+ },
+ "xhrProgress": {
+  "events": 5,
+  "first": 0.341796875,
+  "last": 1,
+  "computable": true,
+  "status": 200
+ },
+ "abort": {
+  "fetch": "AbortError",
+  "xhr": "abort event"
+ },
+ "syntheticDrop": {
+  "types": [
+   "Files"
+  ],
+  "files": 1,
+  "kind": "file",
+  "entry": "null"
+ },
+ "realPaste": {
+  "wrote": true,
+  "pasted": {
+   "target": "t",
+   "types": [
+    "Files"
+   ],
+   "files": [
+    "image.png:image/png:true"
+   ]
+  }
+ },
+ "dropOnVisibleInput": {
+  "url": "/open",
+  "log": [
+   [
+    "a.txt",
+    "b.png"
+   ]
+  ]
+ },
+ "dropOnZone": {
+  "url": "/form",
+  "log": [
+   {
+    "where": "zone",
+    "files": [
+     "a.txt:7:text/plain",
+     "b.png:8:image/png"
+    ],
+    "entries": [
+     "a.txt:file",
+     "b.png:file"
+    ]
+   },
+   {
+    "walked": [
+     "a.txt",
+     "b.png"
+    ]
+   }
+  ]
+ },
+ "dropFolderOnZone": {
+  "url": "/form",
+  "log": [
+   {
+    "where": "zone",
+    "files": [
+     "folder:4096:-",
+     "a.txt:7:text/plain"
+    ],
+    "entries": [
+     "folder:dir",
+     "a.txt:file"
+    ]
+   },
+   {
+    "walked": [
+     "folder/sub/two.txt",
+     "folder/.DS_Store",
+     "folder/one.txt",
+     "a.txt"
+    ]
+   }
+  ]
+ },
+ "dropOutside": {
+  "url": "/form",
+  "log": []
+ },
+ "dropOutsidePrevented": {
+  "url": "/form",
+  "log": []
+ },
+ "dropOnLabelOfInput": {
+  "url": "/form",
+  "log": []
+ },
+ "dropOnLabelPrevented": {
+  "url": "/form",
+  "log": []
+ }
+}
+{
+ "engine": "firefox",
+ "version": "162.0",
+ "features": {
+  "requestStream": true,
+  "webkitGetAsEntry": true,
+  "getAsFileSystemHandle": false,
+  "webkitdirectory": true,
+  "capture": false,
+  "showPicker": true,
+  "showOpenFilePicker": false,
+  "ariaNotify": true,
+  "dataTransferConstructor": true,
+  "fetchObserver": false
+ },
+ "assignFiles": {
+  "before": {
+   "missing": true,
+   "count": 0
+  },
+  "after": {
+   "missing": false,
+   "count": 2,
+   "names": [
+    "a.txt",
+    "b.png"
+   ],
+   "value": "C:\\fakepath\\a.txt",
+   "formData": [
+    "a.txt:4:text/plain",
+    "b.png:2:image/png"
+   ],
+   "userInvalid": false
+  },
+  "sameList": true,
+  "removed": {
+   "names": [
+    "b.png"
+   ]
+  },
+  "emptied": {
+   "count": 0,
+   "missing": true
+  },
+  "reset": {
+   "count": 0,
+   "missing": true
+  },
+  "events": []
+ },
+ "labelClick": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "enterOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "spaceOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "open:wrappingLabelClick": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:labelForHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonClick()": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonShowPicker()": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:enterOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:spaceOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:clickPreventedOnInput": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterWhenClickPrevented": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterOnVisibleInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/open"
+ },
+ "tabReachesInput": {
+  "active": "i",
+  "focusVisible": true
+ },
+ "pickThenAdd": {
+  "log": [
+   "change:a.txt",
+   "change:b.png"
+  ],
+  "names": [
+   "a.txt",
+   "b.png"
+  ],
+  "formData": [
+   "a.txt:7",
+   "b.png:8"
+  ],
+  "missing": false
+ },
+ "xhrProgress": {
+  "events": 7,
+  "first": 0.32679224014282227,
+  "last": 1,
+  "computable": true,
+  "status": 200
+ },
+ "abort": {
+  "fetch": "AbortError",
+  "xhr": "abort event"
+ },
+ "syntheticDrop": {
+  "types": [
+   "Files"
+  ],
+  "files": 1,
+  "kind": "file",
+  "entry": "[object FileSystemFileEntry]"
+ },
+ "pastePermission": "Error: browserContext.grantPermissions: Unknown permission: clipboard-read",
+ "realPaste": {
+  "wrote": true,
+  "pasted": {
+   "target": "t",
+   "types": [
+    "Files"
+   ],
+   "files": [
+    "image.png:image/png:true"
+   ]
+  }
+ }
+}
+{
+ "engine": "webkit",
+ "version": "27.2",
+ "features": {
+  "requestStream": true,
+  "webkitGetAsEntry": true,
+  "getAsFileSystemHandle": false,
+  "webkitdirectory": true,
+  "capture": false,
+  "showPicker": true,
+  "showOpenFilePicker": false,
+  "ariaNotify": false,
+  "dataTransferConstructor": true,
+  "fetchObserver": false
+ },
+ "assignFiles": {
+  "before": {
+   "missing": true,
+   "count": 0
+  },
+  "after": {
+   "missing": false,
+   "count": 2,
+   "names": [
+    "a.txt",
+    "b.png"
+   ],
+   "value": "C:\\fakepath\\a.txt",
+   "formData": [
+    "a.txt:4:text/plain",
+    "b.png:2:image/png"
+   ],
+   "userInvalid": false
+  },
+  "sameList": true,
+  "removed": {
+   "names": [
+    "b.png"
+   ]
+  },
+  "emptied": {
+   "count": 0,
+   "missing": true
+  },
+  "reset": {
+   "count": 0,
+   "missing": true
+  },
+  "events": []
+ },
+ "labelClick": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "enterOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "spaceOnInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/form"
+ },
+ "open:wrappingLabelClick": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:labelForHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonClick()": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:buttonShowPicker()": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:spaceOnHiddenInput": {
+  "opened": true,
+  "multiple": false,
+  "url": "/open"
+ },
+ "open:clickPreventedOnInput": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterWhenClickPrevented": {
+  "opened": false,
+  "url": "/open"
+ },
+ "open:enterOnVisibleInput": {
+  "opened": true,
+  "multiple": true,
+  "url": "/open"
+ },
+ "tabReachesInput": {
+  "active": "i",
+  "focusVisible": true
+ },
+ "pickThenAdd": {
+  "log": [
+   "change:a.txt",
+   "change:b.png"
+  ],
+  "names": [
+   "a.txt",
+   "b.png"
+  ],
+  "formData": [
+   "a.txt:7",
+   "b.png:8"
+  ],
+  "missing": false
+ },
+ "xhrProgress": {
+  "events": 1028,
+  "first": 0.0009765625,
+  "last": 1,
+  "computable": true,
+  "status": 200
+ },
+ "abort": {
+  "fetch": "AbortError",
+  "xhr": "abort event"
+ },
+ "syntheticDrop": {
+  "types": [
+   "Files"
+  ],
+  "files": 1,
+  "kind": "file",
+  "entry": "[object FileSystemFileEntry]"
+ },
+ "pastePermission": "Error: browserContext.grantPermissions: Unknown permission: clipboard-write",
+ "realPaste": {
+  "wrote": true,
+  "pasted": {
+   "target": "t",
+   "types": [
+    "Files",
+    "image/png"
+   ],
+   "files": [
+    "image.png:image/png:true"
+   ]
+  }
+ }
+}
