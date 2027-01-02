@@ -29504,3 +29504,15 @@ Changed: `components/field-form.md` 3.6.2 rules 2, 7, 10, 13; `components/file-u
   NumberField, DateField, DatePicker and Calendar and `announceSort` of Grid already get it. **`announceRemoved` of TagGroup and of Combobox got the state
   before, and change** (breaking): `removing` now lists the removed tag and `pending` is true; a Combobox's `value` lacks the removed values. What changed
   is the first argument, so nothing is lost. FileUpload's `announce` follows the rule from the start.
+
+## 2027-01-02: the waiting submission, three points the build settled (#381)
+
+Changed: `components/field-form.md` 3.6.2 rules 2, 5, 11; `components/file-upload.md` 1. Asked by dev-381, agreed by the architect.
+
+- **Rule 2: only the FileUpload's own entries are set again**, each in its place. "The entries of the control's `name`" would have deleted the kept
+  ids of an edit form, whose hidden inputs share the name.
+- **Rule 5: a file added since the first submit makes a second submit other data**, so it is sent with its own uploads. A file removed since does not.
+- **Rule 11: the message of a refused `formaction` submitter is a constraint until the uploads have ended**, so the normal button is refused in that
+  time too, and does not wait. Kept as built: the message is true and ends by itself. Making the normal button wait there would need the constraint
+  cleared before the browser's validation of that one click.
+- A file that waits or uploads has a disabled, empty hidden input: the place of its value.

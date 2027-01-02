@@ -81,7 +81,7 @@ Uploaded at once, with a drop area, in a Form:
 
 | Part | Element | Notes |
 | --- | --- | --- |
-| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). |
+| `Root` | none | Owns the items, the limits, `uploadAction`, `removeAction`. With `uploadAction` and `name` it renders one `<input type="hidden">` per uploaded file, before its children (conventions 1.1, the third exception). A file that waits or uploads has its hidden input too, disabled and empty: nothing is posted for it, and it marks the place of its value in the form's data (field-form.md 3.6.2 rule 2). |
 | `Trigger` | `label` | Contains the visually hidden native `<input type="file">`, which is the focusable, labelled form control (the `Slider.Thumb` exception of conventions 1.1: `ref` to the label, `inputRef` to the input). **Required, one per Root** (development error otherwise). Must stay a `<label>`. `data-disabled`, `data-readonly`, `data-pending`, `data-invalid`. |
 | `DropZone` | `div` | The area that takes a drop and a paste (sections 3, 4). No role, not focusable. `data-dragging`, `data-droptarget`, `data-disabled`. Optional. |
 | `List` | `ul` | `children` is a function of `{ items }`, as `Toast.Viewport`'s. Must stay a `<ul>` or `<ol>`. `data-empty`, `data-pending`. |
