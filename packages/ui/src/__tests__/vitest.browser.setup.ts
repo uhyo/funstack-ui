@@ -3,6 +3,7 @@
 // otherwise leave it held for the next rows (in Firefox the files share one mouse, #62).
 // Before a file's rows, park the pointer in the corner of the empty frame.
 import { afterEach, beforeAll } from "vitest";
+import { forgetSecondPress } from "../internal/overlay/second-press.js";
 import { mouse, releaseKey } from "./browser-commands.js";
 
 // Firefox runs the files one after another in one page with one mouse (#62): the pointer stays
@@ -17,4 +18,6 @@ beforeAll(async () => {
 afterEach(async () => {
   await mouse.releaseHeld();
   await releaseKey();
+  // A row that picked an option: the next one may press at the same place (conventions 3.9.21).
+  forgetSecondPress(window);
 });

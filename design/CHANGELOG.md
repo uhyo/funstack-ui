@@ -29022,6 +29022,198 @@ Changed: `components/combobox.md` 11.1.1, `components/field-form.md` 7.1. Found 
 - **Tests**: `field/script-check-draft.browser.test.tsx`, and rows in `combobox-forms.test.tsx`. The press rule
   (`field-form.md` 2.4.1) has rows for DateField and Select.
 
+## 2027-01-02: a submit between the end of the pending and the settle effect (#369)
+
+Changed: `components/field-form.md` 3.2, 3.6. Found by the reviewer of #363, the same in beta.30.
+
+- **The settle effect read the newest submission**, and a submit after the commit that ended the pending was already the newest. It was
+  taken for the success of the one before: the form was reset while the second save ran, whose error then had no text to show at, and a dialog
+  closed for it. Reproduced in Chromium and Firefox with a `MutationObserver` on `data-pending`, also with no other action pending.
+- **The commit notes what it ends** (an insertion effect, before any layout effect of the app), and the effects compare.
+- **The same data in that moment is a duplicate** when the form is about to be reset or closed: it was sent twice. Code that submits
+  the same data again at the end of each submission, from an effect, needs `autoReset={false}`.
+- Not chosen: the settle as a layout effect. There would be no gap, but the reset and the focus would run before the effects of the app.
+- Rows: `form-settle-gap.test.tsx` (the submit comes from a layout effect, so always in the gap), `form-success-commit.browser.test.tsx`.
+
+## 2027-01-02: #363, a success while the dialog is closing
+
+Changed: `components/field-form.md` 3.2, one sentence. Seen by the reviewer in repeated runs, mostly in Firefox: with `closeOnSettle={false}` and
+`keepMounted`, a success that settles before the `close` event finds the dialog open, and an edited form is kept. Left as it is.
+
+
+## 2027-01-02: `keepMounted` content is shown again during an action inside (#372)
+
+Changed: `conventions.md` 5.5, `components/tabs.md` 5.7 rule 2, `components/field-form.md` 3.2, `internal-hooks.md` 9. Found by the reviewer of #363.
+
+- **Measured** with an action of 1.5 s started inside, hidden 100 ms later and shown again after 200 ms more (Chromium, Firefox): Dialog, AlertDialog,
+  Drawer and Popover showed their content only when the action ended, opened by the Trigger as well as by a controlled `open`; now after 19 to 143 ms.
+  A plain `<Activity>` with `useTransition` does the same, so it is React (#344).
+- **Tabs' hold, for every action of the library and at its start.** Before, an action called it only when its owner was hidden, and Tabs made an
+  update at every switch. An overlay has no dispatch for a controlled close or a dismissal.
+- **Not chosen: an update in a layout effect at the hide.** It covers the app's own transitions too. But after a component has run an
+  async transition, an `act` without `await` drops what such an effect schedules, and React renders nothing any more in that test file.
+- **Consequence for forms**: a dialog that is opened again by its Trigger during the save is open at the success, so it stays open and an edited form is kept
+  (field-form.md 3.2). Before, it opened after the success, with the form reset.
+
+## 2027-01-02: `keepMounted` content and an action of the app's own (#372)
+
+Changed: `conventions.md` 5.5. Proposed by the architect, against the limit of the entry "`keepMounted` content is shown again during an action inside".
+
+- **A fact calls the hold too**, in its event. Measured in Chromium and Firefox with `useTransition`, a plain `<form action>` and `useActionState` inside Dialog, and
+  `useTransition` inside AlertDialog, Drawer and Popover: after Escape the content is back 7 to 46 ms after the next open (1.2 s without it).
+  After a close by a part it was so already: the dispatch runs the Root's transition.
+- **What is left**: a close by a controlled parent (1.2 s), and an action that starts while the content is hidden.
+- No jsdom test hangs: the update is made in the event, not in an effect.
+- **The outcome of a dialog opened again during its form's save has changed** with #372: it is open at the success and stays open; an edited form is
+  kept, an unedited one is reset. Rows for both.
+
+## 2027-01-02: `keepMounted` content, a controlled overlay and its Trigger (#372)
+
+Changed: `conventions.md` 5.5. Corrects the entry before, which says for every overlay that the content is back at once after Escape.
+
+- **A controlled overlay opened by its Trigger still waits** for the app's pending action (1.0 to 1.2 s in all four overlays, Chromium and Firefox), and its
+  close by a part waits too (1.5 s). The parent sets `open` in a transition, which React commits together with the pending action. Opened by
+  the parent with a plain `setState`, it is back at once, and so is an uncontrolled one opened by its Trigger.
+- **The update on the Root instead of the kept content** was measured too, with the same result in every row. The kept content was chosen because a
+  part without `keepMounted` then does nothing.
+
+## 2027-01-02: `keepMounted` content, the review of #372
+
+Changed: `conventions.md` 5.5. Found by the reviewer.
+
+- **`formAction` counts as an action of the app's own**, on our Button and on a submit button in a `Form.Root`: after a close by a controlled parent the next
+  open waits for it (1.1 s measured with an action of 1.3 s, Chromium and Firefox).
+
+## 2027-01-02: the second press of a double click on a pick is swallowed (#371)
+
+Design only, not built. New: `overlay-open-state.md` 3.9.21; `conventions.md` 3.9 (the range of numbers). Found by the review
+of DatePicker (people double-click days); decided by the architect and the team lead.
+
+- **Measured with a plain popover** (Chromium and Firefox; a button in the popup hides it at its `click`, a button lies under
+  it): the second press, 60 ms after the pick, gives the button underneath `pointerdown`, `mousedown`, the focus and the
+  `click`. It is the same for every popup that closes on a pick.
+- **Prototyped**: a guard of 500 ms and 6 px, on `pointerdown`, that stops the five events of the press in capture and
+  prevents the default of `mousedown` and `click`. The press at 60 ms reaches nothing and the focus stays on the field; a press
+  at 700 ms works as before. Both engines.
+- **Not chosen: `detail > 1`.** `pointerdown` has no `detail`, so a control that acts on `pointerdown` would still be pressed;
+  and the test mouse reports 1 for every click, so it could not be verified here.
+- **Not chosen: the popup's whole area.** A double click is at one place; a quick press elsewhere in that area is another act.
+- **Against #348**: a press on a Trigger right after a close opens again. The second press of a double click is the exception.
+- **Not covered**: a pick that leaves the popup open; a dialog's Close button; a double tap's zoom.
+- **Not verified**: WebKit; touch (a row with the CDP finger in Chromium); whether `dblclick` needs stopping at all once the
+  second `click` is stopped; the 500 ms against a system set to a longer time.
+- **Rows to write**: for Select, Combobox, Menu and DatePicker, a second press at 60 ms on a button under the option reaches
+  nothing, and at 700 ms reaches it; the Trigger under the option does not open again, and does by Enter; a Menu item that
+  opens a dialog under the pointer; a press 10 px away is not swallowed; a right click is not; a second press that becomes a
+  drag ends with its release; a close that waits for `openChangeAction`; a pick that leaves the popup open is unchanged; a
+  touch double tap (Chromium).
+- **Release notes** (no API change): "Select, Combobox, Menu, DatePicker: the second click of a double click on an option no
+  longer reaches what lies under the closed popup."
+
+## 2027-01-02: the second press after a `Close` part is swallowed too (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 (the title, the first paragraph, items 1 and 9). Asked for by the team lead: the entry
+before left a double click on a dialog's Close button out, and it has the same fault. Design only.
+
+- **One rule**: a close with `"activate"` whose event is a pointer's `click` inside the popup, whatever part was pressed:
+  a pick, `Close`, an AlertDialog's `Cancel` and `Action`, the submit button of a `Dialog.Form`.
+- **The time runs from the `click`, not from the hide**, also for a close that waits (an action, an exit in a transition). A
+  second press before the hide meets the dialog, where one action at a time already answers it; counting from the hide would
+  swallow a press that the user makes on the page half a second after a slow save has closed the dialog.
+- **Not prototyped** for a dialog: the guard is the one of the entry before, which knows no part.
+- **Rows to add**: a double click on `Dialog.Close`, `Popover.Close`, `Drawer.Close`, and on an AlertDialog's `Cancel`, with a
+  button under it; a `Dialog.Form` whose action takes 200 ms and one that takes 700 ms; a modal dialog over a page (the
+  second press must not reach the page through the closed backdrop's place).
+- **Build order** (team lead): picks first, this as a second commit.
+
+## 2027-01-02: the double-click rule after dev-queue-1's measurements (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 5. Measured by dev-queue-1 with Menu and Combobox on master, in Chromium,
+Firefox and WebKit (touch in Chromium), before the build.
+
+- **Confirmed in the library**: at pauses of 0 to 200 ms the button under the popup gets `pointerdown`, `mousedown`, the focus
+  and the `click`, by mouse in the three engines and by a double tap; a CSS exit of 200 ms changes nothing.
+- **The end of the swallowed press was wrong for touch**: "with the release when no `click` follows" ends before the tap's
+  `mousedown`. Now the `click`, else the next `pointerdown` or 500 ms.
+- **With a view transition** the second press lands on the root element and the focus falls to the body: the rule says that
+  the focus stays there too.
+- **The Trigger under the option is not exempt.** A press at 60, 250 and 600 ms opened the popup again today. With the rule a
+  deliberate press at 250 ms, at the place of the pick, is swallowed; with an exemption a double click would open it again.
+- **`detail` stays unused**: a second tap has `detail` 2 on the button underneath in Chromium, which would follow the system's
+  setting, but it is known only at `mousedown`, and is not measured with a real mouse (the test mouse sets it itself).
+- **A second press before the hide** meets the option again; the pick ran once in every row. None of this rule's.
+
+## 2027-01-02: the second press of a double click on a pick, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 4; `internal-hooks.md` (the new file). Built for the picks of Menu and Combobox:
+`internal/overlay/second-press.ts`, called by `requestClose`. Select is the native `<select>`, and there is no DatePicker yet.
+
+- **New in item 4: only trusted events.** user-event in jsdom has every element at (0, 0), so an app's test that picks an option
+  and then clicks a button would lose the click.
+- **Measured before** (Chromium, Firefox and WebKit, the last in CI; pauses of 0 to 200 ms): the press reaches the button under
+  the option in all three, with a CSS exit too, and so does the second tap of a double tap (Chromium; its `mousedown` comes
+  after the `pointerup`). During a view transition it lands on `<html>` and the focus goes to `<body>`. A press before the hide
+  meets the option, and the pick runs once.
+- **Rows**: `second-press.browser.test.tsx`. Without the guard 11 of 19 fail in Chromium and 9 of 17 in Firefox.
+- **Tests**: the browser teardown ends the wait, because the rows of a file press at the same place.
+
+## 2027-01-02: the second press after a `Close` part, built (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 10; `internal-hooks.md` (the line of `second-press.ts`).
+
+- **Item 10 was wrong**: it said that JS-free mode has no such case. A JS-free `Dialog.Close`, `Popover.Close` and
+  `<form method="dialog">` have it. Their closes are the browser's, and the popup's listeners hear them.
+- **A close whose event is not the `click`** (a `submit`, a `command`): the popup remembers its last pointer click, and a
+  `submit` keeps its own, because the close of a `Dialog.Form` comes after the action.
+- **Rows**: "a button that closes its popup" in `second-press.browser.test.tsx`. With the code of the entry before, the
+  JS-free ones, both `<form method="dialog">` and the `Dialog.Form` fail; the other `Close` parts passed already.
+- **Measured, not covered: a Toast's `Close`** (Chromium and Firefox, pauses of 0 to 300 ms). A double click on the first of
+  three toasts dismisses the next one too, when the first has left the list by the second press: at once without an exit
+  animation, after about 150 ms with one of 150 ms. The last of the list has none to follow it.
+
+## 2027-01-02: the end of a swallowed press, and `dblclick` (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 item 2: without a `click`, the press ends 500 ms after its release, not 500 ms after its
+`pointerdown`.
+
+- **Why**: with the time from the `pointerdown`, a second press held for 700 ms gave the button underneath its `pointerup` and
+  its `click` (Chromium).
+- **`dblclick` needs stopping**: without it, a double tap still sends one to the button underneath (Chromium).
+- **Rows**: "a second press that is held longer than 500 ms" (Menu, Combobox); a MultiSelect stays open at a pick and its option
+  gets the second press.
+
+## 2027-01-02: the double-click rule, its limits (#371)
+
+Changed: `overlay-open-state.md` 3.9.21 items 2 and 9. Found by rev-329-2 with real input.
+
+- **Light dismiss is the browser's** and still acts on the second press. A Menu item that opens a Popover elsewhere: the second
+  press closes that Popover. #374; it was so before.
+- **A tap across the hide** (`Dialog.Close` with an action of 200 ms, Chromium) reaches the button underneath. With a mouse it
+  does not.
+- **`touchstart` and `touchend`** are not stopped. Item 2 said that no listener hears the press.
+- **Docs**: "A double click counts once" on the page about browser-owned state, with what an end-to-end test does.
+
+## 2027-01-02: text taken back in a DateField or a NumberField is no edit (#366)
+
+Changed: `components/field-form.md` 3.2, `components/combobox.md` 11.1.1. **Corrects "#363, a closed dialog, and a reset in
+between"**, which said that the limit of the inputs without a name ends by itself once the hidden entry follows the text, for
+Combobox too. It needed code, and it is not done for Combobox.
+
+- **DateField and NumberField** tell the Form which hidden input has the entry of their text (`draftEntryOf`). With a `name`, an edit
+  in them counts by the entries and by their text.
+- **The entries alone would lose text**: nothing sent, then `1/` typed meanwhile, has the same empty entry, and `1.50` has the one of
+  `1.5`. So the Form keeps the texts of the `submit` event, and at the settle compares those of the inputs that the user has typed in since.
+  Where nobody typed, a text that the blur has formatted (`1234`, now `1,234`) is no edit (found by the reviewer: the form was kept).
+  Typed, taken back and then formatted, it differs, and the form is kept.
+- **Combobox stays as it was** (decided by the team lead): the entry of a search is the selection's, so the form would be reset
+  and the search deleted.
+- **Repeats are as before** (3.6): after any typing in such an input the next submit is sent, also with the same data. As a repeat,
+  the `-1.50` of a NumberField that saves itself at every key was not sent after `-1.5` (found by its row).
+- **Known, not changed here**: a NumberField without a `name` reports its own commit at the submission (Ctrl+S, `requestSubmit()`) as an
+  edit, so its form is kept with no typing since.
+- **The limit of a Combobox without a `name`** is stated in 11.1.1 and on its page (agreed with the architect).
+- **Tests**: `form-edited-reset.test.tsx`; the filter in a form in `combobox-post.browser.test.tsx`.
+
 ## 2027-01-01: DatePicker, the open points tried with a prototype (#356)
 
 Changed: `components/date-picker.md` 2, 2.1, 3, 7. A DateField, a Popover and a Calendar with a save of 300 ms, in Chromium, Firefox
@@ -29092,6 +29284,57 @@ Changed: `components/date-picker.md` 3, `components/calendar.md` 5. Found by rev
   engines: preventing the `mousedown` (Menu's way) loses the text selection in all; giving the focus back during the press loses it in
   Chromium and WebKit. So the popup takes the focus, and gives it back at the click.
 - **A Calendar hidden by an `<Activity>` while a day had the focus** was skipped by Tab when it showed again: the Grid had kept `-1`.
+
+## 2027-01-02: the double-click rule also for a Toast's `Close` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11 (new); `components/toast.md` 9.1. Agreed by the user. It replaces
+"Measured, not covered: a Toast's `Close`" of the entry about `Close` parts: a message that goes unread cannot be brought back,
+and an app that shows many toasts can offer "Clear all".
+
+- **Measured on three toasts** (mouse in Chromium and Firefox, a double tap in Chromium; region at the top and at the bottom;
+  pauses of 0, 60, 200 and 300 ms). Without an exit the second click dismissed the next toast at every pause; with an exit of
+  150 ms at 200 and 300 ms.
+- **Also while the toast leaves**: `swallowSecondPress` gets `isOpen`, which is `false` for a toast.
+- **Rows**: `toast-double-click.browser.test.tsx`. Without the guard 7 of 10 fail in Chromium and 6 of 9 in Firefox.
+- **Docs**: "A button that clears all toasts" on the Toast page.
+- **Measured, not built: `Toast.Action`.** With actions that settle at once, a double click runs the action of the next toast too
+  (the same pauses, Chromium and Firefox). Not part of what was agreed.
+
+## 2027-01-02: the double-click rule also for `Toast.Action` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11; `components/toast.md` 9.1. It replaces "Measured, not built:
+`Toast.Action`" of the entry before: a second Undo that nobody asked for is worse than a lost message, and there is no reason to
+click it fast on purpose.
+
+- **When**: where the resolved action closes the toast, with the time of the `click`. So a slow action, a failed one and
+  `closeOnActivate={false}` need no rule: the second click meets the same toast.
+- **The clicked element, not the button**, is what `swallowSecondPress` gets: a label that changes while pending may have removed
+  it from the button.
+- **Rows**: `toast-double-click.browser.test.tsx`, "Toast.Action". Without the guard 4 of 8 fail in Chromium and Firefox; the other
+  4 are the cases in which the toast stays or the time is over.
+- **Docs**: Toast's `Close` and `Action` are named in "A double click counts once".
+
+## 2027-01-02: a NumberField's commit at the submission is no edit (#375)
+
+Changed: `components/field-form.md` 3.2. Ends the known case of the #366 entry.
+
+- **A NumberField without a `name`** reported the number that it commits at the `submit` event (Ctrl+S, `requestSubmit()`) as an edit, after the
+  submit, and its form was kept. Now it takes the mark back, as Combobox does.
+- **Only for that commit.** A step (an arrow key, a button) whose action submits the form is still reported: no `input` event has dismissed
+  the server error. Without a `name` that form is kept, which is the limit stated in 3.2.
+- **DateField** never reported a commit as an edit. It has the same rows.
+- **Server errors are unchanged**: the `input` event of the typing dismisses them, and the next settle shows the new ones.
+- **Tests**: `form-edited-reset.test.tsx`.
+
+## 2027-01-02: a late close does not end the double-click wait of a newer click (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 item 1. Found while building `Toast.Action`, reproduced by rev-329-2 in Chromium and
+Firefox: Undo on one toast (200 ms), then `Close` on another, and the late close of the first took the place of the second's wait,
+so a double click on that `Close` dismissed the next toast too. A late close of a popup did the same.
+
+- **Code**: `second-press.ts` keeps the time of the `click` it waits for, and an older `click` does not replace it.
+- **Row**: `toast-double-click.browser.test.tsx`, "a late close does not end the wait of a newer click". It fails without the
+  comparison, in both engines.
 
 ## 2027-01-02: Calendar, ranges as built (#356)
 

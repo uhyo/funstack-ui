@@ -383,7 +383,8 @@ import { Form } from "@funstack/ui/form";
           that does not throw, also when it returned errors, and the user then loses what they
           typed. <code>Form.Root</code> resets it only if the result has no error. To keep the
           values after a success too, for example in a settings form, pass{" "}
-          <code>{"autoReset={false}"}</code>.
+          <code>{"autoReset={false}"}</code>. Code that submits the same data again after every save
+          needs it too.
         </li>
         <li id="edited-since">
           <strong>A form that the user has edited since the submit is not reset.</strong> What they

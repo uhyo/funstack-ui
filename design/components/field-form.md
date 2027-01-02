@@ -609,9 +609,17 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   contenteditable inside the form: the data shows neither. A control that belongs to another form is not one of this form, also inside its element.
 - **A limit**: a control without a `name` that submits its form from its own handler or action counts as edited after the submit, because its
   edit is heard only then, and the form is kept. With a `name` the entries decide, and the form is reset. `OTPField` is exempt (7.1).
+- **The commit at a submission is no edit**: a NumberField, a DateField or a Combobox that commits its typed text at the `submit` event
+  does not report it as one, with or without a `name`. The edit was the typing before it, which has also dismissed a server error.
 - **The entries** are those of the controls (`new FormData(form)`), so the name and value of the submit button play no part.
   They are compared in order; a file by name, size, type and date, not by content. A draft counts, because a control with a
   draft keeps its entry in step with its text (7.6).
+- **The visible input of a DateField or a NumberField** has no `name`, and counts by the entry of its hidden input: with a `name`
+  on the control, text typed and taken back is no edit. The entry does not tell every text: `1.5` and `1.50` are one number, and
+  `1/` has the entry of an empty text. So a text that the user has typed in since must also be the one of the `submit`
+  event. Without typing the entry alone counts: a blur that formats the sent text (`1234`, now `1,234`) is no edit. **A Combobox
+  is not counted so**: a search has no entry and no sign of its own in the data, and a reset would delete it. Any typing in
+  its Input keeps the form, also when it is taken back.
 - **What the app changed is no edit**: a hidden input that the save renders with a new value (a version, a token), a default
   or a controlled value that the result brought, a control that the app added, removed or disabled meanwhile, a value set by
   a script. Without an edit of the user the form is reset as always, whatever its entries are.
@@ -631,8 +639,8 @@ meanwhile. So at the commit that would reset, the Form resets only a form that s
   create the record twice. A form in a dialog that the user has closed is not on screen, and with `keepMounted` a kept one
   would show the late edit of a saved record at the next open. Its content is hidden then, so the Form sees the success, and resets, at that open. A form that the app hides in a dialog
   that stays open (an `<Activity>`, Tabs) follows the rule of the page. The rule of the page applies in a dialog that is open and stays open: with
-  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (in JS-free mode, or by a
-  controlled `open`; an open by the Trigger waits for the pending action).
+  `closeOnSettle={false}`, or when it was closed and is open again before the success is on screen (by the Trigger, a controlled `open`, or in JS-free mode). A dialog that is just closing, before its `close` event, can count as
+  open too: with `closeOnSettle={false}` and `keepMounted`, the edit then shows at the next open.
 - React's own path (a `formAction` submitter, a replayed submission, a plain `<form action>`) is React's: it resets the form
   at its commit.
 
@@ -735,7 +743,7 @@ The settle is seen twice, on purpose:
    effect advancing a counter one commit later (the first draft's "settle generation") would have
    focused a field whose new error was not rendered yet and whose slot did not block yet
    (developer choice 1, agreed by the review).
-2. **By the Form, in its settle effect**, in this order:
+2. **By the Form, in its settle effect**, in this order (after **a submit in between**, below, it does nothing):
    1. if any registered Field **shows** a server error at this commit (`serverShown`, which
       already excludes dismissed and hidden stale ones): **focus** the first such Field's target
       in document order (3.5), or announce when focus is already there;
@@ -980,6 +988,11 @@ is announced instead (3.7).
     (`FormContextValue.newestSubmission`).
   - *Not covered*: a submitter with its own `formaction`. It is React's path (3.1): it is never
     ignored, nothing is compared with it, and it neither waits nor makes wait. `Button formAction` has its own guard (button.md 5.2).
+- **A submit in between** the commit that ends the pending and the settle effect, which React can run some milliseconds later.
+  The Form notes in that commit which submission has ended, so a new one is not taken for it: the settle effect does
+  nothing (no reset, no focus, nothing spoken), and no dialog closes. The new submission decides at its own settle. A submit with the same data is a
+  duplicate also then, if the success is about to reset the form or close its dialog; after an error, or in a form that is not
+  reset, it runs.
 - **With `whilePending="run"`** every submit calls the action at once, a duplicate and one with other
   data alike.
 - **A form inside the form.** React bubbles the `submit` of a form that is portalled out of this

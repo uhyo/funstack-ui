@@ -234,7 +234,9 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     ["closed", true],
     ["closed", false],
     ["closed and opened again", true],
+    ["closed and opened again, not edited", true],
   ])("a dialog that the user %s meanwhile; closeOnSettle: %s", async (what, closeOnSettle) => {
+    const edits = !what.endsWith("not edited");
     await startOther();
     const request = deferred();
     render(
@@ -256,7 +258,7 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     const user = setupUser();
     await flushTasks(2);
     await user.type(title(), "a{Enter}");
-    await user.type(title(), "b");
+    if (edits) await user.type(title(), "b");
     // As Escape does: a close that waits for no transition.
     act(() => popup.close());
     await flushTasks(3);
@@ -266,11 +268,11 @@ describe.each(["none", "pending"])("another save: %s", (save) => {
     await act(async () => request.resolve());
     await flushTasks(2);
     await other.end();
-    // The content of a closed dialog is hidden: the reset is seen at the next open. An open by the
-    // Trigger waits for the pending action, and shows the form that the success has reset.
+    // The content of a closed dialog is hidden: the reset is seen at the next open. One that is
+    // open again before the success follows the page's rule.
     if (!reopened) await user.click(button("Open"));
     await flushTasks(3);
-    expect([popup.open, title().value]).toEqual([true, ""]);
+    expect([popup.open, title().value]).toEqual([true, reopened && edits ? "ab" : ""]);
   });
 
   it.each([
@@ -723,6 +725,295 @@ describe("an edit in a control of the library", () => {
     await flushTasks(2);
     expectNotPending(form());
     expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  // The visible input has no `name`; the entry of the hidden one follows its text (#366).
+  const DRAFTS: Record<
+    string,
+    {
+      ui: (name?: string) => ReactNode;
+      value: string;
+      part: string;
+      unread: string;
+      /** A text that the blur writes in another way. */
+      loose?: [typed: string, formatted: string];
+    }
+  > = {
+    NumberField: {
+      ui: (name) => (
+        <NumberField.Root locale="en-US" {...(name && { name })}>
+          <NumberField.Input aria-label="c" />
+        </NumberField.Root>
+      ),
+      value: "12",
+      part: "3",
+      unread: "x",
+      loose: ["1234", "1,234"],
+    },
+    ...(hasTemporal && {
+      DateField: {
+        ui: (name?: string) => (
+          <DateField.Root locale="en-US" {...(name && { name })}>
+            <DateField.Input aria-label="c" />
+          </DateField.Root>
+        ),
+        value: "1/2/2027",
+        part: "{Backspace}8",
+        unread: "1/",
+        loose: ["1/2/2027", "01/02/2027"] as [string, string],
+      },
+    }),
+    "Combobox, a search": {
+      ui: (name) => (
+        <Combobox.Root {...(name && { name })}>
+          <Combobox.Input aria-label="c" />
+        </Combobox.Root>
+      ),
+      value: "",
+      part: "z",
+      unread: "z",
+    },
+  };
+  describe.each(
+    Object.keys(DRAFTS).flatMap((control) =>
+      ["in a Field", "without a Field"].flatMap((where) =>
+        ["with a name", "without a name"].map((named) => [control, where, named] as const),
+      ),
+    ),
+  )("text typed meanwhile in a %s, %s, %s", (control, where, named) => {
+    const { ui, value, part, unread, loose } = DRAFTS[control]!;
+    const name = named === "with a name" ? "x" : undefined;
+    const box = () => screen.getByLabelText<HTMLInputElement>("c");
+    async function submitted(text: string) {
+      const request = deferred();
+      const action = vi.fn(() => request.promise);
+      render(
+        <Form.Root data-testid="form" onReset={onReset} action={action}>
+          {where === "in a Field" ? (
+            <Field.Root {...(name && { name })}>{ui()}</Field.Root>
+          ) : (
+            ui(name)
+          )}
+          <input name="other" aria-label="other" />
+          <Form.Submit>Save</Form.Submit>
+        </Form.Root>,
+      );
+      await flushTasks(2);
+      const user = setupUser();
+      await user.click(box());
+      if (text !== "") await user.keyboard(text);
+      await act(async () => form().requestSubmit());
+      expectPending(form());
+      const settle = async () => {
+        await act(async () => request.resolve());
+        await flushTasks(2);
+        expectNotPending(form());
+      };
+      return { user, settle, action };
+    }
+    // A Combobox keeps the form: its entry does not tell a search (design/components/combobox.md).
+    const counts = name !== undefined && !control.startsWith("Combobox");
+
+    const takeBack = async (user: User) => {
+      await user.keyboard(part);
+      expect(box().value).not.toBe(value);
+      await user.clear(box());
+      if (value !== "") await user.keyboard(value);
+    };
+
+    it("and taken back", async () => {
+      const { user, settle } = await submitted(value);
+      await takeBack(user);
+      await settle();
+      expect(onReset).toHaveBeenCalledTimes(counts ? 1 : 0);
+      if (!counts) expect(box().value).toBe(value);
+    });
+
+    it.runIf(control === "NumberField")(
+      "the same number with more digits to come: it stays",
+      async () => {
+        const { user, settle } = await submitted("1.5");
+        await user.keyboard("0");
+        await settle();
+        expect(onReset).not.toHaveBeenCalled();
+        expect(box().value).toBe("1.50");
+      },
+    );
+
+    describe.runIf(loose !== undefined)("nothing typed, and the blur formats the text", () => {
+      const [typed, formatted] = loose ?? ["", ""];
+
+      it("reset", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        expect(box().value).toBe(formatted);
+        await settle();
+        expect(onReset).toHaveBeenCalledTimes(1);
+        expect(box().value).toBe("");
+      });
+
+      it("nor the field left: reset", async () => {
+        const { settle } = await submitted(typed);
+        await settle();
+        expect(onReset).toHaveBeenCalledTimes(1);
+      });
+
+      it("text typed in another field and taken back: reset", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        expect(box().value).toBe(formatted);
+        await user.keyboard("a{Backspace}");
+        await settle();
+        expect(onReset).toHaveBeenCalledTimes(1);
+      });
+
+      it("text typed in another field: it stays", async () => {
+        const { user, settle } = await submitted(typed);
+        await user.tab();
+        await user.keyboard("a");
+        await settle();
+        expect(onReset).not.toHaveBeenCalled();
+      });
+    });
+
+    it("taken back and submitted again: sent, as the Form cannot tell (3.6)", async () => {
+      const { user, settle, action } = await submitted(value);
+      await takeBack(user);
+      await act(async () => form().requestSubmit());
+      await settle();
+      expect(action).toHaveBeenCalledTimes(2);
+    });
+
+    it("that is no value, where nothing was sent: it stays", async () => {
+      const { user, settle } = await submitted("");
+      await user.keyboard(unread);
+      await settle();
+      expect(onReset).not.toHaveBeenCalled();
+      expect(box().value).toBe(unread);
+    });
+  });
+
+  // The commit at the submission is no edit of its own (#375): the typing has dismissed the error.
+  describe.each(Object.keys(DRAFTS).filter((control) => DRAFTS[control]!.loose !== undefined))(
+    "server errors and a %s that is submitted from the field",
+    (control) => {
+      const { ui, value, part } = DRAFTS[control]!;
+      const errorOf = (id: string) => screen.queryByTestId(id)?.textContent ?? null;
+      async function setup() {
+        const requests: ReturnType<typeof deferred<FormErrors | undefined>>[] = [];
+        render(
+          <Form.Root
+            data-testid="form"
+            onReset={onReset}
+            action={async () => {
+              const request = deferred<FormErrors | undefined>();
+              requests.push(request);
+              return { errors: await request.promise };
+            }}
+          >
+            <Field.Root name="x">
+              {ui()}
+              <Field.Error data-testid="own" />
+            </Field.Root>
+            <Field.Root name="other">
+              <Field.Control aria-label="other" />
+              <Field.Error data-testid="others" />
+            </Field.Root>
+          </Form.Root>,
+        );
+        await flushTasks(2);
+        const user = setupUser();
+        const save = async () => {
+          await act(async () => form().requestSubmit());
+          expectPending(form());
+        };
+        const settle = async (errors?: FormErrors) => {
+          await act(async () => requests.at(-1)!.resolve(errors));
+          await flushTasks(2);
+          expectNotPending(form());
+        };
+        await user.click(screen.getByLabelText("c"));
+        await user.keyboard(value);
+        return { user, requests, save, settle };
+      }
+
+      it("the error of each submission shows, and the next edit dismisses it", async () => {
+        const { user, requests, save, settle } = await setup();
+        await save();
+        expect(errorOf("own")).toBeNull();
+        await settle({ x: "Taken" });
+        expect(errorOf("own")).toBe("Taken");
+        await user.keyboard(part);
+        expect(errorOf("own")).toBeNull();
+        await save();
+        expect(requests).toHaveLength(2);
+        expect(errorOf("own")).toBeNull();
+        await settle({ x: "Taken too" });
+        expect(errorOf("own")).toBe("Taken too");
+        expect(onReset).not.toHaveBeenCalled();
+      });
+
+      it("an error for a text that was replaced meanwhile does not show", async () => {
+        const { user, save, settle } = await setup();
+        await save();
+        await user.keyboard(part);
+        await settle({ x: "Taken" });
+        expect(errorOf("own")).toBeNull();
+      });
+
+      it("the error of another field stays until the settle, and does not block", async () => {
+        const { user, requests, save, settle } = await setup();
+        await save();
+        await settle({ other: "Taken" });
+        expect(errorOf("others")).toBe("Taken");
+        await user.click(screen.getByLabelText("c"));
+        await user.keyboard(part);
+        await save();
+        expect(requests).toHaveLength(2);
+        expect(errorOf("others")).toBe("Taken");
+        await settle();
+        expect(errorOf("others")).toBeNull();
+        expect(onReset).toHaveBeenCalledTimes(1);
+      });
+    },
+  );
+
+  // No `input` event comes with a step, so its own report dismisses the error.
+  it("a NumberField's step whose action submits the form dismisses its server error", async () => {
+    const requests: ReturnType<typeof deferred<FormErrors>>[] = [];
+    render(
+      <Form.Root
+        data-testid="form"
+        noValidate
+        action={async () => {
+          const request = deferred<FormErrors>();
+          requests.push(request);
+          return { errors: await request.promise };
+        }}
+      >
+        <Field.Root name="x">
+          <NumberField.Root defaultValue={1} valueCommitAction={() => form().requestSubmit()}>
+            <NumberField.Input aria-label="c" />
+          </NumberField.Root>
+          <Field.Error data-testid="error" />
+        </Field.Root>
+      </Form.Root>,
+    );
+    await flushTasks(2);
+    await act(async () => form().requestSubmit());
+    await act(async () => requests[0]!.resolve({ x: "Taken" }));
+    await flushTasks(2);
+    expect(fieldError()).toBe("Taken");
+    const user = setupUser();
+    await user.click(screen.getByLabelText("c"));
+    await user.keyboard("{ArrowUp}");
+    await flushTasks(2);
+    expect(requests).toHaveLength(2);
+    expectPending(form());
+    expect(fieldError()).toBeNull();
+    await act(async () => requests[1]!.resolve({ x: "Taken too" }));
+    await flushTasks(2);
+    expect(fieldError()).toBe("Taken too");
   });
 
   it("an OTPField without a name that submits its form: reset", async () => {

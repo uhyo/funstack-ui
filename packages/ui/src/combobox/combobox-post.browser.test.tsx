@@ -368,3 +368,47 @@ it("a controlled text that the parent does not adopt: the form follows what is o
   (el("form") as HTMLFormElement).requestSubmit();
   expect(posts).toEqual([["a"]]);
 });
+
+describe("a Combobox in a form, Ctrl+S during its search", () => {
+  const press = async (box: ReactNode) => {
+    const posts = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          posts([...new FormData(event.currentTarget).keys()]);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "s" || !event.ctrlKey) return;
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }}
+      >
+        <input name="title" aria-label="Title" />
+        {box}
+      </form>,
+    );
+    await userEvent.click(input());
+    await userEvent.fill(input(), "zz");
+    await userEvent.keyboard("{Control>}s{/Control}");
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(input().value).toBe("zz");
+    return posts.mock.calls;
+  };
+
+  it("a filter without a name does not refuse the form", async () => {
+    expect(await press(<Box root={APPLE} />)).toEqual([[["title"]]]);
+  });
+  it.each<[string, ReactNode]>([
+    ["with a name", <Box key="n" root={{ ...APPLE, name: "fruit" }} />],
+    ["required", <Box key="r" root={APPLE} required />],
+    [
+      "in a Field",
+      <Field.Root key="f">
+        <Box root={APPLE} />
+      </Field.Root>,
+    ],
+  ])("one %s does", async (_, box) => {
+    expect(await press(box)).toEqual([]);
+  });
+});

@@ -1526,3 +1526,67 @@ menu, opened it again through the Trigger that got the focus, and ran the first 
    whose popup takes no focus, a `<details>`), and the Enter that follows a link (a Tree row). It
    repeats them. Nor does item 3 reach a popup in a closed shadow root, whose events do not tell the
    document where they come from.
+
+### 3.9.21 The second press of a double click that closed a popup
+
+**A double click is one act, like a held key (3.9.20): a press that closed a popup ends with the
+popup, and its second press hits nothing.** A pick closes its popup (an option of a Select or a
+Combobox, a Menu item, a day of a DatePicker), and so does a press on a `Close` part or on a
+button of an AlertDialog. The second press of a double click then lands on whatever lies under
+the place where the popup was: the page, the Trigger, or a dialog that the pick has just opened,
+with its Confirm button. So the library swallows that press.
+
+1. **When.** The library has hidden a popup, a dialog or a drawer for a press that a pointer made
+   inside it: a close with the reason `"activate"` whose event is a `click` there (a pick, a
+   `Close` part, an AlertDialog's `Cancel` or `Action`, the submit button of a `Dialog.Form`). A `pointerdown` of the same kind
+   of pointer, with the main button, that comes within 500 ms of that `click` and within 6 px of its
+   place, is the second press. The time runs from the `click`, also when the popup is hidden later
+   (a close that waits for `openChangeAction`, for a form's action, or for an exit in a
+   transition): a press before the hide meets the popup itself and is none of this rule's, and a
+   hide that comes after the 500 ms has no second press to fear.
+   Of several closes the newest `click` counts, not the last hide: a late close of an older `click`
+   does not end the wait of a newer one.
+2. **What is swallowed** is the whole press: `pointerdown`, `mousedown`, `pointerup`, `mouseup`,
+   `click` and `dblclick`, heard on the window in capture and stopped there, with the default of
+   `mousedown` and `click` prevented. So nothing under the pointer is pressed, focused or selected,
+   the focus stays where the pick put it, and no listener of the app hears these events (the `touchstart` and `touchend`
+   of a tap are not stopped). This holds during a view
+   transition too, where the press lands on the root element. It ends with the `click`. When none
+   follows (a drag, a long press), it ends with the next `pointerdown`, or 500 ms after the release.
+   Not with the release: on a touch tap the `mousedown` and the `click` come after the `pointerup`.
+   Not by a time from its own `pointerdown`: a press held longer would `click` what is under it.
+3. **500 ms and 6 px** because a page cannot read the system's double-click time or distance; 500 ms
+   is the usual default. `detail` is not used: `pointerdown` has none.
+4. **Only that one press.** A third press, a press elsewhere, a press later, another button, and
+   every key are as always. So are the events of a script (`isTrusted` is `false`): in a jsdom test
+   every element is at the same place, and a click right after a pick would be swallowed.
+5. **A Trigger under the option.** A press on a Trigger right after a close opens the popup again
+   (3.9.2.2, #348). The second press of a double click does not: it is swallowed before the Trigger
+   hears it. A key on the Trigger, and a press after the 500 ms, open it. The popup's own Trigger is
+   not exempt: then a double click on an option over it would open the popup again, which is the
+   fault. The price is a deliberate press on that Trigger, at the place of the pick, within the
+   500 ms.
+6. **A pick that opens a dialog, or replaces the page's content, at that place.** The same: the rule
+   is about the place and the time, not about what is there now.
+7. **Touch.** The same events, for a second tap. What the browser does with a double tap itself (a
+   zoom) is its own.
+8. **A pick that leaves the popup open** (multiple selection, `closeOnPick={false}`) is not
+   covered: the second press meets the option again, as before.
+9. **Not covered**: a light dismiss, Escape, a swipe, a close by the app, and a press on a Trigger
+   outside the popup (its second press is the Trigger's own, and opens again). A Toast closed by
+   Escape, a swipe or its timer. Two limits:
+   - The browser's own light dismiss still acts on the second press, which no listener can prevent:
+     it closes a popup that the first press opened elsewhere, or one around the closed popup (#374).
+   - A second tap that goes down before the hide and comes up after it: Chromium sends its
+     `mousedown` and its `click` to what is under the popup then.
+10. **JS-free mode** has no picks, but it has `Close` parts and `<form method="dialog">`: the browser
+    closes the popup, and the rule holds as soon as the popup is hydrated. Before that no code of the
+    library runs.
+11. **A Toast's `Close` and `Action`** (#373). A toast is no popup of its own, but the next toast moves to its
+    place, and a double click would dismiss that one unread, or run its action (a second Undo). So the rule holds from the `click`,
+    also while the toast is still there for its exit: a toast cannot refuse to close. Of a fast
+    series of clicks every second one is swallowed: a swallowed press starts no new 500 ms. To close
+    all toasts an app offers a button with `toast.dismiss()`. For an `Action` the rule begins when its
+    action has resolved and closes the toast, and the 500 ms count from the `click`. Before that, and
+    when the toast stays (a rejection, `closeOnActivate={false}`), a second click meets the same toast,
+    where `whilePending` answers it.

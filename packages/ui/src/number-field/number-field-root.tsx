@@ -886,6 +886,8 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       } finally {
         isLeaving.current = false;
       }
+      // The edit was the typing, before this submission, which has its value (field-form.md 3.2).
+      if (event.type === "submit") takeEdit();
     },
     [
       adviseUnseen,
@@ -901,6 +903,7 @@ export function NumberFieldRoot(props: NumberFieldRootProps) {
       shownRef,
       step,
       syncHidden,
+      takeEdit,
     ],
   );
 

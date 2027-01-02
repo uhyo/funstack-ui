@@ -3013,7 +3013,7 @@ control joins a Field through `useFieldControl`.
 
 ### 3.9 Overlay open state: requests and facts
 
-Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.20). In one line: an
+Moved to `design/overlay-open-state.md`, same numbers (3.9.1 to 3.9.21). In one line: an
 overlay Root's `open` has two kinds of change and one callback: `openChangeAction` is asked for a
 request (a transition, awaited, can be refused) and told a fact (a dismissal the browser performed:
 adopted urgently, never pending, superseding every request in flight; `details.kind: "fact"`).
@@ -3921,6 +3921,20 @@ Every `transition` example in the docs carries this block. No JS-level `matchMed
   boundary may animate; this is unverified and not documented as a feature until a demo confirms it.
 - `<Activity>` (for `keepMounted` panels) must change mode inside the library's transition so that
   nested boundaries get enter/exit.
+- **Kept content is shown again at once, also while an action inside is pending.** React does not
+  do that by itself (`components/tabs.md` 5.7 has the mechanism): the reveal waits for the action. So every library action, when it
+  starts, calls the hold of the parts around it that keep content (`RevealHoldContext`), and each makes a transition update
+  outside its `<Activity>`. The overlays' Popups and `Tree.Group` do it in `KeptContent` (`internal/action/kept-content.tsx`), Tabs in
+  its Root. A part without `keepMounted` does nothing; the cost is one render of the
+  part that keeps content for each action, with no DOM change. **For an action of the app's own** (`useTransition`, a plain
+  `<form action>`), and for the `formAction` of a Button or of a submit button in a `Form.Root`, which React runs itself, no hold is called; the update is made in the event of the library's close: the dispatch of a part
+  runs the Root's transition anyway, and a fact (Escape, a light dismiss) calls the hold of the kept content (`holdKept`). Not in an effect at
+  the hide: an effect that starts a transition can leave React stuck in a test that uses `act` without `await`.
+  **The limit**: with an action of the app's own pending, the open waits for it after a close by a controlled parent, which
+  the library hears only in the commit, and when that action started while the content was hidden.
+  **A controlled overlay that a part opens or closes** waits for the app's pending action in any case: the parent sets
+  `open` in the transition of the dispatch, and React commits that together with the pending action (2.3 item 5).
+  The update is on the kept content so that a part without `keepMounted` does nothing; on the Root it works as well.
 
 ---
 

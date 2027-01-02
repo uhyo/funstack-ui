@@ -21,6 +21,8 @@ import type {
 } from "../internal/form/field-context.js";
 import { announce } from "../internal/announce.js";
 import { FormPendingProvider } from "../internal/form/form-pending.js";
+import { draftEntryOf } from "../internal/form/draft-input.js";
+import { elementsOf } from "../internal/form/submission-attempt.js";
 import { attemptedForm } from "../internal/form/submission-check.js";
 import { useActionErrorReport } from "../internal/action/action-error.js";
 import {
@@ -170,6 +172,10 @@ interface Submission extends FormSubmission {
   formData: FormData | null;
   /** What the form held, without the submitter's entry. */
   readonly sent: FormData;
+  /** The texts behind entries of `sent` (`draftTexts`). */
+  readonly texts: ReadonlyMap<Element, string>;
+  /** The inputs of `texts` that the user has typed in since. */
+  readonly typed: Set<EventTarget>;
   /** The user has edited the form since: a control that `sent` shows, or one that it does not. */
   edited: false | "named" | "unnamed";
 }
@@ -182,7 +188,18 @@ function newSubmission(
   const submitter = event.submitter as HTMLButtonElement | HTMLInputElement | null;
   const value = submitter?.value ?? "";
   const sent = new FormData(form);
-  return { event, value, previous, intercepted: false, formData: null, sent, edited: false };
+  const texts = draftTexts(form);
+  return {
+    event,
+    value,
+    previous,
+    intercepted: false,
+    formData: null,
+    sent,
+    texts,
+    typed: new Set(),
+    edited: false,
+  };
 }
 
 function noteEdit(submission: Submission | null, isNamed: boolean): void {
@@ -194,8 +211,37 @@ function noteEdit(submission: Submission | null, isNamed: boolean): void {
  * The form shows something else than what was sent, and it is the user's (design 3.2). Other data
  * alone is no edit: a save can render a hidden input with a new value.
  */
-function isEdited({ edited, sent }: Submission, form: HTMLFormElement): boolean {
-  return edited === "unnamed" || (edited === "named" && !sameData(sent, new FormData(form)));
+function isEdited({ edited, sent, texts, typed }: Submission, form: HTMLFormElement): boolean {
+  if (edited !== "named") return edited === "unnamed";
+  if (!sameData(sent, new FormData(form))) return true;
+  // The entry does not tell `1.5` from `1.50`, nor an empty text from `1/`: the user is typing it.
+  // Only where the user typed: a blur formats the text that was sent.
+  return [...draftTexts(form)].some(
+    ([draft, text]) => typed.has(draft) && texts.get(draft) !== text,
+  );
+}
+
+/** The visible inputs of `form` whose entry is in another input, with their texts. */
+function draftTexts(form: HTMLFormElement): Map<Element, string> {
+  const drafts = [...elementsOf(form)].filter((control) => draftEntryOf(control) !== undefined);
+  return new Map(drafts.map((control) => [control, (control as HTMLInputElement).value]));
+}
+
+/** Whether the data of `form` shows an edit in `target`: itself, or through its hidden input. */
+function showsInData(target: EventTarget | null, form: HTMLFormElement): boolean {
+  const hidden = target === null ? null : draftEntryOf(target)?.();
+  const { name, form: owner } = hidden ?? (target as HTMLInputElement);
+  return Boolean(name) && owner === form;
+}
+
+/** An `input` event in `target`, a control of `form`. */
+function noteInput(
+  submission: Submission | null,
+  target: EventTarget | null,
+  form: HTMLFormElement,
+): void {
+  if (target !== null) submission?.typed.add(target);
+  noteEdit(submission, showsInData(target, form));
 }
 
 /** The newest submission while it is pending: what a submit is compared with (`whilePending`). */
@@ -507,6 +553,14 @@ export function FormRoot(props: FormRootProps) {
   const release = (id: number): void => {
     if (pendingRun.current?.id === id) pendingRun.current.over = true;
   };
+  // The submission whose pending ended last, and whether the settle effect for it is still to come.
+  const ended = useRef<Submission | null>(null);
+  const isSettling = useRef(false);
+  const onEnd = useCallback((): void => {
+    ended.current = submission.current;
+    isSettling.current = true;
+  }, []);
+  const isSuperseded = useCallback(() => ended.current !== submission.current, []);
   const heldBy = useRef<(() => boolean) | null>(null);
   const holdRepeats = useCallback((isHeld: (() => boolean) | null): void => {
     heldBy.current = isHeld;
@@ -518,11 +572,17 @@ export function FormRoot(props: FormRootProps) {
     },
     [],
   );
+  /** A success whose reset, or the dialog's close, comes in a moment. */
+  const isFinishing = (): boolean => {
+    if (!isSettling.current || isSuperseded()) return false;
+    const { failed, hasError, autoReset } = latest.current;
+    return !failed && !hasError && (autoReset || closes.current?.(false) === true);
+  };
   /** A submit to ignore: it repeats the newest submission, which is pending (or held). */
   const ignored = useLatest((event: SubmitEvent): boolean => {
     const run = pendingRun.current;
     if (!guards || run === null || run.data === null || editedUnnamed.current) return false;
-    if (run.over && heldBy.current?.() !== true) return false;
+    if (run.over && heldBy.current?.() !== true && !isFinishing()) return false;
     const { submitter } = event;
     if (submitter?.hasAttribute("formaction") === true) return false;
     const data = new FormData(event.target as HTMLFormElement, submitter);
@@ -611,22 +671,23 @@ export function FormRoot(props: FormRootProps) {
       // causes, for text that Enter has already submitted.
       const onInput = ({ target }: Event) => {
         const { name, form: owner } = target as HTMLInputElement;
-        const inData = Boolean(name) && owner === form;
-        if (!inData) editedUnnamed.current = true;
+        // By its own name: a repeat is ignored, and the data does not tell `1.50` from `1.5`.
+        if (!name || owner !== form) editedUnnamed.current = true;
         // A control of another form is not this form's. Without an owner at all: a contenteditable.
-        if (owner === form || owner === undefined) noteEdit(submission.current, inData);
+        if (owner === form || owner === undefined) noteInput(submission.current, target, form);
       };
       // A control elsewhere on the page that belongs to the form (its `form` attribute, a portal).
       const onInputOutside = ({ target }: Event) => {
         if (!(target instanceof Element) || form.contains(target)) return;
-        const { name, form: owner } = target as HTMLInputElement;
-        if (owner === form) noteEdit(submission.current, Boolean(name));
+        const { form: owner } = target as HTMLInputElement;
+        if (owner === form) noteInput(submission.current, target, form);
       };
       // A reset in between, by the user or the app, takes the edits back. On the window, so that a
       // handler has cancelled it by now.
       const onResetDone = (event: Event) => {
         if (event.target !== form || event.defaultPrevented || submission.current === null) return;
         submission.current.edited = false;
+        submission.current.typed.clear();
       };
       // Before the browser validates: a value may have changed with no event, and then no server
       // error blocks (design 3.4).
@@ -861,10 +922,12 @@ export function FormRoot(props: FormRootProps) {
   // The settle (design 3.2): the pending went `true → false`. The Fields rendered the result's
   // errors in that commit; this effect runs after it.
   const onSettled = useCallback(() => {
+    isSettling.current = false;
     const form = formRef.current;
     if (form === null) return;
     const { errors, error, hasError, autoReset, failed } = latest.current;
     settledWith.current = { errors, error };
+    if (isSuperseded()) return;
     // The action threw: there is no result, and the form stays as it is (design 3.6).
     if (failed) return;
     // The form-level messages, spoken once per settle while a `Form.Error` is mounted (3.7).
@@ -919,7 +982,7 @@ export function FormRoot(props: FormRootProps) {
         run.reset = new FormData(form, own ? submitter : null);
       }
     }
-  }, [latest]);
+  }, [latest, isSuperseded]);
 
   // The transition of a submission that was over at its settle has committed. The props can bring
   // its errors only now: `errors` was not passed at the settle (design 3.2).
@@ -989,6 +1052,7 @@ export function FormRoot(props: FormRootProps) {
       changedSinceSent,
       failed,
       newestSubmission,
+      isSuperseded,
       holdRepeats,
       closesOnSuccess,
     }),
@@ -1003,6 +1067,7 @@ export function FormRoot(props: FormRootProps) {
       changedSinceSent,
       failed,
       newestSubmission,
+      isSuperseded,
       holdRepeats,
       closesOnSuccess,
     ],
@@ -1021,6 +1086,7 @@ export function FormRoot(props: FormRootProps) {
         own={isPending}
         reacts={reacts}
         onStatusChange={isFunction ? onStatusChange : ignore}
+        onEnd={onEnd}
         onSettled={isFunction ? onSettled : ignore}
       >
         {/* Only the form's own element reads the action: a Dialog.Form further down, portalled out
