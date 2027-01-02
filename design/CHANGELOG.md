@@ -29429,3 +29429,19 @@ Changed: `components/date-picker.md` 5, 6; `components/calendar.md` 6. Found by 
 - **Row**: random orders of typing, leaving, Enter and results, with two checks: what is requested was on screen at its commit, and no result changes a date
   beside an edit.
 - `Calendar.Grid offset` is out of the example, as it is not built.
+
+## 2027-01-02: FileUpload, proposed (#381)
+
+Added: `components/file-upload.md` (proposed, not implemented, not yet decided by the user). Research: `docs/research/file-upload.md`.
+
+- **One component for both ways to the server.** Without `uploadAction` the files are the value of a native file input. With it each file is uploaded at
+  once and the form submits what the uploads returned.
+- **The native input always holds the files of the list**, written through a `DataTransfer`. Measured in the three engines: the write works, fires no
+  event, and form data, `required` and a reset follow it.
+- **The Trigger is a label around the input**, so it works before hydration, by pointer and by keyboard (measured).
+- **An upload is an action that is not a React transition**: React would hold every other transition for its length. The list is urgent state.
+- **A failed upload keeps the file**, with the table of conventions 2.4.2 (`keepDraft`). **A refused file** (type, size, count) is a message, not a row.
+- **Uploads go on while hidden and stop at unmount**, told apart by whether the input is still connected in an effect cleanup (measured, React 19.3.1).
+- **Six questions are the owner's** (`file-upload.md` 15): a submit during uploads, how many at once, how refusals show, files a record already has,
+  a post before hydration, a network helper.
+- **Not verified**: a screen reader, a real drag in Firefox and WebKit, that a missed drop opens the file, a phone, Safari itself.
