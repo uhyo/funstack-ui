@@ -942,9 +942,12 @@ is announced instead (3.7).
   - *Controls the app disables while it is pending* (`<fieldset disabled={pending}>`, `disabled={pending}` on
     inputs; #389). A disabled control is not in the browser's form data and is not validated, so a second press
     would read a form without them: not a duplicate, and sent without its fields. So, while the newest submission is
-    pending, **a control that was enabled at its press, and was already disabled when the user next did something in
-    the form (an edit, or this press), has its entries of that press**, in their place, in the data of this press:
-    for the comparison and for what is sent.
+    pending, **a control that was enabled at its press, or had kept entries there, and was already disabled when the
+    user next did something in the form (an edit, or this press), has its entries of that press**, in their place,
+    in the data of this press: for the comparison and for what is sent. So the entries pass from press to press for
+    as long as the form stays pending: a third press after two edits of an enabled field still has the locked ones.
+    A reset ends it: nothing is kept over a reset, by the button or by code, so a press for the next record does not
+    get a locked field of the last one.
     - All fields disabled, a double click: the data equals the newest submission's. A duplicate, ignored.
     - Some fields disabled, the rest unchanged: the same. The rest edited: other data, a second submission, which
       has the disabled fields too, so the record is whole.

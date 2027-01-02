@@ -29518,3 +29518,8 @@ second press read a form whose fields the first press had disabled, and `require
   read the current value of the disabled control (no way to read a control's entries as the browser would, and the user cannot have changed it).
 - **Known limit**: a control the app disables in the same update as `pending` for another reason keeps its entry.
 - Not prototyped. For the docs: the Form page should show `<fieldset disabled={pending}>` as safe.
+
+## 2027-01-03: kept entries pass from press to press, and end at a reset (#389)
+
+Changed: `components/field-form.md` 3.6. From the reviewer's reading. As first written the rule looked at the newest submission only: with a
+title locked while pending and a note that is not, the third press found the title disabled at the second and sent the record without it.
