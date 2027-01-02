@@ -516,7 +516,10 @@ describe("DatePicker in an engine", () => {
         expect([anchorOffset, focusOffset]).toEqual([0, 10]);
         expect(isOpen()).toBe(true);
         expect(onOpen).not.toHaveBeenCalled();
-        // The focus is still in the popup.
+        // The focus is still in the popup, and an arrow key gives it to the day.
+        expect(at()).toBe("popup");
+        await user.keyboard("{ArrowDown}");
+        expect(at()).toBe(JAN10);
         await user.keyboard("{Escape}");
         await closed();
         expect(at()).toBe("trigger");

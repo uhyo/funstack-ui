@@ -64,13 +64,21 @@ export function previewOf(
 /**
  * Tells the day that the user moves to, by focus or by pointer, and `null` when the pointer leaves the
  * Grid. Not `pointerover`: it also comes when the days change under a pointer that rests, while
- * the user moves by key. Not for touch, where a day is picked and never hovered.
+ * the user moves by key. Not for touch, where a day is picked and never hovered. `entered`: the focus came into
+ * the Grid, and not by a press, whose click says what it did.
  */
 export function listenOver(
   grid: HTMLElement,
   { dateOf, entry }: Pick<CalendarFocus, "dateOf" | "entry">,
   over: (date: string | null) => void,
+  entered: () => void,
 ): () => void {
+  let isPressed = false;
+  const focused = (event: FocusEvent): void => {
+    tell(event);
+    const from = event.relatedTarget;
+    if (!isPressed && !(from instanceof Node && grid.contains(from))) entered();
+  };
   const tell = (event: Event): void => {
     if ((event as PointerEvent).pointerType === "touch") return;
     const date = dateOf(event.target);
@@ -79,18 +87,20 @@ export function listenOver(
   const left = (): void => over(null);
   // Shift+click picks the end: no text selection from the focused day to here. Focus moves as by a plain press.
   const press = (event: MouseEvent): void => {
+    isPressed = true;
+    setTimeout(() => (isPressed = false), 0);
     const date = event.shiftKey && event.button === 0 ? dateOf(event.target) : null;
     const day = date === null ? undefined : entry(date)?.element;
     if (day === undefined || isOnInteractive(day, event)) return;
     event.preventDefault();
     day.focus({ preventScroll: true });
   };
-  grid.addEventListener("focusin", tell);
+  grid.addEventListener("focusin", focused);
   grid.addEventListener("pointermove", tell);
   grid.addEventListener("pointerleave", left);
   grid.addEventListener("mousedown", press);
   return () => {
-    grid.removeEventListener("focusin", tell);
+    grid.removeEventListener("focusin", focused);
     grid.removeEventListener("pointermove", tell);
     grid.removeEventListener("pointerleave", left);
     grid.removeEventListener("mousedown", press);

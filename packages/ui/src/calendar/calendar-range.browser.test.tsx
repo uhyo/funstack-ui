@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { mouse, touch } from "../__tests__/browser-commands.js";
 import { leaveActEnvironment, onCleanup, sleep } from "../__tests__/browser-helpers.js";
 import { user } from "../__tests__/browser-user.js";
-import { browserName } from "../__tests__/engine.js";
+import { browserName, supportsAriaNotify } from "../__tests__/engine.js";
 import { Dialog } from "../dialog/index.js";
 import type { DateRange } from "../internal/date/date-like.js";
 import { Popover } from "../popover/index.js";
@@ -65,6 +65,32 @@ describe("Calendar, ranges in an engine", () => {
     expect(String(getSelection())).toBe("");
     expect(document.activeElement).toBe(day(15));
   });
+
+  it.runIf(supportsAriaNotify)(
+    "a screen reader hears the two picks, and the start again at Tab",
+    async () => {
+      setup();
+      render(calendar);
+      const said = vi.spyOn(
+        screen.getByTestId("grid") as unknown as { ariaNotify: (text: string) => void },
+        "ariaNotify",
+      );
+      const START = ["Start: Wednesday, January 20, 2027. Choose the end date."];
+      const heard = () =>
+        said.mock.calls.splice(0).map(([message]) => message.replace(/\s+/g, " "));
+      await user.click(day(20));
+      await expect.poll(() => marked("aria-selected")).toEqual([20]);
+      expect(heard()).toEqual(START);
+      screen.getByTestId("next").focus();
+      await user.keyboard("{Tab}");
+      expect(document.activeElement).toBe(day(20));
+      expect(heard()).toEqual(START);
+      screen.getByTestId("next").focus();
+      await user.click(day(22));
+      await expect.poll(() => marked("aria-selected")).toEqual([20, 21, 22]);
+      expect(heard()).toEqual(["Wednesday, January 20 – Friday, January 22, 2027"]);
+    },
+  );
 
   it("days that change under a resting pointer do not move the preview", async () => {
     setup();

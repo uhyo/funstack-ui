@@ -42,9 +42,11 @@ const SAVED = { start: "2027-01-10", end: "2027-01-12" };
 interface CalProps extends Omit<CalendarRootRangeProps, "children" | "selectionMode"> {
   readonly off?: readonly string[];
   readonly busyMonths?: readonly string[];
+  /** Props of single days. */
+  readonly special?: Record<string, object>;
   readonly children?: ReactNode;
 }
-function Cal({ off = [], busyMonths = [], children, ...props }: CalProps): ReactNode {
+function Cal({ off = [], busyMonths = [], special = {}, children, ...props }: CalProps): ReactNode {
   return (
     <Calendar.Root
       selectionMode="range"
@@ -65,6 +67,7 @@ function Cal({ off = [], busyMonths = [], children, ...props }: CalProps): React
                 data-testid={date.toString()}
                 disabled={off.includes(date.toString())}
                 busy={busyMonths.includes(date.toPlainYearMonth().toString())}
+                {...special[date.toString()]}
               />
             )}
           </Calendar.Days>
@@ -383,6 +386,55 @@ describe.runIf(hasTemporal)("Calendar, ranges", () => {
       expect(preview().at(-1)).toBe("01-18");
     });
 
+    it.each([
+      ["min", { min: "2027-01-15" }, "2027-01-20", "2027-01-22"],
+      ["max", { max: "2027-01-10" }, "2027-01-05", "2027-01-07"],
+    ])(
+      "`%s` moves past the first pick: it is dropped, and the next one starts anew",
+      async (_name, limit, first, second) => {
+        const save = action();
+        const view = render(<Cal valueChangeAction={save} />);
+        await click("2027-01-12");
+        view.rerender(<Cal valueChangeAction={save} {...limit} />);
+        expect(selected()).toEqual([]);
+        await click(first);
+        expect(selected()).toEqual([first.slice(5)]);
+        await click(second);
+        expect(calls(save)).toEqual([`${first}/${second}`]);
+      },
+    );
+
+    it.each([
+      ["a `render` element that is disabled", { render: <button disabled /> }],
+      ["`aria-disabled` alone", { "aria-disabled": true }],
+    ])("disabled by %s: as by `disabled`", async (_name, props) => {
+      const save = action();
+      const silent = vi.spyOn(console, "error").mockImplementation(() => {});
+      render(<Cal special={{ "2027-01-15": props }} valueChangeAction={save} />);
+      expect(day("2027-01-15")).toHaveAttribute("data-disabled");
+      await click("2027-01-12");
+      expect(day("2027-01-16")).toHaveAttribute("aria-disabled", "true");
+      await click("2027-01-15");
+      await click("2027-01-16");
+      expect(save).not.toHaveBeenCalled();
+      await click("2027-01-14");
+      expect(calls(save)).toEqual(["2027-01-12/2027-01-14"]);
+      silent.mockRestore();
+    });
+
+    it("a month that loads again between the picks: its new disabled day ends the range", async () => {
+      const save = action();
+      const view = render(<Cal valueChangeAction={save} />);
+      await click("2027-01-12");
+      view.rerender(<Cal busyMonths={["2027-01"]} valueChangeAction={save} />);
+      await click("2027-01-20");
+      expect(save).not.toHaveBeenCalled();
+      view.rerender(<Cal off={["2027-01-15"]} valueChangeAction={save} />);
+      await move(day("2027-01-20"));
+      expect(preview()).toEqual(["01-12", "01-13", "01-14"]);
+      expect(day("2027-01-20")).toHaveAttribute("aria-disabled", "true");
+    });
+
     it("the Root becomes disabled or readOnly: the first pick is dropped", async () => {
       const view = render(<Cal defaultValue={SAVED} />);
       await click("2027-01-20");
@@ -390,6 +442,80 @@ describe.runIf(hasTemporal)("Calendar, ranges", () => {
       expect(selected()).toEqual(["01-10", "01-11", "01-12"]);
       view.rerender(<Cal defaultValue={SAVED} />);
       expect(selected()).toEqual(["01-10", "01-11", "01-12"]);
+    });
+  });
+
+  describe("what a screen reader is told", () => {
+    const START = "Start: Tuesday, January 12, 2027. Choose the end date.";
+    /** jsdom has no `ariaNotify`. */
+    function listen() {
+      const said: string[] = [];
+      Object.assign(grid(), { ariaNotify: (text: string) => said.push(text) });
+      return () => said.splice(0);
+    }
+
+    it("after each pick, in words; nothing at a move, nor at Escape", async () => {
+      render(<Cal defaultValue={SAVED} />);
+      const said = listen();
+      await click("2027-01-12");
+      expect(said()).toEqual([START]);
+      await key("ArrowRight");
+      await move(day("2027-01-20"));
+      await key("PageDown");
+      await key("PageUp");
+      expect(said()).toEqual([]);
+      await click("2027-01-14");
+      const [range, ...more] = said();
+      expect(range!.replace(/\s+/g, " ")).toBe("Tuesday, January 12 – Thursday, January 14, 2027");
+      expect(more).toEqual([]);
+      await click("2027-01-12");
+      said();
+      await key("Escape");
+      expect(said()).toEqual([]);
+    });
+
+    it("the saved range picked again, and a range of one day", async () => {
+      render(<Cal defaultValue={SAVED} />);
+      const said = listen();
+      await click("2027-01-10");
+      await click("2027-01-12");
+      expect(said()).toHaveLength(2);
+      await click("2027-01-12");
+      await click("2027-01-12");
+      expect(said()).toEqual([START, "Tuesday, January 12, 2027"]);
+    });
+
+    it("the start again when the focus comes back by key, not by a press", async () => {
+      render(<Cal />);
+      const said = listen();
+      await act(async () => grid().focus());
+      expect(said()).toEqual([]);
+      await click("2027-01-12");
+      said();
+      await act(async () => screen.getByTestId("next").focus());
+      await act(async () => grid().focus());
+      expect(said()).toEqual([START]);
+      await act(async () => screen.getByTestId("next").focus());
+      await act(async () => {
+        fireEvent.mouseDown(day("2027-01-14"));
+        day("2027-01-14").focus();
+      });
+      expect(said()).toEqual([]);
+    });
+
+    it("`announce`: other words, or none", async () => {
+      const announce = vi.fn<NonNullable<CalendarRootRangeProps["announce"]>>(
+        ({ start, end }, state) => (end === null ? `${start} ${state.anchor}` : null),
+      );
+      render(<Cal announce={announce} />);
+      const said = listen();
+      await click("2027-01-14");
+      await click("2027-01-12");
+      expect(said()).toEqual(["2027-01-14 2027-01-14"]);
+      const [range, state] = announce.mock.calls[1]!;
+      expect(`${range.start}/${range.end}`).toBe("2027-01-12/2027-01-14");
+      expect([text(state.value), state.anchor]).toEqual(["2027-01-12/2027-01-14", null]);
+      expect(root()).not.toHaveAttribute("announce");
     });
   });
 
@@ -436,6 +562,17 @@ describe.runIf(hasTemporal)("Calendar, ranges", () => {
       expect(heading()).toBe("January 2027");
       view.rerender(<Cal value={{ start: "2027-03-30", end: "2027-05-02" }} />);
       expect(heading()).toBe("March 2027");
+    });
+
+    it("between the two picks, a value from outside moves no month, then nor after Escape", async () => {
+      const view = render(<Cal value={null} />);
+      await click("2027-01-12");
+      view.rerender(<Cal value={{ start: "2027-06-01", end: "2027-06-03" }} />);
+      expect(heading()).toBe("January 2027");
+      await key("Escape");
+      expect(heading()).toBe("January 2027");
+      view.rerender(<Cal value={{ start: "2027-07-01", end: "2027-07-03" }} />);
+      expect(heading()).toBe("July 2027");
     });
 
     it("focus enters at the start of the range", () => {

@@ -57,6 +57,8 @@ export interface CalendarContextValue {
   readonly knowDay: (date: string, disabled: boolean) => void;
   /** The user moved to a day, or (`null`) the pointer left the days. */
   readonly moveOver: (date: string | null) => void;
+  /** The focus came into the Grid from elsewhere, by key. */
+  readonly enterGrid: () => void;
   readonly registerHeading: () => () => void;
   readonly registerBusy: () => () => void;
   /** `Previous` / `Next`: one month back or on. */

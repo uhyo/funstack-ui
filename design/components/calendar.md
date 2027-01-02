@@ -309,7 +309,7 @@ interface DateRangeLike { readonly start: DateLike; readonly end: DateLike }
 - **Escape drops the anchor**, and the saved range shows again. Focus may leave the Grid
   between the two picks (to press `Next`); the anchor stays, and Escape drops it from anywhere in the Root. That Escape is consumed, so
   that a popup around the calendar stays open. A form reset drops the anchor too, and so does a Root that becomes `disabled` or
-  `readOnly`, and an anchor whose day becomes disabled. The end of an older save, and a value from outside, do not.
+  `readOnly`, and an anchor whose day becomes disabled or goes outside `min` / `max`. The end of an older save, and a value from outside, do not.
 - **Shift+click, Shift+Enter, Shift+Space** pick the end from the start there is (the anchor,
   else the saved start) in one step. Without either it is a first pick. From a saved start that is disabled, or over a disabled
   day, nothing happens. There are no Shift+arrow ranges: Shift+PageUp is the year. A press with Shift selects no text.
@@ -322,16 +322,22 @@ interface DateRangeLike { readonly start: DateLike; readonly end: DateLike }
   `data-selected` on every day of the range; `data-range-start` and `data-range-end` on its
   ends. Pending as section 4, on the days whose selection differs.
 - **The month** follows a value that changes (section 2) to the range's first month, unless a month of the range shows: the user who has
-  picked an end in March stays there. Focus enters at the anchor, else at the start.
+  picked an end in March stays there. Between the two picks it does not follow at all, nor afterwards to a value that came then. Focus enters at the anchor, else at the start.
 - **Two ends in the wrong order** in a prop are swapped, with a development warning.
 - **Inside**, a range is one string (`"2027-01-10/2027-01-14"`, 18.2 rule 4).
-- **In a form**: `startName` and `endName`, two hidden inputs. Between the two picks they have the saved range. Open: whether a submission should be refused then, as
-  a DateField's with an unsaved text is.
+- **In a form**: `startName` and `endName`, two hidden inputs. Between the two picks they have the saved range: the anchor is neither a text nor a
+  value but a gesture that has begun, as a Slider's drag, and the Calendar has no control that the browser could report on. (A DatePicker shows
+  the half range as text, and refuses: `date-picker.md` 5.)
+- **What a screen reader is told**, by `ariaNotify` on the Grid. After the first pick `"Start: Sunday, January 10, 2027. Choose the end date."`, and the
+  same again when the focus comes back into the Grid while an end is to come (not by a press, whose click speaks for itself). After the second pick the range, by
+  `Intl`'s `formatRange`, also when it is the saved one. Nothing at a move in the preview, nor at Escape. `announce({ start, end }, state)` on the
+  Root replaces both texts: `end` is `null` after the first pick, and a returned `null` is silence.
 - Two months side by side are `Calendar.Grid offset={1}` (section 12).
 
 ## 7. `min`, `max`, `disabled`, today
 
 - **`min` / `max`**: the days outside are disabled, as a `Day` with `disabled`.
+- **A day with `aria-disabled` alone** is a disabled day in every respect, as one with `disabled`, also for a range (section 6).
 - **A disabled day**: `aria-disabled="true"`, `data-disabled`, focusable, never picked. A chosen
   day that is disabled stays chosen.
 - **`disabled` on the Root**: `aria-disabled` on the Grid, `data-disabled` on every part; the

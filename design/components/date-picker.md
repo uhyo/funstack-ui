@@ -162,6 +162,8 @@ text, which the user replaced by the pick.
   focus would go to a focusable element around the picker (a Dialog, a Popover, a `Tabs.Panel`, `<main tabindex="-1">`) and close the
   popup. At the click the focus goes back to the day, unless the user has selected text in the popup: a move of focus, or a prevented
   `mousedown`, would drop the selection.
+  While the focus is on the popup, an arrow key gives it to the day too: no click comes after a release outside, or a press on a
+  natively disabled button.
 - **Where Tab goes**: the Root is the `source` of the popup, so the browser puts the popup right after the Root's start. Tab
   leads to the Input, Shift+Tab to what is before the Root.
 
@@ -220,8 +222,9 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
 - **A close without the second pick keeps that start**: a light dismiss, and the focus leaving
   the popup (section 3), for example a click into the end input to type the end there. **Only
   Escape takes it back**, in the popup as in an input: the anchor is dropped and the inputs show
-  the saved range again.
-- **Focus** after the second pick and after Escape goes where the single picker sends it
+  the saved range again. One Escape, one layer (conventions 15): that Escape leaves the popup open, and the next one
+  closes it.
+- **Focus** after the second pick and after the Escape that closes goes where the single picker sends it
   (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
   the calendar opens with.

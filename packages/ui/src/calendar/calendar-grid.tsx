@@ -87,18 +87,18 @@ export function CalendarGrid({ className, style, children, render, ...rest }: Ca
     { resolveIds: true },
   );
   const { attach } = focus;
-  const { isRange, moveOver } = ctx;
+  const { isRange, moveOver, enterGrid } = ctx;
   const ref = useCallback(
     (element: HTMLElement) => {
       checkName?.(element);
       const detach = attach(element);
-      const stop = isRange ? listenOver(element, focus, moveOver) : undefined;
+      const stop = isRange ? listenOver(element, focus, moveOver, enterGrid) : undefined;
       return () => {
         detach();
         stop?.();
       };
     },
-    [attach, checkName, focus, isRange, moveOver],
+    [attach, checkName, focus, isRange, moveOver, enterGrid],
   );
   const state: CalendarGridState = { busy, pending, disabled, readOnly };
   return useRender<ComponentPropsWithRef<"table">, CalendarGridState>({

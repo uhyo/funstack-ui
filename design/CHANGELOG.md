@@ -29119,3 +29119,16 @@ user sees with half a range.
 - **Rows to write**: one date alone, the focus moving between the two inputs and then out; a submission with half a range; the
   first pick, then a light dismiss, a click into the end input, Escape; an end typed before the start, and a start typed after
   the end; the focus after the second pick for a popup opened from the start input, the end input and the Trigger.
+
+## 2027-01-02: Calendar ranges, the review (#356)
+
+Changed: `components/calendar.md` 6, 7; `components/date-picker.md` 3, 5; `conventions.md` 11; `dates.md` 18.5. Found by rev-329d-2, decided by arch-329
+and the lead.
+
+- **Two faults**: a day disabled through its `render` element made an endless update after a first pick before it (its own state was worked out from the Root's
+  bits, which depend on it); a `min` or `max` that moved past the first pick left it there, and every later pick did nothing.
+- **Announcements** after both picks, and the first again when the focus comes back. React Aria's description at every move was not taken.
+- **`aria-disabled` alone** limits a range as `disabled` does. **A value from outside** moves no month between the picks.
+- **The form posts the saved range** between the picks (was open).
+- **DatePicker**: Escape takes two steps in a range; the first text closed the popup at once. An arrow key gives the focus from the popup to the day.
+- **Not verified with a screen reader.**

@@ -43,7 +43,13 @@ import {
   requireTemporal,
 } from "../internal/date/calendar-date.js";
 import type { DateLike, DateRange, DateRangeLike, MonthLike } from "../internal/date/date-like.js";
-import { resolvedLocale, weekInfoOf } from "../internal/date/format-date.js";
+import { announce as speak } from "../internal/announce.js";
+import {
+  formatDate,
+  formatDateRange,
+  resolvedLocale,
+  weekInfoOf,
+} from "../internal/date/format-date.js";
 import { useToday } from "../internal/date/use-today.js";
 import { adviseOnce } from "../internal/dev-warn.js";
 import { isPlainKey } from "../internal/arrow-keys.js";
@@ -260,6 +266,16 @@ export interface CalendarRootRangeProps extends CalendarRootCommonProps {
    * Server Function receives strings: wrap it.
    */
   valueChangeAction?: ChangeAction<DateRange | null, CalendarRangeValueChangeDetails>;
+  /**
+   * What a screen reader says after each of the two picks, and after the first one again when the focus comes
+   * back to the days. `end` is `null` while it is to come. Return `null` for silence.
+   *
+   * @defaultValue `"Start: Sunday, January 10, 2027. Choose the end date."`, then the range as `Intl` writes it
+   */
+  announce?: (
+    range: { readonly start: Temporal.PlainDate; readonly end: Temporal.PlainDate | null },
+    state: CalendarRootRangeState,
+  ) => string | null;
   /** Form participation: a hidden input with the ISO string of the first day; nothing posted without a range. */
   startName?: string;
   /** Form participation: a hidden input with the ISO string of the last day. */
@@ -290,6 +306,7 @@ type InternalProps = CalendarRootCommonProps & {
   name?: string;
   startName?: string;
   endName?: string;
+  announce?: CalendarRootRangeProps["announce"];
   className?: StateValue<string | undefined, never>;
   style?: StateValue<CSSProperties | undefined, never>;
   children?: StateValue<ReactNode, never>;
@@ -387,6 +404,7 @@ export function useCalendarRoot(
     name,
     startName,
     endName,
+    announce,
     form,
     className,
     style,
@@ -459,7 +477,8 @@ export function useCalendarRoot(
 
   const editable = !disabled && !readOnly;
   const [choosing, setChoosing] = useState<Choosing | null>(null);
-  if (choosing !== null && !editable) setChoosing(null);
+  // Its day is not one to begin from any more.
+  if (choosing !== null && (!editable || isOutside(choosing.anchor, min, max))) setChoosing(null);
   /** The disabled days that were ever shown. Another month may hide them again. */
   const [disabledDays] = useState(() => new Set<string>());
   const limitsOf = (from: string) => limitsAround(from, disabledDays);
@@ -585,7 +604,8 @@ export function useCalendarRoot(
     if (pending) {
       if (month !== monthBefore.current) userMoved.current = true;
     } else {
-      const stay = userMoved.current || followed.current === committed;
+      // Between the two picks the month is where the user is choosing.
+      const stay = userMoved.current || choosing !== null || followed.current === committed;
       userMoved.current = false;
       followed.current = committed;
       if (!stay && committed !== null && !showsPartOf(committed)) {
@@ -598,11 +618,42 @@ export function useCalendarRoot(
 
   // --- Picks and keys (calendar.md 4, 5) -----------------------------------------------------
 
+  /** What a pick did: nothing on the days tells it (calendar.md 6). */
+  const say = (start: string, end: string | null): void => {
+    const grid = focus.container();
+    if (grid === null) return;
+    const full = { dateStyle: "full" } as const;
+    if (announce === undefined) {
+      const message =
+        end === null
+          ? `Start: ${formatDate(start, locale, full)}. Choose the end date.`
+          : formatDateRange(start, end, locale, full);
+      speak(grid, message);
+      return;
+    }
+    const message = announce(
+      { start: objects.date(start), end: end === null ? null : objects.date(end) },
+      {
+        value: (end === null
+          ? objectOf(optimistic)
+          : objects.range(`${start}/${end}`)) as DateRange | null,
+        anchor: end === null ? objects.date(start) : null,
+        pending,
+        disabled,
+        readOnly,
+      },
+    );
+    if (message !== null) speak(grid, message);
+  };
+  const enterGrid = (): void => {
+    if (choosing !== null) say(choosing.anchor, null);
+  };
   const pickInRange = (date: string, event: Event): void => {
     const withShift = (event as MouseEvent | KeyboardEvent).shiftKey;
     const from = choosing?.anchor ?? (withShift ? chosen : null);
     if (from === null) {
       setChoosing({ anchor: date, over: date, ...limitsOf(date) });
+      say(date, null);
       return;
     }
     // From the saved start no limit has shown yet: a range over a disabled day is refused here.
@@ -611,6 +662,7 @@ export function useCalendarRoot(
     setChoosing(null);
     const next = joinRange(from, date);
     if (next !== optimistic) value.dispatch(next, detailsOf(event, "activate"));
+    say(...endsOf(next));
   };
   const pick = (date: string, event: Event): void => {
     if (!editable) return;
@@ -786,7 +838,7 @@ export function useCalendarRoot(
     hasHeading,
   });
 
-  const latestHandlers = useLatest({ stepMonth, pick, keyDown, moveOver }); // The days tell in their layout effects, before the Root's own: what they call reads no render.
+  const latestHandlers = useLatest({ stepMonth, pick, keyDown, moveOver, enterGrid }); // The days tell in their layout effects, before the Root's own: what they call reads no render.
   const [know] = useState(() => knowDay);
   const context = useMemo<CalendarContextValue>(
     () => ({
@@ -800,6 +852,7 @@ export function useCalendarRoot(
       registerBusy,
       knowDay: know,
       moveOver: (date) => latestHandlers.current.moveOver(date),
+      enterGrid: () => latestHandlers.current.enterGrid(),
       stepMonth: (step, event) => latestHandlers.current.stepMonth(step, event),
       pick: (date, event) => latestHandlers.current.pick(date, event),
       keyDown: (event) => latestHandlers.current.keyDown(event),

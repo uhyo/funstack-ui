@@ -151,11 +151,11 @@ export function CalendarDay({
   const rangeStart = (bits & RANGE_START) !== 0;
   const rangeEnd = (bits & RANGE_END) !== 0;
   const rangePreview = (bits & RANGE_PREVIEW) !== 0;
-  const avail = availability(rest, render, {
-    disabled: disabledProp || (bits & FROM_ROOT) !== 0,
-  });
-  const { disabled } = avail;
-  const unavailable = avail.unavailable || busy;
+  // Its own, also by `aria-disabled` alone: one notion for the picks and for the ranges, without the Root's
+  // bits, which depend on it (a disabled day is what makes days unreachable).
+  const ownDisabled = availability(rest, render, { disabled: disabledProp }).unavailable;
+  const disabled = ownDisabled || (bits & FROM_ROOT) !== 0;
+  const unavailable = disabled || busy;
 
   const elementRef = useRef<HTMLElement | null>(null);
   const ref = useCallback((element: HTMLElement) => {
@@ -178,7 +178,6 @@ export function CalendarDay({
     if (entryRef.current !== null) entryRef.current.unavailable = unavailable;
   });
   const { knowDay } = ctx;
-  const ownDisabled = disabledProp || (disabled && (bits & FROM_ROOT) === 0);
   useLayoutEffect(() => {
     if (!busy) knowDay(date, ownDisabled);
   }, [knowDay, date, busy, ownDisabled]);
