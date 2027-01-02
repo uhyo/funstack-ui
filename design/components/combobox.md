@@ -1628,7 +1628,9 @@ where a single Combobox shows its value, so while the user types it is one of fo
 - **With no selection, only the empty text is the selection's.** A controlled parent can set `value` to `null` and leave the
   label in an uncontrolled text; that text is then free text or a search, as if it had been typed.
 - **Without a `name`** nothing is posted, so a search refuses nothing, unless the Input is `required` or the Combobox is in
-  a Field: then somebody asks for its value.
+  a Field: then somebody asks for its value. **The limit**: an app that gives no `name` and saves its own `value` state at
+  `onSubmit` is not protected from a search; the library cannot tell it from a filter inside a form. A `name`, a Field or
+  `required` turns the refusal on.
 - **With `noValidate` or `formnovalidate`** the browser checks nothing, so a submission during a search posts the selection
   that is not on screen. The app has asked for it; the page says so.
 - **A script's `checkValidity()` is no refused submission** (`field-form.md` 2.5): no error shows for it.
