@@ -220,6 +220,15 @@ const clientFiles = [
   "tag-group/tag-group-list.mjs",
   "tag-group/tag-group-tag.mjs",
   "tag-group/tag-group-empty.mjs",
+  // Every FileUpload part, its context and the list with its uploads (file-upload.md).
+  "file-upload/file-upload-context.mjs",
+  "file-upload/file-upload-root.mjs",
+  "file-upload/file-upload-trigger.mjs",
+  "file-upload/file-upload-drop-zone.mjs",
+  "file-upload/file-upload-list.mjs",
+  "file-upload/file-upload-item.mjs",
+  "file-upload/file-upload-image.mjs",
+  "file-upload/use-file-list.mjs",
   // Every Tree part and its context (design/components/tree.md).
   "tree/tree-context.mjs",
   "tree/tree-root.mjs",
@@ -382,6 +391,11 @@ const directiveFreeFiles = [
   "internal/collection/range-selection.mjs",
   "tag-group/index.mjs",
   "tree/index.mjs",
+  // FileUpload's limits and strings, the files of a drop, and the page-wide drag listeners.
+  "file-upload/index.mjs",
+  "file-upload/file-rules.mjs",
+  "file-upload/dropped-files.mjs",
+  "file-upload/page-drag.mjs",
   // The Tree key handler and the tree navigation functions (design/collection.md 17.3 rule 5).
   "tree/tree-keyboard.mjs",
   "internal/collection/tree-navigation.mjs",

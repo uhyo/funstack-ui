@@ -54,6 +54,11 @@ export interface KeepDraftRecord {
   message: string | undefined;
   /** A throw or a rejection is an ordinary failure: only a `keepDraft()` call keeps the text. */
   readonly onlyAsked?: boolean;
+  /**
+   * The promise is awaited outside every transition and holds nothing, so it is not "something
+   * pending" (conventions 2.3.1): an upload (file-upload.md 6).
+   */
+  readonly uncounted?: boolean;
 }
 
 /**
@@ -165,7 +170,7 @@ export function callAction<D extends ActionDetails>(
   }
   // First: it can throw (a promise with a throwing `constructor`), and nothing would release a count.
   const promise = Promise.resolve(result);
-  const release = counted.has(result) ? () => {} : countPending();
+  const release = counted.has(result) || keepDraft?.uncounted === true ? () => {} : countPending();
   return promise.then(
     () => {
       release();

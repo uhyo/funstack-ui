@@ -24,6 +24,8 @@ interface RejectSlot {
   keepDraft: ((message?: string) => void) | undefined;
 }
 
+const NO_CONTROLS: object = Object.freeze({});
+
 /** The slot of every details object `createActionDetails` built. */
 const slots = new WeakMap<object, RejectSlot>();
 
@@ -45,6 +47,9 @@ function isVirtual(key: string | symbol): key is VirtualKey {
  * `false` there. `keepDraft` (conventions 2.4.2) is the third, served only once `attachReject`
  * was given one (the commit action of TextField, NumberField and DateField).
  *
+ * `controls`: more virtual properties, of one action only (FileUpload's `signal` and
+ * `reportProgress`, file-upload.md 2).
+ *
  * Writing `event`, `reject` or `keepDraft` (`details.event = x`, `Object.defineProperty(details, "event",
  * ...)`) is rejected so that an own, enumerable one can never appear: in development it throws a
  * `TypeError`; in production an assignment is ignored and a `defineProperty` is declined (which
@@ -56,6 +61,7 @@ function isVirtual(key: string | symbol): key is VirtualKey {
 export function createActionDetails<T extends object>(
   event: Event | undefined,
   fields: T,
+  controls: object = NO_CONTROLS,
 ): T & ActionDetails {
   const slot: RejectSlot = { reject: undefined, keepDraft: undefined };
   const details = new Proxy(fields, {
@@ -66,11 +72,14 @@ export function createActionDetails<T extends object>(
           ? slot.reject
           : key === "keepDraft"
             ? slot.keepDraft
-            : Reflect.get(target, key, receiver),
+            : Object.hasOwn(controls, key)
+              ? Reflect.get(controls, key)
+              : Reflect.get(target, key, receiver),
     has: (target, key) =>
       key === "event" ||
       (key === "reject" && slot.reject !== undefined) ||
       (key === "keepDraft" && slot.keepDraft !== undefined) ||
+      Object.hasOwn(controls, key) ||
       Reflect.has(target, key),
     set: (target, key, value, receiver) => {
       if (isVirtual(key)) {

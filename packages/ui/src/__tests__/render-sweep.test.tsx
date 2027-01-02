@@ -9,7 +9,7 @@
 // every part that can be unavailable, in each element form, context and disabled source, clicked
 // while unavailable. `UNAVAILABLE_PARTS` is typed the same way (`DisabledPart`).
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +27,7 @@ import { Combobox } from "../combobox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
 import { Field } from "../field/index.js";
+import { FileUpload } from "../file-upload/index.js";
 import { Form } from "../form/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Menu } from "../menu/index.js";
@@ -55,6 +56,7 @@ import { Toggle } from "../toggle/index.js";
 import { ToggleGroup } from "../toggle-group/index.js";
 import { Toolbar } from "../toolbar/index.js";
 import { Tooltip } from "../tooltip/index.js";
+import { pick, stubObjectUrls } from "./file-upload-helpers.js";
 import { flushTasks, setupUser } from "./helpers.js";
 import { watchShow } from "./overlay-helpers.js";
 import { hasTemporal } from "./temporal.js";
@@ -182,6 +184,13 @@ const RENDER_PARTS: Record<RenderPart, true> = {
   "TagGroup.Tag": true,
   "TagGroup.Remove": true,
   "TagGroup.Empty": true,
+  "FileUpload.Trigger": true,
+  "FileUpload.DropZone": true,
+  "FileUpload.List": true,
+  "FileUpload.Item": true,
+  "FileUpload.Image": true,
+  "FileUpload.Retry": true,
+  "FileUpload.Remove": true,
   "Tree.Label": true,
   "Tree.List": true,
   "Tree.Item": true,
@@ -281,6 +290,12 @@ interface SweepTree {
   readonly ui: (r: R) => ReactNode;
   /** Runs after the mount (adds a toast). */
   readonly setup?: () => Promise<void>;
+}
+
+/** Gives the page's file input a picture: the parts of an item are there only then. */
+async function pickPicture(): Promise<void> {
+  stubObjectUrls();
+  await pick([new File(["x"], "a.png", { type: "image/png" })]);
 }
 
 let manager: ToastManager = createToastManager();
@@ -747,6 +762,28 @@ const TREES: readonly SweepTree[] = [
     ),
   },
   {
+    name: "FileUpload",
+    ui: (r) => (
+      <FileUpload.Root uploadAction={(_file, details) => details.keepDraft()}>
+        <FileUpload.DropZone render={r("FileUpload.DropZone", "div")}>
+          <FileUpload.Trigger render={r("FileUpload.Trigger", "label")}>Choose</FileUpload.Trigger>
+        </FileUpload.DropZone>
+        <FileUpload.List render={r("FileUpload.List", "ul")}>
+          {({ items }) =>
+            items.map((item) => (
+              <FileUpload.Item key={item.id} item={item} render={r("FileUpload.Item", "li")}>
+                <FileUpload.Image render={r("FileUpload.Image", "img")} />
+                <FileUpload.Retry render={r("FileUpload.Retry", "button")}>Again</FileUpload.Retry>
+                <FileUpload.Remove render={r("FileUpload.Remove", "button")}>x</FileUpload.Remove>
+              </FileUpload.Item>
+            ))
+          }
+        </FileUpload.List>
+      </FileUpload.Root>
+    ),
+    setup: pickPicture,
+  },
+  {
     name: "Tree (with items)",
     ui: (r) => (
       <Tree.Root defaultOpen={["src"]}>
@@ -1078,6 +1115,34 @@ const addToast = async (args: UnavailableArgs) => {
     await Promise.resolve();
   });
 };
+
+/** A file's Remove or Retry. The Root is disabled once the file is there: before, it takes none. */
+function FileButton({ part: Part, a }: { part: typeof FileUpload.Remove; a: UnavailableArgs }) {
+  const [added, setAdded] = useState(false);
+  const fails = Part === FileUpload.Retry;
+  return (
+    <FileUpload.Root
+      disabled={a.owner && added}
+      uploadAction={(_file, details) => {
+        if (added) return a.action();
+        setAdded(true);
+        if (fails) details.keepDraft();
+      }}
+      removeAction={a.action}
+    >
+      <FileUpload.Trigger>Choose</FileUpload.Trigger>
+      <FileUpload.List>
+        {({ items }) =>
+          items.map((item) => (
+            <FileUpload.Item key={item.id} item={item}>
+              <Part aria-label="Act" disabled={a.disabled} render={a.render} {...a.pass} />
+            </FileUpload.Item>
+          ))
+        }
+      </FileUpload.List>
+    </FileUpload.Root>
+  );
+}
 
 const dialogTrigger = (mode: "library" | "js-free") => (a: UnavailableArgs) => (
   <Dialog.Root {...(mode === "library" && { openChangeAction: a.action })}>
@@ -1567,6 +1632,18 @@ const UNAVAILABLE_ROWS: readonly UnavailableRow[] = [
     ),
   },
   {
+    part: "FileUpload.Remove",
+    sources: ALL,
+    ui: (a) => <FileButton part={FileUpload.Remove} a={a} />,
+    setup: pickPicture,
+  },
+  {
+    part: "FileUpload.Retry",
+    sources: ALL,
+    ui: (a) => <FileButton part={FileUpload.Retry} a={a} />,
+    setup: pickPicture,
+  },
+  {
     part: "Combobox.ChipRemove",
     sources: ["owner", "element"],
     ui: (a) => (
@@ -1800,6 +1877,9 @@ const UNAVAILABLE_PARTS: Record<DisabledPart, "row" | { readonly exempt: string 
     exempt: "owner: the TagGroup.Remove row in a disabled Tag; the <li> acts on no click",
   },
   "TagGroup.Remove": "row",
+  "FileUpload.Root": { exempt: "owner: the Remove and Retry rows; the Trigger has a native input" },
+  "FileUpload.Remove": "row",
+  "FileUpload.Retry": "row",
   "Tree.Root": { exempt: "owner: the Tree.Row rows (Root disabled)" },
   "Grid.Root": { exempt: "owner: the Grid.SortTrigger rows (Root disabled)" },
   "Grid.SortTrigger": "row",

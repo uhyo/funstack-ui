@@ -335,6 +335,33 @@ export type {
   ListboxStatusState,
 } from "./listbox/index.js";
 
+export { FileUpload } from "./file-upload/index.js";
+export type {
+  FileUploadItem,
+  FileUploadRemoveDetails,
+  FileUploadRootProps,
+  FileUploadRootState,
+  FileUploadStatus,
+  FileUploadUploadControls,
+  FileUploadUploadDetails,
+  FileUploadAnnouncement,
+  FileUploadRefusal,
+  FileUploadRefusalReason,
+  FileUploadTriggerProps,
+  FileUploadTriggerState,
+  FileUploadDropZoneProps,
+  FileUploadDropZoneState,
+  FileUploadListProps,
+  FileUploadListState,
+  FileUploadItemProps,
+  FileUploadItemState,
+  FileUploadRemoveProps,
+  FileUploadRemoveState,
+  FileUploadRetryProps,
+  FileUploadRetryState,
+  FileUploadImageProps,
+  FileUploadImageState,
+} from "./file-upload/index.js";
 export { TagGroup } from "./tag-group/index.js";
 export type {
   TagGroupRootProps,
