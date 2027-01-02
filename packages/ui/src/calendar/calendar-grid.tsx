@@ -11,6 +11,7 @@ import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import { useCalendarContext, useCalendarState } from "./calendar-context.js";
 import { CalendarMonth } from "./calendar-month.js";
+import { listenOver } from "./calendar-range.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -66,7 +67,7 @@ export interface CalendarGridProps extends Omit<
  * be picked.
  *
  * Owned keys (conventions 1.2): `role`, `tabIndex`, `aria-labelledby` (token-merged, while a
- * Heading is mounted), `aria-busy`, `aria-disabled`, `aria-readonly`, `onKeyDown`, `data-pending`,
+ * Heading is mounted), `aria-multiselectable` (ranges), `aria-busy`, `aria-disabled`, `aria-readonly`, `onKeyDown`, `data-pending`,
  * `data-disabled`, `data-readonly`.
  *
  * @see https://ui.funstack.work/components/calendar
@@ -86,12 +87,18 @@ export function CalendarGrid({ className, style, children, render, ...rest }: Ca
     { resolveIds: true },
   );
   const { attach } = focus;
+  const { isRange, moveOver, enterGrid } = ctx;
   const ref = useCallback(
     (element: HTMLElement) => {
       checkName?.(element);
-      return attach(element);
+      const detach = attach(element);
+      const stop = isRange ? listenOver(element, focus, moveOver, enterGrid) : undefined;
+      return () => {
+        detach();
+        stop?.();
+      };
     },
-    [attach, checkName],
+    [attach, checkName, focus, isRange, moveOver, enterGrid],
   );
   const state: CalendarGridState = { busy, pending, disabled, readOnly };
   return useRender<ComponentPropsWithRef<"table">, CalendarGridState>({
@@ -107,6 +114,7 @@ export function CalendarGrid({ className, style, children, render, ...rest }: Ca
       // A constant: the library writes `-1` through the DOM while a day has focus (17.4).
       tabIndex: 0,
       ...(hasHeading && { "aria-labelledby": headingId }),
+      "aria-multiselectable": isRange ? true : undefined,
       "aria-busy": busy ? true : undefined,
       "aria-disabled": disabled ? true : undefined,
       "aria-readonly": readOnly ? true : undefined,

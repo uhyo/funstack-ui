@@ -1,5 +1,6 @@
 "use client";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode, ViewTransitionClass } from "react";
+import { isPlainKey } from "../internal/arrow-keys.js";
 import { onFocusLeftDocument } from "../internal/focus-leave.js";
 import { mergeTokenLists } from "../internal/merge-props.js";
 import type { AnchorAlign, AnchorSide } from "../internal/overlay/anchor-position.js";
@@ -107,8 +108,19 @@ function listenPlainPress(popup: HTMLElement): () => void {
       return;
     popup.querySelector<HTMLElement>(GRID)?.focus({ preventScroll: true });
   };
+  // The focus can stay on the popup: text is selected, or no click came (a release outside, a press on a
+  // natively disabled button). The arrow keys are then the days' again.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.target !== popup || !event.key.startsWith("Arrow") || !isPlainKey(event)) return;
+    event.preventDefault();
+    popup.querySelector<HTMLElement>(GRID)?.focus({ preventScroll: true });
+  };
   popup.addEventListener("click", onClick);
-  return () => popup.removeEventListener("click", onClick);
+  popup.addEventListener("keydown", onKeyDown);
+  return () => {
+    popup.removeEventListener("click", onClick);
+    popup.removeEventListener("keydown", onKeyDown);
+  };
 }
 
 /**

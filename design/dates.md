@@ -124,7 +124,8 @@ into text.
    (research 3.3). A month heading formats the first day of the month.
 3. **Not `Date.UTC(year, …)`**: it reads the years 0 to 99 as 19xx.
 4. **No `formatRange`**: Node and the browsers differ in the spaces around the dash. The text
-   of a range is two formatted days and a separator of the library's own.
+   of a range is two formatted days and a separator of the library's own. Except in an announcement, which
+   no server renders (`components/calendar.md` 6).
 5. **Locale** is a prop of the Root (14.2): `Calendar.Root`, `DateField.Root`,
    `DatePicker.Root`. The default is the runtime's locale, and a server-rendered page passes
    it.

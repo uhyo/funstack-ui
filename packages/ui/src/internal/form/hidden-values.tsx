@@ -9,7 +9,7 @@ export interface HiddenValuesProps {
   /** The optimistic selection, in value order. */
   readonly values: readonly string[];
   /** Attached to the first input: the form-associated element of the reset listener and a Field. */
-  readonly inputRef: Ref<HTMLInputElement>;
+  readonly inputRef: Ref<HTMLInputElement> | undefined;
   /**
    * The owner is disabled (its own prop or the Field's): every input, the unnamed one included,
    * is `disabled` and posts nothing (conventions 3.6). A disabled input is still form-associated,

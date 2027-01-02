@@ -4782,7 +4782,9 @@ result-count announcement through `ariaNotify`). Rules:
   state)` (function of state), with `format` / `locale` as the serialisable path.
 - Calendar adds two **static** strings, `"Previous month"` and `"Next month"` (the default
   `aria-label`s of `Calendar.Previous` and `Calendar.Next`), overridden through `aria-label` /
-  `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5).
+  `aria-labelledby`. Every other text of a Calendar is `Intl`'s (`design/dates.md` 18.5), except one in
+  range mode: `"Start: Sunday, January 10, 2027. Choose the end date."`, announced after the first pick, overridden through
+  `announce({ start, end }, state)`, `null` for silence (`design/components/calendar.md` 6).
 - DatePicker adds one **static** string, `"Choose date"` (the default `aria-label` of
   `DatePicker.Trigger`), overridden through `aria-label` / `aria-labelledby`. DateField adds
   none: its format message is the browser's and its announcement is `Intl`'s

@@ -38,6 +38,19 @@ export function formatDate(
   return formatterFor(locale, options).format(instantOf(date));
 }
 
+/**
+ * A range as text, one day for two equal ones. Only for an announcement, which no server renders: Node and the
+ * browsers write different spaces around the dash (18.5 rule 4).
+ */
+export function formatDateRange(
+  start: string,
+  end: string,
+  locale: Locale,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return formatterFor(locale, options).formatRange(instantOf(start), instantOf(end));
+}
+
 /** The parts of `formatDate`'s text. */
 export function formatDateToParts(
   date: string,

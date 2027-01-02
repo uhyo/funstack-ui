@@ -8,5 +8,17 @@
  */
 export type DateLike = Temporal.PlainDate | string;
 
+/** A range of days, both ends included, as the library gives it out: `start` is not after `end`. */
+export interface DateRange {
+  readonly start: Temporal.PlainDate;
+  readonly end: Temporal.PlainDate;
+}
+
+/** A range of days, as every range prop takes it. Both ends are in it. */
+export interface DateRangeLike {
+  readonly start: DateLike;
+  readonly end: DateLike;
+}
+
 /** A month, as every month prop takes it: a `Temporal.PlainYearMonth` or its ISO string (`"2027-01"`). */
 export type MonthLike = Temporal.PlainYearMonth | string;

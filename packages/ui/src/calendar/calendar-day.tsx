@@ -13,21 +13,31 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { CalendarBusyContext, useCalendarContext, useCalendarState } from "./calendar-context.js";
 import type { CalendarSnapshot } from "./calendar-context.js";
 import type { CalendarDayEntry } from "./calendar-focus.js";
+import { endsOf, includes, previewOf } from "./calendar-range.js";
 
 /** State of `Calendar.Day`. */
 export interface CalendarDayState {
   /** The day. */
   readonly date: Temporal.PlainDate;
-  /** It is the chosen day, optimistic. */
+  /** It is the chosen day, or in the chosen range, optimistic. Between the two picks of a range: the first one. */
   readonly selected: boolean;
   /** The value action is in flight and this day is being chosen, or replaced. */
   readonly pending: boolean;
-  /** Its `disabled` prop, the Root's, or outside `min` and `max`. */
+  /**
+   * Its `disabled` prop, the Root's, or outside `min` and `max`. Between the two picks of a range, also a
+   * day that no range can reach, because a disabled day lies before it.
+   */
   readonly disabled: boolean;
   /** Its data is loading: shown and focusable, not picked. */
   readonly busy: boolean;
   /** It is today. */
   readonly today: boolean;
+  /** The first day of the range that shows. */
+  readonly rangeStart: boolean;
+  /** The last day of the range that shows. */
+  readonly rangeEnd: boolean;
+  /** Between the two picks of a range: it is in the range that the second pick would give. */
+  readonly rangePreview: boolean;
 }
 
 /**
@@ -79,13 +89,28 @@ const PENDING = 2;
 const ROOT_DISABLED = 4;
 const OUTSIDE = 8;
 const TODAY = 16;
+const RANGE_START = 32;
+const RANGE_END = 64;
+const RANGE_PREVIEW = 128;
+/** Beyond the disabled day next to the first pick. */
+const UNREACHABLE = 256;
+
+const FROM_ROOT = ROOT_DISABLED | OUTSIDE | UNREACHABLE;
 
 /** A day's state, packed into one primitive (collection.md 17.11 rule 4). */
 function dayState(s: CalendarSnapshot, date: string): number {
-  const selected = s.value === date;
+  const { choosing } = s;
+  const shown = choosing === null ? s.value : previewOf(choosing, s.min, s.max);
+  const inShown = includes(shown, date);
+  const selected = choosing === null ? inShown : date === choosing.anchor;
+  const [start, end] = shown?.includes("/") ? endsOf(shown) : [null, null];
   return (
     (selected ? SELECTED : 0) |
-    (s.pending && selected !== (s.committed === date) ? PENDING : 0) |
+    (s.pending && choosing === null && selected !== includes(s.committed, date) ? PENDING : 0) |
+    (start === date ? RANGE_START : 0) |
+    (end === date ? RANGE_END : 0) |
+    (choosing !== null && inShown ? RANGE_PREVIEW : 0) |
+    (choosing !== null && isOutside(date, choosing.low, choosing.high) ? UNREACHABLE : 0) |
     (s.disabled ? ROOT_DISABLED : 0) |
     (isOutside(date, s.min, s.max) ? OUTSIDE : 0) |
     (s.today === date ? TODAY : 0)
@@ -94,13 +119,13 @@ function dayState(s: CalendarSnapshot, date: string): number {
 
 /**
  * One day: `<td tabindex="-1">`, a `gridcell` (design/components/calendar.md 1, 8). It takes real
- * focus; a click (not on a link, a button or an input in it), Enter or Space picks it. Its name is the full date. The chosen day has
- * `aria-selected="true"`, today `aria-current="date"`; a disabled or busy day is `aria-disabled`
+ * focus; a click (not on a link, a button or an input in it), Enter or Space picks it. Its name is the full date. The chosen day, and
+ * every day of the chosen range, has `aria-selected="true"`, today `aria-current="date"`; a disabled or busy day is `aria-disabled`
  * and still takes focus.
  *
  * Owned keys (conventions 1.2): `tabIndex`, `aria-selected`, `aria-current`, `aria-disabled`,
  * `onClick`, `data-selected`, `data-today`, `data-weekend`, `data-pending`, `data-disabled`,
- * `data-busy`. Default the consumer's replaces: `aria-label`.
+ * `data-busy`, `data-range-start`, `data-range-end`, `data-range-preview`. Default the consumer's replaces: `aria-label`.
  *
  * @see https://ui.funstack.work/components/calendar
  */
@@ -123,11 +148,14 @@ export function CalendarDay({
   const selected = (bits & SELECTED) !== 0;
   const pending = (bits & PENDING) !== 0;
   const today = (bits & TODAY) !== 0;
-  const avail = availability(rest, render, {
-    disabled: disabledProp || (bits & (ROOT_DISABLED | OUTSIDE)) !== 0,
-  });
-  const { disabled } = avail;
-  const unavailable = avail.unavailable || busy;
+  const rangeStart = (bits & RANGE_START) !== 0;
+  const rangeEnd = (bits & RANGE_END) !== 0;
+  const rangePreview = (bits & RANGE_PREVIEW) !== 0;
+  // Its own, also by `aria-disabled` alone: one notion for the picks and for the ranges, without the Root's
+  // bits, which depend on it (a disabled day is what makes days unreachable).
+  const ownDisabled = availability(rest, render, { disabled: disabledProp }).unavailable;
+  const disabled = ownDisabled || (bits & FROM_ROOT) !== 0;
+  const unavailable = disabled || busy;
 
   const elementRef = useRef<HTMLElement | null>(null);
   const ref = useCallback((element: HTMLElement) => {
@@ -149,6 +177,10 @@ export function CalendarDay({
   useLayoutEffect(() => {
     if (entryRef.current !== null) entryRef.current.unavailable = unavailable;
   });
+  const { knowDay } = ctx;
+  useLayoutEffect(() => {
+    if (!busy) knowDay(date, ownDisabled);
+  }, [knowDay, date, busy, ownDisabled]);
 
   const state: CalendarDayState = {
     date: ctx.objects.date(date),
@@ -157,6 +189,9 @@ export function CalendarDay({
     disabled,
     busy,
     today,
+    rangeStart,
+    rangeEnd,
+    rangePreview,
   };
   return useRender<ComponentPropsWithRef<"td">, CalendarDayState>({
     defaultElement: "td",
@@ -183,6 +218,9 @@ export function CalendarDay({
       "data-pending": dataAttr(pending),
       "data-disabled": dataAttr(disabled),
       "data-busy": dataAttr(busy),
+      "data-range-start": dataAttr(rangeStart),
+      "data-range-end": dataAttr(rangeEnd),
+      "data-range-preview": dataAttr(rangePreview),
     } satisfies ComponentPropsWithRef<"td"> & DataAttributes,
     ref,
     unavailable: unavailable && cancelItemClick,
