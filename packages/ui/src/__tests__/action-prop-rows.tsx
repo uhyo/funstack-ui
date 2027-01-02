@@ -15,6 +15,7 @@ import { Collapsible } from "../collapsible/index.js";
 import { Combobox } from "../combobox/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Drawer } from "../drawer/index.js";
+import { FileUpload } from "../file-upload/index.js";
 import { Grid } from "../grid/index.js";
 import { HoverCard } from "../hover-card/index.js";
 import { Listbox } from "../listbox/index.js";
@@ -37,6 +38,7 @@ import { ToggleGroup } from "../toggle-group/index.js";
 import { Toggle } from "../toggle/index.js";
 import { Tree } from "../tree/index.js";
 import { setNativeValue } from "./drivers/slider.js";
+import { setFiles, textFile } from "./file-upload-helpers.js";
 import { hasTemporal } from "./temporal.js";
 
 export type RowAction = () => unknown;
@@ -542,6 +544,31 @@ export const actionPropRows: readonly ActionPropRow[] = [
         <Tabs.Panel value="a">Panel A</Tabs.Panel>
         <Tabs.Panel value="b">Panel B</Tabs.Panel>
       </Tabs.Root>
+    ),
+  },
+  {
+    part: "FileUpload.Root",
+    prop: "removeAction",
+    ui: (action) => (
+      <FileUpload.Root uploadAction={() => "id"} removeAction={action}>
+        <FileUpload.Trigger
+          // In the input when the Root mounts: adopted, and uploaded at once.
+          inputRef={(input) => {
+            if (input !== null && !input.files?.length) setFiles(input, [textFile("a.txt")]);
+          }}
+        >
+          Choose
+        </FileUpload.Trigger>
+        <FileUpload.List>
+          {({ items }) =>
+            items.map((item) => (
+              <FileUpload.Item key={item.id} item={item}>
+                <FileUpload.Remove data-testid="part">x</FileUpload.Remove>
+              </FileUpload.Item>
+            ))
+          }
+        </FileUpload.List>
+      </FileUpload.Root>
     ),
   },
   {

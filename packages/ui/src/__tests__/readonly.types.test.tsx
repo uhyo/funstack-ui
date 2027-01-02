@@ -12,6 +12,7 @@ import type {
 } from "../checkbox-group/index.js";
 import type { ComboboxInputProps, ComboboxRootSingleProps } from "../combobox/index.js";
 import type { FieldControlProps, FieldRootProps } from "../field/index.js";
+import type { FileUploadRootProps } from "../file-upload/index.js";
 import type { MultiSelectRootProps, MultiSelectTriggerProps } from "../multi-select/index.js";
 import type { NumberFieldInputProps, NumberFieldRootProps } from "../number-field/index.js";
 import type { OTPFieldInputProps, OTPFieldRootProps } from "../otp-field/index.js";
@@ -36,10 +37,11 @@ describe("readOnly types (conventions 3.6.1)", () => {
       { readOnly: true } satisfies TextFieldProps,
       { readOnly: true } satisfies NumberFieldRootProps,
       { readOnly: true } satisfies Partial<OTPFieldRootProps>,
+      { readOnly: true } satisfies FileUploadRootProps,
       { readOnly: true } satisfies FieldRootProps,
       { readOnly: true } satisfies FieldControlProps,
     ];
-    expect(owners).toHaveLength(13);
+    expect(owners).toHaveLength(14);
   });
 
   it("aria-readonly is owned on every part that carries the mark", () => {

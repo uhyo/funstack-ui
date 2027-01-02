@@ -269,6 +269,7 @@ const clientFiles = [
   "field/field-description.mjs",
   "field/field-error.mjs",
   "form/form-root.mjs",
+  "form/use-waiting-submissions.mjs",
   "form/form-submit.mjs",
   "internal/form/field-context.mjs",
   "internal/form/use-field-control.mjs",
@@ -416,6 +417,7 @@ const directiveFreeFiles = [
   "slider/slider-arithmetic.mjs",
   "field/index.mjs",
   "form/index.mjs",
+  "internal/form/submission-wait.mjs",
   "internal/form/validity.mjs",
   "internal/form/focus-first-invalid.mjs",
   // The announcer: `ariaNotify()` only (number-field.md 8.3).

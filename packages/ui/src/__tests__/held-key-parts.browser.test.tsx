@@ -10,6 +10,7 @@ import { Button } from "../button/index.js";
 import { Checkbox } from "../checkbox/index.js";
 import { Collapsible } from "../collapsible/index.js";
 import { Grid } from "../grid/index.js";
+import { FileUpload } from "../file-upload/index.js";
 import { Listbox } from "../listbox/index.js";
 import { Menu } from "../menu/index.js";
 import { Switch } from "../switch/index.js";
@@ -19,6 +20,7 @@ import { Toggle } from "../toggle/index.js";
 import { ToggleGroup } from "../toggle-group/index.js";
 import { Tree } from "../tree/index.js";
 import { holdKey, releaseKey } from "./browser-commands.js";
+import { pick, textFile } from "./file-upload-helpers.js";
 import { leaveActEnvironment, quietPeriod } from "./browser-helpers.js";
 
 type Act = (value: unknown) => void;
@@ -260,6 +262,28 @@ it("Grid: an Enter that moves the focus into a cell does not press what is there
   expect(act).not.toHaveBeenCalled();
   await holdKey("Enter");
   expect(act).toHaveBeenCalledExactlyOnceWith("up");
+});
+
+it("FileUpload.Remove: a held Enter removes one file", async () => {
+  render(
+    <FileUpload.Root multiple>
+      <FileUpload.Trigger>Choose</FileUpload.Trigger>
+      <FileUpload.List>
+        {({ items }) =>
+          items.map((item) => (
+            <FileUpload.Item key={item.id} item={item}>
+              <FileUpload.Remove data-testid={`remove-${item.file.name}`}>x</FileUpload.Remove>
+            </FileUpload.Item>
+          ))
+        }
+      </FileUpload.List>
+    </FileUpload.Root>,
+  );
+  await pick(["a", "b", "c"].map((name) => textFile(name)));
+  el("remove-a").focus();
+  await hold("Enter");
+  expect(el("remove-b")).toHaveFocus();
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
 
 it("TagGroup.Remove: a held Enter removes one tag", async () => {

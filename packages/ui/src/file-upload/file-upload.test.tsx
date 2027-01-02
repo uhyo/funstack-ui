@@ -1,4 +1,4 @@
-import { Activity, StrictMode, useState } from "react";
+import { Activity, StrictMode, useActionState, useState } from "react";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { act, render, screen, within } from "@testing-library/react";
@@ -173,6 +173,16 @@ describe("parts and roles (file-upload.md 1, 11)", () => {
         </FileUpload.Root>,
       ),
     ).toThrow(/FileUpload.Remove must be rendered inside a FileUpload.Item/);
+  });
+
+  it("names an `uploadAction` that is a dispatch function, which React needs in a transition", () => {
+    const errors = silenceErrors();
+    function App() {
+      const [, upload] = useActionState((_state: null, _file: File) => null, null);
+      return <Files uploadAction={upload} />;
+    }
+    render(<App />);
+    expect(String(errors.mock.calls[0]?.[0])).toMatch(/`uploadAction` was given the dispatch/);
   });
 
   it("warns in development about what cannot work", async () => {

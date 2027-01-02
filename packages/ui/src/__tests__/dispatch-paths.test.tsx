@@ -224,6 +224,8 @@ describe("the rows", () => {
         for (const [, prop] of source.matchAll(/^ {2}(\w*[aA]ction)\?:/gm)) {
           // A native form's own attribute, or a form of a dialog (React's channel).
           if (prop === "formAction" || file.endsWith("-form.tsx")) continue;
+          // The one action that is never in a transition (file-upload.md 6 rule 2).
+          if (prop === "uploadAction") continue;
           declared.add(`${folder.name} ${prop}`);
         }
       }

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useDispatchCheck } from "../internal/action/use-dispatch-check.js";
 import { useMounted } from "../internal/action/use-mounted.js";
 import { announce as speak } from "../internal/announce.js";
 import { useCollectionRegistry } from "../internal/collection/use-collection-registry.js";
@@ -231,6 +232,7 @@ export function FileUploadRoot(props: FileUploadRootProps) {
       "FileUpload.Root: `uploadAction` was added or removed after the mount. Files are either " +
         "uploaded at once or sent with the form, for as long as the Root is mounted.",
   );
+  useDispatchCheck("FileUpload.Root", "uploadAction", uploadAction);
   useDevAdvice(
     maxFiles !== undefined && !multiple,
     isDev && "FileUpload.Root: `maxFiles` has no effect without `multiple`: one file is allowed.",

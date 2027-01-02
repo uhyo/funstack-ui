@@ -10,6 +10,7 @@ import { ActionErrorProvider } from "../action-error/index.js";
 import { Button } from "../button/index.js";
 import { Dialog } from "../dialog/index.js";
 import { Field } from "../field/index.js";
+import { FileUpload } from "../file-upload/index.js";
 import { Form } from "../form/index.js";
 import { NumberField } from "../number-field/index.js";
 import { TagGroup } from "../tag-group/index.js";
@@ -18,6 +19,7 @@ import { Tabs } from "../tabs/index.js";
 import { Toggle } from "../toggle/index.js";
 import { onCleanup } from "./cleanups.js";
 import { Parts, press, thumbInput } from "./drivers/slider.js";
+import { pick, textFile } from "./file-upload-helpers.js";
 import { deferred, flushTasks } from "./helpers.js";
 import type { Deferred } from "./helpers.js";
 
@@ -337,6 +339,33 @@ it.each(["removed", "failed"] as const)("a TagGroup: a tag that is %s", async (h
     );
   }
   const app = await setup(App);
+  await app.click("Remove x");
+  expect(screen.queryByText("Remove x")).toBeNull();
+  expect(screen.getByTestId("list")).toHaveAttribute("data-pending");
+  await app.answer(0, how === "failed" ? new Error("offline") : undefined);
+  expect(app.saving()).toBe(true);
+  expect(screen.queryByText("Remove x") !== null).toBe(how === "failed");
+  expect(screen.getByTestId("list")).not.toHaveAttribute("data-pending");
+  await app.end();
+  expect(screen.queryByText("Remove x") !== null).toBe(how === "failed");
+});
+
+it.each(["removed", "failed"] as const)("a FileUpload: a file that is %s", async (how) => {
+  const app = await setup(({ action }) => (
+    <FileUpload.Root multiple uploadAction={() => "id"} removeAction={action}>
+      <FileUpload.Trigger>Choose</FileUpload.Trigger>
+      <FileUpload.List data-testid="list">
+        {({ items }) =>
+          items.map((item) => (
+            <FileUpload.Item key={item.id} item={item}>
+              <FileUpload.Remove>{`Remove ${item.file.name}`}</FileUpload.Remove>
+            </FileUpload.Item>
+          ))
+        }
+      </FileUpload.List>
+    </FileUpload.Root>
+  ));
+  await pick([textFile("x"), textFile("y")]);
   await app.click("Remove x");
   expect(screen.queryByText("Remove x")).toBeNull();
   expect(screen.getByTestId("list")).toHaveAttribute("data-pending");

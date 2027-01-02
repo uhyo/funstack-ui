@@ -1,5 +1,5 @@
 // Type rows of `details.keepDraft()` (#300, conventions 2.4.2 item 1): it is on the commit action
-// of TextField and NumberField, and the change action of DateField, only. Checked by `pnpm typecheck`; the `it` bodies only make the
+// of TextField and NumberField, and the change action of DateField, and `uploadAction`, only. Checked by `pnpm typecheck`; the `it` bodies only make the
 // rows show up in the test report.
 import { describe, expectTypeOf, it } from "vitest";
 import { Calendar, DateField, NumberField, Slider, Switch, TextField } from "../index.js";

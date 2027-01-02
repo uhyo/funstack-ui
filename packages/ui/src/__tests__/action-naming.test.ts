@@ -231,6 +231,14 @@ type PublicProps = {
   ListboxRootMultipleProps: UI.ListboxRootMultipleProps;
   ListboxRootCommonProps: UI.ListboxRootCommonProps;
   ListboxStatusProps: UI.ListboxStatusProps;
+  FileUploadRootProps: UI.FileUploadRootProps;
+  FileUploadTriggerProps: UI.FileUploadTriggerProps;
+  FileUploadDropZoneProps: UI.FileUploadDropZoneProps;
+  FileUploadListProps: UI.FileUploadListProps;
+  FileUploadItemProps: UI.FileUploadItemProps;
+  FileUploadRemoveProps: UI.FileUploadRemoveProps;
+  FileUploadRetryProps: UI.FileUploadRetryProps;
+  FileUploadImageProps: UI.FileUploadImageProps;
   TagGroupRootProps: UI.TagGroupRootProps;
   TagGroupLabelProps: UI.TagGroupLabelProps;
   TagGroupListProps: UI.TagGroupListProps;
@@ -480,6 +488,14 @@ const listedKeys = {
   ListboxRootMultipleProps: true,
   ListboxRootCommonProps: true,
   ListboxStatusProps: true,
+  FileUploadRootProps: true,
+  FileUploadTriggerProps: true,
+  FileUploadDropZoneProps: true,
+  FileUploadListProps: true,
+  FileUploadItemProps: true,
+  FileUploadRemoveProps: true,
+  FileUploadRetryProps: true,
+  FileUploadImageProps: true,
   TagGroupRootProps: true,
   TagGroupLabelProps: true,
   TagGroupListProps: true,

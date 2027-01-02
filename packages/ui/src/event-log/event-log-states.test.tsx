@@ -22,12 +22,14 @@ import { Listbox } from "../listbox/index.js";
 import { OTPField } from "../otp-field/index.js";
 import { Slider } from "../slider/index.js";
 import { NumberField } from "../number-field/index.js";
+import { FileUpload } from "../file-upload/index.js";
 import { TagGroup } from "../tag-group/index.js";
 import { TextField } from "../text-field/index.js";
 import { toast, Toast } from "../toast/index.js";
 import { Toggle } from "../toggle/index.js";
 import { EventLogProvider } from "./index.js";
 import type { EventLogEntry } from "./index.js";
+import { pick, textFile } from "../__tests__/file-upload-helpers.js";
 import { runnableStateRows, slide } from "../__tests__/event-log-rows.js";
 import type { Props, StateRow } from "../__tests__/event-log-rows.js";
 
@@ -358,7 +360,7 @@ describe("one entry per gesture (16.5)", () => {
 });
 
 describe("no entry (16.5)", () => {
-  it("OTPField, a Combobox's text, TagGroup, Button and a toast log nothing", async () => {
+  it("OTPField, a Combobox's text, TagGroup, FileUpload, Button and a toast log nothing", async () => {
     const user = setupUser();
     const onEvent = vi.fn();
     const removeAction = vi.fn();
@@ -378,6 +380,18 @@ describe("no entry (16.5)", () => {
             </TagGroup.Tag>
           </TagGroup.List>
         </TagGroup.Root>
+        <FileUpload.Root uploadAction={() => "id"}>
+          <FileUpload.Trigger>Choose</FileUpload.Trigger>
+          <FileUpload.List>
+            {({ items }) =>
+              items.map((item) => (
+                <FileUpload.Item key={item.id} item={item}>
+                  <FileUpload.Remove aria-label="Remove file" />
+                </FileUpload.Item>
+              ))
+            }
+          </FileUpload.List>
+        </FileUpload.Root>
         <Button action={() => {}}>Save</Button>
         <Toast.Viewport>
           {({ toasts }) =>
@@ -399,6 +413,8 @@ describe("no entry (16.5)", () => {
     onEvent.mockClear();
     await user.click(screen.getByRole("button", { name: "Remove A" }));
     onEvent.mockClear();
+    await pick([textFile("a.txt")]);
+    await user.click(screen.getByRole("button", { name: "Remove file" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     let id = "";
     await act(async () => {
