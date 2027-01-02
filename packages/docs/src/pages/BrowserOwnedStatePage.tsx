@@ -210,17 +210,18 @@ export function BrowserOwnedStatePage() {
       </p>
       <h3 id="double-click">A double click counts once</h3>
       <p>
-        If a click closes a popup or a dialog, the second click of a double click does nothing. It
-        would otherwise press whatever is under the popup, such as a Delete button. This holds for
-        an option, a menu item, a Close part and the buttons of an AlertDialog. The library ignores
-        a click within 500 ms and 6 px of the one that closed the popup.
+        If a click closes a popup, a dialog or a toast, the second click of a double click does
+        nothing. It would otherwise press whatever is at that place now, such as a Delete button or
+        the next toast. This holds for an option, a menu item, a Close part, the buttons of an
+        AlertDialog, and the Close and Action parts of a <a href="/components/toast">Toast</a>. The
+        library ignores a click within 500 ms and 6 px of the one that closed something.
       </p>
       <p>
         End-to-end tests can run into this, for example with Playwright. Suppose that two dialogs
-        open one after the other, with their buttons at the same place. If the test clicks both
-        within 500 ms, the second click does nothing, and the test tool reports no error. In the
-        test, press the second button with the keyboard, or wait 500 ms before the click. Tests in
-        jsdom are not affected.
+        open one after the other, with their buttons at the same place, or that the test closes
+        several toasts in a loop. If it clicks twice within 500 ms, the second click does nothing,
+        and the test tool reports no error. In the test, press the second button with the keyboard,
+        or wait 500 ms before the click. Tests in jsdom are not affected.
       </p>
       <OldAnchors ids={["consumer-owned"]} />
       <h3 id="native-inputs">Native inputs</h3>

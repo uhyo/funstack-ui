@@ -29207,3 +29207,17 @@ and an app that shows many toasts can offer "Clear all".
 - **Docs**: "A button that clears all toasts" on the Toast page.
 - **Measured, not built: `Toast.Action`.** With actions that settle at once, a double click runs the action of the next toast too
   (the same pauses, Chromium and Firefox). Not part of what was agreed.
+
+## 2027-01-02: the double-click rule also for `Toast.Action` (#373)
+
+Changed: `overlay-open-state.md` 3.9.21 items 9 and 11; `components/toast.md` 9.1. It replaces "Measured, not built:
+`Toast.Action`" of the entry before: a second Undo that nobody asked for is worse than a lost message, and there is no reason to
+click it fast on purpose.
+
+- **When**: where the resolved action closes the toast, with the time of the `click`. So a slow action, a failed one and
+  `closeOnActivate={false}` need no rule: the second click meets the same toast.
+- **The clicked element, not the button**, is what `swallowSecondPress` gets: a label that changes while pending may have removed
+  it from the button.
+- **Rows**: `toast-double-click.browser.test.tsx`, "Toast.Action". Without the guard 4 of 8 fail in Chromium and Firefox; the other
+  4 are the cases in which the toast stays or the time is over.
+- **Docs**: Toast's `Close` and `Action` are named in "A double click counts once".

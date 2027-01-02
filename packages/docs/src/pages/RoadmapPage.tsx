@@ -110,9 +110,9 @@ export function RoadmapPage() {
           same place within 500 ms need a change.
         </li>
         <li>
-          A double click on the Close of a <a href="/components/toast">Toast</a> no longer dismisses
-          the next toast too. To let the user close many toasts, add a{" "}
-          <a href="/components/toast#clear-all">button that clears all of them</a>.
+          A double click on the Close or the Action of a <a href="/components/toast">Toast</a> no
+          longer dismisses the next toast, or runs its action, too. To let the user close many
+          toasts, add a <a href="/components/toast#clear-all">button that clears all of them</a>.
         </li>
       </ul>
       <h3 id="beta-30">Changes in 0.1.0-beta.30</h3>

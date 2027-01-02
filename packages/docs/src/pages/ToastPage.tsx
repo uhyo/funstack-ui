@@ -259,7 +259,8 @@ toast({ title: "Link copied" });`}</CodeBlock>
         Such a button is faster than <code>Toast.Close</code> for many toasts. When a toast closes,
         the next one can move to its place, and a double click must not close that one unread. So
         within 500 ms of a click on <code>Toast.Close</code>, a second click at the same place does
-        nothing. The keyboard has no such limit.
+        nothing. The same holds for a <code>Toast.Action</code> that closed its toast, so that a
+        double click on Undo does not undo two things. The keyboard has no such limit.
       </p>
 
       <h4>Timers</h4>
