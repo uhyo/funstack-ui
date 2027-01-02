@@ -64,6 +64,21 @@ export interface FieldControlRegistration {
    * a submission, and no error shows. One would be about a text that is not wrong.
    */
   readonly isUnfinished?: (() => boolean) | undefined;
+  /**
+   * For a group whose `validityElement` is one of several: the visible element of the one at fault (a range
+   * of dates). It gets the message and the focus, which the first member does otherwise.
+   */
+  readonly surface?: (() => HTMLElement | null) | undefined;
+  /**
+   * For a control with several entries in the form (a range of dates): their names, in the order of their
+   * messages. Each is a key of a server error; the Field's own `name` is none then.
+   */
+  readonly names?: readonly string[] | undefined;
+  /**
+   * With `names`: what `validate` gets, read from the DOM. `null`: there is no value to judge (half a range),
+   * and `validate` is not run.
+   */
+  readonly readValue?: (() => string | null) | undefined;
 }
 
 /**
@@ -90,6 +105,8 @@ export interface FieldContextValue {
   readonly required: boolean;
   readonly readOnly: boolean;
   readonly state: FieldState;
+  /** Of the control's `names`, the ones whose server error is shown. */
+  readonly errorNames: readonly string[];
   /** The registered control is labelable (default `true`, also before any registration). */
   readonly labelable: boolean;
   /**
@@ -169,8 +186,8 @@ export type ReportedEdit = false | "named" | "unnamed";
 
 /** What a Field registers with its Form (design 3.5). */
 export interface FormFieldRegistration {
-  /** The Field's `name`, the key of its server error. */
-  readonly name: () => string | undefined;
+  /** The keys of its server errors: the Field's `name`, or its control's `names`. */
+  readonly names: () => readonly string[];
   /** The control, or a group's first enabled (or checked) member. */
   readonly getFocusTarget: () => HTMLElement | null;
   /** The Field shows a server error at the latest commit. */

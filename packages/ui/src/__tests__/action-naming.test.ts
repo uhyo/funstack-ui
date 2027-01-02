@@ -122,6 +122,8 @@ type PublicProps = {
   CalendarDaysProps: UI.CalendarDaysProps;
   CalendarDayProps: UI.CalendarDayProps;
   DatePickerRootProps: UI.DatePickerRootProps;
+  DatePickerRootRangeProps: UI.DatePickerRootRangeProps;
+  DatePickerRootSingleProps: UI.DatePickerRootSingleProps;
   DatePickerLabelProps: UI.DatePickerLabelProps;
   DatePickerInputProps: UI.DatePickerInputProps;
   DatePickerFormatProps: UI.DatePickerFormatProps;
@@ -130,6 +132,8 @@ type PublicProps = {
   DatePickerPopupProps: UI.DatePickerPopupProps;
   DatePickerCalendarProps: UI.DatePickerCalendarProps;
   DateFieldRootProps: UI.DateFieldRootProps;
+  DateFieldRootRangeProps: UI.DateFieldRootRangeProps;
+  DateFieldRootSingleProps: UI.DateFieldRootSingleProps;
   DateFieldLabelProps: UI.DateFieldLabelProps;
   DateFieldInputProps: UI.DateFieldInputProps;
   DateFieldFormatProps: UI.DateFieldFormatProps;
@@ -367,6 +371,8 @@ const listedKeys = {
   CalendarDaysProps: true,
   CalendarDayProps: true,
   DatePickerRootProps: true,
+  DatePickerRootRangeProps: true,
+  DatePickerRootSingleProps: true,
   DatePickerLabelProps: true,
   DatePickerInputProps: true,
   DatePickerFormatProps: true,
@@ -375,6 +381,8 @@ const listedKeys = {
   DatePickerPopupProps: true,
   DatePickerCalendarProps: true,
   DateFieldRootProps: true,
+  DateFieldRootRangeProps: true,
+  DateFieldRootSingleProps: true,
   DateFieldLabelProps: true,
   DateFieldInputProps: true,
   DateFieldFormatProps: true,

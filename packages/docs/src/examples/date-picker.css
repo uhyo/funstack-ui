@@ -2,7 +2,9 @@
    the days on the page of the Calendar. */
 .demo-date-control {
   display: flex;
+  flex-wrap: wrap; /* the two inputs of a range, on a small screen */
   gap: 0.35rem;
+  max-inline-size: 100%;
 }
 
 .demo-date-trigger {

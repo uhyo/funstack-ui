@@ -1,14 +1,24 @@
 "use client";
-import { use, useCallback, useId, useMemo, useRef } from "react";
+import { use, useCallback, useMemo, useRef } from "react";
+import type { ReactNode, Ref } from "react";
 import type { CalendarRootSingleProps } from "../calendar/calendar-root.js";
 import { DateFieldContext } from "../date-field/date-field-context.js";
 import type { DateFieldContextValue } from "../date-field/date-field-context.js";
 import { useDateFieldRoot } from "../date-field/date-field-root.js";
 import type {
-  DateFieldRootProps,
+  DateFieldRootHook,
+  DateFieldRootSingleProps,
   DateFieldState,
   DateFieldValueChangeDetails,
 } from "../date-field/date-field-root.js";
+import { useDateRangeRoot } from "../date-field/use-date-range-root.js";
+import type {
+  DateFieldRangeValueChangeDetails,
+  DateFieldRootRangeProps,
+  DateFieldRootRangeState,
+  DateRangeRootHook,
+} from "../date-field/use-date-range-root.js";
+import type { DateRange } from "../internal/date/date-like.js";
 import { isComposingKey } from "../internal/escape-key.js";
 import { FieldContext } from "../internal/form/field-context.js";
 import { hideLayer } from "../internal/overlay/layer-gate.js";
@@ -35,6 +45,9 @@ import type { DatePickerContextValue } from "./date-picker-context.js";
  */
 export type DatePickerValueChangeDetails = DateFieldValueChangeDetails;
 
+/** Details passed as the second argument of `DatePicker.Root selectionMode="range"`'s `valueChangeAction`. */
+export type DatePickerRangeValueChangeDetails = DateFieldRangeValueChangeDetails;
+
 /** Details passed as the second argument of `DatePicker.Root`'s `openChangeAction`. */
 export interface DatePickerOpenChangeDetails extends ActionDetails {
   /**
@@ -53,24 +66,11 @@ export interface DatePickerOpenChangeDetails extends ActionDetails {
 export type DatePickerState = DateFieldState;
 /** State of `DatePicker.Root` (conventions 9.4). */
 export type DatePickerRootState = DateFieldState;
+/** State of `DatePicker.Root selectionMode="range"`. */
+export type DatePickerRootRangeState = DateFieldRootRangeState;
 
-/**
- * Props of `DatePicker.Root`: those of `DateField.Root` and the popup's.
- *
- * @see https://ui.funstack.work/components/date-picker
- */
-export interface DatePickerRootProps extends DateFieldRootProps {
-  /**
-   * The one action of the day, typed or picked. Runs inside the Root's transition. A typed day: as
-   * `DateField.Root`'s, also when the user opens the calendar with a typed text in the input. A picked day:
-   * the popup closes at once, and a failure shows the saved day again and is reported;
-   * `details.keepDraft(message?)` keeps the day in the input, unsaved. Not called for the day that is the
-   * value. A Server Function receives a string: wrap it, `(date) => save(date?.toString() ?? null)`.
-   */
-  valueChangeAction?: ChangeAction<
-    Temporal.PlainDate | null,
-    DatePickerValueChangeDetails & DraftKeepable
-  >;
+/** What `DatePicker.Root` adds to `DateField.Root` in both modes. */
+interface DatePickerRootCommonProps {
   /**
    * The first day of the week in the calendar, `1` (Monday) to `7` (Sunday).
    *
@@ -93,12 +93,58 @@ export interface DatePickerRootProps extends DateFieldRootProps {
    */
   openChangeAction?: ChangeAction<boolean, DatePickerOpenChangeDetails>;
   /**
-   * A pick closes the popup.
+   * A pick closes the popup; in a range the second one.
    *
    * @defaultValue `true`
    */
   closeOnPick?: boolean;
 }
+
+/**
+ * Props of `DatePicker.Root` for one day (the default): those of `DateField.Root` and the popup's.
+ *
+ * @see https://ui.funstack.work/components/date-picker
+ */
+export interface DatePickerRootSingleProps
+  extends DateFieldRootSingleProps, DatePickerRootCommonProps {
+  /**
+   * The one action of the day, typed or picked. Runs inside the Root's transition. A typed day: as
+   * `DateField.Root`'s, also when the user opens the calendar with a typed text in the input. A picked day:
+   * the popup closes at once, and a failure shows the saved day again and is reported;
+   * `details.keepDraft(message?)` keeps the day in the input, unsaved. Not called for the day that is the
+   * value. A Server Function receives a string: wrap it, `(date) => save(date?.toString() ?? null)`.
+   */
+  valueChangeAction?: ChangeAction<
+    Temporal.PlainDate | null,
+    DatePickerValueChangeDetails & DraftKeepable
+  >;
+}
+
+/**
+ * Props of `DatePicker.Root selectionMode="range"`: two inputs, one calendar, and one request for both days.
+ *
+ * @see https://ui.funstack.work/components/date-picker
+ */
+export interface DatePickerRootRangeProps
+  extends DateFieldRootRangeProps, DatePickerRootCommonProps {
+  /**
+   * The one action of the range, typed or picked. Runs inside the Root's transition. Typed dates: as
+   * `DateField.Root`'s. The second pick closes the popup at once; a failure shows the saved range again and is
+   * reported, `details.keepDraft(message?)` keeps the dates in the inputs, unsaved. The first pick calls
+   * nothing. A Server Function receives strings: wrap it.
+   */
+  valueChangeAction?: ChangeAction<
+    DateRange | null,
+    DatePickerRangeValueChangeDetails & DraftKeepable
+  >;
+}
+
+/**
+ * Props of `DatePicker.Root`, discriminated on `selectionMode`.
+ *
+ * @see https://ui.funstack.work/components/date-picker
+ */
+export type DatePickerRootProps = DatePickerRootSingleProps | DatePickerRootRangeProps;
 
 /**
  * A `DateField` with a calendar in a popover (design/components/date-picker.md): a `<div>` that owns one
@@ -110,7 +156,19 @@ export interface DatePickerRootProps extends DateFieldRootProps {
  *
  * @see https://ui.funstack.work/components/date-picker
  */
-export function DatePickerRoot(props: DatePickerRootProps) {
+export function DatePickerRoot(props: DatePickerRootRangeProps): ReactNode;
+export function DatePickerRoot(props: DatePickerRootSingleProps): ReactNode;
+export function DatePickerRoot(props: DatePickerRootProps): ReactNode;
+export function DatePickerRoot(props: DatePickerRootProps): ReactNode {
+  return props.selectionMode === "range" ? <RangeRoot {...props} /> : <SingleRoot {...props} />;
+}
+
+DatePickerRoot.displayName = "DatePickerRoot";
+
+/** The popup's props apart from the field's, which get the ref of the Root. */
+function useSplitProps<P extends DatePickerRootCommonProps & { ref?: Ref<HTMLDivElement> }>(
+  props: P,
+) {
   const {
     weekStartsOn,
     open,
@@ -120,11 +178,42 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     ref: consumerRef,
     // `usePopoverRoot` tells a JavaScript caller about it; it must not get to the element.
     onOpenChange: _unsupported,
-    ...fieldProps
-  } = props as DatePickerRootProps & { onOpenChange?: unknown };
+    ...rest
+  } = props as P & { onOpenChange?: unknown };
   const rootRef = useRef<HTMLDivElement | null>(null);
   const ref = useMergedRefs<HTMLDivElement | null>(rootRef, consumerRef);
-  const field = useDateFieldRoot({ ...fieldProps, ref }, "DatePicker");
+  return {
+    fieldProps: { ...rest, ref },
+    popup: { weekStartsOn, open, defaultOpen, openChangeAction, closeOnPick, rootRef, props },
+  };
+}
+
+function SingleRoot(props: DatePickerRootSingleProps) {
+  const { fieldProps, popup } = useSplitProps(props);
+  return useDatePicker(useDateFieldRoot(fieldProps, "DatePicker"), popup);
+}
+
+function RangeRoot(props: DatePickerRootRangeProps) {
+  const { fieldProps, popup } = useSplitProps(props);
+  return useDatePicker(
+    useDateRangeRoot(fieldProps as DateFieldRootRangeProps, "DatePicker"),
+    popup,
+  );
+}
+
+/** The popup and the calendar around a field of either mode. */
+function useDatePicker(
+  field: DateFieldRootHook | DateRangeRootHook,
+  {
+    weekStartsOn,
+    open,
+    defaultOpen,
+    openChangeAction,
+    closeOnPick,
+    rootRef,
+    props,
+  }: ReturnType<typeof useSplitProps>["popup"],
+): ReactNode {
   const popover = usePopoverRoot<DatePickerOpenChangeDetails>({
     component: "date-picker",
     part: "DatePicker.Root",
@@ -137,12 +226,18 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     details: popoverDetails,
   });
 
-  const labelId = `${useId()}-label`;
+  const { labelId } = field.context;
   const { present: hasLabel, register: registerLabel } = usePartPresence();
   const fieldLabelId = use(FieldContext)?.referencedIds.label;
   const labelledBy = hasLabel ? labelId : fieldLabelId;
 
   const { context: base, optimistic, committed, pending } = field;
+  const range = "begin" in field ? field : null;
+  const { anchor = null, begin, cancel } = range ?? {};
+  const ownerRange = useMemo(
+    () => (begin === undefined || cancel === undefined ? undefined : { anchor, begin, cancel }),
+    [anchor, begin, cancel],
+  );
   const { disabled, readOnly } = base.state;
   const locked = disabled || readOnly;
   const latest = useLatest({ pick: field.pick, base, popover, closeOnPick, locked });
@@ -163,15 +258,16 @@ export function DatePickerRoot(props: DatePickerRootProps) {
   );
   const commitDraft = useCallback(
     (event: Event) => {
-      // As a blur does, not as Enter: a draft that an action refused is not requested again.
-      latest.current.base.commitDraft(event, false);
+      // As a blur does, not as Enter: a draft that an action refused is not requested again. In a range it is
+      // the pair's commit, from either input.
+      latest.current.base.start.commitDraft(event, false);
     },
     [latest],
   );
   const prepareFocusReturn = useCallback(() => {
     const { base: input, popover: root } = latest.current;
-    const active = input.visibleRef.current?.ownerDocument.activeElement ?? null;
-    if (active === input.visibleRef.current) return;
+    const inputs = [input.start, input.end].map((one) => one?.visibleRef.current ?? null);
+    if (inputs.some((one) => one !== null && one === one.ownerDocument.activeElement)) return;
     // The platform returns focus to what had it: never another element of the page (design 3).
     root.triggerRef.current?.focus({ preventScroll: true });
   }, [latest]);
@@ -185,13 +281,13 @@ export function DatePickerRoot(props: DatePickerRootProps) {
         !event.metaKey &&
         !event.shiftKey;
       if (!opens || isComposingKey(event)) {
-        input.keyDown(event);
+        input.start.keyDown(event);
         return;
       }
       if (off) return;
       event.preventDefault();
       if (event.repeat || root.intended()) return;
-      toggleFromTrigger(root, event, () => input.commitDraft(event, false));
+      toggleFromTrigger(root, event, () => input.start.commitDraft(event, false));
     },
     [latest],
   );
@@ -205,7 +301,15 @@ export function DatePickerRoot(props: DatePickerRootProps) {
       labelId,
       registerLabel,
       labelledBy,
-      owner: { optimistic, committed, pending, isOpen: popover.deferred, pick },
+      isRange: base.end !== null,
+      owner: {
+        optimistic,
+        committed,
+        pending,
+        isOpen: popover.deferred,
+        pick,
+        ...(ownerRange !== undefined && { range: ownerRange }),
+      },
       calendar: {
         min: min ?? undefined,
         max: max ?? undefined,
@@ -220,10 +324,13 @@ export function DatePickerRoot(props: DatePickerRootProps) {
       prepareFocusReturn,
     }),
     [
+      rootRef,
       popover,
       labelId,
       registerLabel,
       labelledBy,
+      base.end,
+      ownerRange,
       optimistic,
       committed,
       pending,
@@ -241,7 +348,11 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     ],
   );
   const fieldContext = useMemo<DateFieldContextValue>(
-    () => ({ ...base, keyDown }),
+    () => ({
+      ...base,
+      start: { ...base.start, keyDown },
+      end: base.end === null ? null : { ...base.end, keyDown },
+    }),
     [base, keyDown],
   );
 
@@ -251,5 +362,3 @@ export function DatePickerRoot(props: DatePickerRootProps) {
     </DateFieldContext>
   );
 }
-
-DatePickerRoot.displayName = "DatePickerRoot";

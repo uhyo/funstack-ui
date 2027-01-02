@@ -1,5 +1,5 @@
 "use client";
-import { isValidElement, useCallback, useLayoutEffect, useRef } from "react";
+import { isValidElement, use, useCallback, useLayoutEffect, useRef } from "react";
 import type {
   ChangeEvent,
   ComponentPropsWithRef,
@@ -15,6 +15,7 @@ import type { RenderProp, StateValue } from "../internal/types.js";
 import { useDevAdvice, useDevWarning } from "../internal/use-dev-warning.js";
 import { useElementCheck } from "../internal/use-element-check.js";
 import { LOCALE_ATTRIBUTE, listenToDraft } from "../internal/form/draft-input.js";
+import { FieldContext } from "../internal/form/field-context.js";
 import { useFieldControl } from "../internal/form/use-field-control.js";
 import { useMergedRefs } from "../internal/use-merged-refs.js";
 import { CONTROL_NAME, useNameWarning } from "../internal/use-name-warning.js";
@@ -24,7 +25,7 @@ import { useInlineStyle } from "../internal/use-inline-style.js";
 import { resolveRender, useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
 import type { DateFieldState } from "./date-field-root.js";
-import { useDateFieldContext } from "./date-field-context.js";
+import { bindingOf, useDateFieldContext } from "./date-field-context.js";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -54,6 +55,8 @@ export interface DateFieldInputProps extends Omit<
   | "style"
   | "children"
 > {
+  /** In a range: the end that this input has. Required there, and only there. */
+  range?: "start" | "end";
   /** The hidden native `<input type="date">` rendered after the visible input. */
   hiddenInputRef?: Ref<HTMLInputElement>;
   /** Class name, or a function of the part's state that returns one. */
@@ -83,6 +86,7 @@ const TEXT_TYPES = ["text", "search", "tel"];
  * @see https://ui.funstack.work/components/date-field
  */
 export function DateFieldInput({
+  range,
   hiddenInputRef,
   className,
   style,
@@ -90,14 +94,25 @@ export function DateFieldInput({
   ...rest
 }: DateFieldInputProps) {
   const ctx = useDateFieldContext("DateField.Input");
-  const { state, visibleRef, hiddenRef, typed, refuse, syncHidden, onItemMounted } = ctx;
-  const { ownMessage, isUnfinished } = ctx;
+  const isRange = ctx.end !== null;
+  const input = bindingOf(ctx, range);
+  const { state, visibleRef, hiddenRef, typed, refuse, syncHidden } = input;
+  const { ownMessage, isUnfinished } = input;
+  const { onItemMounted } = ctx;
+  useDevWarning(
+    isRange !== (range !== undefined),
+    isDev &&
+      (isRange
+        ? 'DateField.Input: a range has two inputs. Give one `range="start"` and the other `range="end"`.'
+        : 'DateField.Input: `range` needs `selectionMode="range"` on the Root.'),
+  );
 
-  // --- The Field contract (field-form.md 7.1): the visible input registers, the hidden one validates.
+  // --- The Field contract (field-form.md 7.1): the visible input registers, the hidden one validates. In a
+  // range the Root registers, for both inputs.
   const validityElement = useCallback(() => hiddenRef.current, [hiddenRef]);
   const field = useFieldControl({
     labelable: true,
-    name: ctx.name,
+    name: isRange ? undefined : input.name,
     disabled: state.disabled,
     required: state.required,
     readOnly: state.readOnly,
@@ -106,6 +121,8 @@ export function DateFieldInput({
     ownMessage,
     isUnfinished,
   });
+
+  const errorId = use(FieldContext)?.referencedIds.error;
 
   const restName = (rest as { name?: unknown }).name;
   useDevWarning(
@@ -148,14 +165,18 @@ export function DateFieldInput({
         "Field.Label), associate a <label for>, or give it aria-label / aria-labelledby.",
     CONTROL_NAME,
   );
-  const mergedRef = useMergedRefs<HTMLElement>(libraryRef, field.ref, checkName);
+  const mergedRef = useMergedRefs<HTMLElement>(
+    libraryRef,
+    isRange ? undefined : field.ref,
+    checkName,
+  );
 
   const hiddenMergedRef = useMergedRefs<HTMLInputElement | null>(hiddenRef, hiddenInputRef);
 
   // After every commit: the hidden input holds the shown value (a rollback, a controlled change,
   // a reset), or a kept draft's day (conventions 3.3.1), and the visible input mirrors its
   // validity (a changed `min` / `max` / `required`).
-  const { textValue } = ctx;
+  const { textValue } = input;
   useLayoutEffect(() => {
     syncHidden(textValue);
   });
@@ -193,16 +214,24 @@ export function DateFieldInput({
   );
 
   const dataInvalid =
-    ctx.fieldInvalid === undefined ? {} : { "data-invalid": dataAttr(ctx.fieldInvalid) };
-  // The Format first: what to type, then the Field's description and error.
+    input.invalid === undefined
+      ? {}
+      : {
+          "aria-invalid": input.invalid ? ("true" as const) : ("false" as const),
+          "data-invalid": dataAttr(input.invalid),
+        };
+  // The Format first: what to type, then the Field's description and error. In a range the description is the
+  // group's, and the error that of the input at fault.
+  const { "aria-describedby": fieldDescribedBy, ...fieldAttributes } = field.attributes;
   const describedBy = mergeTokenLists(
     ctx.formatPresent ? ctx.formatId : undefined,
-    field.attributes["aria-describedby"],
+    !isRange ? fieldDescribedBy : input.invalid === true ? errorId : undefined,
   );
   const libraryProps: ComponentPropsWithRef<"input"> & DataAttributes = {
-    ...field.attributes,
-    ...(describedBy === "" ? {} : { "aria-describedby": describedBy }),
-    id: ctx.inputId,
+    ...fieldAttributes,
+    // Omitted when empty: an owned `undefined` would remove the consumer's.
+    ...(describedBy !== "" && { "aria-describedby": describedBy }),
+    id: input.inputId,
     type,
     [LOCALE_ATTRIBUTE]: resolvedLocale(ctx.locale),
     suppressHydrationWarning: true,
@@ -211,13 +240,13 @@ export function DateFieldInput({
     readOnly: state.readOnly,
     onChange: (event: ChangeEvent<HTMLInputElement>) => {
       typed(event.currentTarget.value);
-      ctx.commitUnfocused(event.nativeEvent);
+      input.commitUnfocused(event.nativeEvent);
     },
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-      ctx.keyDown(event.nativeEvent);
+      input.keyDown(event.nativeEvent);
     },
     onBlur: (event: FocusEvent<HTMLInputElement>) => {
-      ctx.commitDraft(event.nativeEvent, false);
+      input.commitDraft(event.nativeEvent, false);
     },
     "data-pending": dataAttr(state.pending),
     "data-unsaved": dataAttr(state.unsaved),
@@ -252,14 +281,14 @@ export function DateFieldInput({
       <input
         ref={hiddenMergedRef}
         type="date"
-        name={field.name}
+        name={input.name}
         form={ctx.form}
-        min={ctx.min}
-        max={ctx.max}
-        required={field.required}
-        disabled={field.disabled}
+        min={input.min}
+        max={input.max}
+        required={input.required}
+        disabled={state.disabled}
         readOnly={state.readOnly}
-        defaultValue={ctx.resetTargetValue}
+        defaultValue={input.resetTargetValue}
         autoComplete="off"
         aria-hidden="true"
         tabIndex={-1}

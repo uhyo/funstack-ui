@@ -5,7 +5,7 @@ import { formatDate } from "../internal/date/format-date.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
 import { useRender } from "../internal/use-render.js";
 import type { DataAttributes } from "../internal/use-render.js";
-import { useDateFieldContext } from "./date-field-context.js";
+import { bindingOf, useDateFieldContext } from "./date-field-context.js";
 import type { DateFieldState } from "./date-field-root.js";
 
 /**
@@ -17,6 +17,12 @@ export interface DateFieldValueProps extends Omit<
   ComponentPropsWithRef<"span">,
   "className" | "style" | "children"
 > {
+  /**
+   * In a range: the end to show.
+   *
+   * @defaultValue `"start"`
+   */
+  range?: "start" | "end";
   /**
    * `Intl.DateTimeFormat` options of the text.
    *
@@ -51,6 +57,7 @@ const IN_WORDS: Intl.DateTimeFormatOptions = { dateStyle: "full" };
  * @see https://ui.funstack.work/components/date-field
  */
 export function DateFieldValue({
+  range,
   format = IN_WORDS,
   className,
   style,
@@ -58,7 +65,9 @@ export function DateFieldValue({
   render,
   ...rest
 }: DateFieldValueProps) {
-  const { state, textValue, objects, locale } = useDateFieldContext("DateField.Value");
+  const ctx = useDateFieldContext("DateField.Value");
+  const { objects, locale } = ctx;
+  const { state, textValue } = bindingOf(ctx, range);
   let content: ReactNode = null;
   if (textValue !== null) {
     const text = formatDate(textValue, locale, format);

@@ -103,3 +103,57 @@ export function DatePickerDemo() {
     </Demo>
   );
 }
+
+/** A range: two inputs and two picks, one save. */
+export function DatePickerRangeDemo() {
+  const [fail, setFail] = useState(false);
+  const [posted, setPosted] = useState<string | null>(null);
+  return (
+    <Demo title="DatePicker: a range" className="date-demo cal-demo picker-demo" eventLog>
+      <p>
+        <label>
+          <input type="checkbox" checked={fail} onChange={(e) => setFail(e.target.checked)} /> Make
+          saves fail
+        </label>
+      </p>
+      <DemoActionErrors>
+        <Form.Root
+          autoReset={false}
+          action={async (formData) => {
+            await fakeSave("date-picker range form", null);
+            setPosted(`${formData.get("from")} to ${formData.get("to")}`);
+          }}
+        >
+          <Field.Root className="date-root">
+            <Field.Label>Stay</Field.Label>
+            <DatePicker.Root
+              selectionMode="range"
+              className="date-root"
+              locale="en-GB"
+              startName="from"
+              endName="to"
+              defaultValue={{ start: "2027-01-10", end: "2027-01-14" }}
+              valueChangeAction={async (next) => {
+                await fakeSave("date-picker range", next && `${next.start}/${next.end}`, { fail });
+              }}
+            >
+              <div>
+                <DatePicker.Input range="start" aria-label="First night" />{" "}
+                <DatePicker.Input range="end" aria-label="Last night" />{" "}
+                <DatePicker.Trigger>Calendar</DatePicker.Trigger>
+              </div>
+              <DatePicker.Popup className="picker-popup">
+                <Days />
+              </DatePicker.Popup>
+            </DatePicker.Root>
+            <Field.Error />
+          </Field.Root>
+          <Form.Submit>Send</Form.Submit> <button type="reset">Reset</button>
+        </Form.Root>
+      </DemoActionErrors>
+      <p>
+        Posted: <code>{posted ?? "nothing yet"}</code>
+      </p>
+    </Demo>
+  );
+}

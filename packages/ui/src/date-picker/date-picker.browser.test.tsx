@@ -18,7 +18,7 @@ import { Form } from "../form/index.js";
 import { Popover } from "../popover/index.js";
 import { Tabs } from "../tabs/index.js";
 import { DatePicker } from "./index.js";
-import type { DatePickerOpenChangeDetails, DatePickerRootProps } from "./index.js";
+import type { DatePickerOpenChangeDetails, DatePickerRootSingleProps } from "./index.js";
 
 const SAVE = 700;
 const q = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -36,7 +36,7 @@ function Picker({
   keepsFocus = false,
   keepMounted = false,
   ...props
-}: Omit<DatePickerRootProps, "children"> & {
+}: Omit<DatePickerRootSingleProps, "children"> & {
   readonly children?: ReactNode;
   /** The app's own content in the popup, after the days. */
   readonly extra?: ReactNode;

@@ -21,7 +21,7 @@ import { ComboboxDemo } from "./combobox-demo.js";
 import { MultiSelectDemo } from "./multi-select-demo.js";
 import { CalendarDemo, CalendarRangeDemo } from "./calendar-demo.js";
 import { DateFieldDemo } from "./date-field-demo.js";
-import { DatePickerDemo } from "./date-picker-demo.js";
+import { DatePickerDemo, DatePickerRangeDemo } from "./date-picker-demo.js";
 import { ListboxDemo } from "./listbox-demo.js";
 import { TagGroupDemo } from "./tag-group-demo.js";
 import { TreeDemo } from "./tree-demo.js";
@@ -91,6 +91,7 @@ export function App() {
         <CalendarRangeDemo />
         <DateFieldDemo />
         <DatePickerDemo />
+        <DatePickerRangeDemo />
         <SliderDemo />
         <NumberFieldDemo />
         <OTPFieldDemo />

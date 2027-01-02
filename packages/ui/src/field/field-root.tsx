@@ -78,7 +78,10 @@ export interface FieldRootProps extends Omit<
   ComponentPropsWithRef<"div">,
   "className" | "style" | "children"
 > {
-  /** Form field name: the control's default `name`, the key in `Form.Root errors`, and the entry `validate` reads. */
+  /**
+   * Form field name: the control's default `name`, the key in `Form.Root errors`, and the entry `validate`
+   * reads. Not for a range of dates, which has `startName` and `endName`.
+   */
   name?: string;
   /**
    * Disables the control (native `disabled`) and marks every part `data-disabled`.
@@ -103,7 +106,8 @@ export interface FieldRootProps extends Omit<
   readOnly?: boolean;
   /**
    * A custom constraint, written into the control with `setCustomValidity`. Sync. Receives the
-   * field's submitted value (`formData.get(name)` as a string, `""` when absent) and the whole
+   * field's submitted value (`formData.get(name)` as a string, `""` when absent; for a range of dates
+   * `"2027-01-10/2027-01-14"`, and it is not called for one date alone) and the whole
    * form's `FormData`, so a cross-field rule can read the other field. Outside a form it receives the
    * same value, and a `FormData` with the entries of this field only. Runs at mount, on every
    * `input` / `change` in the form (and a FUNSTACK control's value change), on blur, after a
@@ -202,6 +206,19 @@ function validityTarget(registration: FieldControlRegistration): ValidatableElem
 }
 
 /**
+ * The element whose `:user-invalid` the user's interaction sets, and which has the messages: the control
+ * itself, a group's first member, or the one at fault (`surface`).
+ */
+function surfaceOf(registration: FieldControlRegistration): ValidatableElement | null {
+  return validityElementOf(registration.surface?.() ?? registration.element);
+}
+
+/** What a refused submission focuses in the control. */
+function focusOf(registration: FieldControlRegistration | null): HTMLElement | null {
+  return registration?.surface?.() ?? focusTargetOf(registration?.element ?? null);
+}
+
+/**
  * What `validate` reads (design 2.1, 7.5): the data of `el`'s form owner (of the controls in `root`,
  * the Field, without one).
  */
@@ -215,6 +232,17 @@ function formDataOf(el: ValidatableElement | null, root: Element): FormData {
 function entryOf(formData: FormData, name: string | undefined): string {
   const entry = name === undefined ? null : formData.get(name);
   return typeof entry === "string" ? entry : "";
+}
+
+/** The messages of `validate` for the value in `formData`, or for what the control reads itself. */
+function judge(
+  validate: FieldValidate,
+  { readValue }: FieldControlRegistration,
+  formData: FormData,
+  name: string | undefined,
+): readonly string[] {
+  const value = readValue === undefined ? entryOf(formData, name) : readValue();
+  return value === null ? NONE : normaliseErrorValue(validate(value, formData));
 }
 
 /** `FormData` entries as comparable strings; a `File` counts as unchanged (design 3.2 item 2). */
@@ -254,8 +282,16 @@ export function FieldRoot({
       "Field.Root: nested inside another Field.Root. A control registers with the nearest Field " +
         "only; give each control its own, sibling Field.",
   );
+  const [control, setControl] = useState<FieldControlRegistration | null>(null);
+  const ownNames = control?.names;
   useDevWarning(
-    validate !== undefined && name === undefined,
+    ownNames !== undefined && name !== undefined,
+    isDev &&
+      "Field.Root: `name` has no effect around a range of dates, which has two entries in the form. " +
+        "Give the range `startName` and `endName`: the Field shows the server errors of both.",
+  );
+  useDevWarning(
+    validate !== undefined && name === undefined && control !== null && ownNames === undefined,
     isDev &&
       "Field.Root: `validate` without `name`. `validate` receives `formData.get(name)`, which is " +
         'always "" without a name. Give the Field a `name`, also outside a form.',
@@ -284,7 +320,6 @@ export function FieldRoot({
   const leftControl = useRef<FieldControlRegistration | null>(null);
   /** The Field's own element; `null` if a function `render` drops the ref. */
   const rootRef = useRef<HTMLElement | null>(null);
-  const [control, setControl] = useState<FieldControlRegistration | null>(null);
   const warnedTwoControls = useRef(false);
   const registerControl = useCallback((registration: FieldControlRegistration) => {
     const current = controlRef.current;
@@ -333,9 +368,10 @@ export function FieldRoot({
   // --- Server errors: shown, dismissed, re-armed, suppressed (design 3.4) -------------------
 
   const errors = form?.errors;
+  const names = useMemo(() => ownNames ?? (name === undefined ? NONE : [name]), [ownNames, name]);
   const serverMessages = useMemo(
-    () => normaliseErrorValue(name === undefined ? undefined : errors?.[name]),
-    [errors, name],
+    () => names.flatMap((key) => normaliseErrorValue(errors?.[key])),
+    [errors, names],
   );
   const serverKey = serverMessages.join("\n");
   const { serverShown, settles, dismiss, recordEdit, setSuppressNext } = useServerErrorVisibility(
@@ -359,6 +395,8 @@ export function FieldRoot({
   const commitAttempted = useRef<ValidatableElement | null>(null);
   /** The element the slot was last written on (a group's first member can change). */
   const slotElement = useRef<ValidatableElement | null>(null);
+  /** The element that its message was mirrored to. */
+  const slotMirror = useRef<ValidatableElement | null>(null);
 
   // Read-only, by the Field's prop or the control's own (the registration carries the resolved
   // value): barred from constraint validation, as HTML bars a read-only text input (conventions
@@ -366,6 +404,7 @@ export function FieldRoot({
   const stateReadOnly = readOnly || (control?.readOnly ?? false);
   const latest = useLatest({
     name,
+    names,
     validate,
     serverMessages,
     serverShown,
@@ -433,7 +472,7 @@ export function FieldRoot({
       // The element whose validity is real (field-form.md, `validityElement`) and the
       // element whose `:user-invalid` the user's interaction sets; the same for every control but
       // NumberField.
-      const surface = validityElementOf(registration.element);
+      const surface = surfaceOf(registration);
       const el = validityTarget(registration);
       if (el === null) return null;
       const { name, validate, serverMessages, serverShown, readOnly } = latest.current;
@@ -443,7 +482,7 @@ export function FieldRoot({
       let custom: readonly string[] = NONE;
       if (validate !== undefined && !readOnly && own === "") {
         try {
-          custom = normaliseErrorValue(validate(entryOf(formData, name), formData));
+          custom = judge(validate, registration, formData, name);
           ruleFailed.current = false;
         } catch (error) {
           if (options.inEffect !== true) throw error;
@@ -465,8 +504,13 @@ export function FieldRoot({
         latest.current.form?.changedSinceSent(formData) !== true;
       if (slotElement.current !== null && slotElement.current !== el) {
         slotElement.current.setCustomValidity("");
+        // A range whose other input is at fault now: this one may have an error of its own still.
+        if (slotMirror.current !== slotElement.current) {
+          slotMirror.current?.setCustomValidity(slotElement.current.validationMessage);
+        }
       }
       slotElement.current = el;
+      slotMirror.current = surface;
       // Read-only: nothing in the slot, so neither `validate` nor a server error blocks.
       el.setCustomValidity(
         readOnly ? "" : own !== "" ? own : blocks ? serverMessages.join("\n") : custom.join("\n"),
@@ -499,7 +543,7 @@ export function FieldRoot({
         return NONE;
       }
       const { el, surface, formData, unreadable, custom, blocks } = read;
-      const { name, serverMessages, formPending, form } = latest.current;
+      const { names, serverMessages, formPending, form } = latest.current;
 
       if (options.reset === true) {
         attempted.current = false;
@@ -530,10 +574,13 @@ export function FieldRoot({
 
       // Stale-value suppression (design 3.2 item 2): while the Form's own submission is in
       // flight, an error is about the value it sent; compare with what the field holds now.
-      const submitted = formPending && name !== undefined ? (form?.submittedData() ?? null) : null;
-      if (submitted !== null && name !== undefined) {
+      const submitted = formPending && names.length > 0 ? (form?.submittedData() ?? null) : null;
+      if (submitted !== null) {
         setSuppressNext(
-          !arraysEqual(entryStrings(formData.getAll(name)), entryStrings(submitted.getAll(name))),
+          names.some(
+            (key) =>
+              !arraysEqual(entryStrings(formData.getAll(key)), entryStrings(submitted.getAll(key))),
+          ),
         );
       }
       return blocks ? serverMessages : messages;
@@ -636,7 +683,7 @@ export function FieldRoot({
       if (attempt) {
         event.preventDefault();
         const messages = refresh();
-        collectInvalid(focusTargetOf(element), messages.join(" "), target);
+        collectInvalid(focusOf(control), messages.join(" "), target);
         return;
       }
       refresh();
@@ -673,7 +720,7 @@ export function FieldRoot({
     if (!validates || control === null) return;
     const target = () => validityTarget(control);
     const blocks = () =>
-      [target(), validityElementOf(control.element)].some(
+      [target(), surfaceOf(control)].some(
         (el) => el !== null && el.willValidate && !el.validity.valid,
       );
     return checkAtSubmission(control.element, {
@@ -689,13 +736,12 @@ export function FieldRoot({
         if ((control.ownMessage?.() ?? "") !== "") return;
         const data = formData();
         try {
-          if (normaliseErrorValue(validate(entryOf(data, name), data)).length > 0) return;
+          if (judge(validate, control, data, name).length > 0) return;
         } catch {
           // It has no answer for this value, so the one before does not block. The check at the
           // `submit` event reports the error.
           if (latest.current.serverShown) return;
-          for (const el of [target(), validityElementOf(control.element)])
-            el?.setCustomValidity("");
+          for (const el of [target(), surfaceOf(control)]) el?.setCustomValidity("");
           return;
         }
         refreshAfterEdit(event, false);
@@ -743,10 +789,9 @@ export function FieldRoot({
   useLayoutEffect(() => {
     if (registerField === undefined) return;
     const registration: FormFieldRegistration = {
-      name: () => latest.current.name,
+      names: () => latest.current.names,
       // A read-only control is not focused for a server error: there is nothing to correct.
-      getFocusTarget: () =>
-        latest.current.readOnly ? null : focusTargetOf(controlRef.current?.element ?? null),
+      getFocusTarget: () => (latest.current.readOnly ? null : focusOf(controlRef.current)),
       // An edit whose dismissal is not written yet already counts (design 2.4).
       showsServerError: () => latest.current.serverShown && pendingEdit.current === null,
       serverMessages: () => latest.current.serverMessages,
@@ -788,7 +833,7 @@ export function FieldRoot({
     );
     return (patch) => {
       patch?.(formData);
-      return normaliseErrorValue(validate(entryOf(formData, name), formData)).length === 0;
+      return judge(validate, registration, formData, name).length === 0;
     };
   }, [latest]);
 
@@ -826,7 +871,7 @@ export function FieldRoot({
       commitAttempted.current = validityTarget(registration);
       const messages = refresh();
       if (speak === false || errorCount.current === 0) return;
-      const target = focusTargetOf(registration.element);
+      const target = focusOf(registration);
       if (target === null) return;
       const message = messages.join(" ");
       // A step or a completed code: focus is left where it is, a pressed button's included.
@@ -896,6 +941,13 @@ export function FieldRoot({
     [labelId, descriptionId, errorId],
   );
 
+  const errorNames = useMemo(
+    () =>
+      ownNames === undefined || !serverShown
+        ? NONE
+        : ownNames.filter((key) => normaliseErrorValue(errors?.[key]).length > 0),
+    [ownNames, serverShown, errors],
+  );
   const usesCustomValidity = validate !== undefined || serverMessages.length > 0;
   const labelable = control?.labelable ?? true;
   const controlElement = useCallback(() => controlRef.current?.element ?? null, []);
@@ -908,6 +960,7 @@ export function FieldRoot({
       required,
       readOnly,
       state: memoState,
+      errorNames,
       labelable,
       controlElement,
       registerControl,
@@ -930,6 +983,7 @@ export function FieldRoot({
       required,
       readOnly,
       memoState,
+      errorNames,
       labelable,
       controlElement,
       registerControl,

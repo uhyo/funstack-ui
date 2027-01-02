@@ -68,6 +68,7 @@ import type {
 } from "../internal/types.js";
 import { useDevWarning, useModeWarnings } from "../internal/use-dev-warning.js";
 import { useLatest } from "../internal/use-latest.js";
+import { endsOf, joinRange, parseRange } from "../internal/date/date-range.js";
 import { useLocaleWarning } from "../internal/use-locale-warning.js";
 import { useMountFixed } from "../internal/use-mount-fixed.js";
 import { usePartPresence } from "../internal/use-part-presence.js";
@@ -86,7 +87,7 @@ import type {
 } from "./calendar-context.js";
 import { createCalendarFocus } from "./calendar-focus.js";
 import { calendarMove } from "./calendar-keyboard.js";
-import { endsOf, includes, joinRange, limitsAround } from "./calendar-range.js";
+import { includes, limitsAround } from "./calendar-range.js";
 import type { Choosing } from "./calendar-range.js";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -327,18 +328,9 @@ function parseValue(
   name: string,
   isRange: boolean,
 ): string | null | undefined {
-  if (value === undefined || value === null) return value;
-  if (!isRange) return parseDate(value as DateLike, name);
-  const { start, end } = value as DateRangeLike;
-  const first = parseDate(start, `${name}.start`);
-  const last = parseDate(end, `${name}.end`);
-  if (isDev && compareDates(first, last) > 0) {
-    adviseOnce(
-      `${name}:order`,
-      `${name}: \`start\` (${first}) is after \`end\` (${last}); the two are swapped.`,
-    );
-  }
-  return joinRange(first, last);
+  return isRange
+    ? parseRange(value as DateRangeLike | null | undefined, name)
+    : value && parseDate(value as DateLike, name);
 }
 
 /**
@@ -367,8 +359,15 @@ export interface CalendarOwner {
   readonly pending: boolean;
   /** Whether the popup that the calendar is in is open. */
   readonly isOpen: boolean;
-  /** Every pick, also of the day that is the value. */
-  readonly pick: (date: string, event: Event) => void;
+  /** Every pick, also of the day that is the value. In a range the second one, with the whole range. */
+  readonly pick: (value: string, event: Event) => void;
+  /** In a range: the first pick is the owner's too, which shows it as text. */
+  readonly range?: {
+    /** The start that is there alone, picked or typed. */
+    readonly anchor: string | null;
+    readonly begin: (date: string) => void;
+    readonly cancel: () => void;
+  };
 }
 
 /** What an owned calendar last showed, for its next opening. */
@@ -477,11 +476,18 @@ export function useCalendarRoot(
 
   const editable = !disabled && !readOnly;
   const [choosing, setChoosing] = useState<Choosing | null>(null);
-  // Its day is not one to begin from any more.
-  if (choosing !== null && (!editable || isOutside(choosing.anchor, min, max))) setChoosing(null);
   /** The disabled days that were ever shown. Another month may hide them again. */
   const [disabledDays] = useState(() => new Set<string>());
+  const [, recheck] = useState(0);
   const limitsOf = (from: string) => limitsAround(from, disabledDays);
+  // A first pick whose day is not one to begin from any more is dropped. An owner has it, as the start that is
+  // there alone; one that cannot be picked here (typed) is none.
+  const held = owner?.range === undefined ? (choosing?.anchor ?? null) : owner.range.anchor;
+  const isFree = held !== null && editable && !isOutside(held, min, max) && !disabledDays.has(held);
+  const anchor = isFree ? held : null;
+  if (anchor !== (choosing?.anchor ?? null)) {
+    setChoosing(anchor === null ? null : { anchor, over: anchor, ...limitsOf(anchor) });
+  }
   /** The day that came first when the user last chose: where focus enters the Grid. */
   const chosen = choosing?.anchor ?? (optimistic === null ? null : endsOf(optimistic)[0]);
 
@@ -489,22 +495,23 @@ export function useCalendarRoot(
 
   const [ownMonth, setOwnMonth] = useState<string | null>(() => {
     if (defaultMonth !== undefined) return parseMonth(defaultMonth, `${part} defaultMonth`);
-    const first = owner?.optimistic ?? controlled ?? defaultValue ?? today;
+    const first = owner?.range?.anchor ?? owner?.optimistic ?? controlled ?? defaultValue ?? today;
     return first === null ? null : monthOf(endsOf(first)[0]);
   });
   // A day that an owner got while the calendar was away (typed, and still being saved): the calendar opens
   // on it. In the render that opens, so that the other month is never on screen nor gets the focus.
   const [away, setAway] = useState<Away>({ isOpen: false, seen: committed, opening: null });
+  const entry = owner?.range?.anchor ?? optimistic;
+  const entryMonth = entry === null ? null : monthOf(endsOf(entry)[0]);
   if (
     owner !== undefined &&
-    (away.isOpen !== owner.isOpen || (owner.isOpen && away.seen !== optimistic))
+    (away.isOpen !== owner.isOpen || (owner.isOpen && away.seen !== entry))
   ) {
     const opens = owner.isOpen && !away.isOpen;
-    const to =
-      opens && optimistic !== null && optimistic !== away.seen ? monthOf(optimistic) : null;
+    const to = opens && entry !== away.seen ? entryMonth : null;
     setAway({
       isOpen: owner.isOpen,
-      seen: owner.isOpen ? optimistic : away.seen,
+      seen: owner.isOpen ? entry : away.seen,
       opening: opens ? { from: controlledMonth ?? ownMonth, to } : away.opening,
     });
     if (to !== null) setOwnMonth(to);
@@ -592,7 +599,7 @@ export function useCalendarRoot(
     if (opening === null || opened.current === opening) return;
     opened.current = opening;
     const { from, to } = opening;
-    if (optimistic !== null && (to !== null || monthOf(optimistic) === month)) focus.forget();
+    if (entryMonth !== null && (to !== null || entryMonth === month)) focus.forget();
     if (to === null || to === from) return;
     callUrgentHandler(
       onMonthChange,
@@ -652,26 +659,33 @@ export function useCalendarRoot(
     const withShift = (event as MouseEvent | KeyboardEvent).shiftKey;
     const from = choosing?.anchor ?? (withShift ? chosen : null);
     if (from === null) {
-      setChoosing({ anchor: date, over: date, ...limitsOf(date) });
+      if (owner?.range === undefined) {
+        setChoosing({ anchor: date, over: date, ...limitsOf(date) });
+      } else owner.range.begin(date);
       say(date, null);
       return;
     }
     // From the saved start no limit has shown yet: a range over a disabled day is refused here.
     const { low, high } = choosing ?? limitsOf(from);
     if (disabledDays.has(from) || isOutside(from, min, max) || isOutside(date, low, high)) return;
-    setChoosing(null);
     const next = joinRange(from, date);
+    if (owner !== undefined) {
+      // It announces the range, and it ends the first pick.
+      owner.pick(next, event);
+      return;
+    }
+    setChoosing(null);
     if (next !== optimistic) value.dispatch(next, detailsOf(event, "activate"));
     say(...endsOf(next));
   };
   const pick = (date: string, event: Event): void => {
     if (!editable) return;
-    if (owner !== undefined) {
-      owner.pick(date, event);
-      return;
-    }
     if (isRange) {
       pickInRange(date, event);
+      return;
+    }
+    if (owner !== undefined) {
+      owner.pick(date, event);
       return;
     }
     if (optimistic === date) return;
@@ -735,6 +749,7 @@ export function useCalendarRoot(
     if (rootRef.current !== null && isFromPopup(rootRef.current, event)) return;
     consumeEscape(event);
     setChoosing(null);
+    owner?.range?.cancel();
   };
 
   const moveOver = (date: string | null): void => {
@@ -749,6 +764,8 @@ export function useCalendarRoot(
     if (!isRange || disabledDays.has(date) === isDisabled) return;
     if (isDisabled) disabledDays.add(date);
     else disabledDays.delete(date);
+    // An owner's start that was not free can be the first pick now: `held` is read again.
+    if (!isDisabled) recheck((n) => n + 1);
     // Also a first pick that is not free any more.
     setChoosing((now) => {
       if (now === null) return null;

@@ -29388,3 +29388,44 @@ waits for an action, the clicked element could be gone by then, and the second p
 - **Rows**: `second-press.browser.test.tsx`, "%s whose label changes while pending" (4) and "a Dialog.Close in a popover that has
   left the dialog". All 5 fail without the change, in Chromium and Firefox. "A dialog that closes late does not end the wait of a
   newer click" is the popup's row for the entry about a late close (#373).
+
+## 2027-01-02: a range in DateField and DatePicker, built (#356)
+
+Changed: `components/date-picker.md` 5, 6; `components/date-field.md` 9; `components/field-form.md` 7.1.
+
+- **No error while the focus is in the Root**, not only in an input: a press on the Trigger from a start typed alone is the way to the second day.
+- **`surface`** in a Field's registration. Without it the Field wrote the end's message into the hidden start, which was then the one at fault, and so on
+  without an end.
+- **In the code**: `useDateDraft` is the draft of one input. A single day's Root has one, a range's has two and commits them together.
+- A double click on a day is two picks: a range of one day.
+- **Breaking, types only**: `DateFieldRootProps` and `DatePickerRootProps` are unions; `DateFieldRootSingleProps` and `DatePickerRootSingleProps` are what they
+  were.
+- **Not verified**: a screen reader, a real touch device, Safari itself.
+
+## 2027-01-02: a pick dismisses the server error of a DatePicker (#356)
+
+Changed: `components/date-picker.md` 2.2. Found while the range was wired to the Field. In 0.1.0-beta.31 the error about the old day stayed after a pick: the
+calendar writes the input by script, which makes no `input` event, and nothing told the Field that the user had edited.
+
+## 2027-01-02: a range in a Field (#356)
+
+Changed: `components/date-picker.md` 5; `components/field-form.md` 7.1, 7.2; `components/calendar.md` 6. Decided by arch-329.
+
+- **`validate` gets one string** for the pair, not an object and not the start alone, which the first build gave it: every control gives it a string.
+- **Both names are the field's.** Before, the Field's `name` had to be `startName`, and an error under `endName` was shown nowhere.
+- **Added while building**: no `validate` for an end before its start either, which is no range; the description on the group, once, not on
+  both inputs.
+- **Fault**: a message of `validate` stayed on the end's visible input when the start became the one at fault, and blocked the form.
+- **Fault**: a `required` range, typed into and cleared again, showed no error when the focus left it.
+- A double click on a day stays a range of one day (`calendar.md` 6).
+
+## 2027-01-02: a range, a save that fails under an edit (#356)
+
+Changed: `components/date-picker.md` 5, 6; `components/calendar.md` 6. Found by rev-329d-2, decided by arch-329 and the lead.
+
+- **Fault**: saved 10 to 24; the end typed as 20 and being saved, 12 typed as the start; the save failed. The end went back to 24, and leaving the field
+  requested 12 to 24, which nobody had typed. The rule that a failure spares an open draft (conventions 2.4.2 item 5) was read for one input; it is for the pair.
+- **Fault**: a typed start whose day was disabled, and became free while the calendar was open, was not the first pick.
+- **Row**: random orders of typing, leaving, Enter and results, with two checks: what is requested was on screen at its commit, and no result changes a date
+  beside an edit.
+- `Calendar.Grid offset` is out of the example, as it is not built.

@@ -40,6 +40,40 @@ export function RoadmapPage() {
         <a href="https://github.com/uhyo/funstack-ui/releases">GitHub Releases</a>. Until 1.0,{" "}
         <code>npm install @funstack/ui</code> installs the newest one, also if it is a beta.
       </p>
+      <h3 id="next">Changes in the next release</h3>
+      <p>
+        <strong>New</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>Ranges of dates.</strong> With <code>selectionMode="range"</code>, a{" "}
+          <a href="/components/calendar#ranges">Calendar</a>, a{" "}
+          <a href="/components/date-field#ranges">DateField</a> and a{" "}
+          <a href="/components/date-picker#ranges">DatePicker</a> have a first and a last day, and
+          your action runs once for both.
+        </li>
+      </ul>
+      <p>
+        <strong>Breaking changes</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>Types only.</strong> <code>CalendarRootProps</code>,{" "}
+          <code>DateFieldRootProps</code> and <code>DatePickerRootProps</code> are now unions. If
+          you extend one of them with an <code>interface</code>, or pass it on with{" "}
+          <code>Omit</code>, use <code>CalendarRootSingleProps</code>,{" "}
+          <code>DateFieldRootSingleProps</code> or <code>DatePickerRootSingleProps</code>.
+        </li>
+      </ul>
+      <p>
+        <strong>Fixed</strong>
+      </p>
+      <ul>
+        <li>
+          A pick in a DatePicker dismisses the server error of its Field. Before, the error about
+          the old day stayed.
+        </li>
+      </ul>
       <h3 id="beta-31">Changes in 0.1.0-beta.31</h3>
       <p>
         These are the new components, and the changes that can need work in your app. The{" "}
@@ -130,9 +164,7 @@ export function RoadmapPage() {
       </ul>
       <h3>Planned</h3>
       <p>
-        Ranges of dates in the <a href="/components/date-field">DateField</a> and the{" "}
-        <a href="/components/date-picker">DatePicker</a>. After them, more components, toward a full
-        set. Ideas and bug reports are welcome as{" "}
+        More components, toward a full set. Ideas and bug reports are welcome as{" "}
         <a href="https://github.com/uhyo/funstack-ui/issues/new">new issues</a>.
       </p>
     </DocPage>

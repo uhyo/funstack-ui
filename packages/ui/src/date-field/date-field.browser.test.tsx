@@ -16,7 +16,7 @@ import { ActionErrorProvider } from "../action-error/index.js";
 import { Field } from "../field/index.js";
 import { Form } from "../form/index.js";
 import { DateField } from "./index.js";
-import type { DateFieldRootProps } from "./index.js";
+import type { DateFieldRootSingleProps } from "./index.js";
 
 const input = () => screen.getByTestId("input") as HTMLInputElement;
 const hidden = () => input().nextElementSibling as HTMLInputElement;
@@ -29,7 +29,7 @@ function engineMessage(): string {
   return probe.validationMessage.replace(/\.$/, "");
 }
 
-function Due(props: Partial<DateFieldRootProps>) {
+function Due(props: Partial<DateFieldRootSingleProps>) {
   return (
     <DateField.Root locale="en-GB" defaultValue="2027-01-10" {...props}>
       <DateField.Input data-testid="input" aria-label="Due" />

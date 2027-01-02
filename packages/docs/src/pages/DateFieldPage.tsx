@@ -230,12 +230,67 @@ export function DateFieldPage() {
         throw goes to the <a href="/concepts/action-errors">ActionErrorProvider</a>.
       </p>
 
+      <h3 id="ranges">Ranges</h3>
+      <p>
+        With <code>selectionMode="range"</code>, the field has two inputs, and its value is two
+        days. Your action runs once for both.
+      </p>
+      <CodeBlock>{`<DateField.Root
+  selectionMode="range"
+  startName="from"
+  endName="to"
+  valueChangeAction={(range) =>
+    saveStay(range && { from: range.start.toString(), to: range.end.toString() })
+  }
+>
+  <DateField.Label>Your stay</DateField.Label>
+  <DateField.Input range="start" aria-label="First night" />
+  <DateField.Input range="end" aria-label="Last night" />
+</DateField.Root>`}</CodeBlock>
+      <ul>
+        <li>
+          <strong>Every input reads its own text</strong>, as described above. The action runs when
+          both hold a date and the range has changed, or with <code>null</code> when both are empty.
+        </li>
+        <li>
+          <strong>One date alone is not saved.</strong> It stays in the field with{" "}
+          <code>data-unsaved</code>. The empty input has the browser's error for a required field,
+          and a form is not submitted. A form with <code>noValidate</code> is: it then sends the one
+          date, and an empty text for the other.
+        </li>
+        <li>
+          <strong>A last day before the first one</strong> is the browser's error for{" "}
+          <code>min</code>. The two are not exchanged.
+        </li>
+        <li>
+          <strong>No error shows while the user goes from one input to the other.</strong> It shows
+          when the focus leaves the field, or when a form is submitted.
+        </li>
+        <li>
+          <strong>Inside a Field</strong>, do not give the Field a <code>name</code>. It shows the
+          server errors under <code>startName</code> and <code>endName</code>. <code>validate</code>{" "}
+          gets both days in one string, such as <code>2027-01-10/2027-01-14</code>, and does not run
+          for one date alone.
+        </li>
+      </ul>
+      <p>
+        To pick the two days in a calendar, use a{" "}
+        <a href="/components/date-picker#ranges">DatePicker with a range</a>.
+      </p>
+
       <h3 id="props">Props</h3>
       <h4>
         <code>DateField.Root</code>
       </h4>
       <PropsTable
         rows={[
+          {
+            name: "selectionMode",
+            type: '"single" | "range"',
+            default: '"single"',
+            description:
+              "One day, or a [range](#ranges). In a range, `value`, `defaultValue`, the first argument of `valueChangeAction` and of `announce`, and `details.previous` are `{ start, end }` or `null`. In the props, each of the two can be a string. Fixed at mount.",
+          },
           {
             name: "value",
             type: "DateLike | null",
@@ -297,6 +352,12 @@ export function DateFieldPage() {
               'Native, on the hidden input. The form submits the ISO date, or `""` for an empty field. Inside a Field, the default `name` is the Field\'s.',
           },
           {
+            name: "startName, endName",
+            type: "string",
+            description:
+              "For a range, instead of `name`: the names of the first and the last day in the form.",
+          },
+          {
             name: "required",
             type: "boolean",
             default: "false",
@@ -323,7 +384,7 @@ export function DateFieldPage() {
       />
       <PartFacts
         state={
-          "`DateFieldState` is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`. `value` is the current date (optimistic), a `Temporal.PlainDate` or `null`. `text` is the text on screen. `unsaved` is `true` while the field shows a text that was not saved. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. The type is also exported for each part, as `DateFieldRootState` and so on."
+          "In a range, the Root has a `DateFieldRootRangeState`, without `text`. `DateFieldState` is `{ value, text, pending, unsaved, disabled, readOnly, required, invalid }`. `value` is the current date (optimistic), a `Temporal.PlainDate` or `null`. `text` is the text on screen. `unsaved` is `true` while the field shows a text that was not saved. `invalid` is `true` while the enclosing `Field.Root` shows an error, and always `false` outside a Field. The type is also exported for each part, as `DateFieldRootState` and so on."
         }
         owned={
           "`data-pending`, `data-unsaved`, `data-disabled`, `data-readonly`, and `data-invalid` inside a Field."
@@ -341,7 +402,9 @@ export function DateFieldPage() {
       />
       <PartFacts
         state={"`DateFieldState`."}
-        owned={"`htmlFor`, `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`."}
+        owned={
+          "`htmlFor` (in a range `id`), `data-pending`, `data-disabled`, `data-readonly`, `data-invalid`."
+        }
         note={"Must stay a `<label>`."}
       />
 
@@ -350,6 +413,11 @@ export function DateFieldPage() {
       </h4>
       <PropsTable
         rows={[
+          {
+            name: "range",
+            type: '"start" | "end"',
+            description: "For a [range](#ranges), and required there: the day that this input has.",
+          },
           {
             name: "hiddenInputRef",
             type: "Ref<HTMLInputElement>",
@@ -404,6 +472,12 @@ export function DateFieldPage() {
       </h4>
       <PropsTable
         rows={[
+          {
+            name: "range",
+            type: '"start" | "end"',
+            default: '"start"',
+            description: "For a [range](#ranges): the day to show.",
+          },
           {
             name: "format",
             type: "Intl.DateTimeFormatOptions",

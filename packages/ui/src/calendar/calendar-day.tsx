@@ -13,7 +13,8 @@ import type { DataAttributes } from "../internal/use-render.js";
 import { CalendarBusyContext, useCalendarContext, useCalendarState } from "./calendar-context.js";
 import type { CalendarSnapshot } from "./calendar-context.js";
 import type { CalendarDayEntry } from "./calendar-focus.js";
-import { endsOf, includes, previewOf } from "./calendar-range.js";
+import { endsOf } from "../internal/date/date-range.js";
+import { includes, previewOf } from "./calendar-range.js";
 
 /** State of `Calendar.Day`. */
 export interface CalendarDayState {

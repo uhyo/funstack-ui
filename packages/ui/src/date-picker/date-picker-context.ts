@@ -14,6 +14,7 @@ export interface DatePickerContextValue {
   readonly registerLabel: () => () => void;
   /** The ids that name the popup; `undefined` without a label. */
   readonly labelledBy: string | undefined;
+  readonly isRange: boolean;
   /** The value and the picks of the calendar. */
   readonly owner: CalendarOwner;
   /** What the calendar takes from the Root. */

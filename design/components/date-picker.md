@@ -137,6 +137,7 @@ text, which the user replaced by the pick.
 - **A picked day that a Field's `validate` refuses** is not requested. It stays in the input as an unsaved text with its
   error, as a typed one does (3.3.1). The popup closes and the focus returns as for any pick, because the close is a fact of the
   pick and not of the save, and the error is spoken there, as after a commit key.
+- **A pick is the user's edit**: it dismisses a server error of the Field, as typing does (`field-form.md` 3.4).
 - **A requested pick is announced** once, as a typed day is (`date-field.md` 6, `announce`): the focus can return to the Trigger,
   which does not say the day. After the hide, because a move of focus can cut an announcement off. Nothing is announced
   for the day that is the value.
@@ -190,7 +191,6 @@ picked day.
     <DatePicker.Calendar>
       <Calendar.Heading />
       <Calendar.Grid />
-      <Calendar.Grid offset={1} />
     </DatePicker.Calendar>
   </DatePicker.Popup>
 </DatePicker.Root>
@@ -199,17 +199,24 @@ picked day.
 The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form works on
 `DateField.Root` without a calendar.
 
-- **Two inputs, one field.** Each is a DateField input with its own text and its own hidden
+- **Two inputs, one field.** `Input` takes `range="start"` or `range="end"`, and so does `Value` (default: the start). Each is a DateField input with its own text and its own hidden
   `<input type="date">` (`startName`, `endName`). The Root is `role="group"`, named by the
   Label. **A half range is the field's draft**: the four rules below follow from that.
 - **One request for the pair.** A commit of either input requests `{ start, end }` when both
   hold a date, the pair is valid and it differs from the value; both empty requests `null`.
 - **One date alone** is an unsaved draft, and nothing is requested. The input with the date shows
   it, the other is empty, the Root and both inputs have `data-unsaved`, and the saved range stays
-  the value. **Nothing shows while the focus is in either input**, so going from the start to the
-  end shows no error. When the focus leaves the pair, or at a submission, the empty input has the
+  the value. **No error shows while the focus is in the Root**, so going from the start to the
+  end, or on to the Trigger and the calendar, shows none. When the focus leaves the Root, or at a submission, the empty input has the
   browser's message for a required field (its hidden input is `required` while the other holds a
   date), and the form is refused: it posts what it shows, or nothing (`field-form.md` 7.6).
+- **A save that fails while a draft is open in the pair changes nothing that the inputs show**: text in either input that no
+  commit has read yet, or a half range. The half that was requested keeps its date as an unsaved draft beside the one being typed, and the
+  next commit requests what both show. So for a typed and for a picked half, for a throw, a rejection and `details.reject()`; the
+  failure is reported as always. `details.keepDraft(message)` shows its message too (in a Field), unless the user has replaced the refused date already.
+  A half whose requested date is the saved one is no draft. With no draft open (the focus alone is none) it is as in a single field.
+  Escape in the input that is being edited takes that edit back alone, and the next one the half of the failed save. That half is a refused draft
+  (conventions 2.4.2): Enter requests it again, and leaving the field does not.
 - **The order is the platform's check**: the hidden end input's `min` is the start (or `min`,
   if that is later), so an end typed before the start is `rangeUnderflow` on the end input, with
   the browser's message, which names the start. **The two are not swapped**: that would move a
@@ -224,14 +231,24 @@ The value is `calendar.md` 6's (`{ start, end }` or `null`), and the same form w
   Escape takes it back**, in the popup as in an input: the anchor is dropped and the inputs show
   the saved range again. One Escape, one layer (conventions 15): that Escape leaves the popup open, and the next one
   closes it.
+- **What a screen reader is told**: the calendar announces the first pick (`calendar.md` 6), the Root the range, typed or
+  picked, by its own `announce(range, state)`. `DatePicker.Calendar announce` is asked about the first pick only.
+- **In a Field** (`field-form.md` 7.1, 7.2) the group is the one control, with the Field's label and description. The input at fault
+  is the start if that is invalid, else the end: the Field reads its validity, and a refused submission focuses it. `aria-invalid` and
+  the error's id are on every input that has an error: on both for two unread texts, for an empty range that is `required`, and for server errors under both names. A refusal (`details.keepDraft(message)`) and a message of `validate` are about the pair, and are on the end.
+  - **`validate`** gets the range as one string, `"2027-01-10/2027-01-14"` (18.2 rule 4), and `""` for none. Its `formData` has the two
+    entries. It is not run for half a range, for an end before its start, nor beside a text that is not a date: there is no value to judge.
+  - **Server errors**: the entries under `startName` and `endName` both show, the start's first, and each marks its own input.
+    An edit of either input dismisses both, and so does a pick, the first one too.
+  - A `name` on the `Field.Root` has no effect, and warns in development.
 - **Focus** after the second pick and after the Escape that closes goes where the single picker sends it
   (section 3): to the input that had it when the popup opened, start or end, else to the Trigger.
 - **A typed date moves the anchor**: with the popup closed, a start typed alone is the anchor
-  the calendar opens with.
+  the calendar opens with, in its month. One that cannot be picked (outside `min` / `max`, a disabled day) is none there, until it can be.
 
 ## 6. Not in the first version
 
-- The range (section 5), after the single day.
+- Two months side by side (`Calendar.Grid offset`, `calendar.md` 12: not built).
 - Presets ("next week"), a time, a native picker on touch (18.8).
 - Typing while the popup is open; a calendar that follows the draft.
 

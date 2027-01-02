@@ -1,4 +1,5 @@
 "use client";
+import { useLayoutEffect } from "react";
 import type { ComponentPropsWithRef, CSSProperties, ReactNode } from "react";
 import { dataAttr } from "../internal/data-attr.js";
 import type { RenderProp, StateValue } from "../internal/types.js";
@@ -30,9 +31,9 @@ export interface DateFieldLabelProps extends Omit<
 
 /**
  * The visible name of the field: a `<label for>` the visible input. Inside a `Field.Root`,
- * `Field.Label` does the same.
+ * `Field.Label` does the same. In a range it names the group of the two inputs.
  *
- * Owned keys: `htmlFor`, `data-pending`, `data-disabled`, `data-invalid` (the Root's state,
+ * Owned keys: `htmlFor` (in a range `id`), `data-pending`, `data-disabled`, `data-invalid` (the Root's state,
  * conventions 4.1 rule 2).
  *
  * @see https://ui.funstack.work/components/date-field
@@ -45,6 +46,9 @@ export function DateFieldLabel({
   ...rest
 }: DateFieldLabelProps) {
   const ctx = useDateFieldContext("DateField.Label");
+  const isRange = ctx.end !== null;
+  const { registerLabel } = ctx;
+  useLayoutEffect(registerLabel, [registerLabel]);
 
   const libraryRef = useElementCheck(
     isDev &&
@@ -65,7 +69,7 @@ export function DateFieldLabel({
     props: rest,
     ref: libraryRef,
     libraryProps: {
-      htmlFor: ctx.inputId,
+      ...(isRange ? { id: ctx.labelId } : { htmlFor: ctx.start.inputId }),
       "data-pending": dataAttr(ctx.state.pending),
       "data-disabled": dataAttr(ctx.state.disabled),
       "data-readonly": dataAttr(ctx.state.readOnly),

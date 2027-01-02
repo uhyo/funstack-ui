@@ -1,6 +1,8 @@
 /* DateField: an ordinary text field. The hidden date input after it is positioned by the library. */
 .demo-date-field {
   display: grid;
+  grid-template-columns: minmax(0, auto);
+  max-inline-size: 100%;
   gap: 0.35rem;
   justify-items: start;
 }
