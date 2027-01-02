@@ -52,6 +52,19 @@ describe("Calendar, ranges in an engine", () => {
     expect(calls()).toEqual(["2027-01-20/2027-01-22"]);
   });
 
+  it("a double click is two picks: a range of one day", async () => {
+    setup();
+    render(calendar);
+    const [x, y] = at(day(20));
+    for (const _press of [1, 2]) {
+      await mouse.move(x, y);
+      await mouse.down(x, y);
+      await mouse.up(x, y);
+    }
+    await expect.poll(calls).toEqual(["2027-01-20/2027-01-20"]);
+    expect(marked("aria-selected")).toEqual([20]);
+  });
+
   it("Shift+click picks the end, and selects no text", async () => {
     setup();
     render(calendar);

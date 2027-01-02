@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, inject, it, vi } from "vitest"
 import type { TestContext } from "vitest";
 import { server, userEvent } from "vitest/browser";
 import { AlertDialog } from "../../alert-dialog/index.js";
+import { Calendar } from "../../calendar/index.js";
 import { Combobox } from "../../combobox/index.js";
+import { DatePicker } from "../../date-picker/index.js";
 import { Dialog } from "../../dialog/index.js";
 import { Drawer } from "../../drawer/index.js";
 import { Menu } from "../../menu/index.js";
@@ -92,6 +94,41 @@ function ComboboxPart({ triggerClass = "aside", transition, openChangeAction }: 
 
 const popupProps = { "data-testid": "popup", className: "popup", "aria-label": "Popup" } as const;
 const triggerProps = { "data-testid": "trigger", className: "aside", children: "Open" } as const;
+/** A day is the option. */
+function DatePickerPart({ triggerClass = "aside", transition, openChangeAction }: PartProps) {
+  return (
+    <DatePicker.Root
+      aria-label="Due"
+      locale="en-US"
+      today="2027-01-05"
+      defaultValue="2027-01-10"
+      openChangeAction={openChangeAction}
+    >
+      <DatePicker.Input aria-label="Due" className="input" />
+      <DatePicker.Trigger data-testid="trigger" className={triggerClass} />
+      <DatePicker.Popup data-testid="popup" className="popup" transition={transition}>
+        <DatePicker.Calendar>
+          <Calendar.Grid>
+            <Calendar.Month>
+              <Calendar.Days>
+                {(date) => (
+                  <Calendar.Day
+                    date={date}
+                    {...(date.toString() === "2027-01-12" && {
+                      "data-testid": "option",
+                      className: "under",
+                    })}
+                  />
+                )}
+              </Calendar.Days>
+            </Calendar.Month>
+          </Calendar.Grid>
+        </DatePicker.Calendar>
+      </DatePicker.Popup>
+    </DatePicker.Root>
+  );
+}
+
 const closeProps = { "data-testid": "option", className: "option", children: "Close" } as const;
 const library = { openChangeAction: () => {} };
 
@@ -154,6 +191,7 @@ const Delete = ({ action }: { action: () => void }) => (
 describe.each([
   ["Menu", MenuPart, "trigger"],
   ["Combobox", ComboboxPart, "input"],
+  ["DatePicker", DatePickerPart, "trigger"],
 ] as const)("%s", (_name, Part, focused) => {
   it("the second press reaches nothing under the option, and the focus stays", async (context) => {
     const remove = vi.fn();
@@ -276,24 +314,28 @@ describe.each([
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("a close that the action refuses leaves the popup its presses", async (context) => {
-    render(
-      <Part
-        openChangeAction={(open, details) => {
-          if (!open) details.reject();
-        }}
-      />,
-    );
-    el("trigger").click();
-    await vi.waitFor(() => expect(isOpen()).toBe(true));
-    await sleep(50);
-    const at = center("option");
-    await mouse.click(at.x, at.y);
-    await sleep(50);
-    expect(isOpen()).toBe(true);
-    await pressAgain(context, () => mouse.click(at.x, at.y));
-    expect(heard).toContain("click option");
-  });
+  // A DatePicker tells its close as a fact, which cannot be refused (date-picker.md 2).
+  it.runIf(Part !== DatePickerPart)(
+    "a close that the action refuses leaves the popup its presses",
+    async (context) => {
+      render(
+        <Part
+          openChangeAction={(open, details) => {
+            if (!open) details.reject();
+          }}
+        />,
+      );
+      el("trigger").click();
+      await vi.waitFor(() => expect(isOpen()).toBe(true));
+      await sleep(50);
+      const at = center("option");
+      await mouse.click(at.x, at.y);
+      await sleep(50);
+      expect(isOpen()).toBe(true);
+      await pressAgain(context, () => mouse.click(at.x, at.y));
+      expect(heard).toContain("click option");
+    },
+  );
 
   // Real touch input exists in Chromium only.
   it.runIf(server.browser === "chromium")("the second tap of a double tap", async (context) => {
